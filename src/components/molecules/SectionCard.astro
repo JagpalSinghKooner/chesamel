@@ -1,20 +1,23 @@
 ---
-// One card of a Cards Section: an optional icon, a heading (a link when the
-// card has an address) and its text. `as` is li in a grid, div in a slider.
+// One card of a Cards Section, as an <article>: an optional icon, a heading
+// (a link when the card has an address) and its text.
+// Props: `item`, `dark` for a dark band, and `headingLevel` (3 by default).
+import Heading from '../atoms/Heading.astro';
+import { cardHeading, type HeadingLevel } from '../lib/heading';
 import type { Section } from '../../content/page-schemas';
 
 interface Props {
   item: Extract<Section, { type: 'cards' }>['items'][number];
   dark?: boolean;
-  as?: 'li' | 'div';
+  headingLevel?: HeadingLevel;
 }
-const { item, dark = false, as: Tag = 'li' } = Astro.props;
+const { item, dark = false, headingLevel = 3 } = Astro.props;
 const external = (href: string) => /^https?:/.test(href);
 ---
 
-<Tag class:list={['flex h-full flex-col gap-3 border-t pt-5', dark ? 'border-divider-on-dark' : 'border-border']}>
+<article class:list={['flex h-full flex-col gap-3 border-t pt-5', dark ? 'border-divider-on-dark' : 'border-border']}>
   {item.image && <img src={item.image.src} alt={item.image.alt} loading="lazy" class="h-14 w-auto self-start" />}
-  <h3 class:list={['type-heading-3 text-xl', dark && 'text-inverse']}>
+  <Heading level={headingLevel} class:list={[cardHeading, dark && 'text-inverse']}>
     {
       item.href ? (
         <a
@@ -28,6 +31,6 @@ const external = (href: string) => /^https?:/.test(href);
         item.heading
       )
     }
-  </h3>
+  </Heading>
   {item.text && <p class:list={[dark && 'text-body-on-dark']}>{item.text}</p>}
-</Tag>
+</article>

@@ -15,6 +15,8 @@
 //
 // `preview` draws it in place, always shown and inert, for the style guide.
 import { Button } from '@/components/ui/button';
+import Band from '../atoms/Band.astro';
+import Container from '../atoms/Container.astro';
 import { brandButton, buttonTones, focusOutline } from '../lib/button';
 import { legalLinks } from '../../data/site';
 
@@ -29,16 +31,18 @@ const privacyPolicy = legalLinks.find((link) => link.label === 'Privacy & Cookie
 const choiceButton = [brandButton, focusOutline, buttonTones.outline, 'px-5 py-3 text-base leading-none'];
 ---
 
-<section
+<Band
   id={id}
-  aria-labelledby={`${id}-title`}
+  labelledby={`${id}-title`}
+  tone="dark"
+  space="none"
   tabindex="-1"
   hidden={!preview}
   data-cookie-banner={preview ? 'preview' : 'live'}
   data-component="cookie-banner"
-  class:list={['border-t border-rule-on-dark bg-band-dark text-body-on-dark focus:outline-none', preview ? 'relative' : 'fixed inset-x-0 bottom-0 z-40']}
+  class:list={['border-t border-rule-on-dark text-body-on-dark focus:outline-none', preview ? 'relative' : 'fixed inset-x-0 bottom-0 z-40']}
 >
-  <div class="mx-auto flex max-w-7xl flex-col gap-4 px-5 py-5 sm:px-6 md:flex-row md:items-center md:justify-between md:gap-8">
+  <Container class="flex flex-col gap-4 py-5 md:flex-row md:items-center md:justify-between md:gap-8">
     <p class="text-sm leading-relaxed">
       <strong id={`${id}-title`} class="font-semibold text-inverse">We use cookies.</strong>{' '}
       Analytics that don’t use cookies run for everyone. With your OK, we also use HubSpot cookies to understand how you use the site.{' '}
@@ -48,8 +52,8 @@ const choiceButton = [brandButton, focusOutline, buttonTones.outline, 'px-5 py-3
       <Button data-cookie-choice="accepted" class:list={choiceButton}>Accept all</Button>
       <Button data-cookie-choice="rejected" class:list={choiceButton}>Reject all</Button>
     </div>
-  </div>
-</section>
+  </Container>
+</Band>
 
 <script>
   import { consentStorageKey, cookieSettingsHref } from '../../data/consent';

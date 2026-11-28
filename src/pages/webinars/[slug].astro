@@ -2,8 +2,8 @@
 // A Webinar at its original address. The live page never shows the recording
 // when the body has no player; here `video` fills that gap.
 import { render } from 'astro:content';
-import Base from '../../layouts/Base.astro';
-import InsightHeader from '../../components/organisms/InsightHeader.astro';
+import InsightPage from '../../layouts/InsightPage.astro';
+import Prose from '../../components/atoms/Prose.astro';
 import LabelLinks from '../../components/molecules/LabelLinks.astro';
 import VideoPlayer from '../../components/organisms/VideoPlayer.astro';
 import { getNewest, recordingOf, type Webinar } from '../../content/insight-items';
@@ -24,21 +24,9 @@ const { trail, seo } = insightSeo(webinar, [{ label: 'Webinars', href: '/insight
 );
 ---
 
-<Base seo={seo}>
-  <article class="mx-auto max-w-3xl px-5 py-16 sm:px-6 lg:py-20">
-    <InsightHeader trail={trail} pillar={primaryPillar(webinar.data)} title={title}>
-      <time datetime={isoDate(date)}>{formatDate(date)}</time>
-    </InsightHeader>
-    {
-      video && (
-        <div class="mt-10">
-          <VideoPlayer id={video} title={title} poster={image?.src} />
-        </div>
-      )
-    }
-    <div class="blog-body mt-10">
-      <Content />
-    </div>
-    <LabelLinks industries={industries} pillars={pillars} />
-  </article>
-</Base>
+<InsightPage title={title} seo={seo} trail={trail} pillar={primaryPillar(webinar.data)}>
+  <time slot="caption" datetime={isoDate(date)}>{formatDate(date)}</time>
+  {video && <VideoPlayer id={video} title={title} poster={image?.src} class="mt-10" />}
+  <Prose class="mt-10"><Content /></Prose>
+  <LabelLinks industries={industries} pillars={pillars} />
+</InsightPage>

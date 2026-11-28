@@ -37,3 +37,20 @@ export interface ButtonAction {
   href: string;
   tone: Exclude<ButtonTone, 'accent'>;
 }
+
+// Links as buttons where the first leads, as live's Sections do: Indigo,
+// then light ones.
+export const primaryFirst = (links: { label: string; href: string }[]): ButtonAction[] =>
+  links.map((link, i) => ({ ...link, tone: i === 0 ? 'primary' : 'light' }));
+
+// The two buttons every closing call to action offers.
+export const closingActions: ButtonAction[] = [
+  { label: 'What We Do', href: '/what-we-do/', tone: 'cta' },
+  { label: "Let's Chat", href: '/contact/', tone: 'outline' },
+];
+
+// A filter's square toggle button, in place of Fulldev's rounded grey
+// toggle: outlined, filled Indigo when pressed (data-state="on"). Each
+// listing adds its own size and colours, as on live.
+export const toggleButton =
+  'h-auto min-w-0 cursor-pointer whitespace-normal border font-semibold data-[state=on]:border-primary data-[state=on]:bg-primary data-[state=on]:text-inverse data-[state=on]:hover:text-inverse';

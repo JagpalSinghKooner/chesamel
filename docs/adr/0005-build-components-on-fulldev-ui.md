@@ -6,7 +6,7 @@ The Components are built on [Fulldev UI](https://ui.full.dev) (MIT, vanilla Astr
 
 ## Toolkit
 
-One tool for each job (#41). Later tickets build only with these; anything else needs a new decision first.
+One tool for each job (#41). Later tickets build only with these; anything else needs a new decision first. How the Components are organised (atoms, molecules, organisms), the rule of two and the semantic HTML rules are in [ADR-0007](0007-atomic-components-semantic-html-dry.md).
 
 - **Icons:** the `Icon` Component (`src/components/atoms/Icon.astro`), the only way to show an icon. Interface icons come from Lucide (`@lucide/astro`); brand logos come from [Simple Icons](https://simpleicons.org), saved as SVG files in `src/design-system/icons/`. Every icon is listed by name in `src/design-system/icons.ts`. Icons are decorative (`aria-hidden`) unless given a `label`. Simple Icons has no Podchaser, so `podchaser` shows Lucide's podcast icon. The Chesamel logo is the `Logo` Component, not an icon, and the multi-colour Pillar illustrations in `public/images/pillars/` are images, not icons.
 - **Motion:** `data-reveal` in `Base.astro`, `tw-animate-css`, Embla through `Slider` and `Marquee`, and Data Slot. No GSAP, Motion One or other motion library.

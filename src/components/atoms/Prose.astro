@@ -1,0 +1,13 @@
+---
+// Prose: Markdown rendered from a content file (a Blog Post's body, a Page's
+// body, a Team Member's bio), styled by `.blog-body` in global.css, which
+// styles plain elements rather than classes.
+// Classes passed add spacing or size; other attributes (data-*) reach it.
+import type { HTMLAttributes } from 'astro/types';
+
+type Props = HTMLAttributes<'div'>;
+
+const { class: className, ...rest } = Astro.props;
+---
+
+<div class:list={['blog-body', className]} {...rest}><slot /></div>

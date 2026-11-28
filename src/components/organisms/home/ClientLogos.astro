@@ -6,8 +6,10 @@
 // Without JavaScript the logos sit in a row that scrolls by hand.
 //
 // The logos are listed twice so the loop never shows a gap on wide screens;
-// the second copy is hidden from screen readers.
+// the second copy is hidden from screen readers. No props.
 import { Marquee, MarqueeContent, MarqueeItem, MarqueeToggle } from '@/components/ui/marquee';
+import Band from '../../atoms/Band.astro';
+import Container from '../../atoms/Container.astro';
 import { focusOutline } from '../../lib/button';
 
 const clients = [
@@ -22,23 +24,25 @@ const clients = [
 ];
 ---
 
-<section aria-label="Clients" class="border-b border-border bg-surface" data-component="client-logos">
-  <Marquee class="mx-auto flex max-w-7xl items-center gap-4 px-5 py-10 sm:px-6" style="--marquee-gap: clamp(3rem, 6vw, 5rem)">
-    <MarqueeContent class="flex-1 [mask-image:linear-gradient(to_right,transparent,black_8%,black_92%,transparent)]">
-      {
-        [0, 1].map((copy) =>
-          clients.map((c) => (
-            <MarqueeItem aria-hidden={copy === 1 ? 'true' : undefined} class="flex items-center">
-              <img src={c.src} alt={copy === 0 ? c.name : ''} class="h-10 w-auto max-w-40 object-contain" loading="lazy" />
-            </MarqueeItem>
-          )),
-        )
-      }
-    </MarqueeContent>
-    <MarqueeToggle
-      playLabel="Play the client logos"
-      pauseLabel="Pause the client logos"
-      class:list={[focusOutline, 'size-10 shrink-0 rounded-md border-border-strong bg-panel text-heading hover:bg-band-dark hover:text-inverse focus-visible:outline-heading']}
-    />
-  </Marquee>
-</section>
+<Band label="Clients" tone="muted" space="xs" class="border-b border-border" data-component="client-logos">
+  <Container>
+    <Marquee class="flex items-center gap-4" style="--marquee-gap: clamp(3rem, 6vw, 5rem)">
+      <MarqueeContent class="flex-1 [mask-image:linear-gradient(to_right,transparent,black_8%,black_92%,transparent)]">
+        {
+          [0, 1].map((copy) =>
+            clients.map((c) => (
+              <MarqueeItem aria-hidden={copy === 1 ? 'true' : undefined} class="flex items-center">
+                <img src={c.src} alt={copy === 0 ? c.name : ''} class="h-10 w-auto max-w-40 object-contain" loading="lazy" />
+              </MarqueeItem>
+            )),
+          )
+        }
+      </MarqueeContent>
+      <MarqueeToggle
+        playLabel="Play the client logos"
+        pauseLabel="Pause the client logos"
+        class:list={[focusOutline, 'size-10 shrink-0 rounded-md border-border-strong bg-panel text-heading hover:bg-band-dark hover:text-inverse focus-visible:outline-heading']}
+      />
+    </Marquee>
+  </Container>
+</Band>

@@ -1,0 +1,22 @@
+---
+// Heading: every heading on the site. Two choices are made apart:
+//   level  the HTML element, h1 to h6, from the page's heading order (one h1
+//          per page, no level skipped)
+//   look   the type style it wears, from live: one of global.css's type
+//          styles. Optional: a heading that wears no type style, or one of
+//          the shared looks in ../lib/heading.ts, passes classes instead.
+// e.g. <Heading level={3} look="heading-2">, or <Heading level={3} class={cardTitle}>.
+// Any other attribute (id, data-*) reaches the element.
+import type { HTMLAttributes } from 'astro/types';
+import { looks, type HeadingLevel, type HeadingLook } from '../lib/heading';
+
+interface Props extends HTMLAttributes<'h1'> {
+  level: HeadingLevel;
+  look?: HeadingLook;
+}
+
+const { level, look, class: className, ...rest } = Astro.props;
+const Element = `h${level}` as const;
+---
+
+<Element class:list={[look && looks[look], className]} {...rest}><slot /></Element>

@@ -1,0 +1,25 @@
+---
+// Band: one section of a page, full width, with its background and vertical
+// padding. Put a Container inside it for the content's width.
+//   tone   the background, a theme role (ADR-0006):
+//            light   none, the page shows through (default)
+//            muted   the off-white surface
+//            dark    the dark band
+//            indigo  the Indigo band
+//   space  vertical padding, one of the steps in ../lib/layout.ts ('2xl' by default)
+//   labelledby  the id of the section's Heading, which names it
+//   label  a name of its own, only for a section with no visible heading
+// Always a <section>, so every Band is a named region. Classes passed add to
+// it (relative, isolate, a border); other attributes (data-*) reach it.
+import type { HTMLAttributes } from 'astro/types';
+import { spaces, tones, type BandTone, type Space } from '../lib/layout';
+
+type Props = Omit<HTMLAttributes<'section'>, 'aria-labelledby' | 'aria-label'> & {
+  tone?: BandTone;
+  space?: Space;
+} & ({ labelledby: string; label?: never } | { label: string; labelledby?: never });
+
+const { tone = 'light', space = '2xl', labelledby, label, class: className, ...rest } = Astro.props;
+---
+
+<section aria-labelledby={labelledby} aria-label={label} class:list={[tones[tone], spaces[space], className]} {...rest}><slot /></section>

@@ -5,9 +5,10 @@
 //
 // `band` gives it its own full-width strip with a rule under it, as below the
 // hero on Our Work, Industry and Case Study pages; otherwise it sits inline
-// in whatever holds it.
-import type { Trail } from '../lib/trails';
+// in whatever holds it. Props: `trail`, `band`, and classes for spacing.
 import { Breadcrumb, BreadcrumbItem, BreadcrumbLink, BreadcrumbList, BreadcrumbPage, BreadcrumbSeparator } from '@/components/ui/breadcrumb';
+import { contained } from '../lib/layout';
+import type { Trail } from '../lib/trails';
 
 interface Props {
   trail: Trail;
@@ -21,7 +22,7 @@ const last = trail.length - 1;
 
 <Breadcrumb aria-label="Breadcrumb" class:list={['type-caption lg:text-base', band && 'border-b border-border bg-panel', className]}>
   {/* Text keeps the colour of whatever holds it (white on a dark hero). */}
-  <BreadcrumbList class:list={['gap-2 text-[length:inherit] text-inherit sm:gap-2', band && 'mx-auto max-w-7xl px-5 py-4 sm:px-6 lg:py-5']}>
+  <BreadcrumbList class:list={['gap-2 text-[length:inherit] text-inherit sm:gap-2', band && [contained(), 'py-4 lg:py-5']]}>
     {
       trail.map((step, i) => (
         <>

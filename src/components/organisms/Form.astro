@@ -23,8 +23,11 @@
 //
 // `preview` shows a state without typing, for the style guide.
 import { Button } from '@/components/ui/button';
+import FormField from '../molecules/FormField.astro';
+import LinkedText from '../molecules/LinkedText.astro';
 import { brandButton, focusOutline } from '../lib/button';
-import { contactForm, newsletterForm, formMessages, type ConsentText } from '../../data/forms';
+import { smallText, formTones } from '../lib/form-styles';
+import { contactForm, newsletterForm, formMessages } from '../../data/forms';
 
 interface Props {
   kind: 'contact' | 'newsletter';
@@ -38,30 +41,7 @@ const indigo = kind === 'newsletter';
 const id = `${idPrefix}-form`;
 const showErrors = preview === 'errors';
 
-const tone = indigo
-  ? {
-      input: 'border-2 border-transparent bg-field-on-indigo py-3.5 text-base leading-6 text-inverse placeholder:text-inverse aria-invalid:border-detail lg:text-lg lg:leading-7 focus-visible:outline-inverse',
-      error: 'bg-error-fill px-2 py-1 text-inverse',
-      consent: 'bg-field-on-indigo px-4.5 py-3.5 text-inverse',
-      checkbox: 'accent-checkbox-on-indigo focus-visible:outline-inverse',
-      link: 'text-inverse',
-    }
-  : {
-      input: 'border border-border bg-field py-3.5 text-lg leading-7 text-heading placeholder:text-body aria-invalid:border-error aria-invalid:ring-1 aria-invalid:ring-error focus-visible:outline-focus',
-      error: 'bg-error-fill px-2 py-1 text-error-foreground',
-      consent: 'text-body',
-      checkbox: 'accent-checkbox focus-visible:outline-focus',
-      link: 'text-body',
-    };
-
-// Splits a consent text around its linked word.
-const parts = ({ text, link }: ConsentText) => {
-  if (!link) return { before: text, link: undefined, after: '' };
-  const at = text.indexOf(link.word);
-  return { before: text.slice(0, at), link, after: text.slice(at + link.word.length) };
-};
-const label = parts(form.consent.label);
-const notes = form.consent.notes.map(parts);
+const tone = formTones[indigo ? 'indigo' : 'light'];
 
 const submitClass = indigo
   ? 'w-full justify-between gap-4 border-0 bg-button-dark px-6.5 py-4 text-base leading-6 text-button-dark-foreground hover:bg-button-dark-hover hover:text-button-dark-hover-foreground focus-visible:outline-inverse lg:text-lg lg:leading-7'
@@ -76,41 +56,7 @@ const submitClass = indigo
   class:list={['grid', indigo ? 'gap-3' : 'gap-7']}
 >
   <div class:list={['grid sm:grid-cols-2', indigo ? 'gap-3' : 'gap-3.5']}>
-    {
-      form.fields.map((field) => {
-        const inputId = `${idPrefix}-${field.name}`;
-        const invalid = showErrors && field.required;
-        return (
-          <div class:list={[field.wide && 'sm:col-span-2']}>
-            <label for={inputId} class="sr-only">
-              {field.label}
-            </label>
-            <div class="relative">
-              {indigo && field.required && (
-                <span aria-hidden="true" class="pointer-events-none absolute start-5 top-1/2 -translate-y-1/2 font-semibold text-detail lg:text-lg">
-                  *
-                </span>
-              )}
-              <input
-                id={inputId}
-                name={field.name}
-                type={field.type}
-                autocomplete={field.autocomplete}
-                placeholder={field.placeholder}
-                required={field.required}
-                aria-describedby={`${inputId}-error`}
-                aria-invalid={invalid ? 'true' : undefined}
-                data-field
-                class:list={['block w-full px-8 font-semibold', focusOutline, tone.input]}
-              />
-            </div>
-            <p id={`${inputId}-error`} hidden={!invalid} class:list={['mt-1 text-xs font-medium', tone.error]}>
-              {invalid ? formMessages.required : ''}
-            </p>
-          </div>
-        );
-      })
-    }
+    {form.fields.map((field) => <FormField field={field} idPrefix={idPrefix} tone={indigo ? 'indigo' : 'light'} invalid={showErrors && field.required} />)}
     {
       indigo && (
         <div class="sm:col-start-2">
@@ -124,7 +70,7 @@ const submitClass = indigo
   </div>
 
   <div class:list={[!indigo && 'flex flex-col gap-7 sm:flex-row sm:items-start sm:justify-between sm:gap-10']}>
-    <div class:list={['text-xs font-medium', tone.consent]}>
+    <div class:list={[smallText, tone.consent]}>
       <div class="flex items-center gap-4">
         <input
           id={`${idPrefix}-consent`}
@@ -134,18 +80,14 @@ const submitClass = indigo
           class:list={['size-5.5 shrink-0', focusOutline, tone.checkbox]}
         />
         <label for={`${idPrefix}-consent`}>
-          {label.before}
-          {label.link && <a href={label.link.href} class:list={['underline', tone.link]}>{label.link.word}</a>}
-          {label.after}
+          <LinkedText text={form.consent.label} linkClass={tone.link} />
         </label>
       </div>
       <div class:list={['mt-3 grid gap-1', !indigo && 'ps-10']}>
         {
-          notes.map((note) => (
+          form.consent.notes.map((note) => (
             <p>
-              {note.before}
-              {note.link && <a href={note.link.href} class:list={['underline', tone.link]}>{note.link.word}</a>}
-              {note.after}
+              <LinkedText text={note} linkClass={tone.link} />
             </p>
           ))
         }
@@ -160,7 +102,7 @@ const submitClass = indigo
     }
   </div>
 
-  <p data-form-summary hidden={!showErrors} class:list={['text-xs font-medium', tone.error]}>{formMessages.summary}</p>
+  <p data-form-summary hidden={!showErrors} class:list={[smallText, tone.error]}>{formMessages.summary}</p>
 </form>
 
 <div

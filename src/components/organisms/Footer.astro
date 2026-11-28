@@ -3,8 +3,10 @@
 // accreditations, copyright and legal links. Laid out as on the live site,
 // except the logo is the tagline lockup: page 11 of the guidelines names the
 // website as its use, and the header already carries the plain lockup.
-// The social links are Fulldev icon Buttons.
+// The social links are Fulldev icon Buttons. No props.
 import { Button } from '@/components/ui/button';
+import Container from '../atoms/Container.astro';
+import Heading from '../atoms/Heading.astro';
 import Logo from '../atoms/Logo.astro';
 import Icon from '../atoms/Icon.astro';
 import { officeCities, footerLinks, legalLinks, socialLinks, accreditations } from '../../data/site';
@@ -13,16 +15,16 @@ const year = new Date().getFullYear();
 ---
 
 <footer class="bg-footer text-footer-text">
-  <div class="mx-auto max-w-7xl px-5 py-12 sm:px-6">
+  <Container space="sm">
     <a href="/" aria-label="Chesamel home" class="-ml-4 inline-block rounded-md focus-visible:outline-2 focus-visible:outline-inverse">
       <Logo variant="tagline-lockup" tone="on-dark" height={40} />
     </a>
 
     <div class="mt-6 border-t border-footer-rule pt-6">
-      <h2 class="type-tag flex items-center gap-2 text-footer-text">
+      <Heading level={2} look="tag" class="flex items-center gap-2 text-footer-text">
         <span aria-hidden="true" class="inline-block size-1.5 rounded-full bg-footer-marker"></span>
         Global offices
-      </h2>
+      </Heading>
       <ul class="mt-4 flex flex-wrap gap-x-6 gap-y-2 font-semibold text-footer-heading">
         {officeCities.map((city) => <li>{city}</li>)}
       </ul>
@@ -65,5 +67,5 @@ const year = new Date().getFullYear();
         {legalLinks.map((link) => <li><a href={link.href} class="hover:text-inverse hover:underline focus-visible:text-inverse focus-visible:underline">{link.label}</a></li>)}
       </ul>
     </div>
-  </div>
+  </Container>
 </footer>

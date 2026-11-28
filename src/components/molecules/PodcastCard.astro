@@ -1,0 +1,35 @@
+---
+// Podcast card, on the Podcast listing: the episode's title as a link to its
+// page, the guest and date, a short excerpt and the platforms it is on, as
+// an <article>. Props: `podcast` (a Podcast entry) and `headingLevel` for
+// its title (3 by default).
+import Heading from '../atoms/Heading.astro';
+import ListenLinks from './ListenLinks.astro';
+import { panelHeading, type HeadingLevel } from '../lib/heading';
+import { addressOf, excerpt, type Podcast } from '../../content/insight-items';
+import { formatDate, isoDate } from '../../content/shared';
+
+interface Props {
+  podcast: Podcast;
+  headingLevel?: HeadingLevel;
+}
+
+const { podcast, headingLevel = 3 } = Astro.props;
+const { title, guest, date, listen } = podcast.data;
+---
+
+<article class="border border-border p-6" data-component="podcast-card">
+  <Heading level={headingLevel} class:list={[panelHeading, 'leading-tight']}>
+    <a href={addressOf(podcast)} class="hover:underline">
+      {title}
+    </a>
+  </Heading>
+  <p class="type-caption mt-3 flex flex-wrap gap-x-6 gap-y-1">
+    <span>
+      with our guest <strong class="font-semibold text-heading">{guest}</strong>
+    </span>
+    <time datetime={isoDate(date)}>{formatDate(date)}</time>
+  </p>
+  <p class="mt-4">{excerpt(podcast.body ?? '')}</p>
+  <ListenLinks listen={listen} episode={title} class="mt-5" />
+</article>

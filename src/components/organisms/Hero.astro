@@ -15,9 +15,13 @@
 // Moving content needs a pause (WCAG 2.2.2): one button pauses both the video
 // and the word slider. Screen readers always hear the first word, so the
 // heading's name does not change under them.
-import Button from '../atoms/Button.astro';
+import Band from '../atoms/Band.astro';
+import Container from '../atoms/Container.astro';
+import Heading from '../atoms/Heading.astro';
 import Icon from '../atoms/Icon.astro';
+import ButtonRow from '../molecules/ButtonRow.astro';
 import type { ButtonAction } from '../lib/button';
+import type { HeadingLevel } from '../lib/heading';
 import { pillars } from '../../data/pillars';
 
 // Each word's colour role, written out in full so Tailwind sees the classes.
@@ -36,7 +40,7 @@ interface Props {
   before?: string;
   words: [HeroWord, ...HeroWord[]];
   after?: string;
-  headingLevel?: 'h1' | 'h2';
+  headingLevel?: HeadingLevel;
   image: { src: string; srcset?: string };
   video?: string;
   actions: ButtonAction[];
@@ -44,11 +48,14 @@ interface Props {
   solutions?: boolean;
 }
 
-const { before, words, after, headingLevel: Heading = 'h1', image, video, actions, solutions = false } = Astro.props;
+const { before, words, after, headingLevel = 1, image, video, actions, solutions = false } = Astro.props;
 ---
 
-<section
-  class="relative isolate overflow-hidden bg-band-dark"
+<Band
+  labelledby="hero-heading"
+  tone="dark"
+  space="none"
+  class="relative isolate overflow-hidden"
   data-component="hero"
   data-hero
   data-words={JSON.stringify(words.map((w) => ({ text: w.text, colour: wordColours[w.tone] })))}
@@ -64,16 +71,14 @@ const { before, words, after, headingLevel: Heading = 'h1', image, video, action
   />
   {video && <template data-hero-video><video src={video} muted loop playsinline preload="auto" aria-hidden="true" class="absolute inset-0 -z-10 size-full object-cover"></video></template>}
   <div aria-hidden="true" class="absolute inset-0 -z-10 bg-gradient-to-r from-hero-shade-start via-hero-shade-middle to-hero-shade-end"></div>
-  <div class="mx-auto flex min-h-136 max-w-7xl flex-col justify-center px-5 pt-28 pb-20 sm:px-6 lg:min-h-[min(56rem,100svh)] xl:pe-120">
-    <Heading class="type-heading-1 text-5xl text-inverse sm:text-7xl">
+  <Container class="flex min-h-136 flex-col justify-center pt-28 pb-20 lg:min-h-[min(56rem,100svh)] xl:pe-120">
+    <Heading level={headingLevel} look="heading-1" id="hero-heading" class="text-5xl text-inverse sm:text-7xl">
       {before && <>{before}{' '}</>}<span class="relative inline-block overflow-hidden bg-highlight-marker px-2 align-bottom"
         ><span class="sr-only">{words[0].text}</span><span aria-hidden="true" class:list={['hero-word inline-block', wordColours[words[0].tone]]} data-hero-word>{words[0].text}</span></span
       >{after && <><br />{after}</>}
     </Heading>
-    <div class="mt-10 flex flex-wrap gap-3">
-      {actions.map((a) => <Button href={a.href} tone={a.tone}>{a.label}</Button>)}
-    </div>
-  </div>
+    <ButtonRow actions={actions} class="mt-10" />
+  </Container>
 
   {
     solutions && (
@@ -111,7 +116,7 @@ const { before, words, after, headingLevel: Heading = 'h1', image, video, action
     <Icon name="pause" class="size-4" data-icon-pause />
     <Icon name="play" class="hidden size-4" data-icon-play />
   </button>
-</section>
+</Band>
 
 <style>
   .hero-word.out {

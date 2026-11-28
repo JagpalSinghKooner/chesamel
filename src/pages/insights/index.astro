@@ -3,10 +3,14 @@
 // "/insights/news/" tile (left out) and an empty Reports link with no tile
 // (given a proper tile here). Each tile is a Fulldev Card.
 import { Card } from '@/components/ui/card';
-import { brandCard } from '../../components/lib/card';
 import Base from '../../layouts/Base.astro';
+import Band from '../../components/atoms/Band.astro';
+import Container from '../../components/atoms/Container.astro';
+import Heading from '../../components/atoms/Heading.astro';
+import SectionHeading from '../../components/molecules/SectionHeading.astro';
 import InsightsHero from '../../components/organisms/InsightsHero.astro';
 import GetStartedCta from '../../components/organisms/GetStartedCta.astro';
+import { brandCard } from '../../components/lib/card';
 import { home } from '../../components/lib/trails';
 import { pageMeta } from '../../lib/seo';
 
@@ -22,24 +26,27 @@ const trail = [home, { label: 'Insights' }];
 
 <Base seo={{ ...pageMeta('/insights/'), breadcrumb: trail }}>
   <InsightsHero heading="Insights" text="Check out our latest thoughts, business updates, and original content." trail={trail} />
-  <section aria-labelledby="collection" class="mx-auto max-w-7xl px-5 py-16 sm:px-6 lg:py-20">
-    <p class="type-caption">/ delve deeper into our full range of insights</p>
-    <h2 id="collection" class="type-heading-2 mt-2">Our Insights Collection</h2>
-    <ul class="mt-10 grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
-      {
-        tiles.map((t) => (
-          <li>
-            <Card as="a" href={t.href} class:list={[brandCard, 'group h-full min-h-48 border border-border p-6 hover:border-primary']}>
-              <h3 class="type-heading-3 group-hover:underline">{t.title}</h3>
-              <p class="type-caption mt-3">{t.eyebrow}</p>
-              <p class="mt-auto pt-6 text-sm font-semibold text-heading">
-                discover insights <span aria-hidden="true">↗</span>
-              </p>
-            </Card>
-          </li>
-        ))
-      }
-    </ul>
-  </section>
+  <Band labelledby="collection" space="xl">
+    <Container>
+      <SectionHeading id="collection" heading="Our Insights Collection" eyebrow="/ delve deeper into our full range of insights" eyebrowLook="caption" />
+      <ul class="mt-10 grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
+        {
+          tiles.map((t) => (
+            <li>
+              <article class="h-full">
+                <Card as="a" href={t.href} class:list={[brandCard, 'group h-full min-h-48 border border-border p-6 hover:border-primary']}>
+                  <Heading level={3} look="heading-3" class="group-hover:underline">{t.title}</Heading>
+                  <p class="type-caption mt-3">{t.eyebrow}</p>
+                  <p class="mt-auto pt-6 text-sm font-semibold text-heading">
+                    discover insights <span aria-hidden="true">↗</span>
+                  </p>
+                </Card>
+              </article>
+            </li>
+          ))
+        }
+      </ul>
+    </Container>
+  </Band>
   <GetStartedCta />
 </Base>

@@ -9,6 +9,9 @@
 // filtered view can be shared. An item with no Industry is shown while no
 // Industry is chosen and hidden once one is.
 //
+// Props: `filters`, `total`, `noun`, `tone`, and for paging `perPage`,
+// `page`, `pageHref` and `pagerLabel`. The slot holds the items.
+//
 // Each filter is a Fulldev Toggle Group (ADR-0005): Data Slot keeps one button
 // pressed, sets aria-pressed and moves between the buttons with the arrow keys.
 //
@@ -20,6 +23,7 @@
 // again brings back the static page and its links.
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
 import Pager from '../molecules/Pager.astro';
+import { toggleButton } from '../lib/button';
 import { pillarLabels, industryLabels } from '../../data/taxonomy';
 
 interface Props {
@@ -36,9 +40,11 @@ interface Props {
   pageHref?: (n: number) => string;
   // Names the pagers' landmarks, e.g. "News pages".
   pagerLabel?: string;
+  class?: string;
+  [key: `data-${string}`]: unknown;
 }
 
-const { filters, total, noun, tone = 'light', perPage, page = 1, pageHref, pagerLabel = 'Pages' } = Astro.props;
+const { filters, total, noun, tone = 'light', perPage, page = 1, pageHref, pagerLabel = 'Pages', class: className, ...rest } = Astro.props;
 const lastPage = perPage ? Math.max(1, Math.ceil(total / perPage)) : 1;
 const options = { pillar: Object.entries(pillarLabels), industry: Object.entries(industryLabels) };
 const dark = tone === 'dark';
@@ -46,13 +52,13 @@ const dark = tone === 'dark';
 // The brand's square outlined filter button, filled Indigo when pressed, in
 // place of Fulldev's rounded grey toggle.
 const filterButton = [
-  'h-auto min-w-0 cursor-pointer whitespace-normal border px-4 py-2 font-semibold transition-none hover:bg-transparent',
-  'data-[state=on]:border-primary data-[state=on]:bg-primary data-[state=on]:text-inverse data-[state=on]:hover:border-primary data-[state=on]:hover:text-inverse',
+  toggleButton,
+  'px-4 py-2 transition-none hover:bg-transparent data-[state=on]:hover:border-primary',
   dark ? 'border-border-on-dark text-body-on-dark hover:border-inverse hover:text-inverse' : 'border-border-strong text-body hover:border-primary hover:text-emphasis',
 ];
 ---
 
-<div data-filtered-listing data-noun-one={noun[0]} data-noun-many={noun[1]} data-per-page={perPage} data-page={page}>
+<div class={className} {...rest} data-filtered-listing data-noun-one={noun[0]} data-noun-many={noun[1]} data-per-page={perPage} data-page={page}>
   <div data-filters hidden class="flex flex-col gap-5">
     {
       filters.map((g) => (

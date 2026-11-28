@@ -1,17 +1,18 @@
 ---
 // Offices Section: a heading over the Office list.
-import OfficeList from '../OfficeList.astro';
+import Band from '../../atoms/Band.astro';
+import Container from '../../atoms/Container.astro';
 import SectionHeading from '../../molecules/SectionHeading.astro';
+import OfficeList from '../OfficeList.astro';
 import type { Section } from '../../../content/page-schemas';
 
 type Props = { id: string; section: Extract<Section, { type: 'offices' }> };
 const { id, section } = Astro.props;
 ---
 
-<section aria-labelledby={id} class="bg-surface">
-  <div class="mx-auto max-w-7xl px-5 py-20 sm:px-6 lg:py-28">
-    <SectionHeading id={id} heading={section.heading} eyebrow={section.eyebrow} />
-    {section.text && <p class="mt-4 max-w-3xl">{section.text}</p>}
-    <div class="mt-10"><OfficeList /></div>
-  </div>
-</section>
+<Band labelledby={id} tone="muted">
+  <Container>
+    <SectionHeading id={id} heading={section.heading} eyebrow={section.eyebrow} text={section.text} />
+    <OfficeList class="mt-10" />
+  </Container>
+</Band>

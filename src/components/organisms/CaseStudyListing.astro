@@ -7,43 +7,45 @@
 // News Pillar filter. `perPage` pages it as the Blog Post listing is paged
 // (#42): Our Work shows 4 a page.
 import CaseStudyCard from '../molecules/CaseStudyCard.astro';
+import type { HeadingLevel } from '../lib/heading';
 import FilteredListing from './FilteredListing.astro';
 import type { CaseStudySummary } from '../../content/case-studies';
 
 interface Props {
   caseStudies: CaseStudySummary[];
   filters?: ('pillar' | 'industry')[];
-  headingLevel?: 'h2' | 'h3' | 'h4';
+  headingLevel?: HeadingLevel;
+  class?: string;
   tone?: 'light' | 'dark';
   perPage?: number;
   page?: number;
   pageHref?: (n: number) => string;
 }
 
-const { caseStudies, filters = ['pillar', 'industry'], headingLevel = 'h3', tone = 'light', perPage, page = 1, pageHref } = Astro.props;
+const { caseStudies, filters = ['pillar', 'industry'], headingLevel = 3, tone = 'light', perPage, page = 1, pageHref, class: className } = Astro.props;
 const onPage = (i: number) => !perPage || Math.floor(i / perPage) + 1 === page;
 const labels = { pillar: 'Service', industry: 'Industry' };
 ---
 
-<div data-component="case-study-listing">
-  <FilteredListing
-    filters={filters.map((key) => ({ key, label: labels[key] }))}
-    total={caseStudies.length}
-    noun={['Case Study', 'Case Studies']}
-    tone={tone}
-    perPage={perPage}
-    page={page}
-    pageHref={pageHref}
-    pagerLabel="Case Study pages"
-  >
-    <ul class="mt-4 grid gap-6 md:grid-cols-2">
-      {
-        caseStudies.map((caseStudy, i) => (
-          <li hidden={!onPage(i)} data-pillars={caseStudy.pillars.join(' ')} data-industries={caseStudy.industries.join(' ')}>
-            <CaseStudyCard caseStudy={caseStudy} headingLevel={headingLevel} tone={tone} />
-          </li>
-        ))
-      }
-    </ul>
-  </FilteredListing>
-</div>
+<FilteredListing
+  class={className}
+  data-component="case-study-listing"
+  filters={filters.map((key) => ({ key, label: labels[key] }))}
+  total={caseStudies.length}
+  noun={['Case Study', 'Case Studies']}
+  tone={tone}
+  perPage={perPage}
+  page={page}
+  pageHref={pageHref}
+  pagerLabel="Case Study pages"
+>
+  <ul class="mt-4 grid gap-6 md:grid-cols-2">
+    {
+      caseStudies.map((caseStudy, i) => (
+        <li hidden={!onPage(i)} data-pillars={caseStudy.pillars.join(' ')} data-industries={caseStudy.industries.join(' ')}>
+          <CaseStudyCard caseStudy={caseStudy} headingLevel={headingLevel} tone={tone} />
+        </li>
+      ))
+    }
+  </ul>
+</FilteredListing>

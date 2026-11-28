@@ -16,10 +16,13 @@ import IndustriesSection from './sections/IndustriesSection.astro';
 import JoinUsSection from './sections/JoinUsSection.astro';
 import RolesSection from './sections/RolesSection.astro';
 import OfficesSection from './sections/OfficesSection.astro';
+import Container from '../atoms/Container.astro';
+import Prose from '../atoms/Prose.astro';
 import CaseStudySlider from './CaseStudySlider.astro';
 import ClientLogos from './home/ClientLogos.astro';
 import ConnectWithUs from './home/ConnectWithUs.astro';
 import CtaBlock from './CtaBlock.astro';
+import { closingActions } from '../lib/button';
 import { getCaseStudies, summariseCaseStudy } from '../../content/case-studies';
 import type { Section } from '../../content/page-schemas';
 
@@ -92,23 +95,14 @@ const caseStudiesFor = (pillar?: string) => {
         return <RolesSection id={id} section={section} />;
       case 'body':
         return (
-          <div class="mx-auto max-w-3xl px-5 py-16 sm:px-6 lg:py-20">
-            <div class="blog-body" data-page-body>
+          <Container width="narrow" space="xl">
+            <Prose data-page-body>
               <slot />
-            </div>
-          </div>
+            </Prose>
+          </Container>
         );
       case 'cta':
-        return (
-          <CtaBlock
-            heading={section.heading}
-            text={section.text}
-            actions={[
-              { label: 'What We Do', href: '/what-we-do/', tone: 'cta' },
-              { label: "Let's Chat", href: '/contact/', tone: 'outline' },
-            ]}
-          />
-        );
+        return <CtaBlock heading={section.heading} text={section.text} actions={closingActions} />;
     }
   })
 }

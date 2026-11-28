@@ -1,6 +1,9 @@
 ---
 // Roles Section: a Careers job card for each open role (every Page under
 // /careers/), newest first, three across from 1024px, as on live (#42).
+import Band from '../../atoms/Band.astro';
+import Container from '../../atoms/Container.astro';
+import Heading from '../../atoms/Heading.astro';
 import CareerCard from '../../molecules/CareerCard.astro';
 import { getRoles, pageAddress } from '../../../content/pages';
 import type { Section } from '../../../content/page-schemas';
@@ -10,9 +13,9 @@ const { id, section } = Astro.props;
 const roles = await getRoles();
 ---
 
-<section aria-labelledby={id}>
-  <div class="mx-auto max-w-7xl px-5 py-20 sm:px-6 lg:py-28">
-    <h2 id={id} class="type-heading-2">{section.heading}</h2>
+<Band labelledby={id}>
+  <Container>
+    <Heading level={2} look="heading-2" id={id}>{section.heading}</Heading>
     <p class="type-caption mt-4">{roles.length} {roles.length === 1 ? 'role' : 'roles'}</p>
     <ul class="mt-8 grid gap-6 md:grid-cols-2 lg:grid-cols-3">
       {
@@ -23,5 +26,5 @@ const roles = await getRoles();
         ))
       }
     </ul>
-  </div>
-</section>
+  </Container>
+</Band>

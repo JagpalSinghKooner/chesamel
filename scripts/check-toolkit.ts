@@ -16,19 +16,26 @@
 //
 //   npm run check:toolkit
 //
+// And ADR-0007's structure, in src/components/:
+//   - every Component sits in a layer: atoms/, molecules/, organisms/ (or
+//     lib/ for non-visual helpers, ui/ for the Fulldev copies);
+//   - imports never point up a layer. An atom imports atoms, lib/ and ui/; a
+//     molecule also molecules; an organism also organisms. Nothing in
+//     src/components/ imports a page or a layout.
+//
 // Prints each violation as file:line and exits 1 if there are any. The
 // Playwright spec tests/toolkit-check.spec.ts runs the same check, so
 // `Build and test` fails on a violation too.
 
 import { readFileSync } from 'node:fs';
 import { readdir, readFile } from 'node:fs/promises';
-import { join, relative, sep } from 'node:path';
+import { join, posix, relative, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 export interface Violation {
   file: string;
   line: number;
-  rule: 'inline-svg' | 'hex' | 'colour-function' | 'colour-keyword' | 'colour-class' | 'colour-opacity' | 'keyframes' | 'arbitrary-value';
+  rule: 'inline-svg' | 'hex' | 'colour-function' | 'colour-keyword' | 'colour-class' | 'colour-opacity' | 'keyframes' | 'arbitrary-value' | 'import-direction' | 'component-layer';
   text: string;
 }
 
@@ -172,6 +179,44 @@ function colourViolations(file: string, line: string): Violation['rule'][] {
   return found;
 }
 
+// ---- Structure (ADR-0007) ----
+
+const COMPONENTS = 'src/components/';
+// Each layer's rank: a file may import from its own rank or lower.
+const LAYERS: Record<string, number> = { ui: 0, lib: 0, atoms: 1, molecules: 2, organisms: 3 };
+const ABOVE_COMPONENTS = ['src/pages/', 'src/layouts/'];
+
+// The layer a file in src/components/ sits in, or undefined at the top level.
+const layerOf = (file: string) => {
+  const folder = file.slice(COMPONENTS.length).split('/')[0];
+  return folder in LAYERS && file.slice(COMPONENTS.length).includes('/') ? folder : undefined;
+};
+
+// The repo path an import points at, for relative and @/ imports.
+function importTarget(file: string, spec: string): string | undefined {
+  if (spec.startsWith('@/')) return posix.join('src', spec.slice(2));
+  if (spec.startsWith('.')) return posix.normalize(posix.join(posix.dirname(file), spec));
+  return undefined;
+}
+
+const IMPORT = /(?:\bfrom\s*|\bimport\s*\(?\s*)['"]([^'"]+)['"]/g;
+
+export function structureViolations(file: string, text: string): Violation[] {
+  if (!file.startsWith(COMPONENTS) || file.startsWith(VENDORED) || !CODE.test(file)) return [];
+  const layer = layerOf(file);
+  if (!layer) return [{ file, line: 1, rule: 'component-layer', text: `${file} is not in atoms/, molecules/, organisms/ or lib/` }];
+  const found: Violation[] = [];
+  text.split('\n').forEach((line, i) => {
+    for (const m of line.matchAll(IMPORT)) {
+      const target = importTarget(file, m[1]);
+      if (!target) continue;
+      const up = ABOVE_COMPONENTS.some((dir) => target.startsWith(dir)) || (target.startsWith(COMPONENTS) && (LAYERS[layerOf(target) ?? ''] ?? 0) > LAYERS[layer]);
+      if (up) found.push({ file, line: i + 1, rule: 'import-direction', text: line.trim() });
+    }
+  });
+  return found;
+}
+
 export function findViolations(file: string, text: string): Violation[] {
   if (file.startsWith(VENDORED)) return [];
   const toolkit = CHECKED.some((dir) => file.startsWith(dir));
@@ -202,7 +247,9 @@ export async function checkRepo(): Promise<Violation[]> {
   const found: Violation[] = [];
   for await (const path of walk(join(ROOT, COLOUR_CHECKED))) {
     const file = relative(ROOT, path).split(sep).join('/');
-    if (TEXT.test(file)) found.push(...findViolations(file, await readFile(path, 'utf8')));
+    if (!TEXT.test(file)) continue;
+    const text = await readFile(path, 'utf8');
+    found.push(...findViolations(file, text), ...structureViolations(file, text));
   }
   return found;
 }
@@ -213,7 +260,7 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const found = await checkRepo();
   for (const v of found) console.error(formatViolation(v));
   if (found.length) {
-    console.error(`\n${found.length} Toolkit rule violation(s). See docs/adr/0005-build-components-on-fulldev-ui.md, Toolkit, and docs/adr/0006-copy-live-colours-through-theme-roles.md.`);
+    console.error(`\n${found.length} Toolkit rule violation(s). See docs/adr/0005-build-components-on-fulldev-ui.md, Toolkit, docs/adr/0006-copy-live-colours-through-theme-roles.md and docs/adr/0007-atomic-components-semantic-html-dry.md.`);
     process.exit(1);
   }
   console.log('Toolkit rules: no violations.');

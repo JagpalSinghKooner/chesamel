@@ -3,8 +3,15 @@
 // Industries, Podcasts, Webinars, Reports): the heading, one line of text and
 // the brandmark rings, with the breadcrumb as a strip below, as on the live
 // site.
-import Breadcrumb from '../molecules/Breadcrumb.astro';
+// Props: `heading`, `text`, `trail` (the breadcrumb strip below, ending
+// with this page; none when omitted) and `headingLevel` (1 by default).
+import Band from '../atoms/Band.astro';
 import BrandmarkRings from '../atoms/BrandmarkRings.astro';
+import Container from '../atoms/Container.astro';
+import Heading from '../atoms/Heading.astro';
+import Breadcrumb from '../molecules/Breadcrumb.astro';
+import { heroTitle, type HeadingLevel } from '../lib/heading';
+import { heroRings } from '../lib/rings';
 import type { Trail } from '../lib/trails';
 
 interface Props {
@@ -12,18 +19,18 @@ interface Props {
   text: string;
   // The breadcrumb strip below, ending with this page; none when omitted.
   trail?: Trail;
-  // h1 on a page; lower where the hero is shown as a sample.
-  headingLevel?: 'h1' | 'h4';
+  // 1 on a page; lower where the hero is shown as a sample.
+  headingLevel?: HeadingLevel;
 }
 
-const { heading, text, trail, headingLevel: Heading = 'h1' } = Astro.props;
+const { heading, text, trail, headingLevel = 1 } = Astro.props;
 ---
 
-<section class="relative isolate overflow-hidden bg-band-indigo text-inverse" data-component="insights-hero">
-  <BrandmarkRings on="brand" class="absolute -end-32 -bottom-48 -z-10 size-96 sm:size-136 lg:-end-16 lg:-bottom-56 lg:size-176" />
-  <div class="mx-auto max-w-7xl px-5 py-20 sm:px-6 lg:py-32">
-    <Heading class="type-heading-1 text-5xl text-inverse sm:text-6xl lg:text-7xl">{heading}</Heading>
+<Band labelledby="insights-hero-heading" tone="indigo" space="3xl" class="relative isolate overflow-hidden text-inverse" data-component="insights-hero">
+  <BrandmarkRings on="brand" class={heroRings} />
+  <Container>
+    <Heading level={headingLevel} id="insights-hero-heading" class:list={[heroTitle, 'text-inverse']}>{heading}</Heading>
     <p class="type-subheading mt-6 max-w-2xl text-inverse lg:text-2xl">{text}</p>
-  </div>
-</section>
+  </Container>
+</Band>
 {trail && <Breadcrumb band trail={trail} />}

@@ -6,7 +6,13 @@ import { roleGroups, roleOf, paletteValues } from '../design-system/colours';
 import themeCss from '../styles/theme.css?raw';
 import { palette } from '../data/theme';
 import { pillars } from '../data/pillars';
+import Band from '../components/atoms/Band.astro';
+import Container from '../components/atoms/Container.astro';
+import Heading from '../components/atoms/Heading.astro';
+import Tag from '../components/atoms/Tag.astro';
 import Logo from '../components/atoms/Logo.astro';
+import StyleGuideSample from '../components/organisms/StyleGuideSample.astro';
+import { contained, tones as bandTones, type BandTone } from '../components/lib/layout';
 import Icon from '../components/atoms/Icon.astro';
 import { brandIcons, interfaceIcons, type IconName } from '../design-system/icons';
 import Header from '../components/organisms/Header.astro';
@@ -87,12 +93,12 @@ const brand = paletteValues(themeCss, 'brand');
 ---
 
 <Base seo={{ title: 'Style guide | Chesamel', description: 'The Chesamel Design System: brand colours, type and every Component.' }}>
-  <div class="mx-auto max-w-5xl px-6 py-16">
-    <h1 class="type-heading-1">Style guide</h1>
+  <Container width="medium" class="py-16">
+    <Heading level={1} look="heading-1">Style guide</Heading>
     <p class="type-subheading mt-4">Every colour and type style in the Chesamel Design System.</p>
 
-    <section aria-labelledby="colours" class="mt-16">
-      <h2 id="colours" class="type-heading-2">Colours</h2>
+    <Band labelledby="colours" space="none" class="mt-16">
+      <Heading level={2} look="heading-2" id="colours">Colours</Heading>
       <p class="type-body mt-3 max-w-3xl">
         Every colour is a role in <code>src/styles/theme.css</code> (ADR-0006), filled by the palette that
         <code>src/data/theme.ts</code> picks: <code>{palette}</code> now. Components name roles, never colours. Each
@@ -101,7 +107,7 @@ const brand = paletteValues(themeCss, 'brand');
       {
         roleGroups.map((group) => (
           <div class="mt-10">
-            <h3 class="type-heading-3">{group.title}</h3>
+            <Heading level={3} look="heading-3">{group.title}</Heading>
             <ul class="mt-6 grid grid-cols-2 gap-6 sm:grid-cols-3 lg:grid-cols-4">
               {group.roles.map((r) => (
                 <li data-role={roleOf(r)}>
@@ -119,7 +125,7 @@ const brand = paletteValues(themeCss, 'brand');
         ))
       }
       <div class="mt-10">
-        <h3 class="type-heading-3">Pillar accents</h3>
+        <Heading level={3} look="heading-3">Pillar accents</Heading>
         <p class="type-body mt-3 max-w-2xl">
           Each Pillar, and its Services, has one accent role, from <code>accent</code> in <code>src/data/pillars.ts</code>.
           Set it as <code>data-accent</code> and the <code>pillar</code>, <code>pillar-text</code> and <code>pillar-fill</code> utilities
@@ -135,10 +141,10 @@ const brand = paletteValues(themeCss, 'brand');
           ))}
         </ul>
       </div>
-    </section>
+    </Band>
 
-    <section aria-labelledby="logos" class="mt-20" data-style-guide="logos">
-      <h2 id="logos" class="type-heading-2">Logo</h2>
+    <Band labelledby="logos" space="none" class="mt-20" data-style-guide="logos">
+      <Heading level={2} look="heading-2" id="logos">Logo</Heading>
       <p class="type-body mt-3 max-w-2xl">
         <code>Logo</code> Component. White on Indigo or Black, Black on white; the brandmark may also be Indigo on white.
         Clear space is built in, so never add your own margin to squeeze it.
@@ -146,7 +152,7 @@ const brand = paletteValues(themeCss, 'brand');
       {
         logoExamples.map((l) => (
           <div class="mt-10">
-            <h3 class="type-heading-3">{l.title}</h3>
+            <Heading level={3} look="heading-3">{l.title}</Heading>
             <p class="type-caption mt-2">{l.note}</p>
             <div class="mt-4 flex flex-wrap gap-4">
               <div class="rounded-lg bg-band-dark p-4"><span class="block outline-1 outline-dashed outline-border-strong"><Logo variant={l.variant} tone="on-dark" height={48} /></span></div>
@@ -156,7 +162,7 @@ const brand = paletteValues(themeCss, 'brand');
         ))
       }
       <div class="mt-10">
-        <h3 class="type-heading-3">Brandmark</h3>
+        <Heading level={3} look="heading-3">Brandmark</Heading>
         <p class="type-caption mt-2">Clear space: the corner circles on page 9 of the guidelines, about a quarter of its height.</p>
         <div class="mt-4 flex flex-wrap gap-4">
           <div class="rounded-lg bg-primary p-4"><span class="block outline-1 outline-dashed outline-inverse"><Logo variant="brandmark" tone="on-dark" height={48} /></span></div>
@@ -164,10 +170,10 @@ const brand = paletteValues(themeCss, 'brand');
           <div class="rounded-lg border border-border bg-panel p-4"><span class="block outline-1 outline-dashed outline-border-strong"><Logo variant="brandmark" tone="brand" height={48} /></span></div>
         </div>
       </div>
-    </section>
+    </Band>
 
-    <section aria-labelledby="icons" class="mt-20" data-style-guide="icons">
-      <h2 id="icons" class="type-heading-2">Icons</h2>
+    <Band labelledby="icons" space="none" class="mt-20" data-style-guide="icons">
+      <Heading level={2} look="heading-2" id="icons">Icons</Heading>
       <p class="type-body mt-3 max-w-2xl">
         <code>Icon</code> Component, the only way to show an icon. Interface icons from Lucide, brand logos from Simple
         Icons. They take the text colour, and are hidden from screen readers unless given a <code>label</code>.
@@ -178,7 +184,7 @@ const brand = paletteValues(themeCss, 'brand');
           { title: 'Brands', names: Object.keys(brandIcons) },
         ].map((group) => (
           <div class="mt-10">
-            <h3 class="type-heading-3">{group.title}</h3>
+            <Heading level={3} look="heading-3">{group.title}</Heading>
             <ul class="mt-4 grid grid-cols-3 gap-6 sm:grid-cols-4 lg:grid-cols-6">
               {group.names.map((name) => (
                 <li class="flex flex-col items-center gap-2 border border-border p-4 text-heading">
@@ -194,10 +200,10 @@ const brand = paletteValues(themeCss, 'brand');
         With a label, for an icon that carries meaning on its own:
         <Icon name="linkedin" label="LinkedIn" class="size-6 text-emphasis" />
       </p>
-    </section>
+    </Band>
 
-    <section aria-labelledby="typography" class="mt-20">
-      <h2 id="typography" class="type-heading-2">Typography</h2>
+    <Band labelledby="typography" space="none" class="mt-20">
+      <Heading level={2} look="heading-2" id="typography">Typography</Heading>
       <p class="type-body mt-3 max-w-2xl">
         Font families are roles too (<code>--font-heading</code>, <code>--font-body</code>, <code>--font-subheading</code>,
         <code>--font-arabic</code>): Figtree throughout in the live palette, DM Sans for subheadings in the brand palette,
@@ -220,80 +226,98 @@ const brand = paletteValues(themeCss, 'brand');
           <p lang="ar" dir="rtl" class="type-body mt-2 text-xl">آمن بأن كل شيء ممكن</p>
         </li>
       </ul>
-    </section>
-  </div>
+    </Band>
+  </Container>
 
-  <section aria-labelledby="components" class="mt-20" data-style-guide="components">
-    <div class="mx-auto max-w-5xl px-6">
-      <h2 id="components" class="type-heading-2">Components</h2>
-      <p class="type-body mt-3 max-w-2xl">Shown full width, as they appear on the site.</p>
-    </div>
-    <h3 class="type-heading-3 mx-auto mt-12 mb-4 max-w-5xl px-6">Header</h3>
-    <Header idPrefix="style-guide" />
-    <h3 class="type-heading-3 mx-auto mt-12 mb-4 max-w-5xl px-6">Hero</h3>
-    <Hero
-      headingLevel="h2"
-      before="Global"
-      words={[
-      { text: 'Business', tone: 'business' },
-      { text: 'Digital', tone: 'digital' },
-      { text: 'Marketing', tone: 'marketing' },
-      { text: 'Workforce', tone: 'workforce' },
-    ]}
-      after="Transformation"
-      image={{ src: '/images/hero-poster-960.webp' }}
-      actions={[
-        { label: 'What We Do', href: '/what-we-do/', tone: 'dark' },
-        { label: 'Our Work', href: '/insights/our-work/', tone: 'primary' },
-      ]}
-    />
-    <h3 class="type-heading-3 mx-auto mt-12 mb-4 max-w-5xl px-6">Pillar cards</h3>
-    <PillarCards headingLevel="h3">
-      <p class="type-body max-w-md">The slot beside the cards takes any introduction, such as “How we add value”.</p>
-    </PillarCards>
-    <h3 class="type-heading-3 mx-auto mt-12 mb-4 max-w-5xl px-6">Call to action</h3>
-    <CtaBlock
-      headingLevel="h3"
-      heading="Want to transform your business?"
-      text="Accelerate your business growth into a new age"
-      actions={[
-        { label: 'What We Do', href: '/what-we-do/', tone: 'cta' },
-        { label: 'Let’s Talk', href: '/contact/', tone: 'outline' },
-      ]}
-    />
-    <h3 class="type-heading-3 mx-auto mt-12 mb-4 max-w-5xl px-6">Blog Post card</h3>
-    <div class="mx-auto max-w-5xl px-6">
-      <p class="type-body mb-6 max-w-2xl">
-        The main label as a tag outlined in its Pillar accent, an arrow box, the title, date and reading time, and the
-        hero image. Hover or focus it: it turns white, the arrow box takes the accent and the image grows.
+  <Band labelledby="components" space="none" class="mt-20" data-style-guide="components">
+    <Container width="medium">
+      <Heading level={2} look="heading-2" id="components">Components</Heading>
+      <p class="type-body mt-3 max-w-2xl">
+        Shown full width, as they appear on the site. They are built in layers (ADR-0007): atoms, then molecules made of
+        atoms, then organisms made of both.
       </p>
-      <div class="max-w-sm"><BlogPostCard post={newestPosts[0]} headingLevel="h4" /></div>
-    </div>
-    <h3 class="type-heading-3 mx-auto mt-12 mb-4 max-w-5xl px-6">Blog Post listing</h3>
-    <div class="mx-auto max-w-5xl px-6">
-      <p class="type-body mb-6 max-w-2xl">Pillar and Industry filters over Blog Post cards, as on News. Shown here with the six newest posts.</p>
-      <BlogPostListing posts={newestPosts} headingLevel="h4" />
-    </div>
-    <h3 class="type-heading-3 mx-auto mt-12 mb-4 max-w-5xl px-6">Case Study card</h3>
-    <div class="mx-auto max-w-5xl px-6">
-      <p class="type-body mb-6 max-w-2xl">
-        Horizontal from 768px, image on the left; stacked on phones. The main label as a tag outlined in its Pillar
-        accent, the client when known, the title and an arrow box. The second carries the “New” badge, as in Our
-        Work’s “Latest Work”.
+    </Container>
+    <StyleGuideSample title="Heading" text="Every heading. The level (h1 to h6) follows the page's heading order; the look is a type style, set apart. Here an h4 wearing Heading 2, then an h4 wearing Heading 3." contained>
+      <Heading level={4} look="heading-2">Believe it’s possible</Heading>
+      <Heading level={4} look="heading-3" class="mt-4">Believe it’s possible</Heading>
+    </StyleGuideSample>
+    <StyleGuideSample title="Tag" text="The Pillar tag on every card: outlined, filled, the “New” badge, and small." contained>
+      <p class="flex flex-wrap items-start gap-3" data-style-guide="tags">
+        <Tag accent="marketing">Marketing Engine</Tag>
+        <Tag variant="filled" accent="digital">Digital Transformation</Tag>
+        <Tag variant="new">New</Tag>
+        <Tag size="sm" accent="hybrid">Hybrid Workforce</Tag>
       </p>
+    </StyleGuideSample>
+    <StyleGuideSample title="Band and Container" text="A Band is one section of a page: its background (tone) and vertical padding (space). A Container inside it sets the content's width and side gutters. Each tone, with the smallest space:" />
+    {
+      (Object.keys(bandTones) as BandTone[]).map((tone) => (
+        <Band label={`Band tone ${tone}`} tone={tone} space="xs" data-band-sample={tone}>
+          <Container width="medium">
+            <p class={tone === 'dark' || tone === 'indigo' ? 'text-inverse' : 'type-body'}><code>tone="{tone}"</code></p>
+          </Container>
+        </Band>
+      ))
+    }
+    <StyleGuideSample title="Header">
+      <Header idPrefix="style-guide" />
+    </StyleGuideSample>
+    <StyleGuideSample title="Hero">
+      <Hero
+        headingLevel={4}
+        before="Global"
+        words={[
+          { text: 'Business', tone: 'business' },
+          { text: 'Digital', tone: 'digital' },
+          { text: 'Marketing', tone: 'marketing' },
+          { text: 'Workforce', tone: 'workforce' },
+        ]}
+        after="Transformation"
+        image={{ src: '/images/hero-poster-960.webp' }}
+        actions={[
+          { label: 'What We Do', href: '/what-we-do/', tone: 'dark' },
+          { label: 'Our Work', href: '/insights/our-work/', tone: 'primary' },
+        ]}
+      />
+    </StyleGuideSample>
+    <StyleGuideSample title="Pillar cards">
+      <PillarCards headingLevel={3} />
+    </StyleGuideSample>
+    <StyleGuideSample title="Call to action">
+      <CtaBlock
+        headingLevel={4}
+        heading="Want to transform your business?"
+        text="Accelerate your business growth into a new age"
+        actions={[
+          { label: 'What We Do', href: '/what-we-do/', tone: 'cta' },
+          { label: 'Let’s Talk', href: '/contact/', tone: 'outline' },
+        ]}
+      />
+    </StyleGuideSample>
+    <StyleGuideSample
+      title="Blog Post card"
+      text="The main label as a tag outlined in its Pillar accent, an arrow box, the title, date and reading time, and the hero image. Hover or focus it: it turns white, the arrow box takes the accent and the image grows."
+      contained
+    >
+      <div class="max-w-sm"><BlogPostCard post={newestPosts[0]} headingLevel={4} /></div>
+    </StyleGuideSample>
+    <StyleGuideSample title="Blog Post listing" text="Pillar and Industry filters over Blog Post cards, as on News. Shown here with the six newest posts." contained>
+      <BlogPostListing posts={newestPosts} headingLevel={4} />
+    </StyleGuideSample>
+    <StyleGuideSample
+      title="Case Study card"
+      text="Horizontal from 768px, image on the left; stacked on phones. The main label as a tag filled with its Pillar accent, the client when known, the title and an arrow box. The second carries the “New” badge, as in Our Work’s “Latest Work”."
+      contained
+    >
       <div class="grid gap-6 md:grid-cols-2">
-        <CaseStudyCard caseStudy={newestCaseStudies[0]} headingLevel="h4" />
-        <CaseStudyCard caseStudy={newestCaseStudies[1]} headingLevel="h4" isNew />
+        <CaseStudyCard caseStudy={newestCaseStudies[0]} headingLevel={4} />
+        <CaseStudyCard caseStudy={newestCaseStudies[1]} headingLevel={4} isNew />
       </div>
-    </div>
-    <h3 class="type-heading-3 mx-auto mt-12 mb-4 max-w-5xl px-6">Report card</h3>
-    <div class="mx-auto max-w-5xl px-6">
-      <p class="type-body mb-6 max-w-2xl">A tile filled with the Report’s Pillar accent, the logo, the title and the cover cut into a circle.</p>
-      <div class="max-w-sm"><ReportCard href={addressOf(sampleReport)} title={sampleReport.data.title} image={sampleReport.data.image} pillar={primaryPillar(sampleReport.data)} headingLevel="h4" /></div>
-    </div>
-    <h3 class="type-heading-3 mx-auto mt-12 mb-4 max-w-5xl px-6">Careers job card</h3>
-    <div class="mx-auto max-w-5xl px-6">
-      <p class="type-body mb-6 max-w-2xl">One open role, linking to its page. Hover or focus it: it turns Indigo with white text.</p>
+    </StyleGuideSample>
+    <StyleGuideSample title="Report card" text="A tile filled with the Report’s Pillar accent, the logo, the title and the cover cut into a circle." contained>
+      <div class="max-w-sm"><ReportCard href={addressOf(sampleReport)} title={sampleReport.data.title} image={sampleReport.data.image} pillar={primaryPillar(sampleReport.data)} headingLevel={4} /></div>
+    </StyleGuideSample>
+    <StyleGuideSample title="Careers job card" text="One open role, linking to its page. Hover or focus it: it turns Indigo with white text." contained>
       <div class="max-w-sm">
         <CareerCard
           href={pageAddress(sampleRole)}
@@ -301,12 +325,11 @@ const brand = paletteValues(themeCss, 'brand');
           details={sampleRole.data.hero.details}
           employer={sampleRole.data.employer}
           posted={sampleRole.data.posted}
-          headingLevel="h4"
+          headingLevel={4}
         />
       </div>
-    </div>
-    <h3 class="type-heading-3 mx-auto mt-12 mb-4 max-w-5xl px-6">Pager</h3>
-    <div class="mx-auto max-w-5xl px-6">
+    </StyleGuideSample>
+    <StyleGuideSample title="Pager" contained>
       <p class="type-body max-w-2xl">
         Under News, Our Work, Podcast and Our Team. Links on a static listing, buttons where the listing pages in the
         browser. Page 1 of 34, page 5 of 34 and the last page:
@@ -317,134 +340,145 @@ const brand = paletteValues(themeCss, 'brand');
       <div class="mt-10 bg-band-dark px-6 pb-10">
         <Pager last={11} current={2} href={(n) => `#page-${n}`} label="Sample pager on Black" tone="dark" class="pt-10" />
       </div>
-    </div>
-    <h3 class="type-heading-3 mx-auto mt-12 mb-4 max-w-5xl px-6">Case Study slider</h3>
-    <p class="type-body mx-auto mb-6 max-w-5xl px-6">
-      Dark, as on Industry and Case Study pages, and light, as for “Latest Work” on Our Work. One card per view on
-      phones, two from 768px.
-    </p>
-    <CaseStudySlider
-      id="style-guide-slider-dark"
-      headingLevel="h3"
-      eyebrow="/ why not read more"
-      heading="Our Related Case Studies"
-      action={{ label: 'View All Case Studies', href: '/insights/our-work/' }}
-      caseStudies={newestCaseStudies.slice(0, 3)}
-    />
-    <CaseStudySlider id="style-guide-slider-light" headingLevel="h3" tone="light" heading="Latest Work" caseStudies={newestCaseStudies.slice(0, 3)} />
-    <h3 class="type-heading-3 mx-auto mt-12 mb-4 max-w-5xl px-6">Case Study listing</h3>
-    <div class="mx-auto max-w-5xl px-6">
-      <p class="type-body mb-6 max-w-2xl">Service and Industry filters over Case Study cards, as on Our Work; the Industries page shows the Industry filter only. Shown here with the four newest Case Studies.</p>
-      <CaseStudyListing caseStudies={newestCaseStudies} headingLevel="h4" />
-    </div>
-    <h3 class="type-heading-3 mx-auto mt-12 mb-4 max-w-5xl px-6">Industry card</h3>
-    <div class="mx-auto max-w-5xl px-6">
-      <div class="max-w-xs"><IndustryCard industry={sampleIndustry} headingLevel="h4" /></div>
-    </div>
-    <h3 class="type-heading-3 mx-auto mt-12 mb-4 max-w-5xl px-6">Page hero</h3>
-    <p class="type-body mx-auto mb-6 max-w-5xl px-6">Tops every Page, Pillar and Service.</p>
-    <PageHero title="Who We Are" paragraphs={['The Indigo tone, on most Pages.']} links={[{ label: 'Our Team', href: '/who-we-are/our-team/' }]} headingLevel="h4" />
-    <PageHero tone="light" accent="marketing" title="Marketing Engine" paragraphs={['The light tone, on Pillars, Services, Contact and open roles.']} links={[{ label: "Let's Chat", href: '/contact/' }]} headingLevel="h4" />
-    <h3 class="type-heading-3 mx-auto mt-12 mb-4 max-w-5xl px-6">Listing hero</h3>
-    <p class="type-body mx-auto mb-6 max-w-5xl px-6">Tops the Insights hub, News, Our Work, Industries and the Podcast, Webinar and Report listings.</p>
-    <InsightsHero heading="Insights" text="Check out our latest thoughts, business updates, and original content." headingLevel="h4" />
-    <h3 class="type-heading-3 mx-auto mt-12 mb-4 max-w-5xl px-6">Brandmark rings</h3>
-    <p class="type-body mx-auto mb-6 max-w-5xl px-6">
-      The animated brandmark behind heroes and calls to action. The rings turn once as they come into view, then rest;
-      under reduced motion they stay still.
-    </p>
-    <div class="mx-auto grid max-w-5xl gap-4 px-6 sm:grid-cols-2 lg:grid-cols-4">
-      <div class="bg-surface p-6 outline-1 outline-border"><BrandmarkRings on="light" class="mx-auto size-40" /></div>
-      <div class="bg-surface p-6 outline-1 outline-border"><BrandmarkRings accent="marketing" class="mx-auto size-40" /></div>
-      <div class="bg-band-indigo p-6"><BrandmarkRings on="brand" class="mx-auto size-40" /></div>
-      <div class="bg-band-dark p-6"><BrandmarkRings on="dark" class="mx-auto size-40" /></div>
-    </div>
-    <h3 class="type-heading-3 mx-auto mt-12 mb-4 max-w-5xl px-6">Client logo strip</h3>
-    <p class="type-body mx-auto mb-6 max-w-5xl px-6">Scrolls sideways with a pause button; still under reduced motion.</p>
-    <ClientLogos />
-    <h3 class="type-heading-3 mx-auto mt-12 mb-4 max-w-5xl px-6">Slider</h3>
-    <p class="type-body mx-auto mb-6 max-w-5xl px-6">
-      Moves by drag, the buttons, or the arrow keys, Home and End once focus is inside. Without JavaScript it scrolls sideways.
-    </p>
-    <div class="mx-auto max-w-5xl px-6">
-      <Slider label="Sample slider">
-        {['One', 'Two', 'Three', 'Four', 'Five'].map((n) => (
-          <SliderItem class="sm:basis-1/2 lg:basis-1/3"><div class="flex h-40 items-center justify-center bg-surface type-heading-3">{n}</div></SliderItem>
-        ))}
-      </Slider>
-    </div>
-    <h3 class="type-heading-3 mx-auto mt-12 mb-4 max-w-5xl px-6">Office list</h3>
-    <div class="mx-auto max-w-5xl px-6"><OfficeList /></div>
-    <h3 class="type-heading-3 mx-auto mt-12 mb-4 max-w-5xl px-6">Team Member card</h3>
-    <div class="mx-auto max-w-5xl px-6"><div class="max-w-xs"><TeamCard member={(await getTeamMembers()).find((m) => m.id === 'john-cofie')!} headingLevel="h4" /></div></div>
-    <h3 class="type-heading-3 mx-auto mt-12 mb-4 max-w-5xl px-6">Sections</h3>
-    <p class="type-body mx-auto mb-6 max-w-5xl px-6">
-      Pages, Pillars and Services are lists of Sections, each drawn by its own Component. Shown here: stats, cards,
-      points, the shared delivery models, the Group Brands and tabs.
-    </p>
-    <Sections
-      sections={[
-        { type: 'stats', items: [{ value: '150+', label: '/ People' }, { value: '17+', label: '/ Operating Countries' }] },
-        { type: 'cards', heading: 'Our Approach', tone: 'surface', layout: 'grid', items: [{ heading: 'Planning', text: 'Gearing up for growth.' }, { heading: 'Teamwork', text: 'Finding the right collaborators.' }] },
-        {
-          type: 'cards',
-          heading: 'Why Us (as a slider)',
-          tone: 'dark',
-          layout: 'slider',
-          items: [
-            { heading: 'Recognition', text: 'We recognise and reward our people.' },
-            { heading: 'Support', text: 'Private healthcare and an assistance programme.' },
-            { heading: 'Celebrate', text: 'Birthdays, anniversaries and cultural days.' },
-            { heading: 'Balance', text: 'Three days in the office, two from home.' },
-          ],
-        },
-        { type: 'points', heading: 'How we work', tone: 'dark', paragraphs: [], items: ['We help organisations find the right focus.', 'We connect research and strategy.'], note: 'Need clarity fast?' },
-        { type: 'deliveryModels', heading: 'Our Delivery Models' },
-        { type: 'brands', heading: 'Our Group Brands' },
-        {
-          type: 'tabs',
-          heading: 'Providing expertise',
-          paragraphs: [],
-          items: [
-            { title: 'Marketing Engine', paragraphs: ['Strategic marketing that drives measurable impact.'], list: ['Branding', 'Research & Data'] },
-            { title: 'Hybrid Workforce', paragraphs: ['A hybrid workforce that builds stronger teams.'], list: ['Talent Hub'] },
-          ],
-        },
-      ]}
-    />
-    <h3 class="type-heading-3 mx-auto mt-12 mb-4 max-w-5xl px-6">Contact form</h3>
-    <p class="type-body mx-auto mb-6 max-w-5xl px-6">
-      In the Contact hero. Each field is checked when it loses focus and again on submit; a valid submit shows the
-      success message and sends nothing yet (#48 sends it to HubSpot). Shown empty, with errors, and sent.
-    </p>
-    <div class="mx-auto grid max-w-5xl gap-4 px-6 lg:grid-cols-2" data-style-guide="contact-form">
-      <div class="bg-surface p-6"><Form kind="contact" idPrefix="style-guide-contact" /></div>
-      <div class="bg-surface p-6"><Form kind="contact" idPrefix="style-guide-contact-errors" preview="errors" /></div>
-      <div class="bg-surface p-6"><Form kind="contact" idPrefix="style-guide-contact-success" preview="success" /></div>
-    </div>
-    <h3 class="type-heading-3 mx-auto mt-12 mb-4 max-w-5xl px-6">Newsletter form</h3>
-    <p class="type-body mx-auto mb-6 max-w-5xl px-6">The newsletter band, then its form with errors, and sent.</p>
-    <ConnectWithUs idPrefix="style-guide-newsletter" />
-    <div class="mx-auto mt-4 grid max-w-5xl gap-4 px-6 lg:grid-cols-2" data-style-guide="newsletter-form">
-      <div class="bg-primary p-6"><Form kind="newsletter" idPrefix="style-guide-newsletter-errors" preview="errors" /></div>
-      <div class="bg-primary p-6"><Form kind="newsletter" idPrefix="style-guide-newsletter-success" preview="success" /></div>
-    </div>
-    <h3 class="type-heading-3 mx-auto mt-12 mb-4 max-w-5xl px-6">Footer</h3>
-    <Footer />
-    <h3 class="type-heading-3 mx-auto mt-12 mb-4 max-w-5xl px-6">Cookie banner</h3>
-    <p class="type-body mx-auto mb-4 max-w-5xl px-6">Fixed to the bottom of the screen until the visitor chooses; the footer’s Cookie settings link reopens it.</p>
-    <CookieBanner preview />
-  </section>
+    </StyleGuideSample>
+    <StyleGuideSample
+      title="Case Study slider"
+      text="Dark, as on Industry and Case Study pages, and light, as for “Latest Work” on Our Work. One card per view on phones, two from 768px."
+    >
+      <CaseStudySlider
+        id="style-guide-slider-dark"
+        headingLevel={4}
+        eyebrow="/ why not read more"
+        heading="Our Related Case Studies"
+        action={{ label: 'View All Case Studies', href: '/insights/our-work/' }}
+        caseStudies={newestCaseStudies.slice(0, 3)}
+      />
+      <CaseStudySlider id="style-guide-slider-light" headingLevel={4} tone="light" heading="Latest Work" caseStudies={newestCaseStudies.slice(0, 3)} />
+    </StyleGuideSample>
+    <StyleGuideSample
+      title="Case Study listing"
+      text="Service and Industry filters over Case Study cards, as on Our Work; the Industries page shows the Industry filter only. Shown here with the four newest Case Studies."
+      contained
+    >
+      <CaseStudyListing caseStudies={newestCaseStudies} headingLevel={4} />
+    </StyleGuideSample>
+    <StyleGuideSample title="Industry card" contained>
+      <div class="max-w-xs"><IndustryCard industry={sampleIndustry} headingLevel={4} /></div>
+    </StyleGuideSample>
+    <StyleGuideSample title="Page hero" text="Tops every Page, Pillar and Service.">
+      <PageHero id="style-guide-hero-brand" title="Who We Are" paragraphs={['The Indigo tone, on most Pages.']} links={[{ label: 'Our Team', href: '/who-we-are/our-team/' }]} headingLevel={4} />
+      <PageHero
+        id="style-guide-hero-light"
+        tone="light"
+        accent="marketing"
+        title="Marketing Engine"
+        paragraphs={['The light tone, on Pillars, Services, Contact and open roles.']}
+        links={[{ label: "Let's Chat", href: '/contact/' }]}
+        headingLevel={4}
+      />
+    </StyleGuideSample>
+    <StyleGuideSample title="Listing hero" text="Tops the Insights hub, News, Our Work, Industries and the Podcast, Webinar and Report listings.">
+      <InsightsHero heading="Insights" text="Check out our latest thoughts, business updates, and original content." headingLevel={4} />
+    </StyleGuideSample>
+    <StyleGuideSample
+      title="Brandmark rings"
+      text="The animated brandmark behind heroes and calls to action. The rings turn once as they come into view, then rest; under reduced motion they stay still."
+    >
+      <Container width="medium" class="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        <div class="bg-surface p-6 outline-1 outline-border"><BrandmarkRings on="light" class="mx-auto size-40" /></div>
+        <div class="bg-surface p-6 outline-1 outline-border"><BrandmarkRings accent="marketing" class="mx-auto size-40" /></div>
+        <div class="bg-band-indigo p-6"><BrandmarkRings on="brand" class="mx-auto size-40" /></div>
+        <div class="bg-band-dark p-6"><BrandmarkRings on="dark" class="mx-auto size-40" /></div>
+      </Container>
+    </StyleGuideSample>
+    <StyleGuideSample title="Client logo strip" text="Scrolls sideways with a pause button; still under reduced motion.">
+      <ClientLogos />
+    </StyleGuideSample>
+    <StyleGuideSample title="Slider" text="Moves by drag, the buttons, or the arrow keys, Home and End once focus is inside. Without JavaScript it scrolls sideways.">
+      <Container width="medium">
+        <Slider label="Sample slider">
+          {['One', 'Two', 'Three', 'Four', 'Five'].map((n) => (
+            <SliderItem class="sm:basis-1/2 lg:basis-1/3"><div class="flex h-40 items-center justify-center bg-surface type-heading-3">{n}</div></SliderItem>
+          ))}
+        </Slider>
+      </Container>
+    </StyleGuideSample>
+    <StyleGuideSample title="Office list" contained>
+      <OfficeList headingLevel={4} />
+    </StyleGuideSample>
+    <StyleGuideSample title="Team Member card" contained>
+      <div class="max-w-xs"><TeamCard member={(await getTeamMembers()).find((m) => m.id === 'john-cofie')!} headingLevel={4} /></div>
+    </StyleGuideSample>
+    <StyleGuideSample
+      title="Sections"
+      text="Pages, Pillars and Services are lists of Sections, each drawn by its own Component. Shown here: stats, cards, points, the shared delivery models, the Group Brands and tabs."
+    >
+      <Sections
+        sections={[
+          { type: 'stats', items: [{ value: '150+', label: '/ People' }, { value: '17+', label: '/ Operating Countries' }] },
+          { type: 'cards', heading: 'Our Approach', tone: 'surface', layout: 'grid', items: [{ heading: 'Planning', text: 'Gearing up for growth.' }, { heading: 'Teamwork', text: 'Finding the right collaborators.' }] },
+          {
+            type: 'cards',
+            heading: 'Why Us (as a slider)',
+            tone: 'dark',
+            layout: 'slider',
+            items: [
+              { heading: 'Recognition', text: 'We recognise and reward our people.' },
+              { heading: 'Support', text: 'Private healthcare and an assistance programme.' },
+              { heading: 'Celebrate', text: 'Birthdays, anniversaries and cultural days.' },
+              { heading: 'Balance', text: 'Three days in the office, two from home.' },
+            ],
+          },
+          { type: 'points', heading: 'How we work', tone: 'dark', paragraphs: [], items: ['We help organisations find the right focus.', 'We connect research and strategy.'], note: 'Need clarity fast?' },
+          { type: 'deliveryModels', heading: 'Our Delivery Models' },
+          { type: 'brands', heading: 'Our Group Brands' },
+          {
+            type: 'tabs',
+            heading: 'Providing expertise',
+            paragraphs: [],
+            items: [
+              { title: 'Marketing Engine', paragraphs: ['Strategic marketing that drives measurable impact.'], list: ['Branding', 'Research & Data'] },
+              { title: 'Hybrid Workforce', paragraphs: ['A hybrid workforce that builds stronger teams.'], list: ['Talent Hub'] },
+            ],
+          },
+        ]}
+      />
+    </StyleGuideSample>
+    <StyleGuideSample
+      title="Contact form"
+      text="In the Contact hero. Each field is checked when it loses focus and again on submit; a valid submit shows the success message and sends nothing yet (#48 sends it to HubSpot). Shown empty, with errors, and sent."
+    >
+      <Container width="medium" class="grid gap-4 lg:grid-cols-2" data-style-guide="contact-form">
+        <div class="bg-surface p-6"><Form kind="contact" idPrefix="style-guide-contact" /></div>
+        <div class="bg-surface p-6"><Form kind="contact" idPrefix="style-guide-contact-errors" preview="errors" /></div>
+        <div class="bg-surface p-6"><Form kind="contact" idPrefix="style-guide-contact-success" preview="success" /></div>
+      </Container>
+    </StyleGuideSample>
+    <StyleGuideSample title="Newsletter form" text="The newsletter band, then its form with errors, and sent.">
+      <ConnectWithUs idPrefix="style-guide-newsletter" />
+      <Container width="medium" class="mt-4 grid gap-4 lg:grid-cols-2" data-style-guide="newsletter-form">
+        <div class="bg-primary p-6"><Form kind="newsletter" idPrefix="style-guide-newsletter-errors" preview="errors" /></div>
+        <div class="bg-primary p-6"><Form kind="newsletter" idPrefix="style-guide-newsletter-success" preview="success" /></div>
+      </Container>
+    </StyleGuideSample>
+    <StyleGuideSample title="Footer">
+      <Footer />
+    </StyleGuideSample>
+    <StyleGuideSample title="Cookie banner">
+      <p class:list={['type-body mb-4', contained('medium')]}>Fixed to the bottom of the screen until the visitor chooses; the footer’s Cookie settings link reopens it.</p>
+      <CookieBanner preview />
+    </StyleGuideSample>
+  </Band>
 
-  <section aria-labelledby="building-blocks" class="mx-auto mt-20 max-w-5xl px-6 pb-20" data-style-guide="building-blocks">
-    <h2 id="building-blocks" class="type-heading-2">Fulldev building blocks</h2>
+  <Band labelledby="building-blocks" space="none" class:list={[contained('medium'), 'mt-20 pb-20']} data-style-guide="building-blocks">
+    <Heading level={2} look="heading-2" id="building-blocks">Fulldev building blocks</Heading>
     <p class="type-body mt-3 max-w-2xl">
       The Fulldev UI pieces the Components above are built from (ADR-0005), shown with Fulldev's own styling under the
       brand tokens: brand colours, square corners, no dark mode. The Components pass their own classes on top.
     </p>
     <div class="mt-10 grid gap-12">
       <div data-building-block="button">
-        <h3 class="type-heading-3">Button</h3>
+        <Heading level={3} look="heading-3">Button</Heading>
         <div class="mt-4 flex flex-wrap gap-3">
           <Button>Primary</Button>
           <Button variant="outline">Outline</Button>
@@ -454,7 +488,7 @@ const brand = paletteValues(themeCss, 'brand');
         </div>
       </div>
       <div data-building-block="card">
-        <h3 class="type-heading-3">Card</h3>
+        <Heading level={3} look="heading-3">Card</Heading>
         <Card class="mt-4 max-w-sm">
           <CardHeader>
             <CardTitle as="h4">Card title</CardTitle>
@@ -465,7 +499,7 @@ const brand = paletteValues(themeCss, 'brand');
         </Card>
       </div>
       <div data-building-block="breadcrumb">
-        <h3 class="type-heading-3">Breadcrumb</h3>
+        <Heading level={3} look="heading-3">Breadcrumb</Heading>
         <Breadcrumb aria-label="Example breadcrumb" class="mt-4">
           <BreadcrumbList>
             <BreadcrumbItem><BreadcrumbLink href="/">Home</BreadcrumbLink></BreadcrumbItem>
@@ -477,7 +511,7 @@ const brand = paletteValues(themeCss, 'brand');
         </Breadcrumb>
       </div>
       <div data-building-block="tabs">
-        <h3 class="type-heading-3">Tabs</h3>
+        <Heading level={3} look="heading-3">Tabs</Heading>
         <Tabs defaultValue="one" class="mt-4">
           <TabsList aria-label="Example tabs">
             <TabsTrigger value="one">First</TabsTrigger>
@@ -488,7 +522,7 @@ const brand = paletteValues(themeCss, 'brand');
         </Tabs>
       </div>
       <div data-building-block="carousel">
-        <h3 class="type-heading-3">Carousel</h3>
+        <Heading level={3} look="heading-3">Carousel</Heading>
         <div class="mt-4 px-12">
           <Carousel aria-label="Example carousel" class="max-w-sm">
             <CarouselContent>
@@ -504,7 +538,7 @@ const brand = paletteValues(themeCss, 'brand');
         </div>
       </div>
       <div data-building-block="toggle-group">
-        <h3 class="type-heading-3">Toggle group</h3>
+        <Heading level={3} look="heading-3">Toggle group</Heading>
         <ToggleGroup aria-label="Example toggle group" variant="outline" defaultValue="all" class="mt-4">
           <ToggleGroupItem value="all">All</ToggleGroupItem>
           <ToggleGroupItem value="one">One</ToggleGroupItem>
@@ -512,7 +546,7 @@ const brand = paletteValues(themeCss, 'brand');
         </ToggleGroup>
       </div>
       <div data-building-block="navigation-menu">
-        <h3 class="type-heading-3">Navigation menu</h3>
+        <Heading level={3} look="heading-3">Navigation menu</Heading>
         <NavigationMenu aria-label="Example menu" class="mt-4 justify-start">
           <NavigationMenuList>
             <NavigationMenuItem value="what-we-do">
@@ -528,7 +562,7 @@ const brand = paletteValues(themeCss, 'brand');
         </NavigationMenu>
       </div>
       <div data-building-block="sheet">
-        <h3 class="type-heading-3">Sheet</h3>
+        <Heading level={3} look="heading-3">Sheet</Heading>
         <Sheet class="mt-4">
           <SheetTrigger variant="outline">Open sheet</SheetTrigger>
           <SheetContent>
@@ -540,7 +574,7 @@ const brand = paletteValues(themeCss, 'brand');
         </Sheet>
       </div>
       <div data-building-block="accordion">
-        <h3 class="type-heading-3">Accordion</h3>
+        <Heading level={3} look="heading-3">Accordion</Heading>
         <Accordion class="mt-4 max-w-md">
           <AccordionItem value="one">
             <AccordionTrigger>First question</AccordionTrigger>
@@ -553,5 +587,5 @@ const brand = paletteValues(themeCss, 'brand');
         </Accordion>
       </div>
     </div>
-  </section>
+  </Band>
 </Base>

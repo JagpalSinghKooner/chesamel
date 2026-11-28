@@ -1,7 +1,7 @@
 ---
-// Pillar cards Component: the four Pillars as linked cards, beside an
-// optional introduction (the live homepage's "How we add value"). Each card is
-// a Fulldev Card (ADR-0005).
+// Pillar cards Component: the four Pillars as linked cards, beside the
+// "How we add value" introduction, as on the live homepage and Our Work.
+// Each card is a Fulldev Card (ADR-0005), inside an <article>.
 //
 // As on live (#42): from 768px, square tiles two across with the
 // illustration over the name; on phones, rows with the illustration, the name
@@ -9,53 +9,70 @@
 // under white text and shows its summary, as on live: the `-fill` role,
 // darkened so the text passes WCAG AA (ADR-0006). The summary is otherwise
 // visually hidden but still read out as part of the link.
+//
+// Props: `headingLevel` for the introduction's heading (2 by default; the
+// cards' names sit one level below) and `id` for that heading.
 import { Card } from '@/components/ui/card';
-import Icon from '../atoms/Icon.astro';
+import ArrowBox from '../atoms/ArrowBox.astro';
+import Band from '../atoms/Band.astro';
+import Button from '../atoms/Button.astro';
+import Container from '../atoms/Container.astro';
+import Heading from '../atoms/Heading.astro';
+import ButtonRow from '../molecules/ButtonRow.astro';
 import { brandCard } from '../lib/card';
 import { focusOutline } from '../lib/button';
+import { below, type HeadingLevel } from '../lib/heading';
 import { pillars } from '../../data/pillars';
 
 interface Props {
-  headingLevel?: 'h2' | 'h3';
+  headingLevel?: HeadingLevel;
+  id?: string;
 }
 
-const { headingLevel: Heading = 'h2' } = Astro.props;
-const CardHeading = Heading === 'h2' ? 'h3' : 'h4';
+const { headingLevel = 2, id = 'how-we-add-value' } = Astro.props;
 ---
 
-<section class="bg-surface" data-component="pillar-cards">
-  <div class="mx-auto grid max-w-7xl gap-12 px-5 py-20 sm:px-6 lg:py-28 lg:grid-cols-[3fr_2fr] lg:items-center">
+<Band labelledby={id} tone="muted" data-component="pillar-cards">
+  <Container class="grid gap-12 lg:grid-cols-[3fr_2fr] lg:items-center">
     <ul aria-label="Pillars" class="grid gap-5 md:grid-cols-2">
       {
         pillars.map((p) => (
           <li>
-            <Card
-              as="a"
-              href={p.href}
-              class:list={[
-                brandCard,
-                focusOutline,
-                'group h-full flex-row items-center gap-5 border border-border-soft px-4 py-4.5 text-heading transition-colors duration-300 focus-visible:outline-focus md:aspect-square md:flex-col md:justify-center md:text-center',
-                'hover:border-pillar-fill hover:bg-pillar-fill hover:text-inverse focus-visible:border-pillar-fill focus-visible:bg-pillar-fill focus-visible:text-inverse',
-              ]}
-              data-component="pillar-card"
-              data-accent={p.accent}
-            >
-              <img src={p.icon} alt="" width="100" height="100" loading="lazy" class="m-2.5 size-12 shrink-0 md:m-3 md:size-19" />
-              <div class="grow md:grow-0">
-                <CardHeading class="text-lg font-semibold">{p.label}</CardHeading>
-                <p class="type-caption text-current sr-only md:group-hover:not-sr-only md:group-hover:mt-2 md:group-focus-visible:not-sr-only md:group-focus-visible:mt-2">{p.summary}</p>
-              </div>
-              <span aria-hidden="true" class="grid size-11 shrink-0 place-items-center bg-arrow-box-strong md:hidden">
-                <Icon name="arrow-up-right" class="size-4 rtl:-scale-x-100" />
-              </span>
-            </Card>
+            <article class="h-full">
+              <Card
+                as="a"
+                href={p.href}
+                class:list={[
+                  brandCard,
+                  focusOutline,
+                  'group h-full flex-row items-center gap-5 border border-border-soft px-4 py-4.5 text-heading transition-colors duration-300 focus-visible:outline-focus md:aspect-square md:flex-col md:justify-center md:text-center',
+                  'hover:border-pillar-fill hover:bg-pillar-fill hover:text-inverse focus-visible:border-pillar-fill focus-visible:bg-pillar-fill focus-visible:text-inverse',
+                ]}
+                data-component="pillar-card"
+                data-accent={p.accent}
+              >
+                <img src={p.icon} alt="" width="100" height="100" loading="lazy" class="m-2.5 size-12 shrink-0 md:m-3 md:size-19" />
+                <hgroup class="grow md:grow-0">
+                  <Heading level={below(headingLevel)} class="text-lg font-semibold">{p.label}</Heading>
+                  <p class="type-caption text-current sr-only md:group-hover:not-sr-only md:group-hover:mt-2 md:group-focus-visible:not-sr-only md:group-focus-visible:mt-2">{p.summary}</p>
+                </hgroup>
+                <ArrowBox tone="strong" show="phone" />
+              </Card>
+            </article>
           </li>
         ))
       }
     </ul>
     <div>
-      <slot />
+      <Heading level={headingLevel} look="heading-2" id={id}>How we add value</Heading>
+      <p class="mt-6 max-w-md">
+        We’re a Business Transformation Consultancy providing end-to-end solutions through human ingenuity and advanced
+        technology to drive positive change for a better future.
+      </p>
+      <ButtonRow class="mt-8">
+        <Button href="/what-we-do/" tone="dark">Find out more</Button>
+        <Button href="/insights/" tone="light">Our Insights</Button>
+      </ButtonRow>
     </div>
-  </div>
-</section>
+  </Container>
+</Band>

@@ -1,21 +1,23 @@
 ---
 // Join Us Section: the "+ Join us" band pointing at the open roles.
-import Button from '../../atoms/Button.astro';
+import Band from '../../atoms/Band.astro';
+import Container from '../../atoms/Container.astro';
+import Heading from '../../atoms/Heading.astro';
+import ButtonRow from '../../molecules/ButtonRow.astro';
+import { primaryFirst } from '../../lib/button';
 import type { Section } from '../../../content/page-schemas';
 
 type Props = { id: string; section: Extract<Section, { type: 'joinUs' }> };
 const { id, section } = Astro.props;
 ---
 
-<section aria-labelledby={id} class="bg-surface">
-  <div class="mx-auto grid max-w-7xl gap-10 px-5 py-20 sm:px-6 lg:py-28 lg:grid-cols-2 lg:items-center">
+<Band labelledby={id} tone="muted">
+  <Container class="grid gap-10 lg:grid-cols-2 lg:items-center">
     <img src="/wp-content/uploads/2024/12/join-us.jpg" alt="" loading="lazy" class="aspect-[2/1] w-full object-cover" />
     <div>
-      <h2 id={id} class="type-heading-2">{section.heading}</h2>
+      <Heading level={2} look="heading-2" id={id}>{section.heading}</Heading>
       <p class="mt-4">{section.text}</p>
-      <div class="mt-8 flex flex-wrap gap-3">
-        {section.links.map((link, i) => <Button href={link.href} tone={i === 0 ? 'primary' : 'light'}>{link.label}</Button>)}
-      </div>
+      <ButtonRow actions={primaryFirst(section.links)} class="mt-8" />
     </div>
-  </div>
-</section>
+  </Container>
+</Band>

@@ -1,23 +1,25 @@
 ---
 // Newsletter band: the heading beside the newsletter form (#11), which sends
-// nothing until #48 posts it to HubSpot.
+// nothing until #48 posts it to HubSpot. Props: `eyebrow`, `heading` and
+// `idPrefix`.
+import Band from '../../atoms/Band.astro';
+import Container from '../../atoms/Container.astro';
+import SectionHeading from '../../molecules/SectionHeading.astro';
 import Form from '../Form.astro';
 
 interface Props {
   eyebrow?: string;
   heading?: string;
-  // Prefixes the form's ids, so one page can show the band more than once.
+  // Prefixes the form's and the heading's ids, so one page can show the band more than once.
   idPrefix?: string;
 }
 const { eyebrow = '/ get the latest industry news, straight to your inbox', heading = 'Connect with us', idPrefix = 'newsletter' } = Astro.props;
+const headingId = `${idPrefix}-heading`;
 ---
 
-<section class="relative isolate overflow-hidden bg-band-indigo">
-  <div class="mx-auto flex max-w-7xl flex-col gap-5 px-5 py-14 sm:px-6 lg:flex-row lg:items-center lg:gap-10 lg:py-18">
-    <div class="lg:w-md lg:shrink-0">
-      <p class="font-subheading text-label-on-indigo">{eyebrow}</p>
-      <h2 class="type-heading-2 mt-3 text-inverse">{heading}</h2>
-    </div>
+<Band labelledby={headingId} tone="indigo" space="lg" class="relative isolate overflow-hidden">
+  <Container class="flex flex-col gap-5 lg:flex-row lg:items-center lg:gap-10">
+    <SectionHeading id={headingId} heading={heading} eyebrow={eyebrow} tone="indigo" class="lg:w-md lg:shrink-0" />
     <div class="lg:flex-1"><Form kind="newsletter" idPrefix={idPrefix} /></div>
-  </div>
-</section>
+  </Container>
+</Band>

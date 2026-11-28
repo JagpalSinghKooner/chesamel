@@ -5,8 +5,10 @@
 //
 // By default each list sits under the content with a rule above it; in a
 // side column (`placement="column"`) it stacks the links one per row instead.
-// Each link is a Fulldev Button.
+// Each link is a Fulldev Button. Props: `pillars`, `industries`,
+// `servicesHeading` and `placement`.
 import { Button } from '@/components/ui/button';
+import Heading from '../atoms/Heading.astro';
 import { brandButton } from '../lib/button';
 import { pillarLabels, industryLabels, type PillarSlug, type IndustrySlug } from '../../data/taxonomy';
 
@@ -28,9 +30,7 @@ const groups = [
 {
   groups.map((g) => (
     <aside aria-labelledby={g.id} class:list={[below && 'mt-16 border-t border-border pt-8']} data-component="label-links">
-      <h2 id={g.id} class="type-tag">
-        {g.heading}
-      </h2>
+      <Heading level={2} look="tag" id={g.id}>{g.heading}</Heading>
       <ul class:list={['mt-4 grid gap-3', below && 'sm:grid-cols-2']}>
         {g.links.map((l) => (
           <li>

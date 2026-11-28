@@ -11,11 +11,15 @@
 // its three cards "New".
 import type { GetStaticPaths } from 'astro';
 import Base from '../../../layouts/Base.astro';
-import InsightsHero from '../../../components/organisms/InsightsHero.astro';
+import Band from '../../../components/atoms/Band.astro';
 import Button from '../../../components/atoms/Button.astro';
+import Container from '../../../components/atoms/Container.astro';
+import Heading from '../../../components/atoms/Heading.astro';
+import IndustryCard from '../../../components/molecules/IndustryCard.astro';
+import SectionHeading from '../../../components/molecules/SectionHeading.astro';
 import CaseStudyListing from '../../../components/organisms/CaseStudyListing.astro';
 import CaseStudySlider from '../../../components/organisms/CaseStudySlider.astro';
-import IndustryCard from '../../../components/molecules/IndustryCard.astro';
+import InsightsHero from '../../../components/organisms/InsightsHero.astro';
 import PillarCards from '../../../components/organisms/PillarCards.astro';
 import ClientLogos from '../../../components/organisms/home/ClientLogos.astro';
 import ConnectWithUs from '../../../components/organisms/home/ConnectWithUs.astro';
@@ -37,35 +41,24 @@ const trail = insightsTrail({ label: 'Our Work' });
 
 <Base seo={{ ...pagedMeta(pageMeta(BASE), current, last), breadcrumb: trail }}>
   <ListingRedirect base={BASE} last={last} />
-  <InsightsHero heading="Our Work" text="See our latest customer stories and learn how we turn our solutions into results." trail={trail} />
-  <section aria-labelledby="catalogue" class="bg-band-dark">
-    <div class="mx-auto max-w-7xl px-5 py-20 sm:px-6 lg:py-28">
-      <h2 id="catalogue" class="type-heading-2 mb-10 text-inverse">Our catalogue</h2>
-      <CaseStudyListing caseStudies={caseStudies} tone="dark" perPage={PER_PAGE} page={current} pageHref={pageHref(BASE)} />
-    </div>
-  </section>
+  <InsightsHero heading="Our Work" trail={trail} text="See our latest customer stories and learn how we turn our solutions into results." />
+  <Band labelledby="catalogue" tone="dark">
+    <Container>
+      <SectionHeading id="catalogue" heading="Our catalogue" tone="dark" />
+      <CaseStudyListing caseStudies={caseStudies} tone="dark" perPage={PER_PAGE} page={current} pageHref={pageHref(BASE)} class="mt-10" />
+    </Container>
+  </Band>
   <ClientLogos />
   <CaseStudySlider id="latest-work" heading="Latest Work" tone="light" caseStudies={caseStudies.slice(0, 3)} markNew />
-  <PillarCards>
-    <h2 class="type-heading-2">How we add value</h2>
-    <p class="mt-6 max-w-md">
-      We're a Business Transformation Consultancy providing end-to-end solutions through human ingenuity and advanced
-      technology to drive positive change for a better future.
-    </p>
-    <div class="mt-8 flex flex-wrap gap-3">
-      <Button href="/what-we-do/" tone="dark">Find out more</Button>
-      <Button href="/insights/" tone="light">Our Insights</Button>
-    </div>
-  </PillarCards>
+  <PillarCards />
   <ConnectWithUs />
-  <section aria-labelledby="our-industries" class="bg-band-dark">
-    <div class="mx-auto max-w-7xl px-5 py-20 sm:px-6 lg:py-28">
-      <p class="font-subheading text-body-on-dark">/ experience and expertise in an array of fields</p>
-      <h2 id="our-industries" class="type-heading-2 mt-3 text-inverse">Our Industries</h2>
+  <Band labelledby="our-industries" tone="dark">
+    <Container>
+      <SectionHeading id="our-industries" heading="Our Industries" eyebrow="/ experience and expertise in an array of fields" tone="dark" />
       <div class="mt-12 grid gap-6 lg:grid-cols-[1fr_3fr]">
         <div class="flex flex-col justify-between gap-6 bg-band-indigo p-6">
           <div>
-            <h3 class="type-heading-3 text-inverse">Discover more</h3>
+            <Heading level={3} look="heading-3" class="text-inverse">Discover more</Heading>
             <p class="mt-4 text-inverse">How we work in each of our industries, and the value we bring.</p>
           </div>
           <div><Button href="/industries/" tone="dark">find out more</Button></div>
@@ -74,6 +67,6 @@ const trail = insightsTrail({ label: 'Our Work' });
           {industries.map((industry) => <li><IndustryCard industry={industry} tone="dark" /></li>)}
         </ul>
       </div>
-    </div>
-  </section>
+    </Container>
+  </Band>
 </Base>

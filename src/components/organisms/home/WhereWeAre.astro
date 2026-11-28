@@ -4,19 +4,23 @@
 // Netherlands, Bulgaria, Turkey, UAE and Japan with links to "#", and linked
 // USA and UK to addresses that 404; those links are gone (#6).
 // The map is the live site's inline SVG, redrawn as circles (674 KB to 112 KB).
+// No props.
 import { Button as FulldevButton } from '@/components/ui/button';
+import Band from '../../atoms/Band.astro';
 import Button from '../../atoms/Button.astro';
+import Container from '../../atoms/Container.astro';
+import Heading from '../../atoms/Heading.astro';
 import { brandButton } from '../../lib/button';
 import { qatarLink, contactLink } from '../../../data/site';
 
 const countries = ['USA', 'UK', 'Portugal', 'Sweden', 'Saudi Arabia'];
 ---
 
-<section class="bg-band-dark">
-  <div class="mx-auto max-w-7xl px-5 py-20 sm:px-6 lg:py-28">
+<Band labelledby="where-we-are" tone="dark">
+  <Container>
     <div class="flex flex-col gap-8 lg:flex-row lg:justify-between">
       <div>
-        <h2 class="type-heading-2 text-body-on-dark">Where<br />we are</h2>
+        <Heading level={2} look="heading-2" id="where-we-are" class="text-body-on-dark">Where<br />we are</Heading>
         <p class="mt-6 max-w-xs text-muted-on-dark">Explore our global presence and office locations.</p>
         <div class="mt-6"><Button href={contactLink.href} tone="primary">Get in Touch</Button></div>
       </div>
@@ -30,5 +34,5 @@ const countries = ['USA', 'UK', 'Portugal', 'Sweden', 'Saudi Arabia'];
       </ul>
     </div>
     <img src="/images/world-map.svg" alt="" width="1082" height="624" class="mt-12 h-auto w-full" loading="lazy" />
-  </div>
-</section>
+  </Container>
+</Band>

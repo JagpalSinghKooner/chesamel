@@ -4,42 +4,44 @@
 // `perPage`, every post is in the HTML but only page `page`'s show until a
 // filter is chosen (#42).
 import BlogPostCard from '../molecules/BlogPostCard.astro';
+import type { HeadingLevel } from '../lib/heading';
 import FilteredListing from './FilteredListing.astro';
 import type { BlogPostSummary } from '../../content/blog';
 
 interface Props {
   posts: BlogPostSummary[];
-  headingLevel?: 'h2' | 'h3' | 'h4';
+  headingLevel?: HeadingLevel;
+  class?: string;
   perPage?: number;
   page?: number;
   pageHref?: (n: number) => string;
 }
 
-const { posts, headingLevel = 'h2', perPage, page = 1, pageHref } = Astro.props;
+const { posts, headingLevel = 2, perPage, page = 1, pageHref, class: className } = Astro.props;
 const onPage = (i: number) => !perPage || Math.floor(i / perPage) + 1 === page;
 ---
 
-<div data-component="blog-post-listing">
-  <FilteredListing
-    filters={[
-      { key: 'pillar', label: 'Pillar' },
-      { key: 'industry', label: 'Industry' },
-    ]}
-    total={posts.length}
-    noun={['Blog Post', 'Blog Posts']}
-    perPage={perPage}
-    page={page}
-    pageHref={pageHref}
-    pagerLabel="News pages"
-  >
-    <ul class="mt-4 grid gap-6 md:grid-cols-2 lg:grid-cols-3">
-      {
-        posts.map((post, i) => (
-          <li hidden={!onPage(i)} data-pillars={post.pillars.join(' ')} data-industries={post.industries.join(' ')}>
-            <BlogPostCard post={post} headingLevel={headingLevel} />
-          </li>
-        ))
-      }
-    </ul>
-  </FilteredListing>
-</div>
+<FilteredListing
+  class={className}
+  data-component="blog-post-listing"
+  filters={[
+    { key: 'pillar', label: 'Pillar' },
+    { key: 'industry', label: 'Industry' },
+  ]}
+  total={posts.length}
+  noun={['Blog Post', 'Blog Posts']}
+  perPage={perPage}
+  page={page}
+  pageHref={pageHref}
+  pagerLabel="News pages"
+>
+  <ul class="mt-4 grid gap-6 md:grid-cols-2 lg:grid-cols-3">
+    {
+      posts.map((post, i) => (
+        <li hidden={!onPage(i)} data-pillars={post.pillars.join(' ')} data-industries={post.industries.join(' ')}>
+          <BlogPostCard post={post} headingLevel={headingLevel} />
+        </li>
+      ))
+    }
+  </ul>
+</FilteredListing>

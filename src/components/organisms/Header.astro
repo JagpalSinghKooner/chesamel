@@ -4,7 +4,7 @@
 // lg it collapses behind a Menu button.
 //
 // `idPrefix` keeps ids unique when the header is shown twice on a page (the
-// style-guide page).
+// style-guide page). `overlay` lays it over a full-height hero.
 //
 // The live site also has a search button; site search arrives with #13.
 //
@@ -14,6 +14,7 @@
 // (ADR-0005).
 import { Button } from '@/components/ui/button';
 import { brandButton, focusOutline } from '../lib/button';
+import Container from '../atoms/Container.astro';
 import Logo from '../atoms/Logo.astro';
 import Icon from '../atoms/Icon.astro';
 import { mainNav, contactLink, qatarLink } from '../../data/site';
@@ -36,7 +37,7 @@ const plain = [brandButton, focusOutline, 'text-sm transition-none focus-visible
   class:list={['z-20 text-inverse', overlay ? 'absolute inset-x-0 top-0 bg-header-overlay backdrop-blur-md' : 'relative bg-band-dark']}
   data-header
 >
-  <div class="mx-auto flex min-h-18 max-w-7xl items-center justify-between gap-4 px-5 sm:px-6 lg:min-h-25">
+  <Container class="flex min-h-18 items-center justify-between gap-4 lg:min-h-25">
     <a href="/" aria-label="Chesamel home" class="-ml-2 shrink-0 rounded-md focus-visible:outline-2 focus-visible:outline-inverse">
       <Logo variant="lockup" tone="on-dark" height={32} />
     </a>
@@ -115,7 +116,7 @@ const plain = [brandButton, focusOutline, 'text-sm transition-none focus-visible
         </Button>
       </div>
     </div>
-  </div>
+  </Container>
 </header>
 
 <script>

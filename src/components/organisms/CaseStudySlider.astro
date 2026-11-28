@@ -7,10 +7,14 @@
 //
 // Built on the Slider Component, which works by keyboard, touch and right to
 // left, and scrolls natively without JavaScript.
+import Band from '../atoms/Band.astro';
+import Button from '../atoms/Button.astro';
+import Container from '../atoms/Container.astro';
+import CaseStudyCard from '../molecules/CaseStudyCard.astro';
+import SectionHeading from '../molecules/SectionHeading.astro';
 import Slider from '../molecules/Slider.astro';
 import SliderItem from '../molecules/SliderItem.astro';
-import Button from '../atoms/Button.astro';
-import CaseStudyCard from '../molecules/CaseStudyCard.astro';
+import { below, type HeadingLevel } from '../lib/heading';
 import type { CaseStudySummary } from '../../content/case-studies';
 
 interface Props {
@@ -21,36 +25,32 @@ interface Props {
   action?: { label: string; href: string };
   // Dark: a Black band with light cards, as on Industry and Case Study pages.
   tone?: 'light' | 'dark';
-  headingLevel?: 'h2' | 'h3';
+  headingLevel?: HeadingLevel;
   // Keeps ids unique when a page shows more than one slider.
   id?: string;
   // Marks every card "New", as Our Work's "Latest Work" does (#42).
   markNew?: boolean;
 }
 
-const { caseStudies, heading, eyebrow, text, action, tone = 'dark', headingLevel: Heading = 'h2', id = 'case-study-slider', markNew = false } = Astro.props;
-const CardHeading = Heading === 'h2' ? 'h3' : 'h4';
+const { caseStudies, heading, eyebrow, text, action, tone = 'dark', headingLevel = 2, id = 'case-study-slider', markNew = false } = Astro.props;
 const dark = tone === 'dark';
+const headingId = `${id}-heading`;
 ---
 
-<section aria-labelledby={`${id}-heading`} class:list={['case-study-slider', dark ? 'bg-band-dark' : 'bg-surface']} data-component="case-study-slider">
-  <div class="mx-auto max-w-7xl px-5 py-20 sm:px-6 lg:py-28">
-    <div class="flex flex-col gap-6 md:flex-row md:items-end md:justify-between">
-      <div>
-        {eyebrow && <p class:list={['font-subheading', dark ? 'text-body-on-dark' : 'text-body']}>{eyebrow}</p>}
-        <Heading id={`${id}-heading`} class:list={['type-heading-2 mt-3', dark && 'text-inverse']}>{heading}</Heading>
-        {text && <p class:list={['mt-4', dark ? 'text-body-on-dark' : 'text-body']}>{text}</p>}
-      </div>
-      {action && <Button href={action.href} tone={dark ? 'outline' : 'light'}>{action.label}</Button>}
-    </div>
-    <Slider labelledby={`${id}-heading`} tone={tone} class="mt-12">
+<Band labelledby={headingId} tone={dark ? 'dark' : 'muted'} class="case-study-slider" data-component="case-study-slider">
+  <Container>
+    {/* The heading sits 12px down even with no eyebrow over it. */}
+    <SectionHeading id={headingId} heading={heading} eyebrow={eyebrow} text={text} level={headingLevel} tone={tone} class={eyebrow ? undefined : 'mt-3'}>
+      {action && <Button slot="actions" href={action.href} tone={dark ? 'outline' : 'light'}>{action.label}</Button>}
+    </SectionHeading>
+    <Slider labelledby={headingId} tone={tone} class="mt-12">
       {
         caseStudies.map((caseStudy) => (
           <SliderItem class="md:basis-1/2">
-            <CaseStudyCard caseStudy={caseStudy} headingLevel={CardHeading} tone={tone} isNew={markNew} />
+            <CaseStudyCard caseStudy={caseStudy} headingLevel={below(headingLevel)} tone={tone} isNew={markNew} />
           </SliderItem>
         ))
       }
     </Slider>
-  </div>
-</section>
+  </Container>
+</Band>

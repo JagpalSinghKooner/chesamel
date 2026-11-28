@@ -4,19 +4,25 @@
 // then the name and "/ role". With `bio`, a "read full bio" expander opens
 // the bio below. Built on Fulldev's Card (ADR-0005); the expander is a native
 // <details>, so it works without JavaScript.
+//
+// Props: `member`, `headingLevel` for the name (3 by default) and `bio` to
+// add the expander.
 import { render } from 'astro:content';
 import { Card } from '@/components/ui/card';
+import Heading from '../atoms/Heading.astro';
 import Icon from '../atoms/Icon.astro';
+import Prose from '../atoms/Prose.astro';
 import { brandCard } from '../lib/card';
 import { focusOutline } from '../lib/button';
+import type { HeadingLevel } from '../lib/heading';
 import type { TeamMember } from '../../content/pages';
 
 interface Props {
   member: TeamMember;
-  headingLevel?: 'h3' | 'h4';
+  headingLevel?: HeadingLevel;
   bio?: boolean;
 }
-const { member, headingLevel: Heading = 'h3', bio = false } = Astro.props;
+const { member, headingLevel = 3, bio = false } = Astro.props;
 const { name, role, photo, linkedin, email } = member.data;
 const { Content } = await render(member);
 const hasBio = bio && (member.body ?? '').trim().length > 0;
@@ -44,7 +50,7 @@ const iconButton = [focusOutline, 'grid size-14 place-items-center bg-icon-butto
     }
   </div>
   <div>
-    <Heading class="text-2xl leading-8 font-medium text-body">{name}</Heading>
+    <Heading level={headingLevel} class="text-2xl leading-8 font-medium text-body">{name}</Heading>
     <p class="mt-1 text-xl font-medium text-emphasis">/ {role}</p>
     {
       hasBio && (
@@ -53,7 +59,7 @@ const iconButton = [focusOutline, 'grid size-14 place-items-center bg-icon-butto
             read full bio<span class="sr-only"> of {name}</span>
             <Icon name="chevron-down" class="size-4 transition-transform duration-300 group-open/bio:rotate-180 motion-reduce:transition-none" />
           </summary>
-          <div class="blog-body mt-4 text-sm"><Content /></div>
+          <Prose class="mt-4 text-sm"><Content /></Prose>
         </details>
       )
     }

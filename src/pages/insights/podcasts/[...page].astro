@@ -4,16 +4,19 @@
 // (#42): later pages are /insights/podcasts/page/N/.
 import type { GetStaticPaths } from 'astro';
 import Base from '../../../layouts/Base.astro';
-import InsightsHero from '../../../components/organisms/InsightsHero.astro';
-import ListenLinks from '../../../components/molecules/ListenLinks.astro';
+import Band from '../../../components/atoms/Band.astro';
 import Button from '../../../components/atoms/Button.astro';
-import CtaBlock from '../../../components/organisms/CtaBlock.astro';
-import { getNewest, addressOf, excerpt } from '../../../content/insight-items';
-import { formatDate, isoDate } from '../../../content/shared';
-import CaseStudySlider from '../../../components/organisms/CaseStudySlider.astro';
-import { getCaseStudies, summariseCaseStudy } from '../../../content/case-studies';
+import Container from '../../../components/atoms/Container.astro';
+import Heading from '../../../components/atoms/Heading.astro';
 import Pager from '../../../components/molecules/Pager.astro';
+import PodcastCard from '../../../components/molecules/PodcastCard.astro';
+import SectionHeading from '../../../components/molecules/SectionHeading.astro';
+import CaseStudySlider from '../../../components/organisms/CaseStudySlider.astro';
+import CtaBlock from '../../../components/organisms/CtaBlock.astro';
+import InsightsHero from '../../../components/organisms/InsightsHero.astro';
 import ListingRedirect from '../../../components/lib/ListingRedirect.astro';
+import { getNewest } from '../../../content/insight-items';
+import { getCaseStudies, summariseCaseStudy } from '../../../content/case-studies';
 import { insightsTrail } from '../../../components/lib/trails';
 import { listings, pagePaths, pageHref } from '../../../content/paging';
 import { pageMeta, pagedMeta } from '../../../lib/seo';
@@ -33,41 +36,22 @@ const trail = insightsTrail({ label: 'Podcast' });
 
 <Base seo={{ ...pagedMeta(pageMeta(BASE), current, last), breadcrumb: trail }}>
   <ListingRedirect base={BASE} last={last} />
-  <InsightsHero heading="Podcast" text="Listen to the latest episodes in our podcast series, Chesamel Unplugged." trail={trail} />
-  <section class="bg-band-dark">
-    <div class="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-6 px-5 py-12 sm:px-6">
-      <h2 class="type-heading-2 text-inverse">Listen to Chesamel Unplugged</h2>
+  <InsightsHero heading="Podcast" trail={trail} text="Listen to the latest episodes in our podcast series, Chesamel Unplugged." />
+  <Band labelledby="listen" tone="dark" space="sm">
+    <Container class="flex flex-wrap items-center justify-between gap-6">
+      <Heading level={2} look="heading-2" id="listen" class="text-inverse">Listen to Chesamel Unplugged</Heading>
       <Button href="https://open.spotify.com/show/3vQMN7K3w5z6T23vDhipjt" tone="outline">Listen now</Button>
-    </div>
-  </section>
-  <section aria-labelledby="episodes" class="mx-auto max-w-5xl px-5 py-16 sm:px-6 lg:py-20">
-    <p class="type-caption">/ explore our</p>
-    <h2 id="episodes" class="type-heading-2 mt-2">Latest episodes</h2>
-    <ul class="mt-10 grid gap-6">
-      {
-        podcasts.map((p) => (
-          <li class="border border-border p-6" data-component="podcast-card">
-            <h3 class="type-heading-3 text-2xl leading-tight">
-              <a href={addressOf(p)} class="hover:underline">
-                {p.data.title}
-              </a>
-            </h3>
-            <p class="type-caption mt-3 flex flex-wrap gap-x-6 gap-y-1">
-              <span>
-                with our guest <strong class="font-semibold text-heading">{p.data.guest}</strong>
-              </span>
-              <time datetime={isoDate(p.data.date)}>{formatDate(p.data.date)}</time>
-            </p>
-            <p class="mt-4">{excerpt(p.body ?? '')}</p>
-            <div class="mt-5">
-              <ListenLinks listen={p.data.listen} episode={p.data.title} />
-            </div>
-          </li>
-        ))
-      }
-    </ul>
-    <Pager last={last} current={current} href={pageHref(BASE)} label="Podcast pages" />
-  </section>
+    </Container>
+  </Band>
+  <Band labelledby="episodes" space="xl">
+    <Container width="medium">
+      <SectionHeading id="episodes" heading="Latest episodes" eyebrow="/ explore our" eyebrowLook="caption" />
+      <ul class="mt-10 grid gap-6">
+        {podcasts.map((p) => <li><PodcastCard podcast={p} /></li>)}
+      </ul>
+      <Pager last={last} current={current} href={pageHref(BASE)} label="Podcast pages" />
+    </Container>
+  </Band>
   <CtaBlock
     heading="Feature on our podcast"
     text="Want to share your story, some business advice, or talk about a topic you're an expert in? We're always looking for new guests."

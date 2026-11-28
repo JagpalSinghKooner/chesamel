@@ -8,3 +8,11 @@ export const brandCard = 'gap-0 overflow-visible bg-transparent py-0 text-[lengt
 
 // For CardContent: the card's own padding replaces Fulldev's spacing.
 export const brandCardContent = 'gap-0';
+
+// A card's image, filling its frame, that grows when the card (a `group`) is
+// hovered or keyboard-focused. `zoomImage` is the Blog Post, Case Study and
+// Report cards' (10%, not under reduced motion); `zoomImageSoft` the
+// Industry and Webinar cards' slower 5%.
+export const zoomImage =
+  'size-full object-cover transition-transform duration-300 group-hover:scale-110 group-focus-visible:scale-110 motion-reduce:transition-none motion-reduce:group-hover:scale-100 motion-reduce:group-focus-visible:scale-100';
+export const zoomImageSoft = 'size-full object-cover transition-transform duration-500 group-hover:scale-105 group-focus-visible:scale-105';
