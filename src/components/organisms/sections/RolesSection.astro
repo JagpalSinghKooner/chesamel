@@ -1,0 +1,27 @@
+---
+// Roles Section: a Careers job card for each open role (every Page under
+// /careers/), newest first, three across from 1024px, as on live (#42).
+import CareerCard from '../../molecules/CareerCard.astro';
+import { getRoles, pageAddress } from '../../../content/pages';
+import type { Section } from '../../../content/page-schemas';
+
+type Props = { id: string; section: Extract<Section, { type: 'roles' }> };
+const { id, section } = Astro.props;
+const roles = await getRoles();
+---
+
+<section aria-labelledby={id}>
+  <div class="mx-auto max-w-7xl px-5 py-20 sm:px-6 lg:py-28">
+    <h2 id={id} class="type-heading-2">{section.heading}</h2>
+    <p class="type-caption mt-4">{roles.length} {roles.length === 1 ? 'role' : 'roles'}</p>
+    <ul class="mt-8 grid gap-6 md:grid-cols-2 lg:grid-cols-3">
+      {
+        roles.map((role) => (
+          <li>
+            <CareerCard href={pageAddress(role)} title={role.data.title} details={role.data.hero.details} employer={role.data.employer} posted={role.data.posted} />
+          </li>
+        ))
+      }
+    </ul>
+  </div>
+</section>

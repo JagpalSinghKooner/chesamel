@@ -11,17 +11,17 @@
 // its three cards "New".
 import type { GetStaticPaths } from 'astro';
 import Base from '../../../layouts/Base.astro';
-import InsightsHero from '../../../components/InsightsHero.astro';
-import Button from '../../../components/Button.astro';
-import CaseStudyListing from '../../../components/CaseStudyListing.astro';
-import CaseStudySlider from '../../../components/CaseStudySlider.astro';
-import IndustryCard from '../../../components/IndustryCard.astro';
-import PillarCards from '../../../components/PillarCards.astro';
-import ClientLogos from '../../../components/home/ClientLogos.astro';
-import ConnectWithUs from '../../../components/home/ConnectWithUs.astro';
-import ListingRedirect from '../../../components/ListingRedirect.astro';
+import InsightsHero from '../../../components/organisms/InsightsHero.astro';
+import Button from '../../../components/atoms/Button.astro';
+import CaseStudyListing from '../../../components/organisms/CaseStudyListing.astro';
+import CaseStudySlider from '../../../components/organisms/CaseStudySlider.astro';
+import IndustryCard from '../../../components/molecules/IndustryCard.astro';
+import PillarCards from '../../../components/organisms/PillarCards.astro';
+import ClientLogos from '../../../components/organisms/home/ClientLogos.astro';
+import ConnectWithUs from '../../../components/organisms/home/ConnectWithUs.astro';
+import ListingRedirect from '../../../components/lib/ListingRedirect.astro';
 import { getCaseStudies, getIndustries, summariseCaseStudy } from '../../../content/case-studies';
-import { insightsTrail } from '../../../components/trails';
+import { insightsTrail } from '../../../components/lib/trails';
 import { listings, pagePaths, pageHref } from '../../../content/paging';
 import { pageMeta, pagedMeta } from '../../../lib/seo';
 

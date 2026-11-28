@@ -3,9 +3,9 @@
 // when the body has no player; here `video` fills that gap.
 import { render } from 'astro:content';
 import Base from '../../layouts/Base.astro';
-import InsightHeader from '../../components/InsightHeader.astro';
-import LabelLinks from '../../components/LabelLinks.astro';
-import VideoPlayer from '../../components/VideoPlayer.astro';
+import InsightHeader from '../../components/organisms/InsightHeader.astro';
+import LabelLinks from '../../components/molecules/LabelLinks.astro';
+import VideoPlayer from '../../components/organisms/VideoPlayer.astro';
 import { getNewest, recordingOf, type Webinar } from '../../content/insight-items';
 import { formatDate, isoDate, primaryPillar } from '../../content/shared';
 import { insightSeo } from '../../lib/insight-seo';

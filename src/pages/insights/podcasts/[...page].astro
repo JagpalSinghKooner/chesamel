@@ -4,17 +4,17 @@
 // (#42): later pages are /insights/podcasts/page/N/.
 import type { GetStaticPaths } from 'astro';
 import Base from '../../../layouts/Base.astro';
-import InsightsHero from '../../../components/InsightsHero.astro';
-import ListenLinks from '../../../components/ListenLinks.astro';
-import Button from '../../../components/Button.astro';
-import CtaBlock from '../../../components/CtaBlock.astro';
+import InsightsHero from '../../../components/organisms/InsightsHero.astro';
+import ListenLinks from '../../../components/molecules/ListenLinks.astro';
+import Button from '../../../components/atoms/Button.astro';
+import CtaBlock from '../../../components/organisms/CtaBlock.astro';
 import { getNewest, addressOf, excerpt } from '../../../content/insight-items';
 import { formatDate, isoDate } from '../../../content/shared';
-import CaseStudySlider from '../../../components/CaseStudySlider.astro';
+import CaseStudySlider from '../../../components/organisms/CaseStudySlider.astro';
 import { getCaseStudies, summariseCaseStudy } from '../../../content/case-studies';
-import Pager from '../../../components/Pager.astro';
-import ListingRedirect from '../../../components/ListingRedirect.astro';
-import { insightsTrail } from '../../../components/trails';
+import Pager from '../../../components/molecules/Pager.astro';
+import ListingRedirect from '../../../components/lib/ListingRedirect.astro';
+import { insightsTrail } from '../../../components/lib/trails';
 import { listings, pagePaths, pageHref } from '../../../content/paging';
 import { pageMeta, pagedMeta } from '../../../lib/seo';
 

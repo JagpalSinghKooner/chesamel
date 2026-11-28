@@ -1,0 +1,34 @@
+---
+// "Where we are": the offices' countries and the dotted world map.
+// Only Qatar has its own page. The live site also listed France, Spain,
+// Netherlands, Bulgaria, Turkey, UAE and Japan with links to "#", and linked
+// USA and UK to addresses that 404; those links are gone (#6).
+// The map is the live site's inline SVG, redrawn as circles (674 KB to 112 KB).
+import { Button as FulldevButton } from '@/components/ui/button';
+import Button from '../../atoms/Button.astro';
+import { brandButton } from '../../lib/button';
+import { qatarLink, contactLink } from '../../../data/site';
+
+const countries = ['USA', 'UK', 'Portugal', 'Sweden', 'Saudi Arabia'];
+---
+
+<section class="bg-band-dark">
+  <div class="mx-auto max-w-7xl px-5 py-20 sm:px-6 lg:py-28">
+    <div class="flex flex-col gap-8 lg:flex-row lg:justify-between">
+      <div>
+        <h2 class="type-heading-2 text-body-on-dark">Where<br />we are</h2>
+        <p class="mt-6 max-w-xs text-muted-on-dark">Explore our global presence and office locations.</p>
+        <div class="mt-6"><Button href={contactLink.href} tone="primary">Get in Touch</Button></div>
+      </div>
+      <ul class="flex flex-wrap content-start gap-2 lg:max-w-md lg:justify-end">
+        {countries.map((c) => <li class="border border-chip-border-on-dark px-3 py-1.5 text-sm text-body-on-dark">{c}</li>)}
+        <li>
+          <FulldevButton as="a" href={qatarLink.href} hreflang="ar" class:list={[brandButton, 'block border-control-border-on-dark bg-transparent px-3 py-1.5 text-inverse transition-none hover:bg-panel hover:text-heading']}>
+            {qatarLink.label}{' '}<span aria-hidden="true">↗</span>
+          </FulldevButton>
+        </li>
+      </ul>
+    </div>
+    <img src="/images/world-map.svg" alt="" width="1082" height="624" class="mt-12 h-auto w-full" loading="lazy" />
+  </div>
+</section>

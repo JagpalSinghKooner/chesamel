@@ -1,0 +1,37 @@
+---
+// Latest Insights on the homepage: the three newest Blog Posts, as on the
+// live page, in a Slider that moves on narrower screens.
+import { Button as FulldevButton } from '@/components/ui/button';
+import Button from '../../atoms/Button.astro';
+import { brandButton } from '../../lib/button';
+import BlogPostCard from '../../molecules/BlogPostCard.astro';
+import Slider from '../../molecules/Slider.astro';
+import SliderItem from '../../molecules/SliderItem.astro';
+import { getBlogPosts, summarisePost } from '../../../content/blog';
+
+// The live site also links /insights/news/, which returns 404 there; News is
+// served at /insights/blog/, so it is listed once, as News.
+const filters = [
+  { label: 'News', href: '/insights/blog/' },
+  { label: 'Podcasts', href: '/insights/podcasts/' },
+  { label: 'Reports', href: '/insights/reports/' },
+  { label: 'Webinar', href: '/insights/webinars/' },
+];
+
+const insights = (await getBlogPosts()).slice(0, 3).map(summarisePost);
+---
+
+<section class="bg-surface" aria-labelledby="latest-insights">
+  <div class="mx-auto max-w-7xl px-5 py-20 sm:px-6 lg:py-28">
+    <div class="flex flex-col gap-6 lg:flex-row lg:items-center lg:justify-between">
+      <h2 id="latest-insights" class="type-heading-2">Latest Insights</h2>
+      <ul class="flex flex-wrap gap-2">
+        {filters.map((f) => <li><FulldevButton as="a" href={f.href} class:list={[brandButton, 'block border-border bg-transparent px-3 py-2 text-inherit transition-none hover:border-border-on-dark hover:bg-transparent hover:text-inherit']}>{f.label}</FulldevButton></li>)}
+        <li><Button href="/insights/" tone="light">All Insights</Button></li>
+      </ul>
+    </div>
+    <Slider labelledby={'latest-insights'} class="mt-12">
+      {insights.map((post) => <SliderItem class="basis-[85%] md:basis-1/2 lg:basis-1/3"><BlogPostCard post={post} /></SliderItem>)}
+    </Slider>
+  </div>
+</section>

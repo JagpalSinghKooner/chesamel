@@ -2,12 +2,12 @@
 // Reports: every Report, newest first, as on the live listing, each a Report
 // card (#42).
 import Base from '../../layouts/Base.astro';
-import InsightsHero from '../../components/InsightsHero.astro';
-import ReportCard from '../../components/ReportCard.astro';
-import GetStartedCta from '../../components/GetStartedCta.astro';
+import InsightsHero from '../../components/organisms/InsightsHero.astro';
+import ReportCard from '../../components/molecules/ReportCard.astro';
+import GetStartedCta from '../../components/organisms/GetStartedCta.astro';
 import { getNewest, addressOf } from '../../content/insight-items';
 import { primaryPillar } from '../../content/shared';
-import { insightsTrail } from '../../components/trails';
+import { insightsTrail } from '../../components/lib/trails';
 import { pageMeta } from '../../lib/seo';
 
 const reports = await getNewest('reports');

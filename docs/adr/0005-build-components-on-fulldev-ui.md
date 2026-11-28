@@ -8,7 +8,7 @@ The Components are built on [Fulldev UI](https://ui.full.dev) (MIT, vanilla Astr
 
 One tool for each job (#41). Later tickets build only with these; anything else needs a new decision first.
 
-- **Icons:** the `Icon` Component (`src/components/Icon.astro`), the only way to show an icon. Interface icons come from Lucide (`@lucide/astro`); brand logos come from [Simple Icons](https://simpleicons.org), saved as SVG files in `src/design-system/icons/`. Every icon is listed by name in `src/design-system/icons.ts`. Icons are decorative (`aria-hidden`) unless given a `label`. Simple Icons has no Podchaser, so `podchaser` shows Lucide's podcast icon. The Chesamel logo is the `Logo` Component, not an icon, and the multi-colour Pillar illustrations in `public/images/pillars/` are images, not icons.
+- **Icons:** the `Icon` Component (`src/components/atoms/Icon.astro`), the only way to show an icon. Interface icons come from Lucide (`@lucide/astro`); brand logos come from [Simple Icons](https://simpleicons.org), saved as SVG files in `src/design-system/icons/`. Every icon is listed by name in `src/design-system/icons.ts`. Icons are decorative (`aria-hidden`) unless given a `label`. Simple Icons has no Podchaser, so `podchaser` shows Lucide's podcast icon. The Chesamel logo is the `Logo` Component, not an icon, and the multi-colour Pillar illustrations in `public/images/pillars/` are images, not icons.
 - **Motion:** `data-reveal` in `Base.astro`, `tw-animate-css`, Embla through `Slider` and `Marquee`, and Data Slot. No GSAP, Motion One or other motion library.
 - **Sliders:** `Slider` / `SliderItem`, and `Marquee` for a strip that scrolls by itself.
 - **Accordions and tabs:** Fulldev `accordion` and `tabs`.
@@ -53,7 +53,7 @@ Updates are pulled deliberately, one building block at a time, never automatical
 - **Inactive tab text passes WCAG AA** (`tabs/tabs-trigger.astro`). Fulldev's 60% foreground is about 3:1 on the muted list with the brand tokens. 80% is about 4.9:1.
 - **No faint focus outline everywhere** (`src/styles/global.css`). `@fulldev/init` sets `outline-ring/50` on every element. That would swap the browser's focus outline for a faint Indigo one, which is hard to see on Black, so the base layer leaves it out.
 
-Data Slot's tabs and toggle groups ignore the reading direction for arrow keys. `src/components/follow-reading-direction.ts` fixes that for the Tabs Section and the filters, not in the copies, because the logic lives in the `@data-slot/*` packages.
+Data Slot's tabs and toggle groups ignore the reading direction for arrow keys. `src/components/lib/follow-reading-direction.ts` fixes that for the Tabs Section and the filters, not in the copies, because the logic lives in the `@data-slot/*` packages.
 
 The Marquee (added in #35 for the client-logo strip) is copied as delivered, with no local patch: it already follows the reading direction, pauses on hover, focus and its toggle, and stays still under reduced motion.
 
@@ -69,4 +69,4 @@ Accepted with the ticket: Embla (`embla-carousel`, and `embla-carousel-auto-scro
 - The Team Member card keeps its native `<details>` for the bio. Fulldev's Accordion needs JavaScript to open; `<details>` works without it.
 - The filters' buttons use Data Slot's roving focus: Tab reaches one button per filter, and the arrow keys move between its buttons, as in the WAI-ARIA toolbar pattern. Before, Tab stopped on every button.
 - Without JavaScript, every tab panel still shows and the Case Study slider still scrolls natively, as before. The Tabs and Case Study slider Components keep these fallbacks.
-- Fulldev's Button and Card bring their own height, padding, weight, rings and shadows. The brand resets for them live in `src/components/button.ts` and `src/components/card.ts`, so each Component passes them in one place.
+- Fulldev's Button and Card bring their own height, padding, weight, rings and shadows. The brand resets for them live in `src/components/lib/button.ts` and `src/components/lib/card.ts`, so each Component passes them in one place.

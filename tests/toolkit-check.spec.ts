@@ -8,7 +8,7 @@ test('an inline svg in a Component is caught, with its line', () => {
 });
 
 test('Icon, BrandmarkRings and the Fulldev copies may draw their own svg', () => {
-  for (const path of ['src/components/Icon.astro', 'src/components/BrandmarkRings.astro', 'src/components/ui/button/button.astro']) {
+  for (const path of ['src/components/atoms/Icon.astro', 'src/components/atoms/BrandmarkRings.astro', 'src/components/ui/button/button.astro']) {
     expect(rules(path, '<svg viewBox="0 0 1 1"></svg>')).toEqual([]);
   }
 });
@@ -21,8 +21,8 @@ test('a hex colour is caught, but entities and fragment links are not', () => {
 test('@keyframes is caught outside Hero and BrandmarkRings', () => {
   const css = '<style>\n  @keyframes spin { to { transform: rotate(1turn); } }\n</style>';
   expect(rules('src/components/Spinner.astro', css)).toEqual(['2:keyframes']);
-  expect(rules('src/components/Hero.astro', css)).toEqual([]);
-  expect(rules('src/components/BrandmarkRings.astro', css)).toEqual([]);
+  expect(rules('src/components/organisms/Hero.astro', css)).toEqual([]);
+  expect(rules('src/components/atoms/BrandmarkRings.astro', css)).toEqual([]);
 });
 
 test('arbitrary sizes, spacing and breakpoints are caught', () => {

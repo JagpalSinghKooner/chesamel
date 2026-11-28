@@ -3,11 +3,11 @@
 // "/insights/news/" tile (left out) and an empty Reports link with no tile
 // (given a proper tile here). Each tile is a Fulldev Card.
 import { Card } from '@/components/ui/card';
-import { brandCard } from '../../components/card';
+import { brandCard } from '../../components/lib/card';
 import Base from '../../layouts/Base.astro';
-import InsightsHero from '../../components/InsightsHero.astro';
-import GetStartedCta from '../../components/GetStartedCta.astro';
-import { home } from '../../components/trails';
+import InsightsHero from '../../components/organisms/InsightsHero.astro';
+import GetStartedCta from '../../components/organisms/GetStartedCta.astro';
+import { home } from '../../components/lib/trails';
 import { pageMeta } from '../../lib/seo';
 
 const tiles = [

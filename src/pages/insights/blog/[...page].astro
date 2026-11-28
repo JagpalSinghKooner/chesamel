@@ -5,11 +5,11 @@
 // the filters reach them all (FilteredListing).
 import type { GetStaticPaths } from 'astro';
 import Base from '../../../layouts/Base.astro';
-import InsightsHero from '../../../components/InsightsHero.astro';
-import BlogPostListing from '../../../components/BlogPostListing.astro';
-import ListingRedirect from '../../../components/ListingRedirect.astro';
+import InsightsHero from '../../../components/organisms/InsightsHero.astro';
+import BlogPostListing from '../../../components/organisms/BlogPostListing.astro';
+import ListingRedirect from '../../../components/lib/ListingRedirect.astro';
 import { getBlogPosts, summarisePost } from '../../../content/blog';
-import { insightsTrail } from '../../../components/trails';
+import { insightsTrail } from '../../../components/lib/trails';
 import { listings, pagePaths, pageHref } from '../../../content/paging';
 import { pageMeta, pagedMeta } from '../../../lib/seo';
 

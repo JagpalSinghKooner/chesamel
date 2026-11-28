@@ -6,12 +6,12 @@
 // live site.
 import { render } from 'astro:content';
 import Base from '../../layouts/Base.astro';
-import BrandmarkRings from '../../components/BrandmarkRings.astro';
-import Breadcrumb from '../../components/Breadcrumb.astro';
-import Button from '../../components/Button.astro';
-import LabelLinks from '../../components/LabelLinks.astro';
-import ClientLogos from '../../components/home/ClientLogos.astro';
-import CaseStudySlider from '../../components/CaseStudySlider.astro';
+import BrandmarkRings from '../../components/atoms/BrandmarkRings.astro';
+import Breadcrumb from '../../components/molecules/Breadcrumb.astro';
+import Button from '../../components/atoms/Button.astro';
+import LabelLinks from '../../components/molecules/LabelLinks.astro';
+import ClientLogos from '../../components/organisms/home/ClientLogos.astro';
+import CaseStudySlider from '../../components/organisms/CaseStudySlider.astro';
 import { getCaseStudies, related, summariseCaseStudy, type CaseStudy } from '../../content/case-studies';
 import { formatDate, isoDate, primaryPillar } from '../../content/shared';
 import { pillarLabels } from '../../data/taxonomy';

@@ -41,9 +41,9 @@ const THEME = 'src/styles/theme.css';
 // The Fulldev copies stay as delivered (ADR-0005), so no rule applies to them.
 const VENDORED = 'src/components/ui/';
 // Icon draws every icon; BrandmarkRings animates each ring, so it stays inline.
-const SVG_ALLOWED = new Set(['src/components/Icon.astro', 'src/components/BrandmarkRings.astro']);
+const SVG_ALLOWED = new Set(['src/components/atoms/Icon.astro', 'src/components/atoms/BrandmarkRings.astro']);
 // global.css is outside the checked folders, so it needs no entry here.
-const KEYFRAMES_ALLOWED = new Set(['src/components/BrandmarkRings.astro', 'src/components/Hero.astro']);
+const KEYFRAMES_ALLOWED = new Set(['src/components/atoms/BrandmarkRings.astro', 'src/components/organisms/Hero.astro']);
 // Code and styles, where classes live. Content (Markdown) is prose, so only
 // raw colour values are looked for there.
 const CODE = /\.(?:astro|ts|tsx|js|jsx|mjs|css|html)$/;

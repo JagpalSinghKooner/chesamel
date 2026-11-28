@@ -4,9 +4,9 @@
 // platform links; both are shown here.
 import { render } from 'astro:content';
 import Base from '../../layouts/Base.astro';
-import InsightHeader from '../../components/InsightHeader.astro';
-import ListenLinks from '../../components/ListenLinks.astro';
-import LabelLinks from '../../components/LabelLinks.astro';
+import InsightHeader from '../../components/organisms/InsightHeader.astro';
+import ListenLinks from '../../components/molecules/ListenLinks.astro';
+import LabelLinks from '../../components/molecules/LabelLinks.astro';
 import { getNewest, type Podcast } from '../../content/insight-items';
 import { formatDate, isoDate, primaryPillar } from '../../content/shared';
 import { insightSeo } from '../../lib/insight-seo';

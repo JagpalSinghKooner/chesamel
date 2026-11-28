@@ -4,9 +4,9 @@
 // (#11), the box asks the reader to get in touch instead.
 import { render } from 'astro:content';
 import Base from '../../layouts/Base.astro';
-import InsightHeader from '../../components/InsightHeader.astro';
-import LabelLinks from '../../components/LabelLinks.astro';
-import Button from '../../components/Button.astro';
+import InsightHeader from '../../components/organisms/InsightHeader.astro';
+import LabelLinks from '../../components/molecules/LabelLinks.astro';
+import Button from '../../components/atoms/Button.astro';
 import { getNewest, type Report } from '../../content/insight-items';
 import { primaryPillar } from '../../content/shared';
 import { insightSeo } from '../../lib/insight-seo';

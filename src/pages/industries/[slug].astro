@@ -4,17 +4,17 @@
 // The live "How we work" slider fades between its three steps; here the
 // steps sit side by side, so nothing moves.
 import Base from '../../layouts/Base.astro';
-import PageHero from '../../components/PageHero.astro';
-import Breadcrumb from '../../components/Breadcrumb.astro';
-import Button from '../../components/Button.astro';
-import GetStartedCta from '../../components/GetStartedCta.astro';
-import BlogPostCard from '../../components/BlogPostCard.astro';
-import CaseStudySlider from '../../components/CaseStudySlider.astro';
-import ClientLogos from '../../components/home/ClientLogos.astro';
+import PageHero from '../../components/organisms/PageHero.astro';
+import Breadcrumb from '../../components/molecules/Breadcrumb.astro';
+import Button from '../../components/atoms/Button.astro';
+import GetStartedCta from '../../components/organisms/GetStartedCta.astro';
+import BlogPostCard from '../../components/molecules/BlogPostCard.astro';
+import CaseStudySlider from '../../components/organisms/CaseStudySlider.astro';
+import ClientLogos from '../../components/organisms/home/ClientLogos.astro';
 import { getCaseStudies, getIndustries, summariseCaseStudy, type Industry } from '../../content/case-studies';
 import { getBlogPosts, summarisePost } from '../../content/blog';
 import type { IndustrySlug } from '../../data/taxonomy';
-import { home } from '../../components/trails';
+import { home } from '../../components/lib/trails';
 import { entryMeta } from '../../lib/seo';
 
 export async function getStaticPaths() {

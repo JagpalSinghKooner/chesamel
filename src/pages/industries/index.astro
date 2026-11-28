@@ -3,14 +3,14 @@
 // filter, as on the live page. The live page shows the Industry cards in a
 // slider; here they sit in a grid, so all five are visible at once.
 import Base from '../../layouts/Base.astro';
-import InsightsHero from '../../components/InsightsHero.astro';
-import Button from '../../components/Button.astro';
-import GetStartedCta from '../../components/GetStartedCta.astro';
-import CaseStudyListing from '../../components/CaseStudyListing.astro';
-import IndustryCard from '../../components/IndustryCard.astro';
-import ClientLogos from '../../components/home/ClientLogos.astro';
+import InsightsHero from '../../components/organisms/InsightsHero.astro';
+import Button from '../../components/atoms/Button.astro';
+import GetStartedCta from '../../components/organisms/GetStartedCta.astro';
+import CaseStudyListing from '../../components/organisms/CaseStudyListing.astro';
+import IndustryCard from '../../components/molecules/IndustryCard.astro';
+import ClientLogos from '../../components/organisms/home/ClientLogos.astro';
 import { getCaseStudies, getIndustries, summariseCaseStudy } from '../../content/case-studies';
-import { home } from '../../components/trails';
+import { home } from '../../components/lib/trails';
 import { pageMeta } from '../../lib/seo';
 
 const caseStudies = (await getCaseStudies()).map(summariseCaseStudy);

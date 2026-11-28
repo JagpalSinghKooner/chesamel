@@ -11,7 +11,7 @@ import { excerpt } from '../content/insight-items';
 import { pageTitle } from '../content/paging';
 import { siteName } from '../data/seo';
 import pageSeo from '../data/page-seo.json';
-import type { Trail } from '../components/trails';
+import type { Trail } from '../components/lib/trails';
 import type { ShareImage } from './share-image';
 import type { Node } from './structured-data';
 
