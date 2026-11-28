@@ -4,7 +4,7 @@
 // address and share image Seo resolves.
 
 import type { CollectionEntry } from 'astro:content';
-import { insightsTrail, type Trail } from '../components/trails';
+import { insightsTrail, type Trail } from '../components/lib/trails';
 import { entryMeta, type SeoProps } from './seo';
 import type { Node, Story } from './structured-data';
 

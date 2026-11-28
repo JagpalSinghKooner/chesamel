@@ -2,24 +2,25 @@
 // Reports: every Report, newest first, as on the live listing, each a Report
 // card (#42).
 import Base from '../../layouts/Base.astro';
-import InsightsHero from '../../components/InsightsHero.astro';
-import ReportCard from '../../components/ReportCard.astro';
-import GetStartedCta from '../../components/GetStartedCta.astro';
+import ReportCard from '../../components/molecules/ReportCard.astro';
+import GetStartedCta from '../../components/organisms/GetStartedCta.astro';
+import InsightsHero from '../../components/organisms/InsightsHero.astro';
 import { getNewest, addressOf } from '../../content/insight-items';
 import { primaryPillar } from '../../content/shared';
-import { insightsTrail } from '../../components/trails';
+import { insightsTrail } from '../../components/lib/trails';
 import { pageMeta } from '../../lib/seo';
+import CardGrid from '../../components/molecules/CardGrid.astro';
+import SectionBand from '../../components/molecules/SectionBand.astro';
 
 const reports = await getNewest('reports');
-const text = 'Dive into our curated reports and get the latest marketing, ESG, workforce planning, and digital transformation insights.';
 const trail = insightsTrail({ label: 'Reports' });
+const text = 'Dive into our curated reports and get the latest marketing, ESG, workforce planning, and digital transformation insights.';
 ---
 
 <Base seo={{ ...pageMeta('/insights/reports/'), breadcrumb: trail }}>
   <InsightsHero heading="Reports" text={text} trail={trail} />
-  <section aria-labelledby="reports" class="mx-auto max-w-7xl px-5 py-16 sm:px-6 lg:py-20">
-    <h2 id="reports" class="type-heading-2">Chesamel Reports</h2>
-    <ul class="mt-10 grid gap-6 md:grid-cols-2 lg:grid-cols-3">
+  <SectionBand id="reports" heading="Chesamel Reports" space="xl">
+    <CardGrid columns="three-from-md" class="mt-10">
       {
         reports.map((r) => (
           <li>
@@ -27,7 +28,7 @@ const trail = insightsTrail({ label: 'Reports' });
           </li>
         ))
       }
-    </ul>
-  </section>
+    </CardGrid>
+  </SectionBand>
   <GetStartedCta />
 </Base>

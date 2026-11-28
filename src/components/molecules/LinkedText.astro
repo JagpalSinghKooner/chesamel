@@ -1,0 +1,21 @@
+---
+// A line of the forms' consent text with one word as a link, such as
+// "Privacy Policy" (src/data/forms.ts). Props: `text`, and `linkClass` for
+// the link's colour on its background.
+import type { ConsentText } from '../../data/forms';
+
+interface Props {
+  text: ConsentText;
+  linkClass: string;
+}
+
+const { text, linkClass } = Astro.props;
+// The text before and after its linked word.
+const at = text.link ? text.text.indexOf(text.link.word) : text.text.length;
+const before = text.text.slice(0, at);
+const after = text.link ? text.text.slice(at + text.link.word.length) : '';
+---
+
+{before}
+{text.link && <a href={text.link.href} class:list={['underline', linkClass]}>{text.link.word}</a>}
+{after}

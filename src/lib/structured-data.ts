@@ -7,7 +7,7 @@
 import type { CollectionEntry } from 'astro:content';
 import { socialLinks } from '../data/site';
 import { siteName, logo, locale, podcastSeries } from '../data/seo';
-import type { Trail } from '../components/trails';
+import type { Trail } from '../components/lib/trails';
 import { absolute, type ShareImage } from './share-image';
 
 export type Node = Record<string, unknown>;

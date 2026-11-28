@@ -1,0 +1,213 @@
+---
+// Hero Component: the full-height band at the top of the homepage, with its
+// looping video, the heading whose middle word slides through `words`, the
+// buttons and, on wide screens, the "/ solutions" panel of Pillar links.
+//
+// Each sliding word takes its own colour, as on live (Business Indigo,
+// Digital Sky, Marketing Rose, Workforce Tiger): theme roles (ADR-0006). The
+// brand palette sets the words white on an Indigo marker instead.
+//
+// The video: the live file is 7.5 MB (1920x1080). This one is re-encoded to
+// 1280x720 without sound, 1.5 MB, and is only fetched on screens 1024px and
+// wider, when the visitor hasn't asked for less motion or to save data.
+// Everyone else, and anyone without JavaScript, sees the poster frame.
+//
+// Moving content needs a pause (WCAG 2.2.2): one button pauses both the video
+// and the word slider. Screen readers always hear the first word, so the
+// heading's name does not change under them.
+import Band from '../atoms/Band.astro';
+import Container from '../atoms/Container.astro';
+import Heading from '../atoms/Heading.astro';
+import Icon from '../atoms/Icon.astro';
+import ButtonRow from '../molecules/ButtonRow.astro';
+import type { ButtonAction } from '../lib/button';
+import type { HeadingLevel } from '../lib/heading';
+import { pillars } from '../../data/pillars';
+
+// Each word's colour role, written out in full so Tailwind sees the classes.
+const wordColours = {
+  business: 'text-hero-word',
+  digital: 'text-hero-word-digital',
+  marketing: 'text-hero-word-marketing',
+  workforce: 'text-hero-word-workforce',
+};
+export interface HeroWord {
+  text: string;
+  tone: keyof typeof wordColours;
+}
+
+interface Props {
+  before?: string;
+  words: [HeroWord, ...HeroWord[]];
+  after?: string;
+  headingLevel?: HeadingLevel;
+  image: { src: string; srcset?: string };
+  video?: string;
+  actions: ButtonAction[];
+  // The "/ solutions" panel of Pillar links on the right, from 1280px.
+  solutions?: boolean;
+  // Keeps the heading's id unique when a page shows more than one hero.
+  id?: string;
+}
+
+const { before, words, after, headingLevel = 1, image, video, actions, solutions = false, id = 'hero' } = Astro.props;
+const headingId = `${id}-heading`;
+---
+
+<Band
+  labelledby={headingId}
+  tone="dark"
+  space="none"
+  layered
+  data-component="hero"
+  data-hero
+  data-words={JSON.stringify(words.map((w) => ({ text: w.text, colour: wordColours[w.tone] })))}
+>
+  <img
+    src={image.src}
+    srcset={image.srcset}
+    sizes="100vw"
+    alt=""
+    class="absolute inset-0 -z-10 size-full object-cover"
+    fetchpriority="high"
+    data-hero-poster
+  />
+  {video && <template data-hero-video><video src={video} muted loop playsinline preload="auto" aria-hidden="true" class="absolute inset-0 -z-10 size-full object-cover"></video></template>}
+  <div aria-hidden="true" class="absolute inset-0 -z-10 bg-gradient-to-r from-hero-shade-start via-hero-shade-middle to-hero-shade-end"></div>
+  <Container class="flex min-h-136 flex-col justify-center pt-28 pb-20 lg:min-h-[min(56rem,100svh)] xl:pe-120">
+    <Heading level={headingLevel} look="heading-1" id={headingId} class="text-5xl text-inverse sm:text-7xl">
+      {before && <>{before}{' '}</>}<span class="relative inline-block overflow-hidden bg-highlight-marker px-2 align-bottom"
+        ><span class="sr-only">{words[0].text}</span><span aria-hidden="true" class:list={['hero-word inline-block', wordColours[words[0].tone]]} data-hero-word>{words[0].text}</span></span
+      >{after && <><br />{after}</>}
+    </Heading>
+    <ButtonRow actions={actions} class="mt-10" />
+  </Container>
+
+  {
+    solutions && (
+      <nav
+        aria-label="Solutions"
+        class="absolute inset-y-0 end-0 hidden w-111 flex-col bg-overlay-on-image pt-28 backdrop-blur-xl xl:flex"
+      >
+        <p class="px-8 pb-6 text-hero-eyebrow">/ solutions</p>
+        <ul class="flex flex-1 flex-col">
+          {pillars.map((p) => (
+            <li class="flex flex-1">
+              <a
+                href={p.href}
+                class="group flex flex-1 items-center gap-4 border-t border-rule-on-dark px-8 py-4 font-bold text-inverse transition-colors duration-300 hover:bg-overlay-on-image focus-visible:bg-overlay-on-image focus-visible:outline-2 focus-visible:-outline-offset-4 focus-visible:outline-inverse"
+              >
+                <img src={p.icon} alt="" class="size-12" />
+                <span class="flex-1 transition-[padding] duration-300 group-hover:ps-1.5 group-focus-visible:ps-1.5">{p.label}</span>
+                <span aria-hidden="true" class="text-detail rtl:-scale-x-100">→</span>
+              </a>
+            </li>
+          ))}
+        </ul>
+      </nav>
+    )
+  }
+
+  <button
+    type="button"
+    hidden
+    aria-pressed="false"
+    class="absolute end-5 bottom-5 flex size-10 items-center justify-center border border-control-border-on-dark bg-overlay-control text-inverse transition-colors hover:bg-panel hover:text-heading focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-inverse sm:end-6 xl:end-115"
+    data-hero-pause
+  >
+    <span class="sr-only">Pause animation</span>
+    <Icon name="pause" class="size-4" data-icon-pause />
+    <Icon name="play" class="hidden size-4" data-icon-play />
+  </button>
+</Band>
+
+<style>
+  .hero-word.out {
+    animation: word-out 0.5s ease-in forwards;
+  }
+  .hero-word.in {
+    animation: word-in 0.5s ease-out;
+  }
+  @keyframes word-out {
+    to {
+      transform: translateY(-110%);
+    }
+  }
+  @keyframes word-in {
+    from {
+      transform: translateY(110%);
+    }
+  }
+</style>
+
+<script>
+  // Starts the video and the word slider where motion is welcome, and shows
+  // the one button that pauses both.
+  for (const hero of document.querySelectorAll<HTMLElement>('[data-hero]')) {
+    const reduced = matchMedia('(prefers-reduced-motion: reduce)');
+    if (reduced.matches) continue;
+
+    const pause = hero.querySelector<HTMLButtonElement>('[data-hero-pause]')!;
+    const word = hero.querySelector<HTMLElement>('[data-hero-word]')!;
+    const words: { text: string; colour: string }[] = JSON.parse(hero.dataset.words!);
+
+    let video: HTMLVideoElement | undefined;
+    const template = hero.querySelector<HTMLTemplateElement>('[data-hero-video]');
+    const saveData = (navigator as Navigator & { connection?: { saveData?: boolean } }).connection?.saveData;
+    if (template && !saveData && matchMedia('(min-width: 1024px)').matches) {
+      video = template.content.firstElementChild!.cloneNode() as HTMLVideoElement;
+      video.poster = hero.querySelector<HTMLImageElement>('[data-hero-poster]')!.currentSrc;
+      template.replaceWith(video);
+      video.play().catch(() => {});
+    }
+
+    let index = 0;
+    let timer: number | undefined;
+    const next = () => {
+      word.classList.add('out');
+      word.addEventListener(
+        'animationend',
+        () => {
+          word.classList.remove(words[index].colour);
+          index = (index + 1) % words.length;
+          word.textContent = words[index].text;
+          word.classList.add(words[index].colour);
+          word.classList.replace('out', 'in');
+        },
+        { once: true },
+      );
+    };
+    const play = () => {
+      if (words.length > 1) timer = window.setInterval(next, 4000);
+      video?.play().catch(() => {});
+    };
+    const stop = () => {
+      window.clearInterval(timer);
+      video?.pause();
+    };
+    word.addEventListener('animationend', (e) => {
+      if (e.animationName.includes('word-in')) word.classList.remove('in');
+    });
+
+    if (words.length > 1 || video) {
+      pause.hidden = false;
+      play();
+    }
+    pause.addEventListener('click', () => {
+      if (reduced.matches) return;
+      const paused = pause.getAttribute('aria-pressed') !== 'true';
+      pause.setAttribute('aria-pressed', String(paused));
+      pause.querySelector('[data-icon-pause]')!.classList.toggle('hidden', paused);
+      pause.querySelector('[data-icon-play]')!.classList.toggle('hidden', !paused);
+      if (paused) stop();
+      else play();
+    });
+    // Asking for less motion part-way through stops everything for good, and
+    // the pause button goes, since nothing can play again.
+    reduced.addEventListener('change', () => {
+      if (!reduced.matches) return;
+      stop();
+      pause.hidden = true;
+    });
+  }
+</script>

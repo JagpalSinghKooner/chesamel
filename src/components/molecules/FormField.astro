@@ -1,0 +1,51 @@
+---
+// One field of the contact or newsletter form (#11): its label (hidden; the
+// placeholder shows in the field, as on live, and screen readers read the
+// label), the input and the error line under it, which ../lib/form.ts fills.
+// Props: `field` (from src/data/forms.ts), `idPrefix`, `tone` and `invalid`,
+// which shows the "required" error for the style guide's preview.
+import { focusOutline } from '../lib/button';
+import { smallText, formTones, type FormTone } from '../lib/form-styles';
+import { formMessages, type FormField } from '../../data/forms';
+
+interface Props {
+  field: FormField;
+  idPrefix: string;
+  tone: FormTone;
+  invalid?: boolean;
+}
+
+const { field, idPrefix, tone, invalid = false } = Astro.props;
+const inputId = `${idPrefix}-${field.name}`;
+const classes = formTones[tone];
+---
+
+<div class:list={[field.wide && 'sm:col-span-2']}>
+  <label for={inputId} class="sr-only">
+    {field.label}
+  </label>
+  <div class="relative">
+    {
+      tone === 'indigo' && field.required && (
+        <span aria-hidden="true" class="pointer-events-none absolute start-5 top-1/2 -translate-y-1/2 font-semibold text-detail lg:text-lg">
+          *
+        </span>
+      )
+    }
+    <input
+      id={inputId}
+      name={field.name}
+      type={field.type}
+      autocomplete={field.autocomplete}
+      placeholder={field.placeholder}
+      required={field.required}
+      aria-describedby={`${inputId}-error`}
+      aria-invalid={invalid ? 'true' : undefined}
+      data-field
+      class:list={['block w-full px-8 font-semibold', focusOutline, classes.input]}
+    />
+  </div>
+  <p id={`${inputId}-error`} hidden={!invalid} class:list={['mt-1', smallText, classes.error]}>
+    {invalid ? formMessages.required : ''}
+  </p>
+</div>

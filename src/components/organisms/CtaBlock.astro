@@ -1,0 +1,34 @@
+---
+// Call-to-action Component: a dark band with a heading, a line of text and
+// buttons, and the brandmark rings in its corner, Indigo as on live (white in
+// the brand palette, whose guidelines don't pair Indigo with Black).
+// Props: `heading`, `text`, `actions` (the buttons) and `headingLevel` (2 by
+// default). `id` keeps the heading's id unique when a page shows two.
+import Band from '../atoms/Band.astro';
+import BrandmarkRings from '../atoms/BrandmarkRings.astro';
+import Container from '../atoms/Container.astro';
+import Heading from '../atoms/Heading.astro';
+import ButtonRow from '../molecules/ButtonRow.astro';
+import type { ButtonAction } from '../lib/button';
+import type { HeadingLevel } from '../lib/heading';
+
+interface Props {
+  heading: string;
+  text?: string;
+  headingLevel?: HeadingLevel;
+  actions: ButtonAction[];
+  id?: string;
+}
+
+const { heading, text, headingLevel = 2, actions, id = 'cta' } = Astro.props;
+const headingId = `${id}-heading`;
+---
+
+<Band labelledby={headingId} tone="dark" space="4xl" layered data-component="cta">
+  <BrandmarkRings on="dark" class="absolute -end-40 -bottom-56 -z-10 size-112 lg:-end-24 lg:-bottom-72 lg:size-160" />
+  <Container width="narrow" class="sm:text-center">
+    <Heading level={headingLevel} look="heading-2" id={headingId} class="text-inverse">{heading}</Heading>
+    {text && <p class="mt-6 font-subheading text-lg text-cta-band-text">{text}</p>}
+    <ButtonRow actions={actions} class="mt-10 sm:justify-center" />
+  </Container>
+</Band>

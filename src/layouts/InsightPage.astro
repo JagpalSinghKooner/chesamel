@@ -1,0 +1,29 @@
+---
+// The page of one Insight: a Blog Post, Podcast, Webinar or Report. An
+// <article> at reading width, opening with the Insight header.
+// Props: `title`, `seo` (Seo.astro's props, from insightSeo), `trail` (the
+// breadcrumb back to its listing) and `pillar`. The `caption` slot fills the line under the title;
+// the default slot is the rest of the article.
+import Base from './Base.astro';
+import Container from '../components/atoms/Container.astro';
+import InsightHeader from '../components/organisms/InsightHeader.astro';
+import type { Trail } from '../components/lib/trails';
+import type { PillarSlug } from '../data/taxonomy';
+import type { SeoProps } from '../lib/seo';
+
+interface Props {
+  title: string;
+  seo: SeoProps;
+  trail: Trail;
+  pillar?: PillarSlug;
+}
+
+const { title, seo, trail, pillar } = Astro.props;
+---
+
+<Base seo={seo}>
+  <Container as="article" width="narrow" space="xl">
+    <InsightHeader trail={trail} pillar={pillar} title={title}><slot name="caption" /></InsightHeader>
+    <slot />
+  </Container>
+</Base>

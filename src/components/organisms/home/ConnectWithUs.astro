@@ -1,0 +1,25 @@
+---
+// Newsletter band: the heading beside the newsletter form (#11), which sends
+// nothing until #48 posts it to HubSpot. Props: `eyebrow`, `heading` and
+// `idPrefix`.
+import Band from '../../atoms/Band.astro';
+import Container from '../../atoms/Container.astro';
+import SectionHeading from '../../molecules/SectionHeading.astro';
+import Form from '../Form.astro';
+
+interface Props {
+  eyebrow?: string;
+  heading?: string;
+  // Prefixes the form's and the heading's ids, so one page can show the band more than once.
+  idPrefix?: string;
+}
+const { eyebrow = '/ get the latest industry news, straight to your inbox', heading = 'Connect with us', idPrefix = 'newsletter' } = Astro.props;
+const headingId = `${idPrefix}-heading`;
+---
+
+<Band labelledby={headingId} tone="indigo" space="lg" layered>
+  <Container class="flex flex-col gap-5 lg:flex-row lg:items-center lg:gap-10">
+    <SectionHeading id={headingId} heading={heading} eyebrow={eyebrow} tone="indigo" class="lg:w-md lg:shrink-0" />
+    <div class="lg:flex-1"><Form kind="newsletter" idPrefix={idPrefix} /></div>
+  </Container>
+</Band>

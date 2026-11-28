@@ -1,0 +1,25 @@
+---
+// Intro Section: a heading with paragraphs and buttons, and an image beside
+// them when there is one.
+import Band from '../../atoms/Band.astro';
+import Container from '../../atoms/Container.astro';
+import ButtonRow from '../../molecules/ButtonRow.astro';
+import SectionHeading from '../../molecules/SectionHeading.astro';
+import { primaryFirst } from '../../lib/button';
+import type { Section } from '../../../content/page-schemas';
+
+type Props = { id: string; section: Extract<Section, { type: 'intro' }> };
+const { id, section } = Astro.props;
+const { heading, eyebrow, paragraphs, image, links } = section;
+---
+
+<Band labelledby={id}>
+  <Container class:list={['grid gap-10', image && 'lg:grid-cols-2 lg:items-center']}>
+    <div class="max-w-3xl">
+      <SectionHeading id={id} heading={heading} eyebrow={eyebrow} />
+      {paragraphs.map((p) => <p class="mt-6">{p}</p>)}
+      {links.length > 0 && <ButtonRow actions={primaryFirst(links)} class="mt-8" />}
+    </div>
+    {image && <img src={image.src} alt={image.alt} loading="lazy" class="aspect-[4/3] w-full object-cover" />}
+  </Container>
+</Band>

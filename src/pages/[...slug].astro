@@ -3,7 +3,7 @@
 // /news/<slug>/ for posts of WordPress's former `news` type), and standard
 // Pages at their file path, such as /who-we-are/network/. Astro allows one
 // root rest route, so every collection served at the root is added here.
-import BlogPostPage from '../components/BlogPostPage.astro';
+import BlogPostPage from '../layouts/BlogPostPage.astro';
 import { getBlogPosts, addressOf, type BlogPost } from '../content/blog';
 import SectionsPage from '../layouts/SectionsPage.astro';
 import { getPages, pageAddress, type Page } from '../content/pages';

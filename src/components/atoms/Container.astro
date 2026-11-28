@@ -1,0 +1,21 @@
+---
+// Container: centres content at a set width with the site's side gutters.
+// Used inside every Band, and on its own where a page part is not a section.
+//   width  wide (default), medium or narrow (../lib/layout.ts)
+//   space  vertical padding, for a Container that is not inside a Band
+//   as     the element: a div by default, as a pure layout wrapper, or the
+//          element the content already is (article, ul, ol, dl, nav)
+// Classes passed add layout (grid, flex) on top.
+import type { HTMLAttributes } from 'astro/types';
+import { contained, spaces, type Space, type Width } from '../lib/layout';
+
+interface Props extends HTMLAttributes<'div'> {
+  width?: Width;
+  space?: Space;
+  as?: 'div' | 'article' | 'ul' | 'ol' | 'dl' | 'nav';
+}
+
+const { width = 'wide', space = 'none', as: Element = 'div', class: className, ...rest } = Astro.props;
+---
+
+<Element class:list={[contained(width), spaces[space], className]} {...rest}><slot /></Element>

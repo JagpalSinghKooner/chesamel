@@ -1,0 +1,13 @@
+---
+// Offices Section: a heading over the Office list.
+import OfficeList from '../OfficeList.astro';
+import type { Section } from '../../../content/page-schemas';
+import SectionBand from '../../molecules/SectionBand.astro';
+
+type Props = { id: string; section: Extract<Section, { type: 'offices' }> };
+const { id, section } = Astro.props;
+---
+
+<SectionBand id={id} heading={section.heading} eyebrow={section.eyebrow} text={section.text} tone="muted">
+  <OfficeList class="mt-10" />
+</SectionBand>

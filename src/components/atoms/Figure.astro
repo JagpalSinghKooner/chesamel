@@ -1,0 +1,22 @@
+---
+// Figure: an image across the full width of what holds it, as a <figure>,
+// with an optional caption: an Insight's hero or cover image.
+// Props: `src`, `alt`, `caption`, `priority` for the first image on the page
+// (fetched first), and classes for spacing. Other attributes (data-*) reach
+// the <figure>.
+import type { HTMLAttributes } from 'astro/types';
+
+interface Props extends HTMLAttributes<'figure'> {
+  src: string;
+  alt: string;
+  caption?: string;
+  priority?: boolean;
+}
+
+const { src, alt, caption, priority = false, ...rest } = Astro.props;
+---
+
+<figure {...rest}>
+  <img src={src} alt={alt} class="w-full" fetchpriority={priority ? 'high' : undefined} />
+  {caption && <figcaption class="type-caption mt-2">{caption}</figcaption>}
+</figure>

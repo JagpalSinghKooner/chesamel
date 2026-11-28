@@ -1,0 +1,41 @@
+---
+// Industry card: image, name and one-line summary, linking to the Industry
+// page, as on the live Industries and Our Work pages. Built on Fulldev's Card
+// (ADR-0005).
+//
+// Props: `industry`, `headingLevel` for its name (3 by default) and `tone`,
+// the background it sits on. An <article> around one link.
+import { Card, CardContent } from '@/components/ui/card';
+import Heading from '../atoms/Heading.astro';
+import { focusOutline } from '../lib/button';
+import { brandCard, brandCardContent, zoomImageSoft } from '../lib/card';
+import { heading3Small, type HeadingLevel } from '../lib/heading';
+import { industryAddress, type Industry } from '../../content/case-studies';
+
+interface Props {
+  industry: Industry;
+  headingLevel?: HeadingLevel;
+  tone?: 'light' | 'dark';
+}
+
+const { industry, headingLevel = 3, tone = 'light' } = Astro.props;
+const { title, card } = industry.data;
+const dark = tone === 'dark';
+---
+
+<article class="h-full">
+  <Card
+    as="a"
+    href={industryAddress(industry)}
+    class:list={[brandCard, focusOutline, 'group h-full border transition-colors duration-300 focus-visible:outline-focus', dark ? 'border-border-on-dark hover:border-inverse focus-visible:outline-inverse' : 'border-border bg-panel hover:border-primary']}
+    data-component="industry-card"
+  >
+    <div class="aspect-[4/3] overflow-hidden">
+      <img src={card.image.src} alt={card.image.alt} loading="lazy" class={zoomImageSoft} />
+    </div>
+    <CardContent class:list={[brandCardContent, 'block p-5']}>
+      <Heading level={headingLevel} class:list={[heading3Small, 'group-hover:underline group-focus-visible:underline', dark && 'text-inverse']}>{title}</Heading>
+      <p class:list={['mt-3', dark ? 'text-body-on-dark' : 'text-body']}>{card.summary}</p>
+    </CardContent>
+  </Card>
+</article>

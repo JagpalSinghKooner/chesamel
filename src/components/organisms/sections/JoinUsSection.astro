@@ -1,0 +1,23 @@
+---
+// Join Us Section: the "+ Join us" band pointing at the open roles.
+import Band from '../../atoms/Band.astro';
+import Container from '../../atoms/Container.astro';
+import Heading from '../../atoms/Heading.astro';
+import ButtonRow from '../../molecules/ButtonRow.astro';
+import { primaryFirst } from '../../lib/button';
+import type { Section } from '../../../content/page-schemas';
+
+type Props = { id: string; section: Extract<Section, { type: 'joinUs' }> };
+const { id, section } = Astro.props;
+---
+
+<Band labelledby={id} tone="muted">
+  <Container class="grid gap-10 lg:grid-cols-2 lg:items-center">
+    <img src="/wp-content/uploads/2024/12/join-us.jpg" alt="" loading="lazy" class="aspect-[2/1] w-full object-cover" />
+    <div>
+      <Heading level={2} look="heading-2" id={id}>{section.heading}</Heading>
+      <p class="mt-4">{section.text}</p>
+      <ButtonRow actions={primaryFirst(section.links)} class="mt-8" />
+    </div>
+  </Container>
+</Band>

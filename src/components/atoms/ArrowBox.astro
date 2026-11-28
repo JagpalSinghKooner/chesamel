@@ -1,0 +1,32 @@
+---
+// ArrowBox: the square with a ↗ arrow in the corner of a linked card, as on
+// live (#42). Decorative: the card's link carries the name.
+//   tone   soft (default) or strong, the box's fill
+//   accentOnHover  takes the card's Pillar accent when the card around it
+//          (a `group` with data-accent) is hovered or focused
+//   show   always (default), phone (below 768px only) or wide (from 768px only)
+import Icon from './Icon.astro';
+
+interface Props {
+  tone?: 'soft' | 'strong';
+  accentOnHover?: boolean;
+  show?: 'always' | 'phone' | 'wide';
+}
+
+const { tone = 'soft', accentOnHover = false, show = 'always' } = Astro.props;
+const tones = { soft: 'bg-arrow-box', strong: 'bg-arrow-box-strong' };
+const shows = { always: 'grid', phone: 'grid md:hidden', wide: 'hidden md:grid' };
+---
+
+<span
+  aria-hidden="true"
+  class:list={[
+    'size-11 shrink-0 place-items-center',
+    shows[show],
+    tones[tone],
+    accentOnHover && 'transition-colors duration-300 group-hover:bg-pillar group-focus-visible:bg-pillar',
+  ]}
+  data-arrow-box={accentOnHover ? '' : undefined}
+>
+  <Icon name="arrow-up-right" class="size-4 rtl:-scale-x-100" />
+</span>

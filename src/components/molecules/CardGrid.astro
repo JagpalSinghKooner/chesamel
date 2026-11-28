@@ -1,0 +1,37 @@
+---
+// CardGrid: a list of cards in a grid, as a <ul>. Pass each card in its own
+// <li>. Props:
+//   columns  how many cards sit side by side as the screen widens:
+//              one              always one
+//              two              two from 640px
+//              two-from-md      two from 768px
+//              three            two from 640px, three from 1024px
+//              three-from-md    two from 768px, three from 1024px
+//              three-at-md      three from 768px
+//              three-from-xl    two from 640px, three from 1280px
+//              five             two from 640px, five from 1024px
+//   gap      md (24px, default) or sm (16px) between cards
+//   class    spacing above it (mt-10)
+// Other attributes (aria-label) reach the list.
+import type { HTMLAttributes } from 'astro/types';
+
+const columnSteps = {
+  one: '',
+  two: 'sm:grid-cols-2',
+  'two-from-md': 'md:grid-cols-2',
+  three: 'sm:grid-cols-2 lg:grid-cols-3',
+  'three-from-md': 'md:grid-cols-2 lg:grid-cols-3',
+  'three-at-md': 'md:grid-cols-3',
+  'three-from-xl': 'sm:grid-cols-2 xl:grid-cols-3',
+  five: 'sm:grid-cols-2 lg:grid-cols-5',
+};
+
+interface Props extends HTMLAttributes<'ul'> {
+  columns: keyof typeof columnSteps;
+  gap?: 'md' | 'sm';
+}
+
+const { columns, gap = 'md', class: className, ...rest } = Astro.props;
+---
+
+<ul class:list={['grid', gap === 'md' ? 'gap-6' : 'gap-4', columnSteps[columns], className]} {...rest}><slot /></ul>

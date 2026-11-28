@@ -1,0 +1,31 @@
+---
+// A Blog Post's page: breadcrumb, main Pillar, title, date, reading time,
+// hero image, body and its label links. Props: `post`.
+import { render } from 'astro:content';
+import InsightPage from './InsightPage.astro';
+import Figure from '../components/atoms/Figure.astro';
+import Prose from '../components/atoms/Prose.astro';
+import LabelLinks from '../components/molecules/LabelLinks.astro';
+import { readingMinutes, type BlogPost } from '../content/blog';
+import { formatDate, isoDate, primaryPillar } from '../content/shared';
+import { insightSeo } from '../lib/insight-seo';
+import { article } from '../lib/structured-data';
+
+interface Props {
+  post: BlogPost;
+}
+const { post } = Astro.props;
+const { title, date, hero, pillars } = post.data;
+const { Content } = await render(post);
+const { trail, seo } = insightSeo(post, [{ label: 'News', href: '/insights/blog/' }], (story) => article('BlogPosting', story));
+---
+
+<InsightPage title={title} seo={seo} trail={trail} pillar={primaryPillar(post.data)}>
+  <Fragment slot="caption">
+    <time datetime={isoDate(date)}>{formatDate(date)}</time>
+    <span>{readingMinutes(post.body ?? '')} min read</span>
+  </Fragment>
+  {hero && <Figure src={hero.src} alt={hero.alt} priority class="mt-10" data-hero />}
+  <Prose class="mt-10" data-blog-body><Content /></Prose>
+  <LabelLinks pillars={pillars} />
+</InsightPage>

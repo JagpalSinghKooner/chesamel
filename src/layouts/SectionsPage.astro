@@ -3,14 +3,14 @@
 // its Sections, with its Markdown body among them.
 import { render } from 'astro:content';
 import Base from './Base.astro';
-import PageHero from '../components/PageHero.astro';
-import Breadcrumb from '../components/Breadcrumb.astro';
-import Sections from '../components/Sections.astro';
-import Form from '../components/Form.astro';
+import PageHero from '../components/organisms/PageHero.astro';
+import Breadcrumb from '../components/molecules/Breadcrumb.astro';
+import Sections from '../components/organisms/Sections.astro';
+import Form from '../components/organisms/Form.astro';
 import { getOffices, getTeamMembers, type Page, type Pillar, type Service } from '../content/pages';
 import { labelAccents } from '../data/pillars';
 import type { PillarSlug } from '../data/taxonomy';
-import type { Trail } from '../components/trails';
+import type { Trail } from '../components/lib/trails';
 import { entryMeta } from '../lib/seo';
 import { jobPosting, person, service, type Node } from '../lib/structured-data';
 

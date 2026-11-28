@@ -1,0 +1,42 @@
+---
+// SectionHeading: how a Section opens, as an <hgroup>: the "/ eyebrow" line,
+// the heading and an optional line of text under it.
+//   id       the heading's id, which the Section's Band points at
+//   heading, eyebrow, text
+//   level    the heading's level (2 by default)
+//   tone     light (default), dark or indigo: the band it sits on
+//   eyebrowLook  subheading (default) or caption, the smaller "/ explore our"
+//            line over a listing
+// Buttons passed in the `actions` slot sit to the right of it from 768px and
+// under it on phones; the text then runs the full width.
+// Classes passed go on the <hgroup>.
+import Heading from '../atoms/Heading.astro';
+import type { HeadingLevel } from '../lib/heading';
+
+interface Props {
+  id: string;
+  heading: string;
+  eyebrow?: string;
+  text?: string;
+  level?: HeadingLevel;
+  tone?: 'light' | 'dark' | 'indigo';
+  eyebrowLook?: 'subheading' | 'caption';
+  class?: string;
+}
+
+const { id, heading, eyebrow, text, level = 2, tone = 'light', eyebrowLook = 'subheading', class: className } = Astro.props;
+const eyebrowColours = { light: undefined, dark: 'text-body-on-dark', indigo: 'text-label-on-indigo' };
+const hasActions = Astro.slots.has('actions');
+// With actions, a row holds the heading and the buttons; without, the
+// <hgroup> stands alone.
+const Row = hasActions ? 'div' : Fragment;
+---
+
+<Row {...(hasActions && { class: 'flex flex-col gap-6 md:flex-row md:items-end md:justify-between' })}>
+  <hgroup class={className}>
+    {eyebrow && <p class:list={[eyebrowLook === 'caption' ? 'type-caption' : 'font-subheading', eyebrowColours[tone]]}>{eyebrow}</p>}
+    <Heading level={level} look="heading-2" id={id} class:list={[eyebrow && (eyebrowLook === 'caption' ? 'mt-2' : 'mt-3'), tone !== 'light' && 'text-inverse']}>{heading}</Heading>
+    {text && <p class:list={['mt-4', !hasActions && 'max-w-3xl', tone === 'dark' && 'text-body-on-dark']}>{text}</p>}
+  </hgroup>
+  <slot name="actions" />
+</Row>

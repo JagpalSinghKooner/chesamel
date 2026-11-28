@@ -1,0 +1,48 @@
+---
+// Blog Post listing with Pillar and Industry filters, as on the live News page.
+// The filters, count, filtering and paging come from FilteredListing. With
+// `perPage`, every post is in the HTML but only page `page`'s show until a
+// filter is chosen (#42).
+import BlogPostCard from '../molecules/BlogPostCard.astro';
+import type { HeadingLevel } from '../lib/heading';
+import FilteredListing from './FilteredListing.astro';
+import type { BlogPostSummary } from '../../content/blog';
+import CardGrid from '../molecules/CardGrid.astro';
+
+interface Props {
+  posts: BlogPostSummary[];
+  headingLevel?: HeadingLevel;
+  class?: string;
+  perPage?: number;
+  page?: number;
+  pageHref?: (n: number) => string;
+}
+
+const { posts, headingLevel = 2, perPage, page = 1, pageHref, class: className } = Astro.props;
+const onPage = (i: number) => !perPage || Math.floor(i / perPage) + 1 === page;
+---
+
+<FilteredListing
+  class={className}
+  data-component="blog-post-listing"
+  filters={[
+    { key: 'pillar', label: 'Pillar' },
+    { key: 'industry', label: 'Industry' },
+  ]}
+  total={posts.length}
+  noun={['Blog Post', 'Blog Posts']}
+  perPage={perPage}
+  page={page}
+  pageHref={pageHref}
+  pagerLabel="News pages"
+>
+  <CardGrid columns="three-from-md" class="mt-4">
+    {
+      posts.map((post, i) => (
+        <li hidden={!onPage(i)} data-pillars={post.pillars.join(' ')} data-industries={post.industries.join(' ')}>
+          <BlogPostCard post={post} headingLevel={headingLevel} />
+        </li>
+      ))
+    }
+  </CardGrid>
+</FilteredListing>

@@ -5,11 +5,13 @@
 // the filters reach them all (FilteredListing).
 import type { GetStaticPaths } from 'astro';
 import Base from '../../../layouts/Base.astro';
-import InsightsHero from '../../../components/InsightsHero.astro';
-import BlogPostListing from '../../../components/BlogPostListing.astro';
-import ListingRedirect from '../../../components/ListingRedirect.astro';
+import Band from '../../../components/atoms/Band.astro';
+import Container from '../../../components/atoms/Container.astro';
+import BlogPostListing from '../../../components/organisms/BlogPostListing.astro';
+import InsightsHero from '../../../components/organisms/InsightsHero.astro';
+import ListingRedirect from '../../../components/lib/ListingRedirect.astro';
 import { getBlogPosts, summarisePost } from '../../../content/blog';
-import { insightsTrail } from '../../../components/trails';
+import { insightsTrail } from '../../../components/lib/trails';
 import { listings, pagePaths, pageHref } from '../../../content/paging';
 import { pageMeta, pagedMeta } from '../../../lib/seo';
 
@@ -24,8 +26,10 @@ const trail = insightsTrail({ label: 'News' });
 
 <Base seo={{ ...pagedMeta(pageMeta(BASE), current, last), breadcrumb: trail }}>
   <ListingRedirect base={BASE} last={last} />
-  <InsightsHero heading="News" text="The latest thoughts, updates, and helpful how-tos." trail={trail} />
-  <div class="mx-auto max-w-7xl px-5 py-16 sm:px-6 lg:py-20">
-    <BlogPostListing posts={posts} perPage={PER_PAGE} page={current} pageHref={pageHref(BASE)} />
-  </div>
+  <InsightsHero heading="News" trail={trail} text="The latest thoughts, updates, and helpful how-tos." />
+  <Band label="News" space="xl">
+    <Container>
+      <BlogPostListing posts={posts} perPage={PER_PAGE} page={current} pageHref={pageHref(BASE)} />
+    </Container>
+  </Band>
 </Base>

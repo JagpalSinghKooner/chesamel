@@ -126,6 +126,18 @@ test('style-guide page shows the Case Study and Industry Components', async ({ p
   }
 });
 
+test('style-guide page shows the Heading, Tag, Band and Container atoms (ADR-0007)', async ({ page }) => {
+  await page.goto('/style-guide/');
+  const components = page.locator('[data-style-guide="components"]');
+  for (const title of ['Heading', 'Tag', 'Band and Container']) {
+    await expect(components.getByRole('heading', { level: 3, name: title, exact: true })).toBeVisible();
+  }
+  await expect(components.locator('[data-style-guide="tags"] > span')).toHaveCount(4);
+  for (const tone of ['light', 'muted', 'dark', 'indigo']) {
+    await expect(components.locator(`section[data-band-sample="${tone}"]`)).toBeVisible();
+  }
+});
+
 test('style-guide page shows the header, footer, hero, Pillar cards, CTA, Blog Post and cookie banner Components', async ({ page }) => {
   await page.goto('/style-guide/');
   const components = page.locator('[data-style-guide="components"]');

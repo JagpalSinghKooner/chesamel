@@ -1,0 +1,33 @@
+---
+// One sample on the style guide's Components list: its name as a Heading 3,
+// an optional line saying what it is, then the sample in the slot.
+// Props: `title`, `text`, and `contained` to hold the sample at the guide's
+// width (a card); without it the sample runs full width, as on the site (a
+// hero, the header).
+import Container from '../atoms/Container.astro';
+import Heading from '../atoms/Heading.astro';
+import { contained as containedAt } from '../lib/layout';
+
+interface Props {
+  title: string;
+  text?: string;
+  contained?: boolean;
+}
+
+const { title, text, contained = false } = Astro.props;
+---
+
+<Heading level={3} look="heading-3" class:list={[containedAt('medium'), 'mt-12 mb-4']}>{title}</Heading>
+{
+  contained ? (
+    <Container width="medium">
+      {text && <p class="type-body mb-6 max-w-2xl">{text}</p>}
+      <slot />
+    </Container>
+  ) : (
+    <>
+      {text && <p class:list={['type-body mb-6', containedAt('medium')]}>{text}</p>}
+      <slot />
+    </>
+  )
+}

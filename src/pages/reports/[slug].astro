@@ -3,10 +3,12 @@
 // live site a HubSpot form emails the full report; until forms are built
 // (#11), the box asks the reader to get in touch instead.
 import { render } from 'astro:content';
-import Base from '../../layouts/Base.astro';
-import InsightHeader from '../../components/InsightHeader.astro';
-import LabelLinks from '../../components/LabelLinks.astro';
-import Button from '../../components/Button.astro';
+import InsightPage from '../../layouts/InsightPage.astro';
+import Button from '../../components/atoms/Button.astro';
+import Heading from '../../components/atoms/Heading.astro';
+import Prose from '../../components/atoms/Prose.astro';
+import LabelLinks from '../../components/molecules/LabelLinks.astro';
+import { heading3Large } from '../../components/lib/heading';
 import { getNewest, type Report } from '../../content/insight-items';
 import { primaryPillar } from '../../content/shared';
 import { insightSeo } from '../../lib/insight-seo';
@@ -22,23 +24,18 @@ const { Content } = await render(report);
 const { trail, seo } = insightSeo(report, [{ label: 'Reports', href: '/insights/reports/' }], (story) => article('Article', story));
 ---
 
-<Base seo={seo}>
-  <article class="mx-auto max-w-3xl px-5 py-16 sm:px-6 lg:py-20">
-    <InsightHeader trail={trail} pillar={primaryPillar(report.data)} title={title} />
-    <div class="blog-body mt-10">
-      <Content />
-    </div>
-    <section aria-labelledby="download" class="mt-12 grid gap-8 border border-border p-6 sm:grid-cols-[1fr_14rem] sm:p-8" data-report-download>
-      <div class="flex flex-col">
-        <p class="type-caption">/ explore report</p>
-        <h2 id="download" class="type-heading-3 mt-2 text-2xl">Download Full Report</h2>
-        <p class="mt-4 text-body">Online download is coming soon. Get in touch and we'll send you the full report.</p>
-        <div class="mt-6">
-          <Button href="/contact/" tone="primary">Request the full report</Button>
-        </div>
+<InsightPage title={title} seo={seo} trail={trail} pillar={primaryPillar(report.data)}>
+  <Prose class="mt-10"><Content /></Prose>
+  <section aria-labelledby="download" class="mt-12 grid gap-8 border border-border p-6 sm:grid-cols-[1fr_14rem] sm:p-8" data-report-download>
+    <div class="flex flex-col">
+      <p class="type-caption">/ explore report</p>
+      <Heading level={2} id="download" class:list={[heading3Large, 'mt-2']}>Download Full Report</Heading>
+      <p class="mt-4 text-body">Online download is coming soon. Get in touch and we'll send you the full report.</p>
+      <div class="mt-6">
+        <Button href="/contact/" tone="primary">Request the full report</Button>
       </div>
-      <img src={image.src} alt={image.alt} class="w-full self-start" />
-    </section>
-    <LabelLinks pillars={pillars} servicesHeading="Related services" />
-  </article>
-</Base>
+    </div>
+    <img src={image.src} alt={image.alt} class="w-full self-start" />
+  </section>
+  <LabelLinks pillars={pillars} servicesHeading="Related services" />
+</InsightPage>

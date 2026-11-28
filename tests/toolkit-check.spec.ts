@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test';
-import { checkRepo, findViolations, formatViolation } from '../scripts/check-toolkit';
+import { checkRepo, findViolations, formatViolation, structureViolations } from '../scripts/check-toolkit';
 
 const rules = (path: string, text: string) => findViolations(path, text).map((v) => `${v.line}:${v.rule}`);
 
@@ -8,7 +8,7 @@ test('an inline svg in a Component is caught, with its line', () => {
 });
 
 test('Icon, BrandmarkRings and the Fulldev copies may draw their own svg', () => {
-  for (const path of ['src/components/Icon.astro', 'src/components/BrandmarkRings.astro', 'src/components/ui/button/button.astro']) {
+  for (const path of ['src/components/atoms/Icon.astro', 'src/components/atoms/BrandmarkRings.astro', 'src/components/ui/button/button.astro']) {
     expect(rules(path, '<svg viewBox="0 0 1 1"></svg>')).toEqual([]);
   }
 });
@@ -21,8 +21,8 @@ test('a hex colour is caught, but entities and fragment links are not', () => {
 test('@keyframes is caught outside Hero and BrandmarkRings', () => {
   const css = '<style>\n  @keyframes spin { to { transform: rotate(1turn); } }\n</style>';
   expect(rules('src/components/Spinner.astro', css)).toEqual(['2:keyframes']);
-  expect(rules('src/components/Hero.astro', css)).toEqual([]);
-  expect(rules('src/components/BrandmarkRings.astro', css)).toEqual([]);
+  expect(rules('src/components/organisms/Hero.astro', css)).toEqual([]);
+  expect(rules('src/components/atoms/BrandmarkRings.astro', css)).toEqual([]);
 });
 
 test('arbitrary sizes, spacing and breakpoints are caught', () => {
@@ -81,7 +81,35 @@ test('outside Components and layouts, only the colour rules apply', () => {
   expect(rules('src/styles/global.css', '@keyframes spin {}')).toEqual([]);
 });
 
-test('src/ follows the Toolkit rules (ADR-0005) and the colour rule (ADR-0006)', async () => {
+// ADR-0007: imports never point up a layer.
+const structure = (path: string, text: string) => structureViolations(path, text).map((v) => `${v.line}:${v.rule}`);
+
+test('an import up a layer is caught, with its line', () => {
+  expect(structure('src/components/atoms/Tag.astro', "---\nimport Pager from '../molecules/Pager.astro';\n---")).toEqual(['2:import-direction']);
+  expect(structure('src/components/molecules/Pager.astro', "import Hero from '../organisms/Hero.astro';")).toEqual(['1:import-direction']);
+  expect(structure('src/components/lib/card.ts', "import Icon from '../atoms/Icon.astro';")).toEqual(['1:import-direction']);
+  expect(structure('src/components/organisms/Hero.astro', "import Base from '../../layouts/Base.astro';")).toEqual(['1:import-direction']);
+  expect(structure('src/components/molecules/Pager.astro', "import X from '@/components/organisms/Hero.astro';")).toEqual(['1:import-direction']);
+});
+
+test('imports from the same layer or lower pass', () => {
+  const text = [
+    "import { Card } from '@/components/ui/card';",
+    "import Icon from '../atoms/Icon.astro';",
+    "import Slider from './Slider.astro';",
+    "import { focusOutline } from '../lib/button';",
+    "import { pillars } from '../../data/pillars';",
+  ].join('\n');
+  expect(structure('src/components/molecules/BlogPostCard.astro', text)).toEqual([]);
+  expect(structure('src/components/organisms/Sections.astro', "import IntroSection from './sections/IntroSection.astro';")).toEqual([]);
+});
+
+test('a Component outside the layers is caught', () => {
+  expect(structure('src/components/Card.astro', '<div></div>')).toEqual(['1:component-layer']);
+  expect(structure('src/components/ui/button/button.astro', "import X from '../../organisms/Hero.astro';")).toEqual([]);
+});
+
+test('src/ follows the Toolkit rules (ADR-0005), the colour rule (ADR-0006) and the layers (ADR-0007)', async () => {
   const found = await checkRepo();
   expect(found.map(formatViolation), 'run `npm run check:toolkit` for the list').toEqual([]);
 });
