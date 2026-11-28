@@ -123,16 +123,23 @@ for (const path of [...new Set([...pages, ...blogAddresses])]) {
   });
 }
 
+// Pages allowed to share a description for now. On live, the Financial
+// Services Series carries the Wembley Case Study's excerpt word for word, and
+// neither has a meta description, so both fall back to the same text. The
+// content team will write its own summary (docs/content-team/content-fixes.md);
+// Project Manager, #54.
+const SHARED_DESCRIPTIONS = [['/case-studies/google-financial-services-series/', '/case-studies/google-partnership-kickstart-2026-wembley/']];
+
 test('every page in the sitemap has a title and description of its own', async ({ page, request }) => {
   const paths = await sitemapPaths(request);
   const heads = await Promise.all(paths.map(async (path) => ({ path, ...(await headOf(page, await html(request, path))) })));
   const shared = (key: 'title' | 'description') => {
     const seen = new Map<string, string[]>();
     for (const head of heads) seen.set(head[key] ?? '', [...(seen.get(head[key] ?? '') ?? []), head.path]);
-    return [...seen].filter(([value, paths]) => !value || paths.length > 1);
+    return [...seen].filter(([value, paths]) => !value || paths.length > 1).map(([, paths]) => paths.sort());
   };
   expect(shared('title')).toEqual([]);
-  expect(shared('description')).toEqual([]);
+  expect(shared('description')).toEqual(SHARED_DESCRIPTIONS);
   for (const head of heads) expect(head.canonical, head.path).toBe(SITE + head.path);
 });
 
