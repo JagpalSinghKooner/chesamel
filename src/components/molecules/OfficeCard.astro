@@ -6,7 +6,7 @@
 import { Card, CardContent } from '@/components/ui/card';
 import Heading from '../atoms/Heading.astro';
 import { brandCard, brandCardContent } from '../lib/card';
-import { cardHeading, type HeadingLevel } from '../lib/heading';
+import { heading3Small, type HeadingLevel } from '../lib/heading';
 import type { Office } from '../../content/pages';
 
 interface Props {
@@ -23,7 +23,7 @@ const tel = (phone: string) => `tel:${phone.replace(/[^+\d]/g, '')}`;
     <img src={office.data.image.src} alt={office.data.image.alt} loading="lazy" class:list={['aspect-[21/10] w-full object-cover', lead && 'lg:w-1/2']} />
   )}
   <CardContent class:list={[brandCardContent, 'flex-1 gap-3 p-6']}>
-    <Heading level={headingLevel} class={cardHeading}>{office.data.name}</Heading>
+    <Heading level={headingLevel} class={heading3Small}>{office.data.name}</Heading>
     {office.body?.trim() && <p>{office.body.trim()}</p>}
     <address class="not-italic">
       {office.data.address.map((line) => (

@@ -1,0 +1,52 @@
+---
+// SectionBand: a page section that opens with a SectionHeading. It is a Band
+// named by that heading, with a Container inside, so the heading's id is
+// written once.
+//   id, heading, eyebrow, text, level, eyebrowLook   as SectionHeading
+//   tone, space, layered                              as Band
+//   width                                             as Container
+//   headingClass   classes for the SectionHeading's <hgroup>
+//   class          classes for the Container (a grid, say)
+// The `actions` slot goes beside the heading, as in SectionHeading; the
+// default slot follows it. Other attributes (data-*) reach the Band.
+import type { HTMLAttributes } from 'astro/types';
+import Band from '../atoms/Band.astro';
+import Container from '../atoms/Container.astro';
+import SectionHeading from './SectionHeading.astro';
+import type { HeadingLevel } from '../lib/heading';
+import type { BandTone, Space, Width } from '../lib/layout';
+
+interface Props extends Omit<HTMLAttributes<'section'>, 'id'> {
+  id: string;
+  heading: string;
+  eyebrow?: string;
+  text?: string;
+  level?: HeadingLevel;
+  eyebrowLook?: 'subheading' | 'caption';
+  tone?: BandTone;
+  space?: Space;
+  layered?: boolean;
+  width?: Width;
+  headingClass?: string;
+}
+
+const { id, heading, eyebrow, text, level, eyebrowLook, tone = 'light', space, layered, width, headingClass, class: className, ...rest } = Astro.props;
+// The heading's colours follow the band under it.
+const headingTone = tone === 'dark' || tone === 'indigo' ? tone : 'light';
+const headingProps = { id, heading, eyebrow, text, level, eyebrowLook, tone: headingTone, class: headingClass } as const;
+---
+
+<Band labelledby={id} tone={tone} space={space} layered={layered} {...rest}>
+  <Container width={width} class={className}>
+    {
+      Astro.slots.has('actions') ? (
+        <SectionHeading {...headingProps}>
+          <slot name="actions" slot="actions" />
+        </SectionHeading>
+      ) : (
+        <SectionHeading {...headingProps} />
+      )
+    }
+    <slot />
+  </Container>
+</Band>

@@ -11,6 +11,7 @@ import BrandmarkRings from '../../components/atoms/BrandmarkRings.astro';
 import Button from '../../components/atoms/Button.astro';
 import Container from '../../components/atoms/Container.astro';
 import Heading from '../../components/atoms/Heading.astro';
+import PillarLabel from '../../components/atoms/PillarLabel.astro';
 import Prose from '../../components/atoms/Prose.astro';
 import Breadcrumb from '../../components/molecules/Breadcrumb.astro';
 import ButtonRow from '../../components/molecules/ButtonRow.astro';
@@ -21,7 +22,6 @@ import { insightTitle } from '../../components/lib/heading';
 import { heroRings } from '../../components/lib/rings';
 import { getCaseStudies, related, summariseCaseStudy, type CaseStudy } from '../../content/case-studies';
 import { formatDate, isoDate, primaryPillar } from '../../content/shared';
-import { pillarLabels } from '../../data/taxonomy';
 import { labelAccents } from '../../data/pillars';
 import { insightSeo } from '../../lib/insight-seo';
 import { article } from '../../lib/structured-data';
@@ -41,11 +41,11 @@ const { trail, seo } = insightSeo(caseStudy, [{ label: 'Our Work', href: OUR_WOR
 ---
 
 <Base seo={seo}>
-  <Band labelledby="case-study-title" tone="muted" space="3xl" class="relative isolate overflow-hidden" data-case-study-hero>
+  <Band labelledby="case-study-title" tone="muted" space="3xl" layered data-case-study-hero>
     <BrandmarkRings accent={accent} class={heroRings} />
     <Container>
       <Heading level={1} id="case-study-title" class:list={[insightTitle, 'max-w-4xl text-hero-title']}>{title}</Heading>
-      <p class="type-tag mt-6 text-pillar-text" data-accent={accent}>/ {pillarLabels[primaryPillar(caseStudy.data)]}</p>
+      <PillarLabel pillar={primaryPillar(caseStudy.data)} slash class="mt-6" />
       <p class="type-subheading mt-4 max-w-3xl text-body">{excerpt}</p>
     </Container>
   </Band>

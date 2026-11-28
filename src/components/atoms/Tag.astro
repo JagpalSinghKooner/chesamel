@@ -11,6 +11,7 @@
 // The `-text` and `-fill` roles keep the text at WCAG AA (ADR-0006).
 // Other attributes (data-tag) reach the element.
 import type { HTMLAttributes } from 'astro/types';
+import { compactControl } from '../lib/button';
 import type { PillarAccent } from '../../data/pillars';
 
 interface Props extends HTMLAttributes<'span'> {
@@ -21,7 +22,7 @@ interface Props extends HTMLAttributes<'span'> {
 }
 
 const { variant = 'outline', size = 'md', accent, fillOnHover = false, class: className, ...rest } = Astro.props;
-const sizes = { md: 'px-5 py-3 text-base leading-none font-medium', sm: 'type-tag px-3 py-1' };
+const sizes = { md: [compactControl, 'font-medium'], sm: 'type-tag px-3 py-1' };
 const variants = {
   outline: 'border border-pillar text-pillar-text',
   filled: 'border border-pillar-fill bg-pillar-fill text-inverse',

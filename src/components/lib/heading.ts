@@ -30,8 +30,8 @@ export const heroTitle = 'type-heading-1 text-5xl sm:text-6xl lg:text-7xl';
 // The title of an Insight's own page: a Blog Post, Podcast, Webinar, Report or Case Study.
 export const insightTitle = 'type-heading-1 text-4xl sm:text-5xl';
 // Heading 3 at 20px: the heading of a card or a step.
-export const cardHeading = 'type-heading-3 text-xl';
+export const heading3Small = 'type-heading-3 text-xl';
 // Heading 3 at 24px: the heading of a panel, a tab or a Podcast episode.
-export const panelHeading = 'type-heading-3 text-2xl';
+export const heading3Large = 'type-heading-3 text-2xl';
 // The semibold title of a Blog Post or Case Study card.
-export const cardTitle = 'text-xl leading-tight font-semibold text-heading';
+export const cardTitleSemibold = 'text-xl leading-tight font-semibold text-heading';

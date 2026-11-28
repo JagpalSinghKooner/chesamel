@@ -17,7 +17,7 @@
 import { Button } from '@/components/ui/button';
 import Band from '../atoms/Band.astro';
 import Container from '../atoms/Container.astro';
-import { brandButton, buttonTones, focusOutline } from '../lib/button';
+import { brandButton, buttonTones, compactControl, focusOutline } from '../lib/button';
 import { legalLinks } from '../../data/site';
 
 interface Props {
@@ -28,7 +28,7 @@ const { preview = false } = Astro.props;
 const id = preview ? 'cookie-settings-preview' : 'cookie-settings';
 const privacyPolicy = legalLinks.find((link) => link.label === 'Privacy & Cookies Policy')!;
 // The Button's "outline" tone on both buttons: equally prominent.
-const choiceButton = [brandButton, focusOutline, buttonTones.outline, 'px-5 py-3 text-base leading-none'];
+const choiceButton = [brandButton, focusOutline, buttonTones.outline, compactControl];
 ---
 
 <Band

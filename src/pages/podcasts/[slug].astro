@@ -4,6 +4,7 @@
 // platform links; both are shown here.
 import { render } from 'astro:content';
 import InsightPage from '../../layouts/InsightPage.astro';
+import Figure from '../../components/atoms/Figure.astro';
 import Prose from '../../components/atoms/Prose.astro';
 import LabelLinks from '../../components/molecules/LabelLinks.astro';
 import ListenLinks from '../../components/molecules/ListenLinks.astro';
@@ -28,13 +29,7 @@ const { trail, seo } = insightSeo(podcast, [{ label: 'Podcast', href: '/insights
     <span>with our guest <strong class="font-semibold text-heading">{guest}</strong></span>
     <time datetime={isoDate(date)}>{formatDate(date)}</time>
   </Fragment>
-  {
-    image && (
-      <figure class="mt-10">
-        <img src={image.src} alt={image.alt} class="w-full" />
-      </figure>
-    )
-  }
+  {image && <Figure src={image.src} alt={image.alt} class="mt-10" />}
   <Prose class="mt-10"><Content /></Prose>
   <ListenLinks listen={listen} episode={title} class="mt-10" />
   <LabelLinks pillars={pillars} />

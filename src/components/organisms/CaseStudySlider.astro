@@ -7,11 +7,9 @@
 //
 // Built on the Slider Component, which works by keyboard, touch and right to
 // left, and scrolls natively without JavaScript.
-import Band from '../atoms/Band.astro';
 import Button from '../atoms/Button.astro';
-import Container from '../atoms/Container.astro';
 import CaseStudyCard from '../molecules/CaseStudyCard.astro';
-import SectionHeading from '../molecules/SectionHeading.astro';
+import SectionBand from '../molecules/SectionBand.astro';
 import Slider from '../molecules/Slider.astro';
 import SliderItem from '../molecules/SliderItem.astro';
 import { below, type HeadingLevel } from '../lib/heading';
@@ -37,20 +35,25 @@ const dark = tone === 'dark';
 const headingId = `${id}-heading`;
 ---
 
-<Band labelledby={headingId} tone={dark ? 'dark' : 'muted'} class="case-study-slider" data-component="case-study-slider">
-  <Container>
-    {/* The heading sits 12px down even with no eyebrow over it. */}
-    <SectionHeading id={headingId} heading={heading} eyebrow={eyebrow} text={text} level={headingLevel} tone={tone} class={eyebrow ? undefined : 'mt-3'}>
-      {action && <Button slot="actions" href={action.href} tone={dark ? 'outline' : 'light'}>{action.label}</Button>}
-    </SectionHeading>
-    <Slider labelledby={headingId} tone={tone} class="mt-12">
-      {
-        caseStudies.map((caseStudy) => (
-          <SliderItem class="md:basis-1/2">
-            <CaseStudyCard caseStudy={caseStudy} headingLevel={below(headingLevel)} tone={tone} isNew={markNew} />
-          </SliderItem>
-        ))
-      }
-    </Slider>
-  </Container>
-</Band>
+{/* The heading sits 12px down even with no eyebrow over it. */}
+<SectionBand
+  id={headingId}
+  heading={heading}
+  eyebrow={eyebrow}
+  text={text}
+  level={headingLevel}
+  tone={dark ? 'dark' : 'muted'}
+  headingClass={eyebrow ? undefined : 'mt-3'}
+  data-component="case-study-slider"
+>
+  {action && <Button slot="actions" href={action.href} tone={dark ? 'outline' : 'light'}>{action.label}</Button>}
+  <Slider labelledby={headingId} tone={tone} class="mt-12">
+    {
+      caseStudies.map((caseStudy) => (
+        <SliderItem class="md:basis-1/2">
+          <CaseStudyCard caseStudy={caseStudy} headingLevel={below(headingLevel)} tone={tone} isNew={markNew} />
+        </SliderItem>
+      ))
+    }
+  </Slider>
+</SectionBand>

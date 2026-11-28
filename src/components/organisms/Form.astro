@@ -25,7 +25,7 @@
 import { Button } from '@/components/ui/button';
 import FormField from '../molecules/FormField.astro';
 import LinkedText from '../molecules/LinkedText.astro';
-import { brandButton, focusOutline } from '../lib/button';
+import { brandButton, buttonFills, buttonTones, focusOutline } from '../lib/button';
 import { smallText, formTones } from '../lib/form-styles';
 import { contactForm, newsletterForm, formMessages } from '../../data/forms';
 
@@ -43,9 +43,11 @@ const showErrors = preview === 'errors';
 
 const tone = formTones[indigo ? 'indigo' : 'light'];
 
+// The newsletter's submit is the dark Button on Indigo, so its outline is
+// white; the contact form's is the primary Button.
 const submitClass = indigo
-  ? 'w-full justify-between gap-4 border-0 bg-button-dark px-6.5 py-4 text-base leading-6 text-button-dark-foreground hover:bg-button-dark-hover hover:text-button-dark-hover-foreground focus-visible:outline-inverse lg:text-lg lg:leading-7'
-  : 'w-full justify-center border-0 bg-primary px-6.5 py-3.5 text-base leading-6 text-primary-foreground hover:bg-primary-hover focus-visible:outline-focus sm:w-56 sm:shrink-0 sm:text-lg sm:leading-7';
+  ? [buttonFills.dark, 'w-full justify-between gap-4 px-6.5 py-4 text-base leading-6 focus-visible:outline-inverse lg:text-lg lg:leading-7']
+  : [buttonTones.primary, 'w-full justify-center px-6.5 py-3.5 text-base leading-6 sm:w-56 sm:shrink-0 sm:text-lg sm:leading-7'];
 ---
 
 <form

@@ -4,7 +4,8 @@
 // the brandmark rings, with the breadcrumb as a strip below, as on the live
 // site.
 // Props: `heading`, `text`, `trail` (the breadcrumb strip below, ending
-// with this page; none when omitted) and `headingLevel` (1 by default).
+// with this page; none when omitted), `headingLevel` (1 by default) and
+// `id`.
 import Band from '../atoms/Band.astro';
 import BrandmarkRings from '../atoms/BrandmarkRings.astro';
 import Container from '../atoms/Container.astro';
@@ -21,15 +22,18 @@ interface Props {
   trail?: Trail;
   // 1 on a page; lower where the hero is shown as a sample.
   headingLevel?: HeadingLevel;
+  // Keeps the heading's id unique when a page shows more than one hero.
+  id?: string;
 }
 
-const { heading, text, trail, headingLevel = 1 } = Astro.props;
+const { heading, text, trail, headingLevel = 1, id = 'insights-hero' } = Astro.props;
+const headingId = `${id}-heading`;
 ---
 
-<Band labelledby="insights-hero-heading" tone="indigo" space="3xl" class="relative isolate overflow-hidden text-inverse" data-component="insights-hero">
+<Band labelledby={headingId} tone="indigo" space="3xl" layered class="text-inverse" data-component="insights-hero">
   <BrandmarkRings on="brand" class={heroRings} />
   <Container>
-    <Heading level={headingLevel} id="insights-hero-heading" class:list={[heroTitle, 'text-inverse']}>{heading}</Heading>
+    <Heading level={headingLevel} id={headingId} class:list={[heroTitle, 'text-inverse']}>{heading}</Heading>
     <p class="type-subheading mt-6 max-w-2xl text-inverse lg:text-2xl">{text}</p>
   </Container>
 </Band>

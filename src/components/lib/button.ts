@@ -18,19 +18,39 @@ export const focusOutline = 'focus-visible:outline-2 focus-visible:outline-offse
 // live's Pillar and Service heroes
 export type ButtonTone = 'cta' | 'primary' | 'dark' | 'light' | 'outline' | 'accent';
 
-// Each tone's colours, hover and focus outline (see Button.astro), all theme
-// roles (ADR-0006). Shared so a plain <button>, such as the cookie banner's,
-// can wear the same tone.
-export const buttonTones: Record<ButtonTone, string> = {
-  cta: 'border-0 bg-cta text-cta-foreground hover:bg-cta-hover hover:text-cta-hover-foreground focus-visible:outline-inverse',
-  primary: 'border-0 bg-primary text-primary-foreground hover:bg-primary-hover focus-visible:outline-focus',
-  dark: 'border-0 bg-button-dark text-button-dark-foreground hover:bg-button-dark-hover hover:text-button-dark-hover-foreground focus-visible:outline-heading',
+// Each tone's fill, text and hover, all theme roles (ADR-0006), without the
+// focus outline. A control on a background of its own (the newsletter's
+// submit on Indigo) pairs a fill with the outline that suits it.
+export const buttonFills: Record<ButtonTone, string> = {
+  cta: 'border-0 bg-cta text-cta-foreground hover:bg-cta-hover hover:text-cta-hover-foreground',
+  primary: 'border-0 bg-primary text-primary-foreground hover:bg-primary-hover',
+  dark: 'border-0 bg-button-dark text-button-dark-foreground hover:bg-button-dark-hover hover:text-button-dark-hover-foreground',
   light:
-    'border-button-light-border bg-button-light text-button-light-foreground hover:border-button-light-hover-border hover:bg-button-light-hover hover:text-button-light-hover-foreground focus-visible:outline-heading',
-  outline: 'border-button-outline-border bg-transparent text-inverse hover:bg-button-outline-hover hover:text-button-outline-hover-foreground focus-visible:outline-inverse',
+    'border-button-light-border bg-button-light text-button-light-foreground hover:border-button-light-hover-border hover:bg-button-light-hover hover:text-button-light-hover-foreground',
+  outline: 'border-button-outline-border bg-transparent text-inverse hover:bg-button-outline-hover hover:text-button-outline-hover-foreground',
   // The fill is the Pillar's, from the Button's data-accent (theme.css).
-  accent: 'border-0 bg-pillar-fill text-inverse hover:bg-button-dark hover:text-button-dark-foreground focus-visible:outline-heading',
+  accent: 'border-0 bg-pillar-fill text-inverse hover:bg-button-dark hover:text-button-dark-foreground',
 };
+
+// The focus outline's colour for each tone, on the background it is made for.
+const focusColours: Record<ButtonTone, string> = {
+  cta: 'focus-visible:outline-inverse',
+  primary: 'focus-visible:outline-focus',
+  dark: 'focus-visible:outline-heading',
+  light: 'focus-visible:outline-heading',
+  outline: 'focus-visible:outline-inverse',
+  accent: 'focus-visible:outline-heading',
+};
+
+// Each tone's colours, hover and focus outline (see Button.astro). Shared so
+// a plain <button>, such as the cookie banner's, can wear the same tone.
+export const buttonTones = Object.fromEntries(
+  (Object.keys(buttonFills) as ButtonTone[]).map((tone) => [tone, `${buttonFills[tone]} ${focusColours[tone]}`]),
+) as Record<ButtonTone, string>;
+
+// The compact control size: 20px by 12px padding and 16px text on one line.
+// The cookie banner's buttons, the Our Team filter and the Pillar tag.
+export const compactControl = 'px-5 py-3 text-base leading-none';
 
 export interface ButtonAction {
   label: string;

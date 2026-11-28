@@ -10,6 +10,7 @@ import CaseStudyCard from '../molecules/CaseStudyCard.astro';
 import type { HeadingLevel } from '../lib/heading';
 import FilteredListing from './FilteredListing.astro';
 import type { CaseStudySummary } from '../../content/case-studies';
+import CardGrid from '../molecules/CardGrid.astro';
 
 interface Props {
   caseStudies: CaseStudySummary[];
@@ -39,7 +40,7 @@ const labels = { pillar: 'Service', industry: 'Industry' };
   pageHref={pageHref}
   pagerLabel="Case Study pages"
 >
-  <ul class="mt-4 grid gap-6 md:grid-cols-2">
+  <CardGrid columns="two-from-md" class="mt-4">
     {
       caseStudies.map((caseStudy, i) => (
         <li hidden={!onPage(i)} data-pillars={caseStudy.pillars.join(' ')} data-industries={caseStudy.industries.join(' ')}>
@@ -47,5 +48,5 @@ const labels = { pillar: 'Service', industry: 'Industry' };
         </li>
       ))
     }
-  </ul>
+  </CardGrid>
 </FilteredListing>

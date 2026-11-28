@@ -1,0 +1,19 @@
+---
+// PillarLabel: an Insight's main Pillar as a line of tag text in its accent,
+// over the title of a Blog Post, Podcast, Webinar, Report or Case Study, as
+// on live. The `-text` role keeps it at WCAG AA (ADR-0006).
+// Props: `pillar`, `slash` to start it with "/ " (the Case Study hero), and
+// classes for spacing.
+import { labelAccents } from '../../data/pillars';
+import { pillarLabels, type PillarSlug } from '../../data/taxonomy';
+
+interface Props {
+  pillar: PillarSlug;
+  slash?: boolean;
+  class?: string;
+}
+
+const { pillar, slash = false, class: className } = Astro.props;
+---
+
+<p class:list={['type-tag text-pillar-text', className]} data-accent={labelAccents[pillar]}>{slash && '/ '}{pillarLabels[pillar]}</p>

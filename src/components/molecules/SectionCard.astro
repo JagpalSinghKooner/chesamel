@@ -3,7 +3,7 @@
 // (a link when the card has an address) and its text.
 // Props: `item`, `dark` for a dark band, and `headingLevel` (3 by default).
 import Heading from '../atoms/Heading.astro';
-import { cardHeading, type HeadingLevel } from '../lib/heading';
+import { heading3Small, type HeadingLevel } from '../lib/heading';
 import type { Section } from '../../content/page-schemas';
 
 interface Props {
@@ -17,7 +17,7 @@ const external = (href: string) => /^https?:/.test(href);
 
 <article class:list={['flex h-full flex-col gap-3 border-t pt-5', dark ? 'border-divider-on-dark' : 'border-border']}>
   {item.image && <img src={item.image.src} alt={item.image.alt} loading="lazy" class="h-14 w-auto self-start" />}
-  <Heading level={headingLevel} class:list={[cardHeading, dark && 'text-inverse']}>
+  <Heading level={headingLevel} class:list={[heading3Small, dark && 'text-inverse']}>
     {
       item.href ? (
         <a

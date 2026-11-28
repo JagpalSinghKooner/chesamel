@@ -10,7 +10,6 @@ import Container from '../../../components/atoms/Container.astro';
 import Heading from '../../../components/atoms/Heading.astro';
 import Pager from '../../../components/molecules/Pager.astro';
 import PodcastCard from '../../../components/molecules/PodcastCard.astro';
-import SectionHeading from '../../../components/molecules/SectionHeading.astro';
 import CaseStudySlider from '../../../components/organisms/CaseStudySlider.astro';
 import CtaBlock from '../../../components/organisms/CtaBlock.astro';
 import InsightsHero from '../../../components/organisms/InsightsHero.astro';
@@ -20,6 +19,8 @@ import { getCaseStudies, summariseCaseStudy } from '../../../content/case-studie
 import { insightsTrail } from '../../../components/lib/trails';
 import { listings, pagePaths, pageHref } from '../../../content/paging';
 import { pageMeta, pagedMeta } from '../../../lib/seo';
+import CardGrid from '../../../components/molecules/CardGrid.astro';
+import SectionBand from '../../../components/molecules/SectionBand.astro';
 
 const { base: BASE, perPage: PER_PAGE } = listings.podcasts;
 
@@ -43,15 +44,12 @@ const trail = insightsTrail({ label: 'Podcast' });
       <Button href="https://open.spotify.com/show/3vQMN7K3w5z6T23vDhipjt" tone="outline">Listen now</Button>
     </Container>
   </Band>
-  <Band labelledby="episodes" space="xl">
-    <Container width="medium">
-      <SectionHeading id="episodes" heading="Latest episodes" eyebrow="/ explore our" eyebrowLook="caption" />
-      <ul class="mt-10 grid gap-6">
-        {podcasts.map((p) => <li><PodcastCard podcast={p} /></li>)}
-      </ul>
-      <Pager last={last} current={current} href={pageHref(BASE)} label="Podcast pages" />
-    </Container>
-  </Band>
+  <SectionBand id="episodes" heading="Latest episodes" eyebrow="/ explore our" eyebrowLook="caption" space="xl" width="medium">
+    <CardGrid columns="one" class="mt-10">
+      {podcasts.map((p) => <li><PodcastCard podcast={p} /></li>)}
+    </CardGrid>
+    <Pager last={last} current={current} href={pageHref(BASE)} label="Podcast pages" />
+  </SectionBand>
   <CtaBlock
     heading="Feature on our podcast"
     text="Want to share your story, some business advice, or talk about a topic you're an expert in? We're always looking for new guests."

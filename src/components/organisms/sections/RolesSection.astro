@@ -7,6 +7,7 @@ import Heading from '../../atoms/Heading.astro';
 import CareerCard from '../../molecules/CareerCard.astro';
 import { getRoles, pageAddress } from '../../../content/pages';
 import type { Section } from '../../../content/page-schemas';
+import CardGrid from '../../molecules/CardGrid.astro';
 
 type Props = { id: string; section: Extract<Section, { type: 'roles' }> };
 const { id, section } = Astro.props;
@@ -17,7 +18,7 @@ const roles = await getRoles();
   <Container>
     <Heading level={2} look="heading-2" id={id}>{section.heading}</Heading>
     <p class="type-caption mt-4">{roles.length} {roles.length === 1 ? 'role' : 'roles'}</p>
-    <ul class="mt-8 grid gap-6 md:grid-cols-2 lg:grid-cols-3">
+    <CardGrid columns="three-from-md" class="mt-8">
       {
         roles.map((role) => (
           <li>
@@ -25,6 +26,6 @@ const roles = await getRoles();
           </li>
         ))
       }
-    </ul>
+    </CardGrid>
   </Container>
 </Band>

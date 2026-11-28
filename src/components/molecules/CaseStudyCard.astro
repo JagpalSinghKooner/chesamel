@@ -22,7 +22,7 @@ import Heading from '../atoms/Heading.astro';
 import Tag from '../atoms/Tag.astro';
 import { focusOutline } from '../lib/button';
 import { brandCard, zoomImage } from '../lib/card';
-import { cardTitle, type HeadingLevel } from '../lib/heading';
+import { cardTitleSemibold, type HeadingLevel } from '../lib/heading';
 import { pillarLabels } from '../../data/taxonomy';
 import { labelAccents } from '../../data/pillars';
 import type { CaseStudySummary } from '../../content/case-studies';
@@ -66,7 +66,7 @@ const dark = tone === 'dark';
       <div class="flex items-end justify-between gap-5">
         <hgroup>
           {caseStudy.client && <p class="text-xl font-medium">/ {caseStudy.client}</p>}
-          <Heading level={headingLevel} class:list={[cardTitle, 'mt-1']}>{caseStudy.title}</Heading>
+          <Heading level={headingLevel} class:list={[cardTitleSemibold, 'mt-1']}>{caseStudy.title}</Heading>
         </hgroup>
         <ArrowBox tone="strong" accentOnHover show="wide" />
       </div>

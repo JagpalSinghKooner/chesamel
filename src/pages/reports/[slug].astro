@@ -8,7 +8,7 @@ import Button from '../../components/atoms/Button.astro';
 import Heading from '../../components/atoms/Heading.astro';
 import Prose from '../../components/atoms/Prose.astro';
 import LabelLinks from '../../components/molecules/LabelLinks.astro';
-import { panelHeading } from '../../components/lib/heading';
+import { heading3Large } from '../../components/lib/heading';
 import { getNewest, type Report } from '../../content/insight-items';
 import { primaryPillar } from '../../content/shared';
 import { insightSeo } from '../../lib/insight-seo';
@@ -29,7 +29,7 @@ const { trail, seo } = insightSeo(report, [{ label: 'Reports', href: '/insights/
   <section aria-labelledby="download" class="mt-12 grid gap-8 border border-border p-6 sm:grid-cols-[1fr_14rem] sm:p-8" data-report-download>
     <div class="flex flex-col">
       <p class="type-caption">/ explore report</p>
-      <Heading level={2} id="download" class:list={[panelHeading, 'mt-2']}>Download Full Report</Heading>
+      <Heading level={2} id="download" class:list={[heading3Large, 'mt-2']}>Download Full Report</Heading>
       <p class="mt-4 text-body">Online download is coming soon. Get in touch and we'll send you the full report.</p>
       <div class="mt-6">
         <Button href="/contact/" tone="primary">Request the full report</Button>

@@ -62,7 +62,8 @@ const hasAside = Astro.slots.has('aside');
   labelledby={headingId}
   tone={indigo ? 'indigo' : 'muted'}
   space="3xl"
-  class:list={['relative isolate overflow-hidden', indigo && 'text-inverse']}
+  layered
+  class:list={[indigo && 'text-inverse']}
   data-component="page-hero"
   data-tone={tone}
 >

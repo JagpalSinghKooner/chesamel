@@ -5,7 +5,7 @@
 // its title (3 by default).
 import Heading from '../atoms/Heading.astro';
 import ListenLinks from './ListenLinks.astro';
-import { panelHeading, type HeadingLevel } from '../lib/heading';
+import { heading3Large, type HeadingLevel } from '../lib/heading';
 import { addressOf, excerpt, type Podcast } from '../../content/insight-items';
 import { formatDate, isoDate } from '../../content/shared';
 
@@ -19,7 +19,7 @@ const { title, guest, date, listen } = podcast.data;
 ---
 
 <article class="border border-border p-6" data-component="podcast-card">
-  <Heading level={headingLevel} class:list={[panelHeading, 'leading-tight']}>
+  <Heading level={headingLevel} class:list={[heading3Large, 'leading-tight']}>
     <a href={addressOf(podcast)} class="hover:underline">
       {title}
     </a>

@@ -12,6 +12,8 @@ import Icon from '../atoms/Icon.astro';
 import { officeCities, footerLinks, legalLinks, socialLinks, accreditations } from '../../data/site';
 
 const year = new Date().getFullYear();
+// The footer's text links: white and underlined on hover or focus.
+const textLink = 'hover:text-inverse hover:underline focus-visible:text-inverse focus-visible:underline';
 ---
 
 <footer class="bg-footer text-footer-text">
@@ -33,7 +35,7 @@ const year = new Date().getFullYear();
     <div class="mt-6 flex flex-col gap-6 border-t border-footer-rule pt-6 sm:flex-row sm:items-center sm:justify-between">
       <nav aria-label="Footer">
         <ul class="flex flex-wrap gap-x-6 gap-y-2 text-sm">
-          {footerLinks.map((link) => <li><a href={link.href} class="hover:text-inverse hover:underline focus-visible:text-inverse focus-visible:underline">{link.label}</a></li>)}
+          {footerLinks.map((link) => <li><a href={link.href} class={textLink}>{link.label}</a></li>)}
         </ul>
       </nav>
       <ul class="flex gap-3">
@@ -64,7 +66,7 @@ const year = new Date().getFullYear();
     <div class="mt-6 flex flex-col gap-4 border-t border-footer-rule pt-6 text-xs lg:flex-row lg:justify-between">
       <p>© {year} Chesamel Group Ltd. All rights reserved.</p>
       <ul class="flex flex-wrap gap-x-5 gap-y-2">
-        {legalLinks.map((link) => <li><a href={link.href} class="hover:text-inverse hover:underline focus-visible:text-inverse focus-visible:underline">{link.label}</a></li>)}
+        {legalLinks.map((link) => <li><a href={link.href} class={textLink}>{link.label}</a></li>)}
       </ul>
     </div>
   </Container>

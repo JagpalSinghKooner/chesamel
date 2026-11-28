@@ -11,17 +11,18 @@ import Heading from '../../components/atoms/Heading.astro';
 import BlogPostCard from '../../components/molecules/BlogPostCard.astro';
 import Breadcrumb from '../../components/molecules/Breadcrumb.astro';
 import ButtonRow from '../../components/molecules/ButtonRow.astro';
-import SectionHeading from '../../components/molecules/SectionHeading.astro';
 import CaseStudySlider from '../../components/organisms/CaseStudySlider.astro';
 import GetStartedCta from '../../components/organisms/GetStartedCta.astro';
 import PageHero from '../../components/organisms/PageHero.astro';
 import ClientLogos from '../../components/organisms/home/ClientLogos.astro';
-import { cardHeading } from '../../components/lib/heading';
+import { heading3Small } from '../../components/lib/heading';
 import { getCaseStudies, getIndustries, summariseCaseStudy, type Industry } from '../../content/case-studies';
 import { getBlogPosts, summarisePost } from '../../content/blog';
 import type { IndustrySlug } from '../../data/taxonomy';
 import { home } from '../../components/lib/trails';
 import { entryMeta } from '../../lib/seo';
+import CardGrid from '../../components/molecules/CardGrid.astro';
+import SectionBand from '../../components/molecules/SectionBand.astro';
 
 export async function getStaticPaths() {
   return (await getIndustries()).map((industry) => ({ params: { slug: industry.id }, props: { industry } }));
@@ -39,15 +40,12 @@ const trail = [home, { label: 'Industries', href: '/industries/' }, { label: tit
 <Base seo={{ ...entryMeta(industry), breadcrumb: trail }}>
   <PageHero title={title} subtitle={subtitle} tone="light" />
   <Breadcrumb band trail={trail} />
-  <Band labelledby="intro">
-    <Container class="grid gap-8 lg:grid-cols-2 lg:items-center">
-      <SectionHeading id="intro" heading={intro.heading} eyebrow={intro.eyebrow} />
-      <div>
-        <p>{intro.text}</p>
-        <div class="mt-8"><Button href="/insights/our-work/" tone="light">How We Do It</Button></div>
-      </div>
-    </Container>
-  </Band>
+  <SectionBand id="intro" heading={intro.heading} eyebrow={intro.eyebrow} class="grid gap-8 lg:grid-cols-2 lg:items-center">
+    <div>
+      <p>{intro.text}</p>
+      <div class="mt-8"><Button href="/insights/our-work/" tone="light">How We Do It</Button></div>
+    </div>
+  </SectionBand>
   <Band label="How we work" tone="dark">
     <Container as="ol" class="grid gap-6 md:grid-cols-3">
       {
@@ -56,7 +54,7 @@ const trail = [home, { label: 'Industries', href: '/industries/' }, { label: tit
             <article class="flex h-full flex-col bg-band-indigo">
               <img src={step.image.src} alt={step.image.alt} loading="lazy" class="aspect-[4/3] w-full object-cover" />
               <div class="p-6">
-                <Heading level={3} class:list={[cardHeading, 'text-inverse']}>{step.heading}</Heading>
+                <Heading level={3} class:list={[heading3Small, 'text-inverse']}>{step.heading}</Heading>
                 <p class="mt-3 text-body-on-indigo">{step.text}</p>
               </div>
             </article>
@@ -65,13 +63,10 @@ const trail = [home, { label: 'Industries', href: '/industries/' }, { label: tit
       }
     </Container>
   </Band>
-  <Band labelledby="experience">
-    <Container width="narrow">
-      <SectionHeading id="experience" heading={experience.heading} eyebrow={experience.eyebrow} />
-      {experience.paragraphs.map((p) => <p class="mt-6">{p}</p>)}
-      <div class="mt-8"><Button href="/contact/" tone="primary">Let's Chat</Button></div>
-    </Container>
-  </Band>
+  <SectionBand id="experience" heading={experience.heading} eyebrow={experience.eyebrow} width="narrow">
+    {experience.paragraphs.map((p) => <p class="mt-6">{p}</p>)}
+    <div class="mt-8"><Button href="/contact/" tone="primary">Let's Chat</Button></div>
+  </SectionBand>
   <ClientLogos />
   <CaseStudySlider
     eyebrow={work.eyebrow}
@@ -80,18 +75,14 @@ const trail = [home, { label: 'Industries', href: '/industries/' }, { label: tit
     action={{ label: 'View All', href: `/insights/our-work/?industry=${slug}` }}
     caseStudies={caseStudies.map(summariseCaseStudy)}
   />
-  <Band labelledby="related-posts" tone="muted">
-    <Container>
-      <SectionHeading id="related-posts" heading="Related Posts" eyebrow="/ our latest insights" text={relatedPosts.text}>
-        <ButtonRow slot="actions">
-          <Button href="/insights/blog/" tone="light">View All</Button>
-          <Button href="/contact/" tone="primary">Let's Chat</Button>
-        </ButtonRow>
-      </SectionHeading>
-      <ul class="mt-12 grid gap-4 md:grid-cols-3">
-        {posts.map((post) => <li><BlogPostCard post={summarisePost(post)} /></li>)}
-      </ul>
-    </Container>
-  </Band>
+  <SectionBand id="related-posts" heading="Related Posts" eyebrow="/ our latest insights" text={relatedPosts.text} tone="muted">
+    <ButtonRow slot="actions">
+      <Button href="/insights/blog/" tone="light">View All</Button>
+      <Button href="/contact/" tone="primary">Let's Chat</Button>
+    </ButtonRow>
+    <CardGrid columns="three-at-md" gap="sm" class="mt-12">
+      {posts.map((post) => <li><BlogPostCard post={summarisePost(post)} /></li>)}
+    </CardGrid>
+  </SectionBand>
   <GetStartedCta />
 </Base>

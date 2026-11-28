@@ -27,7 +27,7 @@ const trail = insightsTrail({ label: 'News' });
 <Base seo={{ ...pagedMeta(pageMeta(BASE), current, last), breadcrumb: trail }}>
   <ListingRedirect base={BASE} last={last} />
   <InsightsHero heading="News" trail={trail} text="The latest thoughts, updates, and helpful how-tos." />
-  <Band label="Blog Posts" space="xl">
+  <Band label="News" space="xl">
     <Container>
       <BlogPostListing posts={posts} perPage={PER_PAGE} page={current} pageHref={pageHref(BASE)} />
     </Container>

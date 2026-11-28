@@ -2,9 +2,6 @@
 // Reports: every Report, newest first, as on the live listing, each a Report
 // card (#42).
 import Base from '../../layouts/Base.astro';
-import Band from '../../components/atoms/Band.astro';
-import Container from '../../components/atoms/Container.astro';
-import SectionHeading from '../../components/molecules/SectionHeading.astro';
 import ReportCard from '../../components/molecules/ReportCard.astro';
 import GetStartedCta from '../../components/organisms/GetStartedCta.astro';
 import InsightsHero from '../../components/organisms/InsightsHero.astro';
@@ -12,6 +9,8 @@ import { getNewest, addressOf } from '../../content/insight-items';
 import { primaryPillar } from '../../content/shared';
 import { insightsTrail } from '../../components/lib/trails';
 import { pageMeta } from '../../lib/seo';
+import CardGrid from '../../components/molecules/CardGrid.astro';
+import SectionBand from '../../components/molecules/SectionBand.astro';
 
 const reports = await getNewest('reports');
 const trail = insightsTrail({ label: 'Reports' });
@@ -20,19 +19,16 @@ const text = 'Dive into our curated reports and get the latest marketing, ESG, w
 
 <Base seo={{ ...pageMeta('/insights/reports/'), breadcrumb: trail }}>
   <InsightsHero heading="Reports" text={text} trail={trail} />
-  <Band labelledby="reports" space="xl">
-    <Container>
-      <SectionHeading id="reports" heading="Chesamel Reports" />
-      <ul class="mt-10 grid gap-6 md:grid-cols-2 lg:grid-cols-3">
-        {
-          reports.map((r) => (
-            <li>
-              <ReportCard href={addressOf(r)} title={r.data.title} image={r.data.image} pillar={primaryPillar(r.data)} />
-            </li>
-          ))
-        }
-      </ul>
-    </Container>
-  </Band>
+  <SectionBand id="reports" heading="Chesamel Reports" space="xl">
+    <CardGrid columns="three-from-md" class="mt-10">
+      {
+        reports.map((r) => (
+          <li>
+            <ReportCard href={addressOf(r)} title={r.data.title} image={r.data.image} pillar={primaryPillar(r.data)} />
+          </li>
+        ))
+      }
+    </CardGrid>
+  </SectionBand>
   <GetStartedCta />
 </Base>

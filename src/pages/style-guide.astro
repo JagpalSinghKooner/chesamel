@@ -93,143 +93,153 @@ const brand = paletteValues(themeCss, 'brand');
 ---
 
 <Base seo={{ title: 'Style guide | Chesamel', description: 'The Chesamel Design System: brand colours, type and every Component.' }}>
-  <Container width="medium" class="py-16">
-    <Heading level={1} look="heading-1">Style guide</Heading>
-    <p class="type-subheading mt-4">Every colour and type style in the Chesamel Design System.</p>
+  <Band labelledby="style-guide" space="xl">
+    <Container width="medium">
+      <Heading level={1} look="heading-1" id="style-guide">Style guide</Heading>
+      <p class="type-subheading mt-4">Every colour and type style in the Chesamel Design System.</p>
+    </Container>
+  </Band>
 
-    <Band labelledby="colours" space="none" class="mt-16">
-      <Heading level={2} look="heading-2" id="colours">Colours</Heading>
-      <p class="type-body mt-3 max-w-3xl">
-        Every colour is a role in <code>src/styles/theme.css</code> (ADR-0006), filled by the palette that
-        <code>src/data/theme.ts</code> picks: <code>{palette}</code> now. Components name roles, never colours. Each
-        swatch shows the role in the palette in use, with both palettes' values.
-      </p>
-      {
-        roleGroups.map((group) => (
-          <div class="mt-10">
-            <Heading level={3} look="heading-3">{group.title}</Heading>
-            <ul class="mt-6 grid grid-cols-2 gap-6 sm:grid-cols-3 lg:grid-cols-4">
-              {group.roles.map((r) => (
-                <li data-role={roleOf(r)}>
-                  <div data-swatch aria-hidden="true" class:list={['h-24 rounded-lg border border-border', r.swatch]} />
-                  <p class="type-body mt-2 font-semibold text-heading">
-                    <code>{roleOf(r)}</code>
-                  </p>
-                  <p class="type-caption">{r.use}</p>
-                  <p class="type-caption">live: {live[roleOf(r)]}</p>
-                  <p class="type-caption">brand: {brand[roleOf(r)]}</p>
-                </li>
-              ))}
-            </ul>
-          </div>
-        ))
-      }
-      <div class="mt-10">
-        <Heading level={3} look="heading-3">Pillar accents</Heading>
-        <p class="type-body mt-3 max-w-2xl">
-          Each Pillar, and its Services, has one accent role, from <code>accent</code> in <code>src/data/pillars.ts</code>.
-          Set it as <code>data-accent</code> and the <code>pillar</code>, <code>pillar-text</code> and <code>pillar-fill</code> utilities
-          inside take that Pillar's colours.
-        </p>
-        <ul class="mt-6 grid gap-4 sm:grid-cols-2">
-          {pillars.map((p) => (
-            <li data-pillar-accent={p.name} class="flex items-center gap-3 border border-border p-4 font-semibold text-heading">
-              <span data-accent-bar data-accent={p.accent} aria-hidden="true" class="h-8 w-1 bg-pillar" />
-              {p.name}
-              <code class="type-caption ms-auto font-normal">{p.accent}</code>
-            </li>
-          ))}
-        </ul>
-      </div>
-    </Band>
-
-    <Band labelledby="logos" space="none" class="mt-20" data-style-guide="logos">
-      <Heading level={2} look="heading-2" id="logos">Logo</Heading>
-      <p class="type-body mt-3 max-w-2xl">
-        <code>Logo</code> Component. White on Indigo or Black, Black on white; the brandmark may also be Indigo on white.
-        Clear space is built in, so never add your own margin to squeeze it.
-      </p>
-      {
-        logoExamples.map((l) => (
-          <div class="mt-10">
-            <Heading level={3} look="heading-3">{l.title}</Heading>
-            <p class="type-caption mt-2">{l.note}</p>
-            <div class="mt-4 flex flex-wrap gap-4">
-              <div class="rounded-lg bg-band-dark p-4"><span class="block outline-1 outline-dashed outline-border-strong"><Logo variant={l.variant} tone="on-dark" height={48} /></span></div>
-              <div class="rounded-lg border border-border bg-panel p-4"><span class="block outline-1 outline-dashed outline-border-strong"><Logo variant={l.variant} tone="on-light" height={48} /></span></div>
-            </div>
-          </div>
-        ))
-      }
-      <div class="mt-10">
-        <Heading level={3} look="heading-3">Brandmark</Heading>
-        <p class="type-caption mt-2">Clear space: the corner circles on page 9 of the guidelines, about a quarter of its height.</p>
-        <div class="mt-4 flex flex-wrap gap-4">
-          <div class="rounded-lg bg-primary p-4"><span class="block outline-1 outline-dashed outline-inverse"><Logo variant="brandmark" tone="on-dark" height={48} /></span></div>
-          <div class="rounded-lg border border-border bg-panel p-4"><span class="block outline-1 outline-dashed outline-border-strong"><Logo variant="brandmark" tone="on-light" height={48} /></span></div>
-          <div class="rounded-lg border border-border bg-panel p-4"><span class="block outline-1 outline-dashed outline-border-strong"><Logo variant="brandmark" tone="brand" height={48} /></span></div>
+  <Band labelledby="colours" space="xl">
+    <Container width="medium">
+    <Heading level={2} look="heading-2" id="colours">Colours</Heading>
+    <p class="type-body mt-3 max-w-3xl">
+      Every colour is a role in <code>src/styles/theme.css</code> (ADR-0006), filled by the palette that
+      <code>src/data/theme.ts</code> picks: <code>{palette}</code> now. Components name roles, never colours. Each
+      swatch shows the role in the palette in use, with both palettes' values.
+    </p>
+    {
+      roleGroups.map((group) => (
+        <div class="mt-10">
+          <Heading level={3} look="heading-3">{group.title}</Heading>
+          <ul class="mt-6 grid grid-cols-2 gap-6 sm:grid-cols-3 lg:grid-cols-4">
+            {group.roles.map((r) => (
+              <li data-role={roleOf(r)}>
+                <div data-swatch aria-hidden="true" class:list={['h-24 rounded-lg border border-border', r.swatch]} />
+                <p class="type-body mt-2 font-semibold text-heading">
+                  <code>{roleOf(r)}</code>
+                </p>
+                <p class="type-caption">{r.use}</p>
+                <p class="type-caption">live: {live[roleOf(r)]}</p>
+                <p class="type-caption">brand: {brand[roleOf(r)]}</p>
+              </li>
+            ))}
+          </ul>
         </div>
-      </div>
-    </Band>
-
-    <Band labelledby="icons" space="none" class="mt-20" data-style-guide="icons">
-      <Heading level={2} look="heading-2" id="icons">Icons</Heading>
+      ))
+    }
+    <div class="mt-10">
+      <Heading level={3} look="heading-3">Pillar accents</Heading>
       <p class="type-body mt-3 max-w-2xl">
-        <code>Icon</code> Component, the only way to show an icon. Interface icons from Lucide, brand logos from Simple
-        Icons. They take the text colour, and are hidden from screen readers unless given a <code>label</code>.
+        Each Pillar, and its Services, has one accent role, from <code>accent</code> in <code>src/data/pillars.ts</code>.
+        Set it as <code>data-accent</code> and the <code>pillar</code>, <code>pillar-text</code> and <code>pillar-fill</code> utilities
+        inside take that Pillar's colours.
       </p>
-      {
-        [
-          { title: 'Interface', names: Object.keys(interfaceIcons) },
-          { title: 'Brands', names: Object.keys(brandIcons) },
-        ].map((group) => (
-          <div class="mt-10">
-            <Heading level={3} look="heading-3">{group.title}</Heading>
-            <ul class="mt-4 grid grid-cols-3 gap-6 sm:grid-cols-4 lg:grid-cols-6">
-              {group.names.map((name) => (
-                <li class="flex flex-col items-center gap-2 border border-border p-4 text-heading">
-                  <Icon name={name as IconName} class="size-6" />
-                  <code class="type-caption">{name}</code>
-                </li>
-              ))}
-            </ul>
+      <ul class="mt-6 grid gap-4 sm:grid-cols-2">
+        {pillars.map((p) => (
+          <li data-pillar-accent={p.name} class="flex items-center gap-3 border border-border p-4 font-semibold text-heading">
+            <span data-accent-bar data-accent={p.accent} aria-hidden="true" class="h-8 w-1 bg-pillar" />
+            {p.name}
+            <code class="type-caption ms-auto font-normal">{p.accent}</code>
+          </li>
+        ))}
+      </ul>
+    </div>
+    </Container>
+  </Band>
+
+  <Band labelledby="logos" space="xl" data-style-guide="logos">
+    <Container width="medium">
+    <Heading level={2} look="heading-2" id="logos">Logo</Heading>
+    <p class="type-body mt-3 max-w-2xl">
+      <code>Logo</code> Component. White on Indigo or Black, Black on white; the brandmark may also be Indigo on white.
+      Clear space is built in, so never add your own margin to squeeze it.
+    </p>
+    {
+      logoExamples.map((l) => (
+        <div class="mt-10">
+          <Heading level={3} look="heading-3">{l.title}</Heading>
+          <p class="type-caption mt-2">{l.note}</p>
+          <div class="mt-4 flex flex-wrap gap-4">
+            <div class="rounded-lg bg-band-dark p-4"><span class="block outline-1 outline-dashed outline-border-strong"><Logo variant={l.variant} tone="on-dark" height={48} /></span></div>
+            <div class="rounded-lg border border-border bg-panel p-4"><span class="block outline-1 outline-dashed outline-border-strong"><Logo variant={l.variant} tone="on-light" height={48} /></span></div>
           </div>
+        </div>
+      ))
+    }
+    <div class="mt-10">
+      <Heading level={3} look="heading-3">Brandmark</Heading>
+      <p class="type-caption mt-2">Clear space: the corner circles on page 9 of the guidelines, about a quarter of its height.</p>
+      <div class="mt-4 flex flex-wrap gap-4">
+        <div class="rounded-lg bg-primary p-4"><span class="block outline-1 outline-dashed outline-inverse"><Logo variant="brandmark" tone="on-dark" height={48} /></span></div>
+        <div class="rounded-lg border border-border bg-panel p-4"><span class="block outline-1 outline-dashed outline-border-strong"><Logo variant="brandmark" tone="on-light" height={48} /></span></div>
+        <div class="rounded-lg border border-border bg-panel p-4"><span class="block outline-1 outline-dashed outline-border-strong"><Logo variant="brandmark" tone="brand" height={48} /></span></div>
+      </div>
+    </div>
+    </Container>
+  </Band>
+
+  <Band labelledby="icons" space="xl" data-style-guide="icons">
+    <Container width="medium">
+    <Heading level={2} look="heading-2" id="icons">Icons</Heading>
+    <p class="type-body mt-3 max-w-2xl">
+      <code>Icon</code> Component, the only way to show an icon. Interface icons from Lucide, brand logos from Simple
+      Icons. They take the text colour, and are hidden from screen readers unless given a <code>label</code>.
+    </p>
+    {
+      [
+        { title: 'Interface', names: Object.keys(interfaceIcons) },
+        { title: 'Brands', names: Object.keys(brandIcons) },
+      ].map((group) => (
+        <div class="mt-10">
+          <Heading level={3} look="heading-3">{group.title}</Heading>
+          <ul class="mt-4 grid grid-cols-3 gap-6 sm:grid-cols-4 lg:grid-cols-6">
+            {group.names.map((name) => (
+              <li class="flex flex-col items-center gap-2 border border-border p-4 text-heading">
+                <Icon name={name as IconName} class="size-6" />
+                <code class="type-caption">{name}</code>
+              </li>
+            ))}
+          </ul>
+        </div>
+      ))
+    }
+    <p class="type-caption mt-6 flex items-center gap-2">
+      With a label, for an icon that carries meaning on its own:
+      <Icon name="linkedin" label="LinkedIn" class="size-6 text-emphasis" />
+    </p>
+    </Container>
+  </Band>
+
+  <Band labelledby="typography" space="xl">
+    <Container width="medium">
+    <Heading level={2} look="heading-2" id="typography">Typography</Heading>
+    <p class="type-body mt-3 max-w-2xl">
+      Font families are roles too (<code>--font-heading</code>, <code>--font-body</code>, <code>--font-subheading</code>,
+      <code>--font-arabic</code>): Figtree throughout in the live palette, DM Sans for subheadings in the brand palette,
+      IBM Plex Sans Arabic for Arabic. Helvetica, then Arial, when they can't load. Body text is the <code>body</code> role,
+      which passes WCAG AA (ADR-0006).
+    </p>
+    <ul class="mt-10 space-y-10">
+      {
+        typeStyles.map((t) => (
+          <li data-type-style={t.cls}>
+            <p class="type-caption">
+              <code>{t.cls}</code>: {t.spec}
+            </p>
+            <p class:list={[t.cls, 'mt-2']}>{t.sample}</p>
+          </li>
         ))
       }
-      <p class="type-caption mt-6 flex items-center gap-2">
-        With a label, for an icon that carries meaning on its own:
-        <Icon name="linkedin" label="LinkedIn" class="size-6 text-emphasis" />
-      </p>
-    </Band>
+      <li data-type-style="arabic">
+        <p class="type-caption">Arabic: IBM Plex Sans Arabic, right to left</p>
+        <p lang="ar" dir="rtl" class="type-body mt-2 text-xl">آمن بأن كل شيء ممكن</p>
+      </li>
+    </ul>
+    </Container>
+  </Band>
 
-    <Band labelledby="typography" space="none" class="mt-20">
-      <Heading level={2} look="heading-2" id="typography">Typography</Heading>
-      <p class="type-body mt-3 max-w-2xl">
-        Font families are roles too (<code>--font-heading</code>, <code>--font-body</code>, <code>--font-subheading</code>,
-        <code>--font-arabic</code>): Figtree throughout in the live palette, DM Sans for subheadings in the brand palette,
-        IBM Plex Sans Arabic for Arabic. Helvetica, then Arial, when they can't load. Body text is the <code>body</code> role,
-        which passes WCAG AA (ADR-0006).
-      </p>
-      <ul class="mt-10 space-y-10">
-        {
-          typeStyles.map((t) => (
-            <li data-type-style={t.cls}>
-              <p class="type-caption">
-                <code>{t.cls}</code>: {t.spec}
-              </p>
-              <p class:list={[t.cls, 'mt-2']}>{t.sample}</p>
-            </li>
-          ))
-        }
-        <li data-type-style="arabic">
-          <p class="type-caption">Arabic: IBM Plex Sans Arabic, right to left</p>
-          <p lang="ar" dir="rtl" class="type-body mt-2 text-xl">آمن بأن كل شيء ممكن</p>
-        </li>
-      </ul>
-    </Band>
-  </Container>
-
-  <Band labelledby="components" space="none" class="mt-20" data-style-guide="components">
+  <Band labelledby="components" space="xl" data-style-guide="components">
     <Container width="medium">
       <Heading level={2} look="heading-2" id="components">Components</Heading>
       <p class="type-body mt-3 max-w-2xl">
@@ -470,122 +480,124 @@ const brand = paletteValues(themeCss, 'brand');
     </StyleGuideSample>
   </Band>
 
-  <Band labelledby="building-blocks" space="none" class:list={[contained('medium'), 'mt-20 pb-20']} data-style-guide="building-blocks">
-    <Heading level={2} look="heading-2" id="building-blocks">Fulldev building blocks</Heading>
-    <p class="type-body mt-3 max-w-2xl">
-      The Fulldev UI pieces the Components above are built from (ADR-0005), shown with Fulldev's own styling under the
-      brand tokens: brand colours, square corners, no dark mode. The Components pass their own classes on top.
-    </p>
-    <div class="mt-10 grid gap-12">
-      <div data-building-block="button">
-        <Heading level={3} look="heading-3">Button</Heading>
-        <div class="mt-4 flex flex-wrap gap-3">
-          <Button>Primary</Button>
-          <Button variant="outline">Outline</Button>
-          <Button variant="secondary">Secondary</Button>
-          <Button variant="ghost">Ghost</Button>
-          <Button variant="link">Link</Button>
+  <Band labelledby="building-blocks" space="xl" data-style-guide="building-blocks">
+    <Container width="medium">
+      <Heading level={2} look="heading-2" id="building-blocks">Fulldev building blocks</Heading>
+      <p class="type-body mt-3 max-w-2xl">
+        The Fulldev UI pieces the Components above are built from (ADR-0005), shown with Fulldev's own styling under the
+        brand tokens: brand colours, square corners, no dark mode. The Components pass their own classes on top.
+      </p>
+      <div class="mt-10 grid gap-12">
+        <div data-building-block="button">
+          <Heading level={3} look="heading-3">Button</Heading>
+          <div class="mt-4 flex flex-wrap gap-3">
+            <Button>Primary</Button>
+            <Button variant="outline">Outline</Button>
+            <Button variant="secondary">Secondary</Button>
+            <Button variant="ghost">Ghost</Button>
+            <Button variant="link">Link</Button>
+          </div>
+        </div>
+        <div data-building-block="card">
+          <Heading level={3} look="heading-3">Card</Heading>
+          <Card class="mt-4 max-w-sm">
+            <CardHeader>
+              <CardTitle as="h4">Card title</CardTitle>
+              <CardDescription>A short description under the title.</CardDescription>
+            </CardHeader>
+            <CardContent>The card's content.</CardContent>
+            <CardFooter><Button size="sm">Action</Button></CardFooter>
+          </Card>
+        </div>
+        <div data-building-block="breadcrumb">
+          <Heading level={3} look="heading-3">Breadcrumb</Heading>
+          <Breadcrumb aria-label="Example breadcrumb" class="mt-4">
+            <BreadcrumbList>
+              <BreadcrumbItem><BreadcrumbLink href="/">Home</BreadcrumbLink></BreadcrumbItem>
+              <BreadcrumbSeparator />
+              <BreadcrumbItem><BreadcrumbLink href="/insights/">Insights</BreadcrumbLink></BreadcrumbItem>
+              <BreadcrumbSeparator />
+              <BreadcrumbItem><BreadcrumbPage>Our Work</BreadcrumbPage></BreadcrumbItem>
+            </BreadcrumbList>
+          </Breadcrumb>
+        </div>
+        <div data-building-block="tabs">
+          <Heading level={3} look="heading-3">Tabs</Heading>
+          <Tabs defaultValue="one" class="mt-4">
+            <TabsList aria-label="Example tabs">
+              <TabsTrigger value="one">First</TabsTrigger>
+              <TabsTrigger value="two">Second</TabsTrigger>
+            </TabsList>
+            <TabsContent value="one">The first panel.</TabsContent>
+            <TabsContent value="two">The second panel.</TabsContent>
+          </Tabs>
+        </div>
+        <div data-building-block="carousel">
+          <Heading level={3} look="heading-3">Carousel</Heading>
+          <div class="mt-4 px-12">
+            <Carousel aria-label="Example carousel" class="max-w-sm">
+              <CarouselContent>
+                {['One', 'Two', 'Three'].map((n) => (
+                  <CarouselItem>
+                    <div class="grid aspect-video place-items-center border border-border bg-surface">{n}</div>
+                  </CarouselItem>
+                ))}
+              </CarouselContent>
+              <CarouselPrevious />
+              <CarouselNext />
+            </Carousel>
+          </div>
+        </div>
+        <div data-building-block="toggle-group">
+          <Heading level={3} look="heading-3">Toggle group</Heading>
+          <ToggleGroup aria-label="Example toggle group" variant="outline" defaultValue="all" class="mt-4">
+            <ToggleGroupItem value="all">All</ToggleGroupItem>
+            <ToggleGroupItem value="one">One</ToggleGroupItem>
+            <ToggleGroupItem value="two">Two</ToggleGroupItem>
+          </ToggleGroup>
+        </div>
+        <div data-building-block="navigation-menu">
+          <Heading level={3} look="heading-3">Navigation menu</Heading>
+          <NavigationMenu aria-label="Example menu" class="mt-4 justify-start">
+            <NavigationMenuList>
+              <NavigationMenuItem value="what-we-do">
+                <NavigationMenuTrigger>What we do</NavigationMenuTrigger>
+                <NavigationMenuContent>
+                  <ul class="grid w-64 gap-1">
+                    <li><NavigationMenuLink href="/services/marketing-engine/">Marketing Engine</NavigationMenuLink></li>
+                    <li><NavigationMenuLink href="/services/digital-transformation/">Digital Transformation</NavigationMenuLink></li>
+                  </ul>
+                </NavigationMenuContent>
+              </NavigationMenuItem>
+            </NavigationMenuList>
+          </NavigationMenu>
+        </div>
+        <div data-building-block="sheet">
+          <Heading level={3} look="heading-3">Sheet</Heading>
+          <Sheet class="mt-4">
+            <SheetTrigger variant="outline">Open sheet</SheetTrigger>
+            <SheetContent>
+              <SheetHeader>
+                <SheetTitle>Sheet title</SheetTitle>
+                <SheetDescription>A panel that slides in from the side.</SheetDescription>
+              </SheetHeader>
+            </SheetContent>
+          </Sheet>
+        </div>
+        <div data-building-block="accordion">
+          <Heading level={3} look="heading-3">Accordion</Heading>
+          <Accordion class="mt-4 max-w-md">
+            <AccordionItem value="one">
+              <AccordionTrigger>First question</AccordionTrigger>
+              <AccordionContent>The first answer.</AccordionContent>
+            </AccordionItem>
+            <AccordionItem value="two">
+              <AccordionTrigger>Second question</AccordionTrigger>
+              <AccordionContent>The second answer.</AccordionContent>
+            </AccordionItem>
+          </Accordion>
         </div>
       </div>
-      <div data-building-block="card">
-        <Heading level={3} look="heading-3">Card</Heading>
-        <Card class="mt-4 max-w-sm">
-          <CardHeader>
-            <CardTitle as="h4">Card title</CardTitle>
-            <CardDescription>A short description under the title.</CardDescription>
-          </CardHeader>
-          <CardContent>The card's content.</CardContent>
-          <CardFooter><Button size="sm">Action</Button></CardFooter>
-        </Card>
-      </div>
-      <div data-building-block="breadcrumb">
-        <Heading level={3} look="heading-3">Breadcrumb</Heading>
-        <Breadcrumb aria-label="Example breadcrumb" class="mt-4">
-          <BreadcrumbList>
-            <BreadcrumbItem><BreadcrumbLink href="/">Home</BreadcrumbLink></BreadcrumbItem>
-            <BreadcrumbSeparator />
-            <BreadcrumbItem><BreadcrumbLink href="/insights/">Insights</BreadcrumbLink></BreadcrumbItem>
-            <BreadcrumbSeparator />
-            <BreadcrumbItem><BreadcrumbPage>Our Work</BreadcrumbPage></BreadcrumbItem>
-          </BreadcrumbList>
-        </Breadcrumb>
-      </div>
-      <div data-building-block="tabs">
-        <Heading level={3} look="heading-3">Tabs</Heading>
-        <Tabs defaultValue="one" class="mt-4">
-          <TabsList aria-label="Example tabs">
-            <TabsTrigger value="one">First</TabsTrigger>
-            <TabsTrigger value="two">Second</TabsTrigger>
-          </TabsList>
-          <TabsContent value="one">The first panel.</TabsContent>
-          <TabsContent value="two">The second panel.</TabsContent>
-        </Tabs>
-      </div>
-      <div data-building-block="carousel">
-        <Heading level={3} look="heading-3">Carousel</Heading>
-        <div class="mt-4 px-12">
-          <Carousel aria-label="Example carousel" class="max-w-sm">
-            <CarouselContent>
-              {['One', 'Two', 'Three'].map((n) => (
-                <CarouselItem>
-                  <div class="grid aspect-video place-items-center border border-border bg-surface">{n}</div>
-                </CarouselItem>
-              ))}
-            </CarouselContent>
-            <CarouselPrevious />
-            <CarouselNext />
-          </Carousel>
-        </div>
-      </div>
-      <div data-building-block="toggle-group">
-        <Heading level={3} look="heading-3">Toggle group</Heading>
-        <ToggleGroup aria-label="Example toggle group" variant="outline" defaultValue="all" class="mt-4">
-          <ToggleGroupItem value="all">All</ToggleGroupItem>
-          <ToggleGroupItem value="one">One</ToggleGroupItem>
-          <ToggleGroupItem value="two">Two</ToggleGroupItem>
-        </ToggleGroup>
-      </div>
-      <div data-building-block="navigation-menu">
-        <Heading level={3} look="heading-3">Navigation menu</Heading>
-        <NavigationMenu aria-label="Example menu" class="mt-4 justify-start">
-          <NavigationMenuList>
-            <NavigationMenuItem value="what-we-do">
-              <NavigationMenuTrigger>What we do</NavigationMenuTrigger>
-              <NavigationMenuContent>
-                <ul class="grid w-64 gap-1">
-                  <li><NavigationMenuLink href="/services/marketing-engine/">Marketing Engine</NavigationMenuLink></li>
-                  <li><NavigationMenuLink href="/services/digital-transformation/">Digital Transformation</NavigationMenuLink></li>
-                </ul>
-              </NavigationMenuContent>
-            </NavigationMenuItem>
-          </NavigationMenuList>
-        </NavigationMenu>
-      </div>
-      <div data-building-block="sheet">
-        <Heading level={3} look="heading-3">Sheet</Heading>
-        <Sheet class="mt-4">
-          <SheetTrigger variant="outline">Open sheet</SheetTrigger>
-          <SheetContent>
-            <SheetHeader>
-              <SheetTitle>Sheet title</SheetTitle>
-              <SheetDescription>A panel that slides in from the side.</SheetDescription>
-            </SheetHeader>
-          </SheetContent>
-        </Sheet>
-      </div>
-      <div data-building-block="accordion">
-        <Heading level={3} look="heading-3">Accordion</Heading>
-        <Accordion class="mt-4 max-w-md">
-          <AccordionItem value="one">
-            <AccordionTrigger>First question</AccordionTrigger>
-            <AccordionContent>The first answer.</AccordionContent>
-          </AccordionItem>
-          <AccordionItem value="two">
-            <AccordionTrigger>Second question</AccordionTrigger>
-            <AccordionContent>The second answer.</AccordionContent>
-          </AccordionItem>
-        </Accordion>
-      </div>
-    </div>
+    </Container>
   </Band>
 </Base>

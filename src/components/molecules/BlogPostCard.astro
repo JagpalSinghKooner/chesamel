@@ -19,7 +19,7 @@ import ImagePlaceholder from '../atoms/ImagePlaceholder.astro';
 import Tag from '../atoms/Tag.astro';
 import { focusOutline } from '../lib/button';
 import { brandCard, zoomImage } from '../lib/card';
-import { cardTitle, type HeadingLevel } from '../lib/heading';
+import { cardTitleSemibold, type HeadingLevel } from '../lib/heading';
 import type { BlogPostSummary } from '../../content/blog';
 import { formatDate, isoDate, primaryPillar } from '../../content/shared';
 import { pillarLabels } from '../../data/taxonomy';
@@ -52,7 +52,7 @@ const accent = labelAccents[label];
         <Tag fillOnHover data-tag>{pillarLabels[label]}</Tag>
         <ArrowBox accentOnHover />
       </div>
-      <Heading level={headingLevel} class:list={[cardTitle, 'mt-7']}>{post.title}</Heading>
+      <Heading level={headingLevel} class:list={[cardTitleSemibold, 'mt-7']}>{post.title}</Heading>
       <p class="mt-auto flex justify-between gap-4 pt-12 text-sm leading-none font-semibold">
         <span class="flex items-center gap-1.5">
           <Icon name="calendar" class="size-4.5 text-subtle" />
@@ -74,4 +74,4 @@ const accent = labelAccents[label];
       }
     </div>
   </Card>
-  </article>
+</article>

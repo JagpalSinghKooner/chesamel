@@ -2,15 +2,15 @@
 // The top of an Insight's own page (a Blog Post, Podcast, Webinar or
 // Report), as a <header>: the breadcrumb back to its listing, the main
 // Pillar (if any) in its accent, as on live, the title and a caption line.
-// Props: `trail` (Home / Insights / the listing, insightsTrail), `pillar`
-// and `title`. The
-// slot fills the caption line: the date, the guest, the reading time.
+// Props: `trail` (Home / Insights / the listing, from insightsTrail),
+// `pillar` and `title`. The slot fills the caption line: the date, the
+// guest, the reading time.
 import Heading from '../atoms/Heading.astro';
+import PillarLabel from '../atoms/PillarLabel.astro';
 import Breadcrumb from '../molecules/Breadcrumb.astro';
 import { insightTitle } from '../lib/heading';
 import type { Trail } from '../lib/trails';
-import { pillarLabels, type PillarSlug } from '../../data/taxonomy';
-import { labelAccents } from '../../data/pillars';
+import type { PillarSlug } from '../../data/taxonomy';
 
 interface Props {
   trail: Trail;
@@ -23,7 +23,7 @@ const { trail, pillar, title } = Astro.props;
 
 <header>
   <Breadcrumb trail={trail} />
-  {pillar && <p class="type-tag mt-8 text-pillar-text" data-accent={labelAccents[pillar]}>{pillarLabels[pillar]}</p>}
+  {pillar && <PillarLabel pillar={pillar} class="mt-8" />}
   <Heading level={1} class:list={[insightTitle, pillar ? 'mt-3' : 'mt-8']}>{title}</Heading>
   <p class="type-caption mt-6 flex flex-wrap gap-x-6 gap-y-2">
     <slot />
