@@ -67,9 +67,10 @@ test('a Team Member needs a name, role and photo; links are optional', () => {
   expect(problems(teamMemberSchema, { ...member, name: '', role: '' }).sort()).toEqual(['name', 'role']);
 });
 
-test('an Office needs a name, country and address; the phone is optional', () => {
-  const office = { name: 'Our London Office', country: 'UK', city: 'London', address: ['Office 403, 29 Lincoln’s Inn Fields', 'Holborn, London, WC2A 3EG, UK'], order: 1 };
+test('an Office needs a name, country, ISO country code and address; the phone and postcode are optional', () => {
+  const office = { name: 'Our London Office', country: 'UK', countryCode: 'GB', city: 'London', address: ['Office 403, 29 Lincoln’s Inn Fields', 'Holborn, London, WC2A 3EG, UK'], order: 1 };
   expect(problems(officeSchema, office)).toEqual([]);
-  expect(problems(officeSchema, { ...office, phone: '+44 203 371 8331' })).toEqual([]);
+  expect(problems(officeSchema, { ...office, phone: '+44 203 371 8331', postalCode: 'WC2A 3EG' })).toEqual([]);
   expect(problems(officeSchema, { ...office, address: [] })).toEqual(['address']);
+  expect(problems(officeSchema, { ...office, countryCode: 'UK ' })).toEqual(['countryCode']);
 });

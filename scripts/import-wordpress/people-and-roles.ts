@@ -62,6 +62,29 @@ export function importTeamMembers(source: WxrSource) {
   return { members, withoutPhoto, media: members.map((m) => `https://chesamel.com${m.data.photo.src}`) };
 }
 
+// An open role's terms for search engines (#54), read once here from the
+// WordPress fields the hero shows: "Hybrid", "Full-Time", "London, UK".
+const EMPLOYMENT_TYPES: Record<string, NonNullable<PageFile['job']>['employmentType']> = {
+  'full-time': 'FULL_TIME',
+  'part-time': 'PART_TIME',
+  contract: 'CONTRACTOR',
+  temporary: 'TEMPORARY',
+  internship: 'INTERN',
+};
+const COUNTRY_CODES: Record<string, string> = { uk: 'GB', 'united kingdom': 'GB', usa: 'US', qatar: 'QA', 'saudi arabia': 'SA', ksa: 'SA', sweden: 'SE' };
+// Regions name no country a search engine can place, so they are left out.
+const REGIONS = ['emea', 'apac', 'europe', 'global', 'worldwide'];
+
+export function jobOf(officeBased: string, employmentType: string, location: string): PageFile['job'] {
+  const type = EMPLOYMENT_TYPES[employmentType.trim().toLowerCase()];
+  if (!type) return undefined;
+  const parts = location.split(/[,/]/).map((p) => p.trim()).filter(Boolean);
+  const countries = parts.map((p) => COUNTRY_CODES[p.toLowerCase()]).filter((c): c is string => !!c);
+  const city = parts.find((p) => !COUNTRY_CODES[p.toLowerCase()] && !REGIONS.includes(p.toLowerCase()));
+  const remote = officeBased.trim().toLowerCase() === 'remote';
+  return { employmentType: type, remote, ...(!remote && city && { city }), countries: [...new Set(countries)] };
+}
+
 export interface ImportedRole {
   address: string;
   file: string;
@@ -77,18 +100,18 @@ export function importCareers(source: WxrSource): ImportedRole[] {
   const wxr = asWxr(source);
   return publishedOfType(wxr, 'careers').map((item) => {
     const title = decodeEntities(item.title);
-    const description = meta(item, '_yoast_wpseo_metadesc');
     const apply = meta(item, 'career_link');
     const employer = meta(item, 'career_employer');
     const posted = item.dateLocal && `${item.dateLocal.replace(' ', 'T')}Z`;
+    const job = jobOf(meta(item, 'career_office_based'), meta(item, 'career_employment_type'), meta(item, 'career_location'));
     return {
       address: `/careers/${slugOf(item.link)}/`,
       file: `src/content/pages/careers/${slugOf(item.link)}.md`,
       data: {
         title,
-        ...(description && { description }),
         ...(employer && { employer }),
         ...(posted && { posted }),
+        ...(job && { job }),
         hero: {
           title,
           details: ['career_office_based', 'career_employment_type', 'career_location'].map((k) => meta(item, k)).filter(Boolean),

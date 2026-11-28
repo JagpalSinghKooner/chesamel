@@ -9,18 +9,21 @@ import { readingMinutes, type BlogPost } from '../content/blog';
 import { formatDate, isoDate, primaryPillar } from '../content/shared';
 import { pillarLabels } from '../data/taxonomy';
 import { labelAccents } from '../data/pillars';
+import { insightSeo } from '../lib/insight-seo';
+import { article } from '../lib/structured-data';
 
 interface Props {
   post: BlogPost;
 }
 const { post } = Astro.props;
-const { title, date, hero, pillars, description } = post.data;
+const { title, date, hero, pillars } = post.data;
 const { Content } = await render(post);
+const { trail, seo } = insightSeo(post, [{ label: 'News', href: '/insights/blog/' }], (story) => article('BlogPosting', story));
 ---
 
-<Base title={`${title} | Chesamel`} description={description}>
+<Base seo={seo}>
   <article class="mx-auto max-w-3xl px-5 py-16 sm:px-6 lg:py-20">
-    <Breadcrumb trail={[{ label: 'Home', href: '/' }, { label: 'Insights', href: '/insights/' }, { label: 'News', href: '/insights/blog/' }]} />
+    <Breadcrumb trail={trail} />
     <p class="type-tag mt-8 text-pillar-text" data-accent={labelAccents[primaryPillar(post.data)]}>{pillarLabels[primaryPillar(post.data)]}</p>
     <h1 class="type-heading-1 mt-3 text-4xl sm:text-5xl">{title}</h1>
     <p class="type-caption mt-6 flex gap-6">

@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test';
-import { importTeamMembers, importCareers } from '../../scripts/import-wordpress/people-and-roles';
+import { importTeamMembers, importCareers, jobOf } from '../../scripts/import-wordpress/people-and-roles';
 import { wxr, type FixtureItem } from './fixture';
 
 const john = {
@@ -87,9 +87,9 @@ test('a careers item becomes a Page at its address, with its facts and the apply
   expect(role.file).toBe('src/content/pages/careers/account-director.md');
   expect(role.data).toEqual({
     title: 'Account Director',
-    description: 'Join Chesamel as an Account Director.',
     employer: 'Chesamel Group',
     posted: '2026-10-20T00:30:00Z',
+    job: { employmentType: 'FULL_TIME', remote: false, city: 'London', countries: ['GB'] },
     hero: {
       title: 'Account Director',
       details: ['Hybrid', 'Full-Time', 'London, UK'],
@@ -104,6 +104,13 @@ test('a careers item with no employer is imported without one, never with a defa
   const [imported] = importCareers(wxr([{ ...role, meta: { ...role.meta, career_employer: '' } }]));
   expect(imported.data).not.toHaveProperty('employer');
   expect(imported.data.posted).toBe('2026-10-20T00:30:00Z');
+});
+
+test("a role's terms are read once from WordPress: remote roles name only countries", () => {
+  expect(jobOf('Hybrid', 'Full-Time', 'London')).toEqual({ employmentType: 'FULL_TIME', remote: false, city: 'London', countries: [] });
+  expect(jobOf('Remote', 'Contract', 'UK/EMEA')).toEqual({ employmentType: 'CONTRACTOR', remote: true, countries: ['GB'] });
+  expect(jobOf('Remote', 'Full-Time', 'UK')).toEqual({ employmentType: 'FULL_TIME', remote: true, countries: ['GB'] });
+  expect(jobOf('Hybrid', 'Volunteer', 'London')).toBeUndefined();
 });
 
 test('a LinkedIn address without https:// gets it', () => {

@@ -9,19 +9,23 @@ import ListenLinks from '../../components/ListenLinks.astro';
 import LabelLinks from '../../components/LabelLinks.astro';
 import { getNewest, type Podcast } from '../../content/insight-items';
 import { formatDate, isoDate, primaryPillar } from '../../content/shared';
+import { insightSeo } from '../../lib/insight-seo';
+import { podcastEpisode } from '../../lib/structured-data';
 
 export async function getStaticPaths() {
   return (await getNewest('podcasts')).map((podcast) => ({ params: { slug: podcast.id }, props: { podcast } }));
 }
 
 const { podcast } = Astro.props as { podcast: Podcast };
-const { title, date, guest, listen, image, pillars, description } = podcast.data;
+const { title, date, guest, listen, image, pillars } = podcast.data;
 const { Content } = await render(podcast);
+const platforms = Object.values(listen).filter((href) => href !== undefined);
+const { trail, seo } = insightSeo(podcast, [{ label: 'Podcast', href: '/insights/podcasts/' }], (story) => podcastEpisode({ ...story, listen: platforms }));
 ---
 
-<Base title={`${title} | Chesamel`} description={description}>
+<Base seo={seo}>
   <article class="mx-auto max-w-3xl px-5 py-16 sm:px-6 lg:py-20">
-    <InsightHeader section={{ label: 'Podcast', href: '/insights/podcasts/' }} pillar={primaryPillar(podcast.data)} title={title}>
+    <InsightHeader trail={trail} pillar={primaryPillar(podcast.data)} title={title}>
       <span>with our guest <strong class="font-semibold text-heading">{guest}</strong></span>
       <time datetime={isoDate(date)}>{formatDate(date)}</time>
     </InsightHeader>

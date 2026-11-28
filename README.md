@@ -65,6 +65,8 @@ The importer (`scripts/import-wordpress/`) reads the newest `*.WordPress.*.xml` 
 
 Re-running overwrites the imported Blog Posts, so don't run it once Content Editors have edited them.
 
+`npm run seo:live` (`scripts/seo-from-live.ts`) copies each page's `<title>`, meta description and share image (og:image) from the live site into `seoTitle`, `seoDescription` and `seoImage` in its content file, or into `src/data/page-seo.json` for pages without one (#54). Share images not yet in `public/` are downloaded to their live path, so nothing links to the old site. It rewrites them, so don't run it once Content Editors have edited them. Content mistakes copied from live that need new wording are listed by hand in `docs/content-team/content-fixes.md`.
+
 ## Redirects and URL parity
 
 Every address the old site served must keep working. `urls/inventory.json` records what the live site did at each address (`npm run inventory` rebuilds it from the live site). `tests/url-parity/site.spec.ts` checks the built site against it, locally and on each Preview.

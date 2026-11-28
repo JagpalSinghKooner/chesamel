@@ -14,7 +14,8 @@
     "check:toolkit": "node scripts/check-toolkit.ts",
     "test": "playwright test",
     "inventory": "node scripts/url-inventory.ts",
-    "import": "node scripts/import-wordpress/index.ts"
+    "import": "node scripts/import-wordpress/index.ts",
+    "seo:live": "node scripts/seo-from-live.ts"
   },
   "dependencies": {
     "@astrojs/sitemap": "^3.7.6",
@@ -35,6 +36,7 @@
     "embla-carousel": "^8.6.0",
     "embla-carousel-auto-scroll": "^8.6.0",
     "shadcn": "^4.23.0",
+    "sharp": "^0.35.6",
     "tailwindcss": "^4.3.5",
     "tw-animate-css": "^1.4.0"
   },
