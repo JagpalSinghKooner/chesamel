@@ -7,6 +7,7 @@ image: {"src":"/wp-content/uploads/2024/11/Optimising-Employee-and-Visitor-Trans
 pillars: ["digital-transformation"]
 industries: []
 seoTitle: "Optimising Employee and Visitor Transport Management | Chesamel"
+seoImage: "/wp-content/uploads/2024/11/Optimising-Employee-and-Visitor-Transport-Management-2.png"
 ---
 
 ### The Story

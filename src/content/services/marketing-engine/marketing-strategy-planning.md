@@ -5,5 +5,6 @@ sections: [{"type":"cards","heading":"Related Services","image":{"src":"/wp-cont
 pillar: "marketing-engine"
 order: 3
 seoTitle: "Marketing Strategy & Planning | Chesamel"
+seoImage: "/wp-content/uploads/2024/10/image-213.png"
 ---
 

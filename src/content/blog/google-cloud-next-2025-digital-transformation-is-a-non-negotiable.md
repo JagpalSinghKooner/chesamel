@@ -7,6 +7,7 @@ pillars: ["digital-transformation","ai-machine-learning"]
 industries: []
 seoTitle: "Google Cloud NEXT 2025: Change is a Non-Negotiable | Chesamel"
 seoDescription: "AI is transforming business fast. Chesamel's CEO shares why digital transformation is urgent—and how to prepare for a future that won’t wait."
+seoImage: "/wp-content/uploads/2025/04/GC-Next-1024x576.png"
 ---
 
 by John N. Cofie - Founder & CEO

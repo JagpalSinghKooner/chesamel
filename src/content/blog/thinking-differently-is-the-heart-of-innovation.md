@@ -7,6 +7,7 @@ pillars: ["hybrid-workforce"]
 industries: []
 seoTitle: "Thinking Differently is the Heart of Innovation | Chesamel"
 seoDescription: "Discover why embracing neurodiversity is the future of innovation. Explore how AI and technology can break down barriers, empower diverse minds, and inclusive workplaces."
+seoImage: "/wp-content/uploads/2025/03/Neurodiversity-Blog.png"
 ---
 
 Every breakthrough that changed the world - from electricity to the internet, artificial intelligence to space exploration - came from people who dared to think differently.

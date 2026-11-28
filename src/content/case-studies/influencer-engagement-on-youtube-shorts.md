@@ -7,6 +7,7 @@ image: {"src":"/wp-content/uploads/2024/11/Influencer-Engagement-on-YouTube-Shor
 pillars: ["hybrid-workforce","marketing-engine"]
 industries: []
 seoTitle: "Influencer Engagement on YouTube Shorts | Chesamel"
+seoImage: "/wp-content/uploads/2024/11/Influencer-Engagement-on-YouTube-Shorts-2.png"
 ---
 
 ### The Story

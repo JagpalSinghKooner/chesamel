@@ -9,7 +9,7 @@
 
 import { z } from 'astro/zod';
 import { pillarSlugs, teamSlugs } from '../data/taxonomy';
-import { text, date, image, seo } from './schema-parts';
+import { text, date, image, seo, countryCode } from './schema-parts';
 
 const link = z.object({ label: text, href: text });
 const heading = { eyebrow: text.optional(), heading: text };
@@ -87,6 +87,19 @@ export const pageSchema = z.object({
   // Careers (#42). Imported from WordPress's career_employer and post date.
   employer: text.optional(),
   posted: date.optional(),
+  // An open role's terms, for search engines' job listings (#54). Imported
+  // from WordPress's career_office_based, career_employment_type and
+  // career_location; the hero's `details` show the same facts to readers.
+  job: z
+    .object({
+      employmentType: z.enum(['FULL_TIME', 'PART_TIME', 'CONTRACTOR', 'TEMPORARY', 'INTERN']),
+      remote: z.boolean(),
+      // Where the role is based, or for a remote role nothing.
+      city: text.optional(),
+      // Where the role is, or where a remote applicant may live.
+      countries: z.array(countryCode).default([]),
+    })
+    .optional(),
 });
 
 // One of the six service areas at /services/<file name>/.
@@ -112,7 +125,11 @@ export const teamMemberSchema = z.object({
 export const officeSchema = z.object({
   name: text,
   country: text,
+  // The address as search engines read it (#54): the country's ISO code and
+  // the postcode, which `address` also shows to readers.
+  countryCode,
   city: text,
+  postalCode: text.optional(),
   address: z.array(text).min(1),
   phone: text.optional(),
   image: image.optional(),

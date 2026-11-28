@@ -7,6 +7,7 @@ pillars: ["investment-impact-transformation","hybrid-workforce","digital-transfo
 industries: []
 seoTitle: "Business Resilience in Qatar | Chesamel Roundtable"
 seoDescription: "Explore lessons from Chesamel’s first Doha roundtable on business resilience in Qatar, digital transformation, workforce skills and long-term business growth."
+seoImage: "/wp-content/uploads/2026/11/Blog-Post.jpg"
 ---
 
 ### Lessons from Chesamel’s first Resilience Roundtable

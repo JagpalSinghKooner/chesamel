@@ -8,6 +8,7 @@ pillars: ["marketing-engine"]
 industries: ["hospitality"]
 seoTitle: "Google Cloud's London Partner Receptions | Chesamel"
 seoDescription: "Chesamel organised Google Cloud's London Partner Receptions, connecting 400 professionals across Telco, Manufacturing, and Financial sectors."
+seoImage: "/wp-content/uploads/2024/11/Google-Clouds-London-Partner-Receptions-2-819x1024.png"
 ---
 
 ### The Story

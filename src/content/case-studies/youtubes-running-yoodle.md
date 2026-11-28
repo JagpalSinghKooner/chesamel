@@ -7,6 +7,7 @@ image: {"src":"/wp-content/uploads/2024/11/Untitled-design-10.png","alt":""}
 pillars: ["marketing-engine"]
 industries: []
 seoTitle: "YouTube's Running Yoodle | Chesamel"
+seoImage: "/wp-content/uploads/2024/11/Untitled-design-10-724x1024.png"
 ---
 
 ### The Story

@@ -6,5 +6,6 @@ pillar: "digital-transformation"
 order: 3
 seoTitle: "Emerging Technologies & Innovation | Chesamel"
 seoDescription: "Learn how Chesamel's technologies & services leverage AI, ML, and IoT to drive business growth and digital change. Get in touch today."
+seoImage: "/wp-content/uploads/2024/10/Digital-Emerging-tech.png"
 ---
 

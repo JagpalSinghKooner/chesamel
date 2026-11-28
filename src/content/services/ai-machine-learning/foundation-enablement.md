@@ -6,5 +6,6 @@ pillar: "ai-machine-learning"
 order: 3
 seoTitle: "AI & Machine Learning Foundation Enablement | Chesamel"
 seoDescription: "Show your team tailored AI and machine learning training, big data analytics, and data visualisation tools for simplified reporting."
+seoImage: "/wp-content/uploads/2024/10/image-215.png"
 ---
 

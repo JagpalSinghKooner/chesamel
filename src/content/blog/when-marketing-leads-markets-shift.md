@@ -6,6 +6,7 @@ hero: {"src":"/wp-content/uploads/2025/09/marketing-shifts.png","alt":""}
 pillars: ["marketing-engine"]
 industries: []
 seoTitle: "When Marketing Leads, Markets Shift | Chesamel"
+seoImage: "/wp-content/uploads/2025/09/marketing-shifts.png"
 ---
 
 ## An ode to the power of brand-driven transformation.

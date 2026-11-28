@@ -8,6 +8,7 @@ pillars: ["marketing-engine"]
 industries: ["technology"]
 seoTitle: "The Founder's Story for Google Cloud | Chesamel"
 seoDescription: "Discover how Chesamel partnered with Google Cloud to deliver a 23-event series across EMEA designed to connect with startup founders and strengthen Google Cloud’s presence in key tech markets."
+seoImage: "/wp-content/uploads/2025/05/Screenshot-2025-05-08-at-12.07.33-1024x677.png"
 ---
 
 ## The Story

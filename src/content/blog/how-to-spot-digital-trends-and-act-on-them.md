@@ -7,6 +7,7 @@ pillars: ["digital-transformation"]
 industries: []
 seoTitle: "How to Spot Digital Trends And Act On Them | Chesamel"
 seoDescription: "Spotting digital trends can help you to be more effective in your business and marketing, discover how with Digital Garage coach, Misha."
+seoImage: "/wp-content/uploads/2024/11/How-to-Spot-digital-trends-.jpg"
 ---
 
 ### Digital Trends

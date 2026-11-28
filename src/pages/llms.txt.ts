@@ -7,7 +7,7 @@ import { getCaseStudies, getIndustries, caseStudyAddress, industryAddress } from
 import { getNewest, addressOf } from '../content/insight-items';
 import { siteName } from '../data/seo';
 import { entryMeta, pageMeta } from '../lib/seo';
-import { absolute } from '../lib/structured-data';
+import { absolute } from '../lib/share-image';
 
 interface Link {
   name: string;

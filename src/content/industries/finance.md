@@ -10,5 +10,6 @@ caseStudies: {"eyebrow":"/ stories from the tech sector","heading":"Our Work","t
 relatedPosts: {"text":"Take a look at our latest content on the financial services industry."}
 seoTitle: "Finance Industry Solutions | Chesamel"
 seoDescription: "Learn how Chesamel drives growth in the finance industry through tailored workforce solutions, business transformation and data analytics services."
+seoImage: "/wp-content/uploads/2025/01/finance.png"
 ---
 

@@ -6,5 +6,6 @@ pillar: "hybrid-workforce"
 order: 1
 seoTitle: "CoE Services | Chesamel"
 seoDescription: "Optimise your HR processes with Chesamel's transformation and technology solutions. Boost efficiency and your workforce today."
+seoImage: "/wp-content/uploads/2024/10/People-HR-transformation.png"
 ---
 

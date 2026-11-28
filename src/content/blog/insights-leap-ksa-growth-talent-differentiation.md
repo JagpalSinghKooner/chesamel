@@ -7,6 +7,7 @@ pillars: ["digital-transformation"]
 industries: ["technology"]
 seoTitle: "LEAP KSA Insights: Growth, Talent and Differentiation"
 seoDescription: "What did LEAP KSA reveal about Saudi Arabia’s growth? Explore key insights on technology, talent retention and standing out in a crowded market."
+seoImage: "/wp-content/uploads/2026/09/LEAP-KSA-Insights-Growth-Talent-and-Differentiation-1024x535.png"
 ---
 
 By [Yulia Porozova](https://www.linkedin.com/in/yulia-porozova-qatar/), Account and Business Development Manager, Chesamel

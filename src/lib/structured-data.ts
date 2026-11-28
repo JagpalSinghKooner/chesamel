@@ -6,37 +6,43 @@
 
 import type { CollectionEntry } from 'astro:content';
 import { socialLinks } from '../data/site';
-import { siteName, logo, podcastSeries } from '../data/seo';
+import { siteName, logo, locale, podcastSeries } from '../data/seo';
 import type { Trail } from '../components/trails';
+import { absolute, type ShareImage } from './share-image';
 
 export type Node = Record<string, unknown>;
 type Office = CollectionEntry<'offices'>;
 type TeamMember = CollectionEntry<'team'>;
-type Image = { src: string; alt: string };
-
-// A site address as a full URL on https://chesamel.com (astro.config.mjs).
-export const absolute = (path: string) => new URL(path, import.meta.env.SITE).href;
+type Job = NonNullable<CollectionEntry<'pages'>['data']['job']>;
 
 const organizationId = { '@id': `${absolute('/')}#organization` };
 const websiteId = { '@id': `${absolute('/')}#website` };
 const webPageId = (url: string) => ({ '@id': `${url}#webpage` });
 const breadcrumbId = (url: string) => ({ '@id': `${url}#breadcrumb` });
 
-const postalAddress = (office: Office): Node => ({
-  '@type': 'PostalAddress',
-  name: office.data.name,
-  streetAddress: office.data.address.join(', '),
-  addressLocality: office.data.city,
-  addressCountry: office.data.country,
-  ...(office.data.phone && { telephone: office.data.phone }),
-});
+const imageObject = (image: ShareImage): Node => ({ '@type': 'ImageObject', url: image.url, width: image.width, height: image.height });
+
+// The office's address lines, less the ones that only repeat its city,
+// country or postcode, which have fields of their own.
+function postalAddress(office: Office): Node {
+  const { address, city, country, countryCode, postalCode, phone } = office.data;
+  const repeats = (line: string) => [city, country].some((name) => line.toLowerCase() === name.toLowerCase()) || (!!postalCode && line.includes(postalCode));
+  return {
+    '@type': 'PostalAddress',
+    streetAddress: address.filter((line) => !repeats(line)).join(', '),
+    addressLocality: city,
+    ...(postalCode && { postalCode }),
+    addressCountry: countryCode,
+    ...(phone && { telephone: phone }),
+  };
+}
 
 export const organization = (offices: Office[]): Node => ({
   '@type': 'Organization',
   ...organizationId,
   name: siteName,
   url: absolute('/'),
-  logo: { '@type': 'ImageObject', url: absolute(logo.src), width: logo.width, height: logo.height },
+  logo: imageObject({ url: absolute(logo.src), width: logo.width, height: logo.height }),
   sameAs: socialLinks.map((link) => link.href),
   address: offices.map(postalAddress),
 });
@@ -46,19 +52,19 @@ export const website = (): Node => ({
   ...websiteId,
   name: siteName,
   url: absolute('/'),
-  inLanguage: 'en',
+  inLanguage: locale.lang,
   publisher: organizationId,
 });
 
-export const webPage = (page: { url: string; title: string; description: string; image?: Image; hasBreadcrumb: boolean }): Node => ({
+export const webPage = (page: { url: string; title: string; description: string; image: ShareImage; hasBreadcrumb: boolean }): Node => ({
   '@type': 'WebPage',
   ...webPageId(page.url),
   url: page.url,
   name: page.title,
   description: page.description,
   isPartOf: websiteId,
-  inLanguage: 'en',
-  ...(page.image && { primaryImageOfPage: absolute(page.image.src) }),
+  inLanguage: locale.lang,
+  primaryImageOfPage: imageObject(page.image),
   ...(page.hasBreadcrumb && { breadcrumb: breadcrumbId(page.url) }),
 });
 
@@ -75,12 +81,14 @@ export const breadcrumbList = (trail: Trail, url: string): Node => ({
   })),
 });
 
-interface Story {
+// What every Insight's node is made from. `url` and `image` are the page's
+// canonical address and share image, as Seo resolved them.
+export interface Story {
   url: string;
   headline: string;
   description: string;
   date: Date;
-  image?: Image;
+  image: ShareImage;
 }
 
 // A Blog Post (BlogPosting), or a Case Study or Report (Article). The content
@@ -92,10 +100,10 @@ export const article = (type: 'BlogPosting' | 'Article', story: Story): Node => 
   description: story.description,
   url: story.url,
   mainEntityOfPage: webPageId(story.url),
-  ...(story.image && { image: absolute(story.image.src) }),
+  image: imageObject(story.image),
   datePublished: story.date.toISOString(),
   dateModified: story.date.toISOString(),
-  inLanguage: 'en',
+  inLanguage: locale.lang,
   publisher: organizationId,
 });
 
@@ -105,19 +113,19 @@ export const podcastEpisode = (episode: Story & { listen: string[] }): Node => (
   description: episode.description,
   url: episode.url,
   datePublished: episode.date.toISOString(),
-  ...(episode.image && { image: absolute(episode.image.src) }),
+  image: imageObject(episode.image),
   sameAs: episode.listen,
   partOfSeries: { '@type': 'PodcastSeries', name: podcastSeries.name, url: absolute(podcastSeries.href) },
   publisher: organizationId,
 });
 
-// A Webinar's recording on YouTube.
-export const videoObject = (video: Story & { youtubeId: string }): Node => ({
+// A Webinar's recording on YouTube, with its own poster or YouTube's.
+export const videoObject = (video: Story & { youtubeId: string; poster?: string }): Node => ({
   '@type': 'VideoObject',
   name: video.headline,
   description: video.description,
   uploadDate: video.date.toISOString(),
-  thumbnailUrl: video.image ? absolute(video.image.src) : `https://i.ytimg.com/vi/${video.youtubeId}/hqdefault.jpg`,
+  thumbnailUrl: video.poster ? absolute(video.poster) : `https://i.ytimg.com/vi/${video.youtubeId}/hqdefault.jpg`,
   embedUrl: `https://www.youtube.com/embed/${video.youtubeId}`,
   publisher: organizationId,
 });
@@ -139,51 +147,42 @@ export const person = (member: TeamMember): Node => ({
   ...(member.data.linkedin && { sameAs: [member.data.linkedin] }),
 });
 
-// An open role's facts come from its hero details, such as "Hybrid",
-// "Full-Time", "London, UK": a way of working, a contract type and a place.
-const EMPLOYMENT_TYPES: Record<string, string> = {
-  'full-time': 'FULL_TIME',
-  'part-time': 'PART_TIME',
-  contract: 'CONTRACTOR',
-  temporary: 'TEMPORARY',
-  internship: 'INTERN',
-};
-const WAYS_OF_WORKING = ['remote', 'hybrid', 'on-site', 'onsite', 'office'];
-
 interface Role {
   url: string;
   title: string;
   // The full advert, as HTML.
   description: string;
   posted: Date;
-  details: string[];
+  job: Job;
 }
 
-export function jobPosting(role: Role, offices: Office[]): Node {
-  const facts = role.details.map((detail) => detail.toLowerCase());
-  const employmentType = facts.map((fact) => EMPLOYMENT_TYPES[fact]).filter(Boolean);
-  const place = role.details.find((_, i) => !EMPLOYMENT_TYPES[facts[i]] && !WAYS_OF_WORKING.includes(facts[i]));
-  const office = place && offices.find((o) => place.toLowerCase().includes(o.data.city.toLowerCase()));
-  // A remote role names where applicants may live ("UK/EMEA") instead of an office.
-  const where = facts.includes('remote')
-    ? {
-        jobLocationType: 'TELECOMMUTE',
-        applicantLocationRequirements: (place ?? '').split('/').filter(Boolean).map((name) => ({ '@type': 'AdministrativeArea', name: name.trim() })),
-      }
-    : { jobLocation: { '@type': 'Place', address: office ? postalAddress(office) : { '@type': 'PostalAddress', addressLocality: place } } };
-  return {
-    '@type': 'JobPosting',
-    title: role.title,
-    description: role.description,
-    url: role.url,
-    datePosted: role.posted.toISOString(),
-    // Every role is Chesamel's own (`employer: Chesamel Group`).
-    hiringOrganization: organizationId,
-    ...(employmentType.length > 0 && { employmentType }),
-    ...where,
-  };
+// Where the role is: for a remote role, the countries applicants may live in
+// (none named, none listed); otherwise its office's address, or its city.
+function jobPlace(job: Job, offices: Office[]): Node {
+  if (job.remote) {
+    return {
+      jobLocationType: 'TELECOMMUTE',
+      ...(job.countries.length > 0 && { applicantLocationRequirements: job.countries.map((code) => ({ '@type': 'Country', name: code })) }),
+    };
+  }
+  const office = job.city && offices.find((o) => o.data.city.toLowerCase() === job.city!.toLowerCase());
+  const address = office
+    ? postalAddress(office)
+    : { '@type': 'PostalAddress', ...(job.city && { addressLocality: job.city }), ...(job.countries[0] && { addressCountry: job.countries[0] }) };
+  return { jobLocation: { '@type': 'Place', address } };
 }
 
-// The page's @graph: the site-wide nodes, the page itself, then the nodes
-// particular to it.
+export const jobPosting = (role: Role, offices: Office[]): Node => ({
+  '@type': 'JobPosting',
+  title: role.title,
+  description: role.description,
+  url: role.url,
+  datePosted: role.posted.toISOString(),
+  // Every role is Chesamel's own (`employer: Chesamel Group`).
+  hiringOrganization: organizationId,
+  employmentType: role.job.employmentType,
+  ...jobPlace(role.job, offices),
+});
+
+// The page's @graph.
 export const graph = (nodes: Node[]) => ({ '@context': 'https://schema.org', '@graph': nodes });

@@ -19,4 +19,5 @@ sections:
   - type: logos
 seoTitle: "Contact Us | Chesamel's Team of Transformation Specialists"
 seoDescription: "Get in touch with Chesamel for workforce solutions and business transformation services. Email us at enquiries@chesamel.com or call 0203 371 8331."
+seoImage: "/wp-content/uploads/2024/11/Frame-10730.png"
 ---

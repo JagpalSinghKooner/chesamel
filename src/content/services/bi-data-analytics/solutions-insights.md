@@ -6,5 +6,6 @@ pillar: "bi-data-analytics"
 order: 2
 seoTitle: "BI Solution Development and Deployment | Chesamel"
 seoDescription: "Streamline your data with Chesamel's BI solutions. Centralised dashboards and reporting for efficient business intelligence. Learn more."
+seoImage: "/wp-content/uploads/2024/10/BI-Solution-Dev.png"
 ---
 

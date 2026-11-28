@@ -22,4 +22,5 @@ sections:
     text: the journey starts with just a click.
 seoTitle: "Meet Chesamel's Expert Team | Chesamel"
 seoDescription: "Chesamel's agile team of digital pioneers, marketing champions, and workforce specialists, united to deliver transformative business solutions."
+seoImage: "/wp-content/uploads/2024/12/join-us-1024x487.jpg"
 ---

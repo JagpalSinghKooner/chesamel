@@ -6,6 +6,7 @@ hero: {"src":"/wp-content/uploads/2025/10/vectorelements-sdwWlL_SJsA-unsplash-sc
 pillars: ["hybrid-workforce","marketing-engine"]
 industries: ["technology"]
 seoTitle: "Campaigns That Stuck | Chesamel"
+seoImage: "/wp-content/uploads/2025/10/vectorelements-sdwWlL_SJsA-unsplash-scaled.png"
 ---
 
 By [Aislín Johnston](https://www.linkedin.com/in/aislinjohnston/)

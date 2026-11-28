@@ -8,6 +8,7 @@ pillars: ["ai-machine-learning","bi-data-analytics"]
 industries: []
 seoTitle: "Increasing Efficiency with Predictive Maintenance | Chesamel"
 seoDescription: "Chesamel's predictive maintenance solutions optimise data collection and boost efficiency across various vessel types. Contact our team for more."
+seoImage: "/wp-content/uploads/2024/11/Enabling-predictive-maintenance-2-819x1024.png"
 ---
 
 ### The Story

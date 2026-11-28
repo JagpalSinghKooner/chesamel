@@ -10,5 +10,6 @@ caseStudies: {"eyebrow":"/ stories from the tech sector","heading":"Our Work","t
 relatedPosts: {"text":"Take a look at our latest content on the hospitality industry."}
 seoTitle: "Hospitality Industry Solutions | Chesamel"
 seoDescription: "Elevating your hospitality brand with Chesamel's live events, influencer campaigns, and brand experiences. Get in touch with our team of specialists today."
+seoImage: "/wp-content/uploads/2025/01/Hospitality.png"
 ---
 

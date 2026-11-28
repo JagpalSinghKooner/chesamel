@@ -7,6 +7,7 @@ image: {"src":"/wp-content/uploads/2025/10/0071_Google-Cloud-FSI-5763.jpg","alt"
 pillars: ["marketing-engine"]
 industries: ["finance"]
 seoTitle: "Financial Services Community Inaugural Event | Chesamel"
+seoImage: "/wp-content/uploads/2025/10/0071_Google-Cloud-FSI-5763.jpg"
 ---
 
 ### The Story

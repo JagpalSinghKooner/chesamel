@@ -7,6 +7,7 @@ image: {"src":"/wp-content/uploads/2024/11/Smart-Grid-AI-2.png","alt":""}
 pillars: ["investment-impact-transformation","ai-machine-learning"]
 industries: ["energy"]
 seoTitle: "Smart Grid AI | Chesamel"
+seoImage: "/wp-content/uploads/2024/11/Smart-Grid-AI-2-819x1024.png"
 ---
 
 ### The Story

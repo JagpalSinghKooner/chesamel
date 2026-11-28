@@ -6,5 +6,6 @@ pillar: "investment-impact-transformation"
 order: 2
 seoTitle: "Social Governance Services | DEI&B with Chesamel"
 seoDescription: "Optimise your social impact through Chesamel's Social Governance solutions, focusing on Diversity, Equality, Inclusion, and Belonging."
+seoImage: "/wp-content/uploads/2024/10/image-216.png"
 ---
 

@@ -24,13 +24,13 @@ export async function getStaticPaths() {
 const { industry } = Astro.props as { industry: Industry };
 // Industry files are named after their slug.
 const slug = industry.id as IndustrySlug;
-const { title, subtitle, card, intro, steps, experience, caseStudies: work, relatedPosts } = industry.data;
+const { title, subtitle, intro, steps, experience, caseStudies: work, relatedPosts } = industry.data;
 const caseStudies = (await getCaseStudies()).filter((c) => c.data.industries.includes(slug)).slice(0, 3);
 const posts = (await getBlogPosts()).filter((p) => p.data.industries.includes(slug)).slice(0, 3);
 const trail = [home, { label: 'Industries', href: '/industries/' }, { label: title }];
 ---
 
-<Base seo={{ ...entryMeta(industry), image: card.image, breadcrumb: trail }}>
+<Base seo={{ ...entryMeta(industry), breadcrumb: trail }}>
   <PageHero title={title} subtitle={subtitle} tone="light" />
   <Breadcrumb band trail={trail} />
   <section aria-labelledby="intro">

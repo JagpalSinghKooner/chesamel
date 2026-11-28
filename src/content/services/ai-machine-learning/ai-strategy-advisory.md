@@ -6,5 +6,6 @@ pillar: "ai-machine-learning"
 order: 2
 seoTitle: "AI Strategy Advisory Services from Specialists | Chesamel"
 seoDescription: "Implementing AI strategies with Chesamel's advisory services, driving innovation and growth for your business. No matter the query, our team is here to help."
+seoImage: "/wp-content/uploads/2024/10/image-215.png"
 ---
 

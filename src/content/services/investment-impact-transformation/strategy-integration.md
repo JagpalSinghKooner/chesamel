@@ -6,5 +6,6 @@ pillar: "investment-impact-transformation"
 order: 3
 seoTitle: "ESG Strategy & Integration | Specialists at Chesamel"
 seoDescription: "Integrate ESG into your business with Chesamel's strategy solutions. Drive sustainability, engage stakeholders, and achieve lasting impact."
+seoImage: "/wp-content/uploads/2024/10/Strategy-and-Integration-724x1024.png"
 ---
 

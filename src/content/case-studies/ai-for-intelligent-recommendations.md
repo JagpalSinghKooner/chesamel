@@ -7,6 +7,7 @@ image: {"src":"/wp-content/uploads/2024/11/AI-for-Intelligent-Recommendations-2.
 pillars: ["ai-machine-learning","marketing-engine"]
 industries: ["technology"]
 seoTitle: "AI for Intelligent Recommendations | Chesamel"
+seoImage: "/wp-content/uploads/2024/11/AI-for-Intelligent-Recommendations-2-819x1024.png"
 ---
 
 ### The Story

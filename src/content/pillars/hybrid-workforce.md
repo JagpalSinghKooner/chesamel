@@ -5,5 +5,6 @@ sections: [{"type":"stats","items":[{"value":"140+","label":"/ experts"},{"value
 order: 4
 seoTitle: "Hybrid Workforce | Tips & Solutions | Chesamel"
 seoDescription: "Increase workforce performance with Chesamel's expert HR solutions. Drive productivity, engagement & growth with tailored people & strategies."
+seoImage: "/wp-content/uploads/2024/10/image-214.png"
 ---
 

@@ -7,6 +7,7 @@ pillars: ["digital-transformation"]
 industries: []
 seoTitle: "Qatar: The Dawning Oasis of Global Innovation | Chesamel"
 seoDescription: "Learn how Qatar is emerging as a leader in global innovation, driving digital transformation and economic growth. Read more from our team."
+seoImage: "/wp-content/uploads/2024/11/visit-qatar-ggB-yB154qM-unsplash-scaled-2-jpg.webp"
 ---
 
 Hayyakom! 

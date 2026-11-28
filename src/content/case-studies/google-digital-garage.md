@@ -7,6 +7,7 @@ image: {"src":"/wp-content/uploads/2024/11/Google-Digital-Garage-2.png","alt":""
 pillars: ["hybrid-workforce"]
 industries: []
 seoTitle: "Google Digital Garage | Chesamel"
+seoImage: "/wp-content/uploads/2024/11/Google-Digital-Garage-2-819x1024.png"
 ---
 
 ### The Story

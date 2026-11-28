@@ -7,6 +7,7 @@ image: {"src":"/wp-content/uploads/2024/11/Growing-YouTubes-Social-Engagements-2
 pillars: ["hybrid-workforce","marketing-engine"]
 industries: []
 seoTitle: "Growing YouTube's Social Engagements | Chesamel"
+seoImage: "/wp-content/uploads/2024/11/Growing-YouTubes-Social-Engagements-2-819x1024.png"
 ---
 
 ### The Story

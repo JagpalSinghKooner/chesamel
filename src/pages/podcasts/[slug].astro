@@ -7,11 +7,10 @@ import Base from '../../layouts/Base.astro';
 import InsightHeader from '../../components/InsightHeader.astro';
 import ListenLinks from '../../components/ListenLinks.astro';
 import LabelLinks from '../../components/LabelLinks.astro';
-import { insightsTrail } from '../../components/trails';
-import { addressOf, getNewest, type Podcast } from '../../content/insight-items';
+import { getNewest, type Podcast } from '../../content/insight-items';
 import { formatDate, isoDate, primaryPillar } from '../../content/shared';
-import { entryMeta } from '../../lib/seo';
-import { absolute, podcastEpisode } from '../../lib/structured-data';
+import { insightSeo } from '../../lib/insight-seo';
+import { podcastEpisode } from '../../lib/structured-data';
 
 export async function getStaticPaths() {
   return (await getNewest('podcasts')).map((podcast) => ({ params: { slug: podcast.id }, props: { podcast } }));
@@ -20,12 +19,11 @@ export async function getStaticPaths() {
 const { podcast } = Astro.props as { podcast: Podcast };
 const { title, date, guest, listen, image, pillars } = podcast.data;
 const { Content } = await render(podcast);
-const meta = entryMeta(podcast);
-const trail = insightsTrail({ label: 'Podcast', href: '/insights/podcasts/' });
-const episode = podcastEpisode({ url: absolute(addressOf(podcast)), headline: title, description: meta.description, date, image, listen: Object.values(listen).filter((href) => href !== undefined) });
+const platforms = Object.values(listen).filter((href) => href !== undefined);
+const { trail, seo } = insightSeo(podcast, [{ label: 'Podcast', href: '/insights/podcasts/' }], (story) => podcastEpisode({ ...story, listen: platforms }));
 ---
 
-<Base seo={{ ...meta, image, type: 'article', breadcrumb: trail, schema: [episode] }}>
+<Base seo={seo}>
   <article class="mx-auto max-w-3xl px-5 py-16 sm:px-6 lg:py-20">
     <InsightHeader trail={trail} pillar={primaryPillar(podcast.data)} title={title}>
       <span>with our guest <strong class="font-semibold text-heading">{guest}</strong></span>

@@ -9,5 +9,6 @@ experience: {"eyebrow":"/ our industry experience","heading":"Streamlining techn
 caseStudies: {"eyebrow":"/ stories from the tech sector","heading":"Our Work","text":"See how we power our technology clients."}
 relatedPosts: {"text":"Take a look at our latest content on the technology industry."}
 seoTitle: "Technology | Chesamel"
+seoImage: "/wp-content/uploads/2024/11/energy.png"
 ---
 

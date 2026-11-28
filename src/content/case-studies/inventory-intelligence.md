@@ -7,6 +7,7 @@ image: {"src":"/wp-content/uploads/2024/11/Inventory-Intelligence-2.png","alt":"
 pillars: ["ai-machine-learning","digital-transformation"]
 industries: ["technology"]
 seoTitle: "Inventory Intelligence | Chesamel"
+seoImage: "/wp-content/uploads/2024/11/Inventory-Intelligence-2-819x1024.png"
 ---
 
 ### The Story

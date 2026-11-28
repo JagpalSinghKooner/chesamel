@@ -7,6 +7,7 @@ image: {"src":"/wp-content/uploads/2024/11/Lauching-a-Product-in-a-New-Region-2.
 pillars: ["digital-transformation","marketing-engine"]
 industries: []
 seoTitle: "Launching a Product in a New Region | Chesamel"
+seoImage: "/wp-content/uploads/2024/11/Lauching-a-Product-in-a-New-Region-2.png"
 ---
 
 ### The Story

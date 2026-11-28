@@ -7,6 +7,7 @@ pillars: ["hybrid-workforce"]
 industries: []
 seoTitle: "Understanding Neurodiversity In The Workplace | Chesamel"
 seoDescription: "Learn what neurodiversity in the workplace means and how embracing neurological differences can drive innovation and inclusivity."
+seoImage: "/wp-content/uploads/2024/11/pexels-ds-stories-9228390-1-scaled-1.jpg"
 ---
 
 ## **What Is Neurodiversity?**

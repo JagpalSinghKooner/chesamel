@@ -6,5 +6,6 @@ pillar: "digital-transformation"
 order: 2
 seoTitle: "Digital Strategy and Transformation | Chesamel"
 seoDescription: "Partner with Chesamel to navigate digital change. Develop a suited transformation roadmap and leverage technologies for consistent growth. Get in touch."
+seoImage: "/wp-content/uploads/2024/10/Digital-Strategy-and-transformation.png"
 ---
 

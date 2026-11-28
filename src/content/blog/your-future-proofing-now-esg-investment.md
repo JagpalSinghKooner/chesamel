@@ -7,6 +7,7 @@ pillars: ["investment-impact-transformation"]
 industries: []
 seoTitle: "Future-Proofing Now: ESG Investment | Chesamel"
 seoDescription: "Understand the importance of ESG (Environmental, Social and Governance) in your business for investors and future-proofing your organisation."
+seoImage: "/wp-content/uploads/2024/11/pexels-lucas-allmann-612892-scaled-1.jpg"
 ---
 
 Is Environmental, Social and Governance (ESG) a priority for your business?

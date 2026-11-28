@@ -5,5 +5,6 @@ sections: [{"type":"cards","heading":"Related services","image":{"src":"/wp-cont
 pillar: "ai-machine-learning"
 order: 1
 seoTitle: "AI Solutions & Implementations | Chesamel"
+seoImage: "/wp-content/uploads/2024/10/image-215.png"
 ---
 

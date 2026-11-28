@@ -65,7 +65,7 @@ The importer (`scripts/import-wordpress/`) reads the newest `*.WordPress.*.xml` 
 
 Re-running overwrites the imported Blog Posts, so don't run it once Content Editors have edited them.
 
-`npm run seo:live` (`scripts/seo-from-live.ts`) copies each page's `<title>` and meta description from the live site into `seoTitle` and `seoDescription` in its content file, or into `src/data/page-seo.json` for pages without one (#54). It rewrites them, so don't run it once Content Editors have edited them. Content mistakes copied from live that need new wording are listed by hand in `docs/content-team/content-fixes.md`.
+`npm run seo:live` (`scripts/seo-from-live.ts`) copies each page's `<title>`, meta description and share image (og:image) from the live site into `seoTitle`, `seoDescription` and `seoImage` in its content file, or into `src/data/page-seo.json` for pages without one (#54). Share images not yet in `public/` are downloaded to their live path, so nothing links to the old site. It rewrites them, so don't run it once Content Editors have edited them. Content mistakes copied from live that need new wording are listed by hand in `docs/content-team/content-fixes.md`.
 
 ## Redirects and URL parity
 

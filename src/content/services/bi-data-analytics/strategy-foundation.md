@@ -5,5 +5,6 @@ sections: [{"type":"cards","heading":"Related services","image":{"src":"/wp-cont
 pillar: "bi-data-analytics"
 order: 3
 seoTitle: "Strategy & Foundation Services | Chesamel"
+seoImage: "/wp-content/uploads/2024/10/BI-Strategy-Foundation-819x1024.png"
 ---
 

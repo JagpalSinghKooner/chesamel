@@ -6,5 +6,6 @@ pillar: "investment-impact-transformation"
 order: 1
 seoTitle: "Environmental Sustainability Services | Chesamel"
 seoDescription: "Boost your ESG strategy with Chesamel's environmental sustainability solutions. Reduce waste, optimise supply chains and drive a greener future."
+seoImage: "/wp-content/uploads/2024/10/Environmental-Sustainability-724x1024.png"
 ---
 

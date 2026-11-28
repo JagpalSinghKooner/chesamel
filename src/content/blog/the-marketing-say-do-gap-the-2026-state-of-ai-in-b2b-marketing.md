@@ -7,6 +7,7 @@ pillars: ["marketing-engine"]
 industries: ["technology"]
 seoTitle: "AI Adoption in Marketing: Closing the Say-Do Gap"
 seoDescription: "AI adoption in marketing needs more than new tools. Learn how clear data ownership, practical workflows and measurable outcomes help close the Say-Do Gap."
+seoImage: "/wp-content/uploads/2026/10/AI-Adoption-in-Marketing-Closing-the-Say-Do-Gap.jpg"
 ---
 
 Eighty per cent of marketers say they feel pressure to adopt AI.  

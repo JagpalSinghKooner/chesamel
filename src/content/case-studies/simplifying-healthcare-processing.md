@@ -8,6 +8,7 @@ pillars: ["ai-machine-learning","digital-transformation"]
 industries: ["healthcare"]
 seoTitle: "Simplifying Healthcare Processing Stories | Chesamel"
 seoDescription: "Chesamel enhanced healthcare efficiency by simplifying authorisation processes, leading to improved patient care and operational excellence. Get in touch today."
+seoImage: "/wp-content/uploads/2024/11/Simplifying-Healthcare-Processing-2-819x1024.png"
 ---
 
 ### The Story

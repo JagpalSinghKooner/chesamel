@@ -33,4 +33,5 @@ sections:
     text: Connect with us.
 seoTitle: "Careers | Chesamel"
 seoDescription: "Browse the Chesamel Jobs page to find your next role! Explore new career opportunites with a quick hiring process."
+seoImage: "/wp-content/uploads/2024/12/join-us-1024x487.jpg"
 ---

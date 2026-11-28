@@ -6,6 +6,7 @@ hero: {"src":"/wp-content/uploads/2025/10/public-domain-vectors-gmNWNuxKsRc-unsp
 pillars: ["hybrid-workforce"]
 industries: ["technology"]
 seoTitle: "Playing It Safe Is The Riskiest Move You Can Make | Chesamel"
+seoImage: "/wp-content/uploads/2025/10/public-domain-vectors-gmNWNuxKsRc-unsplash-scaled.png"
 ---
 
 Because B2B brands have to stand out. 

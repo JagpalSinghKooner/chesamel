@@ -62,4 +62,5 @@ sections:
     text: connect with us.
 seoTitle: "Culture | Chesamel"
 seoDescription: "Chesamel's supportive workspace with monthly socials, where 87% of employees say it's a great place to work. Visit our page today for more information."
+seoImage: "/wp-content/uploads/2025/01/Screenshot-2025-01-08-at-10.27.30-1024x660.png"
 ---

@@ -7,6 +7,7 @@ pillars: ["hybrid-workforce"]
 industries: []
 seoTitle: "The Essential Workforce Planning Techniques of a Good Leader | Chesamel"
 seoDescription: "“Leader” represents a much more positive leadership attitude than \"Boss\". Find out why their workforce planning techniques are better here."
+seoImage: "/wp-content/uploads/2024/11/dfggtgh.jpg"
 ---
 
 *Guest Blogger, Paulo da Costa: “Paulo has worked in Media, Marketing and Research for the past 18 years. He is also a qualified Life Coach. When he heard about the opportunity of working with Google as a Coach he ran to it and never looked back.”*  

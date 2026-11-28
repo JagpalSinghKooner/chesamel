@@ -7,6 +7,7 @@ image: {"src":"/wp-content/uploads/2024/11/Increasing-informed-decisions-2.png",
 pillars: ["bi-data-analytics"]
 industries: []
 seoTitle: "Increasing informed decisions | Chesamel"
+seoImage: "/wp-content/uploads/2024/11/Increasing-informed-decisions-2-819x1024.png"
 ---
 
 ### The Story

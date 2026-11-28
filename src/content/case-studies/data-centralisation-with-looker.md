@@ -7,6 +7,7 @@ image: {"src":"/wp-content/uploads/2024/11/Data-Centralisation-with-Looker-2.png
 pillars: ["digital-transformation"]
 industries: []
 seoTitle: "Data Centralisation with Looker | Chesamel"
+seoImage: "/wp-content/uploads/2024/11/Data-Centralisation-with-Looker-2.png"
 ---
 
 ### The Story

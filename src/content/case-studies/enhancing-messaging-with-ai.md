@@ -7,6 +7,7 @@ image: {"src":"/wp-content/uploads/2024/11/Enhancing-Messaging-with-AI-2.png","a
 pillars: ["ai-machine-learning","marketing-engine"]
 industries: []
 seoTitle: "Enhancing Messaging with AI | Chesamel"
+seoImage: "/wp-content/uploads/2024/11/Enhancing-Messaging-with-AI-2-819x1024.png"
 ---
 
 ### The Story

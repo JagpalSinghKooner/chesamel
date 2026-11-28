@@ -7,6 +7,7 @@ image: {"src":"/wp-content/uploads/2024/11/Building-a-Pipeline-for-Google-Cloud-
 pillars: ["hybrid-workforce","marketing-engine"]
 industries: []
 seoTitle: "Google Sales Blitz | Chesamel"
+seoImage: "/wp-content/uploads/2024/11/Building-a-Pipeline-for-Google-Cloud-3.png"
 ---
 
 ### The Story

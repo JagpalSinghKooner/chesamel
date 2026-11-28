@@ -7,6 +7,7 @@ image: {"src":"/wp-content/uploads/2024/11/Optimising-E-commerce-Campaigns-2.png
 pillars: ["marketing-engine","digital-transformation"]
 industries: []
 seoTitle: "Optimising E-commerce Campaigns | Chesamel"
+seoImage: "/wp-content/uploads/2024/11/Optimising-E-commerce-Campaigns-2.png"
 ---
 
 ### The Story

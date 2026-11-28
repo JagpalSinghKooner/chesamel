@@ -51,4 +51,5 @@ sections:
     text: It all starts with a single step, or in this case, just one click.
 seoTitle: "Expert Talent & Network Solutions | Chesamel"
 seoDescription: "Explore The Chesamel Network. Our network is made up of several organisations within the UK. Discover our range of services today, our team are here to help."
+seoImage: "/wp-content/uploads/2025/01/Screenshot-2025-01-08-at-10.27.30-1024x660.png"
 ---

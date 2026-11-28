@@ -1,6 +1,10 @@
 // robots.txt, built with the site (#54): every crawler may read every page,
 // with the AI crawlers named so their welcome is explicit, and the sitemap
 // listed. Previews on *.pages.dev are kept out of search by public/_headers.
+//
+// A crawler named in its own group obeys only that group, never `*`. So any
+// future Disallow must be repeated in every group here, or the named AI
+// crawlers will ignore it.
 import type { APIRoute } from 'astro';
 
 const AI_CRAWLERS = [

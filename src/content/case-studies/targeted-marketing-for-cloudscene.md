@@ -7,6 +7,7 @@ image: {"src":"/wp-content/uploads/2024/11/Targeted-Marketing-for-Cloudscene-3.p
 pillars: ["marketing-engine"]
 industries: []
 seoTitle: "Targeted Marketing for Cloudscene | Chesamel"
+seoImage: "/wp-content/uploads/2024/11/Targeted-Marketing-for-Cloudscene-3.png"
 ---
 
 ### The Story

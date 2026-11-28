@@ -7,6 +7,7 @@ image: {"src":"/wp-content/uploads/2024/11/Bringing-Sustainability-to-Life-for-G
 pillars: ["marketing-engine"]
 industries: []
 seoTitle: "Bringing Sustainability to Life for Google Cloud | Chesamel"
+seoImage: "/wp-content/uploads/2024/11/Bringing-Sustainability-to-Life-for-Google-Cloud-2.png"
 ---
 
 ### The Story

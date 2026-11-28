@@ -6,5 +6,6 @@ pillar: "marketing-engine"
 order: 2
 seoTitle: "Digital Marketing Consultant & Analytics | Chesamel"
 seoDescription: "Measure your marketing performance with digital marketing & analytics services. Gain digital marketing help to optimise campaigns and drive results."
+seoImage: "/wp-content/uploads/2024/10/image-213.png"
 ---
 

@@ -12,7 +12,7 @@ import { labelAccents } from '../data/pillars';
 import type { PillarSlug } from '../data/taxonomy';
 import type { Trail } from '../components/trails';
 import { entryMeta } from '../lib/seo';
-import { absolute, jobPosting, person, service, type Node } from '../lib/structured-data';
+import { jobPosting, person, service, type Node } from '../lib/structured-data';
 
 interface Props {
   entry: Page | Pillar | Service;
@@ -34,19 +34,17 @@ const trail = [...parents, { label: title }];
 
 // What the page is about, for its JSON-LD: a Pillar or Service offered, an
 // open role, or the Team Members the team directory shows.
-async function schemaOf(): Promise<Node[]> {
-  const url = absolute(Astro.url.pathname);
+const [offices, members] = await Promise.all([getOffices(), getTeamMembers()]);
+function schema({ url }: { url: string }): Node[] {
   if (entry.collection !== 'pages') return [service({ url, name: title, description: meta.description })];
-  if (isRole && entry.data.posted) {
-    const role = { url, title, description: entry.rendered?.html ?? meta.description, posted: entry.data.posted, details: hero.details };
-    return [jobPosting(role, await getOffices())];
-  }
-  if (sections.some((section) => section.type === 'teamDirectory')) return (await getTeamMembers()).map(person);
+  const { posted, job } = entry.data;
+  if (posted && job) return [jobPosting({ url, title, description: entry.rendered?.html ?? meta.description, posted, job }, offices)];
+  if (sections.some((section) => section.type === 'teamDirectory')) return members.map(person);
   return [];
 }
 ---
 
-<Base seo={{ ...meta, breadcrumb: trail, schema: await schemaOf() }}>
+<Base seo={{ ...meta, breadcrumb: trail, schema }}>
   <PageHero {...hero} tone={lightHero ? 'light' : 'brand'} accent={accent} rings={!isRole}>
     {entry.id === 'contact' && <Form slot="aside" kind="contact" />}
   </PageHero>

@@ -7,6 +7,7 @@ pillars: ["investment-impact-transformation","hybrid-workforce"]
 industries: []
 seoTitle: "Earth Day 2025: What Sustainable Workplace Transformation Is & What It’s Not | Chesamel"
 seoDescription: "Discover what sustainable workplace transformation really means—and what it doesn't—this Earth Day 2025. Learn why true change starts with your people."
+seoImage: "/wp-content/uploads/2025/04/Earth-Day-1024x576.png"
 ---
 
 By Aislín Johnston

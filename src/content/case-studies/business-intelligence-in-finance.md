@@ -8,6 +8,7 @@ pillars: ["bi-data-analytics"]
 industries: ["finance"]
 seoTitle: "Business Intelligence in Finance | Specialists at Chesamel"
 seoDescription: "Chesamel's Business Intelligence solutions help financial services turn data into actionable insights for smarter decisions and growth. Visit our page for insights."
+seoImage: "/wp-content/uploads/2024/11/Business-Intelligence-in-Finance-3-819x1024.png"
 ---
 
 ### The Story

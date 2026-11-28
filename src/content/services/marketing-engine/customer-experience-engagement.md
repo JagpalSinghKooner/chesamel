@@ -6,5 +6,6 @@ pillar: "marketing-engine"
 order: 1
 seoTitle: "Customer Experience & Engagement Agency | Chesamel"
 seoDescription: "Increase your brand presence with Chesamel, an agency delivering innovative strategies for higher rates of engagement. Visit this page to learn more."
+seoImage: "/wp-content/uploads/2024/10/image-213.png"
 ---
 

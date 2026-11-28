@@ -8,6 +8,7 @@ pillars: ["marketing-engine"]
 industries: ["technology"]
 seoTitle: "GenAI at Work - Partner Event Series | Chesamel"
 seoDescription: "Chesamel enabled Google Cloud partners across Europe to drive Gemini adoption through localised content, events, and targeted lead generation."
+seoImage: "/wp-content/uploads/2025/08/genAI@work.png"
 ---
 
 ## The Story

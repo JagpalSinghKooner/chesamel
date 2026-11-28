@@ -9,6 +9,7 @@ pillars: ["marketing-engine"]
 industries: ["technology"]
 seoTitle: "Hackathons for Google Cloud | Chesamel"
 seoDescription: "We streamlined Google Cloud's GenAI Hackathon program, delivering 6 EMEA events that generated 300+ leads and strengthened strategic partnerships through custom co-branded experiences."
+seoImage: "/wp-content/uploads/2025/10/GOOGLE-VALUE-SPRINT-12-scaled.jpg"
 ---
 
 ### The Story

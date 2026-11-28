@@ -7,6 +7,7 @@ pillars: ["digital-transformation"]
 industries: ["technology"]
 seoTitle: "Chesamel Joins the Anthropic Claude Partner Network"
 seoDescription: "Chesamel joins the Anthropic Claude Partner Network, strengthening our ability to deliver scalable, responsible enterprise AI transformation."
+seoImage: "/wp-content/uploads/2026/08/Copy-of-Untitled-1.png"
 ---
 
 We’re pleased to announce that Chesamel has officially joined the Anthropic Claude Partner Network.

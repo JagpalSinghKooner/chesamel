@@ -6,5 +6,6 @@ pillar: "digital-transformation"
 order: 1
 seoTitle: "Digital Experience & Customer Engagement | Chesamel"
 seoDescription: "Transform your digital presence with Chesamel's services, creating customer journeys across all digital touchpoints. Contact us today."
+seoImage: "/wp-content/uploads/2024/10/Digital-Digital-experience--819x1024.png"
 ---
 

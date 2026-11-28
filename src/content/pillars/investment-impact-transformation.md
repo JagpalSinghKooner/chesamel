@@ -5,5 +5,6 @@ sections: [{"type":"points","heading":"How we work","items":["We help organisati
 order: 3
 seoTitle: "Investments & Sustainable Transformation | Elevate Your Strategy | Chesamel"
 seoDescription: "Partner with Chesamel to assess your ESG strategy, uncover improvement areas, and integrate sustainable practices for long-term success with us."
+seoImage: "/wp-content/uploads/2024/10/image-214.png"
 ---
 

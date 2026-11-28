@@ -6,6 +6,7 @@ hero: {"src":"/wp-content/uploads/2024/11/pexels-fauxels-3182767-scaled-1.jpg","
 pillars: ["hybrid-workforce"]
 industries: []
 seoTitle: "Why investing in your human capital is an intangible asset you should be focusing on. | Chesamel"
+seoImage: "/wp-content/uploads/2024/11/pexels-fauxels-3182767-scaled-1.jpg"
 ---
 
 2022 is the year that your people become the undisputed champions of your organisation's success. 

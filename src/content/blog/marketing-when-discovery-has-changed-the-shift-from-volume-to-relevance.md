@@ -6,6 +6,7 @@ hero: {"src":"/wp-content/uploads/2026/02/shutterstock_2594167021-scaled.jpg","a
 pillars: ["marketing-engine"]
 industries: ["technology"]
 seoTitle: "Marketing when Discovery has Changed: The Shift From Volume to Relevance | Chesamel"
+seoImage: "/wp-content/uploads/2026/02/shutterstock_2594167021-scaled.jpg"
 ---
 
 Marketing used to reward momentum. Publish more. Be everywhere. Scale output.

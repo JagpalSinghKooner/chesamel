@@ -10,5 +10,6 @@ caseStudies: {"eyebrow":"/ stories from the tech sector","heading":"Our Work","t
 relatedPosts: {"text":"Take a look at our latest content on the energy industry."}
 seoTitle: "Energy Industry Solutions | Chesamel"
 seoDescription: "Partner with Chesamel today to leverage computing and data analytics for real-time energy optimisation and increased operational effectiveness. Get in touch."
+seoImage: "/wp-content/uploads/2024/11/energy.png"
 ---
 

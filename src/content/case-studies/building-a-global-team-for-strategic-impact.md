@@ -8,6 +8,7 @@ pillars: ["hybrid-workforce"]
 industries: []
 seoTitle: "Building a Global Team for Strategic Impact | Chesamel"
 seoDescription: "Chesamel partnered with Malaysia Blue Ocean Strategy Institute to assemble international talent, delivering cost-effective solutions. Contact us."
+seoImage: "/wp-content/uploads/2024/11/Building-a-Global-Team-for-Strategic-Impact-2.png"
 ---
 
 ### The Story

@@ -5,5 +5,6 @@ sections: [{"type":"points","heading":"How we work","items":["We analyse your or
 order: 6
 seoTitle: "BI & Data Analytics Agency | Chesamel"
 seoDescription: "Chesamel's BI & Data Analytics services. We help businesses harness data to drive strategic insights and foster innovation. Get in touch with us today."
+seoImage: "/wp-content/uploads/2024/10/image-217.png"
 ---
 

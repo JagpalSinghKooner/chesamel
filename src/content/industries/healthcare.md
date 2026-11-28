@@ -10,5 +10,6 @@ caseStudies: {"eyebrow":"/ stories from the tech sector","heading":"Our Work","t
 relatedPosts: {"text":"Take a look at our latest content on the healthcare industry."}
 seoTitle: "Healthcare Industry Solutions | Chesamel"
 seoDescription: "Chesamel offers marketing transformation services for the healthcare sector, including brand revitalisation and more. Get in touch for more information."
+seoImage: "/wp-content/uploads/2024/11/Simplifying-Healthcare-Processing-2-819x1024.png"
 ---
 

@@ -7,6 +7,7 @@ pillars: ["marketing-engine","ai-machine-learning"]
 industries: []
 seoTitle: "The Power of AI and Personalisation at Scale | Chesamel"
 seoDescription: "Transform your marketing with AI-powered personalisation: boost engagement 20%, lift conversions 15%, and reduce churn 8%. Learn how Chesamel helps brands create tailored customer experiences at scale."
+seoImage: "/wp-content/uploads/2025/05/The-Power-of-AI-and-Personalisation-at-Scale-image-1024x576.png"
 ---
 
 By Aislín Johnston

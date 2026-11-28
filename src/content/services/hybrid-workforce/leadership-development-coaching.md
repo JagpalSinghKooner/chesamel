@@ -6,5 +6,6 @@ pillar: "hybrid-workforce"
 order: 2
 seoTitle: "Learning Academy | Chesamel"
 seoDescription: "Elevate your business success with Chesamel's leadership development and coaching programs, including 1:1 executive training and collaborative team training."
+seoImage: "/wp-content/uploads/2024/10/People-Leadership-and-development.png"
 ---
 

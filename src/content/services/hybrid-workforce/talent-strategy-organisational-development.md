@@ -6,5 +6,6 @@ pillar: "hybrid-workforce"
 order: 3
 seoTitle: "Talent Hub | Chesamel"
 seoDescription: "Develop effective HR and change management strategies with Chesamel to ensure your organisation has the right talent for success. Contact us."
+seoImage: "/wp-content/uploads/2024/10/People-Talent-strategy.png"
 ---
 

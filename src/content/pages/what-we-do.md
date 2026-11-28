@@ -87,4 +87,5 @@ sections:
     text: The journey starts with clearer priorities and the right next step. Whether you start with an exploratory assessment or need longer-term support across one or more pillars, we help you move from strategy to execution with confidence and less friction.
 seoTitle: "Chesamel | Marketing, Digital & Workforce Solutions"
 seoDescription: "Utilise Chesamel's services in marketing, digital transformation, workforce solutions, and skills development, tailored to drive your business growth."
+seoImage: "/wp-content/uploads/2024/10/pexels-cookiecutter-19353800-scaled.jpg"
 ---

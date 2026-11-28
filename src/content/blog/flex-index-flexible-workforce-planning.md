@@ -7,6 +7,7 @@ pillars: ["hybrid-workforce"]
 industries: ["technology"]
 seoTitle: "The Flex Index: Flexible Workforce Planning | Chesamel"
 seoDescription: "Use the Flex Index to assess workload, hiring speed, skills and vacancy costs, and find the right mix of permanent and flexible staff for each team."
+seoImage: "/wp-content/uploads/2026/10/Banner-3-Direction-1-2nd-sep-26.jpg"
 ---
 
 The flexible-versus-permanent staffing debate has been running for twenty years and has produced almost nothing an operator can use on a Tuesday. So here is a tool instead.

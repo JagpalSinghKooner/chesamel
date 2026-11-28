@@ -8,6 +8,7 @@ pillars: ["marketing-engine"]
 industries: ["hospitality"]
 seoTitle: "Event Steerco with Google Cloud UK&I | Chesamel"
 seoDescription: "Learn how Chesamel empowered Google Cloud's UK&I presence with a scalable, ROI-driven event model, enhancing regional engagement and brand visibility."
+seoImage: "/wp-content/uploads/2024/11/Event-Steerco-with-Google-Cloud-UKI-1-819x1024.png"
 ---
 
 ### The Story

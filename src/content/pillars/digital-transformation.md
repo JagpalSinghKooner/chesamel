@@ -5,5 +5,6 @@ sections: [{"type":"stats","items":[{"value":"140+","label":"/ digital experts a
 order: 1
 seoTitle: "Digital Transformation Agency Services | Chesamel"
 seoDescription: "Transform your business with Chesamel's Digital Evolution services. Redesign processes, integrate new technologies, and expand your digital footprint."
+seoImage: "/wp-content/uploads/2024/11/Augmenting-Cybersecurity-with-AI-1-1024x576.png"
 ---
 

@@ -1,20 +1,21 @@
-// Copies the <title> and meta description live chesamel.com renders for each
-// page into this repo, so search rankings survive the move (#54).
+// Copies the <title>, meta description and share image (og:image) live
+// chesamel.com renders for each page into this repo, so search rankings and
+// social cards survive the move (#54).
 //
-//   npm run seo:live   (one request at a time; about 10 minutes)
+//   npm run seo:live   (one request at a time; about 40 minutes, live is slow)
 //
 // Every page address in urls/inventory.json (after urls/decisions.json) is
-// fetched in turn. A page with a content file gets `seoTitle` and
-// `seoDescription` in its frontmatter; a page without one (the homepage, the
-// listings) gets an entry in src/data/page-seo.json. Content Editors edit them
-// there afterwards (#15). Where live has no meta description, none is written
-// and the page falls back to its own summary (src/lib/seo.ts). The older
-// `description` field, the raw Yoast value, is removed.
+// fetched in turn. A page with a content file gets `seoTitle`,
+// `seoDescription` and `seoImage` in its frontmatter; a page without one (the
+// homepage, the listings) gets an entry in src/data/page-seo.json. Content
+// Editors edit them there afterwards (#15). Where live has none, none is
+// written and the page falls back (src/lib/seo.ts).
 //
-// It also prints how many pages share each og:image, which shows live's
-// default share image (src/data/seo.ts).
+// Share images are self-hosted: any live og:image not yet in public/ is
+// downloaded to the same path, so nothing links to the old site.
 
-import { readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { dirname } from 'node:path';
 import { setTimeout as pause } from 'node:timers/promises';
 import { fileURLToPath } from 'node:url';
 import { decodeEntities } from './import-wordpress/wxr.ts';
@@ -24,6 +25,7 @@ const ORIGIN = 'https://chesamel.com';
 const HEADERS = { 'user-agent': 'chesamel-seo-script' };
 const PAUSE_MS = 500;
 const CONTENT = new URL('../src/content/', import.meta.url);
+const PUBLIC = new URL('../public/', import.meta.url);
 const PAGE_SEO = new URL('../src/data/page-seo.json', import.meta.url);
 
 // Where each collection's files are served: <prefix>/<file path>/.
@@ -42,7 +44,8 @@ const COLLECTION_PREFIXES: Record<string, string> = {
 interface LiveHead {
   title?: string;
   description?: string;
-  ogImage?: string;
+  // The share image's path on this site, such as /wp-content/uploads/….
+  image?: string;
 }
 
 const readJson = <T>(path: string): T => JSON.parse(readFileSync(new URL(path, import.meta.url), 'utf8'));
@@ -77,7 +80,8 @@ function attributes(tag: string): Record<string, string> {
   return found;
 }
 
-export function readHead(html: string): LiveHead {
+// Live's head as written: the og:image is still live's full URL.
+export function readHead(html: string): { title?: string; description?: string; ogImage?: string } {
   const end = html.search(/<\/head>/i);
   const head = end === -1 ? html : html.slice(0, end);
   const metas = [...head.matchAll(/<meta\b[^>]*>/gi)].map(([tag]) => attributes(tag));
@@ -93,6 +97,27 @@ export function readHead(html: string): LiveHead {
   };
 }
 
+// Live's share image as a path on this site, downloaded into public/ if it
+// isn't there yet. Images hosted anywhere but live are left out.
+async function selfHosted(ogImage: string | undefined): Promise<string | undefined> {
+  if (!ogImage) return undefined;
+  const url = new URL(ogImage, ORIGIN);
+  if (url.origin !== ORIGIN) return undefined;
+  const path = decodeURI(url.pathname);
+  const file = new URL(`.${path}`, PUBLIC);
+  if (!existsSync(file)) {
+    const res = await fetch(url, { headers: HEADERS });
+    if (!res.ok) {
+      console.warn(`${path}: live answered ${res.status}; not used`);
+      return undefined;
+    }
+    mkdirSync(dirname(fileURLToPath(file)), { recursive: true });
+    writeFileSync(file, Buffer.from(await res.arrayBuffer()));
+    console.log(`Downloaded ${path}`);
+  }
+  return path;
+}
+
 // Live's head for one address; empty when live doesn't serve it as a page
 // (such as the posts that redirect to their own image, urls/decisions.json).
 async function fetchHead(path: string): Promise<LiveHead> {
@@ -101,7 +126,8 @@ async function fetchHead(path: string): Promise<LiveHead> {
     console.warn(`${path}: live answered ${res.status}`);
     return {};
   }
-  return readHead(await res.text());
+  const { ogImage, ...text } = readHead(await res.text());
+  return { ...text, image: await selfHosted(ogImage) };
 }
 
 // Replaces the frontmatter's SEO lines with live's values. Each is one line,
@@ -111,36 +137,31 @@ export function withSeo(markdown: string, seo: LiveHead): string {
   const lines = markdown
     .slice(0, end)
     .split('\n')
-    .filter((line) => !/^(description|seoTitle|seoDescription):/.test(line));
+    .filter((line) => !/^(description|seoTitle|seoDescription|seoImage):/.test(line));
   if (seo.title) lines.push(`seoTitle: ${JSON.stringify(seo.title)}`);
   if (seo.description) lines.push(`seoDescription: ${JSON.stringify(seo.description)}`);
+  if (seo.image) lines.push(`seoImage: ${JSON.stringify(seo.image)}`);
   return lines.join('\n') + markdown.slice(end);
 }
 
 async function main() {
   const files = contentFiles();
-  const pageSeo: Record<string, { title?: string; description?: string }> = {};
-  const ogImages = new Map<string, number>();
-  const missing = { title: [] as string[], description: [] as string[] };
+  const pageSeo: Record<string, LiveHead> = {};
+  const missing = { title: [] as string[], description: [] as string[], image: [] as string[] };
 
   for (const path of pageAddresses()) {
     const live = await fetchHead(path);
     await pause(PAUSE_MS);
-    if (!live.title) missing.title.push(path);
-    if (!live.description) missing.description.push(path);
-    if (live.ogImage) ogImages.set(live.ogImage, (ogImages.get(live.ogImage) ?? 0) + 1);
+    for (const key of ['title', 'description', 'image'] as const) if (!live[key]) missing[key].push(path);
 
     const file = files.get(path);
     if (file) writeFileSync(file, withSeo(readFileSync(file, 'utf8'), live));
-    else pageSeo[path] = { title: live.title, description: live.description };
+    else pageSeo[path] = live;
   }
 
   writeFileSync(PAGE_SEO, JSON.stringify(pageSeo, null, 2) + '\n');
 
-  console.log(`\nNo title on live (${missing.title.length}):`, missing.title);
-  console.log(`No meta description on live (${missing.description.length}):`, missing.description);
-  console.log('\nMost shared og:image:');
-  for (const [src, count] of [...ogImages].sort((a, b) => b[1] - a[1]).slice(0, 5)) console.log(`  ${count}  ${src}`);
+  for (const [key, paths] of Object.entries(missing)) console.log(`\nNo ${key} on live (${paths.length}):`, paths);
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) await main();

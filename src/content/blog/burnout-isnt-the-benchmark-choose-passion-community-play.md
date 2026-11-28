@@ -7,6 +7,7 @@ pillars: ["hybrid-workforce"]
 industries: []
 seoTitle: "Burnout Isn’t the Benchmark: Choose Passion, Community & Play | Chesamel"
 seoDescription: "Burnout isn’t the benchmark for success. This Mental Health Awareness Week, we explore why passion, community, and balance matter more than ever."
+seoImage: "/wp-content/uploads/2025/05/MHAW-2025-1-1024x576.png"
 ---
 
 By Aislín Johnston

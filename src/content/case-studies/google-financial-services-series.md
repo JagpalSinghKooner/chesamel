@@ -7,6 +7,7 @@ image: {"src":"/wp-content/uploads/2026/03/Financial-Services-AI-3185.jpg","alt"
 pillars: ["marketing-engine"]
 industries: ["finance"]
 seoTitle: "Google Financial Services Series | Chesamel"
+seoImage: "/wp-content/uploads/2026/03/Financial-Services-AI-3185.jpg"
 ---
 
 Event Strategy, Production & Partner Experience

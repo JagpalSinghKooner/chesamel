@@ -7,6 +7,7 @@ image: {"src":"/wp-content/uploads/2024/11/Building-a-Pipeline-for-Google-Cloud-
 pillars: ["marketing-engine"]
 industries: []
 seoTitle: "Building a Pipeline for Google Cloud | Chesamel"
+seoImage: "/wp-content/uploads/2024/11/Building-a-Pipeline-for-Google-Cloud-3.png"
 ---
 
 ### The Story

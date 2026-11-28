@@ -6,6 +6,7 @@ hero: {"src":"/wp-content/uploads/2025/09/jardel-vieira-QkgCyRhbMs4-unsplash-sca
 pillars: ["hybrid-workforce"]
 industries: []
 seoTitle: "Two Jobs, One Salary: 2025’s Unexpected Workplace Trend | Chesamel"
+seoImage: "/wp-content/uploads/2025/09/jardel-vieira-QkgCyRhbMs4-unsplash-scaled.jpg"
 ---
 
 By Aislín Johnston

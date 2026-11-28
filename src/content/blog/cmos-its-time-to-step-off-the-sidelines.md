@@ -6,6 +6,7 @@ hero: {"src":"/wp-content/uploads/2025/09/igor-omilaev-MaGyGv5PI4g-unsplash-scal
 pillars: ["marketing-engine"]
 industries: []
 seoTitle: "CMOs, It’s Time to Step Off the Sidelines | Chesamel"
+seoImage: "/wp-content/uploads/2025/09/igor-omilaev-MaGyGv5PI4g-unsplash-scaled.jpg"
 ---
 
 By Aislín Johnston

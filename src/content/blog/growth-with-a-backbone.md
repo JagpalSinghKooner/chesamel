@@ -7,6 +7,7 @@ pillars: ["investment-impact-transformation"]
 industries: []
 seoTitle: "Growth with a Backbone | ESG Solutions | Chesamel"
 seoDescription: "Discover how purpose-driven organisations fuel growth, resilience, and loyalty. Learn how Chesamel helps embed purpose into ESG, strategy, and culture."
+seoImage: "/wp-content/uploads/2024/12/Making-Sense-of-Agility-in-Business-Transformation-1024x576.png"
 ---
 
 By Aislin Johnston

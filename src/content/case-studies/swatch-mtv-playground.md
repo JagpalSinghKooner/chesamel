@@ -8,6 +8,7 @@ pillars: ["marketing-engine","hybrid-workforce"]
 industries: []
 seoTitle: "Swatch MTV Playground | Chesamel"
 seoDescription: "Swatch MTV Playground case study. In 2021, Chesamel assisted with the Swatch MTV Playground campaign. As part of our TPO, Chesamel were able.."
+seoImage: "/wp-content/uploads/2024/11/Swatch-MTV-Playground-2.png"
 ---
 
 ### The Story

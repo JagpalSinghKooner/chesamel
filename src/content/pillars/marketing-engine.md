@@ -5,5 +5,6 @@ sections: [{"type":"points","heading":"How we work","items":["We help organisati
 order: 2
 seoTitle: "Marketing Services | Chesamel"
 seoDescription: "Chesamel's 360° marketing engine solutions, including content creation, branding, and digital strategies, tailored to strengthen your customer connections."
+seoImage: "/wp-content/uploads/2024/10/image-213.png"
 ---
 

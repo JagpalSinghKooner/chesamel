@@ -7,6 +7,7 @@ pillars: ["digital-transformation","ai-machine-learning"]
 industries: ["technology"]
 seoTitle: "Reimagining Innovation: Reflections from the AWS Summit 2025 | Chesamel"
 seoDescription: "Explore key takeaways from AWS Summit 2025 and what they mean for businesses adopting AI and cloud at scale. Insights from Chesamel’s Roberto Sanha."
+seoImage: "/wp-content/uploads/2025/05/AWS-Summit.png"
 ---
 
 **By [Roberto Sanha](https://www.linkedin.com/in/robertosanha/)** 

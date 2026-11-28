@@ -7,6 +7,7 @@ image: {"src":"/wp-content/uploads/2024/11/On-site-teams-at-Google-2.png","alt":
 pillars: ["hybrid-workforce"]
 industries: []
 seoTitle: "On-site teams at Google | Chesamel"
+seoImage: "/wp-content/uploads/2024/11/On-site-teams-at-Google-2.png"
 ---
 
 ### The Story

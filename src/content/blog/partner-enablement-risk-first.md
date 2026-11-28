@@ -7,6 +7,7 @@ pillars: ["marketing-engine"]
 industries: ["technology"]
 seoTitle: "Partner Enablement: Reduce Risk and Build Buyer Trust"
 seoDescription: "Improve partner enablement with a practical risk scorecard. Spot messaging gaps, set clear expectations and help partners build buyer trust at every stage."
+seoImage: "/wp-content/uploads/2026/10/Partner-Enablement-The-Risk-First-Engine-1024x683.jpg"
 ---
 
 Somewhere today, a partner is describing your product to a buyer you will never meet. The question that should keep commercial leaders awake is simple: are they describing the product you actually sell?

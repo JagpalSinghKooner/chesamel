@@ -40,4 +40,5 @@ sections:
     text: Connect with us.
 seoTitle: "Systango Partnership | Chesamel"
 seoDescription: "Chesamel and Systango unite to deliver human-first digital transformation that bridges technical innovation with accelerated adoption and measurable business outcomes."
+seoImage: "/wp-content/uploads/2025/07/Website-images-1.png"
 ---

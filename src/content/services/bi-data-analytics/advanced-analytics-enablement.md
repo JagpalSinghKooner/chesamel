@@ -6,5 +6,6 @@ pillar: "bi-data-analytics"
 order: 1
 seoTitle: "Advanced Analytics Enablement & Data Science | Chesamel"
 seoDescription: "Leverage analytics and machine learning with Chesamel, to monitor data and seize opportunities and optimisations. Visit to learn more."
+seoImage: "/wp-content/uploads/2024/10/BI-Advanced-Analytics-819x1024.png"
 ---
 

@@ -6,6 +6,7 @@ hero: {"src":"/wp-content/uploads/2025/10/jardel-vieira-HPUgWtdgzZ4-unsplash-sca
 pillars: ["marketing-engine","hybrid-workforce"]
 industries: []
 seoTitle: "Over-Communicated and Under-Connected? | Chesamel"
+seoImage: "/wp-content/uploads/2025/10/jardel-vieira-HPUgWtdgzZ4-unsplash-scaled.png"
 ---
 
 Solve audience fatigue with sharper strategies. 
