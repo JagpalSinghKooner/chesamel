@@ -115,7 +115,7 @@ Since 26 Nov the site copies live's colours 1:1 (ADR-0006). The one exception is
 
 | What | Where | Why | Source | Status |
 | --- | --- | --- | --- | --- |
-| Each kind of button has one hover colour: dark → lime, purple → darker purple, light → white, outline → black | every button | Live is inconsistent; the homepage hero's and call-to-action's hovers were taken | PR #56 | Back to live: #70 (R1) |
+| Each kind of button has one hover colour: dark → lime, purple → darker purple, light → white, outline → black | every button | Live is inconsistent; the homepage hero's and call-to-action's hovers were taken | PR #56 | Approved (PM, 29 Nov: R5) |
 
 ### Layout, type and spacing
 
@@ -173,7 +173,7 @@ Since 26 Nov the site copies live's colours 1:1 (ADR-0006). The one exception is
 | Footer social icons come from a standard brand-icon set (Simple Icons). Podchaser shows a generic podcast icon | footer; Podcast pages | One icon set; it has no Podchaser logo | #41, PR #45 | Approved (#41) |
 | The footer logo includes the tagline "Believe it’s possible" | footer, every page | Live has no tagline logo. It is built from the live logo and page 11 of the brand guidelines | #6, PR #30 | Approved (#6 acceptance criteria) |
 | "Where we are" world map redrawn from live's dots as lighter-weight circles (674 KB to 112 KB) | homepage (`public/images/world-map.svg`) | Page weight. It is meant to look the same, but no side-by-side comparison is recorded, so whether it looks different isn't verified | #6, PR #30 | Back to live if it differs: #72 compares them side by side (R1) |
-| Homepage video made much smaller (1.5 MB, against live's 7.5 MB), with no sound, and on wide screens only. Phones, visitors who ask for less motion and data-saver users see a still frame | `/` | Page weight and motion preferences | #35, PR #40 | Phones: back to live, #70 (R1). The smaller file, while it looks the same, and the data-saver still frame: Approved (PM, 29 Nov: R5, a better library or rule than live) |
+| Homepage video made much smaller (1.5 MB, against live's 7.5 MB), with no sound, and on wide screens only. Phones, visitors who ask for less motion and data-saver users see a still frame | `/` | Page weight and motion preferences | #35, PR #40 | Phones: back to live, #70 (R1). The smaller file, while it looks the same as live's: Approved (PM, 29 Nov: R5). The data-saver still frame: Approved (PM, 29 Nov: R5, confirmed by the Project Manager) |
 | The brand rings turn once (4.5 seconds) and stop; live spins them forever | heroes, call-to-action band | Stopping within 5 seconds means no pause button is needed (WCAG 2.2.2) | #35, PR #40 | Approved (PM rules, 29 Nov): R2, WCAG 2.2.2 |
 | Pause buttons on the homepage video and word slider, on the client-logo strips and on the "+ Join us" photo strip | `/`, logo strips, `/who-we-are/`, `/who-we-are/network/` | Moving content longer than 5 seconds must be pausable (WCAG 2.2.2); live has none | #35, #43, PR #40, PR #60 | Approved (#35, #43 settled) |
 | Sliders work with the keyboard, right to left and without JavaScript | every slider | Accessibility | #35, PR #40 | Approved (#35) |
