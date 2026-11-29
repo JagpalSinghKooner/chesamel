@@ -394,10 +394,6 @@
   colour name such as bg-indigo or text-white produces nothing.
 */
 @theme inline reference {
-  --color-emphasis-on-dark: var(--emphasis-on-dark);
-  --color-control-on-light: var(--control-on-light);
-  --color-header-rule: var(--header-rule);
-  --color-band-deep: var(--band-deep);
   --color-*: initial;
   --font-*: initial;
 
@@ -550,4 +546,8 @@
   --font-subheading: var(--font-subheading);
   --font-arabic: var(--font-arabic);
   --font-sans: var(--font-body);
+  --color-band-deep: var(--band-deep);
+  --color-header-rule: var(--header-rule);
+  --color-control-on-light: var(--control-on-light);
+  --color-emphasis-on-dark: var(--emphasis-on-dark);
 }

@@ -22,6 +22,7 @@ import ButtonRow from '../molecules/ButtonRow.astro';
 import { heroTitle, type HeadingLevel } from '../lib/heading';
 import { heroRings } from '../lib/rings';
 import type { Spacing } from '../lib/layout';
+import type { ButtonTone } from '../lib/button';
 import type { PillarAccent } from '../../data/pillars';
 
 interface Props {
@@ -30,7 +31,8 @@ interface Props {
   subtitle?: string;
   paragraphs?: string[];
   details?: string[];
-  links?: { label: string; href: string }[];
+  // A link may name its tone where live's differs from the hero's usual.
+  links?: { label: string; href: string; tone?: Exclude<ButtonTone, 'accent'> }[];
   tone?: 'brand' | 'light';
   // Light tone only: the Pillar accent of a Pillar or Service.
   accent?: PillarAccent;
@@ -85,7 +87,7 @@ const hasAside = Astro.slots.has('aside');
               isLead(i) && kind.lead === 'accent' && accent ? (
                 <Button href={link.href} tone="accent" accent={accent}>{link.label}</Button>
               ) : (
-                <Button href={link.href} tone={isLead(i) && kind.lead !== 'accent' ? kind.lead : kind.rest}>{link.label}</Button>
+                <Button href={link.href} tone={link.tone ?? (isLead(i) && kind.lead !== 'accent' ? kind.lead : kind.rest)}>{link.label}</Button>
               ),
             )}
           </ButtonRow>

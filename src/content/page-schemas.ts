@@ -134,7 +134,7 @@ const sectionTypes = [
   z.object({ ...space, type: z.literal('pair'), start: z.discriminatedUnion('type', [intro, cards]), end: z.discriminatedUnion('type', [intro, cards]) }),
   z.object({ ...space, type: z.literal('offices'), ...heading, text: text.optional() }),
   // The open roles: every Page under /careers/.
-  z.object({ ...space, type: z.literal('roles'), heading: text }),
+  z.object({ ...space, type: z.literal('roles'), heading: text, links: z.array(link).default([]) }),
   // The file's Markdown body, where it should sit among the Sections. A Page
   // without a body Section shows its body after the Sections.
   z.object({ ...space, type: z.literal('body') }),

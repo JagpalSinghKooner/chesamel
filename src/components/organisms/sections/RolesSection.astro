@@ -1,31 +1,31 @@
 ---
 // Roles Section: a Careers job card for each open role (every Page under
-// /careers/), newest first, three across from 1024px, as on live (#42).
-import Band from '../../atoms/Band.astro';
-import Container from '../../atoms/Container.astro';
-import Heading from '../../atoms/Heading.astro';
+// /careers/), newest first, three across from 1024px, as on live (#42), with
+// the Section's buttons beside the heading (Culture's "View all Vacancies").
 import CareerCard from '../../molecules/CareerCard.astro';
+import ButtonRow from '../../molecules/ButtonRow.astro';
+import CardGrid from '../../molecules/CardGrid.astro';
+import SectionBand from '../../molecules/SectionBand.astro';
+import { linkTones } from '../../lib/button';
 import { getRoles, pageAddress } from '../../../content/pages';
 import type { Section } from '../../../content/page-schemas';
-import CardGrid from '../../molecules/CardGrid.astro';
 
 type Props = { id: string; section: Extract<Section, { type: 'roles' }> };
 const { id, section } = Astro.props;
 const roles = await getRoles();
+const actions = linkTones(section.links);
 ---
 
-<Band labelledby={id}>
-  <Container>
-    <Heading level={2} look="heading-2" id={id}>{section.heading}</Heading>
-    <p class="type-caption mt-4">{roles.length} {roles.length === 1 ? 'role' : 'roles'}</p>
-    <CardGrid columns="three-from-md" class="mt-8">
-      {
-        roles.map((role) => (
-          <li>
-            <CareerCard href={pageAddress(role)} title={role.data.title} details={role.data.hero.details} employer={role.data.employer} posted={role.data.posted} />
-          </li>
-        ))
-      }
-    </CardGrid>
-  </Container>
-</Band>
+<SectionBand id={id} heading={section.heading} space={section.space}>
+  {actions.length > 0 && <ButtonRow slot="actions" actions={actions} />}
+  <p class="type-caption mt-4">{roles.length} {roles.length === 1 ? 'role' : 'roles'}</p>
+  <CardGrid columns="three-from-md" class="mt-8">
+    {
+      roles.map((role) => (
+        <li>
+          <CareerCard href={pageAddress(role)} title={role.data.title} details={role.data.hero.details} employer={role.data.employer} posted={role.data.posted} />
+        </li>
+      ))
+    }
+  </CardGrid>
+</SectionBand>

@@ -2,7 +2,8 @@
 // One card of a Cards Section, as an <article>: an optional icon (an image,
 // or an `icon` from the Icon set), a heading (a link when the card has an
 // address; words marked *so* stand out in Indigo) and its text.
-// Props: `item`, `dark` for a dark band, `headingLevel` (3 by default) and
+// Props: `item`, `tone` (the band: light, dark or indigo), `headingLevel` (3
+// by default) and
 // `variant`, as live draws them:
 //   ruled  a rule above (the default)
 //   plain  none: a Pillar's capabilities, What We Do's Why Us
@@ -17,11 +18,14 @@ import type { Section } from '../../content/page-schemas';
 
 interface Props {
   item: Extract<Section, { type: 'cards' }>['items'][number];
-  dark?: boolean;
+  tone?: 'light' | 'dark' | 'indigo';
   headingLevel?: HeadingLevel;
   variant?: 'ruled' | 'plain' | 'row' | 'box';
 }
-const { item, dark = false, headingLevel = 3, variant = 'ruled' } = Astro.props;
+const { item, tone = 'light', headingLevel = 3, variant = 'ruled' } = Astro.props;
+const dark = tone !== 'light';
+// Text on a dark or Indigo band takes its AA colour (ADR-0006).
+const textColour = { light: undefined, dark: 'text-muted-on-dark', indigo: 'text-body-on-indigo' }[tone];
 const external = (href: string) => /^https?:/.test(href);
 const box = variant === 'box';
 const shapes = {
@@ -45,10 +49,10 @@ const iconSize = variant === 'row' ? 'size-16 lg:size-22' : 'h-14 w-auto';
             {item.heading}
           </a>
         ) : (
-          markedParts(item.heading).map(({ part, marked }) => (marked ? <span class:list={[dark ? 'text-emphasis-on-dark' : 'text-emphasis']}>{part}</span> : part))
+          markedParts(item.heading).map(({ part, marked }) => (marked ? <span class:list={[tone === 'dark' ? 'text-emphasis-on-dark' : tone === 'indigo' ? 'text-label-on-indigo' : 'text-emphasis']}>{part}</span> : part))
         )
       }
     </Heading>
-    {item.text && <p class:list={[box && 'text-inverse', variant === 'row' && 'text-base', dark && !box && 'text-muted-on-dark']}>{item.text}</p>}
+    {item.text && <p class:list={[box ? 'text-inverse' : textColour, variant === 'row' && 'text-base']}>{item.text}</p>}
   </div>
 </article>

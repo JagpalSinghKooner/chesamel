@@ -21,8 +21,9 @@ import type { Section } from '../../../content/page-schemas';
 type Props = { id: string; section: Extract<Section, { type: 'cards' }>; panel?: boolean };
 const { id, section, panel = false } = Astro.props;
 const { heading, eyebrow, text, image, tone, layout, items, links } = section;
-const dark = tone === 'dark' || tone === 'indigo';
-const headingTone = dark ? tone : 'light';
+const headingTone = tone === 'dark' || tone === 'indigo' ? tone : 'light';
+// The cards' tone follows the heading's: a surface band is light.
+const cardTone = headingTone;
 const actions = linkTones(links, tone);
 const beside = !panel && (layout === 'beside' || layout === 'rows');
 ---
@@ -34,7 +35,7 @@ const beside = !panel && (layout === 'beside' || layout === 'rows');
       <ul class="mt-10 grid gap-10 lg:mt-14">
         {items.map((item) => (
           <li>
-            <SectionCard item={item} dark={dark} variant="plain" />
+            <SectionCard item={item} tone={cardTone} variant="plain" />
           </li>
         ))}
       </ul>
@@ -42,7 +43,7 @@ const beside = !panel && (layout === 'beside' || layout === 'rows');
   ) : panel ? (
     <Fragment>
       <SectionHeading id={id} heading={heading} eyebrow={eyebrow} text={text} tone={headingTone} />
-      <div class="mt-10 lg:mt-14"><CardList items={items} layout={layout} dark={dark} labelledby={id} /></div>
+      <div class="mt-10 lg:mt-14"><CardList items={items} layout={layout} tone={cardTone} labelledby={id} /></div>
       {actions.length > 0 && <ButtonRow actions={actions} class="mt-10 lg:mt-14" />}
     </Fragment>
   ) : (
@@ -53,7 +54,7 @@ const beside = !panel && (layout === 'beside' || layout === 'rows');
           {actions.length > 0 && <ButtonRow actions={actions} class="mt-8 lg:mt-14" />}
         </div>
         <div class:list={[!beside && 'mt-10 lg:mt-14']}>
-          <CardList items={items} layout={layout} dark={dark} labelledby={id} />
+          <CardList items={items} layout={layout} tone={cardTone} labelledby={id} />
         </div>
       </Container>
     </Band>
