@@ -1,14 +1,12 @@
 // Every Blog Post, not just the samples in pages.ts: migrated and future posts
 // alike must be accessible and show no broken images.
-import { readdirSync } from 'node:fs';
 import { test, expect } from '@playwright/test';
 import AxeBuilder from '@axe-core/playwright';
 import { revealAll } from './reveal-all';
+import { contentFiles } from '../src/lib/content-addresses';
 
 const WCAG_AA = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'];
-const addresses = readdirSync(new URL('../src/content/blog/', import.meta.url), { recursive: true, encoding: 'utf8' })
-  .filter((f) => f.endsWith('.md'))
-  .map((f) => `/${f.replace(/\.md$/, '')}/`);
+const addresses = [...contentFiles('blog').keys()];
 
 test.describe.configure({ mode: 'parallel' });
 

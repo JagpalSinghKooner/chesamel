@@ -1,9 +1,16 @@
 import { test, expect } from '@playwright/test';
 import { pages } from './pages';
+import { contentFiles } from '../src/lib/content-addresses';
 
 // ADR-0007: every page has one <h1>, and no heading skips a level on the way
-// down (an h2 may follow an h4; an h4 may not follow an h2).
-for (const path of pages) {
+// down (an h2 may follow an h4; an h4 may not follow an h2). Checked on every
+// page in pages.ts and every page built from a content file, Markdown bodies
+// included (their outline is set at build, src/lib/heading-levels.ts).
+const addresses = [...new Set([...pages, ...contentFiles().keys()])];
+
+test.describe.configure({ mode: 'parallel' });
+
+for (const path of addresses) {
   test(`${path} has one h1 and no skipped heading levels`, async ({ page }) => {
     await page.goto(path);
     const headings = await page

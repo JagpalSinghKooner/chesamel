@@ -1,16 +1,12 @@
 // Every Podcast, Webinar and Report, not just the samples in pages.ts, must be
 // accessible and show no broken images.
-import { readdirSync } from 'node:fs';
 import { test, expect } from '@playwright/test';
 import AxeBuilder from '@axe-core/playwright';
 import { revealAll } from './reveal-all';
+import { contentFiles } from '../src/lib/content-addresses';
 
 const WCAG_AA = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'];
-const addresses = ['podcasts', 'webinars', 'reports'].flatMap((collection) =>
-  readdirSync(new URL(`../src/content/${collection}/`, import.meta.url))
-    .filter((f) => f.endsWith('.md'))
-    .map((f) => `/${collection}/${f.replace(/\.md$/, '')}/`),
-);
+const addresses = [...contentFiles('podcasts', 'webinars', 'reports').keys()];
 
 test.describe.configure({ mode: 'parallel' });
 

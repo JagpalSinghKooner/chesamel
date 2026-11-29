@@ -1,10 +1,10 @@
 // What search engines, social cards and AI assistants read (#54): every page's
 // title, description, canonical, Open Graph, Twitter card and JSON-LD; the
 // SEO fields rendered from the content; robots.txt and llms.txt.
-import { readdirSync, readFileSync } from 'node:fs';
+import { readFileSync } from 'node:fs';
 import { test, expect, type Page, type APIRequestContext } from '@playwright/test';
 import { pages } from './pages';
-import { contentFiles } from '../scripts/seo-from-live';
+import { contentFiles } from '../src/lib/content-addresses';
 import { isNoindex } from '../src/noindex.mjs';
 import pageSeo from '../src/data/page-seo.json' with { type: 'json' };
 
@@ -12,9 +12,7 @@ const SITE = 'https://chesamel.com';
 // The 404 page is served at every unknown address, so it names none.
 const ADDRESSLESS = ['/404'];
 
-const blogAddresses = readdirSync(new URL('../src/content/blog/', import.meta.url), { recursive: true, encoding: 'utf8' })
-  .filter((f) => f.endsWith('.md'))
-  .map((f) => `/${f.replace(/\.md$/, '')}/`);
+const blogAddresses = [...contentFiles('blog').keys()];
 
 // The properties each JSON-LD type must carry. Google's required properties,
 // plus the ones the ticket names.
