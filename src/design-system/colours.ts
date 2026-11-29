@@ -136,6 +136,8 @@ export const roleGroups: RoleGroup[] = [
     title: 'Tints and overlays',
     roles: [
       { swatch: 'bg-control-on-light', use: 'The Qatar link on the white header' },
+      { swatch: 'bg-search-panel', use: 'The search panel under the header' },
+      { swatch: 'bg-control-hover-on-light', use: 'The search panel’s close button, hovered' },
       { swatch: 'bg-arrow-box', use: 'The arrow box on a Blog Post card.' },
       { swatch: 'bg-arrow-box-strong', use: 'The arrow box on Case Study cards and Pillar tiles.' },
       { swatch: 'bg-border-soft', use: 'Pillar tiles and the light Pager.' },

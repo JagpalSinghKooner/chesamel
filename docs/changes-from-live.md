@@ -96,6 +96,7 @@ Since 26 Nov the site copies live's colours 1:1 (ADR-0006). The one exception is
 | Form error box darker, and its text 12px, not 10px | `/contact/`, newsletter band (`error-fill`) | Rose rgb(255 74 125), 3.2:1 | rgb(211 61 104) | PR #51, PR #56 | Awaiting approval (PR #56) |
 | Job card tags on hover stay purple with a white outline | `/careers/` | see-through white, 3.8:1 | Indigo at 10% with a white outline | #42, PR #49, PR #56 | Awaiting approval (PR #49) |
 | Systango's orange button is darker | `/systango-partnership/` (`partner`) | rgb(240 147 0) under white text, 2.4:1 | rgb(168 103 0) | #43, PR #60 | Awaiting approval (PR #60) |
+| Search panel text darker: "/ enter your search term below…", "close search", the result count and the excerpts | search panel, every page (`SiteSearch.astro`, `body`) | rgb(127 132 140), 3.5:1 on the panel | rgb(60 70 77) | #13, PR #TBD | Awaiting approval (PR #TBD) |
 | Grey text on dark bands uses the AA grey everywhere: section text, card text, list text, eyebrows | dark bands on every page (`muted-on-dark`) | rgb(127 132 140) | rgb(134 139 147) | #43, PR #60 | Awaiting approval (PR #60) |
 
 **Also waiting for approval in PR #56, but left out of these tables because they copy live:** lime call-to-action buttons (item 2), the Pillar-coloured last button in Pillar and Service heroes (item 2), the Pillar-coloured rings and dark title on those heroes (item 3), and live's off-white page background (item 4).
@@ -151,6 +152,10 @@ Since 26 Nov the site copies live's colours 1:1 (ADR-0006). The one exception is
 | The homepage header also turns white while keyboard focus is in it; live's does on hover only | `/` | Keyboard users see the same as mouse users | #43, PR #60 | Awaiting approval (PR #60) |
 | Delivery model tiles show their text; live shows it on hover only | Pillar pages | Keyboard and touch users can read it | #43, PR #60 | Awaiting approval (PR #60) |
 | The full-width "Join us" photo is still, as live; the ticket's table had named the Careers strip a moving strip | `/careers/`, `/culture/`, `/who-we-are/our-team/` | Live shows one still photo there | #43, PR #60 | Awaiting approval (PR #60) |
+| Search results are Pagefind's: a bordered card per result with its title and a line of matching text, a count such as "198 results for marketing" on the left, and Pagefind's search box (a bordered box with a small icon inside and a "Clear" button). Live lists numbered titles ("/ 01") with two lines of text, "112 Results Found" on the right, under an underlined field | search panel, every page (`SiteSearch.astro`) | Pagefind replaces WordPress search; its ready-made UI, restyled with the theme's colours and fonts | #13, PR #TBD | Approved (#13 settled: approved deviation) |
+| The search button is 40px square, the height of the Qatar link beside it; live's is 48px, as are its other header controls | header, every page | One height across our header's controls (#43 made them 40px) | #13, PR #TBD | Awaiting approval (PR #TBD) |
+| On phones the search panel covers the page under the header, with a "close search" button. Live's sits inside the open menu, over its links, with the menu's buttons still showing below, and has no close button on phones (the search button closes it) | search panel, phones | The panel is a modal dialog, and a touch screen has no Escape key | #13, PR #TBD | Awaiting approval (PR #TBD) |
+| The search button's magnifier and the panel's cross are Lucide icons, a little different from live's | header, search panel | One icon set (`Icon`) | #13, PR #TBD | Approved (#13 settled) |
 | Culture's "Why Us?" list moves up and down in a window 460px high at every width; live's is 460px wide-screen and about 160px on phones | `/culture/` (Slider `orientation="vertical"`) | One height for the list | #43, PR #60 | Awaiting approval (PR #60) |
 
 ## Changed in content
@@ -179,6 +184,7 @@ Since 26 Nov the site copies live's colours 1:1 (ADR-0006). The one exception is
 | Page titles and search descriptions copied from live. 3 titles and 117 descriptions fall back to the item's first 155 characters, cut at a word | every page; each item's file or `src/data/page-seo.json` | Keep Google rankings through the switch | #54, PR #55 | Approved (#54 settled) |
 | Each page shares the same picture live uses. Without one it shares its own main picture, then one site picture (live's homepage share picture, cut to 1200×630) | every page; `public/images/share/chesamel.jpg` | Live has no default share picture | #54, PR #55 | Approved (#54, option A) |
 | Our own preferred-address, social-sharing and X/Twitter card tags replace live's | every page (canonical, Open Graph, `twitter:card`) | SEO standard | #54, PR #55 | Approved (#54 settled) |
+| The search panel is a labelled modal dialog: the cursor goes to the search box, Tab stays inside, Escape, "close search" or a click outside closes it, and focus returns to the search button | search panel, every page | Keyboard and screen-reader users | #13, PR #TBD | Approved (#13 settled) |
 | Sharing tags also give the language as British English and the share picture's size | every page (`og:locale en_GB`, image width and height) | Extras added in the PR | PR #55 | Merged, not explicitly approved (PR #55 extras) |
 | Our own structured data for search engines replaces live's: the organisation, website, page, breadcrumb, and each page's type (post, article, job, podcast episode, video, person, service) | every page (JSON-LD, `src/lib/structured-data.ts`) | Search and AI visibility | #54, PR #55 | Approved (#54 settled) |
 | Structured-data details: the "last changed" date is the publish date; job pages carry job type and location; offices carry country and postcode; the organisation logo is a 512px picture; no X/Twitter account named | `src/lib/structured-data.ts` | Judgement calls | PR #55 | Awaiting approval (PR #55) |
@@ -270,7 +276,7 @@ Older handoffs and PRs describe choices that were later reversed. None of these 
 | Ticket | What it will change relative to live | Status |
 | --- | --- | --- |
 | #44 | Insight detail pages to live, with a share bar on phones too, "Back to …" buttons going straight to each listing (live's Case Study one goes through a redirect), one related post at a time on phones, and no "0 min read" | Not started |
-| #13 | A search button in the header (live has one; ours isn't built yet) and a search box using Pagefind instead of WordPress search | Not started, blocked by #43 (PR #60) |
+| #13 | A search button in the header (live has one; ours isn't built yet) and a search box using Pagefind instead of WordPress search | In progress (PR #TBD); the rows above list its differences |
 | #14 | Arabic set up under `/ar/`, with one machine-translated sample post marked as a placeholder (it must be replaced or removed before #21) | Not started |
 | #15 | Sveltia CMS at `/admin/` replaces the WordPress admin for Content Editors | Not started, blocked by #14 |
 | #48 | Contact and newsletter forms send to HubSpot | Parked (29 Nov); blocks #21 |

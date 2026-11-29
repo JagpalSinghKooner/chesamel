@@ -10,6 +10,15 @@ export const brandButton = 'h-auto justify-start whitespace-normal font-semibold
 // Fulldev's `outline-none` clears the outline style, so this sets it again.
 export const focusOutline = 'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-solid';
 
+// The header's controls (Header, SiteSearch). They change colour at once on
+// hover, with no transition.
+export const headerControl = [brandButton, focusOutline, 'text-sm transition-none'];
+
+// The tinted ones: the Menu button, the Qatar link and the search button.
+// Translucent on the dark header, grey on the white one (its `data-tone`).
+export const headerTint =
+  'gap-2 rounded-md border-0 bg-control-on-dark px-4 py-2.5 text-inverse hover:bg-control-on-dark-hover focus-visible:outline-inverse group-data-[tone=light]/header:bg-control-on-light group-data-[tone=light]/header:text-heading group-data-[tone=light]/header:hover:bg-border group-data-[tone=light]/header:focus-visible:outline-heading';
+
 // cta: the call to action (live's Lime), on dark bands
 // primary: Indigo, on any background
 // dark: on light backgrounds    light: bordered, on light backgrounds

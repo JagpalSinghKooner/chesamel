@@ -4,7 +4,8 @@
 // page in <main>, and the footer. Props: `seo` (src/lib/seo.ts). The header's
 // look follows the page's address (src/data/header.ts). The page keeps focused
 // and scrolled-to elements clear of the header, which stays at the top (73px,
-// 103px from 1024px), with scroll padding 15px taller than it.
+// 103px from 1024px), with scroll padding 15px taller than it. Site search
+// indexes the page's <main> only (src/data/search.ts says which pages).
 import '../styles/global.css';
 import Header from '../components/organisms/Header.astro';
 import Footer from '../components/organisms/Footer.astro';
@@ -15,6 +16,7 @@ import { CLOUDFLARE_WEB_ANALYTICS_TOKEN } from 'astro:env/server';
 import { cloudflareBeacon } from '../lib/consent';
 import { palette } from '../data/theme';
 import { headerVariant } from '../data/header';
+import { inSearchIndex } from '../data/search';
 
 interface Props {
   // The page's title, description, image and structured data (Seo.astro).
@@ -47,7 +49,7 @@ const beacon = cloudflareBeacon(CLOUDFLARE_WEB_ANALYTICS_TOKEN);
     >
     <CookieBanner />
     <Header variant={headerVariant(Astro.url.pathname)} />
-    <main id="main" tabindex="-1">
+    <main id="main" tabindex="-1" data-pagefind-body={inSearchIndex(Astro.url.pathname) || undefined}>
       <slot />
     </main>
     <Footer />

@@ -5,6 +5,7 @@ import { satteri } from '@astrojs/markdown-satteri';
 import tailwindcss from '@tailwindcss/vite';
 import { isNoindex } from './src/noindex.mjs';
 import { headingLevels } from './src/lib/heading-levels.ts';
+import { searchIndex } from './src/search-index.mjs';
 
 export default defineConfig({
   site: 'https://chesamel.com',
@@ -12,6 +13,8 @@ export default defineConfig({
     sitemap({
       filter: (page) => !isNoindex(new URL(page).pathname),
     }),
+    // Site search (#13): Pagefind indexes the built pages.
+    searchIndex(),
   ],
   markdown: {
     // Sätteri is Astro's own Markdown processor; this adds one step to it.
