@@ -7,10 +7,12 @@
 // The panel is a modal dialog (Fulldev's Dialog parts, Data Slot): focus moves
 // in and stays in, Escape or a click outside closes it, and focus goes back to
 // the button. It is named "Search" by a label, not a heading, so the page's
-// heading order starts at its own <h1>. The search box, count and results are Pagefind's Component UI,
-// restyled through its CSS variables, which point at theme roles (ADR-0006).
-// Pagefind's index and UI are built with the site (src/search-index.mjs) and
-// loaded the first time the panel opens, so other pages carry none of it. They
+// heading order starts at its own <h1>.
+//
+// The search box, count and results are Pagefind's Component UI, restyled
+// through its CSS variables, which point at theme roles (ADR-0006). Pagefind's
+// index and UI are built with the site (src/search-index.mjs) and loaded the
+// first time the panel opens, so a page carries none of it until then. They
 // exist only in a build, not under `astro dev`.
 //
 // The button is the header's tinted control, square, and as tall as the Qatar
