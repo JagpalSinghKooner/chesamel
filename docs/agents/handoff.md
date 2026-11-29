@@ -21,6 +21,8 @@ Done when you can name every acceptance criterion, every settled decision and ev
 
 A choice the ticket doesn't settle stops the work: `needs-info`, a comment with the question that @mentions the Project Manager, and wait for the answer. The Project Manager answers by commenting from their own account (`JagpalSinghKooner`), and that comment restarts the ticket. A comment from anyone else does not, and nor does one from `chesamel-bot`, which chats also post as (ADR-0009, decision 15). The same goes for `needs-human`. Record each answer as a comment on the ticket. An answer that outlives the ticket also goes into the repo (`GLOSSARY.md`, an ADR or a `src/data/` file), and the ticket links to where.
 
+**Log every error or hiccup** (a flaky test, a tool or permission in the way, a ticket that contradicts itself, work left behind) as a row in `docs/agents/hiccups.md`, in the same pull request, so the Project Manager can see what keeps going wrong and fix it.
+
 ## Finishing a ticket
 
 The ticket is finished when its PR is merged with its checks green (`Build and test`, `URL parity on Preview`, `Cloudflare Pages`, and once #16 and #24 are live `Policy check` and `Agent review`), every acceptance criterion is ticked, and the handoff is posted.
