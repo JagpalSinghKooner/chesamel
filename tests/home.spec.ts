@@ -52,8 +52,9 @@ test('footer lists the offices, accreditations and legal links', async ({ page }
   const footer = page.getByRole('contentinfo');
 
   await expect(footer.getByRole('link', { name: 'Chesamel home' })).toHaveAttribute('href', '/');
+  // From 1024px the offices sit in a row; below it they are an accordion (section-layouts.spec.ts).
   for (const city of ['London', 'Doha', 'Riyadh', 'San Francisco', 'Stockholm', 'Lisbon', 'Sandton']) {
-    await expect(footer.getByText(city, { exact: true })).toBeVisible();
+    await expect(footer.getByRole('listitem').getByText(city, { exact: true })).toBeVisible();
   }
   await expect(footer.getByRole('link', { name: 'Chesamel on LinkedIn' })).toHaveAttribute('href', /linkedin\.com/);
   await expect(footer.getByRole('link', { name: 'HubSpot certified partner' })).toBeVisible();

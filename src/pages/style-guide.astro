@@ -265,13 +265,14 @@ const brand = paletteValues(themeCss, 'brand');
       (Object.keys(bandTones) as BandTone[]).map((tone) => (
         <Band label={`Band tone ${tone}`} tone={tone} space="40" data-band-sample={tone}>
           <Container width="medium">
-            <p class={tone === 'dark' || tone === 'indigo' ? 'text-inverse' : 'type-body'}><code>tone="{tone}"</code></p>
+            <p class={tone === 'dark' || tone === 'indigo' || tone === 'deep' ? 'text-inverse' : 'type-body'}><code>tone="{tone}"</code></p>
           </Container>
         </Band>
       ))
     }
-    <StyleGuideSample title="Header">
+    <StyleGuideSample title="Header" text="Live's three looks (src/data/header.ts): Black, turning white once the breadcrumb reaches it; always white; and the homepage's see-through dark, white on hover (shown as Black here).">
       <Header idPrefix="style-guide" />
+      <Header idPrefix="style-guide-white" variant="white" />
     </StyleGuideSample>
     <StyleGuideSample title="Hero">
       <Hero
@@ -422,37 +423,43 @@ const brand = paletteValues(themeCss, 'brand');
     </StyleGuideSample>
     <StyleGuideSample
       title="Sections"
-      text="Pages, Pillars and Services are lists of Sections, each drawn by its own Component. Shown here: stats, cards, points, the shared delivery models, the Group Brands and tabs."
+      text="Pages, Pillars and Services are lists of Sections, each drawn by its own Component, laid out as live (#43). Shown here: stats; intros split, in a row on Indigo and beside a photo; a Pair; cards as a grid, beside a Slider, as icon rows, as boxes and nine to a page; points as a pull-quote and beside a photo; the delivery models; the Group Brands; tabs; both Join us layouts; the newsletter band's social links; and the offices."
     >
       <Sections
+        accent="marketing"
         sections={[
-          { type: 'stats', items: [{ value: '150+', label: '/ People' }, { value: '17+', label: '/ Operating Countries' }] },
-          { type: 'cards', heading: 'Our Approach', tone: 'surface', layout: 'grid', links: [], items: [{ heading: 'Planning', text: 'Gearing up for growth.' }, { heading: 'Teamwork', text: 'Finding the right collaborators.' }] },
+          { type: 'stats', items: [{ value: '150+', label: '/ People' }, { value: '17+', label: '/ Operating Countries' }, { value: '16+', label: '/ Years in business' }] },
+          { type: 'intro', heading: 'An intro, split', paragraphs: ['The heading on the left, the text on the right from 1024px.'], imageSide: 'end', links: [], tone: 'light', layout: 'split' },
+          { type: 'intro', heading: 'An intro in a row', paragraphs: ['Each paragraph takes a column.', 'As live’s Discover our approach.'], imageSide: 'end', links: [{ label: 'Let’s chat', href: '/contact/', tone: 'dark' }], tone: 'indigo', layout: 'row' },
+          { type: 'intro', heading: 'An intro beside a photo', paragraphs: ['The photo fills its half of the band.'], image: { src: '/wp-content/uploads/2024/10/pexels-cookiecutter-19353800-scaled.jpg', alt: '' }, imageSide: 'end', links: [{ label: 'Book an assessment', href: '/contact/', tone: 'outline' }], tone: 'dark', layout: 'split' },
           {
-            type: 'cards',
-            heading: 'Why Us (as a slider)',
-            tone: 'dark',
-            layout: 'slider',
-            links: [],
-            items: [
-              { heading: 'Recognition', text: 'We recognise and reward our people.' },
-              { heading: 'Support', text: 'Private healthcare and an assistance programme.' },
-              { heading: 'Celebrate', text: 'Birthdays, anniversaries and cultural days.' },
-              { heading: 'Balance', text: 'Three days in the office, two from home.' },
-            ],
+            type: 'pair',
+            start: { type: 'intro', heading: 'A Pair: Mission', tagline: 'Think Global. Build Local.', paragraphs: ['Each half has its own background.'], imageSide: 'end', links: [{ label: 'What we do', href: '/what-we-do/', tone: 'dark' }], tone: 'indigo', layout: 'split' },
+            end: { type: 'cards', heading: 'Why Us?', tone: 'dark', layout: 'vertical', links: [], items: [{ heading: 'Recognition', text: 'We recognise and reward our people.' }, { heading: 'Support', text: 'Private healthcare.' }, { heading: 'Celebrate', text: 'Birthdays and cultural days.' }, { heading: 'Balance', text: 'Three days in the office.' }] },
           },
-          { type: 'points', heading: 'How we work', paragraphs: [], items: ['We help organisations find the right focus.', 'We connect research and strategy.'], note: 'Need clarity fast?' },
+          { type: 'cards', heading: 'Cards as a grid', tone: 'surface', layout: 'grid', links: [], items: [{ heading: 'Planning', text: 'Gearing up for growth.' }, { heading: 'Teamwork', text: 'Finding the right collaborators.' }, { heading: 'Collaboration', text: 'Syncing our values.' }] },
+          { type: 'cards', heading: '+ Cards beside a Slider', text: 'As What We Do’s Why Us.', tone: 'light', layout: 'beside', links: [{ label: 'Get in touch', href: '/contact/' }], items: [{ heading: 'We lead with knowledge', text: 'Strategic thinking.' }, { heading: 'We think people first', text: 'Designed around people.' }, { heading: 'We find the way', text: 'Focused on outcomes.' }, { heading: 'A fourth', text: 'So the Slider moves.' }] },
+          { type: 'cards', heading: 'Cards as icon rows', eyebrow: '/ bringing people together', tone: 'dark', layout: 'rows', links: [{ label: 'Our Culture', href: '/culture/' }], items: [{ heading: 'Recognition', text: 'We recognise and reward.', icon: 'award' }, { heading: 'Friendly', text: 'A dog-friendly office.', icon: 'dog' }] },
+          { type: 'cards', heading: 'Cards as boxes', tone: 'dark', layout: 'boxes', links: [], items: [{ heading: 'We work as a *Community.*', text: 'Marked words stand out.' }, { heading: 'We operate with *Momentum.*', text: 'With the brandmark in the corner.' }] },
+          { type: 'cards', heading: 'Cards nine to a page', tone: 'light', layout: 'paged', links: [], items: Array.from({ length: 10 }, (_, i) => ({ heading: `Partner ${i + 1}`, text: 'A partner brand.' })) },
+          { type: 'points', heading: 'How we work', paragraphs: [], items: ['We help organisations find the right focus.', 'We connect research and strategy.'], note: 'Need clarity fast? A pull-quote, its mark in the Pillar’s accent.', link: { label: 'Book an assessment', href: '/contact/' } },
+          { type: 'points', heading: 'Points beside a photo', paragraphs: ['As What We Do’s Exploratory Assessment.'], listLabel: '/ services & sub services', items: ['Marketing Audit', 'Workforce Audit'], image: { src: '/wp-content/uploads/2024/10/pexels-cookiecutter-19353800-scaled.jpg', alt: '' } },
           { type: 'deliveryModels', heading: 'Our Delivery Models' },
-          { type: 'brands', heading: 'Our Group Brands', links: [], tone: 'dark' },
+          { type: 'brands', heading: 'Our Group Brands', text: 'Its text and buttons beside the heading.', links: [{ label: 'Our Network', href: '/who-we-are/network/' }], tone: 'dark' },
           {
             type: 'tabs',
             heading: 'Providing expertise',
+            eyebrow: '/ select a service below',
             paragraphs: [],
             items: [
-              { title: 'Marketing Engine', paragraphs: ['Strategic marketing that drives measurable impact.'], list: ['Branding', 'Research & Data'] },
-              { title: 'Hybrid Workforce', paragraphs: ['A hybrid workforce that builds stronger teams.'], list: ['Talent Hub'] },
+              { title: 'Marketing Engine', paragraphs: ['Strategic marketing that drives measurable impact.'], listLabel: '/ services & sub services', list: ['Branding', 'Research & Data'], href: '/services/marketing-engine/', linkLabel: 'Explore Marketing Transformation' },
+              { title: 'Hybrid Workforce', paragraphs: ['A hybrid workforce that builds stronger teams.'], list: ['Talent Hub'], href: '/services/hybrid-workforce/' },
             ],
           },
+          { type: 'joinUs', heading: '+ Join us (split)', text: 'Team photos pass beside the text.', layout: 'split', tone: 'deep', members: ['john-cofie', 'emma-cofie', 'calvin-reeves', 'arabella-warden'], links: [{ label: 'Our Team', href: '/who-we-are/our-team/', tone: 'light' }, { label: 'Careers', href: '/careers/', tone: 'primary' }] },
+          { type: 'joinUs', heading: 'Join us (full)', text: 'Under a full-width photo.', layout: 'full', tone: 'deep', members: [], links: [{ label: 'Get in touch', href: '/contact/' }] },
+          { type: 'newsletter', eyebrow: '/ keep up-to-date', heading: 'Join our Community', social: true },
+          { type: 'offices', eyebrow: '/ our worldwide office locations', heading: 'Our Other Locations', text: 'The head office over its map, then the others.' },
         ]}
       />
     </StyleGuideSample>

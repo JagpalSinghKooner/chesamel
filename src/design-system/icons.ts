@@ -105,5 +105,3 @@ export type IconName = keyof typeof interfaceIcons | keyof typeof brandIcons;
 
 export const icons: Record<IconName, IconEntry> = { ...interfaceIcons, ...brandIcons };
 
-// Every icon's name, for content files that pick one (a card's icon).
-export const iconNames = Object.keys(icons) as [IconName, ...IconName[]];

@@ -11,7 +11,7 @@ import { z } from 'astro/zod';
 import { pillarSlugs, teamSlugs } from '../data/taxonomy';
 import { text, date, image, seo, countryCode } from './schema-parts';
 import { spaceSteps, type Space } from '../components/lib/layout';
-import { iconNames } from '../design-system/icons';
+import { cardIcons } from '../design-system/card-icons';
 
 // A button. `tone` copies live where a Section's buttons differ from the
 // usual (src/components/lib/button.ts, linkTones).
@@ -66,7 +66,7 @@ const cards = z.object({
   tone: bandTone.default('light'),
   layout: z.enum(['grid', 'slider', 'beside', 'rows', 'vertical', 'boxes', 'paged']).default('grid'),
   links: z.array(link).default([]),
-  items: z.array(z.object({ heading: text, text: text.optional(), image: image.optional(), icon: z.enum(iconNames).optional(), href: text.optional() })).min(1),
+  items: z.array(z.object({ heading: text, text: text.optional(), image: image.optional(), icon: z.enum(cardIcons).optional(), href: text.optional() })).min(1),
 });
 
 const sectionTypes = [

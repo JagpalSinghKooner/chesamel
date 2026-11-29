@@ -141,17 +141,18 @@ test('style-guide page shows the Heading, Tag, Band and Container atoms (ADR-000
 test('style-guide page shows the header, footer, hero, Pillar cards, CTA, Blog Post and cookie banner Components', async ({ page }) => {
   await page.goto('/style-guide/');
   const components = page.locator('[data-style-guide="components"]');
-  await expect(components.locator('[data-header]')).toBeVisible();
+  await expect(components.locator('[data-header]')).toHaveCount(2);
+  for (const header of await components.locator('[data-header]').all()) await expect(header).toBeVisible();
   await expect(components.locator('footer')).toBeVisible();
   for (const name of ['hero', 'pillar-cards', 'cta', 'blog-post-card', 'blog-post-listing', 'cookie-banner']) {
     await expect(components.locator(`[data-component="${name}"]`).first()).toBeVisible();
   }
 });
 
-test('style-guide page shows the page hero, Office list, Team Member card and Section Components', async ({ page }) => {
+test('style-guide page shows the page hero, Office card, Team Member card and Section Components', async ({ page }) => {
   await page.goto('/style-guide/');
   const components = page.locator('[data-style-guide="components"]');
-  for (const name of ['page-hero', 'office-list', 'team-card', 'section-stats', 'section-cards', 'section-points', 'section-delivery-models', 'section-brands', 'section-tabs']) {
+  for (const name of ['page-hero', 'office-card', 'contact-details', 'team-card', 'section-stats', 'section-cards', 'section-points', 'section-delivery-models', 'section-brands', 'section-tabs']) {
     await expect(components.locator(`[data-component="${name}"]`).first()).toBeVisible();
   }
 });

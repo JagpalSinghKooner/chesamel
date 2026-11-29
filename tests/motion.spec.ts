@@ -148,10 +148,8 @@ test.describe('Slider', () => {
     const sliders: [string, string][] = [
       ['/', 'What’s holding your business back?'],
       ['/who-we-are/', 'Our Approach'],
-      ['/who-we-are/', 'Our leadership'],
       ['/what-we-do/', 'How we deliver solutions based on your business transformation requirements'],
-      ['/who-we-are/network/', 'Our Partner Brands'],
-      ['/contact/', 'Other offices'],
+      ['/contact/', 'Our Other Locations'],
       ['/who-we-are/our-team/', 'Latest Insights'],
     ];
     for (const [path, name] of sliders) {
