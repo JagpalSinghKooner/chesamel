@@ -53,7 +53,8 @@ const beside = !panel && (layout === 'beside' || layout === 'rows');
           <SectionHeading id={id} heading={heading} eyebrow={eyebrow} text={text} tone={onTone} />
           {actions.length > 0 && <ButtonRow actions={actions} class="mt-8 lg:mt-14" />}
         </div>
-        <div class:list={[!beside && 'mt-10 lg:mt-14']}>
+        {/* min-w-0: a Slider inside a grid column must not widen it. */}
+        <div class:list={['min-w-0', !beside && 'mt-10 lg:mt-14']}>
           <CardList items={items} layout={layout} tone={onTone} labelledby={id} pagerLabel={`${heading} pages`} />
         </div>
       </Container>
