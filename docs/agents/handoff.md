@@ -19,6 +19,8 @@ A choice the ticket doesn't settle stops the work: `needs-info`, a comment with 
 
 The ticket is finished when its PR is merged with CI and the Preview green, every acceptance criterion is ticked, and the handoff is posted.
 
+Every PR that changes, removes or adds anything relative to live chesamel.com adds its rows to `docs/changes-from-live.md` in the same PR: what, where, why, source and status. When an approval arrives, including one given as a comment on a ticket, the next PR (or whoever records the approval) updates that row's status and names where the approval was given.
+
 Every PR that changes layout or colour lists each changed Section with live chesamel.com's measured values (at 1440px and 390px wide) next to the Tailwind classes or theme roles chosen, and marks each one "matches" or "approved deviation: <which>". For example:
 
 | Section | Property | Live 1440 | Live 390 | Classes | |
