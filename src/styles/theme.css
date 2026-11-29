@@ -201,7 +201,7 @@
 
   /* The search panel under the header (#13), and its close button hovered. */
   --search-panel: rgb(245 245 245 / 0.95);
-  --control-hover-on-light: rgb(127 132 140 / 0.1);
+  --control-on-light-hover: rgb(127 132 140 / 0.1);
 
 
   /* AA: live's Systango orange is rgb(240 147 0); under white text 2.4:1. The "Learn More" button on Systango's page. */
@@ -346,7 +346,7 @@
   --header-rule: color-mix(in srgb, #3c464d 20%, transparent);
   --control-on-light: color-mix(in srgb, #141e25 10%, transparent);
   --search-panel: color-mix(in srgb, #ffffff 95%, transparent);
-  --control-hover-on-light: color-mix(in srgb, #7f848c 10%, transparent);
+  --control-on-light-hover: color-mix(in srgb, #7f848c 10%, transparent);
 
 
   --partner: #a86700;
@@ -558,6 +558,6 @@
   --color-header-rule: var(--header-rule);
   --color-control-on-light: var(--control-on-light);
   --color-search-panel: var(--search-panel);
-  --color-control-hover-on-light: var(--control-hover-on-light);
+  --color-control-on-light-hover: var(--control-on-light-hover);
   --color-partner: var(--partner);
 }

@@ -2,12 +2,28 @@
 // Pagefind index built with the site.
 import { test, expect, type Page } from '@playwright/test';
 import AxeBuilder from '@axe-core/playwright';
+import { insights } from './search-titles';
 
 const WCAG_AA = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'];
 
 const searchButton = (page: Page) => page.locator('header').getByRole('button', { name: 'Search' });
 const panel = (page: Page) => page.getByRole('dialog', { name: 'Search' });
 const resultLinks = (page: Page) => panel(page).locator('.pf-result-link');
+
+// Asks the index directly, through Pagefind's own API, for the addresses of
+// each query's results, best first.
+async function ask(page: Page, queries: string[]): Promise<string[][]> {
+  return page.evaluate(async (queries) => {
+    const pagefind = await import(/* @vite-ignore */ '/pagefind/pagefind.js');
+    await pagefind.init();
+    const answers: string[][] = [];
+    for (const query of queries) {
+      const { results } = await pagefind.search(query);
+      answers.push(await Promise.all(results.slice(0, 3).map(async (r: { data: () => Promise<{ url: string }> }) => (await r.data()).url)));
+    }
+    return answers;
+  }, queries);
+}
 
 async function search(page: Page, query: string) {
   await searchButton(page).click();
@@ -37,11 +53,40 @@ for (const { kind, title, body, href } of finds) {
   });
 }
 
-test('the index holds each page’s main content only, not its header or footer', async ({ page }) => {
-  await page.goto('/who-we-are/');
-  // Pagefind indexes only what is inside data-pagefind-body.
-  await expect(page.locator('[data-pagefind-body]')).toHaveCount(1);
-  await expect(page.locator('main[data-pagefind-body]')).toHaveCount(1);
+// Words only, for comparing titles.
+const words = (title: string) => title.toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
+const titleAt = new Map(insights.map((i) => [i.href, words(i.title)]));
+
+test('every Insight is the first result for its own title', async ({ page }) => {
+  await page.goto('/404');
+  const answers = await ask(page, insights.map((i) => i.title));
+  // Where another Insight's title holds the same words (a former news item
+  // posted twice, a Webinar named after a post), either may come first, and
+  // the other must follow it.
+  const missed = insights
+    .filter((insight, n) => {
+      const answer = answers[n];
+      const place = answer.indexOf(insight.href);
+      if (place === 0) return false;
+      return place === -1 || !answer.slice(0, place).every((href) => titleAt.get(href)?.includes(words(insight.title)));
+    })
+    .map((i) => `${i.title} (${i.href})`);
+  expect(insights.length).toBeGreaterThan(200);
+  expect(missed).toEqual([]);
+});
+
+test('an Insight whose text never repeats its title is found by the title', async ({ page }) => {
+  // This Webinar is a video with no written text, so its title is all there is.
+  await page.goto('/404');
+  const [answer] = await ask(page, ['Cloud Predictions for a Transitioning Year']);
+  expect(answer[0]).toBe('/webinars/chesamel-in-discussion-cloud-predictions-for-a-transitioning-year/');
+});
+
+test('the index holds each page’s own content, not its header, footer or buttons', async ({ page }) => {
+  await page.goto('/404');
+  // A header menu, footer lines and buttons on many pages: none is found.
+  const phrases = ['"Culture & Careers"', '"All rights reserved"', '"Cookie settings"', '"min read"', '"Back to Case Studies"'];
+  expect(await ask(page, phrases)).toEqual(phrases.map(() => []));
 });
 
 test('the panel is a labelled modal dialog: focus moves in, stays in, and returns to the button', async ({ page }) => {
@@ -72,11 +117,49 @@ test('the panel is a labelled modal dialog: focus moves in, stays in, and return
   await expect(button).toBeFocused();
 });
 
-test('on a phone the search button is in the menu', async ({ page }) => {
+test('on a phone the search button is in the menu, and "close search" closes the panel', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto('/culture/');
   await page.getByRole('button', { name: 'Menu' }).click();
   await search(page, 'Cloudscene');
+  await expect(resultLinks(page).first()).toHaveAttribute('href', '/case-studies/targeted-marketing-for-cloudscene/');
+  // A phone has no Escape key, so the panel's own button closes it.
+  await panel(page).getByRole('button', { name: 'close search' }).click();
+  await expect(panel(page)).toBeHidden();
+  await expect(searchButton(page)).toBeFocused();
+});
+
+test('the number of results is announced', async ({ page }) => {
+  await page.goto('/');
+  await searchButton(page).click();
+  const box = panel(page).getByRole('searchbox');
+  await expect(box).toBeFocused();
+  // Pagefind says the count in a live region for a moment, then clears it, so
+  // everything said there is recorded.
+  await page.evaluate(() => {
+    const said: string[] = ((window as unknown as { said: string[] }).said = []);
+    new MutationObserver(() => {
+      for (const region of document.querySelectorAll('[data-pagefind-announcer] [aria-live]')) if (region.textContent) said.push(region.textContent);
+    }).observe(document.body, { subtree: true, childList: true, characterData: true });
+  });
+  await box.fill('Cloudscene');
+  await expect(panel(page).locator('pagefind-summary')).toContainText(/\d+ results? for Cloudscene/);
+  await expect.poll(() => page.evaluate(() => (window as unknown as { said: string[] }).said)).toContainEqual(expect.stringMatching(/\d+ results? for Cloudscene/));
+});
+
+test('if search fails to load, the panel says so and can try again', async ({ page }) => {
+  await page.route('**/pagefind/pagefind-component-ui.js', (route) => route.abort());
+  await page.goto('/');
+  await searchButton(page).click();
+  const alert = panel(page).getByRole('alert');
+  await expect(alert).toContainText('Search couldn’t load.');
+
+  await page.unrouteAll();
+  await alert.getByRole('button', { name: 'Try again' }).click();
+  await expect(alert).toBeHidden();
+  const box = panel(page).getByRole('searchbox');
+  await expect(box).toBeFocused();
+  await box.fill('Cloudscene');
   await expect(resultLinks(page).first()).toHaveAttribute('href', '/case-studies/targeted-marketing-for-cloudscene/');
 });
 

@@ -17,6 +17,7 @@ import { cloudflareBeacon } from '../lib/consent';
 import { palette } from '../data/theme';
 import { headerVariant } from '../data/header';
 import { inSearchIndex } from '../data/search';
+import { clearOfHeader } from '../components/lib/header';
 
 interface Props {
   // The page's title, description, image and structured data (Seo.astro).
@@ -29,7 +30,7 @@ const beacon = cloudflareBeacon(CLOUDFLARE_WEB_ANALYTICS_TOKEN);
 ---
 
 <!doctype html>
-<html lang="en" data-palette={palette} class="scroll-pt-22 lg:scroll-pt-31">
+<html lang="en" data-palette={palette} class={clearOfHeader}>
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />

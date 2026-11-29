@@ -29,7 +29,7 @@ const groups = [
 
 {
   groups.map((g) => (
-    <aside aria-labelledby={g.id} class:list={[below && 'mt-16 border-t border-border pt-8']} data-component="label-links">
+    <aside aria-labelledby={g.id} class:list={[below && 'mt-16 border-t border-border pt-8']} data-component="label-links" data-pagefind-ignore>
       <Heading level={2} look="tag" id={g.id}>{g.heading}</Heading>
       <ul class:list={['mt-4 grid gap-3', below && 'sm:grid-cols-2']}>
         {g.links.map((l) => (

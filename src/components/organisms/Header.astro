@@ -25,6 +25,7 @@
 // (ADR-0005).
 import { Button } from '@/components/ui/button';
 import { headerControl, headerTint } from '../lib/button';
+import { headerRow } from '../lib/header';
 import Container from '../atoms/Container.astro';
 import Logo from '../atoms/Logo.astro';
 import Icon from '../atoms/Icon.astro';
@@ -51,7 +52,7 @@ const menuId = `${idPrefix}-menu`;
   data-variant={variant}
   data-tone={variant === 'white' ? 'light' : 'dark'}
 >
-  <Container class="flex min-h-18 items-center justify-between gap-4 lg:min-h-25.5">
+  <Container class:list={[headerRow, 'flex items-center justify-between gap-4']}>
     <a href="/" aria-label="Chesamel home" class="-ml-2 flex shrink-0 rounded-md focus-visible:outline-2 focus-visible:outline-inverse group-data-[tone=light]/header:focus-visible:outline-heading">
       <span class="flex group-data-[tone=light]/header:hidden"><Logo variant="lockup" tone="on-dark" height={32} /></span>
       <span class="hidden group-data-[tone=light]/header:flex"><Logo variant="lockup" tone="on-light" height={32} /></span>

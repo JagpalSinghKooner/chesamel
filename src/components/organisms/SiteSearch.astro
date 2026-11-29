@@ -21,7 +21,8 @@
 import { Dialog, DialogClose, DialogDescription, DialogOverlay, DialogPortal, DialogTrigger } from '@/components/ui/dialog';
 import Container from '../atoms/Container.astro';
 import Icon from '../atoms/Icon.astro';
-import { focusOutline, headerControl, headerTint } from '../lib/button';
+import { focusOutline, headerControl, headerTint, textLink } from '../lib/button';
+import { underHeader } from '../lib/header';
 ---
 
 <Dialog data-site-search>
@@ -36,12 +37,21 @@ import { focusOutline, headerControl, headerTint } from '../lib/button';
     <Icon name="search" class="size-4 xl:size-4.5" stroke-width={2.5} />
   </DialogTrigger>
   <DialogPortal>
+    {/*
+      Fulldev's DialogContent brings its own dimming, blurring overlay and a
+      centred box, so the panel is the content part written out: a see-through
+      overlay keeps the header in view, and the z-index is Fulldev's own, so
+      the panel stacks as its dialogs do.
+    */}
     <DialogOverlay class="bg-transparent supports-backdrop-filter:backdrop-blur-none" />
     <div
       data-slot="dialog-content"
       hidden
       aria-label="Search"
-      class="fixed inset-x-0 bottom-0 top-18.25 overflow-y-auto bg-search-panel pb-10 pt-10 text-heading outline-none backdrop-blur-sm transition-opacity duration-500 data-starting-style:opacity-0 data-ending-style:opacity-0 lg:top-25.75 lg:py-24"
+      class:list={[
+        underHeader,
+        'fixed inset-x-0 bottom-0 overflow-y-auto bg-search-panel py-10 text-heading outline-none backdrop-blur-sm transition-opacity duration-500 data-starting-style:opacity-0 data-ending-style:opacity-0 lg:py-24',
+      ]}
       style="z-index: calc(var(--dialog-content-stack-index, 0) * 2 + 101)"
       data-search-panel
     >
@@ -51,13 +61,17 @@ import { focusOutline, headerControl, headerTint } from '../lib/button';
           <DialogClose
             class:list={[
               focusOutline,
-              'h-auto shrink-0 gap-3.5 rounded-none border-0 bg-transparent px-4.5 py-4 text-sm leading-5 font-medium text-body transition-colors duration-300 hover:bg-control-hover-on-light focus-visible:outline-focus lg:text-xl lg:leading-5',
+              'h-auto shrink-0 gap-3.5 rounded-none border-0 bg-transparent px-4.5 py-4 text-sm leading-5 font-medium text-body transition-colors duration-300 hover:bg-control-on-light-hover focus-visible:outline-focus lg:text-xl lg:leading-5',
             ]}
           >
             <Icon name="close" class="size-3 text-emphasis" stroke-width={3.5} />
             close search
           </DialogClose>
         </div>
+        <p class="mt-7 text-heading" role="alert" hidden data-search-error>
+          Search couldn’t load.
+          <button type="button" class:list={[textLink, focusOutline, 'cursor-pointer font-semibold text-emphasis focus-visible:outline-focus']} data-search-retry>Try again</button>
+        </p>
         {/* Pagefind's styles reset its own elements, so the spacing sits on wrappers. */}
         <div class="mt-7"><pagefind-input placeholder="search..."></pagefind-input></div>
         <div class="mt-4.5"><pagefind-summary></pagefind-summary></div>
@@ -83,14 +97,15 @@ import { focusOutline, headerControl, headerTint } from '../lib/button';
     --pf-border: var(--border);
     --pf-border-focus: var(--border-strong);
     --pf-hover: var(--panel);
-    --pf-mark: var(--heading);
+    /* The matched words: Indigo and bold, clear against the excerpt's grey. */
+    --pf-mark: var(--emphasis);
     --pf-skeleton: var(--border);
     --pf-skeleton-shine: var(--page);
     --pf-outline-focus: var(--focus);
     --pf-error-bg: var(--page);
     --pf-error-border: var(--error);
-    --pf-error-text: var(--error-fill);
-    --pf-error-text-secondary: var(--error-fill);
+    --pf-error-text: var(--heading);
+    --pf-error-text-secondary: var(--body);
     --pf-shadow-sm: none;
     --pf-border-radius: var(--radius);
     --pf-input-height: calc(var(--spacing) * 10);
@@ -111,26 +126,53 @@ import { focusOutline, headerControl, headerTint } from '../lib/button';
 <script>
   // The first time a panel opens, load Pagefind's Component UI (its script
   // draws the search box and results into the panel); each time, put the
-  // cursor in the search box, as live does.
-  let pagefind: Promise<unknown> | undefined;
+  // cursor in the search box, as live does. If loading fails, the panel says
+  // so and offers to try again; the next open tries again too.
+  const BUNDLE = '/pagefind/pagefind-component-ui';
+  let loading: Promise<void> | undefined;
+  let attempts = 0;
+
   const loadPagefind = () => {
-    if (pagefind) return pagefind;
-    const css = document.createElement('link');
-    css.rel = 'stylesheet';
-    css.href = '/pagefind/pagefind-component-ui.css';
-    document.head.append(css);
-    const script = '/pagefind/pagefind-component-ui.js';
-    pagefind = import(/* @vite-ignore */ script).then(() => customElements.whenDefined('pagefind-input'));
-    return pagefind;
+    loading ??= (async () => {
+      attempts += 1;
+      if (!document.querySelector('link[data-pagefind-css]:not([data-failed])')) {
+        const css = document.createElement('link');
+        css.rel = 'stylesheet';
+        css.href = `${BUNDLE}.css`;
+        css.dataset.pagefindCss = '';
+        css.addEventListener('error', () => (css.dataset.failed = ''));
+        document.head.append(css);
+      }
+      // The browser remembers a failed import by its address, so a retry asks
+      // for a fresh one.
+      const script = attempts === 1 ? `${BUNDLE}.js` : `${BUNDLE}.js?retry=${attempts}`;
+      await import(/* @vite-ignore */ script);
+      await customElements.whenDefined('pagefind-input');
+    })().catch((error) => {
+      loading = undefined;
+      throw error;
+    });
+    return loading;
   };
 
   for (const search of document.querySelectorAll<HTMLElement>('[data-site-search]')) {
     // Found now: while open, the panel is moved to the end of <body>.
     const panel = search.querySelector<HTMLElement>('[data-search-panel]')!;
-    search.addEventListener('dialog:change', async (event) => {
-      if (!(event as CustomEvent<{ open: boolean }>).detail.open) return;
-      await loadPagefind();
-      requestAnimationFrame(() => panel.querySelector('input')?.focus());
+    const error = panel.querySelector<HTMLElement>('[data-search-error]')!;
+
+    const start = async () => {
+      try {
+        await loadPagefind();
+        error.hidden = true;
+        requestAnimationFrame(() => panel.querySelector('input')?.focus());
+      } catch {
+        error.hidden = false;
+      }
+    };
+
+    search.addEventListener('dialog:change', (event) => {
+      if ((event as CustomEvent<{ open: boolean }>).detail.open) start();
     });
+    panel.querySelector('[data-search-retry]')!.addEventListener('click', start);
   }
 </script>
