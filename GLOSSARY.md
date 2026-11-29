@@ -70,7 +70,7 @@ _Avoid_: Builder, engineer
 The Role that owns URLs, redirects and search metadata.
 
 **Reviewer**:
-The Role that checks the quality of each ticket's work against the Design Brief, brand and ADRs. Whether the whole Change Request matches what was asked is the Coordinator's check, not the Reviewer's.
+The Role that checks the quality of each ticket's work against live chesamel.com (which wins), the Design Brief, the brand and the ADRs. Whether the whole Change Request matches what was asked is the Coordinator's check, not the Reviewer's.
 _Avoid_: QA, tester
 
 ## Harness
@@ -108,7 +108,7 @@ The label a ticket carries from the moment the dispatcher starts it until its pu
 What every Site Agent knows regardless of Role: `AGENTS.md`, this glossary, the ADRs and `docs/agents/handoff.md`, plus the brand guidelines when a ticket names them (#23).
 
 **Diary**:
-A Site Agent's own record of what happened on each piece of work and the Feedback it received. Written freely, never treated as truth on its own.
+A Site Agent's record of what happened on each piece of work and the Feedback it received. Each entry is written by a workflow step from Feedback, never by the agent itself (#25), and is never treated as truth on its own.
 _Avoid_: Log, memory
 
 **Feedback**:

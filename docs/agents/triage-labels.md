@@ -25,4 +25,4 @@ These are this repo's own, beyond the five triage roles:
 | `needs-human` | The fix rounds ran out or a run hit a cap; only the Project Manager's own account restarts it (#24) |
 | `agent-pr` | A pull request the Developer job opened, as against one from the Project Manager or a local window (#17) |
 | `status` | The pinned Site Agent status issue (#77) |
-| `change-request` | A parent issue holding a Requester's Change Request (#16, used from #18) |
+| `change-request` | A request issue for the Coordinator to split into Role tickets: the Project Manager's own requests on GitHub from #79, and Requesters' Change Requests from Slack from #18 (#16 uses it to find a Change Request's pull requests) |

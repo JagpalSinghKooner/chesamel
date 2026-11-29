@@ -30,7 +30,7 @@ Tickets are run by Site Agents on GitHub Actions (`anthropics/claude-code-action
 
 **Chats post as the bot.** A Deciding chat or a local window posts on GitHub as `chesamel-bot`, never with the Project Manager's login: run `export GH_TOKEN=$(node scripts/bot-token.mjs)` first (it mints a one-hour App token from the key in the Mac's Keychain, #23 and #74) and commit as `chesamel-bot[bot]`. So a bot comment never counts as the Project Manager: only a comment typed from `JagpalSinghKooner`'s own account restarts a `needs-info` or `needs-human` ticket.
 
-**Bootstrap exception:** the engine's tickets (#23, #16, #17, #24) and the status issue (#77) are worked from fresh local windows the Project Manager opens, because the harness can't run them before it exists. The Project Manager merges each.
+**Bootstrap exception:** these tickets need workflow or rule-path changes, or come before the harness can run them, so they are worked from fresh local windows the Project Manager opens: the engine (#23, #16, #17, #24), the status issue (#77), Role scope (#95), the four added Roles (#79, #80, #81, #82) and the learning loop (#25, #26). Each posts as `chesamel-bot`, pushes workflow files through `bot-token.mjs --maintainer`, and is merged by the Project Manager (ADR-0009).
 
 **Requests before Slack:** the Project Manager writes a plain request as a GitHub issue from their own account, and the Coordinator splits it into Role tickets (#79). Slack (#18, #19) comes after the parity work and before the employee trial (#20), which comes before the DNS switch (#21, ADR-0009).
 
