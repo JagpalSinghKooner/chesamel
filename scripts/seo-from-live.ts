@@ -58,10 +58,11 @@ function pageAddresses(): string[] {
     .map((entry) => entry.path);
 }
 
-// Every content file, by the address it is served at.
-export function contentFiles(): Map<string, URL> {
+// Every content file (or those in the collections named), by the address it is served at.
+export function contentFiles(...collections: string[]): Map<string, URL> {
   const files = new Map<string, URL>();
   for (const [collection, prefix] of Object.entries(COLLECTION_PREFIXES)) {
+    if (collections.length > 0 && !collections.includes(collection)) continue;
     const dir = new URL(`${collection}/`, CONTENT);
     for (const file of readdirSync(dir, { recursive: true, encoding: 'utf8' }).filter((f) => f.endsWith('.md'))) {
       files.set(`${prefix}/${file.replace(/\.md$/, '')}/`, new URL(file, dir));

@@ -1,8 +1,10 @@
 // @ts-check
 import { defineConfig, envField } from 'astro/config';
 import sitemap from '@astrojs/sitemap';
+import { satteri } from '@astrojs/markdown-satteri';
 import tailwindcss from '@tailwindcss/vite';
 import { isNoindex } from './src/noindex.mjs';
+import { headingLevels } from './src/lib/heading-levels.ts';
 
 export default defineConfig({
   site: 'https://chesamel.com',
@@ -11,6 +13,11 @@ export default defineConfig({
       filter: (page) => !isNoindex(new URL(page).pathname),
     }),
   ],
+  markdown: {
+    // Sätteri is Astro's own Markdown processor; this adds one step to it.
+    // Every Markdown body gets an outline below its page's h1 (#58).
+    processor: satteri({ hastPlugins: [headingLevels] }),
+  },
   env: {
     schema: {
       // Cloudflare Web Analytics (#12). Set in the Cloudflare Pages project's

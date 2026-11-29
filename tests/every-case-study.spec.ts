@@ -1,19 +1,15 @@
 // Every Case Study and Industry page, not just the samples in pages.ts:
 // migrated and future ones alike must be accessible and show no broken images.
-import { readdirSync } from 'node:fs';
 import { test, expect } from '@playwright/test';
 import AxeBuilder from '@axe-core/playwright';
 import { revealAll } from './reveal-all';
+import { contentFiles } from '../scripts/seo-from-live';
 
 const WCAG_AA = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'];
-const addressesIn = (folder: string) =>
-  readdirSync(new URL(`../src/content/${folder}/`, import.meta.url))
-    .filter((f) => f.endsWith('.md'))
-    .map((f) => `/${folder}/${f.replace(/\.md$/, '')}/`);
 
 test.describe.configure({ mode: 'parallel' });
 
-for (const address of [...addressesIn('case-studies'), ...addressesIn('industries')]) {
+for (const address of [...contentFiles('case-studies', 'industries').keys()]) {
   test(`${address} is accessible and its images load`, async ({ page, request }) => {
     expect((await page.goto(address, { waitUntil: 'domcontentloaded' }))?.status()).toBe(200);
 

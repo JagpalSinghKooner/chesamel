@@ -158,19 +158,29 @@
   .blog-body > * + * {
     margin-top: 1.25rem;
   }
-  .blog-body :is(h2, h3, h4) {
+  /*
+    Headings are styled by their look, not their element. The build moves
+    body headings to new levels (src/lib/heading-levels.ts, #58), and a
+    moved heading keeps its old level in data-look. A heading without one is
+    styled by its element. The h1, h5 and h6 looks have no style here.
+  */
+  .blog-body :is(h2, h3, h4):not([data-look]),
+  .blog-body :is([data-look="h2"], [data-look="h3"], [data-look="h4"]) {
     margin-top: 2.5rem;
     font-weight: 500;
     line-height: 1.15;
     color: var(--heading);
   }
-  .blog-body h2 {
+  .blog-body h2:not([data-look]),
+  .blog-body [data-look="h2"] {
     font-size: 1.75rem;
   }
-  .blog-body h3 {
+  .blog-body h3:not([data-look]),
+  .blog-body [data-look="h3"] {
     font-size: 1.375rem;
   }
-  .blog-body h4 {
+  .blog-body h4:not([data-look]),
+  .blog-body [data-look="h4"] {
     font-size: 1.125rem;
   }
   .blog-body a {

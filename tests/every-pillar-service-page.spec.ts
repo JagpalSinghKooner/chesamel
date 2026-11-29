@@ -1,20 +1,15 @@
 // Every Pillar, Service and standard Page, not just the samples in pages.ts:
 // migrated and future ones alike must be accessible and show no broken images.
-import { readdirSync } from 'node:fs';
 import { test, expect } from '@playwright/test';
 import AxeBuilder from '@axe-core/playwright';
 import { revealAll } from './reveal-all';
+import { contentFiles } from '../scripts/seo-from-live';
 
 const WCAG_AA = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'];
-// Every .md under a folder, as the address its path gives.
-const addressesIn = (folder: string, prefix: string) =>
-  (readdirSync(new URL(`../src/content/${folder}/`, import.meta.url), { recursive: true }) as string[])
-    .filter((f) => f.endsWith('.md'))
-    .map((f) => `${prefix}${f.replace(/\.md$/, '')}/`);
 
 test.describe.configure({ mode: 'parallel' });
 
-for (const address of [...addressesIn('pillars', '/services/'), ...addressesIn('services', '/services/'), ...addressesIn('pages', '/')]) {
+for (const address of [...contentFiles('pillars', 'services', 'pages').keys()]) {
   test(`${address} is accessible and its images load`, async ({ page, request }) => {
     expect((await page.goto(address, { waitUntil: 'domcontentloaded' }))?.status()).toBe(200);
 
