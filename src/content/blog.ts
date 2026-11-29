@@ -58,10 +58,11 @@ export async function getBlogPosts(): Promise<BlogPost[]> {
 }
 
 // "Our Related Blog Posts" (#44): the newest `count` Blog Posts site-wide,
-// leaving out the page's own. No Pillar matching, as settled in #44.
+// leaving out the page's own and, as live, the former `news` posts
+// (isNewsPost). No Pillar matching, as settled in #44.
 export async function latestBlogPosts(except?: BlogPost, count = 3): Promise<BlogPostSummary[]> {
   return (await getBlogPosts())
-    .filter((post) => post.id !== except?.id)
+    .filter((post) => post.id !== except?.id && !isNewsPost(post))
     .slice(0, count)
     .map(summarisePost);
 }

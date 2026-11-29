@@ -34,7 +34,7 @@ export const heading3Small = 'type-heading-3 text-xl';
 // Heading 3 at 24px: the heading of a panel, a tab or a Podcast episode.
 export const heading3Large = 'type-heading-3 text-2xl';
 // A "/ industry served" line in a detail page's side column (SidebarColumns).
-export const sidebarLabel = 'text-xl font-medium text-heading';
+export const sidebarHeading = 'text-xl font-medium text-heading';
 // The semibold title of a Blog Post or Case Study card.
 export const cardTitleSemibold = 'text-xl leading-tight font-semibold text-heading';
 

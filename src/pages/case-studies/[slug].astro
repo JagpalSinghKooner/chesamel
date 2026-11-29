@@ -10,7 +10,7 @@ import InsightPage from '../../layouts/InsightPage.astro';
 import Prose from '../../components/atoms/Prose.astro';
 import LabelLinks from '../../components/molecules/LabelLinks.astro';
 import CaseStudySlider from '../../components/organisms/CaseStudySlider.astro';
-import { sidebarLabel } from '../../components/lib/heading';
+import { sidebarHeading } from '../../components/lib/heading';
 import { getCaseStudies, related, summariseCaseStudy, type CaseStudy } from '../../content/case-studies';
 import { formatDate, isoDate, primaryPillar } from '../../content/shared';
 import { insightSeo } from '../../lib/insight-seo';
@@ -33,11 +33,11 @@ const { trail, seo } = insightSeo(caseStudy, [{ label: 'Our Work', href: OUR_WOR
   <Prose data-case-study-body><Content /></Prose>
   <dl slot="sidebar" class="flex flex-col gap-16">
     <div data-pagefind-ignore>
-      <dt class={sidebarLabel}>/ date</dt>
+      <dt class={sidebarHeading}><span aria-hidden="true">/ </span>date</dt>
       <dd class="mt-2 text-sm font-medium"><time datetime={isoDate(date)}>{formatDate(date)}</time></dd>
     </div>
     <div>
-      <dt class={sidebarLabel} data-pagefind-ignore>/ objective</dt>
+      <dt class={sidebarHeading} data-pagefind-ignore><span aria-hidden="true">/ </span>objective</dt>
       <dd class="mt-2 text-sm font-medium">{objective}</dd>
     </div>
   </dl>

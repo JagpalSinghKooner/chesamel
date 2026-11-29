@@ -52,7 +52,7 @@ const seo = {
   </section>
   {
     hero.links.length > 0 && (
-      <section slot="sidebar" aria-labelledby="get-started">
+      <section slot="sidebar" aria-labelledby="get-started" data-pagefind-ignore>
         <SidebarHeading id="get-started">get started now</SidebarHeading>
         <ButtonRow class="mt-5" actions={hero.links.map((link) => ({ ...link, tone: 'primary' as const }))} />
       </section>

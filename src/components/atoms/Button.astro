@@ -26,10 +26,10 @@ type Props = { href: string; back?: boolean } & ({ tone?: Exclude<ButtonTone, 'a
 const { href, tone = 'dark', accent, back = false } = Astro.props;
 // A label too long for the width wraps rather than pushing the page sideways.
 const brand = 'max-w-full gap-4 px-5 py-4 text-base leading-none duration-300';
-// The arrow's colour: live's Lime on the dark button, until hovered.
+// The arrow's colour: live's Lime on the dark and Indigo buttons (the Indigo one's since #44, as live's "Apply for this role" and "Get in Touch"), until hovered.
 const arrows = {
   cta: 'text-cta-arrow group-hover/button:text-current',
-  primary: 'text-current',
+  primary: 'text-detail',
   dark: 'text-detail group-hover/button:text-current',
   light: 'text-emphasis group-hover/button:text-current',
   outline: 'text-current',

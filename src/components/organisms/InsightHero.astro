@@ -20,7 +20,8 @@
 // The default slot follows the Pillar line (a Case Study's excerpt). Site
 // search (#13) indexes the title, not the breadcrumb, Pillar or meta row.
 //
-// As on live, the hero is at least 520px tall with live's header (416px
+// On phones the meta row stacks, one item a line, as live's. As on live, the
+// hero is at least 520px tall with live's header (416px
 // below ours from 1024px, 448px on phones), grows with its content, and
 // sets its content at the foot: 40px above the breadcrumb under a meta row,
 // 128px without one.
@@ -72,30 +73,35 @@ const headingId = `${id}-heading`;
   {rings === 'role' ? <BrandmarkRings on="role" class={insightRings} /> : pillar && <BrandmarkRings accent={labelAccents[pillar]} class={insightRings} />}
   {/* Full width: a flex item with auto margins would shrink to its text. */}
   <Container class="w-full">
-    <Heading level={headingLevel} id={headingId} class={insightTitle}>{title}</Heading>
-    {pillar && <PillarLabel pillar={pillar} class="mt-4" />}
-    <slot />
-    {
-      hasMeta && (
-        <ul data-pagefind-ignore class="mt-5 flex flex-wrap items-center gap-x-12 gap-y-3 text-lg leading-none font-medium lg:mt-16 lg:text-xl" data-meta>
-          {chips.length > 0 && (
-            <li>
-              <ul class="flex flex-wrap gap-3">
-                {chips.map((chip) => (
-                  <Chip class="border-border-soft">{chip}</Chip>
-                ))}
-              </ul>
-            </li>
-          )}
-          {meta.map((item) => (
-            <li class="flex items-center gap-2.5">
-              <Icon name={item.icon} class="size-5 shrink-0 text-subtle" />
-              {item.datetime ? <time datetime={item.datetime}>{item.text}</time> : item.text}
-            </li>
-          ))}
-        </ul>
-      )
-    }
+    {/* The text keeps clear of the rings, so none of it sits on them (AA): on
+        phones it stops 112px short of the edge, where the rings begin; from
+        1024px its column ends where live's rings begin at 1440px. */}
+    <div class="pe-28 lg:max-w-insight-text lg:pe-0" data-hero-text>
+      <Heading level={headingLevel} id={headingId} class={insightTitle}>{title}</Heading>
+      {pillar && <PillarLabel pillar={pillar} class="mt-4" />}
+      <slot />
+      {
+        hasMeta && (
+          <ul data-pagefind-ignore class="mt-5 flex flex-col gap-x-12 gap-y-3 text-lg leading-none font-medium sm:flex-row sm:flex-wrap sm:items-center lg:mt-16 lg:text-xl" data-meta>
+            {chips.length > 0 && (
+              <li>
+                <ul class="flex flex-wrap gap-3">
+                  {chips.map((chip) => (
+                    <Chip class="border-border-soft">{chip}</Chip>
+                  ))}
+                </ul>
+              </li>
+            )}
+            {meta.map((item) => (
+              <li class="flex items-center gap-2.5">
+                <Icon name={item.icon} class="size-5 shrink-0 text-subtle" />
+                {item.datetime ? <time datetime={item.datetime}>{item.text}</time> : item.text}
+              </li>
+            ))}
+          </ul>
+        )
+      }
+    </div>
   </Container>
 </Band>
 {trail && <Breadcrumb band trail={trail} />}

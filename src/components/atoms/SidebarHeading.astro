@@ -4,7 +4,7 @@
 // from screen readers. Props: `id` (its section points at it), `level` (2 by
 // default) and the text in the slot.
 import Heading from './Heading.astro';
-import { sidebarLabel, type HeadingLevel } from '../lib/heading';
+import { sidebarHeading, type HeadingLevel } from '../lib/heading';
 
 interface Props {
   id: string;
@@ -14,4 +14,4 @@ interface Props {
 const { id, level = 2 } = Astro.props;
 ---
 
-<Heading level={level} id={id} class={sidebarLabel}><span aria-hidden="true">/ </span><slot /></Heading>
+<Heading level={level} id={id} class={sidebarHeading}><span aria-hidden="true">/ </span><slot /></Heading>

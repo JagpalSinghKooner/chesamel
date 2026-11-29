@@ -37,6 +37,10 @@ Where a live pairing fails AA (axe runs in CI), the role takes the nearest value
 | `error-fill` | rgb(255 74 125), Rose | rgb(211 61 104) | white error text, 3.2:1 |
 | `field-on-indigo` (newsletter fields) | 10% white on Indigo | 5% white | white text at 10% is 4.49:1 (#11) |
 | `partner` (Systango's "Learn More" button) | rgb(240 147 0) | rgb(168 103 0) | white text 2.4:1 (#43) |
+| `emphasis-on-dark` (a Podcast guest's name on the dark episode list) | rgb(115 66 255), Indigo | rgb(146 108 255) | 3.2:1 at 18px on the dark band (#44) |
+| `platform-spotify-on-light` (the Spotify tile on a light band) | rgb(30 215 96) | rgb(23 163 73) | 1.8:1 as an icon on the page; 3:1 needed (#44) |
+| `platform-amazon-on-light` | rgb(2 152 231) | rgb(2 149 226) | 2.9:1 as an icon (#44) |
+| `platform-podcast-addict-on-light` | rgb(244 132 45) | rgb(215 116 40) | 2.4:1 as an icon (#44) |
 
 Also kept from before, for the same reason: Dark Grey (`body`) instead of grey for the Blog Post date and reading time, "read full bio" and the team filter buttons (#42), and the Careers card's chips keep their Indigo with a white outline on hover instead of live's translucent white (3.8:1).
 

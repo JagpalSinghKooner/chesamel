@@ -6,9 +6,10 @@ import { test, expect, type Page } from '@playwright/test';
 
 const main = (page: Page) => page.getByRole('main');
 
-// Every Blog Post, newest first, as `latestBlogPosts` reads them.
+// Every Blog Post but the former news posts, newest first, as
+// `latestBlogPosts` reads them (live leaves news out of its related band).
 const posts = readdirSync(new URL('../src/content/blog/', import.meta.url), { recursive: true })
-  .filter((f): f is string => typeof f === 'string' && f.endsWith('.md'))
+  .filter((f): f is string => typeof f === 'string' && f.endsWith('.md') && !f.startsWith('news/'))
   .map((f) => {
     const text = readFileSync(new URL(`../src/content/blog/${f}`, import.meta.url), 'utf8');
     return { id: f.replace(/\.md$/, ''), title: JSON.parse(text.match(/^title: (.*)$/m)![1]), date: Date.parse(JSON.parse(text.match(/^date: (.*)$/m)![1])) };
@@ -175,5 +176,41 @@ test('the dark client-logo strip sits above each related band', async ({ page })
     await expect(strip, address).toHaveAttribute('data-tone', 'dark');
     const next = await strip.evaluate((s) => s.nextElementSibling?.getAttribute('data-component'));
     expect(['related-blog-posts', 'case-study-slider']).toContain(next);
+  }
+});
+
+// No hero text sits on the rings (grey on a ring colour fails AA, and axe
+// can't see it): from phones to wide screens, each line of text in the hero keeps clear
+// of the rings' box (#44 review).
+test('no Insight or open-role hero text sits on the rings', async ({ page }) => {
+  const addresses = [
+    '/flex-index-flexible-workforce-planning/',
+    '/the-science-of-social/',
+    '/news/qatar-the-dawning-oasis-of-global-innovation/',
+    '/case-studies/business-intelligence-in-finance/',
+    '/reports/agile-marketing/',
+    '/careers/account-director/',
+    '/careers/client-services-social-media-programme-manager/',
+  ];
+  for (const width of [390, 1024, 1280, 1440, 1920]) {
+    await page.setViewportSize({ width, height: 900 });
+    for (const address of addresses) {
+      await page.goto(address);
+      const overlaps = await page.locator('[data-component="insight-hero"]').evaluate((hero) => {
+        const rings = hero.querySelector('[data-component="brandmark-rings"]')!.getBoundingClientRect();
+        const walker = document.createTreeWalker(hero.querySelector('[data-hero-text]')!, NodeFilter.SHOW_TEXT);
+        const found: string[] = [];
+        for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+          if (!node.textContent?.trim()) continue;
+          const range = document.createRange();
+          range.selectNodeContents(node);
+          for (const r of range.getClientRects()) {
+            if (r.right > rings.left && r.left < rings.right && r.bottom > rings.top && r.top < rings.bottom) found.push(node.textContent.trim());
+          }
+        }
+        return found;
+      });
+      expect(overlaps, `${address} at ${width}px`).toEqual([]);
+    }
   }
 });

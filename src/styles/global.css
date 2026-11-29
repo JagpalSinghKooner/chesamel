@@ -24,6 +24,17 @@
     gutter on each side, so it is 1280px plus both gutters.
   */
   --container-7xl: 83rem;
+  /*
+    An Insight hero's rings and text from 1024px (#44). At 1440px and wider,
+    live's: rings 920px, 132px past the page's edge and 544px below the
+    hero, and the text column 572px, ending where the rings begin. Between
+    1024 and 1440px the rings scale with the screen (63.89vw is 920px at
+    1440px) and the text column narrows with them, so no text sits on a ring.
+  */
+  --spacing-insight-rings: min(57.5rem, 63.89vw);
+  --spacing-insight-rings-out: min(8.25rem, 9.17vw);
+  --spacing-insight-rings-below: min(34rem, 37.78vw);
+  --container-insight-text: min(35.75rem, calc(45.28vw - 1.5rem));
 }
 
 /*
