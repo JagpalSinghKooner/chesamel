@@ -88,3 +88,13 @@ export const toggleButton =
 // A text link whose underline fades in on hover or keyboard focus: a card's
 // linked heading, a brand's "visit website".
 export const textLink = 'underline decoration-transparent underline-offset-4 transition-colors duration-300 hover:decoration-current focus-visible:decoration-current';
+
+// The pause and play toggle of a scrolling strip (a Marquee): client logos,
+// the Join us photos. On a light band, or `dark` for a dark one.
+export const marqueeToggle = (dark: boolean) => [
+  focusOutline,
+  'size-10 shrink-0 rounded-md',
+  dark
+    ? 'border-control-border-on-dark bg-transparent text-inverse hover:bg-panel hover:text-heading focus-visible:outline-inverse'
+    : 'border-border-strong bg-panel text-heading hover:bg-band-dark hover:text-inverse focus-visible:outline-heading',
+];

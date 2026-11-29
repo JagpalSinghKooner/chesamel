@@ -16,6 +16,7 @@ import IndustriesSection from './sections/IndustriesSection.astro';
 import JoinUsSection from './sections/JoinUsSection.astro';
 import RolesSection from './sections/RolesSection.astro';
 import OfficesSection from './sections/OfficesSection.astro';
+import PairSection from './sections/PairSection.astro';
 import Container from '../atoms/Container.astro';
 import Prose from '../atoms/Prose.astro';
 import CaseStudySlider from './CaseStudySlider.astro';
@@ -93,21 +94,23 @@ const caseStudiesFor = (pillar?: string) => {
       case 'joinUs':
         return <JoinUsSection id={id} section={section} />;
       case 'newsletter':
-        return <ConnectWithUs eyebrow={section.eyebrow} heading={section.heading} />;
+        return <ConnectWithUs eyebrow={section.eyebrow} heading={section.heading} social={section.social} idPrefix={`${id}-newsletter`} />;
+      case 'pair':
+        return <PairSection id={id} section={section} />;
       case 'offices':
         return <OfficesSection id={id} section={section} />;
       case 'roles':
         return <RolesSection id={id} section={section} />;
       case 'body':
         return (
-          <Container width="narrow" space="64/80">
-            <Prose data-page-body>
+          <Container space={section.space ?? '60/128'}>
+            <Prose data-page-body class="marker:text-emphasis">
               <slot />
             </Prose>
           </Container>
         );
       case 'cta':
-        return <CtaBlock heading={section.heading} text={section.text} actions={closingActions} />;
+        return <CtaBlock heading={section.heading} text={section.text} actions={closingActions} space={section.space} />;
     }
   })
 }

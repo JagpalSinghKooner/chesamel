@@ -15,7 +15,7 @@
 import { Marquee, MarqueeContent, MarqueeItem, MarqueeToggle } from '@/components/ui/marquee';
 import Band from '../../atoms/Band.astro';
 import Container from '../../atoms/Container.astro';
-import { focusOutline } from '../../lib/button';
+import { marqueeToggle } from '../../lib/button';
 
 interface Props {
   tone?: 'light' | 'dark';
@@ -61,13 +61,7 @@ const clients = dark
       <MarqueeToggle
         playLabel="Play the client logos"
         pauseLabel="Pause the client logos"
-        class:list={[
-          focusOutline,
-          'size-10 shrink-0 rounded-md',
-          dark
-            ? 'border-control-border-on-dark bg-transparent text-inverse hover:bg-panel hover:text-heading focus-visible:outline-inverse'
-            : 'border-border-strong bg-panel text-heading hover:bg-band-dark hover:text-inverse focus-visible:outline-heading',
-        ]}
+        class:list={marqueeToggle(dark)}
       />
     </Marquee>
   </Container>

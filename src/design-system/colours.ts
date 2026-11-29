@@ -36,6 +36,7 @@ export const roleGroups: RoleGroup[] = [
   {
     title: 'Text',
     roles: [
+      { swatch: 'bg-emphasis-on-dark', use: 'Indigo words in headings on dark bands' },
       { swatch: 'bg-heading', use: 'Headings on light surfaces' },
       { swatch: 'bg-hero-title', use: 'The title of a Pillar’s or Service’s light hero' },
       { swatch: 'bg-body', use: 'Body text, tags and captions' },

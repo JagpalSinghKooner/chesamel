@@ -11,6 +11,7 @@ import { z } from 'astro/zod';
 import { pillarSlugs, teamSlugs } from '../data/taxonomy';
 import { text, date, image, seo, countryCode } from './schema-parts';
 import { spaceSteps, type Space } from '../components/lib/layout';
+import { iconNames } from '../design-system/icons';
 
 // A button. `tone` copies live where a Section's buttons differ from the
 // usual (src/components/lib/button.ts, linkTones).
@@ -26,36 +27,53 @@ const space = { space: z.union([step, z.object({ top: step, bottom: step })]).op
 // A band's background, a Band tone (src/components/lib/layout.ts).
 const bandTone = z.enum(['light', 'surface', 'dark', 'indigo']);
 
+// A heading with paragraphs and buttons, and optionally a photo filling one
+// half of the band (`imageSide`). Without a photo, `layout` places the text:
+// split (beside the heading), stacked (under it), row (a column per
+// paragraph) or centred. `tagline` is a line under the heading behind a quote
+// mark (Who We Are's mission). A link with an `image` is a card with that
+// photo, its label and an arrow (Culture's vision). IntroSection.astro shows each.
+const intro = z.object({
+  ...space,
+  type: z.literal('intro'),
+  ...heading,
+  tagline: text.optional(),
+  paragraphs: z.array(text).default([]),
+  image: image.optional(),
+  imageSide: z.enum(['start', 'end']).default('end'),
+  links: z.array(link.extend({ image: image.optional() })).default([]),
+  tone: bandTone.default('light'),
+  layout: z.enum(['split', 'stacked', 'row', 'centred']).default('split'),
+});
+
+// Cards: capabilities, approach steps, benefits, values, partners. A card's
+// heading may mark words to stand out in Indigo with *asterisks*. `layout`:
+//   grid      a grid, three across (two with four cards)
+//   slider    a Slider under the heading
+//   beside    the heading, text and buttons beside a Slider (What We Do's Why Us)
+//   rows      icon rows, beside the heading or under it in a pair (benefits)
+//   vertical  a Slider that moves up and down (Culture's Why Us?)
+//   boxes     bordered boxes on a dark band, the brandmark in a corner (values)
+//   paged     a grid three across, nine to a page with a Pager (partners)
+// With an image, the photo fills one half of the band and the cards run down
+// the other. CardsSection.astro shows each.
+const cards = z.object({
+  ...space,
+  type: z.literal('cards'),
+  ...heading,
+  text: text.optional(),
+  image: image.optional(),
+  tone: bandTone.default('light'),
+  layout: z.enum(['grid', 'slider', 'beside', 'rows', 'vertical', 'boxes', 'paged']).default('grid'),
+  links: z.array(link).default([]),
+  items: z.array(z.object({ heading: text, text: text.optional(), image: image.optional(), icon: z.enum(iconNames).optional(), href: text.optional() })).min(1),
+});
+
 const sectionTypes = [
-  // A heading with paragraphs and buttons, and optionally a photo filling
-  // one half of the band (`imageSide`). Without a photo, `layout` places the
-  // text: split (beside the heading), stacked (under it) or row (a column per
-  // paragraph). IntroSection.astro shows each.
-  z.object({
-    ...space,
-    type: z.literal('intro'),
-    ...heading,
-    paragraphs: z.array(text).default([]),
-    image: image.optional(),
-    imageSide: z.enum(['start', 'end']).default('end'),
-    links: z.array(link).default([]),
-    tone: bandTone.default('light'),
-    layout: z.enum(['split', 'stacked', 'row']).default('split'),
-  }),
+  intro,
   // Big numbers: "150+ / People".
   z.object({ ...space, type: z.literal('stats'), items: z.array(z.object({ value: text, label: text })).min(1) }),
-  // A grid of cards: approach steps, capabilities, benefits, partners.
-  // `layout: slider` shows them one or more at a time in a slider instead.
-  z.object({
-    ...space,
-    type: z.literal('cards'),
-    ...heading,
-    text: text.optional(),
-    image: image.optional(),
-    tone: z.enum(['light', 'surface', 'dark']).default('light'),
-    layout: z.enum(['grid', 'slider']).default('grid'),
-    items: z.array(z.object({ heading: text, text: text.optional(), image: image.optional(), href: text.optional() })).min(1),
-  }),
+  cards,
   // A heading with a list of points: a Pillar's "How we work", with its
   // closing note as a pull-quote and `link` as the note's button; or, with an
   // image, What We Do's Exploratory Assessment, the list under `listLabel`.
@@ -76,7 +94,8 @@ const sectionTypes = [
     type: z.literal('tabs'),
     ...heading,
     paragraphs: z.array(text).default([]),
-    items: z.array(z.object({ title: text, paragraphs: z.array(text).min(1), listLabel: text.optional(), list: z.array(text).default([]), href: text.optional() })).min(1),
+    // Each panel's button goes to `href`, labelled `linkLabel` ("Learn more" by default).
+    items: z.array(z.object({ title: text, paragraphs: z.array(text).min(1), listLabel: text.optional(), list: z.array(text).default([]), href: text.optional(), linkLabel: text.optional() })).min(1),
   }),
   // A Pillar's own delivery models, or, without items, the shared three.
   z.object({ ...space, type: z.literal('deliveryModels'), ...heading, text: text.optional(), items: z.array(z.object({ heading: text, text, image: image.optional() })).optional() }),
@@ -94,8 +113,25 @@ const sectionTypes = [
   z.object({ ...space, type: z.literal('industries'), ...heading, text: text.optional() }),
   // The client logo strip: dark (live's darker strip, grey logos) or light.
   z.object({ ...space, type: z.literal('logos'), tone: z.enum(['dark', 'light']).default('dark') }),
-  z.object({ ...space, type: z.literal('joinUs'), heading: text, text, links: z.array(link).min(1) }),
-  z.object({ ...space, type: z.literal('newsletter'), eyebrow: text.optional(), heading: text.optional() }),
+  // "+ Join us", as on live: `split`, a light band with the photos of
+  // `members` (Team Member files) passing in a strip beside the text, or
+  // `full`, a dark band (`tone`) under a full-width photo.
+  z.object({
+    ...space,
+    type: z.literal('joinUs'),
+    heading: text,
+    text,
+    links: z.array(link).min(1),
+    layout: z.enum(['split', 'full']).default('split'),
+    tone: z.enum(['dark', 'deep']).default('deep'),
+    members: z.array(text).default([]),
+  }),
+  // The Indigo newsletter band; with `social`, live's social links in place
+  // of the form (Culture's "Join our Community").
+  z.object({ ...space, type: z.literal('newsletter'), eyebrow: text.optional(), heading: text.optional(), social: z.boolean().default(false) }),
+  // Two Sections side by side, each filling half the band from 1024px:
+  // Who We Are's Mission and Secret, Culture's Vision and Benefits.
+  z.object({ ...space, type: z.literal('pair'), start: z.discriminatedUnion('type', [intro, cards]), end: z.discriminatedUnion('type', [intro, cards]) }),
   z.object({ ...space, type: z.literal('offices'), ...heading, text: text.optional() }),
   // The open roles: every Page under /careers/.
   z.object({ ...space, type: z.literal('roles'), heading: text }),

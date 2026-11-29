@@ -29,8 +29,10 @@ interface Props {
 }
 
 const { id, heading, eyebrow, text, level = 2, tone = 'light', eyebrowLook = 'subheading', layout = 'stack', class: className } = Astro.props;
-const eyebrowColours = { light: undefined, dark: 'text-body-on-dark', indigo: 'text-label-on-indigo' };
+const eyebrowColours = { light: undefined, dark: 'text-muted-on-dark', indigo: 'text-label-on-indigo' };
 const hasActions = Astro.slots.has('actions');
+// A heading written "+ Join us" shows its plus in Indigo, as live, unread.
+const plus = heading.startsWith('+ ');
 const row = layout === 'row';
 // With actions, or in a row, a box holds the heading and the buttons;
 // otherwise the <hgroup> stands alone. In a row the <hgroup>'s own box goes
@@ -44,7 +46,7 @@ const rowClass = row
 <Row {...((hasActions || row) && { class: rowClass })}>
   <hgroup class:list={[row && 'lg:contents', className]}>
     {eyebrow && <p class:list={[eyebrowLook === 'caption' ? 'type-caption' : 'font-subheading', eyebrowColours[tone]]}>{eyebrow}</p>}
-    <Heading level={level} look="heading-2" id={id} class:list={[eyebrow && (eyebrowLook === 'caption' ? 'mt-2' : 'mt-3'), tone !== 'light' && 'text-inverse']}>{heading}</Heading>
+    <Heading level={level} look="heading-2" id={id} class:list={[eyebrow && (eyebrowLook === 'caption' ? 'mt-2' : 'mt-3'), tone !== 'light' && 'text-inverse']}>{plus && <span aria-hidden="true" class="text-emphasis">+{' '}</span>}{plus ? heading.slice(2) : heading}</Heading>
     {text && <p class:list={['mt-4', row ? 'lg:mt-0' : !hasActions && 'max-w-3xl', tone === 'dark' && 'text-muted-on-dark', tone === 'indigo' && 'text-body-on-indigo']}>{text}</p>}
   </hgroup>
   {row ? <div class="lg:justify-self-end"><slot name="actions" /></div> : <slot name="actions" />}

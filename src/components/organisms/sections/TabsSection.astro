@@ -1,29 +1,50 @@
 ---
 // Tabs Section: buttons that switch between panels, as What We Do switches
-// between the four Pillars. Built on Fulldev's Tabs (ADR-0005), which give the
-// tab roles and arrow keys through Data Slot. Without JavaScript every panel
-// shows, one after another, and the tab buttons are left out.
+// between the four Pillars. As on live, a dark band: the heading and its
+// text, the "/ select…" line, the tab names in a row (the chosen one white
+// and underlined), then the panel: its Pillar's rings in the Pillar's accent
+// beside "/01" and the Pillar's name, its text, its services under a line in
+// the accent, and an outlined button to the Pillar.
+//
+// Built on Fulldev's Tabs (ADR-0005), which give the tab roles and arrow keys
+// through Data Slot. Without JavaScript every panel shows, one after
+// another, and the tab buttons are left out.
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
-import Button from '../../atoms/Button.astro';
+import BrandmarkRings from '../../atoms/BrandmarkRings.astro';
 import Heading from '../../atoms/Heading.astro';
-import { heading3Large } from '../../lib/heading';
-import type { Section } from '../../../content/page-schemas';
 import SectionBand from '../../molecules/SectionBand.astro';
+import ButtonRow from '../../molecules/ButtonRow.astro';
+import { labelAccents } from '../../../data/pillars';
+import type { PillarSlug } from '../../../data/taxonomy';
+import type { Section } from '../../../content/page-schemas';
 
 type Props = { id: string; section: Extract<Section, { type: 'tabs' }> };
 const { id, section } = Astro.props;
 const { heading, eyebrow, paragraphs, items } = section;
+// A tab about a Pillar takes its accent, from the Pillar's address.
+const accentOf = (href?: string) => (href ? labelAccents[href.split('/')[2] as PillarSlug] : undefined);
 ---
 
-<SectionBand id={id} heading={heading} eyebrow={eyebrow} tone="muted" data-component="section-tabs">
-  {paragraphs.map((p) => <p class="mt-6 max-w-3xl">{p}</p>)}
-  <Tabs defaultValue="0" class="mt-10 gap-0" data-tabs>
-    <TabsList aria-label={heading} class="flex h-auto w-auto flex-wrap justify-start gap-2 rounded-none bg-transparent p-0 text-inherit group-data-horizontal/tabs:h-auto">
+<SectionBand
+  id={id}
+  heading={heading}
+  tone="dark"
+  space={section.space ?? { top: '60/116', bottom: '0' }}
+  layered
+  data-component="section-tabs"
+>
+  {paragraphs.map((p) => <p class="mt-6 max-w-5xl text-muted-on-dark lg:mt-8">{p}</p>)}
+  {eyebrow && <p class="mt-12 font-subheading text-muted-on-dark lg:mt-16">{eyebrow}</p>}
+  <Tabs defaultValue="0" class="mt-7 gap-0" data-tabs>
+    <TabsList
+      aria-label={heading}
+      class="flex h-auto w-auto flex-wrap justify-start gap-x-16 gap-y-4 rounded-none bg-transparent p-0 text-inherit group-data-horizontal/tabs:h-auto lg:justify-center"
+    >
       {
         items.map((item, i) => (
           <TabsTrigger
             value={String(i)}
-            class="h-auto flex-none whitespace-normal rounded-none border-0 border-b-4 border-transparent px-4 py-3 font-subheading text-[length:inherit] font-normal text-inherit transition-none hover:text-inherit data-[state=active]:border-primary data-[state=active]:bg-panel data-[state=active]:text-inherit group-data-[variant=default]/tabs-list:data-[state=active]:shadow-none"
+            class="h-auto flex-none whitespace-normal rounded-none border-0 border-b-2 border-transparent bg-transparent px-0 pb-2.5 font-subheading text-[length:inherit] font-medium text-muted-on-dark transition-none hover:text-inverse data-[state=active]:border-inverse data-[state=active]:bg-transparent data-[state=active]:text-inverse lg:text-xl group-data-[variant=default]/tabs-list:data-[state=active]:shadow-none"
           >
             {item.title}
           </TabsTrigger>
@@ -32,22 +53,26 @@ const { heading, eyebrow, paragraphs, items } = section;
     </TabsList>
     {
       items.map((item, i) => (
-        <TabsContent value={String(i)} class="mt-8 grid flex-none gap-8 border-t-4 border-primary bg-panel p-8 text-[length:inherit] md:grid-cols-2">
-          <div>
-            <Heading level={3} class={heading3Large}>{item.title}</Heading>
-            {item.paragraphs.map((p) => <p class="mt-4">{p}</p>)}
-            {item.href && <div class="mt-6"><Button href={item.href} tone="dark">Learn more</Button></div>}
+        <TabsContent value={String(i)} class="relative mt-12 grid flex-none pb-20 text-[length:inherit] lg:mt-28 lg:grid-cols-[1fr_3fr] lg:gap-20" data-accent={accentOf(item.href)}>
+          <div aria-hidden="true" class="hidden lg:block">
+            <BrandmarkRings on="band" accent={accentOf(item.href)} class="absolute -start-96 top-0 -z-10 size-175" />
           </div>
-          {
-            item.list.length > 0 && (
-              <div>
-                {item.listLabel && <p class="font-subheading">{item.listLabel}</p>}
-                <ul class="mt-4 grid gap-2">
-                  {item.list.map((entry) => <li class="border-b border-border pb-2">{entry}</li>)}
+          <div class="text-muted-on-dark">
+            <hgroup class="flex items-baseline gap-9">
+              <p class="font-subheading text-2xl font-semibold" aria-hidden="true">/{String(i + 1).padStart(2, '0')}</p>
+              <Heading level={3} look="heading-2" class="text-inverse lg:text-4xl">{item.title}</Heading>
+            </hgroup>
+            {item.paragraphs.map((p) => <p class="mt-5">{p}</p>)}
+            {item.list.length > 0 && (
+              <>
+                {item.listLabel && <p class="mt-5 font-subheading text-pillar">{item.listLabel}</p>}
+                <ul class="mt-7 flex list-disc flex-wrap gap-x-15 gap-y-2.5 ps-7 marker:text-pillar">
+                  {item.list.map((entry) => <li>{entry}</li>)}
                 </ul>
-              </div>
-            )
-          }
+              </>
+            )}
+            {item.href && <ButtonRow actions={[{ label: item.linkLabel ?? 'Learn more', href: item.href, tone: 'outline' }]} class="mt-14" />}
+          </div>
         </TabsContent>
       ))
     }
