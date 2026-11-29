@@ -35,7 +35,7 @@ The Project Manager's words:
 - **Contact's office cards copy live:** only Qatar's card is a link (as live until #14 builds the Arabic page, then to it), and the arrow boxes show as on live.
 - **The Showreel** is compressed under Cloudflare's 25 MB limit with no visible loss, and served. If that isn't possible, the Project Manager is asked.
 - **`/team-members/*`** pages 301 to `/who-we-are/our-team/`.
-- **Going live no longer waits** for HubSpot form sending (#48, parked) or the Site Agent team (#16 to #26).
+- **Going live no longer waits** for HubSpot form sending (#48, parked) or the Site Agent team (#16 to #26). *The Site Agent part is reversed by ADR-0009 (decision 18, 29 Nov 2026): go-live waits for the team, Slack and an employee trial (#20), which happen before the DNS switch.*
 - **The Qatar link** keeps pointing at `/ar/who-we-are/` until #14 builds Arabic, and drops its `hreflang="ar"` marker until then.
 - **`/sitemap_index.xml`** 301s to `/sitemap-index.xml`.
 - **`/news/` posts** emit `NewsArticle` structured data.

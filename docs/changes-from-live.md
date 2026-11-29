@@ -310,8 +310,11 @@ Older handoffs and PRs describe choices that were later reversed. None of these 
 | #14 | Arabic set up under `/ar/`, with one machine-translated sample post marked as a placeholder (it must be replaced or removed before #21) | Not started, blocked by #65 to #73 (ADR-0008) |
 | #15 | Sveltia CMS at `/admin/` replaces the WordPress admin for Content Editors | Not started, blocked by #14 |
 | #48 | Contact and newsletter forms send to HubSpot | Parked (29 Nov); no longer blocks #21 (PM, 29 Nov) |
-| #21 | The switch to the new site: the Web Analytics token, Cloudflare's AI-bot blocking off, HubSpot's own cookie banner off, a fresh check of live's addresses | Not started |
-| #65 to #73 | The parity tickets (ADR-0008): theme sizes and Pillar fills (#65), header (#66), Our Network tiles (#67), Our Approach icons (#68), Careers (#69), interactions (#70), SEO (#71), content (#72), Our Team bios (#73). Each takes its rows above back to live | Not started; #14 waits for all of them |
+| #20 | An employee trial of the whole Site Agent team on the Preview site, through Slack, ending with the Project Manager's sign-off. It happens **before** the DNS switch (ADR-0009, decision 18) | Not started; after Slack (#18, #19) |
+| #97 | If the company approves the project, the repo moves to private on GitHub Pro before the switch (ADR-0009, decision 42) | Not started; after #20 |
+| #83 | Content changes made on WordPress since the first import, and any new SEO on new or changed posts, brought across just before the switch; all of our SEO and design fixes kept (ADR-0009, decision 21) | Not started; after #20 |
+| #21 | The switch to the new site, after the trial (#20) and the content sync (#83): the Web Analytics token, Cloudflare's AI-bot blocking off, HubSpot's own cookie banner off, a fresh check of live's addresses | Not started |
+| #65 to #73 | The parity tickets (ADR-0008): theme sizes and Pillar fills (#65), header (#66), Our Network tiles (#67), Our Approach icons (#68), Careers (#69), interactions (#70), SEO (#71), content (#72), Our Team bios (#73). Each takes its rows above back to live | Not started; run by the Site Agent team as its first work, so each is blocked by the whole core team: #24, #76, the four added Roles #79 to #82, and the learning loop #25 and #26 (ADR-0009); #14 waits for all of them |
 
 ## Project and process changes
 
@@ -330,3 +333,4 @@ These change how the site is built and run, not what visitors see.
 | AI attribution is blocked in commits, pull requests and comments | PR #34 |
 | Automated tests run two at a time on GitHub | #46, PR #47 |
 | Tickets for the team of site agents, with no site change: #16, #17, #18, #19, #20, #23, #24, #25, #26 | Spec #1, ADR-0004 |
+| Decided, not built yet (#74, #23, #16, #17, #24, #95, #79 to #82, #25, #26): tickets will be run by Site Agents (all six Roles) on GitHub Actions, posting as the `chesamel-bot` App, instead of from a chat; their pull requests will merge automatically on five green checks (`Build and test`, `URL parity on Preview`, `Cloudflare Pages`, `Policy check`, `Agent review`) unless they touch a risky path or the rules themselves, which will wait for the Project Manager. Chats will post as the bot too; secrets will be reachable only from `main`, a second App alone will push workflow files, and each Role's scope will be checked by field. Diaries and weekly Lessons will run from the start; Slack comes after the parity work, then an employee trial before the DNS switch | ADR-0009 |
