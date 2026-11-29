@@ -1,0 +1,4 @@
+# Only the Project Manager creates or changes a Role (ADR-0004, #23).
+# #16 adds the risky paths and the other rule paths to this file.
+/site-agents/developer/ @JagpalSinghKooner
+/site-agents/reviewer/ @JagpalSinghKooner
