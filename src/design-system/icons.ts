@@ -24,6 +24,8 @@ import MapPin from '@lucide/astro/icons/map-pin';
 import Menu from '@lucide/astro/icons/menu';
 import MicSignal from '@lucide/astro/icons/mic-signal';
 import Pause from '@lucide/astro/icons/pause';
+import Search from '@lucide/astro/icons/search';
+import Close from '@lucide/astro/icons/x';
 import Play from '@lucide/astro/icons/play';
 import Triangle from '@lucide/astro/icons/triangle';
 import Award from '@lucide/astro/icons/award';
@@ -72,6 +74,9 @@ export const interfaceIcons = {
   'map-pin': outline(MapPin),
   menu: outline(Menu),
   pause: solid(Pause),
+  search: outline(Search),
+  // Closes a panel (the search panel). Named `close`, as `x` is the brand.
+  close: outline(Close),
   play: solid(Play),
   triangle: solid(Triangle),
   award: outline(Award),

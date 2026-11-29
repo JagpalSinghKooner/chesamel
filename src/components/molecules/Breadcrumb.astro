@@ -20,7 +20,7 @@ const { trail, band = false, class: className } = Astro.props;
 const last = trail.length - 1;
 ---
 
-<Breadcrumb aria-label="Breadcrumb" class:list={['type-caption lg:text-base', band && 'border-b border-border bg-panel', className]} data-breadcrumb>
+<Breadcrumb aria-label="Breadcrumb" class:list={['type-caption lg:text-base', band && 'border-b border-border bg-panel', className]} data-breadcrumb data-pagefind-ignore>
   {/* Text keeps the colour of whatever holds it (white on a dark hero). */}
   <BreadcrumbList class:list={['gap-2 text-[length:inherit] text-inherit sm:gap-2', band && [contained(), 'py-5']]}>
     {

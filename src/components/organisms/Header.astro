@@ -16,17 +16,20 @@
 // `idPrefix` keeps ids unique when the header is shown twice on a page (the
 // style-guide page).
 //
-// The live site also has a search button; site search arrives with #13.
+// The search button, between the Qatar link and "Let’s Talk", opens the
+// site search panel (SiteSearch, #13).
 //
 // The Menu button, the Qatar link and "Let’s Talk" are Fulldev Buttons. The
 // menus stay our own disclosures rather than Fulldev's Navigation Menu, which
 // opens on hover and animates one shared panel, and covers wide screens only
 // (ADR-0005).
 import { Button } from '@/components/ui/button';
-import { brandButton, focusOutline } from '../lib/button';
+import { headerControl, headerTint } from '../lib/button';
+import { headerRow } from '../lib/header';
 import Container from '../atoms/Container.astro';
 import Logo from '../atoms/Logo.astro';
 import Icon from '../atoms/Icon.astro';
+import SiteSearch from './SiteSearch.astro';
 import { mainNav, contactLink, qatarLink } from '../../data/site';
 import type { HeaderVariant } from '../../data/header';
 
@@ -38,11 +41,6 @@ interface Props {
 const { idPrefix = 'site', variant = 'dark' } = Astro.props;
 const menuId = `${idPrefix}-menu`;
 
-// The header's controls change colour at once on hover, with no transition.
-const plain = [brandButton, focusOutline, 'text-sm transition-none'];
-// Tinted controls: the Menu button and the Qatar link.
-const tinted =
-  'gap-2 rounded-md border-0 bg-control-on-dark px-4 py-2.5 text-inverse hover:bg-control-on-dark-hover focus-visible:outline-inverse group-data-[tone=light]/header:bg-control-on-light group-data-[tone=light]/header:text-heading group-data-[tone=light]/header:hover:bg-border group-data-[tone=light]/header:focus-visible:outline-heading';
 ---
 
 <header
@@ -54,13 +52,13 @@ const tinted =
   data-variant={variant}
   data-tone={variant === 'white' ? 'light' : 'dark'}
 >
-  <Container class="flex min-h-18 items-center justify-between gap-4 lg:min-h-25.5">
+  <Container class:list={[headerRow, 'flex items-center justify-between gap-4']}>
     <a href="/" aria-label="Chesamel home" class="-ml-2 flex shrink-0 rounded-md focus-visible:outline-2 focus-visible:outline-inverse group-data-[tone=light]/header:focus-visible:outline-heading">
       <span class="flex group-data-[tone=light]/header:hidden"><Logo variant="lockup" tone="on-dark" height={32} /></span>
       <span class="hidden group-data-[tone=light]/header:flex"><Logo variant="lockup" tone="on-light" height={32} /></span>
     </a>
 
-    <Button class:list={[...plain, tinted, 'lg:hidden']} aria-expanded="false" aria-controls={menuId} data-menu-toggle>
+    <Button class:list={[...headerControl, headerTint, 'lg:hidden']} aria-expanded="false" aria-controls={menuId} data-menu-toggle>
       <Icon name="menu" class="size-4" stroke-width={3} />
       Menu
     </Button>
@@ -111,15 +109,16 @@ const tinted =
       </nav>
 
       <div class="mt-6 flex items-center gap-3 lg:mt-0">
-        <Button as="a" href={qatarLink.href} hreflang="ar" class:list={[...plain, tinted]}>
+        <Button as="a" href={qatarLink.href} hreflang="ar" class:list={[...headerControl, headerTint]}>
           {qatarLink.label}
           <span aria-hidden="true">↗</span>
         </Button>
+        <SiteSearch />
         <Button
           as="a"
           href={contactLink.href}
           class:list={[
-            ...plain,
+            ...headerControl,
             'block rounded-md border-0 bg-primary px-4 py-2.5 text-inverse hover:bg-panel hover:text-heading focus-visible:bg-panel focus-visible:text-heading focus-visible:outline-inverse',
             'group-data-[tone=light]/header:hover:bg-primary-hover group-data-[tone=light]/header:hover:text-inverse group-data-[tone=light]/header:focus-visible:bg-primary-hover group-data-[tone=light]/header:focus-visible:text-inverse group-data-[tone=light]/header:focus-visible:outline-focus',
           ]}

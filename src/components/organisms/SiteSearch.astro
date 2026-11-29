@@ -1,0 +1,178 @@
+---
+// SiteSearch: the header's search button and the search panel it opens (#13),
+// as live: a see-through off-white panel filling the window under the header,
+// "/ enter your search term below…", a "close search" button, then the search
+// box, the count and the results.
+//
+// The panel is a modal dialog (Fulldev's Dialog parts, Data Slot): focus moves
+// in and stays in, Escape or a click outside closes it, and focus goes back to
+// the button. It is named "Search" by a label, not a heading, so the page's
+// heading order starts at its own <h1>.
+//
+// The search box, count and results are Pagefind's Component UI, restyled
+// through its CSS variables, which point at theme roles (ADR-0006). Pagefind's
+// index and UI are built with the site (src/search-index.mjs) and loaded the
+// first time the panel opens, so a page carries none of it until then. They
+// exist only in a build, not under `astro dev`.
+//
+// The button is the header's tinted control, square, and as tall as the Qatar
+// link beside it (40px; live's controls are 48px). It stays tinted darker
+// while the panel is open, as live's does.
+import { Dialog, DialogClose, DialogDescription, DialogOverlay, DialogPortal, DialogTrigger } from '@/components/ui/dialog';
+import Container from '../atoms/Container.astro';
+import Icon from '../atoms/Icon.astro';
+import { focusOutline, headerControl, headerTint, textLink } from '../lib/button';
+import { underHeader } from '../lib/header';
+---
+
+<Dialog data-site-search>
+  <DialogTrigger
+    class:list={[
+      ...headerControl,
+      headerTint,
+      'size-10 justify-center p-0 aria-expanded:bg-control-on-dark-hover group-data-[tone=light]/header:aria-expanded:bg-border',
+    ]}
+    aria-label="Search"
+  >
+    <Icon name="search" class="size-4 xl:size-4.5" stroke-width={2.5} />
+  </DialogTrigger>
+  <DialogPortal>
+    {/*
+      Fulldev's DialogContent brings its own dimming, blurring overlay and a
+      centred box, so the panel is the content part written out: a see-through
+      overlay keeps the header in view, and the z-index is Fulldev's own, so
+      the panel stacks as its dialogs do.
+    */}
+    <DialogOverlay class="bg-transparent supports-backdrop-filter:backdrop-blur-none" />
+    <div
+      data-slot="dialog-content"
+      hidden
+      aria-label="Search"
+      class:list={[
+        underHeader,
+        'fixed inset-x-0 bottom-0 overflow-y-auto bg-search-panel py-10 text-heading outline-none backdrop-blur-sm transition-opacity duration-500 data-starting-style:opacity-0 data-ending-style:opacity-0 lg:py-24',
+      ]}
+      style="z-index: calc(var(--dialog-content-stack-index, 0) * 2 + 101)"
+      data-search-panel
+    >
+      <Container>
+        <div class="flex items-center justify-between gap-4">
+          <DialogDescription class="text-sm font-medium text-body lg:text-xl">/ enter your search term below…</DialogDescription>
+          <DialogClose
+            class:list={[
+              focusOutline,
+              'h-auto shrink-0 gap-3.5 rounded-none border-0 bg-transparent px-4.5 py-4 text-sm leading-5 font-medium text-body transition-colors duration-300 hover:bg-control-on-light-hover focus-visible:outline-focus lg:text-xl lg:leading-5',
+            ]}
+          >
+            <Icon name="close" class="size-3 text-emphasis" stroke-width={3.5} />
+            close search
+          </DialogClose>
+        </div>
+        <p class="mt-7 text-heading" role="alert" hidden data-search-error>
+          Search couldn’t load.
+          <button type="button" class:list={[textLink, focusOutline, 'cursor-pointer font-semibold text-emphasis focus-visible:outline-focus']} data-search-retry>Try again</button>
+        </p>
+        {/* Pagefind's styles reset its own elements, so the spacing sits on wrappers. */}
+        <div class="mt-7"><pagefind-input placeholder="search..."></pagefind-input></div>
+        <div class="mt-4.5"><pagefind-summary></pagefind-summary></div>
+        <div class="mt-10"><pagefind-results hide-sub-results></pagefind-results></div>
+      </Container>
+    </div>
+  </DialogPortal>
+</Dialog>
+
+<style is:global>
+  /*
+    Pagefind's Component UI, restyled through its own variables: theme roles
+    for colour and font (ADR-0006), Tailwind's scale for sizes. Live's quiet
+    grey (subtle) is too faint for text this small, so it is `body`, as
+    everywhere (ADR-0006, AA).
+  */
+  [data-search-panel] {
+    --pf-font: var(--font-body);
+    --pf-text: var(--heading);
+    --pf-text-secondary: var(--body);
+    --pf-text-muted: var(--body);
+    --pf-background: var(--page);
+    --pf-border: var(--border);
+    --pf-border-focus: var(--border-strong);
+    --pf-hover: var(--panel);
+    /* The matched words: Indigo and bold, clear against the excerpt's grey. */
+    --pf-mark: var(--emphasis);
+    --pf-skeleton: var(--border);
+    --pf-skeleton-shine: var(--page);
+    --pf-outline-focus: var(--focus);
+    --pf-error-bg: var(--page);
+    --pf-error-border: var(--error);
+    --pf-error-text: var(--heading);
+    --pf-error-text-secondary: var(--body);
+    --pf-shadow-sm: none;
+    --pf-border-radius: var(--radius);
+    --pf-input-height: calc(var(--spacing) * 10);
+    --pf-input-font-size: var(--text-lg);
+    --pf-summary-font-size: var(--text-sm);
+    --pf-result-title-font-size: var(--text-base);
+    --pf-result-excerpt-font-size: var(--text-sm);
+    --pf-results-gap: calc(var(--spacing) * 4);
+  }
+  @media (width >= 64rem) {
+    [data-search-panel] {
+      --pf-result-title-font-size: var(--text-3xl);
+      --pf-result-excerpt-font-size: var(--text-xl);
+    }
+  }
+</style>
+
+<script>
+  // The first time a panel opens, load Pagefind's Component UI (its script
+  // draws the search box and results into the panel); each time, put the
+  // cursor in the search box, as live does. If loading fails, the panel says
+  // so and offers to try again; the next open tries again too.
+  const BUNDLE = '/pagefind/pagefind-component-ui';
+  let loading: Promise<void> | undefined;
+  let attempts = 0;
+
+  const loadPagefind = () => {
+    loading ??= (async () => {
+      attempts += 1;
+      if (!document.querySelector('link[data-pagefind-css]:not([data-failed])')) {
+        const css = document.createElement('link');
+        css.rel = 'stylesheet';
+        css.href = `${BUNDLE}.css`;
+        css.dataset.pagefindCss = '';
+        css.addEventListener('error', () => (css.dataset.failed = ''));
+        document.head.append(css);
+      }
+      // The browser remembers a failed import by its address, so a retry asks
+      // for a fresh one.
+      const script = attempts === 1 ? `${BUNDLE}.js` : `${BUNDLE}.js?retry=${attempts}`;
+      await import(/* @vite-ignore */ script);
+      await customElements.whenDefined('pagefind-input');
+    })().catch((error) => {
+      loading = undefined;
+      throw error;
+    });
+    return loading;
+  };
+
+  for (const search of document.querySelectorAll<HTMLElement>('[data-site-search]')) {
+    // Found now: while open, the panel is moved to the end of <body>.
+    const panel = search.querySelector<HTMLElement>('[data-search-panel]')!;
+    const error = panel.querySelector<HTMLElement>('[data-search-error]')!;
+
+    const start = async () => {
+      try {
+        await loadPagefind();
+        error.hidden = true;
+        requestAnimationFrame(() => panel.querySelector('input')?.focus());
+      } catch {
+        error.hidden = false;
+      }
+    };
+
+    search.addEventListener('dialog:change', (event) => {
+      if ((event as CustomEvent<{ open: boolean }>).detail.open) start();
+    });
+    panel.querySelector('[data-search-retry]')!.addEventListener('click', start);
+  }
+</script>

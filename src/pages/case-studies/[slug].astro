@@ -53,12 +53,12 @@ const { trail, seo } = insightSeo(caseStudy, [{ label: 'Our Work', href: OUR_WOR
   <Container as="article" space="64/80" class="grid gap-12 lg:grid-cols-[1fr_2fr]">
     <div class="flex flex-col gap-10">
       <dl class="flex flex-col gap-8">
-        <div>
+        <div data-pagefind-ignore>
           <dt class="type-tag">/ date</dt>
           <dd class="mt-2"><time datetime={isoDate(date)}>{formatDate(date)}</time></dd>
         </div>
         <div>
-          <dt class="type-tag">/ objective</dt>
+          <dt class="type-tag" data-pagefind-ignore>/ objective</dt>
           <dd class="mt-2 text-heading">{objective}</dd>
         </div>
       </dl>

@@ -59,7 +59,7 @@ const accentOf = (pillar?: PillarSlug) => (pillar ? labelAccents[pillar] : undef
           </div>
           <div class="text-muted-on-dark">
             <hgroup class="flex items-baseline gap-9">
-              <p class="font-subheading text-2xl font-semibold" aria-hidden="true">/{String(i + 1).padStart(2, '0')}</p>
+              <p class="font-subheading text-2xl font-semibold" aria-hidden="true" data-pagefind-ignore>/{String(i + 1).padStart(2, '0')}</p>
               <Heading level={3} look="heading-2" class="text-inverse lg:text-4xl">{item.title}</Heading>
             </hgroup>
             {item.paragraphs.map((p) => <p class="mt-5">{p}</p>)}

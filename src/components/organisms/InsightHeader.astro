@@ -4,7 +4,8 @@
 // Pillar (if any) in its accent, as on live, the title and a caption line.
 // Props: `trail` (Home / Insights / the listing, from insightsTrail),
 // `pillar` and `title`. The slot fills the caption line: the date, the
-// guest, the reading time.
+// guest, the reading time. Site search (#13) indexes the title, not the
+// breadcrumb, Pillar or caption line.
 import Heading from '../atoms/Heading.astro';
 import PillarLabel from '../atoms/PillarLabel.astro';
 import Breadcrumb from '../molecules/Breadcrumb.astro';
@@ -25,7 +26,7 @@ const { trail, pillar, title } = Astro.props;
   <Breadcrumb trail={trail} />
   {pillar && <PillarLabel pillar={pillar} class="mt-8" />}
   <Heading level={1} class:list={[insightTitle, pillar ? 'mt-3' : 'mt-8']}>{title}</Heading>
-  <p class="type-caption mt-6 flex flex-wrap gap-x-6 gap-y-2">
+  <p class="type-caption mt-6 flex flex-wrap gap-x-6 gap-y-2" data-pagefind-ignore>
     <slot />
   </p>
 </header>
