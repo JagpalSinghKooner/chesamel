@@ -27,7 +27,7 @@ A single ask from a Requester to change the site, for example "publish this docu
 _Avoid_: Ticket, task, job
 
 **Site Agent**:
-An AI agent that carries out Change Requests on the site. Every Site Agent holds exactly one Role and is treated like an employee.
+An AI agent that carries out Change Requests on the site. Every Site Agent holds exactly one Role and is treated like an employee. In the first version (ADR-0009) Site Agents are the Developer and the Reviewer, running on GitHub Actions and posting as the `chesamel-bot` GitHub App; they work tickets the Project Manager wrote, not Change Requests.
 _Avoid_: Bot, AI, assistant
 
 **Design Brief**:
@@ -73,10 +73,35 @@ The Role that owns URLs, redirects and search metadata.
 The Role that checks the quality of each ticket's work against the Design Brief, brand and ADRs. Whether the whole Change Request matches what was asked is the Coordinator's check, not the Reviewer's.
 _Avoid_: QA, tester
 
+## Harness
+
+**Deciding**:
+The job of settling what to build: a fresh chat per topic that only writes decisions into tickets and ADRs, never runs or merges anything (ADR-0009).
+
+**Running**:
+The job of doing the work: Site Agents on GitHub Actions, with no chat involved.
+
+**Remembering**:
+The job of keeping the record: GitHub only, meaning tickets, labels, pull requests and the pinned status issue.
+
+**Agent review**:
+The required check, posted only by `chesamel-bot`, that carries the Reviewer's verdict on a pull request's head commit: success for a pass, failure for a send-back.
+_Avoid_: Approval (that is the Requester's), QA
+
+**Fix round**:
+One go by the Developer at fixing a pull request after a send-back or a red required check. A ticket gets at most 2; rounds are counted from the `Agent review` history, and a rebase is never one.
+_Avoid_: Retry, iteration
+
+**needs-human**:
+The label a ticket and its pull request get when the fix rounds run out or a run hits a cap. Only the Project Manager's own account restarts it.
+
+**in-progress**:
+The label a ticket carries from the moment the dispatcher starts it until its pull request merges, or until it stops on `needs-info` or `needs-human`. At most 3 tickets carry it.
+
 ## Brain
 
 **Company Knowledge**:
-What every Site Agent knows regardless of Role: this glossary, the ADRs and the brand guidelines.
+What every Site Agent knows regardless of Role: `AGENTS.md`, this glossary, the ADRs and `docs/agents/handoff.md`, plus the brand guidelines when a ticket names them (#23).
 
 **Diary**:
 A Site Agent's own record of what happened on each piece of work and the Feedback it received. Written freely, never treated as truth on its own.

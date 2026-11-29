@@ -13,3 +13,16 @@ The skills speak in terms of five canonical triage roles. This file maps those r
 When a skill mentions a role (e.g. "apply the AFK-ready triage label"), use the corresponding label string from this table.
 
 Edit the "Label in our tracker" column to match whatever vocabulary you actually use.
+
+## Site Agent labels (ADR-0009)
+
+These are this repo's own, beyond the five triage roles:
+
+| Label | Meaning |
+| --- | --- |
+| `role:developer`, `role:reviewer` | The Role that works the ticket (#23). The dispatcher starts only `ready-for-agent` tickets with `role:developer` |
+| `in-progress` | The dispatcher started this ticket; cleared on merge or on a `needs-info` / `needs-human` stop (#17) |
+| `needs-human` | The fix rounds ran out or a run hit a cap; only the Project Manager's own account restarts it (#24) |
+| `agent-pr` | A pull request the Developer job opened, as against one from the Project Manager or a local window (#17) |
+| `status` | The pinned Site Agent status issue (#77) |
+| `change-request` | A parent issue holding a Requester's Change Request (#16, used from #18) |

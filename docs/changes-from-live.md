@@ -330,4 +330,4 @@ These change how the site is built and run, not what visitors see.
 | AI attribution is blocked in commits, pull requests and comments | PR #34 |
 | Automated tests run two at a time on GitHub | #46, PR #47 |
 | Tickets for the team of site agents, with no site change: #16, #17, #18, #19, #20, #23, #24, #25, #26 | Spec #1, ADR-0004 |
-| Tickets are run by Site Agents (a Developer and a Reviewer) on GitHub Actions, posting as the `chesamel-bot` App, instead of from a chat; their pull requests merge automatically on four green checks unless they touch a risky path, which waits for the Project Manager. Slack, Diaries and Consolidation come after launch | ADR-0009 |
+| Tickets are run by Site Agents (a Developer and a Reviewer) on GitHub Actions, posting as the `chesamel-bot` App, instead of from a chat; their pull requests merge automatically on five green checks (`Build and test`, `URL parity on Preview`, `Cloudflare Pages`, `Policy check`, `Agent review`) unless they touch a risky path or the rules themselves, which wait for the Project Manager. Chats post as the bot too. Slack, Diaries and Consolidation come after launch | ADR-0009 |
