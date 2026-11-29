@@ -20,7 +20,7 @@ labels: needs-triage
 
 ## Live measurements
 
-<!-- Live chesamel.com values measured with getComputedStyle at 1440px and 390px, next to the Tailwind class each snaps to. "None needed" if no layout changes. -->
+<!-- Live chesamel.com values measured with getComputedStyle at 1440px and 390px, next to the Tailwind class or theme token that copies it (ADR-0008: no rounding). "None needed" if no layout changes. -->
 
 ## Approved deviations from live
 
