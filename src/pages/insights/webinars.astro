@@ -18,7 +18,7 @@ const trail = insightsTrail({ label: 'Webinars' });
 
 <Base seo={{ ...pageMeta('/insights/webinars/'), breadcrumb: trail }}>
   <InsightsHero heading="Webinars" text="Watch our latest panels, interviews, and discussions with industry experts." trail={trail} />
-  <SectionBand id="archive" heading="Webinar Archive" eyebrow="/ explore our" eyebrowLook="caption" space="xl">
+  <SectionBand id="archive" heading="Webinar Archive" eyebrow="/ explore our" eyebrowLook="caption" space="64/80">
     <CardGrid columns="three" class="mt-10">
       {
         webinars.map((w) => (

@@ -1,25 +1,71 @@
 ---
-// Intro Section: a heading with paragraphs and buttons, and an image beside
-// them when there is one.
+// Intro Section: a heading with paragraphs and buttons. As on live:
+//   - with an image, the photo fills one half of the band (`imageSide`, end
+//     by default) and the text sits in the other: a Pillar's "Start with an
+//     Exploratory Assessment"
+//   - otherwise by `layout`:
+//       split    the heading (and buttons) on the left, the text on the
+//                right, from 1024px: most intros (the default)
+//       stacked  the text under the heading: What We Do's opening
+//       row      heading and buttons, then each paragraph in a column of its
+//                own: "Discover our approach"
+// `tone` is the band: light (default), surface, dark or indigo.
 import Band from '../../atoms/Band.astro';
 import Container from '../../atoms/Container.astro';
 import ButtonRow from '../../molecules/ButtonRow.astro';
 import SectionHeading from '../../molecules/SectionHeading.astro';
-import { primaryFirst } from '../../lib/button';
+import SplitBand from '../../molecules/SplitBand.astro';
+import { bandToneOf } from '../../lib/layout';
+import { linkTones } from '../../lib/button';
 import type { Section } from '../../../content/page-schemas';
 
 type Props = { id: string; section: Extract<Section, { type: 'intro' }> };
 const { id, section } = Astro.props;
-const { heading, eyebrow, paragraphs, image, links } = section;
+const { heading, eyebrow, paragraphs, image, imageSide, links, tone, layout } = section;
+const bandTone = bandToneOf[tone];
+const onColour = tone === 'dark' || tone === 'indigo';
+const headingTone = onColour ? tone : 'light';
+// Text on a dark or Indigo band takes its AA colour (ADR-0006).
+const textColour = { light: undefined, surface: undefined, dark: 'text-muted-on-dark', indigo: 'text-body-on-indigo' }[tone];
+const actions = linkTones(links, tone);
 ---
 
-<Band labelledby={id}>
-  <Container class:list={['grid gap-10', image && 'lg:grid-cols-2 lg:items-center']}>
-    <div class="max-w-3xl">
-      <SectionHeading id={id} heading={heading} eyebrow={eyebrow} />
-      {paragraphs.map((p) => <p class="mt-6">{p}</p>)}
-      {links.length > 0 && <ButtonRow actions={primaryFirst(links)} class="mt-8" />}
-    </div>
-    {image && <img src={image.src} alt={image.alt} loading="lazy" class="aspect-[4/3] w-full object-cover" />}
-  </Container>
-</Band>
+{
+  image ? (
+    <SplitBand
+      labelledby={id}
+      image={image}
+      imageSide={imageSide === 'start' ? 'start' : 'end'}
+      {...(imageSide === 'start' ? { endTone: bandTone } : { startTone: bandTone })}
+      space={section.space ?? '60/128'}
+      data-component="section-intro"
+    >
+      <Fragment>
+        <SectionHeading id={id} heading={heading} eyebrow={eyebrow} tone={headingTone} />
+        {paragraphs.map((p) => <p class:list={['mt-6 lg:mt-10', textColour]}>{p}</p>)}
+        {actions.length > 0 && <ButtonRow actions={actions} class="mt-10 lg:mt-11" />}
+      </Fragment>
+    </SplitBand>
+  ) : (
+    <Band labelledby={id} tone={bandTone} space={section.space} data-component="section-intro">
+      <Container
+        class:list={[
+          'grid gap-6',
+          layout === 'split' && 'lg:grid-cols-[2fr_3fr] lg:gap-20',
+          layout === 'row' && 'lg:grid-flow-col lg:auto-cols-fr lg:gap-12',
+        ]}
+      >
+        <div>
+          <SectionHeading id={id} heading={heading} eyebrow={eyebrow} tone={headingTone} />
+          {layout !== 'stacked' && actions.length > 0 && <ButtonRow actions={actions} class="mt-8 lg:mt-10" />}
+        </div>
+        {layout === 'split' ? (
+          <div class:list={['grid gap-6 lg:pt-3', textColour]}>{paragraphs.map((p) => <p>{p}</p>)}</div>
+        ) : (
+          paragraphs.map((p) => <p class:list={['lg:pt-3', textColour]}>{p}</p>)
+        )}
+        {layout === 'stacked' && actions.length > 0 && <ButtonRow actions={actions} class="mt-4 lg:mt-6" />}
+      </Container>
+    </Band>
+  )
+}

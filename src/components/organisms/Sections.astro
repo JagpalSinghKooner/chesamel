@@ -22,15 +22,18 @@ import CaseStudySlider from './CaseStudySlider.astro';
 import ClientLogos from './home/ClientLogos.astro';
 import ConnectWithUs from './home/ConnectWithUs.astro';
 import CtaBlock from './CtaBlock.astro';
-import { closingActions } from '../lib/button';
+import { closingActions, linkTones, viewAllAndTalk } from '../lib/button';
 import { getCaseStudies, summariseCaseStudy } from '../../content/case-studies';
 import type { Section } from '../../content/page-schemas';
+import type { PillarAccent } from '../../data/pillars';
 
 interface Props {
   sections: Section[];
   hasBody?: boolean;
+  // The page's Pillar accent: a Pillar's or Service's own, for its pull-quote.
+  accent?: PillarAccent;
 }
-const { sections, hasBody = false } = Astro.props;
+const { sections, hasBody = false, accent } = Astro.props;
 
 // The body goes where its Section is, or before a closing CTA, or last.
 const list: Section[] = [...sections];
@@ -57,7 +60,7 @@ const caseStudiesFor = (pillar?: string) => {
       case 'cards':
         return <CardsSection id={id} section={section} />;
       case 'points':
-        return <PointsSection id={id} section={section} />;
+        return <PointsSection id={id} section={section} accent={accent} />;
       case 'tabs':
         return <TabsSection id={id} section={section} />;
       case 'deliveryModels':
@@ -75,7 +78,9 @@ const caseStudiesFor = (pillar?: string) => {
             heading={section.heading}
             eyebrow={section.eyebrow}
             text={section.text}
-            action={{ label: 'View All', href: '/insights/our-work/' }}
+            actions={section.links ? linkTones(section.links) : viewAllAndTalk('/insights/our-work/')}
+            tone="light"
+            space={section.space ?? '72/112'}
             caseStudies={caseStudiesFor(section.pillar)}
           />
         );
@@ -84,7 +89,7 @@ const caseStudiesFor = (pillar?: string) => {
       case 'industries':
         return <IndustriesSection id={id} section={section} />;
       case 'logos':
-        return <ClientLogos />;
+        return <ClientLogos tone={section.tone} />;
       case 'joinUs':
         return <JoinUsSection id={id} section={section} />;
       case 'newsletter':
@@ -95,7 +100,7 @@ const caseStudiesFor = (pillar?: string) => {
         return <RolesSection id={id} section={section} />;
       case 'body':
         return (
-          <Container width="narrow" space="xl">
+          <Container width="narrow" space="64/80">
             <Prose data-page-body>
               <slot />
             </Prose>

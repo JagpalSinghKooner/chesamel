@@ -10,7 +10,8 @@
 //           live's pink, blue and orange (ADR-0006).
 //
 // Props: `title`, `eyebrow`, `subtitle`, `paragraphs`, `details`, `links`
-// (the buttons), `tone`, `accent`, `rings`, `headingLevel` (1 by
+// (the buttons), `tone`, `accent`, `rings`, `space` (its padding: live's
+// 200px top, less the header, and 64px foot by default), `headingLevel` (1 by
 // default) and `id`. The `aside` slot sits beside the text from 1024px.
 import Band from '../atoms/Band.astro';
 import BrandmarkRings from '../atoms/BrandmarkRings.astro';
@@ -20,6 +21,7 @@ import Heading from '../atoms/Heading.astro';
 import ButtonRow from '../molecules/ButtonRow.astro';
 import { heroTitle, type HeadingLevel } from '../lib/heading';
 import { heroRings } from '../lib/rings';
+import type { Spacing } from '../lib/layout';
 import type { PillarAccent } from '../../data/pillars';
 
 interface Props {
@@ -34,12 +36,13 @@ interface Props {
   accent?: PillarAccent;
   // Live has no rings on an open role's hero.
   rings?: boolean;
+  space?: Spacing;
   // 1 on a page; lower where the hero is shown as a sample.
   headingLevel?: HeadingLevel;
   // Keeps the heading's id unique when a page shows more than one hero.
   id?: string;
 }
-const { title, eyebrow, subtitle, paragraphs = [], details = [], links = [], tone = 'brand', accent, rings = true, headingLevel = 1, id = 'page-hero' } = Astro.props;
+const { title, eyebrow, subtitle, paragraphs = [], details = [], links = [], tone = 'brand', accent, rings = true, space = { top: '128/96', bottom: '20/64' }, headingLevel = 1, id = 'page-hero' } = Astro.props;
 const headingId = `${id}-heading`;
 const indigo = tone === 'brand';
 // The buttons' tones: one stands out (`lead`, first or last) and the rest share a tone.
@@ -61,7 +64,7 @@ const hasAside = Astro.slots.has('aside');
 <Band
   labelledby={headingId}
   tone={indigo ? 'indigo' : 'muted'}
-  space="3xl"
+  space={space}
   layered
   class:list={[indigo && 'text-inverse']}
   data-component="page-hero"

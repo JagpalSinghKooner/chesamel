@@ -7,12 +7,14 @@
 //
 // Built on the Slider Component, which works by keyboard, touch and right to
 // left, and scrolls natively without JavaScript.
-import Button from '../atoms/Button.astro';
+import ButtonRow from '../molecules/ButtonRow.astro';
 import CaseStudyCard from '../molecules/CaseStudyCard.astro';
 import SectionBand from '../molecules/SectionBand.astro';
 import Slider from '../molecules/Slider.astro';
 import SliderItem from '../molecules/SliderItem.astro';
 import { below, type HeadingLevel } from '../lib/heading';
+import type { ButtonAction } from '../lib/button';
+import type { Spacing } from '../lib/layout';
 import type { CaseStudySummary } from '../../content/case-studies';
 
 interface Props {
@@ -20,7 +22,8 @@ interface Props {
   heading: string;
   eyebrow?: string;
   text?: string;
-  action?: { label: string; href: string };
+  // The buttons beside the heading.
+  actions?: ButtonAction[];
   // Dark: a Black band with light cards, as on Industry and Case Study pages.
   tone?: 'light' | 'dark';
   headingLevel?: HeadingLevel;
@@ -28,9 +31,10 @@ interface Props {
   id?: string;
   // Marks every card "New", as Our Work's "Latest Work" does (#42).
   markNew?: boolean;
+  space?: Spacing;
 }
 
-const { caseStudies, heading, eyebrow, text, action, tone = 'dark', headingLevel = 2, id = 'case-study-slider', markNew = false } = Astro.props;
+const { caseStudies, heading, eyebrow, text, actions = [], tone = 'dark', headingLevel = 2, id = 'case-study-slider', markNew = false, space } = Astro.props;
 const dark = tone === 'dark';
 const headingId = `${id}-heading`;
 ---
@@ -44,9 +48,10 @@ const headingId = `${id}-heading`;
   level={headingLevel}
   tone={dark ? 'dark' : 'muted'}
   headingClass={eyebrow ? undefined : 'mt-3'}
+  space={space}
   data-component="case-study-slider"
 >
-  {action && <Button slot="actions" href={action.href} tone={dark ? 'outline' : 'light'}>{action.label}</Button>}
+  {actions.length > 0 && <ButtonRow slot="actions" actions={actions} />}
   <Slider labelledby={headingId} tone={tone} class="mt-12">
     {
       caseStudies.map((caseStudy) => (

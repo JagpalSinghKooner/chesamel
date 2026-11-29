@@ -21,6 +21,7 @@ export const roleGroups: RoleGroup[] = [
   {
     title: 'Surfaces',
     roles: [
+      { swatch: 'bg-band-deep', use: 'Live’s darkest band: the dark logo strip and the full-width Join us' },
       { swatch: 'bg-page', use: 'The page behind everything' },
       { swatch: 'bg-surface', use: 'Light bands and panels' },
       { swatch: 'bg-panel', use: 'White boxes: cards, menus, form fields' },
@@ -61,6 +62,7 @@ export const roleGroups: RoleGroup[] = [
   {
     title: 'Lines',
     roles: [
+      { swatch: 'bg-header-rule', use: 'The line under the header' },
       { swatch: 'bg-border', use: 'Borders and rules' },
       { swatch: 'bg-border-strong', use: 'Stronger borders and inputs' },
       { swatch: 'bg-border-on-dark', use: 'Borders on dark bands' },
@@ -132,6 +134,7 @@ export const roleGroups: RoleGroup[] = [
   {
     title: 'Tints and overlays',
     roles: [
+      { swatch: 'bg-control-on-light', use: 'The Qatar link on the white header' },
       { swatch: 'bg-arrow-box', use: 'The arrow box on a Blog Post card.' },
       { swatch: 'bg-arrow-box-strong', use: 'The arrow box on Case Study cards and Pillar tiles.' },
       { swatch: 'bg-border-soft', use: 'Pillar tiles and the light Pager.' },

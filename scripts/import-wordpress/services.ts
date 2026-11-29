@@ -128,7 +128,11 @@ function readSection(c: Chunk, pillar: PillarSlug, wxr: Wxr, isLast: boolean): S
   if (isLast && /get started|transform|get involved/i.test(h)) return { type: 'cta', heading: h, ...optional('text', paragraphs[0]) };
   if (/^(how we work|our process)$/i.test(h)) {
     const items = texts(c.own, 'li');
-    return { type: 'points', heading: h, items, ...optional('note', paragraphs[0]) } as Section;
+    const note = paragraphs[0];
+    // The note's button, under the pull-quote (#43); live's placeholder
+    // quote is dropped with its button.
+    const [link] = note ? buttons(c.own) : [];
+    return { type: 'points', heading: h, items, ...optional('note', note), ...(link && { link }) } as Section;
   }
   if (/capabilities|workstreams|^related services$/i.test(h)) {
     const image = firstImage(c.own) ?? c.leading;
@@ -136,7 +140,9 @@ function readSection(c: Chunk, pillar: PillarSlug, wxr: Wxr, isLast: boolean): S
   }
   if (/exploratory assessment/i.test(h)) {
     const image = firstImage(c.own);
-    return { type: 'intro', heading: h, paragraphs, ...(image && { image }), links: buttons(c.own) } as Section;
+    // A dark band with outlined buttons, as on live (#43).
+    const links = buttons(c.own).map((b) => ({ ...b, tone: 'outline' as const }));
+    return { type: 'intro', heading: h, paragraphs, ...(image && { image }), links, tone: 'dark' } as Section;
   }
   if (/case studies/i.test(h)) return { type: 'caseStudies', heading: h, ...optional('text', paragraphs[0]), pillar };
   if (/delivery models|solutions approach/i.test(h)) {
@@ -148,7 +154,7 @@ function readSection(c: Chunk, pillar: PillarSlug, wxr: Wxr, isLast: boolean): S
     return { type: 'deliveryModels', heading: h, ...optional('text', paragraphs[0]), ...(items.length && { items }) };
   }
   if (/^industries$/i.test(h)) return { type: 'industries', heading: h };
-  if (/^elevate your business$/i.test(h)) return { type: 'brands', heading: h };
+  if (/^elevate your business$/i.test(h)) return { type: 'brands', heading: h, links: buttons(c.own) } as Section;
   if (/insights$/i.test(h)) return { type: 'insights', heading: h, ...optional('text', paragraphs[0]), pillar };
   throw new Unreadable(`unknown section "${h}"`);
 }

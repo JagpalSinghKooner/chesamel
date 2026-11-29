@@ -4,7 +4,7 @@ import Band from '../../atoms/Band.astro';
 import Container from '../../atoms/Container.astro';
 import Heading from '../../atoms/Heading.astro';
 import ButtonRow from '../../molecules/ButtonRow.astro';
-import { primaryFirst } from '../../lib/button';
+import { linkTones } from '../../lib/button';
 import type { Section } from '../../../content/page-schemas';
 
 type Props = { id: string; section: Extract<Section, { type: 'joinUs' }> };
@@ -17,7 +17,7 @@ const { id, section } = Astro.props;
     <div>
       <Heading level={2} look="heading-2" id={id}>{section.heading}</Heading>
       <p class="mt-4">{section.text}</p>
-      <ButtonRow actions={primaryFirst(section.links)} class="mt-8" />
+      <ButtonRow actions={linkTones(section.links)} class="mt-8" />
     </div>
   </Container>
 </Band>

@@ -8,7 +8,7 @@ type Props = { section: Extract<Section, { type: 'stats' }> };
 const { items } = Astro.props.section;
 ---
 
-<Band label="Chesamel in numbers" space="md" class="border-b border-border" data-component="section-stats">
+<Band label="Chesamel in numbers" space="56" class="border-b border-border" data-component="section-stats">
   <Container as="dl" class="grid grid-cols-2 gap-8 md:grid-cols-3 lg:grid-flow-col lg:grid-cols-none">
     {
       items.map((item) => (

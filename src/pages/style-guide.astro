@@ -93,14 +93,14 @@ const brand = paletteValues(themeCss, 'brand');
 ---
 
 <Base seo={{ title: 'Style guide | Chesamel', description: 'The Chesamel Design System: brand colours, type and every Component.' }}>
-  <Band labelledby="style-guide" space="xl">
+  <Band labelledby="style-guide" space="64/80">
     <Container width="medium">
       <Heading level={1} look="heading-1" id="style-guide">Style guide</Heading>
       <p class="type-subheading mt-4">Every colour and type style in the Chesamel Design System.</p>
     </Container>
   </Band>
 
-  <Band labelledby="colours" space="xl">
+  <Band labelledby="colours" space="64/80">
     <Container width="medium">
     <Heading level={2} look="heading-2" id="colours">Colours</Heading>
     <p class="type-body mt-3 max-w-3xl">
@@ -148,7 +148,7 @@ const brand = paletteValues(themeCss, 'brand');
     </Container>
   </Band>
 
-  <Band labelledby="logos" space="xl" data-style-guide="logos">
+  <Band labelledby="logos" space="64/80" data-style-guide="logos">
     <Container width="medium">
     <Heading level={2} look="heading-2" id="logos">Logo</Heading>
     <p class="type-body mt-3 max-w-2xl">
@@ -179,7 +179,7 @@ const brand = paletteValues(themeCss, 'brand');
     </Container>
   </Band>
 
-  <Band labelledby="icons" space="xl" data-style-guide="icons">
+  <Band labelledby="icons" space="64/80" data-style-guide="icons">
     <Container width="medium">
     <Heading level={2} look="heading-2" id="icons">Icons</Heading>
     <p class="type-body mt-3 max-w-2xl">
@@ -211,7 +211,7 @@ const brand = paletteValues(themeCss, 'brand');
     </Container>
   </Band>
 
-  <Band labelledby="typography" space="xl">
+  <Band labelledby="typography" space="64/80">
     <Container width="medium">
     <Heading level={2} look="heading-2" id="typography">Typography</Heading>
     <p class="type-body mt-3 max-w-2xl">
@@ -239,7 +239,7 @@ const brand = paletteValues(themeCss, 'brand');
     </Container>
   </Band>
 
-  <Band labelledby="components" space="xl" data-style-guide="components">
+  <Band labelledby="components" space="64/80" data-style-guide="components">
     <Container width="medium">
       <Heading level={2} look="heading-2" id="components">Components</Heading>
       <p class="type-body mt-3 max-w-2xl">
@@ -262,7 +262,7 @@ const brand = paletteValues(themeCss, 'brand');
     <StyleGuideSample title="Band and Container" text="A Band is one section of a page: its background (tone) and vertical padding (space). A Container inside it sets the content's width and side gutters. Each tone, with the smallest space:" />
     {
       (Object.keys(bandTones) as BandTone[]).map((tone) => (
-        <Band label={`Band tone ${tone}`} tone={tone} space="xs" data-band-sample={tone}>
+        <Band label={`Band tone ${tone}`} tone={tone} space="40" data-band-sample={tone}>
           <Container width="medium">
             <p class={tone === 'dark' || tone === 'indigo' ? 'text-inverse' : 'type-body'}><code>tone="{tone}"</code></p>
           </Container>
@@ -360,7 +360,7 @@ const brand = paletteValues(themeCss, 'brand');
         headingLevel={4}
         eyebrow="/ why not read more"
         heading="Our Related Case Studies"
-        action={{ label: 'View All Case Studies', href: '/insights/our-work/' }}
+        actions={[{ label: 'View All Case Studies', href: '/insights/our-work/', tone: 'outline' }]}
         caseStudies={newestCaseStudies.slice(0, 3)}
       />
       <CaseStudySlider id="style-guide-slider-light" headingLevel={4} tone="light" heading="Latest Work" caseStudies={newestCaseStudies.slice(0, 3)} />
@@ -439,9 +439,9 @@ const brand = paletteValues(themeCss, 'brand');
               { heading: 'Balance', text: 'Three days in the office, two from home.' },
             ],
           },
-          { type: 'points', heading: 'How we work', tone: 'dark', paragraphs: [], items: ['We help organisations find the right focus.', 'We connect research and strategy.'], note: 'Need clarity fast?' },
+          { type: 'points', heading: 'How we work', paragraphs: [], items: ['We help organisations find the right focus.', 'We connect research and strategy.'], note: 'Need clarity fast?' },
           { type: 'deliveryModels', heading: 'Our Delivery Models' },
-          { type: 'brands', heading: 'Our Group Brands' },
+          { type: 'brands', heading: 'Our Group Brands', links: [], tone: 'dark' },
           {
             type: 'tabs',
             heading: 'Providing expertise',
@@ -480,7 +480,7 @@ const brand = paletteValues(themeCss, 'brand');
     </StyleGuideSample>
   </Band>
 
-  <Band labelledby="building-blocks" space="xl" data-style-guide="building-blocks">
+  <Band labelledby="building-blocks" space="64/80" data-style-guide="building-blocks">
     <Container width="medium">
       <Heading level={2} look="heading-2" id="building-blocks">Fulldev building blocks</Heading>
       <p class="type-body mt-3 max-w-2xl">

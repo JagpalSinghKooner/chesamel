@@ -24,7 +24,7 @@ const { heading, text, headingLevel = 2, actions, id = 'cta' } = Astro.props;
 const headingId = `${id}-heading`;
 ---
 
-<Band labelledby={headingId} tone="dark" space="4xl" layered data-component="cta">
+<Band labelledby={headingId} tone="dark" space="84/160" layered data-component="cta">
   <BrandmarkRings on="dark" class="absolute -end-40 -bottom-56 -z-10 size-112 lg:-end-24 lg:-bottom-72 lg:size-160" />
   <Container width="narrow" class="sm:text-center">
     <Heading level={headingLevel} look="heading-2" id={headingId} class="text-inverse">{heading}</Heading>

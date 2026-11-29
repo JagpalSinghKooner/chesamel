@@ -58,10 +58,20 @@ export interface ButtonAction {
   tone: Exclude<ButtonTone, 'accent'>;
 }
 
-// Links as buttons where the first leads, as live's Sections do: Indigo,
-// then light ones.
-export const primaryFirst = (links: { label: string; href: string }[]): ButtonAction[] =>
-  links.map((link, i) => ({ ...link, tone: i === 0 ? 'primary' : 'light' }));
+// A content Section's links as buttons. A link may name its own tone, as
+// live varies them; otherwise the first leads in Indigo and the rest suit
+// the band: light ones on a light band, outlined ones on a dark or Indigo
+// band.
+export type SectionLink = { label: string; href: string; tone?: ButtonAction['tone'] };
+export const linkTones = (links: SectionLink[], band: 'light' | 'surface' | 'dark' | 'indigo' = 'light'): ButtonAction[] =>
+  links.map((link, i) => ({ ...link, tone: link.tone ?? (i === 0 ? 'primary' : band === 'light' || band === 'surface' ? 'light' : 'outline') }));
+
+// The buttons beside a Case Study or Insights slider's heading, as live's
+// Pillar pages have them: "View All" (the listing) and "Let's Talk".
+export const viewAllAndTalk = (href: string): ButtonAction[] => [
+  { label: 'View All', href, tone: 'light' },
+  { label: 'Let’s Talk', href: '/contact/', tone: 'primary' },
+];
 
 // The two buttons every closing call to action offers.
 export const closingActions: ButtonAction[] = [
@@ -74,3 +84,7 @@ export const closingActions: ButtonAction[] = [
 // listing adds its own size and colours, as on live.
 export const toggleButton =
   'h-auto min-w-0 cursor-pointer whitespace-normal border font-semibold data-[state=on]:border-primary data-[state=on]:bg-primary data-[state=on]:text-inverse data-[state=on]:hover:text-inverse';
+
+// A text link whose underline fades in on hover or keyboard focus: a card's
+// linked heading, a brand's "visit website".
+export const textLink = 'underline decoration-transparent underline-offset-4 transition-colors duration-300 hover:decoration-current focus-visible:decoration-current';

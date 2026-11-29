@@ -1,36 +1,53 @@
 ---
-// Group Brands Section: the brands of the Chesamel Group, each linking to its
-// own website, each card an <article>.
+// Group Brands Section, as on live: a heading band (its text and buttons
+// beside the heading from 1024px), then the brands of the Chesamel Group
+// across the page, a bordered column each: the brand's banner (from 768px),
+// its logo, "/ click to visit website" and a line about it. Each card is an
+// <article>; its logo and "visit website" go to the brand's own site.
+import Band from '../../atoms/Band.astro';
+import Container from '../../atoms/Container.astro';
 import Heading from '../../atoms/Heading.astro';
-import { heading3Small } from '../../lib/heading';
+import ButtonRow from '../../molecules/ButtonRow.astro';
+import SectionHeading from '../../molecules/SectionHeading.astro';
+import { below } from '../../lib/heading';
+import { bandToneOf } from '../../lib/layout';
+import { linkTones, textLink } from '../../lib/button';
 import { brands } from '../../../data/brands';
 import type { Section } from '../../../content/page-schemas';
-import CardGrid from '../../molecules/CardGrid.astro';
-import SectionBand from '../../molecules/SectionBand.astro';
 
 type Props = { id: string; section: Extract<Section, { type: 'brands' }> };
 const { id, section } = Astro.props;
-const { heading, eyebrow, text } = section;
+const { heading, eyebrow, text, links, tone } = section;
+const actions = linkTones(links, tone);
+const headingTone = tone === 'dark' || tone === 'indigo' ? tone : 'light';
 ---
 
-<SectionBand id={id} heading={heading} eyebrow={eyebrow} text={text} data-component="section-brands">
-  <CardGrid columns="three-at-md" class="mt-10">
+<Band labelledby={id} tone={bandToneOf[tone]} space="0" data-component="section-brands">
+  <Container space={section.space ?? '72/112'}>
+    <SectionHeading id={id} heading={heading} eyebrow={eyebrow} text={text} tone={headingTone} layout="row">
+      {actions.length > 0 && <ButtonRow slot="actions" actions={actions} />}
+    </SectionHeading>
+  </Container>
+  <ul class="grid border-b border-border bg-panel md:grid-cols-3">
     {
       brands.map((brand) => (
-        <li>
-          <article class="flex h-full flex-col border border-border">
-            <img src={brand.image} alt="" loading="lazy" class="aspect-[4/3] w-full object-cover" />
-            <div class="flex flex-1 flex-col gap-3 p-6">
-              <Heading level={3} class={heading3Small}>
-                <a href={brand.href} rel="noopener" target="_blank" class="underline-offset-4 hover:underline">
-                  {brand.name}<span class="sr-only"> (opens in a new tab)</span> ↗
+        <li class="border-border not-last:border-b md:not-last:border-e md:not-last:border-b-0">
+          <article class="flex h-full flex-col pb-10 lg:pb-12">
+            <img src={brand.image} alt="" loading="lazy" class="hidden h-42 w-full object-cover md:block" />
+            <div class="px-7 pt-12 lg:px-14 lg:pt-11">
+              <Heading level={below(2)} class="sr-only">{brand.name}</Heading>
+              <img src={brand.logo} alt="" loading="lazy" class="h-25 w-auto max-w-full object-contain object-left" />
+              <p class="mt-4 font-subheading text-body">
+                / click to{' '}
+                <a href={brand.href} rel="noopener" target="_blank" class:list={[textLink, 'text-emphasis']}>
+                  visit website<span class="sr-only"> of {brand.name} (opens in a new tab)</span> ↗
                 </a>
-              </Heading>
-              <p>{brand.summary}</p>
+              </p>
+              <p class="mt-4 text-base">{brand.summary}</p>
             </div>
           </article>
         </li>
       ))
     }
-  </CardGrid>
-</SectionBand>
+  </ul>
+</Band>

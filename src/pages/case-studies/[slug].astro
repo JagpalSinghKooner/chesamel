@@ -41,7 +41,7 @@ const { trail, seo } = insightSeo(caseStudy, [{ label: 'Our Work', href: OUR_WOR
 ---
 
 <Base seo={seo}>
-  <Band labelledby="case-study-title" tone="muted" space="3xl" layered data-case-study-hero>
+  <Band labelledby="case-study-title" tone="muted" space="80/128" layered data-case-study-hero>
     <BrandmarkRings accent={accent} class={heroRings} />
     <Container>
       <Heading level={1} id="case-study-title" class:list={[insightTitle, 'max-w-4xl text-hero-title']}>{title}</Heading>
@@ -50,7 +50,7 @@ const { trail, seo } = insightSeo(caseStudy, [{ label: 'Our Work', href: OUR_WOR
     </Container>
   </Band>
   <Breadcrumb band trail={trail} />
-  <Container as="article" space="xl" class="grid gap-12 lg:grid-cols-[1fr_2fr]">
+  <Container as="article" space="64/80" class="grid gap-12 lg:grid-cols-[1fr_2fr]">
     <div class="flex flex-col gap-10">
       <dl class="flex flex-col gap-8">
         <div>
@@ -76,7 +76,7 @@ const { trail, seo } = insightSeo(caseStudy, [{ label: 'Our Work', href: OUR_WOR
   <CaseStudySlider
     eyebrow="/ why not read more"
     heading="Our Related Case Studies"
-    action={{ label: 'View All Case Studies', href: OUR_WORK }}
+    actions={[{ label: 'View All Case Studies', href: OUR_WORK, tone: 'outline' }]}
     caseStudies={related(caseStudy, all).map(summariseCaseStudy)}
   />
 </Base>

@@ -26,6 +26,17 @@ import MicSignal from '@lucide/astro/icons/mic-signal';
 import Pause from '@lucide/astro/icons/pause';
 import Play from '@lucide/astro/icons/play';
 import Triangle from '@lucide/astro/icons/triangle';
+import Award from '@lucide/astro/icons/award';
+import Dog from '@lucide/astro/icons/dog';
+import HeartHandshake from '@lucide/astro/icons/heart-handshake';
+import MailOpen from '@lucide/astro/icons/mail-open';
+import Minus from '@lucide/astro/icons/minus';
+import PartyPopper from '@lucide/astro/icons/party-popper';
+import Plus from '@lucide/astro/icons/plus';
+import Quote from '@lucide/astro/icons/quote';
+import Scale from '@lucide/astro/icons/scale';
+import Smartphone from '@lucide/astro/icons/smartphone';
+import Sun from '@lucide/astro/icons/sun';
 import AmazonMusic from './icons/amazon-music.svg';
 import Facebook from './icons/facebook.svg';
 import GoogleMaps from './icons/google-maps.svg';
@@ -63,6 +74,17 @@ export const interfaceIcons = {
   pause: solid(Pause),
   play: solid(Play),
   triangle: solid(Triangle),
+  award: outline(Award),
+  dog: outline(Dog),
+  'heart-handshake': outline(HeartHandshake),
+  'mail-open': outline(MailOpen),
+  minus: outline(Minus),
+  'party-popper': outline(PartyPopper),
+  plus: outline(Plus),
+  quote: solid(Quote),
+  scale: outline(Scale),
+  smartphone: outline(Smartphone),
+  sun: outline(Sun),
 };
 
 export const brandIcons = {

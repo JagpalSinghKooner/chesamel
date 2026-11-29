@@ -10,18 +10,44 @@
 import { z } from 'astro/zod';
 import { pillarSlugs, teamSlugs } from '../data/taxonomy';
 import { text, date, image, seo, countryCode } from './schema-parts';
+import { spaceSteps, type Space } from '../components/lib/layout';
 
-const link = z.object({ label: text, href: text });
+// A button. `tone` copies live where a Section's buttons differ from the
+// usual (src/components/lib/button.ts, linkTones).
+const link = z.object({ label: text, href: text, tone: z.enum(['cta', 'primary', 'dark', 'light', 'outline']).optional() });
 const heading = { eyebrow: text.optional(), heading: text };
 
+// Every Section may set its vertical padding, a step from
+// src/components/lib/layout.ts: one for top and bottom ("72/112") or one each
+// ({ top: "72/112", bottom: "60" }). Each kind of Section has its own default,
+// live's usual for it; `space` matches a page where live differs (#43).
+const step = z.enum(spaceSteps as [Space, ...Space[]]);
+const space = { space: z.union([step, z.object({ top: step, bottom: step })]).optional() };
+// A band's background, a Band tone (src/components/lib/layout.ts).
+const bandTone = z.enum(['light', 'surface', 'dark', 'indigo']);
+
 const sectionTypes = [
-  // A heading with paragraphs, optionally an image beside it and buttons.
-  z.object({ type: z.literal('intro'), ...heading, paragraphs: z.array(text).default([]), image: image.optional(), links: z.array(link).default([]) }),
+  // A heading with paragraphs and buttons, and optionally a photo filling
+  // one half of the band (`imageSide`). Without a photo, `layout` places the
+  // text: split (beside the heading), stacked (under it) or row (a column per
+  // paragraph). IntroSection.astro shows each.
+  z.object({
+    ...space,
+    type: z.literal('intro'),
+    ...heading,
+    paragraphs: z.array(text).default([]),
+    image: image.optional(),
+    imageSide: z.enum(['start', 'end']).default('end'),
+    links: z.array(link).default([]),
+    tone: bandTone.default('light'),
+    layout: z.enum(['split', 'stacked', 'row']).default('split'),
+  }),
   // Big numbers: "150+ / People".
-  z.object({ type: z.literal('stats'), items: z.array(z.object({ value: text, label: text })).min(1) }),
+  z.object({ ...space, type: z.literal('stats'), items: z.array(z.object({ value: text, label: text })).min(1) }),
   // A grid of cards: approach steps, capabilities, benefits, partners.
   // `layout: slider` shows them one or more at a time in a slider instead.
   z.object({
+    ...space,
     type: z.literal('cards'),
     ...heading,
     text: text.optional(),
@@ -30,35 +56,53 @@ const sectionTypes = [
     layout: z.enum(['grid', 'slider']).default('grid'),
     items: z.array(z.object({ heading: text, text: text.optional(), image: image.optional(), href: text.optional() })).min(1),
   }),
-  // A heading with a list of points and an optional closing note: "How we work".
-  z.object({ type: z.literal('points'), ...heading, paragraphs: z.array(text).default([]), items: z.array(text).min(1), note: text.optional(), image: image.optional(), tone: z.enum(['light', 'dark']).default('dark') }),
+  // A heading with a list of points: a Pillar's "How we work", with its
+  // closing note as a pull-quote and `link` as the note's button; or, with an
+  // image, What We Do's Exploratory Assessment, the list under `listLabel`.
+  z.object({
+    ...space,
+    type: z.literal('points'),
+    ...heading,
+    paragraphs: z.array(text).default([]),
+    items: z.array(text).min(1),
+    listLabel: text.optional(),
+    note: text.optional(),
+    link: link.optional(),
+    image: image.optional(),
+  }),
   // Buttons that switch between panels: What We Do's four Pillars.
   z.object({
+    ...space,
     type: z.literal('tabs'),
     ...heading,
     paragraphs: z.array(text).default([]),
     items: z.array(z.object({ title: text, paragraphs: z.array(text).min(1), listLabel: text.optional(), list: z.array(text).default([]), href: text.optional() })).min(1),
   }),
   // A Pillar's own delivery models, or, without items, the shared three.
-  z.object({ type: z.literal('deliveryModels'), ...heading, text: text.optional(), items: z.array(z.object({ heading: text, text, image: image.optional() })).optional() }),
-  z.object({ type: z.literal('brands'), ...heading, text: text.optional() }),
+  z.object({ ...space, type: z.literal('deliveryModels'), ...heading, text: text.optional(), items: z.array(z.object({ heading: text, text, image: image.optional() })).optional() }),
+  // The Group brands: a heading band (`tone`; its text and buttons beside the
+  // heading), then a card per brand across the page.
+  z.object({ ...space, type: z.literal('brands'), ...heading, text: text.optional(), links: z.array(link).default([]), tone: bandTone.default('dark') }),
   // Chosen Team Members, by file name.
-  z.object({ type: z.literal('team'), heading: text.optional(), members: z.array(text).min(1) }),
+  z.object({ ...space, type: z.literal('team'), heading: text.optional(), members: z.array(text).min(1) }),
   // Every Team Member, filtered by team.
-  z.object({ type: z.literal('teamDirectory'), ...heading, text: text.optional() }),
-  z.object({ type: z.literal('caseStudies'), ...heading, text: text.optional(), pillar: z.enum(pillarSlugs).optional() }),
-  z.object({ type: z.literal('insights'), ...heading, text: text.optional(), pillar: z.enum(pillarSlugs).optional() }),
-  z.object({ type: z.literal('industries'), ...heading, text: text.optional() }),
-  z.object({ type: z.literal('logos') }),
-  z.object({ type: z.literal('joinUs'), heading: text, text, links: z.array(link).min(1) }),
-  z.object({ type: z.literal('newsletter'), eyebrow: text.optional(), heading: text.optional() }),
-  z.object({ type: z.literal('offices'), ...heading, text: text.optional() }),
+  z.object({ ...space, type: z.literal('teamDirectory'), ...heading, text: text.optional() }),
+  // Case Studies and Insights sliders. `links` replaces their usual "View All"
+  // and "Let's Talk" buttons where live's differ.
+  z.object({ ...space, type: z.literal('caseStudies'), ...heading, text: text.optional(), pillar: z.enum(pillarSlugs).optional(), links: z.array(link).optional() }),
+  z.object({ ...space, type: z.literal('insights'), ...heading, text: text.optional(), pillar: z.enum(pillarSlugs).optional(), links: z.array(link).optional() }),
+  z.object({ ...space, type: z.literal('industries'), ...heading, text: text.optional() }),
+  // The client logo strip: dark (live's darker strip, grey logos) or light.
+  z.object({ ...space, type: z.literal('logos'), tone: z.enum(['dark', 'light']).default('dark') }),
+  z.object({ ...space, type: z.literal('joinUs'), heading: text, text, links: z.array(link).min(1) }),
+  z.object({ ...space, type: z.literal('newsletter'), eyebrow: text.optional(), heading: text.optional() }),
+  z.object({ ...space, type: z.literal('offices'), ...heading, text: text.optional() }),
   // The open roles: every Page under /careers/.
-  z.object({ type: z.literal('roles'), heading: text }),
+  z.object({ ...space, type: z.literal('roles'), heading: text }),
   // The file's Markdown body, where it should sit among the Sections. A Page
   // without a body Section shows its body after the Sections.
-  z.object({ type: z.literal('body') }),
-  z.object({ type: z.literal('cta'), heading: text, text: text.optional() }),
+  z.object({ ...space, type: z.literal('body') }),
+  z.object({ ...space, type: z.literal('cta'), heading: text, text: text.optional() }),
 ] as const;
 
 export const sectionSchema = z.discriminatedUnion('type', sectionTypes);
@@ -72,6 +116,8 @@ const hero = z.object({
   // Short facts under the title, such as a role's "Hybrid", "Full-Time".
   details: z.array(text).default([]),
   links: z.array(link).default([]),
+  // Its padding where live's differs from the usual (SectionsPage.astro).
+  ...space,
 });
 
 const built = {

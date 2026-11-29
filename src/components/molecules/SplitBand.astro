@@ -1,0 +1,76 @@
+---
+// SplitBand: a page section split into two halves that reach the edges of the
+// page from 1024px, as live's capabilities, Exploratory Assessment, Mission
+// and Secret, and Work Benefits and Why Us bands. Each half has its own
+// background; its content lines up with the page's Container, on the half's
+// side of the centre line. Below 1024px the halves stack, start first.
+//
+// A half is either content or a photo that
+// fills it edge to edge (`image`, on `imageSide`). Two content halves go in
+// the `start` and `end` slots; beside a photo, the content is the default
+// slot. On phones the photo goes
+// under the content, as on live.
+//
+// Props:
+//   labelledby | label   names the section (Band)
+//   startTone, endTone   each half's background (Band tones; light by default)
+//   space                the content halves' vertical padding (a layout.ts step)
+//   image, imageSide     a photo in place of one half's content ('start' by default)
+//   align                center (default) or start: the halves' vertical alignment
+// Other attributes (data-*) reach the <section>.
+import type { HTMLAttributes } from 'astro/types';
+import Band from '../atoms/Band.astro';
+import { gutters, spacing, tones, type BandTone, type Spacing } from '../lib/layout';
+
+type Props = Omit<HTMLAttributes<'section'>, 'aria-labelledby' | 'aria-label'> & {
+  startTone?: BandTone;
+  endTone?: BandTone;
+  space?: Spacing;
+  image?: { src: string; alt: string };
+  imageSide?: 'start' | 'end';
+  align?: 'center' | 'start';
+} & ({ labelledby: string; label?: never } | { label: string; labelledby?: never });
+
+const { startTone = 'light', endTone = 'light', space = '72/112', image, imageSide = 'start', align = 'center', labelledby, label, ...rest } = Astro.props;
+const name = labelledby ? { labelledby } : { label: label! };
+
+// Content keeps to its half of the 1280px column: 640px wide at most, set
+// against the centre line on wide screens and against the gutter below.
+const half = {
+  start: ['lg:ms-auto lg:max-w-160 lg:pe-12', gutters],
+  end: ['lg:me-auto lg:max-w-160 lg:ps-6', gutters],
+};
+const content = (side: 'start' | 'end') => [
+  [tones[side === 'start' ? startTone : endTone], 'flex', align === 'center' ? 'items-center' : 'items-start'],
+  ['w-full', half[side], spacing(space)],
+];
+const [startBox, startInner] = content('start');
+const [endBox, endInner] = content('end');
+---
+
+<Band {...name} space="0" class="grid lg:grid-cols-2" {...rest}>
+  {
+    image ? (
+      <>
+        {/* The content half first, so it is read first; the photo moves to its side from 1024px. */}
+        <div class:list={imageSide === 'start' ? endBox : startBox}>
+          <div class:list={imageSide === 'start' ? endInner : startInner}>
+            <slot />
+          </div>
+        </div>
+        <div class:list={['relative min-h-80 lg:min-h-full', imageSide === 'start' && 'lg:order-first']}>
+          <img src={image.src} alt={image.alt} loading="lazy" class="absolute inset-0 size-full object-cover" />
+        </div>
+      </>
+    ) : (
+      <>
+        <div class:list={startBox}>
+          <div class:list={startInner}><slot name="start" /></div>
+        </div>
+        <div class:list={endBox}>
+          <div class:list={endInner}><slot name="end" /></div>
+        </div>
+      </>
+    )
+  }
+</Band>

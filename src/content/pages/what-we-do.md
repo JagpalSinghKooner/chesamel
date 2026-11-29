@@ -53,7 +53,6 @@ sections:
   - type: logos
   - type: points
     heading: Start with an Exploratory Assessment
-    tone: light
     image: { src: /wp-content/uploads/2024/10/pexels-cookiecutter-19353800-scaled.jpg, alt: "" }
     paragraphs:
       - A focused conversation that uncovers gaps, friction points, and priority actions across marketing, digital, workforce, and investment and impact. We help identify where the biggest opportunities sit, what needs fixing first, and the most practical next step.
