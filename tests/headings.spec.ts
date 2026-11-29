@@ -1,6 +1,6 @@
 import { test, expect } from '@playwright/test';
 import { pages } from './pages';
-import { contentFiles } from '../scripts/seo-from-live';
+import { contentFiles } from '../src/lib/content-addresses';
 
 // ADR-0007: every page has one <h1>, and no heading skips a level on the way
 // down (an h2 may follow an h4; an h4 may not follow an h2). Checked on every
@@ -12,7 +12,7 @@ test.describe.configure({ mode: 'parallel' });
 
 for (const path of addresses) {
   test(`${path} has one h1 and no skipped heading levels`, async ({ page }) => {
-    await page.goto(path, { waitUntil: 'domcontentloaded' });
+    await page.goto(path);
     const headings = await page
       .locator('h1, h2, h3, h4, h5, h6')
       .evaluateAll((els) => els.map((e) => ({ level: Number(e.tagName[1]), text: (e.textContent ?? '').trim() })));

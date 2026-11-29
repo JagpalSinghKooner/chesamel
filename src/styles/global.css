@@ -151,8 +151,9 @@
 }
 
 /*
-  Blog Post bodies: Markdown migrated from WordPress, so these style plain
-  elements rather than classes.
+  Every Markdown body (Blog Posts, Case Studies, Insights, Pages, Team
+  Member bios; the Prose atom): Markdown migrated from WordPress, so these
+  style plain elements rather than classes.
 */
 @layer components {
   .blog-body > * + * {

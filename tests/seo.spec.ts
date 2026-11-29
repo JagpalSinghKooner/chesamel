@@ -4,7 +4,7 @@
 import { readFileSync } from 'node:fs';
 import { test, expect, type Page, type APIRequestContext } from '@playwright/test';
 import { pages } from './pages';
-import { contentFiles } from '../scripts/seo-from-live';
+import { contentFiles } from '../src/lib/content-addresses';
 import { isNoindex } from '../src/noindex.mjs';
 import pageSeo from '../src/data/page-seo.json' with { type: 'json' };
 

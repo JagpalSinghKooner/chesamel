@@ -3,7 +3,7 @@
 import { test, expect } from '@playwright/test';
 import AxeBuilder from '@axe-core/playwright';
 import { revealAll } from './reveal-all';
-import { contentFiles } from '../scripts/seo-from-live';
+import { contentFiles } from '../src/lib/content-addresses';
 
 const WCAG_AA = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'];
 const addresses = [...contentFiles('podcasts', 'webinars', 'reports').keys()];

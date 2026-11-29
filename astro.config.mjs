@@ -15,6 +15,9 @@ export default defineConfig({
   ],
   markdown: {
     // Sätteri is Astro's own Markdown processor; this adds one step to it.
+    // @astrojs/markdown-satteri and satteri are declared in package.json only
+    // because this file and the step import them: on an Astro upgrade, move
+    // their ranges to the ones the new astro depends on.
     // Every Markdown body gets an outline below its page's h1 (#58).
     processor: satteri({ hastPlugins: [headingLevels] }),
   },

@@ -19,7 +19,7 @@
 import type { Element, ElementContent, Nodes } from 'hast';
 import { defineHastPlugin } from 'satteri';
 
-const HEADING = /^h([1-6])$/;
+const HEADING = /^h[1-6]$/;
 
 /** The outline rule: the new level of each heading, from the Markdown's levels in document order. */
 export function outlineLevels(levels: readonly number[]): number[] {
@@ -55,7 +55,7 @@ export const headingLevels = defineHastPlugin({
       else kept.push(heading);
     }
 
-    const from = kept.map((heading) => Number(HEADING.exec(heading.tagName)![1]));
+    const from = kept.map((heading) => Number(heading.tagName[1]));
     outlineLevels(from).forEach((to, i) => {
       if (to === from[i]) return;
       ctx.setField(kept[i], 'tagName', `h${to}`);

@@ -14,32 +14,19 @@
 // Share images are self-hosted: any live og:image not yet in public/ is
 // downloaded to the same path, so nothing links to the old site.
 
-import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname } from 'node:path';
 import { setTimeout as pause } from 'node:timers/promises';
 import { fileURLToPath } from 'node:url';
 import { decodeEntities } from './import-wordpress/wxr.ts';
+import { contentFiles } from '../src/lib/content-addresses.ts';
 import { applyDecisions, type InventoryEntry, type Decision } from '../tests/url-parity/parity.ts';
 
 const ORIGIN = 'https://chesamel.com';
 const HEADERS = { 'user-agent': 'chesamel-seo-script' };
 const PAUSE_MS = 500;
-const CONTENT = new URL('../src/content/', import.meta.url);
 const PUBLIC = new URL('../public/', import.meta.url);
 const PAGE_SEO = new URL('../src/data/page-seo.json', import.meta.url);
-
-// Where each collection's files are served: <prefix>/<file path>/.
-const COLLECTION_PREFIXES: Record<string, string> = {
-  blog: '',
-  pages: '',
-  'case-studies': '/case-studies',
-  industries: '/industries',
-  podcasts: '/podcasts',
-  webinars: '/webinars',
-  reports: '/reports',
-  pillars: '/services',
-  services: '/services',
-};
 
 interface LiveHead {
   title?: string;
@@ -56,19 +43,6 @@ function pageAddresses(): string[] {
   return applyDecisions(inventory, decisions)
     .filter((entry) => entry.expect === 'page')
     .map((entry) => entry.path);
-}
-
-// Every content file (or those in the collections named), by the address it is served at.
-export function contentFiles(...collections: string[]): Map<string, URL> {
-  const files = new Map<string, URL>();
-  for (const [collection, prefix] of Object.entries(COLLECTION_PREFIXES)) {
-    if (collections.length > 0 && !collections.includes(collection)) continue;
-    const dir = new URL(`${collection}/`, CONTENT);
-    for (const file of readdirSync(dir, { recursive: true, encoding: 'utf8' }).filter((f) => f.endsWith('.md'))) {
-      files.set(`${prefix}/${file.replace(/\.md$/, '')}/`, new URL(file, dir));
-    }
-  }
-  return files;
 }
 
 const clean = (text: string) => decodeEntities(text).replace(/\s+/g, ' ').trim() || undefined;
