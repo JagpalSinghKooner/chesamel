@@ -14,18 +14,20 @@ import Heading from '../atoms/Heading.astro';
 import Icon from '../atoms/Icon.astro';
 import { heading3Small, markedParts, type HeadingLevel } from '../lib/heading';
 import { textLink } from '../lib/button';
+import { textOn, type OnBand } from '../lib/tone';
 import type { Section } from '../../content/page-schemas';
 
 interface Props {
   item: Extract<Section, { type: 'cards' }>['items'][number];
-  tone?: 'light' | 'dark' | 'indigo';
+  tone?: OnBand;
   headingLevel?: HeadingLevel;
   variant?: 'ruled' | 'plain' | 'row' | 'box';
 }
 const { item, tone = 'light', headingLevel = 3, variant = 'ruled' } = Astro.props;
 const dark = tone !== 'light';
-// Text on a dark or Indigo band takes its AA colour (ADR-0006).
-const textColour = { light: undefined, dark: 'text-muted-on-dark', indigo: 'text-body-on-indigo' }[tone];
+// Words marked *so* in a heading: live's Indigo on light and dark bands (30px,
+// so 3.15:1 on Black passes for large text), the Indigo band's label colour on Indigo.
+const markedColour = tone === 'indigo' ? 'text-label-on-indigo' : 'text-emphasis';
 const external = (href: string) => /^https?:/.test(href);
 const box = variant === 'box';
 const shapes = {
@@ -35,13 +37,15 @@ const shapes = {
   box: 'relative isolate flex-col gap-5 overflow-hidden border border-border-on-dark p-8 lg:p-11',
 };
 const iconSize = variant === 'row' ? 'size-16 lg:size-22' : 'h-14 w-auto';
+// The space between the heading and its text.
+const gaps = { ruled: 'gap-3', plain: 'gap-2', row: 'gap-2', box: 'gap-5' };
 ---
 
 <article class:list={['flex h-full', shapes[variant]]}>
   {box && <BrandmarkRings on="band" class="absolute -end-36 -bottom-56 -z-10 size-100" />}
   {item.image && <img src={item.image.src} alt={item.image.alt} loading="lazy" class:list={[iconSize, 'shrink-0 self-start object-contain']} />}
   {item.icon && <Icon name={item.icon} class:list={[iconSize, 'shrink-0', dark ? 'text-inverse' : 'text-heading']} stroke-width={1.25} />}
-  <div class:list={['flex flex-col', box ? 'gap-5' : 'gap-2', variant === 'ruled' && 'gap-3']}>
+  <div class:list={['flex flex-col', gaps[variant]]}>
     <Heading level={headingLevel} class:list={[box ? 'type-heading-3' : heading3Small, dark && 'text-inverse']}>
       {
         item.href ? (
@@ -49,10 +53,10 @@ const iconSize = variant === 'row' ? 'size-16 lg:size-22' : 'h-14 w-auto';
             {item.heading}
           </a>
         ) : (
-          markedParts(item.heading).map(({ part, marked }) => (marked ? <span class:list={[tone === 'dark' ? 'text-emphasis-on-dark' : tone === 'indigo' ? 'text-label-on-indigo' : 'text-emphasis']}>{part}</span> : part))
+          markedParts(item.heading).map(({ part, marked }) => (marked ? <span class={markedColour}>{part}</span> : part))
         )
       }
     </Heading>
-    {item.text && <p class:list={[box ? 'text-inverse' : textColour, variant === 'row' && 'text-base']}>{item.text}</p>}
+    {item.text && <p class:list={[box ? 'text-inverse' : textOn[tone], variant === 'row' && 'text-base']}>{item.text}</p>}
   </div>
 </article>

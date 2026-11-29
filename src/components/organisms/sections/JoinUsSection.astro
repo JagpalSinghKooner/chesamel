@@ -15,6 +15,7 @@ import Icon from '../../atoms/Icon.astro';
 import ButtonRow from '../../molecules/ButtonRow.astro';
 import SectionHeading from '../../molecules/SectionHeading.astro';
 import { linkTones, marqueeToggle } from '../../lib/button';
+import { leadingPlus } from '../../lib/tone';
 import { getTeamMembers } from '../../../content/pages';
 import type { Section } from '../../../content/page-schemas';
 
@@ -38,7 +39,7 @@ const full = layout === 'full';
         <span aria-hidden="true" class="absolute start-5 -top-7 grid size-14 place-items-center rounded-full bg-primary text-inverse sm:start-6 lg:static lg:size-28 lg:-mt-36">
           <Icon name="plus" class="size-6 lg:size-10" />
         </span>
-        <SectionHeading id={id} heading={heading.replace(/^\+\s*/, '')} tone="dark" />
+        <SectionHeading id={id} heading={leadingPlus(heading).text} tone="dark" />
         <p class="text-muted-on-dark">{text}</p>
         <ButtonRow actions={linkTones(links, 'dark')} />
       </Container>

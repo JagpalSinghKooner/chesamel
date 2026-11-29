@@ -15,6 +15,7 @@ import Container from '../atoms/Container.astro';
 import SectionHeading from './SectionHeading.astro';
 import type { HeadingLevel } from '../lib/heading';
 import type { BandTone, Spacing, Width } from '../lib/layout';
+import { onBand } from '../lib/tone';
 
 interface Props extends Omit<HTMLAttributes<'section'>, 'id'> {
   id: string;
@@ -32,9 +33,7 @@ interface Props extends Omit<HTMLAttributes<'section'>, 'id'> {
 }
 
 const { id, heading, eyebrow, text, level, eyebrowLook, layout, tone = 'light', space, layered, width, headingClass, class: className, ...rest } = Astro.props;
-// The heading's colours follow the band under it.
-const headingTone = tone === 'deep' ? 'dark' : tone === 'dark' || tone === 'indigo' ? tone : 'light';
-const headingProps = { id, heading, eyebrow, text, level, eyebrowLook, layout, tone: headingTone, class: headingClass } as const;
+const headingProps = { id, heading, eyebrow, text, level, eyebrowLook, layout, tone: onBand(tone), class: headingClass } as const;
 ---
 
 <Band labelledby={id} tone={tone} space={space} layered={layered} {...rest}>

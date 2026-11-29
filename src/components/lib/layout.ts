@@ -1,14 +1,17 @@
 // Shared by the Band and Container atoms: the vertical spacing and widths of
 // a page's sections.
 
-// Vertical padding steps, each named by its size in px: on phones, then from
-// 1024px ("72/112"), or one size for both ("60"). Live chesamel.com's section
-// paddings, snapped to Tailwind's 4px scale (#43); the comment says where live
-// uses each one. Written out in full so Tailwind sees the classes: [top, bottom].
+import type { Space } from '../../lib/space-steps';
+
+export type { Space };
+
+// The classes of each vertical padding step (named in src/lib/space-steps.ts):
+// its size in px on phones, then from 1024px ("72/112"), or one size for both
+// ("60"). Live chesamel.com's section paddings, snapped to Tailwind's 4px
+// scale (#43); the comment says where live uses each one. Written out in full
+// so Tailwind sees the classes: [top, bottom].
 const steps = {
   '0': ['', ''],
-  // The homepage map band.
-  '16': ['pt-4', 'pb-4'],
   // The client logo strip under the homepage hero.
   '40': ['pt-10', 'pb-10'],
   // A slim band, such as "Listen to Chesamel Unplugged".
@@ -21,7 +24,7 @@ const steps = {
   '20/48': ['pt-5 lg:pt-12', 'pb-5 lg:pb-12'],
   // Live's 19.5/64px: a page hero's foot, Contact's other locations.
   '20/64': ['pt-5 lg:pt-16', 'pb-5 lg:pb-16'],
-  // Live's 31.2/104px: the foot of Contact's hero.
+  // Live's 31.2/104px: the foot of Contact's hero, under its form.
   '32/104': ['pt-8 lg:pt-26', 'pb-8 lg:pb-26'],
   // Live's 42/85px: above What We Do's intro.
   '44/84': ['pt-11 lg:pt-21', 'pb-11 lg:pb-21'],
@@ -39,7 +42,6 @@ const steps = {
   '64/80': ['pt-16 lg:pt-20', 'pb-16 lg:pb-20'],
   // Live's 70/110px: most content Sections. The default.
   '72/112': ['pt-18 lg:pt-28', 'pb-18 lg:pb-28'],
-  '80/112': ['pt-20 lg:pt-28', 'pb-20 lg:pb-28'],
   // An Insight's hero.
   '80/128': ['pt-20 lg:pt-32', 'pb-20 lg:pb-32'],
   // Live's 80/150px: a Pillar's "How we work", Insights and Case Studies.
@@ -48,15 +50,11 @@ const steps = {
   '84/160': ['pt-21 lg:pt-40', 'pb-21 lg:pb-40'],
   // Live's 90/160px: What We Do's "Why Us".
   '88/160': ['pt-22 lg:pt-40', 'pb-22 lg:pb-40'],
-  '96/128': ['pt-24 lg:pt-32', 'pb-24 lg:pb-32'],
   // The top of a page hero under the header: live's 200px less its header (73/103px).
   '128/96': ['pt-32 lg:pt-24', 'pb-32 lg:pb-24'],
   // The same for live's 239/240px heroes.
   '168/136': ['pt-42 lg:pt-34', 'pb-42 lg:pb-34'],
-} as const satisfies Record<string, readonly [string, string]>;
-
-export type Space = keyof typeof steps;
-export const spaceSteps = Object.keys(steps) as Space[];
+} as const satisfies Record<Space, readonly [string, string]>;
 
 // A Band's padding: one step for top and bottom, or a step for each.
 export type Spacing = Space | { top: Space; bottom: Space };

@@ -10,7 +10,7 @@
 import { z } from 'astro/zod';
 import { pillarSlugs, teamSlugs } from '../data/taxonomy';
 import { text, date, image, seo, countryCode } from './schema-parts';
-import { spaceSteps, type Space } from '../components/lib/layout';
+import { spaceSteps } from '../lib/space-steps';
 import { cardIcons } from '../design-system/card-icons';
 
 // A button. `tone` copies live where a Section's buttons differ from the
@@ -19,10 +19,10 @@ const link = z.object({ label: text, href: text, tone: z.enum(['cta', 'primary',
 const heading = { eyebrow: text.optional(), heading: text };
 
 // Every Section may set its vertical padding, a step from
-// src/components/lib/layout.ts: one for top and bottom ("72/112") or one each
+// src/lib/space-steps.ts: one for top and bottom ("72/112") or one each
 // ({ top: "72/112", bottom: "60" }). Each kind of Section has its own default,
 // live's usual for it; `space` matches a page where live differs (#43).
-const step = z.enum(spaceSteps as [Space, ...Space[]]);
+const step = z.enum(spaceSteps);
 const space = { space: z.union([step, z.object({ top: step, bottom: step })]).optional() };
 // A band's background, a Band tone (src/components/lib/layout.ts).
 const bandTone = z.enum(['light', 'surface', 'dark', 'indigo']);
@@ -94,8 +94,9 @@ const sectionTypes = [
     type: z.literal('tabs'),
     ...heading,
     paragraphs: z.array(text).default([]),
-    // Each panel's button goes to `href`, labelled `linkLabel` ("Learn more" by default).
-    items: z.array(z.object({ title: text, paragraphs: z.array(text).min(1), listLabel: text.optional(), list: z.array(text).default([]), href: text.optional(), linkLabel: text.optional() })).min(1),
+    // Each panel's button goes to `href`, labelled `linkLabel` ("Learn more" by
+    // default); a panel about a Pillar names it as `pillar`, for its accent.
+    items: z.array(z.object({ title: text, paragraphs: z.array(text).min(1), listLabel: text.optional(), list: z.array(text).default([]), href: text.optional(), linkLabel: text.optional(), pillar: z.enum(pillarSlugs).optional() })).min(1),
   }),
   // A Pillar's own delivery models, or, without items, the shared three.
   z.object({ ...space, type: z.literal('deliveryModels'), ...heading, text: text.optional(), items: z.array(z.object({ heading: text, text, image: image.optional() })).optional() }),

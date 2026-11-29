@@ -103,14 +103,56 @@ test('Our Network shows its partners nine to a page, as live, with a Pager', asy
   const partners = page.locator('[data-paged-cards]');
   const cards = partners.locator('[data-card]');
   await expect(cards.filter({ visible: true })).toHaveCount(9);
-  await partners.getByRole('navigation', { name: 'Partner pages' }).getByRole('button', { name: '2' }).click();
+  await partners.getByRole('navigation', { name: 'Our Partner Brands pages' }).getByRole('button', { name: '2' }).click();
   await expect(cards.filter({ visible: true })).toHaveCount(1);
   await expect(partners.getByText('Page 2 of 2')).toBeAttached();
+  // The new page's first card shows below the header, not under it.
+  const headerBottom = await page.locator('[data-header]').evaluate((h) => h.getBoundingClientRect().bottom);
+  const firstTop = await cards.filter({ visible: true }).first().evaluate((c) => c.getBoundingClientRect().top);
+  expect(firstTop).toBeGreaterThanOrEqual(headerBottom);
+});
+
+test.describe('the sticky header never covers what has focus', () => {
+  for (const width of [1440, 390]) {
+    test(`tabbing backwards through What We Do at ${width}px`, async ({ page }) => {
+      await page.setViewportSize({ width, height: 900 });
+      await page.goto('/what-we-do/');
+      await page.keyboard.press('End');
+      await page.locator('footer').getByRole('link').last().focus();
+      const header = page.locator('[data-header]');
+      for (let i = 0; i < 120; i++) {
+        await page.keyboard.press('Shift+Tab');
+        const { inHeader, top, headerBottom } = await page.evaluate(() => {
+          const el = document.activeElement as HTMLElement;
+          const h = document.querySelector('[data-header]')!;
+          return { inHeader: h.contains(el) || el === document.body, top: el.getBoundingClientRect().top, headerBottom: h.getBoundingClientRect().bottom };
+        });
+        if (inHeader) break;
+        expect(top, `focus ${i + 1} from the end`).toBeGreaterThanOrEqual(headerBottom);
+      }
+      await expect(header).toBeVisible();
+    });
+  }
+});
+
+test.describe('the header turns white after a jump, not only after scrolling', () => {
+  for (const path of ['/who-we-are/network/', '/careers/account-director/', '/what-we-do/']) {
+    test(`${path} on a short landscape phone: End, then Home`, async ({ page }) => {
+      await page.setViewportSize({ width: 844, height: 390 });
+      await page.goto(path);
+      const header = page.locator('[data-header]');
+      await page.mouse.move(400, 300);
+      await expect(header).toHaveAttribute('data-tone', 'dark');
+      await page.keyboard.press('End');
+      await expect(header).toHaveAttribute('data-tone', 'light');
+      await page.keyboard.press('Home');
+      await expect(header).toHaveAttribute('data-tone', 'dark');
+    });
+  }
 });
 
 test.describe('phone width', () => {
-  // The style guide's logo samples keep their full size, so it is left out.
-  for (const path of pages.filter((p) => p !== '/style-guide/')) {
+  for (const path of pages) {
     test(`${path} has no sideways scroll at 390px`, async ({ page }) => {
       await page.setViewportSize({ width: 390, height: 844 });
       await page.goto(path);

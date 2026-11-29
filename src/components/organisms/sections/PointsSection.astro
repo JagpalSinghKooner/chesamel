@@ -6,14 +6,15 @@
 //     the Pillar's accent, and the note's button under it
 //   - with an image, What We Do's "Start with an Exploratory Assessment": the
 //     photo fills one half of a light band, and the heading, text and list
-//     (two across, under its "/ label") sit in the other
+//     (two across, under its "/ label", in Digital Transformation's colour as
+//     live) sit in the other
 // Props: `id` (the heading's), `section`, and `accent`, the Pillar of the
 // page (Indigo when the page has none).
 import Band from '../../atoms/Band.astro';
-import ButtonRow from '../../molecules/ButtonRow.astro';
 import Container from '../../atoms/Container.astro';
 import Heading from '../../atoms/Heading.astro';
-import Icon from '../../atoms/Icon.astro';
+import ButtonRow from '../../molecules/ButtonRow.astro';
+import QuoteLine from '../../molecules/QuoteLine.astro';
 import SectionHeading from '../../molecules/SectionHeading.astro';
 import SplitBand from '../../molecules/SplitBand.astro';
 import type { PillarAccent } from '../../../data/pillars';
@@ -22,20 +23,20 @@ import type { Section } from '../../../content/page-schemas';
 type Props = { id: string; section: Extract<Section, { type: 'points' }>; accent?: PillarAccent };
 const { id, section, accent } = Astro.props;
 const { heading, eyebrow, paragraphs, items, note, image, link, listLabel } = section;
+// The numbers and the quote mark: the Pillar's accent, or Indigo.
+const mark = accent ? 'text-pillar' : 'text-emphasis';
 ---
 
 {
   image ? (
     <SplitBand labelledby={id} image={image} space={section.space ?? '60/128'} data-component="section-points">
-      <Fragment>
-        <SectionHeading id={id} heading={heading} eyebrow={eyebrow} />
-        {paragraphs.map((p) => <p class="mt-6 lg:mt-10">{p}</p>)}
-        {listLabel && <p class="mt-8 font-subheading text-accent-digital-text lg:mt-10">{listLabel}</p>}
-        <ul class="mt-6 grid list-disc gap-x-15 gap-y-2.5 ps-7 marker:text-emphasis sm:grid-cols-2">
-          {items.map((item) => <li>{item}</li>)}
-        </ul>
-        {link && <ButtonRow actions={[{ ...link, tone: 'light' as const }]} class="mt-10 lg:mt-18" />}
-      </Fragment>
+      <SectionHeading id={id} heading={heading} eyebrow={eyebrow} />
+      {paragraphs.map((p) => <p class="mt-6 lg:mt-10">{p}</p>)}
+      {listLabel && <p data-accent="digital" class="mt-8 font-subheading text-pillar-text lg:mt-10">{listLabel}</p>}
+      <ul class="mt-6 grid list-disc gap-x-15 gap-y-2.5 ps-7 marker:text-emphasis sm:grid-cols-2">
+        {items.map((item) => <li>{item}</li>)}
+      </ul>
+      {link && <ButtonRow actions={[{ ...link, tone: link.tone ?? 'light' }]} class="mt-10 lg:mt-18" />}
     </SplitBand>
   ) : (
     <Band labelledby={id} tone="dark" space={section.space ?? '80/152'} data-accent={accent} data-component="section-points">
@@ -49,10 +50,9 @@ const { heading, eyebrow, paragraphs, items, note, image, link, listLabel } = se
         </div>
         {
           note && (
-            <div class="flex flex-col gap-5 lg:relative lg:mt-10 lg:block lg:ps-27">
-              <Icon name="quote" class:list={['h-12 w-20 lg:absolute lg:start-0 lg:top-0', accent ? 'text-pillar' : 'text-emphasis']} />
-              <blockquote class="text-3xl leading-none font-medium text-inverse lg:text-4xl">{note}</blockquote>
-              {link && <ButtonRow actions={[{ ...link, tone: 'outline' as const }]} class="lg:mt-8" />}
+            <div class="lg:mt-10">
+              <QuoteLine size="pull" markClass={mark} class="text-inverse">{note}</QuoteLine>
+              {link && <ButtonRow actions={[{ ...link, tone: link.tone ?? 'outline' }]} class="mt-5 lg:mt-8 lg:ps-27" />}
             </div>
           )
         }

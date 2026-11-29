@@ -1,11 +1,11 @@
 ---
 // One Office card on Contact's dark "Our Other Locations" band, as on live:
-// photo, then the name beside an arrow box, the address by a map pin, and
-// the phone as a tap-to-call link. An <article> with an <address>; not a
+// photo, then the name, the address by a map pin, and the phone as a
+// tap-to-call link. Live shows an arrow box by the name; it is left out
+// here because the card is not a link (#43). An <article> with an <address>; not a
 // link itself (#43).
 // Props: `office` and `headingLevel` for its name (3 by default).
 import { Card, CardContent } from '@/components/ui/card';
-import ArrowBox from '../atoms/ArrowBox.astro';
 import Heading from '../atoms/Heading.astro';
 import Icon from '../atoms/Icon.astro';
 import { brandCard, brandCardContent } from '../lib/card';
@@ -23,10 +23,7 @@ const { office, headingLevel = 3 } = Astro.props;
 <Card as="article" class:list={[brandCard, 'h-full bg-panel']} data-office={office.data.country} data-component="office-card">
   {office.data.image && <img src={office.data.image.src} alt={office.data.image.alt} loading="lazy" class="aspect-[21/10] w-full object-cover" />}
   <CardContent class:list={[brandCardContent, 'flex-1 gap-4 p-6 lg:px-10 lg:py-8']}>
-    <div class="flex items-center justify-between gap-4">
-      <Heading level={headingLevel} class={heading3Large}>{office.data.name}</Heading>
-      <ArrowBox tone="strong" />
-    </div>
+    <Heading level={headingLevel} class={heading3Large}>{office.data.name}</Heading>
     <div class="flex gap-3 text-base">
       <Icon name="map-pin" class="mt-0.5 size-5 shrink-0 text-emphasis" />
       <address class="not-italic">

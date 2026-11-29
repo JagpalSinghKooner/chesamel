@@ -27,8 +27,8 @@ interface Props {
   options?: EmblaOptionsType;
   // Classes for the row of slides, such as a grid where the slider is off.
   rowClass?: string;
-  // vertical: the slides move up and down in a window of fixed height, as
-  // Culture's "Why Us?" list; the arrows turn to point up and down.
+  // vertical: the slides move up and down in a window 460px high (live's
+  // Culture "Why Us?" list); the arrows turn to point up and down.
   orientation?: 'horizontal' | 'vertical';
   class?: string;
 }
@@ -53,7 +53,7 @@ const control = [
     class:list={['pb-4 group-data-[orientation=horizontal]/carousel:-ms-6', rowClass]}
     viewportProps={{
       tabindex: 0,
-      class: 'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus group-data-[orientation=vertical]/carousel:h-150',
+      class: 'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus group-data-[orientation=vertical]/carousel:h-115',
       'data-native-scroll': '',
     }}
   >

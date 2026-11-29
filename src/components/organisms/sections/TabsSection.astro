@@ -21,8 +21,8 @@ import type { Section } from '../../../content/page-schemas';
 type Props = { id: string; section: Extract<Section, { type: 'tabs' }> };
 const { id, section } = Astro.props;
 const { heading, eyebrow, paragraphs, items } = section;
-// A tab about a Pillar takes its accent, from the Pillar's address.
-const accentOf = (href?: string) => (href ? labelAccents[href.split('/')[2] as PillarSlug] : undefined);
+// A tab about a Pillar takes its accent.
+const accentOf = (pillar?: PillarSlug) => (pillar ? labelAccents[pillar] : undefined);
 ---
 
 <SectionBand
@@ -53,9 +53,9 @@ const accentOf = (href?: string) => (href ? labelAccents[href.split('/')[2] as P
     </TabsList>
     {
       items.map((item, i) => (
-        <TabsContent value={String(i)} class="relative mt-12 grid flex-none pb-20 text-[length:inherit] lg:mt-28 lg:grid-cols-[1fr_3fr] lg:gap-20" data-accent={accentOf(item.href)}>
+        <TabsContent value={String(i)} class="relative mt-12 grid flex-none pb-20 text-[length:inherit] lg:mt-28 lg:grid-cols-[1fr_3fr] lg:gap-20" data-accent={accentOf(item.pillar)}>
           <div aria-hidden="true" class="hidden lg:block">
-            <BrandmarkRings on="band" accent={accentOf(item.href)} class="absolute -start-96 top-0 -z-10 size-175" />
+            <BrandmarkRings on="band" accent={accentOf(item.pillar)} class="absolute -start-96 top-0 -z-10 size-175" />
           </div>
           <div class="text-muted-on-dark">
             <hgroup class="flex items-baseline gap-9">

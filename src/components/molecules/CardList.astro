@@ -1,30 +1,35 @@
 ---
 // CardList: a Cards Section's cards, laid out by its `layout` as on live
 // (src/content/page-schemas.ts): a grid, a Slider (sideways or, for
-// `vertical`, up and down), icon rows, bordered boxes, or a grid nine to a
-// page with a button Pager (`paged`, as live's partners).
-// Props: `items`, `layout`, `tone` (the band: light, dark or indigo), `labelledby`
-// (the Section heading's id, naming a Slider) and `beside` (the cards share
-// the row with the heading, so a Slider shows fewer at once).
+// `vertical`, up and down), icon rows, bordered boxes, or a grid paged in the
+// browser with a button Pager (`paged`, as live's partners).
+// Props: `items`, `layout`, `tone` (the band: light, dark or indigo),
+// `labelledby` (the Section heading's id, naming a Slider), and for `paged`
+// `perPage` (9 by default) and `pagerLabel`, the Pager's name.
 import CardGrid from './CardGrid.astro';
 import Pager from './Pager.astro';
 import SectionCard from './SectionCard.astro';
 import Slider from './Slider.astro';
 import SliderItem from './SliderItem.astro';
 import type { Section } from '../../content/page-schemas';
+import type { OnBand } from '../lib/tone';
 
 type Cards = Extract<Section, { type: 'cards' }>;
 interface Props {
   items: Cards['items'];
   layout: Cards['layout'];
-  tone?: 'light' | 'dark' | 'indigo';
+  tone?: OnBand;
   labelledby: string;
+  perPage?: number;
+  pagerLabel?: string;
 }
-const { items, layout, tone = 'light', labelledby } = Astro.props;
+const { items, layout, tone = 'light', labelledby, perPage = 9, pagerLabel = 'Pages' } = Astro.props;
 // A Slider's controls suit a light or a dark band.
 const sliderTone = tone === 'light' ? 'light' : 'dark';
-const PER_PAGE = 9;
-const lastPage = Math.ceil(items.length / PER_PAGE);
+const lastPage = Math.ceil(items.length / perPage);
+// How each layout draws its cards (SectionCard's variants).
+const variants = { grid: 'ruled', slider: 'row', beside: 'plain', rows: 'row', vertical: 'plain', boxes: 'box', paged: 'ruled' } as const;
+const variant = variants[layout];
 ---
 
 {
@@ -32,7 +37,7 @@ const lastPage = Math.ceil(items.length / PER_PAGE);
     <Slider labelledby={labelledby} tone={sliderTone}>
       {items.map((item) => (
         <SliderItem class:list={layout === 'beside' ? 'md:basis-1/2 lg:basis-1/3' : 'md:basis-1/2'}>
-          <SectionCard item={item} tone={tone} variant={layout === 'slider' ? 'row' : 'plain'} />
+          <SectionCard item={item} tone={tone} variant={variant} />
         </SliderItem>
       ))}
     </Slider>
@@ -41,7 +46,7 @@ const lastPage = Math.ceil(items.length / PER_PAGE);
       {items.map((item) => (
         <SliderItem>
           <div class="h-full border border-border-on-dark p-7">
-            <SectionCard item={item} tone={tone} variant="plain" />
+            <SectionCard item={item} tone={tone} variant={variant} />
           </div>
         </SliderItem>
       ))}
@@ -50,41 +55,35 @@ const lastPage = Math.ceil(items.length / PER_PAGE);
     <ul class="grid gap-10">
       {items.map((item) => (
         <li>
-          <SectionCard item={item} tone={tone} variant="row" />
+          <SectionCard item={item} tone={tone} variant={variant} />
         </li>
       ))}
     </ul>
-  ) : layout === 'paged' ? (
-    <div data-paged-cards data-per-page={PER_PAGE}>
-      <p aria-live="polite" class="sr-only" tabindex="-1" data-page-status></p>
-      <CardGrid columns="three">
+  ) : (
+    <div data-paged-cards={layout === 'paged' ? '' : undefined} data-per-page={perPage}>
+      {layout === 'paged' && <p aria-live="polite" class="sr-only" data-page-status></p>}
+      {/* The grid takes focus after paging, so the new page's first cards show under the header. */}
+      <CardGrid columns={items.length === 4 ? 'two' : 'three'} tabindex={layout === 'paged' ? '-1' : undefined} aria-labelledby={layout === 'paged' ? labelledby : undefined} data-cards>
         {items.map((item) => (
           <li data-card>
-            <SectionCard item={item} tone={tone} />
+            <SectionCard item={item} tone={tone} variant={variant} />
           </li>
         ))}
       </CardGrid>
-      {lastPage > 1 && <Pager last={lastPage} label="Partner pages" hidden class="mt-12" data-cards-pager />}
+      {layout === 'paged' && lastPage > 1 && <Pager last={lastPage} label={pagerLabel} hidden data-cards-pager />}
     </div>
-  ) : (
-    <CardGrid columns={items.length === 4 ? 'two' : 'three'}>
-      {items.map((item) => (
-        <li>
-          <SectionCard item={item} tone={tone} variant={layout === 'boxes' ? 'box' : 'ruled'} />
-        </li>
-      ))}
-    </CardGrid>
   )
 }
 
 <script>
   import { showPage, onPage, afterPaging } from '../lib/pager';
 
-  // Nine cards to a page; without JavaScript they all show and the Pager stays hidden.
+  // `perPage` cards to a page; without JavaScript they all show and the Pager stays hidden.
   for (const root of document.querySelectorAll<HTMLElement>('[data-paged-cards]')) {
     const pager = root.querySelector<HTMLElement>('[data-cards-pager]');
     if (!pager) continue;
-    const cards = [...root.querySelectorAll<HTMLElement>('[data-card]')];
+    const grid = root.querySelector<HTMLElement>('[data-cards]')!;
+    const cards = [...grid.querySelectorAll<HTMLElement>('[data-card]')];
     const status = root.querySelector<HTMLElement>('[data-page-status]')!;
     const perPage = Number(root.dataset.perPage);
     const last = Math.ceil(cards.length / perPage);
@@ -94,7 +93,7 @@ const lastPage = Math.ceil(items.length / PER_PAGE);
     };
     onPage(pager, (page) => {
       show(page);
-      afterPaging(status, status, page, last);
+      afterPaging(grid, status, page, last);
     });
     show(1);
   }

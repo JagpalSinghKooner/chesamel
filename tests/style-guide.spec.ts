@@ -102,13 +102,13 @@ test('body text is the body role, which passes AA, not the grey live uses', asyn
 
 test('style-guide page shows every logo in each permitted colour with its clear space', async ({ page }) => {
   await page.goto('/style-guide/');
-  // Clear space at 48px tall, worked out by hand from the guidelines:
+  // Clear space at 40px tall, worked out by hand from the guidelines:
   // wordmark: height of "c"; lockups: width of "ch"; brandmark: page 9's corner circles.
   const expected = {
-    wordmark: { colours: ['on-dark', 'on-light'], padding: '36px' },
-    lockup: { colours: ['on-dark', 'on-light'], padding: '27px' },
-    'tagline-lockup': { colours: ['on-dark', 'on-light'], padding: '27px' },
-    brandmark: { colours: ['on-dark', 'on-light', 'brand'], padding: '11px' },
+    wordmark: { colours: ['on-dark', 'on-light'], padding: '30px' },
+    lockup: { colours: ['on-dark', 'on-light'], padding: '22px' },
+    'tagline-lockup': { colours: ['on-dark', 'on-light'], padding: '22px' },
+    brandmark: { colours: ['on-dark', 'on-light', 'brand'], padding: '9px' },
   };
   const section = page.locator('[data-style-guide="logos"]');
   for (const [variant, { colours, padding }] of Object.entries(expected)) {

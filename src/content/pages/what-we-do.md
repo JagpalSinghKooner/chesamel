@@ -30,6 +30,7 @@ sections:
     items:
       - title: Marketing Engine
         href: /services/marketing-engine/
+        pillar: marketing-engine
         linkLabel: Explore Marketing Transformation
         paragraphs:
           - Strategic marketing strategy and delivery that sharpen focus, improve performance, and drive measurable impact. We help brands align strategy, positioning, content, campaigns, and media to deliver commercial results.
@@ -37,6 +38,7 @@ sections:
         list: [Research & Data, Marketing Strategy, Branding, Product / Service Optimisation, "Campaigns, Content & Media"]
       - title: Digital Transformation
         href: /services/digital-transformation/
+        pillar: digital-transformation
         linkLabel: Explore Digital Transformation
         paragraphs:
           - Digital transformation that improves resilience, efficiency, and scale. We help organisations reduce complexity and build stronger foundations across data, cloud, AI, security, architecture, and delivery.
@@ -44,6 +46,7 @@ sections:
         list: [AI and Automation CoE, Data and Insight Hub, Cloud and FinOps Command, Cyber Resilience Unit, Digital Factory, Cross-Border Architecture Office, Delivery Models]
       - title: Hybrid Workforce
         href: /services/hybrid-workforce/
+        pillar: hybrid-workforce
         linkLabel: Explore Workforce Transformation
         paragraphs:
           - A hybrid workforce that builds stronger teams and scalable capability. We help organisations strengthen talent, learning, governance, operational excellence, and delivery models.
@@ -51,6 +54,7 @@ sections:
         list: [Talent Hub, Learning Academy, Centre of Excellence, Mission Control, Workforce Optimisation, Workforce Deployment, Delivery Models]
       - title: Investment and Impact Transformation
         href: /services/investment-impact-transformation/
+        pillar: investment-impact-transformation
         linkLabel: Explore Investment and Impact Transformation
         paragraphs:
           - Turn growth ambition into investment-ready impact.

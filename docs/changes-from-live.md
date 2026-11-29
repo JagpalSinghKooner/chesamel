@@ -71,7 +71,7 @@ The Project Manager approved every redirect from #10, including PR #36's "Needs 
 | Faint dot pattern on hovered job cards not built | `/careers/` | Decorative only | #42, PR #49 | Awaiting approval (PR #49) |
 | Hidden "brand = Chesamel" form field and the spam check (reCAPTCHA) left out of both forms | `/contact/`, newsletter band | Nothing is sent yet; #48 adds them | #11, PR #51 | Awaiting approval (PR #51) |
 | Footer links "SMEs" and "Employer Branding and Staffing" removed | footer, every page (`legalLinks` in `src/data/site.ts`) | They point at Our Work and Our Team; no such pages exist | #43, PR #60 | Approved (#43 settled) |
-| The Contact Qatar office card is not a link, like the other office cards | `/contact/` | Live links only Qatar's, to `/ar/who-we-are` | #43, PR #60 | Approved (#43 settled) |
+| The Contact Qatar office card is not a link, like the other office cards; and the office cards show no arrow box, since none is a link | `/contact/` (`OfficeCard.astro`) | Live links only Qatar's, to `/ar/who-we-are`, and shows an arrow box on every card. #43 settled that the cards behave the same; making none a link is this PR's reading | #43, PR #60 | Awaiting approval (PR #60) |
 | Live's full-width mega menu not built: each header section opens a small dropdown | header, every page | Not in #43's list; proposed as a follow-up | #43, PR #60 | Awaiting approval (PR #60) |
 | Our Approach cards have no icons | `/who-we-are/` | Live's are inline drawings with no files to copy | #43, PR #60 | Awaiting approval (PR #60) |
 | An open role's sidebar ("/ about the job", "/ skills required", "/ get started now") and "Our Related Blog Posts" band not built | `/careers/<role>/` | Not in #43's list; proposed as a follow-up | #43, PR #60 | Awaiting approval (PR #60) |
@@ -95,7 +95,6 @@ Since 26 Nov the site copies live's colours 1:1 (ADR-0006). The one exception is
 | First step word on the dark card a touch lighter | homepage steps (`step-1`) | rgb(115 66 255), 2.9:1 | rgb(118 70 255) | PR #56 | Awaiting approval (PR #56) |
 | Form error box darker, and its text 12px, not 10px | `/contact/`, newsletter band (`error-fill`) | Rose rgb(255 74 125), 3.2:1 | rgb(211 61 104) | PR #51, PR #56 | Awaiting approval (PR #56) |
 | Job card tags on hover stay purple with a white outline | `/careers/` | see-through white, 3.8:1 | Indigo at 10% with a white outline | #42, PR #49, PR #56 | Awaiting approval (PR #49) |
-| Words marked to stand out in headings on dark bands are a slightly lighter Indigo | `/culture/` values, `/systango-partnership/` benefits (`emphasis-on-dark`) | Indigo rgb(115 66 255), 2.9:1 at 30px | rgb(118 70 255) | #43, PR #60 | Awaiting approval (PR #60) |
 | Systango's orange button is darker | `/systango-partnership/` (`partner`) | rgb(240 147 0) under white text, 2.4:1 | rgb(168 103 0) | #43, PR #60 | Awaiting approval (PR #60) |
 | Grey text on dark bands uses the AA grey everywhere: section text, card text, list text, eyebrows | dark bands on every page (`muted-on-dark`) | rgb(127 132 140) | rgb(134 139 147) | #43, PR #60 | Awaiting approval (PR #60) |
 
@@ -151,6 +150,7 @@ Since 26 Nov the site copies live's colours 1:1 (ADR-0006). The one exception is
 | The homepage header also turns white while keyboard focus is in it; live's does on hover only | `/` | Keyboard users see the same as mouse users | #43, PR #60 | Awaiting approval (PR #60) |
 | Delivery model tiles show their text; live shows it on hover only | Pillar pages | Keyboard and touch users can read it | #43, PR #60 | Awaiting approval (PR #60) |
 | The full-width "Join us" photo is still, as live; the ticket's table had named the Careers strip a moving strip | `/careers/`, `/culture/`, `/who-we-are/our-team/` | Live shows one still photo there | #43, PR #60 | Awaiting approval (PR #60) |
+| Culture's "Why Us?" list moves up and down in a window 460px high at every width; live's is 460px wide-screen and about 160px on phones | `/culture/` (Slider `orientation="vertical"`) | One height for the list | #43, PR #60 | Awaiting approval (PR #60) |
 
 ## Changed in content
 
@@ -161,7 +161,7 @@ Since 26 Nov the site copies live's colours 1:1 (ADR-0006). The one exception is
 | The Contact form's Terms & Conditions and Privacy Policy links point to the current PDFs | `/contact/`; `legalLinks` in `src/data/site.ts` | Live's links (2021 PDFs) lead nowhere | #11, PR #51 | Awaiting approval (PR #51) |
 | New heading "Our Locations" | `/contact/` (`src/content/pages/contact.md`) | Goes with the single office list | #9, PR #33 | Awaiting approval (PR #33) |
 | London's "Get Directions" opens Google Maps | `/contact/` | Plain text with no link on live | #9, PR #33 | Approved (#43 settled) |
-| The "+ Join us" photo strip shows the published Founders and Executive Leadership (John Cofie, Emma Cofie, Calvin Reeves, Arabella Warden, Charlotte Eastman) | `/who-we-are/`, `/who-we-are/network/` | Live's strip shows people who are not Team Members here (Olivia Bennett, Izaac Chong, Christina Germino) | #9, #43, PR #33, PR #60 | Approved (#43 answers, 29 Nov: those photos become the strip) |
+| The "+ Join us" photo strip shows the published Founders and Executive Leadership (John Cofie, Emma Cofie, Calvin Reeves, Arabella Warden, Charlotte Eastman); live's strip shows other people (Olivia Bennett, Izaac Chong, Christina Germino), who are not Team Members here | `/who-we-are/`, `/who-we-are/network/` (`members` on the joinUs Section) | The Project Manager's answer moved the leadership's photos into the strip; who appears in it is this PR's reading | #9, #43, PR #33, PR #60 | Awaiting approval (PR #60) |
 | "We're" became "We’re" (curly apostrophe) | "How we add value" on `/insights/our-work/` and its page 2 | One shared copy of the text, using the homepage's wording | #53, PR #57 | Awaiting approval (PR #57) |
 | Homepage Latest Insights shortcut "Blog" renamed "News" | `/` | It links to News (`/insights/blog/`) | #7, PR #31 | Merged, not explicitly approved |
 | 3 posts that live sent to a picture file are shown as normal Blog Posts | `/the-dos-and-donts-of-using-business-intelligence-in-your-business/`, `/why-now-is-the-time-for-sustainability-consulting/`, `/the-future-of-marketing-is-personal-but-at-what-cost/` | A WordPress bug on live | #10, PR #36 | Approved (#10 handoff) |

@@ -8,8 +8,10 @@
 //          blur, and turns white while the pointer or focus is on it
 //   white  white
 //   dark   Black, turning white once the page's breadcrumb reaches it
-// The header stays at the top of the window as the page scrolls. Its look
-// is `data-tone` (dark or light), which the classes below follow.
+// The header stays at the top of the window as the page scrolls. With its
+// rule it is live's height: 73px, 103px from 1024px (Base.astro keeps focused
+// elements clear of it with scroll padding). Its look is `data-tone` (dark or
+// light), which the classes below follow.
 //
 // `idPrefix` keeps ids unique when the header is shown twice on a page (the
 // style-guide page).
@@ -52,10 +54,10 @@ const tinted =
   data-variant={variant}
   data-tone={variant === 'white' ? 'light' : 'dark'}
 >
-  <Container class="flex min-h-18 items-center justify-between gap-4 lg:min-h-26">
-    <a href="/" aria-label="Chesamel home" class="-ml-2 shrink-0 rounded-md focus-visible:outline-2 focus-visible:outline-inverse group-data-[tone=light]/header:focus-visible:outline-heading">
-      <span class="group-data-[tone=light]/header:hidden"><Logo variant="lockup" tone="on-dark" height={32} /></span>
-      <span class="hidden group-data-[tone=light]/header:inline"><Logo variant="lockup" tone="on-light" height={32} /></span>
+  <Container class="flex min-h-18 items-center justify-between gap-4 lg:min-h-25.5">
+    <a href="/" aria-label="Chesamel home" class="-ml-2 flex shrink-0 rounded-md focus-visible:outline-2 focus-visible:outline-inverse group-data-[tone=light]/header:focus-visible:outline-heading">
+      <span class="flex group-data-[tone=light]/header:hidden"><Logo variant="lockup" tone="on-dark" height={32} /></span>
+      <span class="hidden group-data-[tone=light]/header:flex"><Logo variant="lockup" tone="on-light" height={32} /></span>
     </a>
 
     <Button class:list={[...plain, tinted, 'lg:hidden']} aria-expanded="false" aria-controls={menuId} data-menu-toggle>
@@ -183,21 +185,32 @@ const tinted =
     }
 
     // Dark: white once the breadcrumb's top reaches the header's foot, as
-    // live does, watched with an IntersectionObserver rather than on scroll.
+    // live does. An IntersectionObserver, not a scroll listener, watches a
+    // still marker running from the top of the page to the breadcrumb: while
+    // any of it shows below the header the header is dark. The marker is in
+    // view when the page loads, so the look is right after any jump (End,
+    // Home, a link to an anchor, focus moving), not only after scrolling.
     const breadcrumb = document.querySelector('[data-breadcrumb]');
     if (header.dataset.variant === 'dark' && breadcrumb) {
+      const marker = document.createElement('div');
+      marker.setAttribute('aria-hidden', 'true');
+      marker.style.cssText = 'position: absolute; top: 0; left: 0; width: 1px; pointer-events: none; visibility: hidden';
+      document.body.append(marker);
       let observer: IntersectionObserver | undefined;
+      let watched = '';
       const watch = () => {
+        const height = `${Math.round(breadcrumb.getBoundingClientRect().top + scrollY)}px`;
+        const margin = `-${header.offsetHeight}px 0px 0px 0px`;
+        if (height + margin === watched) return;
+        watched = height + margin;
+        marker.style.height = height;
         observer?.disconnect();
-        observer = new IntersectionObserver(
-          ([entry]) => setTone(entry.boundingClientRect.top <= header.offsetHeight ? 'light' : 'dark'),
-          { rootMargin: `-${header.offsetHeight}px 0px 0px 0px`, threshold: [0, 1] },
-        );
-        observer.observe(breadcrumb);
+        observer = new IntersectionObserver(([entry]) => setTone(entry.isIntersecting ? 'dark' : 'light'), { rootMargin: margin });
+        observer.observe(marker);
       };
       watch();
-      // The header is taller from 1024px.
-      matchMedia('(min-width: 1024px)').addEventListener('change', watch);
+      // The page reflows as fonts and images load, and the header is taller from 1024px.
+      new ResizeObserver(watch).observe(document.body);
     }
   }
 </script>

@@ -46,5 +46,5 @@ Each Component opens with a short comment saying what it is for and its props. N
 ## Consequences
 
 - The style guide shows `Heading`, `Tag`, `Band` and `Container`, and uses `Container`'s 20px phone gutter like every other page. Before, it had its own 24px.
-- A new live padding is a new step in `lib/layout.ts`, written out in full (`pt-18 lg:pt-28`, then the `pb-` pair) so Tailwind sees it.
+- A new live padding is a new step: its name in `src/lib/space-steps.ts` (which content files read) and its classes in `lib/layout.ts`, written out in full (`pt-18 lg:pt-28`, then the `pb-` pair) so Tailwind sees them.
 - A new Component goes in the lowest layer whose pieces it needs.

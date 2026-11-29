@@ -3,7 +3,8 @@
 // beside the heading from 1024px), then the brands of the Chesamel Group
 // across the page, a bordered column each: the brand's banner (from 768px),
 // its logo, "/ click to visit website" and a line about it. Each card is an
-// <article>; its logo and "visit website" go to the brand's own site.
+// <article> named by a visually hidden heading; its "visit website" link goes
+// to the brand's own site.
 import Band from '../../atoms/Band.astro';
 import Container from '../../atoms/Container.astro';
 import Heading from '../../atoms/Heading.astro';
@@ -12,6 +13,7 @@ import SectionHeading from '../../molecules/SectionHeading.astro';
 import { below } from '../../lib/heading';
 import { bandToneOf } from '../../lib/layout';
 import { linkTones, textLink } from '../../lib/button';
+import { onBand } from '../../lib/tone';
 import { brands } from '../../../data/brands';
 import type { Section } from '../../../content/page-schemas';
 
@@ -19,12 +21,11 @@ type Props = { id: string; section: Extract<Section, { type: 'brands' }> };
 const { id, section } = Astro.props;
 const { heading, eyebrow, text, links, tone } = section;
 const actions = linkTones(links, tone);
-const headingTone = tone === 'dark' || tone === 'indigo' ? tone : 'light';
 ---
 
 <Band labelledby={id} tone={bandToneOf[tone]} space="0" data-component="section-brands">
   <Container space={section.space ?? '72/112'}>
-    <SectionHeading id={id} heading={heading} eyebrow={eyebrow} text={text} tone={headingTone} layout="row">
+    <SectionHeading id={id} heading={heading} eyebrow={eyebrow} text={text} tone={onBand(tone)} layout="row">
       {actions.length > 0 && <ButtonRow slot="actions" actions={actions} />}
     </SectionHeading>
   </Container>

@@ -162,8 +162,8 @@ const brand = paletteValues(themeCss, 'brand');
           <Heading level={3} look="heading-3">{l.title}</Heading>
           <p class="type-caption mt-2">{l.note}</p>
           <div class="mt-4 flex flex-wrap gap-4">
-            <div class="rounded-lg bg-band-dark p-4"><span class="block outline-1 outline-dashed outline-border-strong"><Logo variant={l.variant} tone="on-dark" height={48} /></span></div>
-            <div class="rounded-lg border border-border bg-panel p-4"><span class="block outline-1 outline-dashed outline-border-strong"><Logo variant={l.variant} tone="on-light" height={48} /></span></div>
+            <div class="rounded-lg bg-band-dark p-4"><span class="block outline-1 outline-dashed outline-border-strong"><Logo variant={l.variant} tone="on-dark" height={40} /></span></div>
+            <div class="rounded-lg border border-border bg-panel p-4"><span class="block outline-1 outline-dashed outline-border-strong"><Logo variant={l.variant} tone="on-light" height={40} /></span></div>
           </div>
         </div>
       ))
@@ -172,9 +172,9 @@ const brand = paletteValues(themeCss, 'brand');
       <Heading level={3} look="heading-3">Brandmark</Heading>
       <p class="type-caption mt-2">Clear space: the corner circles on page 9 of the guidelines, about a quarter of its height.</p>
       <div class="mt-4 flex flex-wrap gap-4">
-        <div class="rounded-lg bg-primary p-4"><span class="block outline-1 outline-dashed outline-inverse"><Logo variant="brandmark" tone="on-dark" height={48} /></span></div>
-        <div class="rounded-lg border border-border bg-panel p-4"><span class="block outline-1 outline-dashed outline-border-strong"><Logo variant="brandmark" tone="on-light" height={48} /></span></div>
-        <div class="rounded-lg border border-border bg-panel p-4"><span class="block outline-1 outline-dashed outline-border-strong"><Logo variant="brandmark" tone="brand" height={48} /></span></div>
+        <div class="rounded-lg bg-primary p-4"><span class="block outline-1 outline-dashed outline-inverse"><Logo variant="brandmark" tone="on-dark" height={40} /></span></div>
+        <div class="rounded-lg border border-border bg-panel p-4"><span class="block outline-1 outline-dashed outline-border-strong"><Logo variant="brandmark" tone="on-light" height={40} /></span></div>
+        <div class="rounded-lg border border-border bg-panel p-4"><span class="block outline-1 outline-dashed outline-border-strong"><Logo variant="brandmark" tone="brand" height={40} /></span></div>
       </div>
     </div>
     </Container>
@@ -452,8 +452,8 @@ const brand = paletteValues(themeCss, 'brand');
             eyebrow: '/ select a service below',
             paragraphs: [],
             items: [
-              { title: 'Marketing Engine', paragraphs: ['Strategic marketing that drives measurable impact.'], listLabel: '/ services & sub services', list: ['Branding', 'Research & Data'], href: '/services/marketing-engine/', linkLabel: 'Explore Marketing Transformation' },
-              { title: 'Hybrid Workforce', paragraphs: ['A hybrid workforce that builds stronger teams.'], list: ['Talent Hub'], href: '/services/hybrid-workforce/' },
+              { title: 'Marketing Engine', paragraphs: ['Strategic marketing that drives measurable impact.'], listLabel: '/ services & sub services', list: ['Branding', 'Research & Data'], href: '/services/marketing-engine/', linkLabel: 'Explore Marketing Transformation', pillar: 'marketing-engine' },
+              { title: 'Hybrid Workforce', paragraphs: ['A hybrid workforce that builds stronger teams.'], list: ['Talent Hub'], href: '/services/hybrid-workforce/', pillar: 'hybrid-workforce' },
             ],
           },
           { type: 'joinUs', heading: '+ Join us (split)', text: 'Team photos pass beside the text.', layout: 'split', tone: 'deep', members: ['john-cofie', 'emma-cofie', 'calvin-reeves', 'arabella-warden'], links: [{ label: 'Our Team', href: '/who-we-are/our-team/', tone: 'light' }, { label: 'Careers', href: '/careers/', tone: 'primary' }] },

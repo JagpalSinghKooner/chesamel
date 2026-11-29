@@ -199,8 +199,6 @@
   /* The Qatar link on the white header. */
   --control-on-light: rgb(14 14 14 / 0.1);
 
-  /* AA: live's Indigo rgb(115 66 255) is 2.9:1 on the dark band; at 30px it needs 3:1. Marked words in headings on dark bands (values, Systango's benefits). */
-  --emphasis-on-dark: rgb(118 70 255);
 
   /* AA: live's Systango orange is rgb(240 147 0); under white text 2.4:1. The "Learn More" button on Systango's page. */
   --partner: rgb(168 103 0);
@@ -344,7 +342,6 @@
   --header-rule: color-mix(in srgb, #3c464d 20%, transparent);
   --control-on-light: color-mix(in srgb, #141e25 10%, transparent);
 
-  --emphasis-on-dark: #7646ff;
 
   --partner: #a86700;
 
@@ -554,6 +551,5 @@
   --color-band-deep: var(--band-deep);
   --color-header-rule: var(--header-rule);
   --color-control-on-light: var(--control-on-light);
-  --color-emphasis-on-dark: var(--emphasis-on-dark);
   --color-partner: var(--partner);
 }
