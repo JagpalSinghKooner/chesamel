@@ -32,7 +32,7 @@ Where a live pairing fails AA (axe runs in CI), the role takes the nearest value
 | `label-on-indigo` | rgb(194 240 15), Lime | rgb(224 247 131) | 4.0:1 on Indigo for small labels ("/ get the latest industry news") |
 | `body-on-indigo` | rgb(217 219 222) | rgb(236 237 238) | 3.8:1 on Indigo |
 | `accent-*-text` | the accent itself | Sky rgb(25 120 164), Rose rgb(201 58 99), Mint rgb(20 128 92), Tiger rgb(169 92 56) | 2.1 to 3.0:1 as tag text on off-white |
-| `accent-*-fill` | the accent itself | Until the theme ticket lands: Sky rgb(26 126 172), Rose rgb(211 61 104), Mint rgb(21 134 97), Tiger rgb(178 97 59). Then live's accent, with dark text (amendment below) | white text on the accent is 2.3 to 3.2:1 |
+| `accent-*-fill` | the accent itself | Until #65 lands: Sky rgb(26 126 172), Rose rgb(211 61 104), Mint rgb(21 134 97), Tiger rgb(178 97 59). Then live's accent, with dark text (amendment below) | white text on the accent is 2.3 to 3.2:1 |
 | `step-1` | rgb(115 66 255), Indigo | rgb(118 70 255) | 2.9:1 for the 30px step words on the raised dark card |
 | `error-fill` | rgb(255 74 125), Rose | rgb(211 61 104) | white error text, 3.2:1 |
 | `field-on-indigo` (newsletter fields) | 10% white on Indigo | 5% white | white text at 10% is 4.49:1 (#11) |
@@ -46,7 +46,7 @@ Also kept from before, for the same reason: Dark Grey (`body`) instead of grey f
 
 ## Carried over from ADR-0002, unchanged
 
-- Type sizes already follow live: from 1024px wide, Heading 1 72px, Heading 2 52px, Heading 3 30px; below 1024px the guidelines' sizes. Body text becomes 20px from 1024px, as live (ADR-0008); it is 18px until the theme ticket lands.
+- Type sizes already follow live: from 1024px wide, Heading 1 72px, Heading 2 52px, Heading 3 30px; below 1024px the guidelines' sizes for now. ADR-0008 takes every type size to live's at every width, phones included, and body text to 20px from 1024px; #65 does it, and until then the sizes above stand.
 - Arabic text uses IBM Plex Sans Arabic (`--font-arabic`), which Figtree lacks. It is loaded for Arabic characters only, so it sits second in every font stack.
 - Hex values in the `brand` palette follow the RGB values printed in the guidelines: Dark Grey #3C464D, Medium Grey #B5BBBE.
 - AI & Machine Learning and BI & Data Analytics take Digital Transformation's accent, as on live (#42).
@@ -65,7 +65,7 @@ Also kept from before, for the same reason: Dark Grey (`body`) instead of grey f
 Decided by the Project Manager on 29 Nov 2026 (ADR-0008). It replaces the darkened `accent-*-fill` values in the table above.
 
 - The `accent-*-fill` roles in the `live` palette take live's own accent: Sky rgb(36 173 235), Rose rgb(255 74 125), Mint rgb(28 178 128), Tiger rgb(255 138 84). The fills are Report tiles, Case Study tags, hovered Blog Post tags and Pillar tiles, and the Pillar hero's "Our Work" button.
-- Text and icons on a fill take a new role, `on-pillar-fill`: live's darkest text, rgb(20 31 38). It is the only text role that passes AA on all four (Sky 6.6:1, Rose 5.2:1, Mint 6.2:1, Tiger 7.2:1). Dark Grey rgb(61 69 77) passes on Tiger only (4.2:1) and white fails on all four (2.3 to 3.2:1). Live puts white text there; this is the one change from live, and it is listed in the register.
+- Text and icons on a fill take a new role, `on-pillar-fill`: live's darkest text, rgb(20 31 38). It is the only text role that passes AA on all four (Sky 6.6:1, Rose 5.2:1, Mint 6.2:1, Tiger 7.2:1). Dark Grey rgb(61 69 77) fails on all four (3.0 to 4.2:1) and white fails on all four (2.3 to 3.2:1). Live puts white text there; this is the one change from live, and it is listed in the register.
 - The `brand` palette keeps its fills and its white text on them, so `on-pillar-fill` is white in `brand`.
 - The `AA:` comments on the old fill values in `theme.css` go; the new role carries one instead.
-- The code change is the theme ticket's (see `docs/changes-from-live.md`). Until it lands, the darkened fills stay.
+- The code change is #65's (see `docs/changes-from-live.md`). Until it lands, the darkened fills stay.
