@@ -186,9 +186,12 @@ const tinted =
       document.addEventListener('focusin', (event) => {
         const target = event.target as HTMLElement;
         if (header.contains(target)) return;
-        const { top, bottom } = target.getBoundingClientRect();
-        const covered = header.getBoundingClientRect().bottom;
-        if (top < covered && bottom > 0) scrollBy({ top: top - covered - 16, behavior: 'instant' });
+        // After the browser's own scroll to the element.
+        requestAnimationFrame(() => {
+          const { top, bottom } = target.getBoundingClientRect();
+          const covered = header.getBoundingClientRect().bottom;
+          if (top < covered && bottom > 0) scrollBy({ top: top - covered - 16, behavior: 'instant' });
+        });
       });
     }
 

@@ -122,13 +122,12 @@ test.describe('the sticky header never covers what has focus', () => {
       const header = page.locator('[data-header]');
       for (let i = 0; i < 120; i++) {
         await page.keyboard.press('Shift+Tab');
-        const { inHeader, top, headerBottom } = await page.evaluate(() => {
-          const el = document.activeElement as HTMLElement;
-          const h = document.querySelector('[data-header]')!;
-          return { inHeader: h.contains(el) || el === document.body, top: el.getBoundingClientRect().top, headerBottom: h.getBoundingClientRect().bottom };
-        });
+        const inHeader = await page.evaluate(() => document.querySelector('[data-header]')!.contains(document.activeElement) || document.activeElement === document.body);
         if (inHeader) break;
-        expect(top, `focus ${i + 1} from the end`).toBeGreaterThanOrEqual(headerBottom);
+        // The focused element's top, less the header's foot: never negative.
+        await expect
+          .poll(() => page.evaluate(() => (document.activeElement as HTMLElement).getBoundingClientRect().top - document.querySelector('[data-header]')!.getBoundingClientRect().bottom), { message: `focus ${i + 1} from the end`, timeout: 1000 })
+          .toBeGreaterThanOrEqual(0);
       }
       await expect(header).toBeVisible();
     });
@@ -145,7 +144,11 @@ test.describe('the header turns white after a jump, not only after scrolling', (
       await expect(header).toHaveAttribute('data-tone', 'dark');
       await page.keyboard.press('End');
       await expect(header).toHaveAttribute('data-tone', 'light');
-      await page.keyboard.press('Home');
+      // Chrome sometimes drops a Home pressed as its scroll to the end settles: press until at the top.
+      await expect(async () => {
+        await page.keyboard.press('Home');
+        expect(await page.evaluate(() => scrollY)).toBe(0);
+      }).toPass();
       await expect(header).toHaveAttribute('data-tone', 'dark');
     });
   }
