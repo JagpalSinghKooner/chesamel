@@ -1,0 +1,110 @@
+#!/usr/bin/env node
+// Mints a one-hour installation token for this repo from a GitHub App key kept
+// in the Mac's Keychain, and prints it (#23, ADR-0009 decisions 15 and 26).
+//
+//   export GH_TOKEN=$(node scripts/bot-token.mjs)               # chesamel-bot
+//   export GH_TOKEN=$(node scripts/bot-token.mjs --maintainer)  # chesamel-maintainer
+//
+// The token is always downscoped: it asks for fewer rights than the App holds,
+// and never Checks write (only #24's verdict job may have that).
+// No dependencies beyond Node's own modules.
+
+import { execFileSync } from 'node:child_process';
+import { createSign } from 'node:crypto';
+import { homedir } from 'node:os';
+import { join } from 'node:path';
+
+const REPO = 'JagpalSinghKooner/chesamel';
+const MAINTAINER_KEYCHAIN = join(homedir(), 'Library/Keychains/chesamel-maintainer.keychain-db');
+
+const APPS = {
+  bot: {
+    appIdService: 'chesamel-bot-app-id',
+    keyService: 'chesamel-bot-private-key',
+    keyKeychain: null, // login keychain
+    permissions: { contents: 'write', issues: 'write', pull_requests: 'write' },
+  },
+  maintainer: {
+    appIdService: 'chesamel-maintainer-app-id',
+    keyService: 'chesamel-maintainer-private-key',
+    // Its own keychain, so macOS asks for that keychain's password on every read (#74).
+    keyKeychain: MAINTAINER_KEYCHAIN,
+    permissions: { contents: 'write', pull_requests: 'write', workflows: 'write' },
+  },
+};
+
+function readKeychain(service, keychain) {
+  const args = ['find-generic-password', '-s', service, '-w'];
+  if (keychain) args.push(keychain);
+  try {
+    return execFileSync('security', args, { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }).trim();
+  } finally {
+    // Lock the maintainer keychain straight after the read, whether it worked or not.
+    if (keychain) {
+      try {
+        execFileSync('security', ['lock-keychain', keychain], { stdio: 'ignore' });
+      } catch {}
+    }
+  }
+}
+
+// `security -w` prints a multi-line value hex-encoded, so a PEM comes back as hex (#74).
+function decodeKey(value) {
+  if (value.startsWith('-----BEGIN')) return value;
+  if (/^[0-9a-fA-F]+$/.test(value)) return Buffer.from(value, 'hex').toString('utf8');
+  throw new Error('Keychain value is neither a PEM key nor hex');
+}
+
+function base64url(input) {
+  return Buffer.from(input).toString('base64url');
+}
+
+function appJwt(appId, privateKey) {
+  const now = Math.floor(Date.now() / 1000);
+  // iat 60s in the past allows for clock drift; GitHub caps exp at 10 minutes.
+  const header = base64url(JSON.stringify({ alg: 'RS256', typ: 'JWT' }));
+  const payload = base64url(JSON.stringify({ iat: now - 60, exp: now + 540, iss: appId }));
+  const signer = createSign('RSA-SHA256');
+  signer.update(`${header}.${payload}`);
+  return `${header}.${payload}.${signer.sign(privateKey, 'base64url')}`;
+}
+
+async function github(path, jwt, body) {
+  const res = await fetch(`https://api.github.com${path}`, {
+    method: body ? 'POST' : 'GET',
+    headers: {
+      Accept: 'application/vnd.github+json',
+      Authorization: `Bearer ${jwt}`,
+      'X-GitHub-Api-Version': '2022-11-28',
+      'User-Agent': 'chesamel-bot-token',
+    },
+    body: body ? JSON.stringify(body) : undefined,
+  });
+  const data = await res.json();
+  if (!res.ok) throw new Error(`GitHub ${res.status} on ${path}: ${data.message}`);
+  return data;
+}
+
+async function main() {
+  const args = process.argv.slice(2);
+  const unknown = args.filter((a) => a !== '--maintainer');
+  if (unknown.length) throw new Error(`Unknown argument: ${unknown.join(' ')}`);
+  const app = APPS[args.includes('--maintainer') ? 'maintainer' : 'bot'];
+
+  const appId = readKeychain(app.appIdService, null);
+  const privateKey = decodeKey(readKeychain(app.keyService, app.keyKeychain));
+  const jwt = appJwt(appId, privateKey);
+
+  const installation = await github(`/repos/${REPO}/installation`, jwt);
+  const repoName = REPO.split('/')[1];
+  const token = await github(`/app/installations/${installation.id}/access_tokens`, jwt, {
+    repositories: [repoName],
+    permissions: app.permissions,
+  });
+  process.stdout.write(token.token + '\n');
+}
+
+main().catch((err) => {
+  console.error(`bot-token: ${err.message}`);
+  process.exit(1);
+});
