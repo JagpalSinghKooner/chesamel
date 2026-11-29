@@ -75,6 +75,7 @@ sections:
       - { label: Get in touch, href: /contact/ }
   - type: roles
     heading: Open Roles
+    layout: slider
     space: { top: 60/128, bottom: 20/48 }
     links:
       - { label: View all Vacancies, href: /careers/, tone: light }
