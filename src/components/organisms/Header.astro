@@ -178,6 +178,20 @@ const tinted =
 
     const setTone = (tone: 'dark' | 'light') => (header.dataset.tone = tone);
 
+    // Keyboard focus never hides under the header (WCAG 2.4.11). The page's
+    // scroll padding covers focus that scrolls the page; a browser leaves an
+    // element it thinks is already in view, though, even under the header, so
+    // such an element is scrolled clear here.
+    if (header.closest('main') === null) {
+      document.addEventListener('focusin', (event) => {
+        const target = event.target as HTMLElement;
+        if (header.contains(target)) return;
+        const { top, bottom } = target.getBoundingClientRect();
+        const covered = header.getBoundingClientRect().bottom;
+        if (top < covered && bottom > 0) scrollBy({ top: top - covered - 16, behavior: 'instant' });
+      });
+    }
+
     // Home: white while the pointer or keyboard focus is on the header.
     if (header.dataset.variant === 'home') {
       const update = () => setTone(header.matches(':hover') || header.contains(document.activeElement) ? 'light' : 'dark');
