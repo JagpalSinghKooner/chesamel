@@ -37,6 +37,10 @@ Where a live pairing fails AA (axe runs in CI), the role takes the nearest value
 | `error-fill` | rgb(255 74 125), Rose | rgb(211 61 104) | white error text, 3.2:1 |
 | `field-on-indigo` (newsletter fields) | 10% white on Indigo | 5% white | white text at 10% is 4.49:1 (#11) |
 | `partner` (Systango's "Learn More" button) | rgb(240 147 0) | rgb(168 103 0) | white text 2.4:1 (#43) |
+| `emphasis-on-dark` (a Podcast guest's name on the dark episode list) | rgb(115 66 255), Indigo | rgb(146 108 255) | 3.2:1 at 18px on the dark band (#44) |
+| `platform-spotify-on-light` (the Spotify tile on a light band) | rgb(30 215 96) | rgb(23 163 73) | 1.8:1 as an icon on the page; 3:1 needed (#44) |
+| `platform-amazon-on-light` | rgb(2 152 231) | rgb(2 149 226) | 2.9:1 as an icon (#44) |
+| `platform-podcast-addict-on-light` | rgb(244 132 45) | rgb(215 116 40) | 2.4:1 as an icon (#44) |
 
 Also kept from before, for the same reason: Dark Grey (`body`) instead of grey for the Blog Post date and reading time, "read full bio" and the team filter buttons (#42), and the Careers card's chips keep their Indigo with a white outline on hover instead of live's translucent white (3.8:1).
 
@@ -50,7 +54,7 @@ Also kept from before, for the same reason: Dark Grey (`body`) instead of grey f
 ## Consequences
 
 - `--rings-on-light` is rgb(117 66 255 / 0.24), not Indigo's 115: that is what live's Contact hero measures.
-- Open-role heroes have no rings, as on live.
+- Open-role heroes have solid Indigo rings (`--rings-on-role`), as on live (#44). Before #44 they had none.
 - Layout is not part of this decision: header variants, the dark logo strip and the Section layouts are #43's, Insight detail pages #44's. Both use the roles here, adding new ones to `theme.css` when live needs a colour no role holds (measure it with `scripts/measure-live/`).
 - The dark client-logo strip uses `--logo-strip` with live's grey logo files (`public/images/clients/*-on-dark.svg`, #43). Live's full-width Join us band is `--band-deep`.
 - The headers (#43): `--header-overlay` is live's rgb(61 69 77 / 0.6) over the homepage hero; `--header-rule` the line under every header; `--control-on-light` the Qatar link on the white header.

@@ -25,3 +25,6 @@ export function formatShortDate(date: Date): string {
   const month = date.toLocaleDateString('en-US', { month: 'short', timeZone: 'UTC' });
   return `${day}${suffix} ${month} ${date.getUTCFullYear()}`;
 }
+
+// "Feb 25", as the live Podcast listing shows an episode's date.
+export const formatMonthDay = (date: Date) => date.toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' });

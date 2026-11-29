@@ -25,4 +25,13 @@ export const getOffices = async () => (await getCollection('offices')).sort(byOr
 // The open roles: every Page under /careers/, newest first by the day they
 // were posted (#42), then by title.
 const newestPosted = (a: Page, b: Page) => (b.data.posted?.getTime() ?? 0) - (a.data.posted?.getTime() ?? 0) || a.data.title.localeCompare(b.data.title);
-export const getRoles = async () => (await getPages()).filter((p) => p.id.startsWith('careers/')).sort(newestPosted);
+export const isRole = (page: Page) => page.id.startsWith('careers/');
+export const getRoles = async () => (await getPages()).filter(isRole).sort(newestPosted);
+
+// An open role's hero `details`, as imported: [office_based, employment_type,
+// location]. The first two show as chips ("Hybrid", "Full-Time"), the
+// location with a pin, on its card and its page.
+export function roleFacts(details: string[]): { chips: string[]; location?: string } {
+  const [officeBased, employmentType, location] = details;
+  return { chips: [officeBased, employmentType].filter(Boolean), location };
+}

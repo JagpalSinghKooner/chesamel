@@ -5,12 +5,12 @@
 //
 // Two tones, as on the live site:
 //   brand:  most Pages, Indigo with white text and faint white rings
-//   light:  Pillars, Services, Contact and open roles. Pillars and Services
+//   light:  Pillars, Services and Contact. Pillars and Services
 //           pass their `accent`: the rings and the last button take it, as
 //           live's pink, blue and orange (ADR-0006).
 //
 // Props: `title`, `eyebrow`, `subtitle`, `paragraphs`, `details`, `links`
-// (the buttons), `tone`, `accent`, `rings`, `space` (its padding: live's
+// (the buttons), `tone`, `accent`, `space` (its padding: live's
 // 200px top, less the header, and 64px foot by default), `headingLevel` (1 by
 // default) and `id`. The default slot follows the text (Contact's details);
 // the `aside` slot sits beside the text from 1024px.
@@ -37,15 +37,13 @@ interface Props {
   tone?: 'brand' | 'light';
   // Light tone only: the Pillar accent of a Pillar or Service.
   accent?: PillarAccent;
-  // Live has no rings on an open role's hero.
-  rings?: boolean;
   space?: Spacing;
   // 1 on a page; lower where the hero is shown as a sample.
   headingLevel?: HeadingLevel;
   // Keeps the heading's id unique when a page shows more than one hero.
   id?: string;
 }
-const { title, eyebrow, subtitle, paragraphs = [], details = [], links = [], tone = 'brand', accent, rings = true, space = { top: '128/96', bottom: '20/64' }, headingLevel = 1, id = 'page-hero' } = Astro.props;
+const { title, eyebrow, subtitle, paragraphs = [], details = [], links = [], tone = 'brand', accent, space = { top: '128/96', bottom: '20/64' }, headingLevel = 1, id = 'page-hero' } = Astro.props;
 const headingId = `${id}-heading`;
 const indigo = tone === 'brand';
 // The buttons' tones: one stands out (`lead`, first or last) and the rest share a tone.
@@ -73,7 +71,7 @@ const hasAside = Astro.slots.has('aside');
   data-component="page-hero"
   data-tone={tone}
 >
-  {rings && <BrandmarkRings on={indigo ? 'brand' : 'light'} accent={indigo ? undefined : accent} class:list={[heroRings, 'opacity-90']} />}
+  <BrandmarkRings on={indigo ? 'brand' : 'light'} accent={indigo ? undefined : accent} class:list={[heroRings, 'opacity-90']} />
   <Container class:list={[hasAside && 'lg:grid lg:grid-cols-2 lg:items-center lg:gap-4']}>
     <div class="max-w-4xl">
       {eyebrow && <p class="font-subheading">{eyebrow}</p>}

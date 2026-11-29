@@ -1,15 +1,21 @@
 ---
 // "Industry served" and "Services provided": bordered links to each label's
-// page, as on the live Blog Post, Case Study, webinar and report pages.
+// page, as on the live Blog Post, Case Study, Webinar and Report pages.
 // Either list may be empty, and an empty list isn't shown.
 //
-// By default each list sits under the content with a rule above it; in a
-// side column (`placement="column"`) it stacks the links one per row instead.
+// By default each list sits under the content with a rule above it. In the
+// side column (`placement="column"`, SidebarColumns) it takes live's look
+// there (#44): a "/ industry served" line, then one card per link with the
+// label over "Explore industry", and a Pillar's illustration beside it.
+// There each list is a <section> inside the side column's <aside>. Site
+// search (#13) leaves the links out: they label the item.
 // Each link is a Fulldev Button. Props: `pillars`, `industries`,
 // `servicesHeading` and `placement`.
 import { Button } from '@/components/ui/button';
 import Heading from '../atoms/Heading.astro';
+import SidebarHeading from '../atoms/SidebarHeading.astro';
 import { brandButton } from '../lib/button';
+import { pillars as fourPillars } from '../../data/pillars';
 import { pillarLabels, industryLabels, type PillarSlug, type IndustrySlug } from '../../data/taxonomy';
 
 interface Props {
@@ -21,28 +27,62 @@ interface Props {
 
 const { pillars = [], industries = [], servicesHeading = 'Services provided', placement = 'below' } = Astro.props;
 const below = placement === 'below';
+// A Pillar's illustration, as live shows beside it in the side column.
+const iconOf = (slug: PillarSlug) => fourPillars.find((p) => p.href === `/services/${slug}/`)?.icon;
 const groups = [
-  { id: 'industry-served', heading: 'Industry served', cta: 'Explore industry', links: industries.map((s) => ({ href: `/industries/${s}/`, label: industryLabels[s] })) },
-  { id: 'services-provided', heading: servicesHeading, cta: 'Explore service', links: pillars.map((s) => ({ href: `/services/${s}/`, label: pillarLabels[s] })) },
+  {
+    id: 'industry-served',
+    heading: 'Industry served',
+    cta: 'Explore industry',
+    links: industries.map((s) => ({ href: `/industries/${s}/`, label: industryLabels[s], icon: undefined })),
+  },
+  {
+    id: 'services-provided',
+    heading: servicesHeading,
+    cta: 'Explore service',
+    links: pillars.map((s) => ({ href: `/services/${s}/`, label: pillarLabels[s], icon: iconOf(s) })),
+  },
 ].filter((g) => g.links.length);
+// Under the content the link fills off-white at once when hovered, as before
+// #44; in the side column it fades to white.
+const link = [brandButton, 'border-border bg-transparent text-heading hover:text-heading'];
 ---
 
 {
-  groups.map((g) => (
-    <aside aria-labelledby={g.id} class:list={[below && 'mt-16 border-t border-border pt-8']} data-component="label-links" data-pagefind-ignore>
-      <Heading level={2} look="tag" id={g.id}>{g.heading}</Heading>
-      <ul class:list={['mt-4 grid gap-3', below && 'sm:grid-cols-2']}>
-        {g.links.map((l) => (
-          <li>
-            <Button as="a" href={l.href} class:list={[brandButton, 'flex justify-between gap-4 border-border bg-transparent px-4 py-5 text-[length:inherit] text-heading transition-none hover:bg-surface hover:text-heading']}>
-              {l.label}
-              <span class="type-caption shrink-0">
-                {g.cta} <span aria-hidden="true">↗</span>
-              </span>
-            </Button>
-          </li>
-        ))}
-      </ul>
-    </aside>
-  ))
+  groups.map((g) =>
+    below ? (
+      <aside aria-labelledby={g.id} class="mt-16 border-t border-border pt-8" data-component="label-links" data-pagefind-ignore>
+        <Heading level={2} look="tag" id={g.id}>{g.heading}</Heading>
+        <ul class="mt-4 grid gap-3 sm:grid-cols-2">
+          {g.links.map((l) => (
+            <li>
+              <Button as="a" href={l.href} class:list={[link, 'flex justify-between gap-4 px-4 py-5 text-[length:inherit] transition-none hover:bg-surface']}>
+                {l.label}
+                <span class="type-caption shrink-0">
+                  {g.cta} <span aria-hidden="true">↗</span>
+                </span>
+              </Button>
+            </li>
+          ))}
+        </ul>
+      </aside>
+    ) : (
+      <section aria-labelledby={g.id} data-component="label-links" data-pagefind-ignore>
+        <SidebarHeading id={g.id}>{g.heading.toLowerCase()}</SidebarHeading>
+        <ul class="mt-5 grid gap-5">
+          {g.links.map((l) => (
+            <li>
+              <Button as="a" href={l.href} class:list={[link, 'flex min-h-21.5 items-center gap-5 px-4 py-5 transition-colors hover:bg-panel']}>
+                {l.icon && <img src={l.icon} alt="" class="size-11 shrink-0" />}
+                <span class="flex flex-col gap-1">
+                  <span class="text-lg leading-snug">{l.label}</span>
+                  <span class="text-xs">{g.cta}</span>
+                </span>
+              </Button>
+            </li>
+          ))}
+        </ul>
+      </section>
+    ),
+  )
 }

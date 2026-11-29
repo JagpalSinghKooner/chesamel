@@ -5,8 +5,9 @@
 // root rest route, so every collection served at the root is added here.
 import BlogPostPage from '../layouts/BlogPostPage.astro';
 import { getBlogPosts, addressOf, type BlogPost } from '../content/blog';
+import RolePage from '../layouts/RolePage.astro';
 import SectionsPage from '../layouts/SectionsPage.astro';
-import { getPages, pageAddress, type Page } from '../content/pages';
+import { getPages, isRole, pageAddress, type Page } from '../content/pages';
 
 export async function getStaticPaths() {
   const posts = (await getBlogPosts()).map((post) => ({ params: { slug: addressOf(post).slice(1, -1) }, props: { post } }));
@@ -31,4 +32,4 @@ async function trailOf(page: Page) {
 const { post, page } = Astro.props as { post?: BlogPost; page?: Page };
 ---
 
-{page ? <SectionsPage entry={page} trail={await trailOf(page)} /> : <BlogPostPage post={post!} />}
+{page ? isRole(page) ? <RolePage page={page} trail={await trailOf(page)} /> : <SectionsPage entry={page} trail={await trailOf(page)} /> : <BlogPostPage post={post!} />}

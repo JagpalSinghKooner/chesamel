@@ -19,13 +19,28 @@ export async function getNewest<C extends InsightCollection>(collection: C): Pro
 // A Webinar's YouTube recording: its `video`, or the player in its body.
 export const recordingOf = (webinar: Webinar) => webinar.data.video ?? webinar.body?.match(/youtube(?:-nocookie)?\.com\/embed\/([\w-]{11})/)?.[1];
 
-// The first `max` characters of a Markdown body as plain text, for cards.
-export function excerpt(markdown: string, max = 220): string {
-  const text = markdown
+// A Markdown body as plain text on one line.
+const plainText = (markdown: string) =>
+  markdown
     .replace(/<[^>]+>/g, ' ')
     .replace(/!?\[([^\]]*)\]\([^)]*\)/g, '$1')
     .replace(/[*_#>]/g, '')
     .replace(/\s+/g, ' ')
     .trim();
+
+// The first `max` characters of a Markdown body as plain text, for cards.
+export function excerpt(markdown: string, max = 220): string {
+  const text = plainText(markdown);
   return text.length <= max ? text : text.slice(0, text.lastIndexOf(' ', max)) + '…';
+}
+
+// A Markdown body as plain text split for "Read more" (#44): the opening
+// sentences up to about `max` characters, and the rest (empty when the
+// opening is all there is). Cut between sentences, so each part reads whole.
+export function readMore(markdown: string, max = 150): { opening: string; rest: string } {
+  const sentences = plainText(markdown).match(/[^.!?]+[.!?]+["”’)]*\s*|[^.!?]+$/g) ?? [];
+  let opening = '';
+  let i = 0;
+  while (i < sentences.length && (opening === '' || opening.length + sentences[i].length <= max)) opening += sentences[i++];
+  return { opening: opening.trim(), rest: sentences.slice(i).join('').trim() };
 }

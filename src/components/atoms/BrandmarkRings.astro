@@ -18,7 +18,8 @@ import type { PillarAccent } from '../../data/pillars';
 interface Props {
   // light: a light hero (Contact)    brand: an Indigo hero
   // dark: the call-to-action band    band: a dark band inside a page
-  on?: 'light' | 'brand' | 'dark' | 'band';
+  // role: an open role's light hero, solid Indigo (#44)
+  on?: 'light' | 'brand' | 'dark' | 'band' | 'role';
   // A Pillar's accent, at full strength, in place of `on`'s colour.
   accent?: PillarAccent;
   class?: string;
@@ -29,6 +30,7 @@ const colours = {
   brand: 'text-rings-on-indigo',
   dark: 'text-rings-on-dark',
   band: 'text-rings-on-band',
+  role: 'text-rings-on-role',
 };
 ---
 

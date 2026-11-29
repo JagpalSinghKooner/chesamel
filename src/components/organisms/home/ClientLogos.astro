@@ -47,7 +47,7 @@ const clients = dark
 <Band label="Clients" tone={dark ? 'light' : 'muted'} space="0" class:list={[dark ? 'bg-logo-strip' : 'border-y border-border']} data-component="client-logos" data-tone={tone}>
   <Container class="flex h-30 items-center">
     <Marquee class="flex w-full items-center gap-4" style="--marquee-gap: clamp(3rem, 6vw, 5rem)">
-      <MarqueeContent class="flex-1 [mask-image:linear-gradient(to_right,transparent,black_8%,black_92%,transparent)]">
+      <MarqueeContent class="mask-fade-x flex-1">
         {
           [0, 1].map((copy) =>
             clients.map((c) => (

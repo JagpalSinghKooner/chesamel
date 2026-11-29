@@ -1,11 +1,15 @@
 ---
-// A Webinar at its original address. The live page never shows the recording
-// when the body has no player; here `video` fills that gap.
+// A Webinar at its original address, as on live (#44): the hero with its
+// date, the recording and text beside the side column of its Industries and
+// services, the share bar and buttons, then "Our Related Blog Posts". The
+// live page never shows the recording when the body has no player; here
+// `video` fills that gap.
 import { render } from 'astro:content';
 import InsightPage from '../../layouts/InsightPage.astro';
 import Prose from '../../components/atoms/Prose.astro';
 import LabelLinks from '../../components/molecules/LabelLinks.astro';
 import VideoPlayer from '../../components/organisms/VideoPlayer.astro';
+import { latestBlogPosts } from '../../content/blog';
 import { getNewest, recordingOf, type Webinar } from '../../content/insight-items';
 import { formatDate, isoDate, primaryPillar } from '../../content/shared';
 import { insightSeo } from '../../lib/insight-seo';
@@ -24,9 +28,18 @@ const { trail, seo } = insightSeo(webinar, [{ label: 'Webinars', href: '/insight
 );
 ---
 
-<InsightPage title={title} seo={seo} trail={trail} pillar={primaryPillar(webinar.data)}>
-  <time slot="caption" datetime={isoDate(date)}>{formatDate(date)}</time>
-  {video && <VideoPlayer id={video} title={title} poster={image?.src} class="mt-10" />}
-  <Prose class="mt-10"><Content /></Prose>
-  <LabelLinks industries={industries} pillars={pillars} />
+<InsightPage
+  title={title}
+  seo={seo}
+  trail={trail}
+  pillar={primaryPillar(webinar.data)}
+  meta={[{ icon: 'calendar', text: formatDate(date), datetime: isoDate(date) }]}
+  share="Share Webinar"
+  back={{ label: 'Back to Webinars', href: '/insights/webinars/' }}
+  related={await latestBlogPosts()}
+  sidebarLabel="Webinar details"
+>
+  {video && <VideoPlayer id={video} title={title} poster={image?.src} class="mb-10" />}
+  <Prose><Content /></Prose>
+  <LabelLinks slot="sidebar" industries={industries} pillars={pillars} placement="column" />
 </InsightPage>

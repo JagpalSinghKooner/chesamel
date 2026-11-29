@@ -1,0 +1,81 @@
+---
+// ShareBar: live's bordered "Share Post" bar at the foot of an Insight's page:
+// the label, then copy link, Facebook, X, LinkedIn and Pinterest (#44).
+//   label  what is shared: "Share Post", "Share Podcast", "Share Case Study"
+//   title  the page's title, which X and LinkedIn put in the post
+// The address shared is the page's own at chesamel.com.
+//
+// Unlike live, the label stays on phones and the bar wraps rather than
+// scrolling sideways. Copy link writes the address to the clipboard and says
+// "Link copied", seen and announced (aria-live). Each share link opens the
+// network in a new tab. Site search (#13) leaves it out.
+import Icon from '../atoms/Icon.astro';
+import { focusOutline } from '../lib/button';
+import type { IconName } from '../../design-system/icons';
+
+interface Props {
+  label: string;
+  title: string;
+}
+
+const { label, title } = Astro.props;
+const url = new URL(Astro.url.pathname, Astro.site).href;
+const encoded = { url: encodeURIComponent(url), title: encodeURIComponent(title) };
+const networks: { name: string; icon: IconName; href: string }[] = [
+  { name: 'Facebook', icon: 'facebook', href: `https://www.facebook.com/sharer/sharer.php?u=${encoded.url}` },
+  { name: 'X', icon: 'x', href: `https://x.com/share?url=${encoded.url}&text=${encoded.title}` },
+  { name: 'LinkedIn', icon: 'linkedin', href: `https://www.linkedin.com/shareArticle?mini=true&url=${encoded.url}&title=${encoded.title}` },
+  { name: 'Pinterest', icon: 'pinterest', href: `https://www.pinterest.com/pin/create/button/?url=${encoded.url}` },
+];
+// Named by its own label, so each bar on a page has its own id.
+const id = `share-${label.toLowerCase().replace(/[^a-z]+/g, '-')}`;
+const control = [focusOutline, 'grid size-7.5 place-items-center text-heading transition-colors duration-300 hover:text-emphasis focus-visible:outline-focus'];
+---
+
+<aside
+  aria-labelledby={id}
+  class="mt-14 mb-4 flex flex-wrap items-center justify-between gap-x-8 gap-y-3 border border-border p-3 sm:px-5 sm:py-4 md:mb-9 md:px-6.5"
+  data-component="share-bar"
+  data-pagefind-ignore
+>
+  <p class="flex items-center gap-5 text-xl font-semibold">
+    <Icon name="share" class="size-5 shrink-0 text-emphasis" />
+    <span id={id}>{label}</span>
+    <span role="status" class="text-base font-medium text-emphasis" data-copied></span>
+  </p>
+  <ul class="flex flex-wrap items-center gap-3 md:gap-5">
+    <li>
+      <button type="button" class:list={[control, 'cursor-pointer']} aria-label="Copy link" data-copy={url}>
+        <Icon name="link" class="size-5.5" />
+      </button>
+    </li>
+    {
+      networks.map((n) => (
+        <li>
+          <a href={n.href} target="_blank" rel="noopener" aria-label={`Share on ${n.name}`} class:list={control}>
+            <Icon name={n.icon} class="size-4.5" />
+          </a>
+        </li>
+      ))
+    }
+  </ul>
+</aside>
+
+<script>
+  // Copy link: the page's address to the clipboard, then "Link copied" in the
+  // bar's status, which screen readers announce.
+  for (const button of document.querySelectorAll<HTMLButtonElement>('[data-copy]')) {
+    button.addEventListener('click', async () => {
+      const status = button.closest('[data-component="share-bar"]')!.querySelector<HTMLElement>('[data-copied]')!;
+      let message = 'Link copied';
+      try {
+        await navigator.clipboard.writeText(button.dataset.copy!);
+      } catch {
+        message = 'Couldn’t copy the link';
+      }
+      // Cleared first, so a second click is announced again.
+      status.textContent = '';
+      setTimeout(() => (status.textContent = message), 100);
+    });
+  }
+</script>

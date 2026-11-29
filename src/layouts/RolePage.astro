@@ -1,0 +1,61 @@
+---
+// An open role's page under /careers/, as on live (#44 answer 3): the light
+// hero with solid Indigo rings, the role's facts as chips, its location and
+// the day it was posted; then the description beside the side column ("/
+// about the job", its opening, and "/ get started now" with the Apply
+// button); then the client logos and "Our Related Blog Posts". Live's
+// "/ skills required" is left out: our roles have no skills. Site search
+// (#13) skips "/ about the job", which repeats the description's opening.
+// Props: `page` (the role) and `trail` (the breadcrumb above it).
+import { render } from 'astro:content';
+import InsightPage from './InsightPage.astro';
+import Prose from '../components/atoms/Prose.astro';
+import SidebarHeading from '../components/atoms/SidebarHeading.astro';
+import ButtonRow from '../components/molecules/ButtonRow.astro';
+import type { Trail } from '../components/lib/trails';
+import { latestBlogPosts } from '../content/blog';
+import { excerpt } from '../content/insight-items';
+import { getOffices, roleFacts, type Page } from '../content/pages';
+import { formatShortDate, isoDate } from '../content/shared';
+import { entryMeta } from '../lib/seo';
+import { jobPosting } from '../lib/structured-data';
+import type { MetaItem } from '../components/organisms/InsightHero.astro';
+
+interface Props {
+  page: Page;
+  trail: Trail;
+}
+
+const { page, trail: parents } = Astro.props;
+const { title, hero, posted, job } = page.data;
+const { Content } = await render(page);
+const { chips, location } = roleFacts(hero.details);
+const meta: MetaItem[] = [
+  ...(location ? [{ icon: 'map-pin' as const, text: location }] : []),
+  ...(posted ? [{ icon: 'calendar' as const, text: formatShortDate(posted), datetime: isoDate(posted) }] : []),
+];
+const trail = [...parents, { label: title }];
+const offices = await getOffices();
+const seo = {
+  ...entryMeta(page),
+  breadcrumb: trail,
+  schema: ({ url }: { url: string }) =>
+    posted && job ? [jobPosting({ url, title, description: page.rendered?.html ?? entryMeta(page).description, posted, job }, offices)] : [],
+};
+---
+
+<InsightPage title={title} seo={seo} trail={trail} chips={chips} meta={meta} rings="role" sidebarLabel="About the role" related={await latestBlogPosts()}>
+  <Prose><Content /></Prose>
+  <section slot="sidebar" aria-labelledby="about-the-job" data-pagefind-ignore>
+    <SidebarHeading id="about-the-job">about the job</SidebarHeading>
+    <p class="mt-5 text-base">{excerpt(page.body ?? '', 380)}</p>
+  </section>
+  {
+    hero.links.length > 0 && (
+      <section slot="sidebar" aria-labelledby="get-started" data-pagefind-ignore>
+        <SidebarHeading id="get-started">get started now</SidebarHeading>
+        <ButtonRow class="mt-5" actions={hero.links.map((link) => ({ ...link, tone: 'primary' as const }))} />
+      </section>
+    )
+  }
+</InsightPage>

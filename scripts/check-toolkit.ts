@@ -1,7 +1,9 @@
 // Enforces ADR-0005's Toolkit rules on our own Components and layouts:
 // no inline <svg> (use Icon or a design-system logo), no @keyframes outside
-// the few files allowed them, and no Tailwind arbitrary sizes, spacing or
-// breakpoints (use Tailwind's scale).
+// the few files allowed them, and no Tailwind arbitrary value or variant
+// (use Tailwind's scale): p-[13px], gap-[8%], min-[1000px]:, [&>li]:. The few
+// that no class expresses are allowed by name in ARBITRARY_ALLOWED. The
+// arbitrary rule also covers src/pages/.
 //
 // And ADR-0006's colour rule, everywhere in src/ except src/styles/theme.css,
 // the one file that holds colours:
@@ -58,10 +60,42 @@ const CODE = /\.(?:astro|ts|tsx|js|jsx|mjs|css|html)$/;
 const rules: { rule: Violation['rule']; pattern: RegExp; skip?: Set<string> }[] = [
   { rule: 'inline-svg', pattern: /<svg[\s>]/, skip: SVG_ALLOWED },
   { rule: 'keyframes', pattern: /@keyframes\b/, skip: KEYFRAMES_ALLOWED },
-  // p-[13px], top-[-10px], min-[1000px]:, max-[600px]: (tokens such as
-  // max-w-(--container-7xl) and non-sizes such as text-[length:inherit] pass).
-  { rule: 'arbitrary-value', pattern: /-\[-?\d*\.?\d+(?:px|rem|em)\]|(?<![\w-])(?:min|max)-\[/ },
 ];
+
+// ---- Arbitrary values (ADR-0005, Toolkit) ----
+
+// The arbitrary rule's folders: our Components, layouts and pages.
+const ARBITRARY_CHECKED = [...CHECKED, 'src/pages/'];
+// Sizes and breakpoints, always caught: p-[13px], top-[-10px], min-[1000px]:.
+const ARBITRARY_SIZE = /-\[-?\d*\.?\d+(?:px|rem|em)\]|(?<![\w-])(?:min|max)-\[/;
+// Any other arbitrary value or variant: name-[value], or a bracket of its own
+// ([&>li]:, [--x:1], [mask:none]). TypeScript's list[0] and string[] have no
+// dash before the bracket, so they don't match.
+const ARBITRARY = /(?<![\w\]])(?:([\w-]+-)\[([^\]\s'"`]+)\]|\[([&-][^\]\s'"`]*|[a-z-]+:[^\]\s'"`]+)\])/g;
+// The only arbitrary values and variants allowed, each because no Tailwind
+// class expresses it. Add one here only with a reason.
+export const ARBITRARY_ALLOWED: { utility: RegExp; value: RegExp; why: string }[] = [
+  { utility: /^(?:group-|peer-)?(?:not-)?(?:data|aria)-$/, value: /^[\w-]+(?:=[\w-]+)?$/, why: 'state variants on an attribute: data-[state=on]:, aria-[current=page]:' },
+  { utility: /^text-$/, value: /^length:inherit$/, why: 'keeps the size of what holds it, against a Fulldev default' },
+  { utility: /^transition-$/, value: /^[a-z-]+(?:,[a-z-]+)*$/, why: 'transitions named properties only' },
+  { utility: /^grid-cols-$/, value: /^(?:auto|\d+fr)(?:_(?:auto|\d+fr))+$/, why: "columns in live's proportions" },
+  { utility: /^aspect-$/, value: /^\d+\/\d+$/, why: "an image's measured ratio" },
+  { utility: /^basis-$/, value: /^85%$/, why: 'a slide that shows the next one peeking in' },
+  { utility: /^max-h-$/, value: /^calc\(100vh-5rem\)$/, why: 'the phone menu, the screen less the header' },
+  { utility: /^min-h-$/, value: /^min\(56rem,100svh\)$/, why: "the homepage hero, live's height or the screen's" },
+];
+
+const arbitraryAllowed = (utility: string, value: string) => ARBITRARY_ALLOWED.some((a) => a.utility.test(utility) && a.value.test(value));
+
+function arbitraryViolation(line: string): boolean {
+  if (ARBITRARY_SIZE.test(line)) return true;
+  for (const m of line.matchAll(ARBITRARY)) {
+    // An arbitrary colour (text-[white]) is the colour rule's to report.
+    if (m[1] && colourClassProblem(`${m[1]}[${m[2]}]`)) continue;
+    if (m[3] !== undefined || !arbitraryAllowed(m[1], m[2])) return true;
+  }
+  return false;
+}
 
 // ---- Colour ----
 
@@ -220,10 +254,12 @@ export function structureViolations(file: string, text: string): Violation[] {
 export function findViolations(file: string, text: string): Violation[] {
   if (file.startsWith(VENDORED)) return [];
   const toolkit = CHECKED.some((dir) => file.startsWith(dir));
+  const arbitrary = ARBITRARY_CHECKED.some((dir) => file.startsWith(dir)) && CODE.test(file);
   const colour = file.startsWith(COLOUR_CHECKED) && file !== THEME;
   const found: Violation[] = [];
   text.split('\n').forEach((line, i) => {
     if (colour) for (const rule of colourViolations(file, line)) found.push({ file, line: i + 1, rule, text: line.trim() });
+    if (arbitrary && arbitraryViolation(line)) found.push({ file, line: i + 1, rule: 'arbitrary-value', text: line.trim() });
     if (!toolkit) return;
     for (const { rule, pattern, skip } of rules) {
       if (!skip?.has(file) && pattern.test(line)) found.push({ file, line: i + 1, rule, text: line.trim() });

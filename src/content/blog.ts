@@ -21,6 +21,10 @@ export interface BlogPostSummary {
 // The file path under src/content/blog/ is the address.
 export const addressOf = (post: BlogPost) => `/${post.id}/`;
 
+// A post of WordPress's former `news` type, filed under src/content/blog/news/
+// and served at /news/<slug>/. Live's share bar calls it a "News Post" (#44).
+export const isNewsPost = (post: BlogPost) => post.id.startsWith('news/');
+
 // Reading time, as the live site works it out (#42): whole minutes at 225
 // words a minute, rounded down, and never under 1. It ignores the Yoast
 // reading-time field. The one place this is worked out: the Blog Post card
@@ -51,4 +55,14 @@ export function summarisePost(post: BlogPost): BlogPostSummary {
 export async function getBlogPosts(): Promise<BlogPost[]> {
   const posts = await getCollection('blog');
   return posts.sort(newestFirst);
+}
+
+// "Our Related Blog Posts" (#44): the newest `count` Blog Posts site-wide,
+// leaving out the page's own and, as live, the former `news` posts
+// (isNewsPost). No Pillar matching, as settled in #44.
+export async function latestBlogPosts(except?: BlogPost, count = 3): Promise<BlogPostSummary[]> {
+  return (await getBlogPosts())
+    .filter((post) => post.id !== except?.id && !isNewsPost(post))
+    .slice(0, count)
+    .map(summarisePost);
 }

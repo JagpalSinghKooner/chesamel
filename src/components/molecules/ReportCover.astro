@@ -1,0 +1,22 @@
+---
+// ReportCover: the picture of a Report in its page's download box, as on live
+// (#44): the same face as its ReportCard, but no link and hidden from screen
+// readers, since the box names the Report already.
+// Props: `title`, `image` and `pillar`.
+import ReportFace from './ReportFace.astro';
+import { reportTile, reportTitle } from '../lib/card';
+import { labelAccents } from '../../data/pillars';
+import type { PillarSlug } from '../../data/taxonomy';
+
+interface Props {
+  title: string;
+  image: { src: string; alt: string };
+  pillar: PillarSlug;
+}
+
+const { title, image, pillar } = Astro.props;
+---
+
+<div aria-hidden="true" class={reportTile} data-accent={labelAccents[pillar]} data-component="report-cover">
+  <ReportFace image={image}><p class={reportTitle}>{title}</p></ReportFace>
+</div>

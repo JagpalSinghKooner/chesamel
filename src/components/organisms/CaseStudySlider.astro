@@ -5,12 +5,11 @@
 // a "1 / 3" counter. The live site uses it on Our Work, Industry pages, Case
 // Study pages ("Our Related Case Studies") and the Podcast page.
 //
-// Built on the Slider Component, which works by keyboard, touch and right to
-// left, and scrolls natively without JavaScript.
-import ButtonRow from '../molecules/ButtonRow.astro';
+// Built on SliderBand and its Slider, which works by keyboard, touch and
+// right to left, and scrolls natively without JavaScript. Other pages' cards,
+// so site search leaves it out (#13).
 import CaseStudyCard from '../molecules/CaseStudyCard.astro';
-import SectionBand from '../molecules/SectionBand.astro';
-import Slider from '../molecules/Slider.astro';
+import SliderBand from '../molecules/SliderBand.astro';
 import SliderItem from '../molecules/SliderItem.astro';
 import { below, type HeadingLevel } from '../lib/heading';
 import type { ButtonAction } from '../lib/button';
@@ -34,32 +33,15 @@ interface Props {
   space?: Spacing;
 }
 
-const { caseStudies, heading, eyebrow, text, actions = [], tone = 'dark', headingLevel = 2, id = 'case-study-slider', markNew = false, space } = Astro.props;
-const dark = tone === 'dark';
-const headingId = `${id}-heading`;
+const { caseStudies, heading, eyebrow, text, actions, tone = 'dark', headingLevel = 2, id = 'case-study-slider', markNew = false, space } = Astro.props;
 ---
 
-{/* The heading sits 12px down even with no eyebrow over it. */}
-<SectionBand
-  id={headingId}
-  heading={heading}
-  eyebrow={eyebrow}
-  text={text}
-  level={headingLevel}
-  tone={dark ? 'dark' : 'muted'}
-  headingClass={eyebrow ? undefined : 'mt-3'}
-  space={space}
-  data-component="case-study-slider"
-  data-pagefind-ignore
->
-  {actions.length > 0 && <ButtonRow slot="actions" actions={actions} />}
-  <Slider labelledby={headingId} tone={tone} class="mt-12">
-    {
-      caseStudies.map((caseStudy) => (
-        <SliderItem class="md:basis-1/2">
-          <CaseStudyCard caseStudy={caseStudy} headingLevel={below(headingLevel)} tone={tone} isNew={markNew} />
-        </SliderItem>
-      ))
-    }
-  </Slider>
-</SectionBand>
+<SliderBand id={`${id}-heading`} heading={heading} eyebrow={eyebrow} text={text} level={headingLevel} actions={actions} tone={tone} space={space} data-component="case-study-slider" data-pagefind-ignore>
+  {
+    caseStudies.map((caseStudy) => (
+      <SliderItem class="md:basis-1/2">
+        <CaseStudyCard caseStudy={caseStudy} headingLevel={below(headingLevel)} tone={tone} isNew={markNew} />
+      </SliderItem>
+    ))
+  }
+</SliderBand>

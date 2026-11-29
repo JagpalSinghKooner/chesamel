@@ -13,11 +13,13 @@
 // Props: the role's `href`, `title`, `details`, `employer` and `posted` day,
 // and `headingLevel` for its title (3 by default). An <article> around one link.
 import Heading from '../atoms/Heading.astro';
+import Chip from '../atoms/Chip.astro';
 import Icon from '../atoms/Icon.astro';
 import Logo from '../atoms/Logo.astro';
 import { focusOutline } from '../lib/button';
 import type { HeadingLevel } from '../lib/heading';
 import { formatShortDate, isoDate } from '../../content/shared';
+import { roleFacts } from '../../content/pages';
 
 interface Props {
   href: string;
@@ -30,8 +32,7 @@ interface Props {
 }
 
 const { href, title, details, employer, posted, headingLevel = 3 } = Astro.props;
-const [officeBased, employmentType, location] = details;
-const chips = [officeBased, employmentType].filter(Boolean);
+const { chips, location } = roleFacts(details);
 const hovered = 'group-hover:text-inverse group-focus-visible:text-inverse';
 ---
 
@@ -63,7 +64,7 @@ const hovered = 'group-hover:text-inverse group-focus-visible:text-inverse';
         chips.length > 0 && (
           <ul class="flex flex-wrap gap-3">
             {chips.map((chip) => (
-              <li class="border border-transparent bg-chip px-5.5 py-4 text-base leading-none font-semibold group-hover:border-chip-border-hover group-focus-visible:border-chip-border-hover">{chip}</li>
+              <Chip class="border-transparent group-hover:border-chip-border-hover group-focus-visible:border-chip-border-hover">{chip}</Chip>
             ))}
           </ul>
         )

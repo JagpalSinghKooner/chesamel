@@ -99,7 +99,7 @@ test.describe('Case Study page', () => {
     await expect(page).toHaveURL(/\/case-studies\/business-intelligence-in-finance\/$/);
     await expect(page).toHaveTitle(`${biFinance} | Specialists at Chesamel`);
     await expect(page.getByRole('heading', { level: 1 })).toHaveText(biFinance);
-    const hero = page.locator('[data-case-study-hero]');
+    const hero = page.locator('[data-component="insight-hero"]');
     await expect(hero).toContainText('/ BI & Data Analytics');
     await expect(hero).toContainText('Effectively analysing Business Intelligence (BI) in financial services.');
     await expect(page.getByRole('navigation', { name: 'Breadcrumb' }).getByRole('link', { name: 'Our Work' })).toHaveAttribute('href', OUR_WORK);
@@ -111,16 +111,17 @@ test.describe('Case Study page', () => {
     await expect(main.getByRole('link', { name: /BI & Data Analytics/ }).first()).toHaveAttribute('href', '/services/bi-data-analytics/');
     await expect(main.getByRole('heading', { name: 'The Story' })).toBeVisible();
     await expect(main.getByRole('link', { name: 'Back to Case Studies' })).toHaveAttribute('href', OUR_WORK);
+    await expect(main.getByRole('link', { name: 'Let’s talk' })).toHaveAttribute('href', '/contact/');
   });
 
   test('links to the Industries it served', async ({ page }) => {
     await page.goto('/case-studies/business-intelligence-in-finance/');
-    const served = page.getByRole('complementary', { name: 'Industry served' });
+    const served = page.getByRole('region', { name: 'Industry served' });
     await expect(served.getByRole('link')).toHaveCount(1);
     await expect(served.getByRole('link', { name: /Finance/ })).toHaveAttribute('href', '/industries/finance/');
 
     await page.goto('/case-studies/on-site-teams-at-google/');
-    await expect(page.getByRole('complementary', { name: 'Industry served' })).toHaveCount(0);
+    await expect(page.getByRole('region', { name: 'Industry served' })).toHaveCount(0);
   });
 
   test('its body image, a resized copy, loads', async ({ page }) => {
@@ -131,10 +132,13 @@ test.describe('Case Study page', () => {
     await expect.poll(() => img.evaluate((i: HTMLImageElement) => i.complete && i.naturalWidth > 0)).toBe(true);
   });
 
-  test('related Case Studies share its Industry and leave it out', async ({ page }) => {
+  test('related Case Studies are the newest others, leaving it out (#44)', async ({ page }) => {
     await page.goto('/case-studies/business-intelligence-in-finance/');
     await expect(slider(page)).toContainText('Our Related Case Studies');
     await expect(sliderTitles(page)).toHaveText(newest);
+
+    await page.goto('/case-studies/google-financial-services-series/');
+    await expect(sliderTitles(page)).toHaveText([...newest.slice(1), hackathons]);
   });
 });
 

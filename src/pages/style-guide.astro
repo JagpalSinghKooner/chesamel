@@ -29,6 +29,13 @@ import BlogPostListing from '../components/organisms/BlogPostListing.astro';
 import { getBlogPosts, summarisePost } from '../content/blog';
 import CaseStudyCard from '../components/molecules/CaseStudyCard.astro';
 import CaseStudySlider from '../components/organisms/CaseStudySlider.astro';
+import InsightHero from '../components/organisms/InsightHero.astro';
+import RelatedBlogPosts from '../components/organisms/RelatedBlogPosts.astro';
+import InsightClose from '../components/molecules/InsightClose.astro';
+import LabelLinks from '../components/molecules/LabelLinks.astro';
+import PlatformLinks from '../components/molecules/PlatformLinks.astro';
+import PodcastCard from '../components/molecules/PodcastCard.astro';
+import SidebarColumns from '../components/molecules/SidebarColumns.astro';
 import CaseStudyListing from '../components/organisms/CaseStudyListing.astro';
 import IndustryCard from '../components/molecules/IndustryCard.astro';
 import { getCaseStudies, getIndustries, summariseCaseStudy } from '../content/case-studies';
@@ -42,6 +49,7 @@ import ContactDetails from '../components/molecules/ContactDetails.astro';
 import TeamCard from '../components/molecules/TeamCard.astro';
 import Pager from '../components/molecules/Pager.astro';
 import ReportCard from '../components/molecules/ReportCard.astro';
+import ReportCover from '../components/molecules/ReportCover.astro';
 import CareerCard from '../components/molecules/CareerCard.astro';
 import { getNewest, addressOf } from '../content/insight-items';
 import { primaryPillar } from '../content/shared';
@@ -68,6 +76,7 @@ const newestPosts = (await getBlogPosts()).slice(0, 6).map(summarisePost);
 const newestCaseStudies = (await getCaseStudies()).slice(0, 4).map(summariseCaseStudy);
 const [sampleIndustry] = await getIndustries();
 const [sampleReport] = await getNewest('reports');
+const [samplePodcast] = await getNewest('podcasts');
 const [sampleRole] = await getRoles();
 
 // Each logo in each colour the guidelines permit, on a background that suits
@@ -326,8 +335,11 @@ const brand = paletteValues(themeCss, 'brand');
         <CaseStudyCard caseStudy={newestCaseStudies[1]} headingLevel={4} isNew />
       </div>
     </StyleGuideSample>
-    <StyleGuideSample title="Report card" text="A tile filled with the Report’s Pillar accent, the logo, the title and the cover cut into a circle." contained>
-      <div class="max-w-sm"><ReportCard href={addressOf(sampleReport)} title={sampleReport.data.title} image={sampleReport.data.image} pillar={primaryPillar(sampleReport.data)} headingLevel={4} /></div>
+    <StyleGuideSample title="Report card and cover" text="A tile filled with the Report’s Pillar accent, the logo, the title and the cover cut into a circle: as a link on the Reports listing, and as a picture (hidden from screen readers) in a Report page’s download box." contained>
+      <div class="grid max-w-3xl gap-6 sm:grid-cols-2">
+        <ReportCard href={addressOf(sampleReport)} title={sampleReport.data.title} image={sampleReport.data.image} pillar={primaryPillar(sampleReport.data)} headingLevel={4} />
+        <ReportCover title={sampleReport.data.title} image={sampleReport.data.image} pillar={primaryPillar(sampleReport.data)} />
+      </div>
     </StyleGuideSample>
     <StyleGuideSample title="Careers job card" text="One open role, linking to its page. Hover or focus it: it turns Indigo with white text." contained>
       <div class="max-w-sm">
@@ -368,6 +380,50 @@ const brand = paletteValues(themeCss, 'brand');
       <CaseStudySlider id="style-guide-slider-light" headingLevel={4} tone="light" heading="Latest Work" caseStudies={newestCaseStudies.slice(0, 3)} />
     </StyleGuideSample>
     <StyleGuideSample
+      title="Insight hero"
+      text="Tops a Blog Post, Case Study, Podcast, Webinar or Report: the title, the main Pillar's line and the meta row, with rings in the Pillar's accent. Then an open role's: its facts as chips and solid Indigo rings. On a page the breadcrumb strip follows it."
+    >
+      <InsightHero
+        id="style-guide-insight-hero"
+        headingLevel={4}
+        title={newestPosts[0].title}
+        pillar={newestPosts[0].pillars[0]}
+        meta={[
+          { icon: 'calendar', text: 'October 1, 2026', datetime: '2026-10-01' },
+          { icon: 'clock', text: '2 min read' },
+        ]}
+      />
+      <InsightHero
+        id="style-guide-role-hero"
+        headingLevel={4}
+        title="Account Director"
+        rings="role"
+        chips={['Hybrid', 'Full-Time']}
+        meta={[
+          { icon: 'map-pin', text: 'London, UK' },
+          { icon: 'calendar', text: '19th Oct 2026', datetime: '2026-10-19' },
+        ]}
+      />
+    </StyleGuideSample>
+    <StyleGuideSample
+      title="Detail layout, share bar and buttons"
+      text="An Insight's body beside its side column (an aside), divided by a rule from 1024px; below 1024px the side column stacks above the body. Under the body: the share bar (copy link, Facebook, X, LinkedIn, Pinterest), “Back to …” and “Let’s talk”."
+      contained
+    >
+      <SidebarColumns label="Sample details">
+        <p class="type-body">The body of the Insight sits here, at most 794px wide on a wide screen.</p>
+        <InsightClose share="Share Post" title="Style guide" back={{ label: 'Back to Blog Posts', href: '/insights/blog/' }} />
+        <LabelLinks slot="sidebar" industries={['technology']} pillars={['hybrid-workforce']} placement="column" />
+      </SidebarColumns>
+    </StyleGuideSample>
+    <StyleGuideSample title="Related Blog Posts" text="The Black band at the foot of a Blog Post, Podcast, Webinar, Report or open role: the 3 newest Blog Posts as dark cards, one per view on phones, two from 768px, three from 1024px.">
+      <RelatedBlogPosts posts={newestPosts.slice(0, 3)} headingLevel={4} />
+    </StyleGuideSample>
+    <StyleGuideSample title="Podcast episode and platforms" text="One episode on the Podcast listing's Black band, with its play button, “Read more” and platforms; then the platform tiles of the “Listen to Chesamel Unplugged” band." contained>
+      <div class="bg-band-dark p-6"><PodcastCard podcast={samplePodcast} headingLevel={4} /></div>
+      <PlatformLinks listen={{}} tone="light" all class="mt-6" listClass="gap-7" />
+    </StyleGuideSample>
+    <StyleGuideSample
       title="Case Study listing"
       text="Service and Industry filters over Case Study cards, as on Our Work; the Industries page shows the Industry filter only. Shown here with the four newest Case Studies."
       contained
@@ -384,7 +440,7 @@ const brand = paletteValues(themeCss, 'brand');
         tone="light"
         accent="marketing"
         title="Marketing Engine"
-        paragraphs={['The light tone, on Pillars, Services, Contact and open roles.']}
+        paragraphs={['The light tone, on Pillars, Services and Contact.']}
         links={[{ label: "Let's Chat", href: '/contact/' }]}
         headingLevel={4}
       />

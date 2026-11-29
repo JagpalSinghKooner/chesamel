@@ -1,0 +1,31 @@
+---
+// ReportFace: what a Report tile shows, as on the live Reports listing (#42):
+// the white wordmark top left, the brandmark top right, the title (the
+// slot), "/ read report →", and the Report's cover as a circle cut off at the
+// bottom right. ReportCard puts it in a link; ReportCover shows it as a
+// picture. The tile around it sets the fill (reportTile in ../lib/card.ts).
+// Props: `image`.
+import Icon from '../atoms/Icon.astro';
+import Logo from '../atoms/Logo.astro';
+import { zoomImage } from '../lib/card';
+
+interface Props {
+  image: { src: string; alt: string };
+}
+
+const { image } = Astro.props;
+---
+
+{/* The logos carry their clear space as padding; the negative margins line their marks up with the edges, as on live. */}
+<div class="-mt-2 -me-2 flex items-start justify-between gap-3">
+  <span class="-ms-2.5"><Logo variant="wordmark" tone="on-dark" height={14} /></span>
+  <Logo variant="brandmark" tone="on-dark" height={40} />
+</div>
+<slot />
+<p class="mt-auto flex items-center gap-4 text-sm leading-none font-medium">
+  / read report
+  <Icon name="arrow-right" class="size-5 rtl:-scale-x-100" />
+</p>
+<div class="absolute -end-5 -bottom-8 -z-10 size-36 overflow-hidden rounded-full lg:size-40">
+  <img src={image.src} alt="" loading="lazy" class={zoomImage} />
+</div>

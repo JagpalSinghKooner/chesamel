@@ -32,9 +32,19 @@ test('arbitrary sizes, spacing and breakpoints are caught', () => {
   }
 });
 
-test('tokens and non-size arbitrary values are allowed', () => {
-  const good = 'max-w-(--container-7xl) text-[length:inherit] data-[state=active]:bg-panel max-h-[calc(100vh-5rem)] min-h-136 max-w-7xl';
+test('tokens and the allowed arbitrary values are allowed', () => {
+  const good =
+    'max-w-(--container-7xl) text-[length:inherit] data-[state=active]:bg-panel group-data-[tone=light]/header:flex aria-[current=page]:bg-primary lg:grid-cols-[3fr_7fr] aspect-[4/3] transition-[width] max-h-[calc(100vh-5rem)] min-h-136 max-w-7xl';
   expect(rules('src/components/Card.astro', `<div class="${good}"></div>`)).toEqual([]);
+  // TypeScript's indexing and array types are not classes.
+  expect(rules('src/components/Card.astro', 'const a = steps[top][0]; let b: string[] = list[i];')).toEqual([]);
+});
+
+test('any other arbitrary value or variant is caught, in pages too (#44)', () => {
+  const bad = ['lg:gap-[8%]', 'lg:max-w-[42%]', '[&::-webkit-details-marker]:hidden', '[mask-image:none]', 'basis-[60%]', 'w-[calc(100%-2rem)]'];
+  for (const cls of bad) {
+    expect(rules('src/pages/index.astro', `<div class="flex ${cls}"></div>`), cls).toEqual(['1:arbitrary-value']);
+  }
 });
 
 test('a colour class that is not a theme role is caught anywhere in src/ (ADR-0006)', () => {
@@ -76,8 +86,9 @@ test('colour values and keywords are caught anywhere in src/, except theme.css',
   expect(rules('src/styles/theme.css', '--cta: rgb(194 240 15); --page: #ffffff; color: white;')).toEqual([]);
 });
 
-test('outside Components and layouts, only the colour rules apply', () => {
-  expect(rules('src/pages/index.astro', '<svg></svg> p-[13px]')).toEqual([]);
+test('outside Components and layouts, only the colour and arbitrary-value rules apply', () => {
+  expect(rules('src/pages/index.astro', '<svg></svg>')).toEqual([]);
+  expect(rules('src/pages/index.astro', '<div class="p-[13px]"></div>')).toEqual(['1:arbitrary-value']);
   expect(rules('src/styles/global.css', '@keyframes spin {}')).toEqual([]);
 });
 

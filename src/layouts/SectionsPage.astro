@@ -8,12 +8,12 @@ import Breadcrumb from '../components/molecules/Breadcrumb.astro';
 import Sections from '../components/organisms/Sections.astro';
 import Form from '../components/organisms/Form.astro';
 import ContactDetails from '../components/molecules/ContactDetails.astro';
-import { getOffices, getTeamMembers, type Page, type Pillar, type Service } from '../content/pages';
+import { getTeamMembers, type Page, type Pillar, type Service } from '../content/pages';
 import { labelAccents } from '../data/pillars';
 import type { PillarSlug } from '../data/taxonomy';
 import type { Trail } from '../components/lib/trails';
 import { entryMeta } from '../lib/seo';
-import { jobPosting, person, service, type Node } from '../lib/structured-data';
+import { person, service, type Node } from '../lib/structured-data';
 
 interface Props {
   entry: Page | Pillar | Service;
@@ -24,10 +24,9 @@ const { entry, trail: parents } = Astro.props;
 const { title, hero, sections } = entry.data;
 const { Content } = await render(entry);
 const hasBody = (entry.body ?? '').trim().length > 0;
-// As on the live site: Pillars, Services, Contact and open roles have a light
-// hero, every other Page an Indigo one.
-const isRole = entry.collection === 'pages' && entry.id.startsWith('careers/');
-const lightHero = entry.collection !== 'pages' || entry.id === 'contact' || isRole;
+// As on the live site: Pillars, Services and Contact have a light hero, every
+// other Page an Indigo one. Open roles have their own layout (RolePage).
+const lightHero = entry.collection !== 'pages' || entry.id === 'contact';
 // A Pillar's or Service's hero takes the Pillar accent (ADR-0006).
 const accent = entry.collection === 'pages' ? undefined : labelAccents[entry.id.split('/')[0] as PillarSlug];
 // The hero's padding, as live: a Service's is deeper (live's 239/130px) than
@@ -36,20 +35,18 @@ const heroSpace = hero.space ?? (entry.collection === 'services' ? { top: '168/1
 const meta = entryMeta(entry);
 const trail = [...parents, { label: title }];
 
-// What the page is about, for its JSON-LD: a Pillar or Service offered, an
-// open role, or the Team Members the team directory shows.
-const [offices, members] = await Promise.all([getOffices(), getTeamMembers()]);
+// What the page is about, for its JSON-LD: a Pillar or Service offered, or
+// the Team Members the team directory shows.
+const members = await getTeamMembers();
 function schema({ url }: { url: string }): Node[] {
   if (entry.collection !== 'pages') return [service({ url, name: title, description: meta.description })];
-  const { posted, job } = entry.data;
-  if (posted && job) return [jobPosting({ url, title, description: entry.rendered?.html ?? meta.description, posted, job }, offices)];
   if (sections.some((section) => section.type === 'teamDirectory')) return members.map(person);
   return [];
 }
 ---
 
 <Base seo={{ ...meta, breadcrumb: trail, schema }}>
-  <PageHero {...hero} space={heroSpace} tone={lightHero ? 'light' : 'brand'} accent={accent} rings={!isRole}>
+  <PageHero {...hero} space={heroSpace} tone={lightHero ? 'light' : 'brand'} accent={accent}>
     {entry.id === 'contact' && <ContactDetails />}
     {entry.id === 'contact' && <Form slot="aside" kind="contact" />}
   </PageHero>
