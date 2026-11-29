@@ -2,6 +2,8 @@
 
 Each ticket runs in its own fresh context window. The **handoff** is the only memory that crosses from one window to the next, so it lives on GitHub, where every window can read it.
 
+Tickets are run by Site Agents on GitHub Actions, posting as `chesamel-bot`, not from a chat (ADR-0009). A chat only decides: it writes Settled decisions into tickets and ADRs. Until the harness can run a ticket itself (#17, #24), the Project Manager starts each core ticket in a fresh local window, and this doc applies there too. The overnight-lane coordinator is retired.
+
 ## Starting a ticket
 
 1. Read the ticket with its comments: `gh issue view <n> --comments`. Handoffs from the tickets that blocked it are posted there.
@@ -13,11 +15,11 @@ Done when you can name every acceptance criterion, every settled decision and ev
 
 ## During a ticket
 
-A choice the ticket doesn't settle stops the work: `needs-info`, a comment with the question, and wait for the answer. Record each answer as a comment on the ticket. An answer that outlives the ticket also goes into the repo (`GLOSSARY.md`, an ADR or a `src/data/` file), and the ticket links to where.
+A choice the ticket doesn't settle stops the work: `needs-info`, a comment with the question that @mentions the Project Manager, and wait for the answer. The Project Manager answers by commenting from their own account, and that comment restarts the ticket; a comment from anyone else does not (ADR-0009). Record each answer as a comment on the ticket. An answer that outlives the ticket also goes into the repo (`GLOSSARY.md`, an ADR or a `src/data/` file), and the ticket links to where.
 
 ## Finishing a ticket
 
-The ticket is finished when its PR is merged with CI and the Preview green, every acceptance criterion is ticked, and the handoff is posted.
+The ticket is finished when its PR is merged with CI and the Preview green (and, once #24 is live, a clean `Agent review` check), every acceptance criterion is ticked, and the handoff is posted. No agent merges: a workflow step turns on auto-merge, and a PR touching a risky path waits for the Project Manager (ADR-0009).
 
 Every PR that changes, removes or adds anything relative to live chesamel.com adds its rows to `docs/changes-from-live.md` in the same PR: what, where, why, source and status. When an approval arrives, including one given as a comment on a ticket, the next PR (or whoever records the approval) updates that row's status and names where the approval was given.
 
@@ -52,4 +54,4 @@ Every script takes `BASE` (default `https://chesamel.com`) and `WIDTHS` (default
 
    Write only what the next window cannot learn from the code, the ticket, or git history.
 3. Close the ticket.
-4. End your final message to the Project Manager with the next frontier ticket (open, every blocker closed) and the line to paste into a new window: `Work on #<n>. Follow docs/agents/handoff.md.`
+4. Don't start the next ticket yourself. Once #17 is live, the after-merge workflow posts the handoff, closes the ticket and starts the next unblocked `ready-for-agent` ticket (at most 3 at once). Until then, the Project Manager starts it.

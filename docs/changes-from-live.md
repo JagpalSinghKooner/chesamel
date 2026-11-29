@@ -311,7 +311,7 @@ Older handoffs and PRs describe choices that were later reversed. None of these 
 | #15 | Sveltia CMS at `/admin/` replaces the WordPress admin for Content Editors | Not started, blocked by #14 |
 | #48 | Contact and newsletter forms send to HubSpot | Parked (29 Nov); no longer blocks #21 (PM, 29 Nov) |
 | #21 | The switch to the new site: the Web Analytics token, Cloudflare's AI-bot blocking off, HubSpot's own cookie banner off, a fresh check of live's addresses | Not started |
-| #65 to #73 | The parity tickets (ADR-0008): theme sizes and Pillar fills (#65), header (#66), Our Network tiles (#67), Our Approach icons (#68), Careers (#69), interactions (#70), SEO (#71), content (#72), Our Team bios (#73). Each takes its rows above back to live | Not started; #14 waits for all of them |
+| #65 to #73 | The parity tickets (ADR-0008): theme sizes and Pillar fills (#65), header (#66), Our Network tiles (#67), Our Approach icons (#68), Careers (#69), interactions (#70), SEO (#71), content (#72), Our Team bios (#73). Each takes its rows above back to live | Not started; run by the Site Agent team as its first work, so each is blocked by #24 and #76 (ADR-0009); #14 waits for all of them |
 
 ## Project and process changes
 
@@ -330,3 +330,4 @@ These change how the site is built and run, not what visitors see.
 | AI attribution is blocked in commits, pull requests and comments | PR #34 |
 | Automated tests run two at a time on GitHub | #46, PR #47 |
 | Tickets for the team of site agents, with no site change: #16, #17, #18, #19, #20, #23, #24, #25, #26 | Spec #1, ADR-0004 |
+| Tickets are run by Site Agents (a Developer and a Reviewer) on GitHub Actions, posting as the `chesamel-bot` App, instead of from a chat; their pull requests merge automatically on four green checks unless they touch a risky path, which waits for the Project Manager. Slack, Diaries and Consolidation come after launch | ADR-0009 |
