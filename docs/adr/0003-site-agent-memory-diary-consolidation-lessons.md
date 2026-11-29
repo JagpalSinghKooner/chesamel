@@ -1,6 +1,6 @@
 # Site Agents learn through Diaries, Consolidation and approved Lessons, kept in git
 
-Timing set by ADR-0009 (29 Nov 2026): Feedback reaching the Diaries (#25) and Consolidation (#26) are built after launch. The first version builds each Role's folder and Role description (#23); whether its Roles already write a Diary entry per ticket is an open question on #23.
+Timing set by ADR-0009 (29 Nov 2026): Feedback reaching the Diaries (#25) and Consolidation (#26) are built after launch. The first version builds each Role's folder and Role description (#23); its Roles write no Diary until #25 (the Project Manager's answer on #23).
 
 Each Site Agent starts every ticket with no memory, so "getting better over time" has to be built around the model, not inside it. Each Role writes a Diary freely, recording what it did and any Feedback it received. Every past ticket, review and correction stays searchable. Consolidation runs weekly or after every 10 finished tickets, whichever comes first. It reads the Diaries, merges repeats, drops contradictions, and proposes Lessons as a pull request. A Lesson only becomes something an agent acts on once the Project Manager approves it. Lessons belong to a Role unless Consolidation promotes them to Company Knowledge. All of it lives as files in Chesamel's own repo.
 

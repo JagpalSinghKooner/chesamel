@@ -25,7 +25,7 @@ Each ticket runs in a fresh context window. Starting or finishing a ticket: foll
 Tickets are run by Site Agents on GitHub Actions (`anthropics/claude-code-action`), posting as the `chesamel-bot` GitHub App, never from a chat (ADR-0009). Three jobs stay separate:
 
 - **Deciding:** a fresh chat per topic, which only writes decisions into tickets and ADRs. It never runs, merges or queues tickets.
-- **Running:** the Developer and the Reviewer on GitHub Actions. Agents start only from labels or comments made by the Project Manager (`JagpalSinghKooner`) or `chesamel-bot`, and ignore everyone else.
+- **Running:** the Developer and the Reviewer on GitHub Actions. Agents start only from labels or comments made by the Project Manager (`JagpalSinghKooner`) or `chesamel-bot`, and ignore everyone else. Every trigger reaches the dispatcher through one entry point, `repository_dispatch`, so a Slack relay can be added later without changing it.
 - **Remembering:** GitHub only: tickets, labels, pull requests and the pinned status issue.
 
 The overnight-lane coordinator (a chat running tickets in parallel worktrees and merging them) is retired.

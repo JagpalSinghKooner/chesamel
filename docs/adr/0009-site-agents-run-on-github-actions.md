@@ -24,19 +24,27 @@ Why, in the Project Manager's words: one chat was doing the deciding, the runnin
 9. **Parallelism.** At most 3 tickets at once, and only tickets with no blocker between them. When a pull request merges, a workflow posts the handoff on the ticket, closes it, and starts the next unblocked `ready-for-agent` ticket, using GitHub's native issue dependencies.
 10. **Notifications.** The Project Manager gets an @mention in the GitHub app for anything that needs them, plus one pinned status issue kept current. They answer a `needs-info` question by commenting from their own account, and that comment restarts the ticket. Later these move to Slack, with every answer still written to the ticket.
 11. **Slack, later.** A named list of Requesters and Content Editors lives in the repo, and only the Project Manager can change it. Anyone not on it is told to ask the Project Manager.
+12. **One entry point for everything** (added the same day, #17). Every trigger goes through one GitHub entry point, `repository_dispatch`, which the dispatcher listens to: the Project Manager's labels and comments now, a Slack relay later (#18, #19). Moving to Slack then means adding a relay (a small Cloudflare Worker that verifies Slack's signature and calls `repository_dispatch`), not rewriting the engine. The label and comment triggers stay as a backup.
+
+The open questions these decisions left were put on the tickets (#74, #23, #16, #17, #24, #77) with a recommendation each, and the Project Manager answered "yes to all" on 29 Nov 2026. The answers are in each ticket's Settled decisions.
+
+### Accepted knowingly
+
+- **The Project Manager's own pull requests bypass code-owner review** (#16, Q4). A pull request's author can't approve it, so "Repository admin" goes on Protect main's bypass list, for pull requests only. That weakens the safeguard on the Project Manager's own pull requests: one of them touching a risky path merges with no second look. `chesamel-bot` can never bypass.
+- **One more fix round than ADR-0004** (#24, Q2). ADR-0004 escalates after two send-backs. Here the Reviewer can send work back twice and each send-back gets a fix round, so it is the third failing review that adds `needs-human`.
 
 ## How this narrows ADR-0004 for the first version
 
 - **Roles:** only the Developer and the Reviewer exist. The Designer, Content Writer and SEO Specialist arrive when a ticket needs one. There is no Coordinator yet: the Project Manager writes and settles tickets in Deciding chats, and workflow steps (not a Site Agent) keep the queue: they start tickets, chain them and keep the status issue current. The Coordinator Role arrives with Slack (#18, #19).
 - **Intake:** tickets come from the Project Manager, not from Requesters in Slack, so there are no Change Requests yet and no Requester Approval. Approval as ADR-0004 defines it (an explicit Approve button in Slack) switches on with #19.
-- **Escalation:** ADR-0004 escalates after the Reviewer sends a ticket back twice. Here a ticket gets at most 2 fix rounds before `needs-human` (decision 8).
+- **Escalation:** ADR-0004 escalates after the Reviewer sends a ticket back twice. Here a ticket gets at most 2 fix rounds before `needs-human` (decision 8): the third failing review escalates, one more round than ADR-0004 (see Accepted knowingly).
 - **Brain:** each Role still keeps its Role description in its own folder (#23). Feedback reaching the Diaries and Consolidation (ADR-0003, #25, #26) come after launch, so no Lesson exists before then.
 - **Unchanged:** Roles hand work to each other through tickets and `docs/agents/handoff.md`; the Reviewer checks each ticket's quality, never whether a whole Change Request matches what was asked; only the Project Manager creates or changes a Role.
 
 ## Consequences
 
 - The overnight-lane coordinator retires: no chat runs tickets, merges or keeps the queue. `AGENTS.md` and `docs/agents/handoff.md` say so.
-- The core tickets themselves (#23, #16, #17) are worked before the harness can run them, so each starts from a fresh local window the Project Manager opens (`docs/agents/handoff.md`), and the Project Manager merges it. How #24 and the status issue (#77) are worked is an open question on #17.
+- The core tickets themselves (#23, #16, #17) are worked before the harness can run them, so each starts from a fresh local window the Project Manager opens (`docs/agents/handoff.md`), and the Project Manager merges it. #24 and the status issue (#77) are worked the same way, since both add workflow files, which `chesamel-bot` can't push (#17, Q8). The parity tickets are the harness's first real work.
 - No human reads code before it reaches `main` unless it touches a risky path. The guardrails are the required checks, the `Agent review` check pinned to `chesamel-bot` as its only source, the policy check, the fix-round cap and a fast revert.
 - Parallel pull requests can conflict. With strict "up to date" checks off and no merge queue on a user-owned repo, only the dependency edges keep tickets that touch the same files apart.
 - Agent runs draw on the Project Manager's subscription limits. Three tickets at once use them up faster.
