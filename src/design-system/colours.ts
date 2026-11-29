@@ -73,6 +73,7 @@ export const roleGroups: RoleGroup[] = [
   {
     title: 'Buttons',
     roles: [
+      { swatch: 'bg-partner', use: 'Systango’s orange button' },
       { swatch: 'bg-cta', use: 'Call to action' },
       { swatch: 'bg-cta-foreground', use: 'Call to action text' },
       { swatch: 'bg-cta-hover', use: 'Call to action, hovered' },

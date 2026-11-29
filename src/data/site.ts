@@ -60,7 +60,17 @@ export const contactLink: Link = { label: 'Let’s Talk', href: '/contact/' };
 // pointed at "#" or at addresses that return 404.
 export const qatarLink: Link = { label: 'Qatar', href: '/ar/who-we-are/' };
 
-export const officeCities = ['London', 'Doha', 'Riyadh', 'San Francisco', 'Stockholm', 'Lisbon', 'Sandton'];
+// The footer's Global Offices, each with its address as live's footer gives
+// it (an accordion below 1024px opens each).
+export const officeCities: { city: string; address: string[] }[] = [
+  { city: 'London', address: ['Office 403', '29 Lincoln’s Inn Fields', 'Holborn, London', 'WC2A 3EG, UK'] },
+  { city: 'Doha', address: ['Office 16, M floor', 'Workinton', 'Burj Alfardan', 'Doha', 'Qatar'] },
+  { city: 'Riyadh', address: ['6th Floor', 'Samama Tower', 'King Fahad Road', 'Riyadh', 'Saudi Arabia'] },
+  { city: 'San Francisco', address: ['580 California Street', 'San Francisco', 'CA 94104', 'USA'] },
+  { city: 'Stockholm', address: ['Kungsbro Strand 29', 'Stockholm', '112 26', 'Sweden'] },
+  { city: 'Lisbon', address: ['Tv. das Pedras Negras nº 1', '1st Floor 1100-404', 'Lisbon', 'Portugal'] },
+  { city: 'Sandton', address: ['33 Riley Street', 'Woodmead', 'Sandton 2191', 'South Africa'] },
+];
 
 export const footerLinks: Link[] = [
   { label: 'Our Network', href: '/who-we-are/network/' },
@@ -75,8 +85,6 @@ export const legalLinks: Link[] = [
   { label: 'Acceptable Use Policy', href: '/acceptable-use-policy/' },
   { label: 'Privacy & Cookies Policy', href: '/wp-content/uploads/2024/12/chesamel-website-private-policy.pdf' },
   { label: 'Terms and Conditions', href: '/wp-content/uploads/2024/12/chesamel-website-terms-conditions.pdf' },
-  { label: 'SMEs', href: '/insights/our-work/' },
-  { label: 'Employer Branding and Staffing', href: '/who-we-are/our-team/' },
   { label: 'Modern Slavery Act', href: '/modern-slavery-statement/' },
 ];
 
@@ -91,4 +99,12 @@ export const accreditations = [
   { label: 'Made in Britain member', href: 'https://www.madeinbritain.org/members/chesamel-group-limited', image: '/images/accreditations/made-in-britain.png', width: 154, height: 37 },
   { label: 'BSI ISO certified', href: 'https://www.iso.org/home.html', image: '/images/accreditations/bsi.png', width: 85, height: 52 },
   { label: 'HubSpot certified partner', href: 'https://www.hubspot.com/', image: '/images/accreditations/hubspot.png', width: 114, height: 52 },
+];
+
+// How to reach Chesamel, as Contact's hero lists it on live.
+export const contactEmail: Link = { label: 'enquiries@chesamel.com', href: 'mailto:enquiries@chesamel.com' };
+export const contactPhones: Link[] = [
+  { label: 'UK: +44 203 371 8331', href: 'tel:+442033718331' },
+  { label: 'QA: +974 40078422', href: 'tel:+97440078422' },
+  { label: 'KSA: +966 011 2432 694', href: 'tel:+9660112432694' },
 ];

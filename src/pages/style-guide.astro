@@ -37,7 +37,8 @@ import InsightsHero from '../components/organisms/InsightsHero.astro';
 import BrandmarkRings from '../components/atoms/BrandmarkRings.astro';
 import Slider from '../components/molecules/Slider.astro';
 import SliderItem from '../components/molecules/SliderItem.astro';
-import OfficeList from '../components/organisms/OfficeList.astro';
+import OfficeCard from '../components/molecules/OfficeCard.astro';
+import ContactDetails from '../components/molecules/ContactDetails.astro';
 import TeamCard from '../components/molecules/TeamCard.astro';
 import Pager from '../components/molecules/Pager.astro';
 import ReportCard from '../components/molecules/ReportCard.astro';
@@ -45,7 +46,7 @@ import CareerCard from '../components/molecules/CareerCard.astro';
 import { getNewest, addressOf } from '../content/insight-items';
 import { primaryPillar } from '../content/shared';
 import Sections from '../components/organisms/Sections.astro';
-import { getTeamMembers, getRoles, pageAddress } from '../content/pages';
+import { getTeamMembers, getRoles, getOffices, pageAddress } from '../content/pages';
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from '@/components/ui/accordion';
 import { Breadcrumb, BreadcrumbItem, BreadcrumbLink, BreadcrumbList, BreadcrumbPage, BreadcrumbSeparator } from '@/components/ui/breadcrumb';
 import { Button } from '@/components/ui/button';
@@ -413,8 +414,8 @@ const brand = paletteValues(themeCss, 'brand');
         </Slider>
       </Container>
     </StyleGuideSample>
-    <StyleGuideSample title="Office list" contained>
-      <OfficeList headingLevel={4} />
+    <StyleGuideSample title="Office card and contact details" text="An Office on Contact's Our Other Locations band, and the email, phones and social tiles under Contact's title." contained>
+      <div class="grid gap-6 md:grid-cols-2"><div class="bg-band-dark p-6"><OfficeCard office={(await getOffices())[1]!} headingLevel={4} /></div><ContactDetails /></div>
     </StyleGuideSample>
     <StyleGuideSample title="Team Member card" contained>
       <div class="max-w-xs"><TeamCard member={(await getTeamMembers()).find((m) => m.id === 'john-cofie')!} headingLevel={4} /></div>

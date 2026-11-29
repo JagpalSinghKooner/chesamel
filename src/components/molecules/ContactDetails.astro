@@ -1,0 +1,37 @@
+---
+// ContactDetails: how to reach Chesamel, under Contact's title, as on live:
+// the email by an open envelope, the phone numbers by a phone, then square
+// tiles with the social networks' logos. From src/data/site.ts.
+import Icon from '../atoms/Icon.astro';
+import { focusOutline } from '../lib/button';
+import { contactEmail, contactPhones, socialLinks } from '../../data/site';
+
+// Live's order here: YouTube, Instagram, LinkedIn.
+const link = 'text-body underline-offset-4 hover:text-emphasis hover:underline';
+---
+
+<address class="mt-10 not-italic" data-component="contact-details">
+  <div class="flex flex-col gap-6 sm:flex-row sm:gap-10">
+    <p class="flex items-start gap-4">
+      <Icon name="mail-open" class="mt-0.5 size-5 shrink-0 text-heading" />
+      <a href={contactEmail.href} class={link}>{contactEmail.label}</a>
+    </p>
+    <p class="flex items-start gap-4">
+      <Icon name="smartphone" class="mt-0.5 size-5 shrink-0 text-heading" />
+      <span class="flex flex-col gap-1.5">
+        {contactPhones.map((phone) => <a href={phone.href} class={link}>{phone.label}</a>)}
+      </span>
+    </p>
+  </div>
+  <ul class="mt-10 flex gap-2.5">
+    {
+      socialLinks.map((s) => (
+        <li>
+          <a href={s.href} aria-label={s.label} class:list={[focusOutline, 'grid size-14 place-items-center border border-border bg-panel text-emphasis transition-colors hover:bg-primary hover:text-inverse focus-visible:outline-focus']}>
+            <Icon name={s.icon} class="size-6" />
+          </a>
+        </li>
+      ))
+    }
+  </ul>
+</address>

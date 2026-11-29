@@ -16,7 +16,8 @@ export const focusOutline = 'focus-visible:outline-2 focus-visible:outline-offse
 // outline: bordered, on dark and Indigo backgrounds
 // accent: filled with a Pillar's accent (Button's `accent` prop), as on
 // live's Pillar and Service heroes
-export type ButtonTone = 'cta' | 'primary' | 'dark' | 'light' | 'outline' | 'accent';
+// partner: Systango's orange, on its partnership page
+export type ButtonTone = 'cta' | 'primary' | 'dark' | 'light' | 'outline' | 'partner' | 'accent';
 
 // Each tone's fill, text and hover, all theme roles (ADR-0006), without the
 // focus outline. A control on a background of its own (the newsletter's
@@ -29,6 +30,7 @@ export const buttonFills: Record<ButtonTone, string> = {
     'border-button-light-border bg-button-light text-button-light-foreground hover:border-button-light-hover-border hover:bg-button-light-hover hover:text-button-light-hover-foreground',
   outline: 'border-button-outline-border bg-transparent text-inverse hover:bg-button-outline-hover hover:text-button-outline-hover-foreground',
   // The fill is the Pillar's, from the Button's data-accent (theme.css).
+  partner: 'border-0 bg-partner text-inverse hover:bg-button-dark hover:text-button-dark-foreground',
   accent: 'border-0 bg-pillar-fill text-inverse hover:bg-button-dark hover:text-button-dark-foreground',
 };
 
@@ -39,6 +41,7 @@ const focusColours: Record<ButtonTone, string> = {
   dark: 'focus-visible:outline-heading',
   light: 'focus-visible:outline-heading',
   outline: 'focus-visible:outline-inverse',
+  partner: 'focus-visible:outline-heading',
   accent: 'focus-visible:outline-heading',
 };
 

@@ -12,7 +12,8 @@
 // Props: `title`, `eyebrow`, `subtitle`, `paragraphs`, `details`, `links`
 // (the buttons), `tone`, `accent`, `rings`, `space` (its padding: live's
 // 200px top, less the header, and 64px foot by default), `headingLevel` (1 by
-// default) and `id`. The `aside` slot sits beside the text from 1024px.
+// default) and `id`. The default slot follows the text (Contact's details);
+// the `aside` slot sits beside the text from 1024px.
 import Band from '../atoms/Band.astro';
 import BrandmarkRings from '../atoms/BrandmarkRings.astro';
 import Button from '../atoms/Button.astro';
@@ -93,6 +94,7 @@ const hasAside = Astro.slots.has('aside');
           </ButtonRow>
         )
       }
+      <slot />
     </div>
     {hasAside && <div class="mt-12 lg:mt-0"><slot name="aside" /></div>}
   </Container>

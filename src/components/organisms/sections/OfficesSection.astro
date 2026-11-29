@@ -1,13 +1,72 @@
 ---
-// Offices Section: a heading over the Office list.
-import OfficeList from '../OfficeList.astro';
+// Offices Section, as on live's Contact page: two dark bands.
+//   - The head office (the first Office) over its map: "/ our UK office
+//     location", "Our London Office", its line, its address by a pin, and
+//     "Get Directions", a real link to the office on Google Maps.
+//   - The other Offices: the Section's text beside its heading, then a card
+//     per Office in a Slider (photo, name, address by a pin, phone). As on
+//     live none of these cards is a link, Qatar's included (#43).
+import Band from '../../atoms/Band.astro';
+import Container from '../../atoms/Container.astro';
+import Heading from '../../atoms/Heading.astro';
+import Icon from '../../atoms/Icon.astro';
+import ButtonRow from '../../molecules/ButtonRow.astro';
+import OfficeCard from '../../molecules/OfficeCard.astro';
+import Slider from '../../molecules/Slider.astro';
+import SliderItem from '../../molecules/SliderItem.astro';
+import { telHref } from '../../lib/links';
+import { getOffices } from '../../../content/pages';
 import type { Section } from '../../../content/page-schemas';
-import SectionBand from '../../molecules/SectionBand.astro';
 
 type Props = { id: string; section: Extract<Section, { type: 'offices' }> };
 const { id, section } = Astro.props;
+const [head, ...others] = await getOffices();
+if (!head) throw new Error('No Office files in src/content/offices/');
+const headId = `${id}-head`;
 ---
 
-<SectionBand id={id} heading={section.heading} eyebrow={section.eyebrow} text={section.text} tone="muted">
-  <OfficeList class="mt-10" />
-</SectionBand>
+<div data-office-list data-component="office-list">
+  <Band labelledby={headId} tone="dark" space={{ top: '88/160', bottom: '52/168' }} layered data-office={head.data.country}>
+    {head.data.image && <img src={head.data.image.src} alt="" loading="lazy" class="absolute inset-0 -z-10 size-full object-cover" />}
+    <Container>
+      <div class="max-w-155">
+        <hgroup>
+          <p class="font-subheading text-muted-on-dark">/ our {head.data.country} office location</p>
+          <Heading level={2} look="heading-2" id={headId} class="mt-4 text-inverse">{head.data.name}</Heading>
+        </hgroup>
+        {head.body?.trim() && <p class="mt-4 text-muted-on-dark">{head.body.trim()}</p>}
+        <div class="mt-6 flex gap-4 text-inverse">
+          <Icon name="map-pin" class="mt-1 size-5 shrink-0" />
+          <address class="not-italic">{head.data.address.join(', ')}</address>
+        </div>
+        {head.data.phone && (
+          <p class="mt-3 flex gap-4 text-inverse">
+            <Icon name="smartphone" class="mt-1 size-5 shrink-0" />
+            <a href={telHref(head.data.phone)} class="underline-offset-4 hover:underline">{head.data.phone}</a>
+          </p>
+        )}
+        {head.data.directions && (
+          <ButtonRow actions={[{ label: 'Get Directions', href: head.data.directions, tone: 'outline' }]} class="mt-14" />
+        )}
+      </div>
+    </Container>
+  </Band>
+  <Band labelledby={id} tone="dark" space="20/64" class="border-t border-border-on-dark">
+    <Container>
+      <div class="flex flex-col gap-6 lg:flex-row-reverse lg:items-end lg:justify-between">
+        <hgroup class="lg:text-end">
+          {section.eyebrow && <p class="font-subheading text-muted-on-dark">{section.eyebrow}</p>}
+          <Heading level={2} look="heading-2" id={id} class="mt-3 text-inverse">{section.heading}</Heading>
+        </hgroup>
+        {section.text && <p class="max-w-xl text-muted-on-dark">{section.text}</p>}
+      </div>
+      <Slider labelledby={id} tone="dark" class="mt-12">
+        {others.map((office) => (
+          <SliderItem class="md:basis-1/2 lg:basis-1/3">
+            <OfficeCard office={office} />
+          </SliderItem>
+        ))}
+      </Slider>
+    </Container>
+  </Band>
+</div>

@@ -7,6 +7,7 @@ import PageHero from '../components/organisms/PageHero.astro';
 import Breadcrumb from '../components/molecules/Breadcrumb.astro';
 import Sections from '../components/organisms/Sections.astro';
 import Form from '../components/organisms/Form.astro';
+import ContactDetails from '../components/molecules/ContactDetails.astro';
 import { getOffices, getTeamMembers, type Page, type Pillar, type Service } from '../content/pages';
 import { labelAccents } from '../data/pillars';
 import type { PillarSlug } from '../data/taxonomy';
@@ -49,6 +50,7 @@ function schema({ url }: { url: string }): Node[] {
 
 <Base seo={{ ...meta, breadcrumb: trail, schema }}>
   <PageHero {...hero} space={heroSpace} tone={lightHero ? 'light' : 'brand'} accent={accent} rings={!isRole}>
+    {entry.id === 'contact' && <ContactDetails />}
     {entry.id === 'contact' && <Form slot="aside" kind="contact" />}
   </PageHero>
   <Breadcrumb band trail={trail} />
