@@ -36,6 +36,8 @@ Where a live pairing fails AA (axe runs in CI), the role takes the nearest value
 | `step-1` | rgb(115 66 255), Indigo | rgb(118 70 255) | 2.9:1 for the 30px step words on the raised dark card |
 | `error-fill` | rgb(255 74 125), Rose | rgb(211 61 104) | white error text, 3.2:1 |
 | `field-on-indigo` (newsletter fields) | 10% white on Indigo | 5% white | white text at 10% is 4.49:1 (#11) |
+| `emphasis-on-dark` (marked words in headings on a dark band: values, Systango's benefits) | rgb(115 66 255), Indigo | rgb(118 70 255) | 2.9:1 on the dark band at 30px (#43) |
+| `partner` (Systango's "Learn More" button) | rgb(240 147 0) | rgb(168 103 0) | white text 2.4:1 (#43) |
 
 Also kept from before, for the same reason: Dark Grey (`body`) instead of grey for the Blog Post date and reading time, "read full bio" and the team filter buttons (#42), and the Careers card's chips keep their Indigo with a white outline on hover instead of live's translucent white (3.8:1).
 
@@ -51,5 +53,6 @@ Also kept from before, for the same reason: Dark Grey (`body`) instead of grey f
 - `--rings-on-light` is rgb(117 66 255 / 0.24), not Indigo's 115: that is what live's Contact hero measures.
 - Open-role heroes have no rings, as on live.
 - Layout is not part of this decision: header variants, the dark logo strip and the Section layouts are #43's, Insight detail pages #44's. Both use the roles here, adding new ones to `theme.css` when live needs a colour no role holds (measure it with `scripts/measure-live/`).
-- `--logo-strip` is defined for #43: live's dark client-logo strip needs light logo files first.
+- The dark client-logo strip uses `--logo-strip` with live's grey logo files (`public/images/clients/*-on-dark.svg`, #43). Live's full-width Join us band is `--band-deep`.
+- The headers (#43): `--header-overlay` is live's rgb(61 69 77 / 0.6) over the homepage hero; `--header-rule` the line under every header; `--control-on-light` the Qatar link on the white header.
 - Switching to `brand` gives the guidelines' colours and DM Sans subheadings, not a full return to ADR-0002's layout choices.

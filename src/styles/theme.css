@@ -190,7 +190,7 @@
   /* A social tile, hovered. */
   --footer-social-hover: rgb(32 38 47);
 
-  /* Live's darkest band, under the dark client-logo strip and the full-width Join us. */
+  /* Live's darkest band: the full-width Join us (Careers, Culture). */
   --band-deep: rgb(15 24 30);
 
   /* The line under the header. */

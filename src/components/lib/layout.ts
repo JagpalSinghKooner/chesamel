@@ -72,7 +72,7 @@ export const tones = {
   muted: 'bg-surface',
   dark: 'bg-band-dark',
   indigo: 'bg-band-indigo',
-  // Live's darker strip under client logos and the full-width "Join us".
+  // Live's darkest band: the full-width "Join us" (Careers, Culture).
   deep: 'bg-band-deep',
 } as const;
 export type BandTone = keyof typeof tones;

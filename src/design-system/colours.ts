@@ -21,14 +21,14 @@ export const roleGroups: RoleGroup[] = [
   {
     title: 'Surfaces',
     roles: [
-      { swatch: 'bg-band-deep', use: 'Live’s darkest band: the dark logo strip and the full-width Join us' },
+      { swatch: 'bg-band-deep', use: 'Live’s darkest band: the full-width Join us' },
       { swatch: 'bg-page', use: 'The page behind everything' },
       { swatch: 'bg-surface', use: 'Light bands and panels' },
       { swatch: 'bg-panel', use: 'White boxes: cards, menus, form fields' },
       { swatch: 'bg-band-dark', use: 'Dark bands' },
       { swatch: 'bg-band-dark-raised', use: 'Cards on a dark band' },
       { swatch: 'bg-band-indigo', use: 'Indigo bands and heroes' },
-      { swatch: 'bg-logo-strip', use: 'Live’s dark client-logo strip' },
+      { swatch: 'bg-logo-strip', use: 'The dark client-logo strip (#43)' },
       { swatch: 'bg-footer', use: 'The footer' },
       { swatch: 'bg-scrim', use: 'Overlays on images and dialogs' },
     ],
