@@ -1,25 +1,54 @@
 ---
 // Newsletter band: the heading beside the newsletter form (#11), which sends
-// nothing until #48 posts it to HubSpot. Props: `eyebrow`, `heading` and
-// `idPrefix`.
+// nothing until #48 posts it to HubSpot, on Indigo with live's faint rings
+// in its corner. With `social`, live's LinkedIn, YouTube and Instagram links
+// take the form's place (Culture's "Join our Community").
+// Props: `eyebrow`, `heading`, `social` and `idPrefix`.
 import Band from '../../atoms/Band.astro';
+import BrandmarkRings from '../../atoms/BrandmarkRings.astro';
 import Container from '../../atoms/Container.astro';
+import Icon from '../../atoms/Icon.astro';
 import SectionHeading from '../../molecules/SectionHeading.astro';
 import Form from '../Form.astro';
+import { focusOutline } from '../../lib/button';
+import { socialLinks } from '../../../data/site';
 
 interface Props {
   eyebrow?: string;
   heading?: string;
+  social?: boolean;
   // Prefixes the form's and the heading's ids, so one page can show the band more than once.
   idPrefix?: string;
 }
-const { eyebrow = '/ get the latest industry news, straight to your inbox', heading = 'Connect with us', idPrefix = 'newsletter' } = Astro.props;
+const { eyebrow = '/ get the latest industry news, straight to your inbox', heading = 'Connect with us', social = false, idPrefix = 'newsletter' } = Astro.props;
 const headingId = `${idPrefix}-heading`;
+// Live's order on Culture: LinkedIn, YouTube, Instagram.
+const order = ['linkedin', 'youtube', 'instagram'];
+const links = [...socialLinks].sort((a, b) => order.indexOf(a.icon) - order.indexOf(b.icon));
 ---
 
-<Band labelledby={headingId} tone="indigo" space="lg" layered>
-  <Container class="flex flex-col gap-5 lg:flex-row lg:items-center lg:gap-10">
+<Band labelledby={headingId} tone="indigo" space="56/72" layered>
+  <BrandmarkRings on="brand" class="absolute -start-42 -top-20 -z-10 size-175" />
+  <Container class="flex flex-col gap-5 lg:flex-row lg:items-center lg:justify-between lg:gap-10">
     <SectionHeading id={headingId} heading={heading} eyebrow={eyebrow} tone="indigo" class="lg:w-md lg:shrink-0" />
-    <div class="lg:flex-1"><Form kind="newsletter" idPrefix={idPrefix} /></div>
+    {
+      social ? (
+        <ul class="flex flex-wrap gap-5">
+          {links.map((link) => (
+            <li>
+              <a
+                href={link.href}
+                class:list={[focusOutline, 'flex items-center gap-3 bg-control-on-dark px-5 py-4 font-subheading text-xl font-semibold text-detail transition-colors hover:bg-control-on-dark-hover focus-visible:outline-inverse lg:text-2xl']}
+              >
+                <Icon name={link.icon} class="size-7" />
+                {link.label.replace(/^Chesamel on /, '')}
+              </a>
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <div class="lg:flex-1"><Form kind="newsletter" idPrefix={idPrefix} /></div>
+      )
+    }
   </Container>
 </Band>

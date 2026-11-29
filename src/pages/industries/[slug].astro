@@ -72,7 +72,7 @@ const trail = [home, { label: 'Industries', href: '/industries/' }, { label: tit
     eyebrow={work.eyebrow}
     heading={work.heading}
     text={work.text}
-    action={{ label: 'View All', href: `/insights/our-work/?industry=${slug}` }}
+    actions={[{ label: 'View All', href: `/insights/our-work/?industry=${slug}`, tone: 'outline' }]}
     caseStudies={caseStudies.map(summariseCaseStudy)}
   />
   <SectionBand id="related-posts" heading="Related Posts" eyebrow="/ our latest insights" text={relatedPosts.text} tone="muted">

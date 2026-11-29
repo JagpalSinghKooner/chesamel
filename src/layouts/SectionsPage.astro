@@ -7,6 +7,7 @@ import PageHero from '../components/organisms/PageHero.astro';
 import Breadcrumb from '../components/molecules/Breadcrumb.astro';
 import Sections from '../components/organisms/Sections.astro';
 import Form from '../components/organisms/Form.astro';
+import ContactDetails from '../components/molecules/ContactDetails.astro';
 import { getOffices, getTeamMembers, type Page, type Pillar, type Service } from '../content/pages';
 import { labelAccents } from '../data/pillars';
 import type { PillarSlug } from '../data/taxonomy';
@@ -29,6 +30,9 @@ const isRole = entry.collection === 'pages' && entry.id.startsWith('careers/');
 const lightHero = entry.collection !== 'pages' || entry.id === 'contact' || isRole;
 // A Pillar's or Service's hero takes the Pillar accent (ADR-0006).
 const accent = entry.collection === 'pages' ? undefined : labelAccents[entry.id.split('/')[0] as PillarSlug];
+// The hero's padding, as live: a Service's is deeper (live's 239/130px) than
+// a Pillar's (200/64px); a Page names its own where it differs.
+const heroSpace = hero.space ?? (entry.collection === 'services' ? { top: '168/136', bottom: '60/128' } : undefined);
 const meta = entryMeta(entry);
 const trail = [...parents, { label: title }];
 
@@ -45,9 +49,10 @@ function schema({ url }: { url: string }): Node[] {
 ---
 
 <Base seo={{ ...meta, breadcrumb: trail, schema }}>
-  <PageHero {...hero} tone={lightHero ? 'light' : 'brand'} accent={accent} rings={!isRole}>
+  <PageHero {...hero} space={heroSpace} tone={lightHero ? 'light' : 'brand'} accent={accent} rings={!isRole}>
+    {entry.id === 'contact' && <ContactDetails />}
     {entry.id === 'contact' && <Form slot="aside" kind="contact" />}
   </PageHero>
   <Breadcrumb band trail={trail} />
-  <Sections sections={sections} hasBody={hasBody}><Content /></Sections>
+  <Sections sections={sections} hasBody={hasBody} accent={accent}><Content /></Sections>
 </Base>

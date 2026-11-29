@@ -176,7 +176,7 @@
   /* Checkboxes on Indigo. */
   --checkbox-on-indigo: rgb(20 31 38);
   /* The header over the homepage hero. */
-  --header-overlay: rgb(20 31 38 / 0.4);
+  --header-overlay: rgb(61 69 77 / 0.6);
   /* The hero's "/ solutions" panel, and its links hovered. */
   --overlay-on-image: rgb(20 31 38 / 0.6);
   /* The hero's pause button. */
@@ -189,6 +189,19 @@
   --step-number: rgb(20 31 38 / 0.6);
   /* A social tile, hovered. */
   --footer-social-hover: rgb(32 38 47);
+
+  /* Live's darkest band: the full-width Join us (Careers, Culture). */
+  --band-deep: rgb(15 24 30);
+
+  /* The line under the header. */
+  --header-rule: rgb(61 69 77 / 0.2);
+
+  /* The Qatar link on the white header. */
+  --control-on-light: rgb(14 14 14 / 0.1);
+
+
+  /* AA: live's Systango orange is rgb(240 147 0); under white text 2.4:1. The "Learn More" button on Systango's page. */
+  --partner: rgb(168 103 0);
 
   /* Fonts. Live sets everything in Figtree. */
   --font-heading: "Figtree Variable", var(--font-arabic), Helvetica, Arial, sans-serif;
@@ -324,6 +337,13 @@
   --hero-shade-end: color-mix(in srgb, #141e25 10%, transparent);
   --step-number: color-mix(in srgb, #141e25 60%, transparent);
   --footer-social-hover: color-mix(in srgb, #ffffff 20%, #141e25);
+
+  --band-deep: #141e25;
+  --header-rule: color-mix(in srgb, #3c464d 20%, transparent);
+  --control-on-light: color-mix(in srgb, #141e25 10%, transparent);
+
+
+  --partner: #a86700;
 
   /* The guidelines: Figtree, with DM Sans for subheadings. */
   --font-heading: "Figtree Variable", var(--font-arabic), Helvetica, Arial, sans-serif;
@@ -528,4 +548,8 @@
   --font-subheading: var(--font-subheading);
   --font-arabic: var(--font-arabic);
   --font-sans: var(--font-body);
+  --color-band-deep: var(--band-deep);
+  --color-header-rule: var(--header-rule);
+  --color-control-on-light: var(--control-on-light);
+  --color-partner: var(--partner);
 }

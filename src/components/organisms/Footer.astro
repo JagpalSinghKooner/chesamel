@@ -3,7 +3,11 @@
 // accreditations, copyright and legal links. Laid out as on the live site,
 // except the logo is the tagline lockup: page 11 of the guidelines names the
 // website as its use, and the header already carries the plain lockup.
-// The social links are Fulldev icon Buttons. No props.
+// The social links are Fulldev icon Buttons. Below 1024px the Global Offices
+// are a Fulldev accordion, one city open at a time, each opening its address
+// with a Lime plus that turns into a minus, as on live; from 1024px they sit
+// in a row. No props.
+import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from '@/components/ui/accordion';
 import { Button } from '@/components/ui/button';
 import Container from '../atoms/Container.astro';
 import Heading from '../atoms/Heading.astro';
@@ -17,7 +21,7 @@ const textLink = 'hover:text-inverse hover:underline focus-visible:text-inverse 
 ---
 
 <footer class="bg-footer text-footer-text">
-  <Container space="sm">
+  <Container space="48">
     <a href="/" aria-label="Chesamel home" class="-ml-4 inline-block rounded-md focus-visible:outline-2 focus-visible:outline-inverse">
       <Logo variant="tagline-lockup" tone="on-dark" height={40} />
     </a>
@@ -27,9 +31,25 @@ const textLink = 'hover:text-inverse hover:underline focus-visible:text-inverse 
         <span aria-hidden="true" class="inline-block size-1.5 rounded-full bg-footer-marker"></span>
         Global offices
       </Heading>
-      <ul class="mt-4 flex flex-wrap gap-x-6 gap-y-2 font-semibold text-footer-heading">
-        {officeCities.map((city) => <li>{city}</li>)}
+      <ul class="mt-4 hidden flex-wrap gap-x-6 gap-y-2 font-semibold text-footer-heading lg:flex">
+        {officeCities.map(({ city }) => <li>{city}</li>)}
       </ul>
+      <Accordion collapsible class="mt-2 lg:hidden" data-office-accordion>
+        {
+          officeCities.map(({ city, address }) => (
+            <AccordionItem value={city} class="border-0">
+              <AccordionTrigger class="group/office items-center rounded-none py-3 text-sm font-bold text-footer-heading hover:no-underline focus-visible:ring-0 focus-visible:outline-2 focus-visible:outline-inverse aria-expanded:text-footer-marker **:data-[slot=accordion-trigger-icon]:hidden">
+                {city}
+                <Icon name="plus" class="size-4 text-footer-marker group-aria-expanded/office:hidden" />
+                <Icon name="minus" class="hidden size-4 text-footer-marker group-aria-expanded/office:block" />
+              </AccordionTrigger>
+              <AccordionContent class="pb-3 text-sm text-footer-text">
+                <address class="not-italic">{address.map((line) => <span class="block">{line}</span>)}</address>
+              </AccordionContent>
+            </AccordionItem>
+          ))
+        }
+      </Accordion>
     </div>
 
     <div class="mt-6 flex flex-col gap-6 border-t border-footer-rule pt-6 sm:flex-row sm:items-center sm:justify-between">

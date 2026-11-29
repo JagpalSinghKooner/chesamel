@@ -1,45 +1,62 @@
 ---
-// Points Section: a heading with a numbered list of points and a closing
-// note, as in a Pillar's "How we work".
+// Points Section, in one of live's two layouts:
+//   - without an image, a Pillar's or Service's "How we work": a dark band
+//     with the heading and a numbered list on the left, and the closing note
+//     as a pull-quote on the right, its quote mark and the list's numbers in
+//     the Pillar's accent, and the note's button under it
+//   - with an image, What We Do's "Start with an Exploratory Assessment": the
+//     photo fills one half of a light band, and the heading, text and list
+//     (two across, under its "/ label", in Digital Transformation's colour as
+//     live) sit in the other
+// Props: `id` (the heading's), `section`, and `accent`, the Pillar of the
+// page (Indigo when the page has none).
 import Band from '../../atoms/Band.astro';
-import Button from '../../atoms/Button.astro';
 import Container from '../../atoms/Container.astro';
+import Heading from '../../atoms/Heading.astro';
+import ButtonRow from '../../molecules/ButtonRow.astro';
+import QuoteLine from '../../molecules/QuoteLine.astro';
 import SectionHeading from '../../molecules/SectionHeading.astro';
-import { bandToneOf } from '../../lib/layout';
+import SplitBand from '../../molecules/SplitBand.astro';
+import type { PillarAccent } from '../../../data/pillars';
 import type { Section } from '../../../content/page-schemas';
 
-type Props = { id: string; section: Extract<Section, { type: 'points' }> };
-const { id, section } = Astro.props;
-const { heading, eyebrow, paragraphs, items, note, image, tone } = section;
-const dark = tone === 'dark';
+type Props = { id: string; section: Extract<Section, { type: 'points' }>; accent?: PillarAccent };
+const { id, section, accent } = Astro.props;
+const { heading, eyebrow, paragraphs, items, note, image, link, listLabel } = section;
+// The numbers and the quote mark: the Pillar's accent, or Indigo.
+const mark = accent ? 'text-pillar' : 'text-emphasis';
 ---
 
-<Band labelledby={id} tone={bandToneOf[tone]} data-component="section-points">
-  <Container class="grid gap-10 lg:grid-cols-[1fr_2fr]">
-    <div>
-      <SectionHeading id={id} heading={heading} eyebrow={eyebrow} tone={dark ? 'dark' : 'light'} />
-      {paragraphs.map((p) => <p class:list={['mt-6', dark && 'text-body-on-dark']}>{p}</p>)}
-      {image && <img src={image.src} alt={image.alt} loading="lazy" class="mt-8 w-full" />}
-    </div>
-    <div>
-      <ol class="grid gap-6">
+{
+  image ? (
+    <SplitBand labelledby={id} image={image} space={section.space ?? '60/128'} data-component="section-points">
+      <SectionHeading id={id} heading={heading} eyebrow={eyebrow} />
+      {paragraphs.map((p) => <p class="mt-6 lg:mt-10">{p}</p>)}
+      {listLabel && <p data-accent="digital" class="mt-8 font-subheading text-pillar-text lg:mt-10">{listLabel}</p>}
+      <ul class="mt-6 grid list-disc gap-x-15 gap-y-2.5 ps-7 marker:text-emphasis sm:grid-cols-2">
+        {items.map((item) => <li>{item}</li>)}
+      </ul>
+      {link && <ButtonRow actions={[{ ...link, tone: link.tone ?? 'light' }]} class="mt-10 lg:mt-18" />}
+    </SplitBand>
+  ) : (
+    <Band labelledby={id} tone="dark" space={section.space ?? '80/152'} data-accent={accent} data-component="section-points">
+      <Container class="grid gap-12 lg:grid-cols-[11fr_9fr] lg:gap-22">
+        <div>
+          <Heading level={2} look="heading-2" id={id} class="text-inverse">{heading}</Heading>
+          {paragraphs.map((p) => <p class="mt-6 text-muted-on-dark">{p}</p>)}
+          <ol class:list={['mt-6 grid list-decimal gap-7 ps-5 text-muted-on-dark lg:mt-8', accent ? 'marker:text-pillar' : 'marker:text-emphasis']}>
+            {items.map((item) => <li class="ps-2">{item}</li>)}
+          </ol>
+        </div>
         {
-          items.map((item, i) => (
-            <li class:list={['flex gap-6 border-t pt-5', dark ? 'border-divider-on-dark text-inverse' : 'border-border']}>
-              <span class:list={['font-subheading', dark ? 'text-detail' : 'text-emphasis']} aria-hidden="true">{String(i + 1).padStart(2, '0')}</span>
-              <span>{item}</span>
-            </li>
-          ))
+          note && (
+            <div class="lg:mt-10">
+              <QuoteLine size="pull" markClass={mark} class="text-inverse">{note}</QuoteLine>
+              {link && <ButtonRow actions={[{ ...link, tone: link.tone ?? 'outline' }]} class="mt-5 lg:mt-8 lg:ps-27" />}
+            </div>
+          )
         }
-      </ol>
-      {
-        note && (
-          <div class="mt-10 flex flex-col gap-6 sm:flex-row sm:items-center sm:justify-between">
-            <p class:list={['type-subheading max-w-xl', dark && 'text-inverse']}>{note}</p>
-            <Button href="/contact/" tone={dark ? 'outline' : 'dark'}>Let's Chat</Button>
-          </div>
-        )
-      }
-    </div>
-  </Container>
-</Band>
+      </Container>
+    </Band>
+  )
+}

@@ -1,6 +1,6 @@
 # Changes from live chesamel.com
 
-Every way the rebuild differs from the live WordPress site at chesamel.com: what was removed, changed or added, where, why, and who approved it. Compiled from merged PRs #22 to #57, their tickets and comments, the ADRs and the code as of 29 Nov 2026 (`main` at #57). If you find a difference that isn't here, add it.
+Every way the rebuild differs from the live WordPress site at chesamel.com: what was removed, changed or added, where, why, and who approved it. Compiled from merged PRs #22 to #57 (and #43's PR #60), their tickets and comments, the ADRs and the code as of 29 Nov 2026 (`main` at #57). If you find a difference that isn't here, add it.
 
 ## How to read this
 
@@ -16,7 +16,6 @@ Every way the rebuild differs from the live WordPress site at chesamel.com: what
   - **Approved:** the Project Manager decided or approved it (a ticket's Settled decisions, an answer to a question on the ticket, the spec #1, or a handoff recording the approval).
   - **Awaiting approval:** a PR listed it for the Project Manager's approval, and no approval is recorded on GitHub.
   - **Merged, not explicitly approved:** a merged PR described it as a difference from live but didn't ask for approval, and none is recorded.
-  - **On main today; #43 changes it (in progress):** this is what the site does now. #43 has settled a different answer, and that ticket isn't merged yet.
   - **In progress:** settled on an open ticket, not merged yet.
   - **Not started** or **Parked:** an open ticket that no one is working on. Parked means the Project Manager has paused it.
   - **Status unclear:** the sources don't settle it. The row says what is missing.
@@ -70,8 +69,13 @@ The Project Manager approved every redirect from #10, including PR #36's "Needs 
 | A video embedded twice in a row is shown once | imported pages | Live shows the same video twice | PR #32, `scripts/import-wordpress/html.ts` | Merged, not explicitly approved |
 | Founders' bios missing | `/who-we-are/our-team/` | Live shows bios for the Founders (for example Emma Cofie), but the imported content has none. Nobody chose this | #42 handoff | Status unclear: no decision recorded |
 | Faint dot pattern on hovered job cards not built | `/careers/` | Decorative only | #42, PR #49 | Awaiting approval (PR #49) |
-| Social icons in the Contact hero not built | `/contact/` | Outside #11; #43 builds social tiles | PR #51 | Awaiting approval (PR #51) |
 | Hidden "brand = Chesamel" form field and the spam check (reCAPTCHA) left out of both forms | `/contact/`, newsletter band | Nothing is sent yet; #48 adds them | #11, PR #51 | Awaiting approval (PR #51) |
+| Footer links "SMEs" and "Employer Branding and Staffing" removed | footer, every page (`legalLinks` in `src/data/site.ts`) | They point at Our Work and Our Team; no such pages exist | #43, PR #60 | Approved (#43 settled) |
+| The Contact Qatar office card is not a link, like the other office cards; and the office cards show no arrow box, since none is a link | `/contact/` (`OfficeCard.astro`) | Live links only Qatar's, to `/ar/who-we-are`, and shows an arrow box on every card. #43 settled that the cards behave the same; making none a link is this PR's reading | #43, PR #60 | Awaiting approval (PR #60) |
+| Live's full-width mega menu not built: each header section opens a small dropdown | header, every page | Not in #43's list; proposed as a follow-up | #43, PR #60 | Awaiting approval (PR #60) |
+| Our Approach cards have no icons | `/who-we-are/` | Live's are inline drawings with no files to copy | #43, PR #60 | Awaiting approval (PR #60) |
+| An open role's sidebar ("/ about the job", "/ skills required", "/ get started now") and "Our Related Blog Posts" band not built | `/careers/<role>/` | Not in #43's list; proposed as a follow-up | #43, PR #60 | Awaiting approval (PR #60) |
+| Careers' "Sorting" select and "Query Found" count not built | `/careers/` | Not in #43's list | #43, PR #60 | Awaiting approval (PR #60) |
 
 ## Changed visually
 
@@ -91,6 +95,8 @@ Since 26 Nov the site copies live's colours 1:1 (ADR-0006). The one exception is
 | First step word on the dark card a touch lighter | homepage steps (`step-1`) | rgb(115 66 255), 2.9:1 | rgb(118 70 255) | PR #56 | Awaiting approval (PR #56) |
 | Form error box darker, and its text 12px, not 10px | `/contact/`, newsletter band (`error-fill`) | Rose rgb(255 74 125), 3.2:1 | rgb(211 61 104) | PR #51, PR #56 | Awaiting approval (PR #56) |
 | Job card tags on hover stay purple with a white outline | `/careers/` | see-through white, 3.8:1 | Indigo at 10% with a white outline | #42, PR #49, PR #56 | Awaiting approval (PR #49) |
+| Systango's orange button is darker | `/systango-partnership/` (`partner`) | rgb(240 147 0) under white text, 2.4:1 | rgb(168 103 0) | #43, PR #60 | Awaiting approval (PR #60) |
+| Grey text on dark bands uses the AA grey everywhere: section text, card text, list text, eyebrows | dark bands on every page (`muted-on-dark`) | rgb(127 132 140) | rgb(134 139 147) | #43, PR #60 | Awaiting approval (PR #60) |
 
 **Also waiting for approval in PR #56, but left out of these tables because they copy live:** lime call-to-action buttons (item 2), the Pillar-coloured last button in Pillar and Service heroes (item 2), the Pillar-coloured rings and dark title on those heroes (item 3), and live's off-white page background (item 4).
 
@@ -99,8 +105,6 @@ Since 26 Nov the site copies live's colours 1:1 (ADR-0006). The one exception is
 | What | Where | Why | Source | Status |
 | --- | --- | --- | --- | --- |
 | Each kind of button has one hover colour: dark → lime, purple → darker purple, light → white, outline → black | every button | Live is inconsistent; the homepage hero's and call-to-action's hovers were taken | PR #56 | Awaiting approval (PR #56) |
-| The header is dark on every page | header | Live switches between white and dark with no pattern | #35, PR #40 | On main today; #43 changes it (in progress): back to live's three header styles |
-| Client-logo strips are light where live's are dark | logo strips | Light versions of the logos are needed first | PR #56 | On main today; #43 changes it (in progress) |
 
 ### Layout, type and spacing
 
@@ -110,22 +114,23 @@ Since 26 Nov the site copies live's colours 1:1 (ADR-0006). The one exception is
 | Screen-width breakpoints are Tailwind's (640, 768, 1024, 1280px), not live's 600, 1000, 1248px | sitewide | Same reason | #39, #43 | Approved (#43 settled) |
 | From 1024px wide, headings are 72, 52 and 30px, and body text 18px where live's is 20px. Phones use the brand guidelines' sizes | every page | The headings copy live. The 18px body text came from the brand guidelines' rule (ADR-0002, now superseded), and 20px exists on Tailwind's scale, so no rounding rule covers it | #35, PR #40 | Merged, not explicitly approved |
 | Homepage hero heading 72px, not 84px | `/` | Rounded to Tailwind's `text-7xl` | #41, PR #45 | Approved (#41) |
-| Section spacing uses the site's own eight steps, not live's (for example 80/112px above and below a content section, where live has 70/110px; the map band 80/112px, where live has 16px) | every page section (`Band`) | Kept by the no-visible-change refactor | #53, PR #57 | On main today; #43 changes it (in progress): each section moves to live's spacing |
+| Section spacing is live's, rounded to the nearest 4px (for example 72/112px above and below a content section, where live has 70/110px; 84/160px for the closing call to action, where live has 85/160px) | every page section (`Band`, `src/components/lib/layout.ts`) | Tailwind's spacing scale | #39, #43, PR #60 | Approved (#43 settled: Tailwind's scale) |
 | Newsletter heading column wider (448px, against 329px) | newsletter band | The heading stays at 52px, so the column widens to keep it on one line | PR #51 | Merged, not explicitly approved |
 | Our Work pages are numbered, not live's "1/11" arrows | `/insights/our-work/` | Live's arrows can't be reached by keyboard, and "/11" is about 1.6:1 contrast | #42, PR #49 | Approved (#42 settled) |
 | Our Team keeps an "All" tab, placed last | `/who-we-are/our-team/` | 3 Team Members have no team and would be unreachable | #42, PR #49 | Approved (#42 settled) |
 | A black logo placeholder on the one Blog Post with no picture, and no placeholder on Case Studies (the ticket thought one Case Study had no picture, but it has one) | `/what-can-programmatic-marketing-do-for-your-business/` | Live has a picture for that Case Study (it loads late) | #42, PR #49 | Awaiting approval (PR #49) |
 | Podcast and Webinar pages have their own layout, not the Blog Post one | `/podcasts/*`, `/webinars/*` | Suits their content; #44 rebuilds detail pages to live | #8, PR #32 | Awaiting approval (PR #32) |
-| Contact shows all five offices in one list | `/contact/` | Live splits "Our London Office" from "Our Other Locations" | #9, PR #33 | Awaiting approval (PR #33). On main today; #43 changes it (in progress): live's dark "Our Other Locations" band |
 | "Read full bio" opens the bio in place under each Team Member's card (18 of 73 have one) | `/who-we-are/our-team/` (a native `<details>` element) | Works without JavaScript. PR #33 lists it as a difference without saying how live opens bios | #9, PR #33, PR #38 | Status unclear: live's behaviour isn't recorded |
 | The date and reading-time line under a Blog Post title can wrap onto two lines | 201 Blog Posts | It now shares the line used on Podcasts, Webinars and Reports. It only shows where the line is too long, which none of the checked pages is | #53, PR #57 | Awaiting approval (PR #57) |
 | Industries section text stops at 768px wide | `IndustriesSection` (no page uses it today) | Same width as every other section | #53, PR #57 | Awaiting approval (PR #57) |
 | Style guide side margin on phones is 20px, not 24px | `/style-guide/` (not on live) | Same as every page | #53, PR #57 | Approved (#53 answer 5) |
 | Other style-guide changes: new sample pieces, sample headings one level lower, each topic in its own section | `/style-guide/` (not on live) | Follows the new building blocks | #53, PR #57 | Awaiting approval (PR #57 item 2) |
-| Culture's "Join our Community" band shows the newsletter form | `/culture/` | Live shows LinkedIn, YouTube and Instagram buttons there, with no form | #11, PR #51 | On main today; #43 changes it (in progress) |
-| "Start with an Exploratory Assessment" shows its photo in a frame beside the text | Pillar pages, e.g. `/services/marketing-engine/` (`IntroSection`) | Live fills the right half with the photo, edge to edge, and puts it under the text on phones | #9, PR #33 | On main today; #43 changes it (in progress) |
-| "Our Partner Brands" is a slider | `/who-we-are/network/` | Live shows the cards three across, in pages | #35, PR #40 | On main today; #43 changes it (in progress) |
-| "Our leadership" slider shown on Who We Are and Our Network | `/who-we-are/`, `/who-we-are/network/` | Live has no such section; its team photos sit in the "Join us" strip | #9, PR #33 | On main today; #43 changes it (in progress): the section is removed |
+| Half-page photos fill exactly half the page; live's are a little narrower (42 to 44%) | Pillar capabilities and "Start with an Exploratory Assessment", What We Do's Exploratory Assessment, Systango's partnership (`SplitBand`) | One half-and-half layout for all of them | #43, PR #60 | Awaiting approval (PR #60) |
+| "Our Partner Brands" shows nine cards a page at every width (live: four on phones), as text cards with a logo (live: logo tiles), under a heading on the light band (live puts the heading on a dark band above) | `/who-we-are/network/` | The grid and Pager are as the Project Manager answered; the rest is not built yet | #43, PR #60 | Awaiting approval (PR #60) |
+| The header stays in the page and sticks to the top as it scrolls; live's is fixed over each hero. Each hero's top padding is live's less the header's height, so the pages measure the same. The homepage's header is fixed over its hero, as live | header, every page (`Header.astro`, `src/data/header.ts`) | The breadcrumb test and the heroes stay simple | #43, PR #60 | Awaiting approval (PR #60) |
+| The pull-quote and stat figures are 36px (live 42px), and the What We Do tab titles 36px from 1024px (live 42px) | Pillar and Service "How we work", stats, `/what-we-do/` tabs | Tailwind's type scale | #43, PR #60 | Awaiting approval (PR #60) |
+| On phones, "How we work" reads quote mark, quote, then its button; live puts the button above the quote | Pillar and Service pages | Reading and keyboard order match | #43, PR #60 | Awaiting approval (PR #60) |
+| What We Do's "Our Group Brands" text sits beside the heading; live's is under it | `/what-we-do/` | One layout for every brand band | #43, PR #60 | Awaiting approval (PR #60) |
 
 ### Components, icons and motion
 
@@ -137,10 +142,15 @@ Since 26 Nov the site copies live's colours 1:1 (ADR-0006). The one exception is
 | "Where we are" world map redrawn from live's dots as lighter-weight circles (674 KB to 112 KB) | homepage (`public/images/world-map.svg`) | Page weight. It is meant to look the same, but no side-by-side comparison is recorded, so whether it looks different isn't verified | #6, PR #30 | Merged, not explicitly approved |
 | Homepage video made much smaller (1.5 MB, against live's 7.5 MB), with no sound, and on wide screens only. Phones, visitors who ask for less motion and data-saver users see a still frame | `/` | Page weight and motion preferences | #35, PR #40 | Merged, not explicitly approved |
 | The brand rings turn once (4.5 seconds) and stop; live spins them forever | heroes, call-to-action band | Stopping within 5 seconds means no pause button is needed (WCAG 2.2.2) | #35, PR #40 | Merged, not explicitly approved (PR #40 Improvements) |
-| Pause buttons on the homepage video and word slider, and on the client-logo strip | `/`, logo strips | Moving content longer than 5 seconds must be pausable (WCAG 2.2.2); live has none | #35, PR #40 | Approved (#35) |
+| Pause buttons on the homepage video and word slider, on the client-logo strips and on the "+ Join us" photo strip | `/`, logo strips, `/who-we-are/`, `/who-we-are/network/` | Moving content longer than 5 seconds must be pausable (WCAG 2.2.2); live has none | #35, #43, PR #40, PR #60 | Approved (#35, #43 settled) |
 | Sliders work with the keyboard, right to left and without JavaScript | every slider | Accessibility | #35, PR #40 | Approved (#35) |
 | In filters, Tab reaches one button per filter and the arrow keys move between them | News, Our Work, Our Team filters | Standard behaviour of the component used | #37, PR #38 | Merged, not explicitly approved |
 | For visitors who ask for less motion: no video, no changing words, a still logo strip, no fade-in | sitewide | Visitor preference | #35, PR #40 | Approved (#35) |
+| Careers benefits use standard icons (Lucide award, heart-handshake, party-popper, sun, scale, dog) in place of live's illustrations | `/careers/` | One icon set | #43, PR #60 | Approved (#43 settled) |
+| The homepage header also turns white while keyboard focus is in it; live's does on hover only | `/` | Keyboard users see the same as mouse users | #43, PR #60 | Awaiting approval (PR #60) |
+| Delivery model tiles show their text; live shows it on hover only | Pillar pages | Keyboard and touch users can read it | #43, PR #60 | Awaiting approval (PR #60) |
+| The full-width "Join us" photo is still, as live; the ticket's table had named the Careers strip a moving strip | `/careers/`, `/culture/`, `/who-we-are/our-team/` | Live shows one still photo there | #43, PR #60 | Awaiting approval (PR #60) |
+| Culture's "Why Us?" list moves up and down in a window 460px high at every width; live's is 460px wide-screen and about 160px on phones | `/culture/` (Slider `orientation="vertical"`) | One height for the list | #43, PR #60 | Awaiting approval (PR #60) |
 
 ## Changed in content
 
@@ -151,7 +161,7 @@ Since 26 Nov the site copies live's colours 1:1 (ADR-0006). The one exception is
 | The Contact form's Terms & Conditions and Privacy Policy links point to the current PDFs | `/contact/`; `legalLinks` in `src/data/site.ts` | Live's links (2021 PDFs) lead nowhere | #11, PR #51 | Awaiting approval (PR #51) |
 | New heading "Our Locations" | `/contact/` (`src/content/pages/contact.md`) | Goes with the single office list | #9, PR #33 | Awaiting approval (PR #33) |
 | London's "Get Directions" opens Google Maps | `/contact/` | Plain text with no link on live | #9, PR #33 | Approved (#43 settled) |
-| Leadership shows the published Founders and Executive Leadership (John Cofie, Emma Cofie, Calvin Reeves, Arabella Warden, Charlotte Eastman) | `/who-we-are/`, `/who-we-are/network/` | Live's slider names people who are no longer Team Members | #9, PR #33 | Awaiting approval (PR #33). #43 removes the section |
+| The "+ Join us" photo strip shows the published Founders and Executive Leadership (John Cofie, Emma Cofie, Calvin Reeves, Arabella Warden, Charlotte Eastman); live's strip shows other people (Olivia Bennett, Izaac Chong, Christina Germino), who are not Team Members here | `/who-we-are/`, `/who-we-are/network/` (`members` on the joinUs Section) | The Project Manager's answer moved the leadership's photos into the strip; who appears in it is this PR's reading | #9, #43, PR #33, PR #60 | Awaiting approval (PR #60) |
 | "We're" became "We’re" (curly apostrophe) | "How we add value" on `/insights/our-work/` and its page 2 | One shared copy of the text, using the homepage's wording | #53, PR #57 | Awaiting approval (PR #57) |
 | Homepage Latest Insights shortcut "Blog" renamed "News" | `/` | It links to News (`/insights/blog/`) | #7, PR #31 | Merged, not explicitly approved |
 | 3 posts that live sent to a picture file are shown as normal Blog Posts | `/the-dos-and-donts-of-using-business-intelligence-in-your-business/`, `/why-now-is-the-time-for-sustainability-consulting/`, `/the-future-of-marketing-is-personal-but-at-what-cost/` | A WordPress bug on live | #10, PR #36 | Approved (#10 handoff) |
@@ -199,6 +209,7 @@ Since 26 Nov the site copies live's colours 1:1 (ADR-0006). The one exception is
 | Country addresses (`/france`, `/spain` and so on, for 7 countries) redirect to Contact | `public/_redirects` | Live never had them; they catch guessed or old links | Spec #1 ("redirect to the contact page"), PR #36 | Approved (spec #1) |
 | Any group of cards can be shown as a slider | content files (`layout: slider`) | An option for Content Editors | #35, PR #40 | Merged, not explicitly approved |
 | One switch turns the whole site to the brand guidelines' colours | `src/data/theme.ts` | Lets the brand colours replace live's later | #52, PR #56 | Approved (#52) |
+| No sideways scroll on phones: long button labels wrap | every page; live's `/services/marketing-engine/` overflows to 465px | Live bug | #43, PR #60 | Approved (#43 settled) |
 
 ## Kept as live, waiting on a content decision
 
@@ -243,15 +254,20 @@ Older handoffs and PRs describe choices that were later reversed. None of these 
 | "Start with an Exploratory Assessment" as text only (#43 ticket text) | #43 | Copy live, with its photo (#43 answers, 29 Nov) |
 | Heading fix rule "distinct levels map to consecutive levels", and removing bold inside headings (#58 ticket text) | #58 | Each heading one level below the one it sits under; bold kept (#58 answers, 29 Nov) |
 | The main branch unprotected, relying on the rule in AGENTS.md | #2 | Repo made public, with a "Protect main" ruleset (#15, #46) |
+| Social icons in the Contact hero not built | PR #51 | Square social tiles under Contact's title, as live (PR #60) |
+| The header dark on every page | #35, PR #40 | Live's three header looks: see-through on the homepage, always white on some pages, Black turning white elsewhere (PR #60) |
+| Client-logo strips light where live's are dark | PR #56 | Live's dark strips with its grey logo files (PR #60) |
+| Contact showing all five offices in one list | #9, PR #33 | "Our London Office" over its map, then a dark "Our Other Locations" band, as live (PR #60) |
+| Culture's "Join our Community" with the newsletter form | #11, PR #51 | Live's LinkedIn, YouTube and Instagram links, no form (#43 answers, 29 Nov; PR #60) |
+| The "Our leadership" slider on Who We Are and Our Network | #9, PR #33 | Removed; those photos pass beside "+ Join us" (#43 answers, 29 Nov; PR #60) |
 
 ## Still to come
 
 | Ticket | What it will change relative to live | Status |
 | --- | --- | --- |
-| #43 | Section layouts, header and footer to live: live's three header styles, a footer offices accordion on phones, live's section spacing, two "Join us" layouts, dark logo strips. Settled on 28 and 29 Nov: "Our leadership" removed from Who We Are and Our Network (those photos become the Join us strip); Culture's "Join our Community" becomes live's LinkedIn, YouTube and Instagram buttons, with no form; the Exploratory Assessment band copies live's photo; Our Partner Brands becomes a grid in pages. It also removes the footer links "SMEs" and "Employer Branding and Staffing" (they lead nowhere real), uses standard icons for the Careers benefits, makes the Contact Qatar card link like the others, and fixes sideways scrolling on phones on `/services/marketing-engine/` | In progress |
 | #58 | Blog Post text: no second main heading, no skipped heading levels, empty headings removed, all fixed when the site is built. The look doesn't change | In progress |
 | #44 | Insight detail pages to live, with a share bar on phones too, "Back to …" buttons going straight to each listing (live's Case Study one goes through a redirect), one related post at a time on phones, and no "0 min read" | Not started |
-| #13 | A search button in the header (live has one; ours isn't built yet) and a search box using Pagefind instead of WordPress search | Not started, blocked by #43 |
+| #13 | A search button in the header (live has one; ours isn't built yet) and a search box using Pagefind instead of WordPress search | Not started, blocked by #43 (PR #60) |
 | #14 | Arabic set up under `/ar/`, with one machine-translated sample post marked as a placeholder (it must be replaced or removed before #21) | Not started |
 | #15 | Sveltia CMS at `/admin/` replaces the WordPress admin for Content Editors | Not started, blocked by #14 |
 | #48 | Contact and newsletter forms send to HubSpot | Parked (29 Nov); blocks #21 |

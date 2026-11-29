@@ -1,32 +1,52 @@
 ---
-// Client logo strip under the homepage hero, scrolling sideways as on the live
-// site. Built on Fulldev's Marquee (ADR-0005), which also gives it what the
-// live strip lacks: a pause button (WCAG 2.2.2), a stop on hover or focus,
-// right-to-left support, and no motion at all for visitors who ask for less.
-// Without JavaScript the logos sit in a row that scrolls by hand.
+// Client logo strip, scrolling sideways as on the live site. Built on
+// Fulldev's Marquee (ADR-0005), which also gives it what the live strip lacks:
+// a pause button (WCAG 2.2.2), a stop on hover or focus, right-to-left
+// support, and no motion at all for visitors who ask for less. Without
+// JavaScript the logos sit in a row that scrolls by hand.
+//
+// Props: `tone`, as on live: light (the off-white strip with the logos in
+// colour: the homepage, Contact, Our Network, Culture, Systango) or dark (the
+// darker strip with live's grey logos: Pillars, What We Do, Who We Are,
+// Careers, Our Team).
 //
 // The logos are listed twice so the loop never shows a gap on wide screens;
-// the second copy is hidden from screen readers. No props.
+// the second copy is hidden from screen readers.
 import { Marquee, MarqueeContent, MarqueeItem, MarqueeToggle } from '@/components/ui/marquee';
 import Band from '../../atoms/Band.astro';
 import Container from '../../atoms/Container.astro';
-import { focusOutline } from '../../lib/button';
+import { marqueeToggle } from '../../lib/button';
 
-const clients = [
-  { name: 'Nepremacy', src: '/images/clients/nepremacy.svg' },
-  { name: 'Systango', src: '/images/clients/systango.png' },
-  { name: 'Wilson James', src: '/images/clients/wilson-james.svg' },
-  { name: 'Comgest', src: '/images/clients/comgest.svg' },
-  { name: 'Google', src: '/images/clients/google.svg' },
-  { name: 'eBay', src: '/images/clients/ebay.svg' },
-  { name: 'Malomatia', src: '/images/clients/malomatia.png' },
-  { name: 'Ancoris', src: '/images/clients/ancoris.svg' },
-];
+interface Props {
+  tone?: 'light' | 'dark';
+}
+const { tone = 'light' } = Astro.props;
+const dark = tone === 'dark';
+
+// Live's two sets: colour logos on the light strip, grey ones on the dark.
+const clients = dark
+  ? [
+      { name: 'Ancoris', src: '/images/clients/ancoris-on-dark.svg' },
+      { name: 'Nepremacy', src: '/images/clients/nepremacy-on-dark.svg' },
+      { name: 'eBay', src: '/images/clients/ebay-on-dark.svg' },
+      { name: 'Wilson James', src: '/images/clients/wilson-james-on-dark.svg' },
+      { name: 'Google', src: '/images/clients/google-on-dark.svg' },
+    ]
+  : [
+      { name: 'Nepremacy', src: '/images/clients/nepremacy.svg' },
+      { name: 'Systango', src: '/images/clients/systango.png' },
+      { name: 'Wilson James', src: '/images/clients/wilson-james.svg' },
+      { name: 'Comgest', src: '/images/clients/comgest.svg' },
+      { name: 'Google', src: '/images/clients/google.svg' },
+      { name: 'eBay', src: '/images/clients/ebay.svg' },
+      { name: 'Malomatia', src: '/images/clients/malomatia.png' },
+      { name: 'Ancoris', src: '/images/clients/ancoris.svg' },
+    ];
 ---
 
-<Band label="Clients" tone="muted" space="xs" class="border-b border-border" data-component="client-logos">
-  <Container>
-    <Marquee class="flex items-center gap-4" style="--marquee-gap: clamp(3rem, 6vw, 5rem)">
+<Band label="Clients" tone={dark ? 'light' : 'muted'} space="0" class:list={[dark ? 'bg-logo-strip' : 'border-y border-border']} data-component="client-logos" data-tone={tone}>
+  <Container class="flex h-30 items-center">
+    <Marquee class="flex w-full items-center gap-4" style="--marquee-gap: clamp(3rem, 6vw, 5rem)">
       <MarqueeContent class="flex-1 [mask-image:linear-gradient(to_right,transparent,black_8%,black_92%,transparent)]">
         {
           [0, 1].map((copy) =>
@@ -41,7 +61,7 @@ const clients = [
       <MarqueeToggle
         playLabel="Play the client logos"
         pauseLabel="Pause the client logos"
-        class:list={[focusOutline, 'size-10 shrink-0 rounded-md border-border-strong bg-panel text-heading hover:bg-band-dark hover:text-inverse focus-visible:outline-heading']}
+        class:list={marqueeToggle(dark)}
       />
     </Marquee>
   </Container>

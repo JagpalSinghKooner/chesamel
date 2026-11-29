@@ -20,7 +20,8 @@ type Props = { href: string } & ({ tone?: Exclude<ButtonTone, 'accent'>; accent?
 
 const { href, tone = 'dark', accent } = Astro.props;
 
-const brand = 'gap-4 px-5 py-4 text-base leading-none duration-300';
+// A label too long for the width wraps rather than pushing the page sideways.
+const brand = 'max-w-full gap-4 px-5 py-4 text-base leading-none duration-300';
 // The arrow's colour: live's Lime on the dark button, until hovered.
 const arrows = {
   cta: 'text-cta-arrow group-hover/button:text-current',
@@ -28,6 +29,7 @@ const arrows = {
   dark: 'text-detail group-hover/button:text-current',
   light: 'text-emphasis group-hover/button:text-current',
   outline: 'text-current',
+  partner: 'text-current',
   accent: 'text-current',
 };
 ---

@@ -2,7 +2,8 @@
 // Call-to-action Component: a dark band with a heading, a line of text and
 // buttons, and the brandmark rings in its corner, Indigo as on live (white in
 // the brand palette, whose guidelines don't pair Indigo with Black).
-// Props: `heading`, `text`, `actions` (the buttons) and `headingLevel` (2 by
+// Props: `heading`, `text`, `actions` (the buttons), `space` (live's 85/160px
+// by default) and `headingLevel` (2 by
 // default). `id` keeps the heading's id unique when a page shows two.
 import Band from '../atoms/Band.astro';
 import BrandmarkRings from '../atoms/BrandmarkRings.astro';
@@ -11,20 +12,22 @@ import Heading from '../atoms/Heading.astro';
 import ButtonRow from '../molecules/ButtonRow.astro';
 import type { ButtonAction } from '../lib/button';
 import type { HeadingLevel } from '../lib/heading';
+import type { Spacing } from '../lib/layout';
 
 interface Props {
   heading: string;
   text?: string;
   headingLevel?: HeadingLevel;
   actions: ButtonAction[];
+  space?: Spacing;
   id?: string;
 }
 
-const { heading, text, headingLevel = 2, actions, id = 'cta' } = Astro.props;
+const { heading, text, headingLevel = 2, actions, id = 'cta', space = '84/160' } = Astro.props;
 const headingId = `${id}-heading`;
 ---
 
-<Band labelledby={headingId} tone="dark" space="4xl" layered data-component="cta">
+<Band labelledby={headingId} tone="dark" space={space} layered data-component="cta">
   <BrandmarkRings on="dark" class="absolute -end-40 -bottom-56 -z-10 size-112 lg:-end-24 lg:-bottom-72 lg:size-160" />
   <Container width="narrow" class="sm:text-center">
     <Heading level={headingLevel} look="heading-2" id={headingId} class="text-inverse">{heading}</Heading>

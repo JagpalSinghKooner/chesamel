@@ -1,22 +1,38 @@
 ---
-// Stats Section: big figures with a "/ label" under each, such as "150+ / People".
+// Stats Section: big figures with a "/ label" under each, such as "150+ /
+// People", each in a bordered box, as on live. They sit in a Slider that
+// scrolls freely: one box at a time on phones, two from 768px, three from
+// 1024px and four from 1280px; with every box in view its controls hide.
+// Six or more boxes (Who We Are) sit in rows of three from 1024px instead.
 import Band from '../../atoms/Band.astro';
 import Container from '../../atoms/Container.astro';
+import Slider from '../../molecules/Slider.astro';
+import SliderItem from '../../molecules/SliderItem.astro';
 import type { Section } from '../../../content/page-schemas';
 
 type Props = { section: Extract<Section, { type: 'stats' }> };
-const { items } = Astro.props.section;
+const { section } = Astro.props;
+const { items } = section;
+const rows = items.length > 4;
 ---
 
-<Band label="Chesamel in numbers" space="md" class="border-b border-border" data-component="section-stats">
-  <Container as="dl" class="grid grid-cols-2 gap-8 md:grid-cols-3 lg:grid-flow-col lg:grid-cols-none">
-    {
-      items.map((item) => (
-        <div class="flex flex-col-reverse gap-2">
-          <dt class="font-subheading text-body">{item.label}</dt>
-          <dd class="type-heading-2 text-emphasis">{item.value}</dd>
-        </div>
-      ))
-    }
+<Band label="Chesamel in numbers" space={section.space ?? '48/104'} data-component="section-stats">
+  <Container>
+    <Slider
+      label="Chesamel in numbers"
+      options={{ dragFree: true, ...(rows && { breakpoints: { '(min-width: 1024px)': { active: false } } }) }}
+      rowClass={rows ? 'lg:grid lg:grid-cols-3 lg:gap-y-6' : undefined}
+    >
+      {
+        items.map((item) => (
+          <SliderItem class:list={['md:basis-1/2 lg:basis-1/3', !rows && 'xl:basis-1/4']}>
+            <dl class="flex h-full flex-col-reverse justify-end gap-1 border border-border px-10 py-10">
+              <dt class="font-subheading text-body lg:text-xl">{item.label}</dt>
+              <dd class="text-4xl font-medium text-emphasis">{item.value}</dd>
+            </dl>
+          </SliderItem>
+        ))
+      }
+    </Slider>
   </Container>
 </Band>

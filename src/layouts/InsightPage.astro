@@ -22,7 +22,7 @@ const { title, seo, trail, pillar } = Astro.props;
 ---
 
 <Base seo={seo}>
-  <Container as="article" width="narrow" space="xl">
+  <Container as="article" width="narrow" space="64/80">
     <InsightHeader trail={trail} pillar={pillar} title={title}><slot name="caption" /></InsightHeader>
     <slot />
   </Container>

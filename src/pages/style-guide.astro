@@ -37,7 +37,8 @@ import InsightsHero from '../components/organisms/InsightsHero.astro';
 import BrandmarkRings from '../components/atoms/BrandmarkRings.astro';
 import Slider from '../components/molecules/Slider.astro';
 import SliderItem from '../components/molecules/SliderItem.astro';
-import OfficeList from '../components/organisms/OfficeList.astro';
+import OfficeCard from '../components/molecules/OfficeCard.astro';
+import ContactDetails from '../components/molecules/ContactDetails.astro';
 import TeamCard from '../components/molecules/TeamCard.astro';
 import Pager from '../components/molecules/Pager.astro';
 import ReportCard from '../components/molecules/ReportCard.astro';
@@ -45,7 +46,7 @@ import CareerCard from '../components/molecules/CareerCard.astro';
 import { getNewest, addressOf } from '../content/insight-items';
 import { primaryPillar } from '../content/shared';
 import Sections from '../components/organisms/Sections.astro';
-import { getTeamMembers, getRoles, pageAddress } from '../content/pages';
+import { getTeamMembers, getRoles, getOffices, pageAddress } from '../content/pages';
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from '@/components/ui/accordion';
 import { Breadcrumb, BreadcrumbItem, BreadcrumbLink, BreadcrumbList, BreadcrumbPage, BreadcrumbSeparator } from '@/components/ui/breadcrumb';
 import { Button } from '@/components/ui/button';
@@ -93,14 +94,14 @@ const brand = paletteValues(themeCss, 'brand');
 ---
 
 <Base seo={{ title: 'Style guide | Chesamel', description: 'The Chesamel Design System: brand colours, type and every Component.' }}>
-  <Band labelledby="style-guide" space="xl">
+  <Band labelledby="style-guide" space="64/80">
     <Container width="medium">
       <Heading level={1} look="heading-1" id="style-guide">Style guide</Heading>
       <p class="type-subheading mt-4">Every colour and type style in the Chesamel Design System.</p>
     </Container>
   </Band>
 
-  <Band labelledby="colours" space="xl">
+  <Band labelledby="colours" space="64/80">
     <Container width="medium">
     <Heading level={2} look="heading-2" id="colours">Colours</Heading>
     <p class="type-body mt-3 max-w-3xl">
@@ -148,7 +149,7 @@ const brand = paletteValues(themeCss, 'brand');
     </Container>
   </Band>
 
-  <Band labelledby="logos" space="xl" data-style-guide="logos">
+  <Band labelledby="logos" space="64/80" data-style-guide="logos">
     <Container width="medium">
     <Heading level={2} look="heading-2" id="logos">Logo</Heading>
     <p class="type-body mt-3 max-w-2xl">
@@ -161,8 +162,8 @@ const brand = paletteValues(themeCss, 'brand');
           <Heading level={3} look="heading-3">{l.title}</Heading>
           <p class="type-caption mt-2">{l.note}</p>
           <div class="mt-4 flex flex-wrap gap-4">
-            <div class="rounded-lg bg-band-dark p-4"><span class="block outline-1 outline-dashed outline-border-strong"><Logo variant={l.variant} tone="on-dark" height={48} /></span></div>
-            <div class="rounded-lg border border-border bg-panel p-4"><span class="block outline-1 outline-dashed outline-border-strong"><Logo variant={l.variant} tone="on-light" height={48} /></span></div>
+            <div class="rounded-lg bg-band-dark p-4"><span class="block outline-1 outline-dashed outline-border-strong"><Logo variant={l.variant} tone="on-dark" height={40} /></span></div>
+            <div class="rounded-lg border border-border bg-panel p-4"><span class="block outline-1 outline-dashed outline-border-strong"><Logo variant={l.variant} tone="on-light" height={40} /></span></div>
           </div>
         </div>
       ))
@@ -171,15 +172,15 @@ const brand = paletteValues(themeCss, 'brand');
       <Heading level={3} look="heading-3">Brandmark</Heading>
       <p class="type-caption mt-2">Clear space: the corner circles on page 9 of the guidelines, about a quarter of its height.</p>
       <div class="mt-4 flex flex-wrap gap-4">
-        <div class="rounded-lg bg-primary p-4"><span class="block outline-1 outline-dashed outline-inverse"><Logo variant="brandmark" tone="on-dark" height={48} /></span></div>
-        <div class="rounded-lg border border-border bg-panel p-4"><span class="block outline-1 outline-dashed outline-border-strong"><Logo variant="brandmark" tone="on-light" height={48} /></span></div>
-        <div class="rounded-lg border border-border bg-panel p-4"><span class="block outline-1 outline-dashed outline-border-strong"><Logo variant="brandmark" tone="brand" height={48} /></span></div>
+        <div class="rounded-lg bg-primary p-4"><span class="block outline-1 outline-dashed outline-inverse"><Logo variant="brandmark" tone="on-dark" height={40} /></span></div>
+        <div class="rounded-lg border border-border bg-panel p-4"><span class="block outline-1 outline-dashed outline-border-strong"><Logo variant="brandmark" tone="on-light" height={40} /></span></div>
+        <div class="rounded-lg border border-border bg-panel p-4"><span class="block outline-1 outline-dashed outline-border-strong"><Logo variant="brandmark" tone="brand" height={40} /></span></div>
       </div>
     </div>
     </Container>
   </Band>
 
-  <Band labelledby="icons" space="xl" data-style-guide="icons">
+  <Band labelledby="icons" space="64/80" data-style-guide="icons">
     <Container width="medium">
     <Heading level={2} look="heading-2" id="icons">Icons</Heading>
     <p class="type-body mt-3 max-w-2xl">
@@ -211,7 +212,7 @@ const brand = paletteValues(themeCss, 'brand');
     </Container>
   </Band>
 
-  <Band labelledby="typography" space="xl">
+  <Band labelledby="typography" space="64/80">
     <Container width="medium">
     <Heading level={2} look="heading-2" id="typography">Typography</Heading>
     <p class="type-body mt-3 max-w-2xl">
@@ -239,7 +240,7 @@ const brand = paletteValues(themeCss, 'brand');
     </Container>
   </Band>
 
-  <Band labelledby="components" space="xl" data-style-guide="components">
+  <Band labelledby="components" space="64/80" data-style-guide="components">
     <Container width="medium">
       <Heading level={2} look="heading-2" id="components">Components</Heading>
       <p class="type-body mt-3 max-w-2xl">
@@ -262,15 +263,16 @@ const brand = paletteValues(themeCss, 'brand');
     <StyleGuideSample title="Band and Container" text="A Band is one section of a page: its background (tone) and vertical padding (space). A Container inside it sets the content's width and side gutters. Each tone, with the smallest space:" />
     {
       (Object.keys(bandTones) as BandTone[]).map((tone) => (
-        <Band label={`Band tone ${tone}`} tone={tone} space="xs" data-band-sample={tone}>
+        <Band label={`Band tone ${tone}`} tone={tone} space="40" data-band-sample={tone}>
           <Container width="medium">
-            <p class={tone === 'dark' || tone === 'indigo' ? 'text-inverse' : 'type-body'}><code>tone="{tone}"</code></p>
+            <p class={tone === 'dark' || tone === 'indigo' || tone === 'deep' ? 'text-inverse' : 'type-body'}><code>tone="{tone}"</code></p>
           </Container>
         </Band>
       ))
     }
-    <StyleGuideSample title="Header">
+    <StyleGuideSample title="Header" text="Live's three looks (src/data/header.ts): Black, turning white once the breadcrumb reaches it; always white; and the homepage's see-through dark, white on hover (shown as Black here).">
       <Header idPrefix="style-guide" />
+      <Header idPrefix="style-guide-white" variant="white" />
     </StyleGuideSample>
     <StyleGuideSample title="Hero">
       <Hero
@@ -360,7 +362,7 @@ const brand = paletteValues(themeCss, 'brand');
         headingLevel={4}
         eyebrow="/ why not read more"
         heading="Our Related Case Studies"
-        action={{ label: 'View All Case Studies', href: '/insights/our-work/' }}
+        actions={[{ label: 'View All Case Studies', href: '/insights/our-work/', tone: 'outline' }]}
         caseStudies={newestCaseStudies.slice(0, 3)}
       />
       <CaseStudySlider id="style-guide-slider-light" headingLevel={4} tone="light" heading="Latest Work" caseStudies={newestCaseStudies.slice(0, 3)} />
@@ -413,44 +415,51 @@ const brand = paletteValues(themeCss, 'brand');
         </Slider>
       </Container>
     </StyleGuideSample>
-    <StyleGuideSample title="Office list" contained>
-      <OfficeList headingLevel={4} />
+    <StyleGuideSample title="Office card and contact details" text="An Office on Contact's Our Other Locations band, and the email, phones and social tiles under Contact's title." contained>
+      <div class="grid gap-6 md:grid-cols-2"><div class="bg-band-dark p-6"><OfficeCard office={(await getOffices())[1]!} headingLevel={4} /></div><ContactDetails /></div>
     </StyleGuideSample>
     <StyleGuideSample title="Team Member card" contained>
       <div class="max-w-xs"><TeamCard member={(await getTeamMembers()).find((m) => m.id === 'john-cofie')!} headingLevel={4} /></div>
     </StyleGuideSample>
     <StyleGuideSample
       title="Sections"
-      text="Pages, Pillars and Services are lists of Sections, each drawn by its own Component. Shown here: stats, cards, points, the shared delivery models, the Group Brands and tabs."
+      text="Pages, Pillars and Services are lists of Sections, each drawn by its own Component, laid out as live (#43). Shown here: stats; intros split, in a row on Indigo and beside a photo; a Pair; cards as a grid, beside a Slider, as icon rows, as boxes and nine to a page; points as a pull-quote and beside a photo; the delivery models; the Group Brands; tabs; both Join us layouts; the newsletter band's social links; and the offices."
     >
       <Sections
+        accent="marketing"
         sections={[
-          { type: 'stats', items: [{ value: '150+', label: '/ People' }, { value: '17+', label: '/ Operating Countries' }] },
-          { type: 'cards', heading: 'Our Approach', tone: 'surface', layout: 'grid', items: [{ heading: 'Planning', text: 'Gearing up for growth.' }, { heading: 'Teamwork', text: 'Finding the right collaborators.' }] },
+          { type: 'stats', items: [{ value: '150+', label: '/ People' }, { value: '17+', label: '/ Operating Countries' }, { value: '16+', label: '/ Years in business' }] },
+          { type: 'intro', heading: 'An intro, split', paragraphs: ['The heading on the left, the text on the right from 1024px.'], imageSide: 'end', links: [], tone: 'light', layout: 'split' },
+          { type: 'intro', heading: 'An intro in a row', paragraphs: ['Each paragraph takes a column.', 'As live’s Discover our approach.'], imageSide: 'end', links: [{ label: 'Let’s chat', href: '/contact/', tone: 'dark' }], tone: 'indigo', layout: 'row' },
+          { type: 'intro', heading: 'An intro beside a photo', paragraphs: ['The photo fills its half of the band.'], image: { src: '/wp-content/uploads/2024/10/pexels-cookiecutter-19353800-scaled.jpg', alt: '' }, imageSide: 'end', links: [{ label: 'Book an assessment', href: '/contact/', tone: 'outline' }], tone: 'dark', layout: 'split' },
           {
-            type: 'cards',
-            heading: 'Why Us (as a slider)',
-            tone: 'dark',
-            layout: 'slider',
-            items: [
-              { heading: 'Recognition', text: 'We recognise and reward our people.' },
-              { heading: 'Support', text: 'Private healthcare and an assistance programme.' },
-              { heading: 'Celebrate', text: 'Birthdays, anniversaries and cultural days.' },
-              { heading: 'Balance', text: 'Three days in the office, two from home.' },
-            ],
+            type: 'pair',
+            start: { type: 'intro', heading: 'A Pair: Mission', tagline: 'Think Global. Build Local.', paragraphs: ['Each half has its own background.'], imageSide: 'end', links: [{ label: 'What we do', href: '/what-we-do/', tone: 'dark' }], tone: 'indigo', layout: 'split' },
+            end: { type: 'cards', heading: 'Why Us?', tone: 'dark', layout: 'vertical', links: [], items: [{ heading: 'Recognition', text: 'We recognise and reward our people.' }, { heading: 'Support', text: 'Private healthcare.' }, { heading: 'Celebrate', text: 'Birthdays and cultural days.' }, { heading: 'Balance', text: 'Three days in the office.' }] },
           },
-          { type: 'points', heading: 'How we work', tone: 'dark', paragraphs: [], items: ['We help organisations find the right focus.', 'We connect research and strategy.'], note: 'Need clarity fast?' },
+          { type: 'cards', heading: 'Cards as a grid', tone: 'surface', layout: 'grid', links: [], items: [{ heading: 'Planning', text: 'Gearing up for growth.' }, { heading: 'Teamwork', text: 'Finding the right collaborators.' }, { heading: 'Collaboration', text: 'Syncing our values.' }] },
+          { type: 'cards', heading: '+ Cards beside a Slider', text: 'As What We Do’s Why Us.', tone: 'light', layout: 'beside', links: [{ label: 'Get in touch', href: '/contact/' }], items: [{ heading: 'We lead with knowledge', text: 'Strategic thinking.' }, { heading: 'We think people first', text: 'Designed around people.' }, { heading: 'We find the way', text: 'Focused on outcomes.' }, { heading: 'A fourth', text: 'So the Slider moves.' }] },
+          { type: 'cards', heading: 'Cards as icon rows', eyebrow: '/ bringing people together', tone: 'dark', layout: 'rows', links: [{ label: 'Our Culture', href: '/culture/' }], items: [{ heading: 'Recognition', text: 'We recognise and reward.', icon: 'award' }, { heading: 'Friendly', text: 'A dog-friendly office.', icon: 'dog' }] },
+          { type: 'cards', heading: 'Cards as boxes', tone: 'dark', layout: 'boxes', links: [], items: [{ heading: 'We work as a *Community.*', text: 'Marked words stand out.' }, { heading: 'We operate with *Momentum.*', text: 'With the brandmark in the corner.' }] },
+          { type: 'cards', heading: 'Cards nine to a page', tone: 'light', layout: 'paged', links: [], items: Array.from({ length: 10 }, (_, i) => ({ heading: `Partner ${i + 1}`, text: 'A partner brand.' })) },
+          { type: 'points', heading: 'How we work', paragraphs: [], items: ['We help organisations find the right focus.', 'We connect research and strategy.'], note: 'Need clarity fast? A pull-quote, its mark in the Pillar’s accent.', link: { label: 'Book an assessment', href: '/contact/' } },
+          { type: 'points', heading: 'Points beside a photo', paragraphs: ['As What We Do’s Exploratory Assessment.'], listLabel: '/ services & sub services', items: ['Marketing Audit', 'Workforce Audit'], image: { src: '/wp-content/uploads/2024/10/pexels-cookiecutter-19353800-scaled.jpg', alt: '' } },
           { type: 'deliveryModels', heading: 'Our Delivery Models' },
-          { type: 'brands', heading: 'Our Group Brands' },
+          { type: 'brands', heading: 'Our Group Brands', text: 'Its text and buttons beside the heading.', links: [{ label: 'Our Network', href: '/who-we-are/network/' }], tone: 'dark' },
           {
             type: 'tabs',
             heading: 'Providing expertise',
+            eyebrow: '/ select a service below',
             paragraphs: [],
             items: [
-              { title: 'Marketing Engine', paragraphs: ['Strategic marketing that drives measurable impact.'], list: ['Branding', 'Research & Data'] },
-              { title: 'Hybrid Workforce', paragraphs: ['A hybrid workforce that builds stronger teams.'], list: ['Talent Hub'] },
+              { title: 'Marketing Engine', paragraphs: ['Strategic marketing that drives measurable impact.'], listLabel: '/ services & sub services', list: ['Branding', 'Research & Data'], href: '/services/marketing-engine/', linkLabel: 'Explore Marketing Transformation', pillar: 'marketing-engine' },
+              { title: 'Hybrid Workforce', paragraphs: ['A hybrid workforce that builds stronger teams.'], list: ['Talent Hub'], href: '/services/hybrid-workforce/', pillar: 'hybrid-workforce' },
             ],
           },
+          { type: 'joinUs', heading: '+ Join us (split)', text: 'Team photos pass beside the text.', layout: 'split', tone: 'deep', members: ['john-cofie', 'emma-cofie', 'calvin-reeves', 'arabella-warden'], links: [{ label: 'Our Team', href: '/who-we-are/our-team/', tone: 'light' }, { label: 'Careers', href: '/careers/', tone: 'primary' }] },
+          { type: 'joinUs', heading: 'Join us (full)', text: 'Under a full-width photo.', layout: 'full', tone: 'deep', members: [], links: [{ label: 'Get in touch', href: '/contact/' }] },
+          { type: 'newsletter', eyebrow: '/ keep up-to-date', heading: 'Join our Community', social: true },
+          { type: 'offices', eyebrow: '/ our worldwide office locations', heading: 'Our Other Locations', text: 'The head office over its map, then the others.' },
         ]}
       />
     </StyleGuideSample>
@@ -480,7 +489,7 @@ const brand = paletteValues(themeCss, 'brand');
     </StyleGuideSample>
   </Band>
 
-  <Band labelledby="building-blocks" space="xl" data-style-guide="building-blocks">
+  <Band labelledby="building-blocks" space="64/80" data-style-guide="building-blocks">
     <Container width="medium">
       <Heading level={2} look="heading-2" id="building-blocks">Fulldev building blocks</Heading>
       <p class="type-body mt-3 max-w-2xl">

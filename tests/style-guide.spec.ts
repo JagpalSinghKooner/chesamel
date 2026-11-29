@@ -102,13 +102,13 @@ test('body text is the body role, which passes AA, not the grey live uses', asyn
 
 test('style-guide page shows every logo in each permitted colour with its clear space', async ({ page }) => {
   await page.goto('/style-guide/');
-  // Clear space at 48px tall, worked out by hand from the guidelines:
+  // Clear space at 40px tall, worked out by hand from the guidelines:
   // wordmark: height of "c"; lockups: width of "ch"; brandmark: page 9's corner circles.
   const expected = {
-    wordmark: { colours: ['on-dark', 'on-light'], padding: '36px' },
-    lockup: { colours: ['on-dark', 'on-light'], padding: '27px' },
-    'tagline-lockup': { colours: ['on-dark', 'on-light'], padding: '27px' },
-    brandmark: { colours: ['on-dark', 'on-light', 'brand'], padding: '11px' },
+    wordmark: { colours: ['on-dark', 'on-light'], padding: '30px' },
+    lockup: { colours: ['on-dark', 'on-light'], padding: '22px' },
+    'tagline-lockup': { colours: ['on-dark', 'on-light'], padding: '22px' },
+    brandmark: { colours: ['on-dark', 'on-light', 'brand'], padding: '9px' },
   };
   const section = page.locator('[data-style-guide="logos"]');
   for (const [variant, { colours, padding }] of Object.entries(expected)) {
@@ -141,17 +141,18 @@ test('style-guide page shows the Heading, Tag, Band and Container atoms (ADR-000
 test('style-guide page shows the header, footer, hero, Pillar cards, CTA, Blog Post and cookie banner Components', async ({ page }) => {
   await page.goto('/style-guide/');
   const components = page.locator('[data-style-guide="components"]');
-  await expect(components.locator('[data-header]')).toBeVisible();
+  await expect(components.locator('[data-header]')).toHaveCount(2);
+  for (const header of await components.locator('[data-header]').all()) await expect(header).toBeVisible();
   await expect(components.locator('footer')).toBeVisible();
   for (const name of ['hero', 'pillar-cards', 'cta', 'blog-post-card', 'blog-post-listing', 'cookie-banner']) {
     await expect(components.locator(`[data-component="${name}"]`).first()).toBeVisible();
   }
 });
 
-test('style-guide page shows the page hero, Office list, Team Member card and Section Components', async ({ page }) => {
+test('style-guide page shows the page hero, Office card, Team Member card and Section Components', async ({ page }) => {
   await page.goto('/style-guide/');
   const components = page.locator('[data-style-guide="components"]');
-  for (const name of ['page-hero', 'office-list', 'team-card', 'section-stats', 'section-cards', 'section-points', 'section-delivery-models', 'section-brands', 'section-tabs']) {
+  for (const name of ['page-hero', 'office-card', 'contact-details', 'team-card', 'section-stats', 'section-cards', 'section-points', 'section-delivery-models', 'section-brands', 'section-tabs']) {
     await expect(components.locator(`[data-component="${name}"]`).first()).toBeVisible();
   }
 });

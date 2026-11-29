@@ -129,7 +129,8 @@ test('a Pillar page is read into Sections in the live order', () => {
       heading: 'Start with an Exploratory Assessment',
       paragraphs: ['A focused conversation designed to uncover what is holding marketing back.'],
       image: { src: '/wp-content/uploads/2024/10/pexels.jpg', alt: '' },
-      links: [{ label: 'Book an assessment', href: '/contact/' }],
+      links: [{ label: 'Book an assessment', href: '/contact/', tone: 'outline' }],
+      tone: 'dark',
     },
     { type: 'caseStudies', heading: 'Explore our Related Case Studies', text: 'See our latest customer stories.', pillar: 'marketing-engine' },
     {
@@ -141,7 +142,7 @@ test('a Pillar page is read into Sections in the live order', () => {
         { heading: 'Agency Model', text: 'End-to-end campaign delivery.', image: { src: '/wp-content/uploads/2026/04/agency.svg', alt: '' } },
       ],
     },
-    { type: 'brands', heading: 'Elevate your business' },
+    { type: 'brands', heading: 'Elevate your business', links: [] },
     { type: 'insights', heading: 'Insights', text: 'Check out our latest thoughts and opinions.', pillar: 'marketing-engine' },
     { type: 'cta', heading: 'Ready to get started?', text: "don't wait to drive your business forward." },
   ]);

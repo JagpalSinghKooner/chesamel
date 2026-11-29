@@ -11,11 +11,14 @@ sections:
     text: Together, our agile team of experts brings skill sets from a wide range of sectors. From digital pioneers and marketing champions, to workforce specialists and sustainability leaders, collectively we combine advanced technology with human thinking to help our clients grow.
   - type: joinUs
     heading: Join us
+    layout: full
+    tone: dark
     text: Interested in joining the team? Take a look at our latest career opportunities from around the world.
     links:
       - { label: Careers, href: /careers/ }
   - type: insights
     heading: Latest Insights
+    space: { top: 80/152, bottom: "60" }
   - type: logos
   - type: cta
     heading: Want to transform your business?

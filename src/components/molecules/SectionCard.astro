@@ -1,36 +1,62 @@
 ---
-// One card of a Cards Section, as an <article>: an optional icon, a heading
-// (a link when the card has an address) and its text.
-// Props: `item`, `dark` for a dark band, and `headingLevel` (3 by default).
+// One card of a Cards Section, as an <article>: an optional icon (an image,
+// or an `icon` from the Icon set), a heading (a link when the card has an
+// address; words marked *so* stand out in Indigo) and its text.
+// Props: `item`, `tone` (the band: light, dark or indigo), `headingLevel` (3
+// by default) and
+// `variant`, as live draws them:
+//   ruled  a rule above (the default)
+//   plain  none: a Pillar's capabilities, What We Do's Why Us
+//   row    the icon in a column of its own beside the text: benefits
+//   box    a bordered box with the brandmark rings in its corner: values
+import BrandmarkRings from '../atoms/BrandmarkRings.astro';
 import Heading from '../atoms/Heading.astro';
-import { heading3Small, type HeadingLevel } from '../lib/heading';
+import Icon from '../atoms/Icon.astro';
+import { heading3Small, markedParts, type HeadingLevel } from '../lib/heading';
+import { textLink } from '../lib/button';
+import { textOn, type OnBand } from '../lib/tone';
 import type { Section } from '../../content/page-schemas';
 
 interface Props {
   item: Extract<Section, { type: 'cards' }>['items'][number];
-  dark?: boolean;
+  tone?: OnBand;
   headingLevel?: HeadingLevel;
+  variant?: 'ruled' | 'plain' | 'row' | 'box';
 }
-const { item, dark = false, headingLevel = 3 } = Astro.props;
+const { item, tone = 'light', headingLevel = 3, variant = 'ruled' } = Astro.props;
+const dark = tone !== 'light';
+// Words marked *so* in a heading: live's Indigo on light and dark bands (30px,
+// so 3.15:1 on Black passes for large text), the Indigo band's label colour on Indigo.
+const markedColour = tone === 'indigo' ? 'text-label-on-indigo' : 'text-emphasis';
 const external = (href: string) => /^https?:/.test(href);
+const box = variant === 'box';
+const shapes = {
+  ruled: ['flex-col gap-3 border-t pt-5', dark ? 'border-divider-on-dark' : 'border-border'],
+  plain: 'flex-col gap-2',
+  row: 'flex-row items-start gap-6 lg:gap-10',
+  box: 'relative isolate flex-col gap-5 overflow-hidden border border-border-on-dark p-8 lg:p-11',
+};
+const iconSize = variant === 'row' ? 'size-16 lg:size-22' : 'h-14 w-auto';
+// The space between the heading and its text.
+const gaps = { ruled: 'gap-3', plain: 'gap-2', row: 'gap-2', box: 'gap-5' };
 ---
 
-<article class:list={['flex h-full flex-col gap-3 border-t pt-5', dark ? 'border-divider-on-dark' : 'border-border']}>
-  {item.image && <img src={item.image.src} alt={item.image.alt} loading="lazy" class="h-14 w-auto self-start" />}
-  <Heading level={headingLevel} class:list={[heading3Small, dark && 'text-inverse']}>
-    {
-      item.href ? (
-        <a
-          href={item.href}
-          class="underline decoration-transparent underline-offset-4 transition-colors duration-300 hover:decoration-current focus-visible:decoration-current"
-          {...(external(item.href) && { rel: 'noopener', target: '_blank' })}
-        >
-          {item.heading}
-        </a>
-      ) : (
-        item.heading
-      )
-    }
-  </Heading>
-  {item.text && <p class:list={[dark && 'text-body-on-dark']}>{item.text}</p>}
+<article class:list={['flex h-full', shapes[variant]]}>
+  {box && <BrandmarkRings on="band" class="absolute -end-36 -bottom-56 -z-10 size-100" />}
+  {item.image && <img src={item.image.src} alt={item.image.alt} loading="lazy" class:list={[iconSize, 'shrink-0 self-start object-contain']} />}
+  {item.icon && <Icon name={item.icon} class:list={[iconSize, 'shrink-0', dark ? 'text-inverse' : 'text-heading']} stroke-width={1.25} />}
+  <div class:list={['flex flex-col', gaps[variant]]}>
+    <Heading level={headingLevel} class:list={[box ? 'type-heading-3' : heading3Small, dark && 'text-inverse']}>
+      {
+        item.href ? (
+          <a href={item.href} class={textLink} {...(external(item.href) && { rel: 'noopener', target: '_blank' })}>
+            {item.heading}
+          </a>
+        ) : (
+          markedParts(item.heading).map(({ part, marked }) => (marked ? <span class={markedColour}>{part}</span> : part))
+        )
+      }
+    </Heading>
+    {item.text && <p class:list={[box ? 'text-inverse' : textOn[tone], variant === 'row' && 'text-base']}>{item.text}</p>}
+  </div>
 </article>

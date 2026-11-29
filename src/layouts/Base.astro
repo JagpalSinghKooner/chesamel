@@ -1,8 +1,10 @@
 ---
 // The shell of every page: the <head> (the Seo Component's tags, analytics
 // and the motion switch), the skip link, the cookie banner, the header, the
-// page in <main>, and the footer. Props: `seo` (src/lib/seo.ts) and
-// `overlayHeader` to lay the header over a full-height hero (the homepage).
+// page in <main>, and the footer. Props: `seo` (src/lib/seo.ts). The header's
+// look follows the page's address (src/data/header.ts). The page keeps focused
+// and scrolled-to elements clear of the header, which stays at the top (73px,
+// 103px from 1024px), with scroll padding 15px taller than it.
 import '../styles/global.css';
 import Header from '../components/organisms/Header.astro';
 import Footer from '../components/organisms/Footer.astro';
@@ -12,21 +14,20 @@ import type { SeoProps } from '../lib/seo';
 import { CLOUDFLARE_WEB_ANALYTICS_TOKEN } from 'astro:env/server';
 import { cloudflareBeacon } from '../lib/consent';
 import { palette } from '../data/theme';
+import { headerVariant } from '../data/header';
 
 interface Props {
   // The page's title, description, image and structured data (Seo.astro).
   seo: SeoProps;
-  // The header lies over a full-height hero (the homepage).
-  overlayHeader?: boolean;
 }
 
-const { seo, overlayHeader = false } = Astro.props;
+const { seo } = Astro.props;
 // Cookieless, so it runs for every visitor without consent (#12).
 const beacon = cloudflareBeacon(CLOUDFLARE_WEB_ANALYTICS_TOKEN);
 ---
 
 <!doctype html>
-<html lang="en" data-palette={palette}>
+<html lang="en" data-palette={palette} class="scroll-pt-22 lg:scroll-pt-31">
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
@@ -45,7 +46,7 @@ const beacon = cloudflareBeacon(CLOUDFLARE_WEB_ANALYTICS_TOKEN);
       >Skip to content</a
     >
     <CookieBanner />
-    <Header overlay={overlayHeader} />
+    <Header variant={headerVariant(Astro.url.pathname)} />
     <main id="main" tabindex="-1">
       <slot />
     </main>

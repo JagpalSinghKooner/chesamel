@@ -8,32 +8,34 @@ hero:
 sections:
   - type: intro
     heading: We have a wide array of Global Clients
+    space: { top: 72/112, bottom: "60" }
     paragraphs:
       - Our client base stretches across many continents and industries, from fast-growing startups to established multinationals. The Chesamel group work with organisations in technology, retail, finance, healthcare, and education. Adapting to the special challenges and goals of each sector.
       - By partnering closely with our clients, we deliver solutions that inspire them to grow and lead in their markets.
   - type: intro
     heading: Digital Transformation Partnership
+    tone: dark
     paragraphs:
       - Together with Systango, we deliver a unique integrated solution that combines technical excellence with the strategic clarity, enablement, and change management capabilities required to create lasting impact at scale for our clients.
     links:
       - { label: Chesamel x Systango, href: /systango-partnership/ }
       - { label: Visit Systango, href: "https://www.systango.com/" }
   - type: logos
-  - type: team
-    heading: Our leadership
-    members: [john-cofie, emma-cofie, calvin-reeves, arabella-warden, charlotte-eastman]
+    tone: light
   - type: joinUs
     heading: + Join us
     text: Looking for your next opportunity? We're always looking for talented people to join our expert collective.
+    members: [john-cofie, emma-cofie, calvin-reeves, arabella-warden, charlotte-eastman]
     links:
-      - { label: Our Team, href: /who-we-are/our-team/ }
-      - { label: Careers, href: /careers/ }
+      - { label: Our Team, href: /who-we-are/our-team/, tone: light }
+      - { label: Careers, href: /careers/, tone: primary }
   - type: brands
     heading: Our Group Brands
     text: From workforce management to integrated marketing, have a look at the brands under the Chesamel Group umbrella.
   - type: cards
     heading: Our Partner Brands
-    layout: slider
+    layout: paged
+    space: { top: 52/168, bottom: 20/64 }
     text: Want to navigate the complex world of business within a dynamic partnership which fosters new opportunities for expansion and growth? We work with incredible forward-thinking brands because together we challenge accepted ways of thinking to deliver transformative business outcomes.
     items:
       - { heading: Google Cloud, text: Leading cloud technology to help businesses scale., image: { src: /wp-content/uploads/2024/10/Google-Cloud.svg, alt: "" } }

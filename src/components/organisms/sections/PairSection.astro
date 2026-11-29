@@ -1,0 +1,28 @@
+---
+// Pair Section: two Sections side by side, each filling half the band from
+// 1024px with its own background, as live's Who We Are (Our Mission on
+// Indigo, The Secret to Our Success on Black) and Culture (Our Vision beside
+// What sets us apart; Work Benefits on Indigo beside Why Us? on Black).
+// Each half is an Intro or Cards Section drawn as a panel. Below 1024px they
+// stack.
+import IntroSection from './IntroSection.astro';
+import CardsSection from './CardsSection.astro';
+import SplitBand from '../../molecules/SplitBand.astro';
+import { bandToneOf } from '../../lib/layout';
+import type { Section } from '../../../content/page-schemas';
+
+type Props = { id: string; section: Extract<Section, { type: 'pair' }> };
+const { id, section } = Astro.props;
+const { start, end } = section;
+const startId = `${id}-start`;
+const endId = `${id}-end`;
+---
+
+<SplitBand labelledby={`${startId} ${endId}`} startTone={bandToneOf[start.tone]} endTone={bandToneOf[end.tone]} space={section.space ?? '72/112'} align="start" data-component="section-pair">
+  <Fragment slot="start">
+    {start.type === 'intro' ? <IntroSection id={startId} section={start} panel /> : <CardsSection id={startId} section={start} panel />}
+  </Fragment>
+  <Fragment slot="end">
+    {end.type === 'intro' ? <IntroSection id={endId} section={end} panel /> : <CardsSection id={endId} section={end} panel />}
+  </Fragment>
+</SplitBand>

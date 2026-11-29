@@ -7,15 +7,15 @@
 //          element the content already is (article, ul, ol, dl, nav)
 // Classes passed add layout (grid, flex) on top.
 import type { HTMLAttributes } from 'astro/types';
-import { contained, spaces, type Space, type Width } from '../lib/layout';
+import { contained, spacing, type Spacing, type Width } from '../lib/layout';
 
 interface Props extends HTMLAttributes<'div'> {
   width?: Width;
-  space?: Space;
+  space?: Spacing;
   as?: 'div' | 'article' | 'ul' | 'ol' | 'dl' | 'nav';
 }
 
-const { width = 'wide', space = 'none', as: Element = 'div', class: className, ...rest } = Astro.props;
+const { width = 'wide', space = '0', as: Element = 'div', class: className, ...rest } = Astro.props;
 ---
 
-<Element class:list={[contained(width), spaces[space], className]} {...rest}><slot /></Element>
+<Element class:list={[contained(width), spacing(space), className]} {...rest}><slot /></Element>

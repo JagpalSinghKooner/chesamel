@@ -3,8 +3,18 @@
 // section, the Qatar link and "Let’s Talk". One nav serves every width: below
 // lg it collapses behind a Menu button.
 //
+// `variant` is one of live's three looks (src/data/header.ts picks it):
+//   home   lies over the homepage's full-height hero, see-through dark with a
+//          blur, and turns white while the pointer or focus is on it
+//   white  white
+//   dark   Black, turning white once the page's breadcrumb reaches it
+// The header stays at the top of the window as the page scrolls. With its
+// rule it is live's height: 73px, 103px from 1024px (Base.astro keeps focused
+// elements clear of it with scroll padding). Its look is `data-tone` (dark or
+// light), which the classes below follow.
+//
 // `idPrefix` keeps ids unique when the header is shown twice on a page (the
-// style-guide page). `overlay` lays it over a full-height hero.
+// style-guide page).
 //
 // The live site also has a search button; site search arrives with #13.
 //
@@ -18,43 +28,46 @@ import Container from '../atoms/Container.astro';
 import Logo from '../atoms/Logo.astro';
 import Icon from '../atoms/Icon.astro';
 import { mainNav, contactLink, qatarLink } from '../../data/site';
+import type { HeaderVariant } from '../../data/header';
 
 interface Props {
   idPrefix?: string;
-  // Lies over the top of a full-height hero, translucent, as on the live
-  // homepage.
-  overlay?: boolean;
+  variant?: HeaderVariant;
 }
 
-const { idPrefix = 'site', overlay = false } = Astro.props;
+const { idPrefix = 'site', variant = 'dark' } = Astro.props;
 const menuId = `${idPrefix}-menu`;
 
 // The header's controls change colour at once on hover, with no transition.
-const plain = [brandButton, focusOutline, 'text-sm transition-none focus-visible:outline-inverse'];
+const plain = [brandButton, focusOutline, 'text-sm transition-none'];
+// Tinted controls: the Menu button and the Qatar link.
+const tinted =
+  'gap-2 rounded-md border-0 bg-control-on-dark px-4 py-2.5 text-inverse hover:bg-control-on-dark-hover focus-visible:outline-inverse group-data-[tone=light]/header:bg-control-on-light group-data-[tone=light]/header:text-heading group-data-[tone=light]/header:hover:bg-border group-data-[tone=light]/header:focus-visible:outline-heading';
 ---
 
 <header
-  class:list={['z-20 text-inverse', overlay ? 'absolute inset-x-0 top-0 bg-header-overlay backdrop-blur-md' : 'relative bg-band-dark']}
+  class:list={[
+    'group/header top-0 z-20 border-b border-header-rule text-inverse data-[tone=light]:bg-panel data-[tone=light]:text-heading',
+    variant === 'home' ? 'fixed inset-x-0 bg-header-overlay backdrop-blur-xl' : 'sticky bg-band-dark',
+  ]}
   data-header
+  data-variant={variant}
+  data-tone={variant === 'white' ? 'light' : 'dark'}
 >
-  <Container class="flex min-h-18 items-center justify-between gap-4 lg:min-h-25">
-    <a href="/" aria-label="Chesamel home" class="-ml-2 shrink-0 rounded-md focus-visible:outline-2 focus-visible:outline-inverse">
-      <Logo variant="lockup" tone="on-dark" height={32} />
+  <Container class="flex min-h-18 items-center justify-between gap-4 lg:min-h-25.5">
+    <a href="/" aria-label="Chesamel home" class="-ml-2 flex shrink-0 rounded-md focus-visible:outline-2 focus-visible:outline-inverse group-data-[tone=light]/header:focus-visible:outline-heading">
+      <span class="flex group-data-[tone=light]/header:hidden"><Logo variant="lockup" tone="on-dark" height={32} /></span>
+      <span class="hidden group-data-[tone=light]/header:flex"><Logo variant="lockup" tone="on-light" height={32} /></span>
     </a>
 
-    <Button
-      class:list={[...plain, 'gap-2 rounded-md border-0 bg-control-on-dark px-4 py-2.5 text-inverse hover:bg-control-on-dark-hover lg:hidden']}
-      aria-expanded="false"
-      aria-controls={menuId}
-      data-menu-toggle
-    >
+    <Button class:list={[...plain, tinted, 'lg:hidden']} aria-expanded="false" aria-controls={menuId} data-menu-toggle>
       <Icon name="menu" class="size-4" stroke-width={3} />
       Menu
     </Button>
 
     <div
       id={menuId}
-      class="absolute inset-x-0 top-full hidden max-h-[calc(100vh-5rem)] overflow-y-auto bg-band-dark px-5 pb-6 sm:px-6 lg:static lg:flex lg:max-h-none lg:flex-1 lg:items-center lg:justify-between lg:overflow-visible lg:p-0"
+      class="absolute inset-x-0 top-full hidden max-h-[calc(100vh-5rem)] overflow-y-auto bg-band-dark px-5 pb-6 group-data-[tone=light]/header:bg-panel sm:px-6 lg:static lg:flex lg:max-h-none lg:flex-1 lg:items-center lg:justify-between lg:overflow-visible lg:bg-transparent lg:p-0 lg:group-data-[tone=light]/header:bg-transparent"
       data-menu
     >
       <nav aria-label="Main" class="lg:mx-auto">
@@ -63,7 +76,7 @@ const plain = [brandButton, focusOutline, 'text-sm transition-none focus-visible
             mainNav.map((section, i) => {
               const panelId = `${idPrefix}-nav-${i}`;
               return (
-                <li class="relative border-b border-rule-on-dark lg:border-0">
+                <li class="relative border-b border-rule-on-dark group-data-[tone=light]/header:border-border lg:border-0">
                   <button
                     type="button"
                     class="group flex w-full items-center justify-between gap-1 py-4 text-base font-semibold lg:w-auto lg:px-3 lg:text-sm xl:text-base"
@@ -83,7 +96,7 @@ const plain = [brandButton, focusOutline, 'text-sm transition-none focus-visible
                       <li>
                         <a
                           href={link.href}
-                          class="block rounded-md px-3 py-2 text-base text-body-on-dark transition-[background-color,padding] duration-300 hover:bg-control-on-dark hover:ps-4 focus-visible:bg-control-on-dark focus-visible:ps-4 lg:text-sm lg:text-body lg:hover:bg-surface lg:focus-visible:bg-surface"
+                          class="block rounded-md px-3 py-2 text-base text-body-on-dark transition-[background-color,padding] duration-300 hover:bg-control-on-dark hover:ps-4 focus-visible:bg-control-on-dark focus-visible:ps-4 group-data-[tone=light]/header:text-body group-data-[tone=light]/header:hover:bg-surface group-data-[tone=light]/header:focus-visible:bg-surface lg:text-sm lg:text-body lg:hover:bg-surface lg:focus-visible:bg-surface"
                         >
                           {link.label}
                         </a>
@@ -98,19 +111,18 @@ const plain = [brandButton, focusOutline, 'text-sm transition-none focus-visible
       </nav>
 
       <div class="mt-6 flex items-center gap-3 lg:mt-0">
-        <Button
-          as="a"
-          href={qatarLink.href}
-          hreflang="ar"
-          class:list={[...plain, 'gap-2 rounded-md border-0 bg-control-on-dark px-4 py-2.5 text-inverse hover:bg-control-on-dark-hover focus-visible:bg-control-on-dark-hover']}
-        >
+        <Button as="a" href={qatarLink.href} hreflang="ar" class:list={[...plain, tinted]}>
           {qatarLink.label}
           <span aria-hidden="true">↗</span>
         </Button>
         <Button
           as="a"
           href={contactLink.href}
-          class:list={[...plain, 'block rounded-md border-0 bg-primary px-4 py-2.5 text-inverse hover:bg-panel hover:text-heading focus-visible:bg-panel focus-visible:text-heading']}
+          class:list={[
+            ...plain,
+            'block rounded-md border-0 bg-primary px-4 py-2.5 text-inverse hover:bg-panel hover:text-heading focus-visible:bg-panel focus-visible:text-heading focus-visible:outline-inverse',
+            'group-data-[tone=light]/header:hover:bg-primary-hover group-data-[tone=light]/header:hover:text-inverse group-data-[tone=light]/header:focus-visible:bg-primary-hover group-data-[tone=light]/header:focus-visible:text-inverse group-data-[tone=light]/header:focus-visible:outline-focus',
+          ]}
         >
           {contactLink.label}
         </Button>
@@ -163,5 +175,59 @@ const plain = [brandButton, focusOutline, 'text-sm transition-none focus-visible
     document.addEventListener('click', (event) => {
       if (!header.contains(event.target as Node)) closeSections();
     });
+
+    const setTone = (tone: 'dark' | 'light') => (header.dataset.tone = tone);
+
+    // Keyboard focus never hides under the header (WCAG 2.4.11). The page's
+    // scroll padding covers focus that scrolls the page; a browser leaves an
+    // element it thinks is already in view, though, even under the header, so
+    // such an element is scrolled clear here.
+    if (header.closest('main') === null) {
+      document.addEventListener('focusin', (event) => {
+        const target = event.target as HTMLElement;
+        if (header.contains(target)) return;
+        // After the browser's own scroll to the element.
+        requestAnimationFrame(() => {
+          const { top, bottom } = target.getBoundingClientRect();
+          const covered = header.getBoundingClientRect().bottom;
+          if (top < covered && bottom > 0) scrollBy({ top: top - covered - 16, behavior: 'instant' });
+        });
+      });
+    }
+
+    // Home: white while the pointer or keyboard focus is on the header.
+    if (header.dataset.variant === 'home') {
+      const update = () => setTone(header.matches(':hover') || header.contains(document.activeElement) ? 'light' : 'dark');
+      for (const type of ['pointerenter', 'pointerleave', 'focusin', 'focusout']) header.addEventListener(type, () => requestAnimationFrame(update));
+    }
+
+    // Dark: white once the breadcrumb's top reaches the header's foot, as
+    // live does. An IntersectionObserver, not a scroll listener, watches a
+    // still marker running from the top of the page to the breadcrumb: while
+    // any of it shows below the header the header is dark. The marker is in
+    // view when the page loads, so the look is right after any jump (End,
+    // Home, a link to an anchor, focus moving), not only after scrolling.
+    const breadcrumb = document.querySelector('[data-breadcrumb]');
+    if (header.dataset.variant === 'dark' && breadcrumb) {
+      const marker = document.createElement('div');
+      marker.setAttribute('aria-hidden', 'true');
+      marker.style.cssText = 'position: absolute; top: 0; left: 0; width: 1px; pointer-events: none; visibility: hidden';
+      document.body.append(marker);
+      let observer: IntersectionObserver | undefined;
+      let watched = '';
+      const watch = () => {
+        const height = `${Math.round(breadcrumb.getBoundingClientRect().top + scrollY)}px`;
+        const margin = `-${header.offsetHeight}px 0px 0px 0px`;
+        if (height + margin === watched) return;
+        watched = height + margin;
+        marker.style.height = height;
+        observer?.disconnect();
+        observer = new IntersectionObserver(([entry]) => setTone(entry.isIntersecting ? 'dark' : 'light'), { rootMargin: margin });
+        observer.observe(marker);
+      };
+      watch();
+      // The page reflows as fonts and images load, and the header is taller from 1024px.
+      new ResizeObserver(watch).observe(document.body);
+    }
   }
 </script>

@@ -13,6 +13,7 @@
 // passes its id as `labelledby`. The slider is then a named group, not a
 // second landmark with the same name as its Section.
 import { Carousel, CarouselContent, CarouselNext, CarouselPrevious } from '@/components/ui/carousel';
+import type { EmblaOptionsType } from 'embla-carousel';
 import { brandButton, focusOutline } from '../lib/button';
 
 interface Props {
@@ -21,10 +22,18 @@ interface Props {
   label?: string;
   // Dark: for a Black or Indigo band.
   tone?: 'light' | 'dark';
+  // Embla's options: `dragFree` for free scroll, or `breakpoints` to switch
+  // the slider off where every slide shows at once (the Who We Are stats).
+  options?: EmblaOptionsType;
+  // Classes for the row of slides, such as a grid where the slider is off.
+  rowClass?: string;
+  // vertical: the slides move up and down in a window 460px high (live's
+  // Culture "Why Us?" list); the arrows turn to point up and down.
+  orientation?: 'horizontal' | 'vertical';
   class?: string;
 }
 
-const { labelledby, label, tone = 'light', class: className } = Astro.props;
+const { labelledby, label, tone = 'light', options, rowClass, orientation = 'horizontal', class: className } = Astro.props;
 const dark = tone === 'dark';
 
 // Fulldev's round, floating icon buttons become the brand's square outlined
@@ -39,10 +48,14 @@ const control = [
 ];
 ---
 
-<Carousel role="group" aria-labelledby={labelledby} aria-label={label} class:list={['slider', className]} data-component="slider" data-slider>
+<Carousel role="group" aria-labelledby={labelledby} aria-label={label} opts={options} orientation={orientation} class:list={['slider', className]} data-component="slider" data-slider>
   <CarouselContent
-    class="pb-4 group-data-[orientation=horizontal]/carousel:-ms-6"
-    viewportProps={{ tabindex: 0, class: 'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus', 'data-native-scroll': '' }}
+    class:list={['pb-4 group-data-[orientation=horizontal]/carousel:-ms-6', rowClass]}
+    viewportProps={{
+      tabindex: 0,
+      class: 'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus group-data-[orientation=vertical]/carousel:h-115',
+      'data-native-scroll': '',
+    }}
   >
     <slot />
   </CarouselContent>
@@ -50,9 +63,9 @@ const control = [
     <div aria-hidden="true" class:list={['h-0.5 w-full max-w-xs', dark ? 'bg-track-on-dark' : 'bg-border']}>
       <div class:list={['h-full transition-[width] duration-300', dark ? 'bg-inverse' : 'bg-primary']} data-progress></div>
     </div>
-    <CarouselPrevious aria-label="Previous" class:list={control}><span aria-hidden="true" class="inline-block rtl:-scale-x-100" data-arrow>←</span></CarouselPrevious>
+    <CarouselPrevious aria-label="Previous" class:list={control}><span aria-hidden="true" class="inline-block rtl:-scale-x-100 group-data-[orientation=vertical]/carousel:rotate-90" data-arrow>←</span></CarouselPrevious>
     <p class:list={['min-w-12 text-center text-sm font-semibold tabular-nums', dark ? 'text-inverse' : 'text-heading']} data-slide-count></p>
-    <CarouselNext aria-label="Next" class:list={control}><span aria-hidden="true" class="inline-block rtl:-scale-x-100" data-arrow>→</span></CarouselNext>
+    <CarouselNext aria-label="Next" class:list={control}><span aria-hidden="true" class="inline-block rtl:-scale-x-100 group-data-[orientation=vertical]/carousel:rotate-90" data-arrow>→</span></CarouselNext>
   </div>
 </Carousel>
 
@@ -60,6 +73,9 @@ const control = [
   /* Until the carousel starts (or without JavaScript), the row scrolls natively. */
   [data-slider]:not([data-ready]) :global([data-carousel-viewport]) {
     overflow-x: auto;
+  }
+  [data-slider][data-orientation='vertical']:not([data-ready]) :global([data-carousel-viewport]) {
+    overflow: hidden auto;
   }
 </style>
 

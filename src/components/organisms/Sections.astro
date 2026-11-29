@@ -16,21 +16,25 @@ import IndustriesSection from './sections/IndustriesSection.astro';
 import JoinUsSection from './sections/JoinUsSection.astro';
 import RolesSection from './sections/RolesSection.astro';
 import OfficesSection from './sections/OfficesSection.astro';
+import PairSection from './sections/PairSection.astro';
 import Container from '../atoms/Container.astro';
 import Prose from '../atoms/Prose.astro';
 import CaseStudySlider from './CaseStudySlider.astro';
 import ClientLogos from './home/ClientLogos.astro';
 import ConnectWithUs from './home/ConnectWithUs.astro';
 import CtaBlock from './CtaBlock.astro';
-import { closingActions } from '../lib/button';
+import { closingActions, linkTones, viewAllAndTalk } from '../lib/button';
 import { getCaseStudies, summariseCaseStudy } from '../../content/case-studies';
 import type { Section } from '../../content/page-schemas';
+import type { PillarAccent } from '../../data/pillars';
 
 interface Props {
   sections: Section[];
   hasBody?: boolean;
+  // The page's Pillar accent: a Pillar's or Service's own, for its pull-quote.
+  accent?: PillarAccent;
 }
-const { sections, hasBody = false } = Astro.props;
+const { sections, hasBody = false, accent } = Astro.props;
 
 // The body goes where its Section is, or before a closing CTA, or last.
 const list: Section[] = [...sections];
@@ -57,7 +61,7 @@ const caseStudiesFor = (pillar?: string) => {
       case 'cards':
         return <CardsSection id={id} section={section} />;
       case 'points':
-        return <PointsSection id={id} section={section} />;
+        return <PointsSection id={id} section={section} accent={accent} />;
       case 'tabs':
         return <TabsSection id={id} section={section} />;
       case 'deliveryModels':
@@ -75,7 +79,9 @@ const caseStudiesFor = (pillar?: string) => {
             heading={section.heading}
             eyebrow={section.eyebrow}
             text={section.text}
-            action={{ label: 'View All', href: '/insights/our-work/' }}
+            actions={section.links ? linkTones(section.links) : viewAllAndTalk('/insights/our-work/')}
+            tone="light"
+            space={section.space ?? '72/112'}
             caseStudies={caseStudiesFor(section.pillar)}
           />
         );
@@ -84,25 +90,27 @@ const caseStudiesFor = (pillar?: string) => {
       case 'industries':
         return <IndustriesSection id={id} section={section} />;
       case 'logos':
-        return <ClientLogos />;
+        return <ClientLogos tone={section.tone} />;
       case 'joinUs':
         return <JoinUsSection id={id} section={section} />;
       case 'newsletter':
-        return <ConnectWithUs eyebrow={section.eyebrow} heading={section.heading} />;
+        return <ConnectWithUs eyebrow={section.eyebrow} heading={section.heading} social={section.social} idPrefix={`${id}-newsletter`} />;
+      case 'pair':
+        return <PairSection id={id} section={section} />;
       case 'offices':
         return <OfficesSection id={id} section={section} />;
       case 'roles':
         return <RolesSection id={id} section={section} />;
       case 'body':
         return (
-          <Container width="narrow" space="xl">
-            <Prose data-page-body>
+          <Container space={section.space ?? '60/128'}>
+            <Prose data-page-body class="marker:text-emphasis">
               <slot />
             </Prose>
           </Container>
         );
       case 'cta':
-        return <CtaBlock heading={section.heading} text={section.text} actions={closingActions} />;
+        return <CtaBlock heading={section.heading} text={section.text} actions={closingActions} space={section.space} />;
     }
   })
 }

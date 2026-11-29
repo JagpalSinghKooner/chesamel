@@ -16,7 +16,8 @@ export const focusOutline = 'focus-visible:outline-2 focus-visible:outline-offse
 // outline: bordered, on dark and Indigo backgrounds
 // accent: filled with a Pillar's accent (Button's `accent` prop), as on
 // live's Pillar and Service heroes
-export type ButtonTone = 'cta' | 'primary' | 'dark' | 'light' | 'outline' | 'accent';
+// partner: Systango's orange, on its partnership page
+export type ButtonTone = 'cta' | 'primary' | 'dark' | 'light' | 'outline' | 'partner' | 'accent';
 
 // Each tone's fill, text and hover, all theme roles (ADR-0006), without the
 // focus outline. A control on a background of its own (the newsletter's
@@ -29,6 +30,7 @@ export const buttonFills: Record<ButtonTone, string> = {
     'border-button-light-border bg-button-light text-button-light-foreground hover:border-button-light-hover-border hover:bg-button-light-hover hover:text-button-light-hover-foreground',
   outline: 'border-button-outline-border bg-transparent text-inverse hover:bg-button-outline-hover hover:text-button-outline-hover-foreground',
   // The fill is the Pillar's, from the Button's data-accent (theme.css).
+  partner: 'border-0 bg-partner text-inverse hover:bg-button-dark hover:text-button-dark-foreground',
   accent: 'border-0 bg-pillar-fill text-inverse hover:bg-button-dark hover:text-button-dark-foreground',
 };
 
@@ -39,6 +41,7 @@ const focusColours: Record<ButtonTone, string> = {
   dark: 'focus-visible:outline-heading',
   light: 'focus-visible:outline-heading',
   outline: 'focus-visible:outline-inverse',
+  partner: 'focus-visible:outline-heading',
   accent: 'focus-visible:outline-heading',
 };
 
@@ -58,10 +61,20 @@ export interface ButtonAction {
   tone: Exclude<ButtonTone, 'accent'>;
 }
 
-// Links as buttons where the first leads, as live's Sections do: Indigo,
-// then light ones.
-export const primaryFirst = (links: { label: string; href: string }[]): ButtonAction[] =>
-  links.map((link, i) => ({ ...link, tone: i === 0 ? 'primary' : 'light' }));
+// A content Section's links as buttons. A link may name its own tone, as
+// live varies them; otherwise the first leads in Indigo and the rest suit
+// the band: light ones on a light band, outlined ones on a dark or Indigo
+// band.
+export type SectionLink = { label: string; href: string; tone?: ButtonAction['tone'] };
+export const linkTones = (links: SectionLink[], band: 'light' | 'surface' | 'dark' | 'indigo' = 'light'): ButtonAction[] =>
+  links.map((link, i) => ({ ...link, tone: link.tone ?? (i === 0 ? 'primary' : band === 'light' || band === 'surface' ? 'light' : 'outline') }));
+
+// The buttons beside a Case Study or Insights slider's heading, as live's
+// Pillar pages have them: "View All" (the listing) and "Let's Talk".
+export const viewAllAndTalk = (href: string): ButtonAction[] => [
+  { label: 'View All', href, tone: 'light' },
+  { label: 'Let’s Talk', href: '/contact/', tone: 'primary' },
+];
 
 // The two buttons every closing call to action offers.
 export const closingActions: ButtonAction[] = [
@@ -74,3 +87,17 @@ export const closingActions: ButtonAction[] = [
 // listing adds its own size and colours, as on live.
 export const toggleButton =
   'h-auto min-w-0 cursor-pointer whitespace-normal border font-semibold data-[state=on]:border-primary data-[state=on]:bg-primary data-[state=on]:text-inverse data-[state=on]:hover:text-inverse';
+
+// A text link whose underline fades in on hover or keyboard focus: a card's
+// linked heading, a brand's "visit website".
+export const textLink = 'underline decoration-transparent underline-offset-4 transition-colors duration-300 hover:decoration-current focus-visible:decoration-current';
+
+// The pause and play toggle of a scrolling strip (a Marquee): client logos,
+// the Join us photos. On a light band, or `dark` for a dark one.
+export const marqueeToggle = (dark: boolean) => [
+  focusOutline,
+  'size-10 shrink-0 rounded-md',
+  dark
+    ? 'border-control-border-on-dark bg-transparent text-inverse hover:bg-panel hover:text-heading focus-visible:outline-inverse'
+    : 'border-border-strong bg-panel text-heading hover:bg-band-dark hover:text-inverse focus-visible:outline-heading',
+];

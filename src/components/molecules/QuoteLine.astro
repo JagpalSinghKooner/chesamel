@@ -1,0 +1,24 @@
+---
+// QuoteLine: text behind live's big quote mark. Two sizes, as on live:
+//   tagline  a line beside the mark, under a heading (Who We Are's "Think
+//            Global. Build Local. Succeed Anywhere."), as a <p>
+//   pull     a pull-quote, the mark over it on phones and beside it from
+//            1024px (a Pillar's "How we work"), as a <blockquote>
+// Props: `size`, and `markClass` for the mark's colour (a Pillar's accent).
+// The slot is the text; classes passed (spacing, colour) go on the whole.
+import Icon from '../atoms/Icon.astro';
+
+interface Props {
+  size: 'tagline' | 'pull';
+  markClass?: string;
+  class?: string;
+}
+const { size, markClass = 'text-inverse', class: className } = Astro.props;
+const pull = size === 'pull';
+const Text = pull ? 'blockquote' : 'p';
+---
+
+<div class:list={['flex', pull ? 'flex-col gap-5 lg:relative lg:block lg:ps-27' : 'items-start gap-6', className]} data-component="quote-line">
+  <Icon name="quote" class:list={['h-12 w-20 shrink-0', pull && 'lg:absolute lg:start-0 lg:top-0', markClass]} />
+  <Text class:list={[pull ? 'text-3xl leading-none font-medium lg:text-4xl' : 'pt-1 font-subheading text-xl leading-tight lg:text-2xl']}><slot /></Text>
+</div>

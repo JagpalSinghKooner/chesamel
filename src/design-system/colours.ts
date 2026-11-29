@@ -21,13 +21,14 @@ export const roleGroups: RoleGroup[] = [
   {
     title: 'Surfaces',
     roles: [
+      { swatch: 'bg-band-deep', use: 'Live’s darkest band: the full-width Join us' },
       { swatch: 'bg-page', use: 'The page behind everything' },
       { swatch: 'bg-surface', use: 'Light bands and panels' },
       { swatch: 'bg-panel', use: 'White boxes: cards, menus, form fields' },
       { swatch: 'bg-band-dark', use: 'Dark bands' },
       { swatch: 'bg-band-dark-raised', use: 'Cards on a dark band' },
       { swatch: 'bg-band-indigo', use: 'Indigo bands and heroes' },
-      { swatch: 'bg-logo-strip', use: 'Live’s dark client-logo strip' },
+      { swatch: 'bg-logo-strip', use: 'The dark client-logo strip (#43)' },
       { swatch: 'bg-footer', use: 'The footer' },
       { swatch: 'bg-scrim', use: 'Overlays on images and dialogs' },
     ],
@@ -61,6 +62,7 @@ export const roleGroups: RoleGroup[] = [
   {
     title: 'Lines',
     roles: [
+      { swatch: 'bg-header-rule', use: 'The line under the header' },
       { swatch: 'bg-border', use: 'Borders and rules' },
       { swatch: 'bg-border-strong', use: 'Stronger borders and inputs' },
       { swatch: 'bg-border-on-dark', use: 'Borders on dark bands' },
@@ -70,6 +72,7 @@ export const roleGroups: RoleGroup[] = [
   {
     title: 'Buttons',
     roles: [
+      { swatch: 'bg-partner', use: 'Systango’s orange button' },
       { swatch: 'bg-cta', use: 'Call to action' },
       { swatch: 'bg-cta-foreground', use: 'Call to action text' },
       { swatch: 'bg-cta-hover', use: 'Call to action, hovered' },
@@ -132,6 +135,7 @@ export const roleGroups: RoleGroup[] = [
   {
     title: 'Tints and overlays',
     roles: [
+      { swatch: 'bg-control-on-light', use: 'The Qatar link on the white header' },
       { swatch: 'bg-arrow-box', use: 'The arrow box on a Blog Post card.' },
       { swatch: 'bg-arrow-box-strong', use: 'The arrow box on Case Study cards and Pillar tiles.' },
       { swatch: 'bg-border-soft', use: 'Pillar tiles and the light Pager.' },

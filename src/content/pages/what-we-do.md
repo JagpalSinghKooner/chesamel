@@ -8,12 +8,15 @@ hero:
 sections:
   - type: intro
     heading: Four transformation pillars. One integrated model.
+    layout: stacked
+    space: { top: 44/84, bottom: "0" }
     paragraphs:
       - We help organisations solve challenges across marketing, digital, workforce, and investment and impact. Chesamel combines strategy, delivery, and AI-enabled embedded talent programs so businesses can shift from insights to delivery with knowledge, speed, and control. Need a concise path to identify where to focus?
       - Our exploratory assessments can uncover gaps, priorities, and concrete recommendations on how to unlock capabilities for your business or project across any of our four pillars.
     links:
-      - { label: Book an Exploratory Assessment, href: /contact/ }
+      - { label: Book an Exploratory Assessment, href: /contact/, tone: light }
   - type: stats
+    space: 48/104
     items:
       - { value: 140+, label: / Experts }
       - { value: 17+, label: / Countries }
@@ -27,24 +30,32 @@ sections:
     items:
       - title: Marketing Engine
         href: /services/marketing-engine/
+        pillar: marketing-engine
+        linkLabel: Explore Marketing Transformation
         paragraphs:
           - Strategic marketing strategy and delivery that sharpen focus, improve performance, and drive measurable impact. We help brands align strategy, positioning, content, campaigns, and media to deliver commercial results.
         listLabel: / services & sub services
         list: [Research & Data, Marketing Strategy, Branding, Product / Service Optimisation, "Campaigns, Content & Media"]
       - title: Digital Transformation
         href: /services/digital-transformation/
+        pillar: digital-transformation
+        linkLabel: Explore Digital Transformation
         paragraphs:
           - Digital transformation that improves resilience, efficiency, and scale. We help organisations reduce complexity and build stronger foundations across data, cloud, AI, security, architecture, and delivery.
         listLabel: / services & sub services
         list: [AI and Automation CoE, Data and Insight Hub, Cloud and FinOps Command, Cyber Resilience Unit, Digital Factory, Cross-Border Architecture Office, Delivery Models]
       - title: Hybrid Workforce
         href: /services/hybrid-workforce/
+        pillar: hybrid-workforce
+        linkLabel: Explore Workforce Transformation
         paragraphs:
           - A hybrid workforce that builds stronger teams and scalable capability. We help organisations strengthen talent, learning, governance, operational excellence, and delivery models.
         listLabel: / services & sub services
         list: [Talent Hub, Learning Academy, Centre of Excellence, Mission Control, Workforce Optimisation, Workforce Deployment, Delivery Models]
       - title: Investment and Impact Transformation
         href: /services/investment-impact-transformation/
+        pillar: investment-impact-transformation
+        linkLabel: Explore Investment and Impact Transformation
         paragraphs:
           - Turn growth ambition into investment-ready impact.
           - Investment and impact support that strengthens readiness and long-term value. We help organisations improve investment readiness, market entry, operational credibility, sustainability alignment, and strategic positioning.
@@ -53,23 +64,29 @@ sections:
   - type: logos
   - type: points
     heading: Start with an Exploratory Assessment
-    tone: light
+    listLabel: / services & sub services
+    link: { label: Book an Exploratory Assessment, href: /contact/ }
     image: { src: /wp-content/uploads/2024/10/pexels-cookiecutter-19353800-scaled.jpg, alt: "" }
     paragraphs:
       - A focused conversation that uncovers gaps, friction points, and priority actions across marketing, digital, workforce, and investment and impact. We help identify where the biggest opportunities sit, what needs fixing first, and the most practical next step.
     items: [Marketing Audit, Digital Diagnostic Audit, Workforce Audit, Investment and Impact Audit]
   - type: intro
     heading: Discover our approach
+    tone: indigo
+    layout: row
     paragraphs:
       - We diagnose before we deliver. Across every pillar, we identify where friction sits, what is slowing performance, and which actions will create the most value. Then we turn that insight into a practical roadmap and the right delivery model.
       - Clients can engage one pillar, combine several, or start with an exploratory assessment before moving into wider support.
     links:
-      - { label: Let's Chat, href: /contact/ }
+      - { label: Let's Chat, href: /contact/, tone: dark }
   - type: cards
     heading: + Why Us
-    layout: slider
+    layout: beside
+    space: 88/160
+    links:
+      - { label: Get in touch, href: /contact/ }
+      - { label: Our Work, href: /insights/our-work/ }
     text: Built for organisations that need clarity, speed, and execution without the overhead of a large consultancy. Chesamel combines specialist capability, practical delivery, and integrated support to help clients move from problem to action faster.
-    tone: surface
     items:
       - { heading: We lead with knowledge, text: "We turn complexity into direction through strategic thinking, specialist expertise, and hands-on delivery.", image: { src: /wp-content/uploads/2024/12/knowledge.svg, alt: "" } }
       - { heading: We think people first, text: "We design around the realities of customers, teams, users, and stakeholders so solutions are more relevant and easier to adopt.", image: { src: /wp-content/uploads/2024/12/people-first.svg, alt: "" } }
@@ -79,6 +96,10 @@ sections:
     text: We tailor our delivery model to your priorities, internal capacity, and pace of change.
   - type: caseStudies
     heading: Our work
+    space: { top: 60/128, bottom: 20/48 }
+    links:
+      - { label: See all, href: /insights/our-work/, tone: light }
+      - { label: Get in touch, href: /contact/, tone: primary }
   - type: brands
     heading: Our Group Brands
     text: Discover the brands that strengthen our network.

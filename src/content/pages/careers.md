@@ -14,20 +14,24 @@ sections:
     eyebrow: / bringing people together
     heading: Our Culture
     text: We're flexible, agile, and unique. We're also united by our values and shared passion to fuel positive change.
-    tone: surface
+    tone: dark
+    layout: rows
+    links:
+      - { label: Our Culture, href: /culture/ }
     items:
-      - { heading: Recognition, text: "We take the time to recognise and reward our employees for their work, both individually and as a team." }
-      - { heading: Support, text: "We offer private healthcare and a comprehensive employee assistance programme, as well as our cycle to work scheme." }
-      - { heading: Celebrate, text: "Our team celebrate birthdays, anniversaries, and cultural days of significance with regular socials and activities." }
-      - { heading: Enjoy, text: "All our team enjoy 25 days holiday per year (plus three days off between Christmas & New Year)." }
-      - { heading: Balance, text: We work three days in the office with two days work from home. }
-      - { heading: Friendly, text: We operate a dog-friendly office. }
+      - { heading: Recognition, text: "We take the time to recognise and reward our employees for their work, both individually and as a team.", icon: award }
+      - { heading: Support, text: "We offer private healthcare and a comprehensive employee assistance programme, as well as our cycle to work scheme.", icon: heart-handshake }
+      - { heading: Celebrate, text: "Our team celebrate birthdays, anniversaries, and cultural days of significance with regular socials and activities.", icon: party-popper }
+      - { heading: Enjoy, text: "All our team enjoy 25 days holiday per year (plus three days off between Christmas & New Year).", icon: sun }
+      - { heading: Balance, text: We work three days in the office with two days work from home., icon: scale }
+      - { heading: Friendly, text: We operate a dog-friendly office., icon: dog }
   - type: logos
   - type: joinUs
     heading: Join us
+    layout: full
     text: We're always looking for talented people who thrive within a dynamic team, and have a passion to drive positive change.
     links:
-      - { label: Our Culture, href: /culture/ }
+      - { label: Get in touch, href: /contact/ }
   - type: cta
     heading: Want to get involved?
     text: Connect with us.

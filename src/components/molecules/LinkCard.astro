@@ -1,0 +1,25 @@
+---
+// LinkCard: a bordered card that is one link, with a photo on the left, the
+// label and an arrow box: Culture's "Who We Are" and "Our Network" cards, as
+// on live. Props: `label`, `href`, `image`.
+import ArrowBox from '../atoms/ArrowBox.astro';
+import { focusOutline } from '../lib/button';
+import { zoomImage } from '../lib/card';
+
+interface Props {
+  label: string;
+  href: string;
+  image: { src: string; alt: string };
+}
+const { label, href, image } = Astro.props;
+---
+
+<a href={href} class:list={['group flex items-stretch border border-border bg-panel', focusOutline, 'focus-visible:outline-focus']} data-component="link-card">
+  <span class="block w-2/5 max-w-48 shrink-0 overflow-hidden">
+    <img src={image.src} alt={image.alt} loading="lazy" class={zoomImage} />
+  </span>
+  <span class="flex flex-1 items-center justify-between gap-5 px-6 py-5 font-subheading text-xl font-semibold text-heading lg:text-2xl">
+    {label}
+    <ArrowBox tone="strong" />
+  </span>
+</a>

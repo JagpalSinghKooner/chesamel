@@ -35,3 +35,7 @@ export const heading3Small = 'type-heading-3 text-xl';
 export const heading3Large = 'type-heading-3 text-2xl';
 // The semibold title of a Blog Post or Case Study card.
 export const cardTitleSemibold = 'text-xl leading-tight font-semibold text-heading';
+
+// A heading's words marked *like this* in content stand out in Indigo, as
+// live's "We work as a *Community.*": the text split into plain and marked parts.
+export const markedParts = (text: string) => text.split(/\*([^*]+)\*/).map((part, i) => ({ part, marked: i % 2 === 1 })).filter(({ part }) => part);
