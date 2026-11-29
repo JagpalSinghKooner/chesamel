@@ -92,6 +92,10 @@ _Avoid_: Approval (that is the Requester's), QA
 One go by the Developer at fixing a pull request after a send-back or a red required check. A ticket gets at most 2; rounds are counted from the `Agent review` history, and a rebase is never one.
 _Avoid_: Retry, iteration
 
+**Role scope**:
+The files, and the fields inside content files, a Role may change, listed in `site-agents/scopes.json`. A change outside its ticket's Role scope waits for the Project Manager.
+_Avoid_: Permissions, access
+
 **needs-human**:
 The label a ticket and its pull request get when the fix rounds run out or a run hits a cap. Only the Project Manager's own account restarts it.
 

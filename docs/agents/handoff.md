@@ -4,7 +4,7 @@ Each ticket runs in its own fresh context window. The **handoff** is the only me
 
 Tickets are run by Site Agents on GitHub Actions, posting as `chesamel-bot`, not from a chat (ADR-0009). A chat only decides: it writes Settled decisions into tickets and ADRs. Until the harness can run a ticket itself (#17, #24), the Project Manager starts each core ticket in a fresh local window, and this doc applies there too. The overnight-lane coordinator is retired.
 
-**A local window or Deciding chat posts as `chesamel-bot`**, never with the Project Manager's login: run `export GH_TOKEN=$(node scripts/bot-token.mjs)` first (#23; it mints a one-hour App token from the key in the Mac's Keychain) and commit as `chesamel-bot[bot]`. Before that script exists (the start of #23 itself), post nothing to GitHub until it does.
+**A local window or Deciding chat posts as `chesamel-bot`**, never with the Project Manager's login: run `export GH_TOKEN=$(node scripts/bot-token.mjs)` first (#23; it mints a one-hour App token from the key in the Mac's Keychain) and commit as `chesamel-bot[bot]`. To push files under `.github/workflows/`, use `node scripts/bot-token.mjs --maintainer` instead and commit as `chesamel-maintainer[bot]`; the Keychain asks the Project Manager each time, and `chesamel-bot` can never push a workflow. Before that script exists (the start of #23 itself), post nothing to GitHub until it does. The repo is public: nothing confidential goes in a ticket, comment or commit.
 
 ## Starting a ticket
 

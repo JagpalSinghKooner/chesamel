@@ -34,13 +34,19 @@ Tickets are run by Site Agents on GitHub Actions (`anthropics/claude-code-action
 
 **Requests before Slack:** the Project Manager writes a plain request as a GitHub issue from their own account, and the Coordinator splits it into Role tickets (#79). Slack (#18, #19) comes after the parity work and before the employee trial (#20), which comes before the DNS switch (#21, ADR-0009).
 
+**Workflow files** are pushed only by `chesamel-maintainer`, never `chesamel-bot`: `export GH_TOKEN=$(node scripts/bot-token.mjs --maintainer)`, which the Mac's Keychain asks the Project Manager to allow each time. Secrets live only in the `agents` environment, usable from `main` alone.
+
+**Role scope:** each Role's files and content-file fields are listed in `site-agents/scopes.json` (a rule path), and the `Policy check` makes a change outside its ticket's Role wait for the Project Manager (#95).
+
+**The repo is public:** nothing confidential (client details, prices, employee data) goes in tickets, comments or code.
+
 The overnight-lane coordinator (a chat running tickets in parallel worktrees and merging them) is retired.
 
 ## Workflow
 
 - One branch and one pull request per ticket. Name the branch `<issue number>-<short-slug>` and reference the issue in the pull request.
 - Never commit or push to `main` directly. `main` changes only by merging a pull request.
-- Merge only when CI (the `Build and test` and `URL parity on Preview` checks) and the Cloudflare Pages Preview are all green, and, for a Change Request, the Requester has given Approval. Once the harness is live (#16, #24, #76), a pull request needs five checks: `Build and test`, `URL parity on Preview`, `Cloudflare Pages`, `Policy check` and `Agent review`. A workflow step turns on auto-merge for an agent's pull request; no agent merges. A pull request touching a risky path waits for the Project Manager's approval (ADR-0009): page deletion, URL or redirect changes, forms or HubSpot, core Design System tokens, and the rules themselves (`site-agents/**`, `AGENTS.md`, `GLOSSARY.md`, `docs/adr/**`, `.github/**`, `.claude/**`, `tests/**`, `docs/agents/**`).
+- Merge only when CI (the `Build and test` and `URL parity on Preview` checks) and the Cloudflare Pages Preview are all green, and, for a Change Request, the Requester has given Approval. Once the harness is live (#16, #24, #76), a pull request needs five checks: `Build and test`, `URL parity on Preview`, `Cloudflare Pages`, `Policy check` and `Agent review`. A workflow step turns on auto-merge for an agent's pull request; no agent merges. A pull request touching a risky path waits for the Project Manager's approval (ADR-0009): page deletion, URL or redirect changes, forms or HubSpot, core Design System tokens, and the rules themselves (`site-agents/**`, `AGENTS.md`, `GLOSSARY.md`, `docs/adr/**`, `.github/**`, `.claude/**`, `docs/agents/**`, and changing or deleting an existing file under `tests/**`; adding a new test file is fine).
 - When you add a page, add its path to `tests/pages.ts` so the smoke and accessibility tests cover it.
 - Every difference from live chesamel.com (changed, removed or added) gets its row in `docs/changes-from-live.md` in the same PR.
 - Every ticket carries a Settled decisions section. If you hit a choice the ticket doesn't settle, stop, add the `needs-info` label, comment the question, and wait. Don't pick an answer. Open tickets that predate this rule are rewritten into the template and grilled just before they start.
