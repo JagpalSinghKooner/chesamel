@@ -1,6 +1,6 @@
 # Copy live chesamel.com's colours 1:1, through themeable role variables
 
-Supersedes ADR-0002. Decided by the Project Manager on 26 Nov 2026 (#52).
+Supersedes ADR-0002. Decided by the Project Manager on 26 Nov 2026 (#52). Amended by ADR-0008 (29 Nov 2026): Pillar fills in live's colours with dark text, and body text 20px.
 
 The site copies live chesamel.com's look **1:1, colours and fonts included**, so a visitor sees the site they know. It is coded so the brand guidelines' palette can replace it later with one change.
 
@@ -12,7 +12,7 @@ The site copies live chesamel.com's look **1:1, colours and fonts included**, so
   - `brand`: the hex values of `Chesamel-Brand-Guidelines.pdf`, and the look ADR-0002 gave the site (Indigo calls to action, white step words on an Indigo underline, DM Sans subheadings).
 - **The switch is one line:** `palette` in `src/data/theme.ts`. `Base.astro` sets it as `<html data-palette="…">`.
 - **Components name roles, never colours.** Every role is a Tailwind utility through `@theme` (`bg-cta`, `text-heading`, `border-border-strong`, `font-subheading`). Tailwind's own palette and fonts are cleared, so a colour name such as `bg-indigo` produces nothing. Fulldev's theme tokens (`--primary`, `--background`, `--ring`, …) point at roles (ADR-0005). A tint or overlay is a role of its own (`control-on-dark`, `overlay-on-image`, `field-on-indigo`), never an opacity modifier on another role (`bg-inverse/10`).
-- **Pillar accents stay keyed by Pillar:** `--accent-digital`, `--accent-marketing`, `--accent-investment`, `--accent-hybrid`, each with a `-text` role for tag text and a `-fill` role for fills under white text, where live's own value fails AA. An element sets `data-accent="digital"` (from `accent` in `src/data/pillars.ts`), and inside it the `pillar`, `pillar-text` and `pillar-fill` utilities (`border-pillar`, `text-pillar-text`, `bg-pillar-fill`) take that Pillar's roles, in either palette.
+- **Pillar accents stay keyed by Pillar:** `--accent-digital`, `--accent-marketing`, `--accent-investment`, `--accent-hybrid`, each with a `-text` role for tag text and a `-fill` role for fills. Since 29 Nov 2026 the `-fill` roles hold live's own accent, with dark text on them (see the amendment below). An element sets `data-accent="digital"` (from `accent` in `src/data/pillars.ts`), and inside it the `pillar`, `pillar-text` and `pillar-fill` utilities (`border-pillar`, `text-pillar-text`, `bg-pillar-fill`) take that Pillar's roles, in either palette.
 - **The guard:** `npm run check:toolkit` checks every colour utility class (`bg-`, `text-`, `border-`, `ring-`, `outline-`, `fill-`, `stroke-`, `decoration-`, `accent-`, `caret-`, `from-`/`via-`/`to-`, `divide-`, `placeholder-`, `shadow-`) in `src/` against the roles `theme.css` defines, so a colour name (`bg-sky-500`), a typo (`bg-cta-hovr`) or an arbitrary colour (`text-[white]`), which would all render nothing, fails. It also fails on an opacity modifier on a role, a hex, `rgb()`/`hsl()`/`oklch()`/`color-mix()` value, and a CSS colour keyword in a style or attribute (`color: white`, `fill="red"`). `theme.css` is the only exception. The Fulldev copies in `src/components/ui/` stay exempt (ADR-0005); their `bg-black/10` overlays point at the `scrim` role, and `black` is not a role our code may use.
 - **Both palettes stay working:** `tests/theme.spec.ts` renders a few pages in the palette not in use and runs axe on them. `tests/style-guide.spec.ts` checks both palettes fill the same roles and the style guide shows every one.
 - **A new colour** is a new role: a value in both palettes, a `--color-<role>` line in `theme.css`'s `@theme` block (a test checks every palette role has one), and an entry in `src/design-system/colours.ts`, which the style guide shows through the role's own utility.
@@ -32,7 +32,7 @@ Where a live pairing fails AA (axe runs in CI), the role takes the nearest value
 | `label-on-indigo` | rgb(194 240 15), Lime | rgb(224 247 131) | 4.0:1 on Indigo for small labels ("/ get the latest industry news") |
 | `body-on-indigo` | rgb(217 219 222) | rgb(236 237 238) | 3.8:1 on Indigo |
 | `accent-*-text` | the accent itself | Sky rgb(25 120 164), Rose rgb(201 58 99), Mint rgb(20 128 92), Tiger rgb(169 92 56) | 2.1 to 3.0:1 as tag text on off-white |
-| `accent-*-fill` | the accent itself | Sky rgb(26 126 172), Rose rgb(211 61 104), Mint rgb(21 134 97), Tiger rgb(178 97 59) | white text on the accent is 2.3 to 3.2:1 |
+| `accent-*-fill` | the accent itself | Until the theme ticket lands: Sky rgb(26 126 172), Rose rgb(211 61 104), Mint rgb(21 134 97), Tiger rgb(178 97 59). Then live's accent, with dark text (amendment below) | white text on the accent is 2.3 to 3.2:1 |
 | `step-1` | rgb(115 66 255), Indigo | rgb(118 70 255) | 2.9:1 for the 30px step words on the raised dark card |
 | `error-fill` | rgb(255 74 125), Rose | rgb(211 61 104) | white error text, 3.2:1 |
 | `field-on-indigo` (newsletter fields) | 10% white on Indigo | 5% white | white text at 10% is 4.49:1 (#11) |
@@ -46,7 +46,7 @@ Also kept from before, for the same reason: Dark Grey (`body`) instead of grey f
 
 ## Carried over from ADR-0002, unchanged
 
-- Type sizes already follow live: from 1024px wide, Heading 1 72px, Heading 2 52px, Heading 3 30px and body text 18px; below 1024px the guidelines' sizes.
+- Type sizes already follow live: from 1024px wide, Heading 1 72px, Heading 2 52px, Heading 3 30px; below 1024px the guidelines' sizes. Body text becomes 20px from 1024px, as live (ADR-0008); it is 18px until the theme ticket lands.
 - Arabic text uses IBM Plex Sans Arabic (`--font-arabic`), which Figtree lacks. It is loaded for Arabic characters only, so it sits second in every font stack.
 - Hex values in the `brand` palette follow the RGB values printed in the guidelines: Dark Grey #3C464D, Medium Grey #B5BBBE.
 - AI & Machine Learning and BI & Data Analytics take Digital Transformation's accent, as on live (#42).
@@ -59,3 +59,13 @@ Also kept from before, for the same reason: Dark Grey (`body`) instead of grey f
 - The dark client-logo strip uses `--logo-strip` with live's grey logo files (`public/images/clients/*-on-dark.svg`, #43). Live's full-width Join us band is `--band-deep`.
 - The headers (#43): `--header-overlay` is live's rgb(61 69 77 / 0.6) over the homepage hero; `--header-rule` the line under every header; `--control-on-light` the Qatar link on the white header.
 - Switching to `brand` gives the guidelines' colours and DM Sans subheadings, not a full return to ADR-0002's layout choices.
+
+## Amendment: Pillar fills in live's colours, with dark text (29 Nov 2026)
+
+Decided by the Project Manager on 29 Nov 2026 (ADR-0008). It replaces the darkened `accent-*-fill` values in the table above.
+
+- The `accent-*-fill` roles in the `live` palette take live's own accent: Sky rgb(36 173 235), Rose rgb(255 74 125), Mint rgb(28 178 128), Tiger rgb(255 138 84). The fills are Report tiles, Case Study tags, hovered Blog Post tags and Pillar tiles, and the Pillar hero's "Our Work" button.
+- Text and icons on a fill take a new role, `on-pillar-fill`: live's darkest text, rgb(20 31 38). It is the only text role that passes AA on all four (Sky 6.6:1, Rose 5.2:1, Mint 6.2:1, Tiger 7.2:1). Dark Grey rgb(61 69 77) passes on Tiger only (4.2:1) and white fails on all four (2.3 to 3.2:1). Live puts white text there; this is the one change from live, and it is listed in the register.
+- The `brand` palette keeps its fills and its white text on them, so `on-pillar-fill` is white in `brand`.
+- The `AA:` comments on the old fill values in `theme.css` go; the new role carries one instead.
+- The code change is the theme ticket's (see `docs/changes-from-live.md`). Until it lands, the darkened fills stay.
