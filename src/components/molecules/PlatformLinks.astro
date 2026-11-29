@@ -1,0 +1,86 @@
+---
+// PlatformLinks: a Podcast's platforms as square icon tiles, as on live
+// (#44): Spotify, Amazon Music, Podcast Addict, Podchaser, in that order,
+// each its brand Icon. The one table of the platforms' names, icons and
+// colours.
+//   listen   the address on each platform; a platform without one is left
+//            out, unless `all` keeps it as a tile that isn't a link
+//   episode  names the episode for screen readers, where a page repeats the
+//            platform names once per episode
+//   tone     light: 56px bordered tiles in each platform's colour, darkened
+//            to 3:1 where live's fails (an episode's page, the "Listen to
+//            Chesamel Unplugged" band); a linked tile takes a faint grey
+//            square when hovered, as live's episode icons
+//            dark: white icons on the dark episode list, taking the
+//            platform's colour on a faint square when hovered, as on live
+//   all      show every platform, linked or not (the band's tiles)
+//   label    opens with "/ listen now on", as live; on the dark list it shows
+//            from 1024px only, as live
+//   class      the outer element's spacing
+//   listClass  the list's layout and gaps (a grid, gap-3.5)
+import Icon from '../atoms/Icon.astro';
+import { focusOutline } from '../lib/button';
+import type { IconName } from '../../design-system/icons';
+import type { PodcastData } from '../../content/insight-schemas';
+
+type Platform = keyof PodcastData['listen'];
+
+interface Props {
+  listen: Partial<Record<Platform, string>>;
+  episode?: string;
+  tone?: 'light' | 'dark';
+  all?: boolean;
+  label?: boolean;
+  class?: string;
+  listClass?: string;
+}
+
+const { listen, episode, tone = 'dark', all = false, label = false, class: className, listClass } = Astro.props;
+// Each platform's colour as a tile on the light band, and as a hovered icon
+// on the dark list: theme roles, written out in full so Tailwind sees them.
+const platforms: { key: Platform; name: string; icon: IconName; light: string; dark: string }[] = [
+  { key: 'spotify', name: 'Spotify', icon: 'spotify', light: 'text-platform-spotify-on-light', dark: 'hover:text-platform-spotify focus-visible:text-platform-spotify' },
+  { key: 'amazon', name: 'Amazon Music', icon: 'amazon-music', light: 'text-platform-amazon-on-light', dark: 'hover:text-platform-amazon focus-visible:text-platform-amazon' },
+  {
+    key: 'podcastAddict',
+    name: 'Podcast Addict',
+    icon: 'podcast-addict',
+    light: 'text-platform-podcast-addict-on-light',
+    dark: 'hover:text-platform-podcast-addict focus-visible:text-platform-podcast-addict',
+  },
+  { key: 'podchaser', name: 'Podchaser', icon: 'podchaser', light: 'text-platform-podchaser', dark: 'hover:text-platform-podchaser focus-visible:text-platform-podchaser' },
+];
+const shown = platforms.filter((p) => all || listen[p.key]);
+const dark = tone === 'dark';
+const tile = 'grid size-14 place-items-center transition-colors duration-300';
+const linkTone = (p: (typeof platforms)[number]) =>
+  dark
+    ? ['text-inverse hover:bg-platform-hover focus-visible:bg-platform-hover focus-visible:outline-inverse', p.dark]
+    : ['border border-border hover:bg-platform-hover focus-visible:bg-platform-hover focus-visible:outline-focus', p.light];
+const Outer = label ? 'div' : Fragment;
+---
+
+<Outer {...(label && { class: className })}>
+  {label && <p class:list={['text-base', dark ? 'hidden text-muted-on-dark lg:block' : 'type-caption mb-3']}>/ listen now on</p>}
+  <ul class:list={['flex flex-wrap', listClass, !label && className]} data-component="platform-links">
+    {
+      shown.map((p) => (
+        <li>
+          {listen[p.key] ? (
+            <a href={listen[p.key]} target="_blank" rel="noopener" class:list={[tile, focusOutline, linkTone(p)]}>
+              <Icon name={p.icon} class="size-7" />
+              <span class="sr-only">
+                {p.name}
+                {episode && `: ${episode}`}
+              </span>
+            </a>
+          ) : (
+            <span class:list={[tile, 'border border-border', p.light]}>
+              <Icon name={p.icon} label={p.name} class="size-7" />
+            </span>
+          )}
+        </li>
+      ))
+    }
+  </ul>
+</Outer>

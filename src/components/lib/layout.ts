@@ -40,12 +40,17 @@ const steps = {
   '60/128': ['pt-15 lg:pt-32', 'pb-15 lg:pb-32'],
   // Listings and an Insight's own page.
   '64/80': ['pt-16 lg:pt-20', 'pb-16 lg:pb-20'],
+  // Live's 128px: the foot of an Insight's hero with no meta row (#44).
+  '128': ['pt-32', 'pb-32'],
   // Live's 70/110px: most content Sections. The default.
   '72/112': ['pt-18 lg:pt-28', 'pb-18 lg:pb-28'],
   // An Insight's hero.
   '80/128': ['pt-20 lg:pt-32', 'pb-20 lg:pb-32'],
   // Live's 80/150px: a Pillar's "How we work", Insights and Case Studies.
   '80/152': ['pt-20 lg:pt-38', 'pb-20 lg:pb-38'],
+  // The top of an Insight's own hero under the header: live's 159/276px title
+  // less its header (73/103px), #44.
+  '88/172': ['pt-22 lg:pt-43', 'pb-22 lg:pb-43'],
   // Live's 85/160px: the closing call to action.
   '84/160': ['pt-21 lg:pt-40', 'pb-21 lg:pb-40'],
   // Live's 90/160px: What We Do's "Why Us".

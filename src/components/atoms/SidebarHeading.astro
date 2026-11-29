@@ -1,0 +1,17 @@
+---
+// SidebarHeading: a "/ industry served" heading in a detail page's side
+// column (SidebarColumns), as on live (#44). The slash is decoration, hidden
+// from screen readers. Props: `id` (its section points at it), `level` (2 by
+// default) and the text in the slot.
+import Heading from './Heading.astro';
+import { sidebarLabel, type HeadingLevel } from '../lib/heading';
+
+interface Props {
+  id: string;
+  level?: HeadingLevel;
+}
+
+const { id, level = 2 } = Astro.props;
+---
+
+<Heading level={level} id={id} class={sidebarLabel}><span aria-hidden="true">/ </span><slot /></Heading>

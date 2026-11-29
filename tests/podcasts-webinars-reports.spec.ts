@@ -44,7 +44,7 @@ test.describe('Podcasts', () => {
     const newest = episodes.first();
     await expect(newest.getByRole('heading')).toHaveText('Shaping Digital Transformation Across Industries');
     await expect(newest).toContainText('Eugene Pataliak');
-    await expect(newest.getByRole('link', { name: /Spotify/ })).toHaveAttribute('href', /open\.spotify\.com\/episode\//);
+    await expect(newest.getByRole('link', { name: /^Spotify/ })).toHaveAttribute('href', /open\.spotify\.com\/episode\//);
   });
 
   test('an episode page shows the guest, the description and where to listen', async ({ page }) => {
@@ -97,13 +97,13 @@ test.describe('Reports', () => {
     await expect(agile).toContainText('/ read report');
   });
 
-  test('a report page shows its intro and cover, and asks the reader to get in touch for the full report', async ({ page }) => {
+  test('a report page shows its intro and cover, and "Download Full Report" goes to Contact until the form is wired up (#44 answer 1)', async ({ page }) => {
     await page.goto('/reports/agile-marketing/');
     await expect(page.getByRole('heading', { level: 1 })).toHaveText('Agile Marketing');
     await expect(main(page)).toContainText('Dive into our latest white paper');
     await expect(main(page).getByText('Marketing Engine').first()).toBeVisible();
     await expect(main(page).locator('img[src="/wp-content/uploads/2024/11/Agile-Marketing.jpg"]')).toBeVisible();
-    await expect(main(page).getByRole('link', { name: /Request the full report/ })).toHaveAttribute('href', '/contact/');
+    await expect(main(page).getByRole('link', { name: 'Download Full Report' })).toHaveAttribute('href', '/contact/');
     await expect(page.getByRole('navigation', { name: 'Breadcrumb' }).getByRole('link', { name: 'Reports' })).toHaveAttribute('href', '/insights/reports/');
   });
 });

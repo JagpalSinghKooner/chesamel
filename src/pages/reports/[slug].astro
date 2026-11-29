@@ -1,16 +1,23 @@
 ---
-// A Report at its original address: its intro, then the download box. On the
-// live site a HubSpot form emails the full report; until forms are built
-// (#11), the box asks the reader to get in touch instead.
+// A Report at its original address, as on live (#44): the hero with its
+// main Pillar and its date (#44 answer 10; live shows none), then its intro
+// and the download box beside the side column of its services, then the
+// client logos and "Our Related Blog Posts". No share bar or buttons, as on
+// live. The download box copies live's: the Report's title, "/ explore
+// report", "Download Full Report" and the Report's own tile (ReportCover). On
+// live the link opens a HubSpot form that emails the report; until that form
+// is wired up (#11, #48) it goes to Contact (#44 answer 1).
 import { render } from 'astro:content';
 import InsightPage from '../../layouts/InsightPage.astro';
-import Button from '../../components/atoms/Button.astro';
 import Heading from '../../components/atoms/Heading.astro';
+import Icon from '../../components/atoms/Icon.astro';
 import Prose from '../../components/atoms/Prose.astro';
 import LabelLinks from '../../components/molecules/LabelLinks.astro';
-import { heading3Large } from '../../components/lib/heading';
+import ReportCover from '../../components/molecules/ReportCover.astro';
+import { focusOutline, textLink } from '../../components/lib/button';
+import { latestBlogPosts } from '../../content/blog';
 import { getNewest, type Report } from '../../content/insight-items';
-import { primaryPillar } from '../../content/shared';
+import { formatDate, isoDate, primaryPillar } from '../../content/shared';
 import { insightSeo } from '../../lib/insight-seo';
 import { article } from '../../lib/structured-data';
 
@@ -19,23 +26,31 @@ export async function getStaticPaths() {
 }
 
 const { report } = Astro.props as { report: Report };
-const { title, image, pillars } = report.data;
+const { title, date, image, pillars } = report.data;
 const { Content } = await render(report);
 const { trail, seo } = insightSeo(report, [{ label: 'Reports', href: '/insights/reports/' }], (story) => article('Article', story));
 ---
 
-<InsightPage title={title} seo={seo} trail={trail} pillar={primaryPillar(report.data)}>
-  <Prose class="mt-10"><Content /></Prose>
-  <section aria-labelledby="download" class="mt-12 grid gap-8 border border-border p-6 sm:grid-cols-[1fr_14rem] sm:p-8" data-report-download>
-    <div class="flex flex-col">
-      <p class="type-caption">/ explore report</p>
-      <Heading level={2} id="download" class:list={[heading3Large, 'mt-2']}>Download Full Report</Heading>
-      <p class="mt-4 text-body">Online download is coming soon. Get in touch and we'll send you the full report.</p>
-      <div class="mt-6">
-        <Button href="/contact/" tone="primary">Request the full report</Button>
-      </div>
+<InsightPage
+  title={title}
+  seo={seo}
+  trail={trail}
+  pillar={primaryPillar(report.data)}
+  meta={[{ icon: 'calendar', text: formatDate(date), datetime: isoDate(date) }]}
+  related={await latestBlogPosts()}
+  sidebarLabel="Report details"
+>
+  <Prose><Content /></Prose>
+  <section aria-labelledby="download" class="mt-8 grid gap-8 border border-border p-6 sm:grid-cols-2 sm:items-center sm:px-9.5 sm:py-8.5" data-report-download>
+    <div>
+      <Heading level={2} look="heading-3" id="download">{title}</Heading>
+      <p class="mt-14">/ explore report</p>
+      <a href="/contact/" class:list={[focusOutline, textLink, 'mt-1 inline-flex items-center gap-3 text-xl font-medium text-heading focus-visible:outline-focus']}>
+        Download Full Report
+        <Icon name="download" class="size-5 shrink-0 text-emphasis" />
+      </a>
     </div>
-    <img src={image.src} alt={image.alt} class="w-full self-start" />
+    <ReportCover title={title} image={image} pillar={primaryPillar(report.data)} />
   </section>
-  <LabelLinks pillars={pillars} servicesHeading="Related services" />
+  <LabelLinks slot="sidebar" pillars={pillars} servicesHeading="Related services" placement="column" />
 </InsightPage>

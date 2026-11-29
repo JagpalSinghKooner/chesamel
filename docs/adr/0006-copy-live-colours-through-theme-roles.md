@@ -50,7 +50,7 @@ Also kept from before, for the same reason: Dark Grey (`body`) instead of grey f
 ## Consequences
 
 - `--rings-on-light` is rgb(117 66 255 / 0.24), not Indigo's 115: that is what live's Contact hero measures.
-- Open-role heroes have no rings, as on live.
+- Open-role heroes have solid Indigo rings (`--rings-on-role`), as on live (#44). Before #44 they had none.
 - Layout is not part of this decision: header variants, the dark logo strip and the Section layouts are #43's, Insight detail pages #44's. Both use the roles here, adding new ones to `theme.css` when live needs a colour no role holds (measure it with `scripts/measure-live/`).
 - The dark client-logo strip uses `--logo-strip` with live's grey logo files (`public/images/clients/*-on-dark.svg`, #43). Live's full-width Join us band is `--band-deep`.
 - The headers (#43): `--header-overlay` is live's rgb(61 69 77 / 0.6) over the homepage hero; `--header-rule` the line under every header; `--control-on-light` the Qatar link on the white header.

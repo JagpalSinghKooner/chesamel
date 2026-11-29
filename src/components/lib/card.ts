@@ -16,3 +16,10 @@ export const brandCardContent = 'gap-0';
 export const zoomImage =
   'size-full object-cover transition-transform duration-300 group-hover:scale-110 group-focus-visible:scale-110 motion-reduce:transition-none motion-reduce:group-hover:scale-100 motion-reduce:group-focus-visible:scale-100';
 export const zoomImageSoft = 'size-full object-cover transition-transform duration-500 group-hover:scale-105 group-focus-visible:scale-105';
+
+// A Report tile: filled with its Pillar's accent (the `-fill` role, darkened
+// from live's so white text passes AA, ADR-0006) under white text, with room
+// for ReportFace. ReportCard and ReportCover set data-accent on it.
+export const reportTile = 'group relative isolate flex h-full min-h-65 flex-col gap-11 overflow-hidden bg-pillar-fill pt-4 pe-4 pb-5.5 ps-7 text-inverse';
+// The Report's title on its tile.
+export const reportTitle = 'w-1/2 text-xl leading-tight font-medium text-inverse';

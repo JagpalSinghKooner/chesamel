@@ -12,6 +12,7 @@
 // shows Lucide's podcast icon (issue #41).
 import ArrowRight from '@lucide/astro/icons/arrow-right';
 import ArrowUpRight from '@lucide/astro/icons/arrow-up-right';
+import AudioLines from '@lucide/astro/icons/audio-lines';
 import Calendar from '@lucide/astro/icons/calendar';
 import ChevronDown from '@lucide/astro/icons/chevron-down';
 import ChevronLeft from '@lucide/astro/icons/chevron-left';
@@ -19,9 +20,12 @@ import ChevronRight from '@lucide/astro/icons/chevron-right';
 import ChevronsLeft from '@lucide/astro/icons/chevrons-left';
 import ChevronsRight from '@lucide/astro/icons/chevrons-right';
 import Clock from '@lucide/astro/icons/clock';
+import Download from '@lucide/astro/icons/download';
+import Link from '@lucide/astro/icons/link';
 import Mail from '@lucide/astro/icons/mail';
 import MapPin from '@lucide/astro/icons/map-pin';
 import Menu from '@lucide/astro/icons/menu';
+import Mic from '@lucide/astro/icons/mic';
 import MicSignal from '@lucide/astro/icons/mic-signal';
 import Pause from '@lucide/astro/icons/pause';
 import Search from '@lucide/astro/icons/search';
@@ -37,6 +41,7 @@ import PartyPopper from '@lucide/astro/icons/party-popper';
 import Plus from '@lucide/astro/icons/plus';
 import Quote from '@lucide/astro/icons/quote';
 import Scale from '@lucide/astro/icons/scale';
+import Share2 from '@lucide/astro/icons/share-2';
 import Smartphone from '@lucide/astro/icons/smartphone';
 import Sun from '@lucide/astro/icons/sun';
 import AmazonMusic from './icons/amazon-music.svg';
@@ -63,6 +68,7 @@ const solid = (svg: IconEntry['svg']): IconEntry => ({ svg, solid: true });
 export const interfaceIcons = {
   'arrow-right': outline(ArrowRight),
   'arrow-up-right': outline(ArrowUpRight),
+  'audio-lines': outline(AudioLines),
   calendar: outline(Calendar),
   'chevron-down': outline(ChevronDown),
   'chevron-left': outline(ChevronLeft),
@@ -70,9 +76,12 @@ export const interfaceIcons = {
   'chevrons-left': outline(ChevronsLeft),
   'chevrons-right': outline(ChevronsRight),
   clock: outline(Clock),
+  download: outline(Download),
+  link: outline(Link),
   mail: outline(Mail),
   'map-pin': outline(MapPin),
   menu: outline(Menu),
+  mic: outline(Mic),
   pause: solid(Pause),
   search: outline(Search),
   // Closes a panel (the search panel). Named `close`, as `x` is the brand.
@@ -88,6 +97,7 @@ export const interfaceIcons = {
   plus: outline(Plus),
   quote: solid(Quote),
   scale: outline(Scale),
+  share: outline(Share2),
   smartphone: outline(Smartphone),
   sun: outline(Sun),
 };

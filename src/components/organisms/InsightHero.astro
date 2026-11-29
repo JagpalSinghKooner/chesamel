@@ -1,0 +1,101 @@
+---
+// The light hero at the top of an Insight's own page (#44): a Blog Post,
+// Podcast, Webinar, Report or Case Study. As on live: the title, the main
+// Pillar's "/ Hybrid Workforce" line, the meta row (date, reading time) and
+// the brandmark rings in the Pillar's accent, then the breadcrumb as a strip
+// below. An item with no Pillar has no line and no rings.
+//
+// Props:
+//   title, pillar
+//   trail  the breadcrumb strip below, ending with this page's listing; none
+//          when omitted (the style guide's sample)
+//   meta   the meta row's items, each with its icon; `datetime` makes it a
+//          <time>: [{ icon: 'calendar', text: 'October 1, 2026', datetime }]
+//   chips  facts shown as Chips at the start of the meta row: an open
+//          role's "Hybrid", "Full-Time"
+//   rings  pillar (default): in the Pillar's accent, none without one;
+//          role: solid Indigo, as live's open-role hero
+//   headingLevel  1 on a page; lower where the hero is shown as a sample
+//   id     keeps the heading's id unique when shown as a sample
+// The default slot follows the Pillar line (a Case Study's excerpt). Site
+// search (#13) indexes the title, not the breadcrumb, Pillar or meta row.
+//
+// As on live, the hero is at least 520px tall with live's header (416px
+// below ours from 1024px, 448px on phones), grows with its content, and
+// sets its content at the foot: 40px above the breadcrumb under a meta row,
+// 128px without one.
+import Band from '../atoms/Band.astro';
+import BrandmarkRings from '../atoms/BrandmarkRings.astro';
+import Container from '../atoms/Container.astro';
+import Heading from '../atoms/Heading.astro';
+import Icon from '../atoms/Icon.astro';
+import PillarLabel from '../atoms/PillarLabel.astro';
+import Chip from '../atoms/Chip.astro';
+import Breadcrumb from '../molecules/Breadcrumb.astro';
+import { insightTitle, type HeadingLevel } from '../lib/heading';
+import { insightRings } from '../lib/rings';
+import type { Trail } from '../lib/trails';
+import type { IconName } from '../../design-system/icons';
+import { labelAccents } from '../../data/pillars';
+import type { PillarSlug } from '../../data/taxonomy';
+
+export interface MetaItem {
+  icon: IconName;
+  text: string;
+  datetime?: string;
+}
+
+interface Props {
+  title: string;
+  pillar?: PillarSlug;
+  trail?: Trail;
+  meta?: MetaItem[];
+  chips?: string[];
+  rings?: 'pillar' | 'role';
+  headingLevel?: HeadingLevel;
+  id?: string;
+}
+
+const { title, pillar, trail, meta = [], chips = [], rings = 'pillar', headingLevel = 1, id = 'insight-hero' } = Astro.props;
+const hasMeta = meta.length > 0 || chips.length > 0;
+const headingId = `${id}-heading`;
+---
+
+<Band
+  labelledby={headingId}
+  tone="muted"
+  space={{ top: '88/172', bottom: hasMeta ? '40' : '128' }}
+  layered
+  class="flex min-h-112 flex-col justify-end lg:min-h-104"
+  data-component="insight-hero"
+>
+  {rings === 'role' ? <BrandmarkRings on="role" class={insightRings} /> : pillar && <BrandmarkRings accent={labelAccents[pillar]} class={insightRings} />}
+  {/* Full width: a flex item with auto margins would shrink to its text. */}
+  <Container class="w-full">
+    <Heading level={headingLevel} id={headingId} class={insightTitle}>{title}</Heading>
+    {pillar && <PillarLabel pillar={pillar} class="mt-4" />}
+    <slot />
+    {
+      hasMeta && (
+        <ul data-pagefind-ignore class="mt-5 flex flex-wrap items-center gap-x-12 gap-y-3 text-lg leading-none font-medium lg:mt-16 lg:text-xl" data-meta>
+          {chips.length > 0 && (
+            <li>
+              <ul class="flex flex-wrap gap-3">
+                {chips.map((chip) => (
+                  <Chip class="border-border-soft">{chip}</Chip>
+                ))}
+              </ul>
+            </li>
+          )}
+          {meta.map((item) => (
+            <li class="flex items-center gap-2.5">
+              <Icon name={item.icon} class="size-5 shrink-0 text-subtle" />
+              {item.datetime ? <time datetime={item.datetime}>{item.text}</time> : item.text}
+            </li>
+          ))}
+        </ul>
+      )
+    }
+  </Container>
+</Band>
+{trail && <Breadcrumb band trail={trail} />}

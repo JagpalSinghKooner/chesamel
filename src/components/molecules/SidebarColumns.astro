@@ -1,0 +1,24 @@
+---
+// SidebarColumns: live's detail layout (#44): from 1024px a 384px side
+// column on the start side, divided from the content by a rule, as on Blog
+// Post, Webinar, Report, Case Study and open-role pages. Below 1024px the
+// side column stacks above the content (live hides it there). It comes first
+// in the page's order too, as on live, so its headings lead into the body's.
+//
+// The side column is an <aside> named by `label` ("Blog Post details"). The
+// `sidebar` slot fills it, its groups 64px apart; the default slot is the
+// content. Classes passed go on the row.
+interface Props {
+  label: string;
+  class?: string;
+}
+
+const { label, class: className } = Astro.props;
+---
+
+<div class:list={['flex flex-col gap-16 lg:flex-row lg:items-start lg:gap-0', className]} data-component="sidebar-columns">
+  <aside aria-label={label} class="flex flex-col gap-16 lg:w-107 lg:shrink-0 lg:border-e lg:border-border lg:pe-11" data-sidebar>
+    <slot name="sidebar" />
+  </aside>
+  <div class="min-w-0 lg:flex-1 lg:ps-14"><slot /></div>
+</div>

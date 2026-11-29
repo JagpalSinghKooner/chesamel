@@ -44,6 +44,7 @@ export const roleGroups: RoleGroup[] = [
       { swatch: 'bg-inverse', use: 'Text on dark and coloured fills' },
       { swatch: 'bg-body-on-dark', use: 'Body text on dark bands' },
       { swatch: 'bg-muted-on-dark', use: 'Quiet text on dark bands' },
+      { swatch: 'bg-emphasis-on-dark', use: 'Indigo text on dark bands: a Podcast guest’s name (#44)' },
       { swatch: 'bg-body-on-indigo', use: 'Body text on Indigo' },
       { swatch: 'bg-label-on-indigo', use: 'Small labels on Indigo' },
       { swatch: 'bg-cta-band-text', use: 'The line under a call-to-action heading' },
@@ -133,6 +134,20 @@ export const roleGroups: RoleGroup[] = [
     ],
   },
   {
+    title: 'Podcast platforms',
+    roles: [
+      { swatch: 'bg-platform-spotify', use: 'Spotify’s green: an episode’s icon, hovered (#44)' },
+      { swatch: 'bg-platform-amazon', use: 'Amazon Music’s blue, as Spotify’s' },
+      { swatch: 'bg-platform-podcast-addict', use: 'Podcast Addict’s orange, as Spotify’s' },
+      { swatch: 'bg-platform-podchaser', use: 'Podchaser’s pink, as Spotify’s, and its tile on the light band' },
+      { swatch: 'bg-platform-spotify-on-light', use: 'Spotify’s tile on the light “Listen” band, darkened to 3:1' },
+      { swatch: 'bg-platform-amazon-on-light', use: 'Amazon Music’s tile, as Spotify’s' },
+      { swatch: 'bg-platform-podcast-addict-on-light', use: 'Podcast Addict’s tile, as Spotify’s' },
+      { swatch: 'bg-platform-hover', use: 'A platform tile or icon, hovered: a faint grey square' },
+      { swatch: 'bg-play-on-dark', use: 'An episode’s play button on the dark episode list' },
+    ],
+  },
+  {
     title: 'Tints and overlays',
     roles: [
       { swatch: 'bg-control-on-light', use: 'The Qatar link on the white header' },
@@ -174,6 +189,7 @@ export const roleGroups: RoleGroup[] = [
       { swatch: 'bg-rings-on-indigo', use: 'Rings on an Indigo hero' },
       { swatch: 'bg-rings-on-dark', use: 'Rings on the call-to-action band' },
       { swatch: 'bg-rings-on-band', use: 'Rings on a dark band' },
+      { swatch: 'bg-rings-on-role', use: 'Rings on an open role’s light hero, solid Indigo (#44)' },
       { swatch: 'bg-logo-on-dark', use: 'Logo on dark or Indigo' },
       { swatch: 'bg-logo-on-light', use: 'Logo on light' },
       { swatch: 'bg-logo-brand', use: 'Brandmark in Indigo' },

@@ -3,7 +3,7 @@
 
 import { getCollection, type CollectionEntry } from 'astro:content';
 import type { PillarSlug, IndustrySlug } from '../data/taxonomy';
-import { newestFirst, primaryPillar } from './shared';
+import { newestFirst } from './shared';
 
 export type CaseStudy = CollectionEntry<'caseStudies'>;
 export type Industry = CollectionEntry<'industries'>;
@@ -36,11 +36,9 @@ export async function getIndustries(): Promise<Industry[]> {
   return (await getCollection('industries')).sort((a, b) => a.data.order - b.data.order);
 }
 
-// "Our Related Case Studies": the newest that share an Industry with this one,
-// then the newest that share its main Pillar, never the Case Study itself.
+// "Our Related Case Studies" (#44): the newest Case Studies other than this
+// one. `all` is newest first (getCaseStudies). No Pillar or Industry
+// matching, as settled in #44.
 export function related(caseStudy: CaseStudy, all: CaseStudy[], limit = 3): CaseStudy[] {
-  const others = all.filter((c) => c.id !== caseStudy.id);
-  const sameIndustry = others.filter((c) => c.data.industries.some((i) => caseStudy.data.industries.includes(i)));
-  const samePillar = others.filter((c) => primaryPillar(c.data) === primaryPillar(caseStudy.data) && !sameIndustry.includes(c));
-  return [...sameIndustry, ...samePillar].slice(0, limit);
+  return all.filter((c) => c.id !== caseStudy.id).slice(0, limit);
 }

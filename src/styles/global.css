@@ -142,6 +142,20 @@
   color: var(--body);
 }
 
+/* A strip that fades out at both ends, as live's client-logo strip. The mask
+   only uses the gradient's opacity, so black here is not a colour on screen. */
+@utility mask-fade-x {
+  mask-image: linear-gradient(to right, transparent, black 8%, black 92%, transparent);
+}
+
+/* A <summary> drawing its own marker: `list-none` hides the triangle in most
+   browsers, and this hides Safari's (Team Member bio, Podcast "Read more"). */
+@layer base {
+  summary.list-none::-webkit-details-marker {
+    display: none;
+  }
+}
+
 /* The subtle role is allowed here: the text is large enough to pass AA. */
 @utility type-large {
   font-weight: 400;

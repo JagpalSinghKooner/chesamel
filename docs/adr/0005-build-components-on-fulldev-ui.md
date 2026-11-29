@@ -22,7 +22,7 @@ In `src/components/` and `src/layouts/`:
 - No inline `<svg>`. Use `Icon`, or a file in `src/design-system/` where it is the logo. `Icon` itself and `BrandmarkRings.astro`, whose rings animate one by one, are the exceptions.
 - No hex colours (and, everywhere in `src/` outside `theme.css`, no `rgb()` or other colour value and no class naming a colour: ADR-0006).
 - No `@keyframes` outside `src/styles/global.css`, `BrandmarkRings.astro` and `Hero.astro`.
-- No Tailwind arbitrary value for a size, spacing or breakpoint: `-[` followed by a number in `px`, `rem` or `em`, or `min-[` / `max-[`.
+- No Tailwind arbitrary value or variant (`p-[13px]`, `gap-[8%]`, `min-[1000px]:`, `[&>li]:`), in `src/pages/` too (#44). The few that no class expresses are allowed by name, each with its reason, in `ARBITRARY_ALLOWED` in `scripts/check-toolkit.ts`: state variants on an attribute (`data-[state=on]:`), `text-[length:inherit]`, named transitions, `fr` column tracks, image ratios, the 85% slide, and the two `calc()`/`min()` heights. A pseudo-element or mask that needs its own CSS is a utility in `global.css` (`mask-fade-x`).
 
 The Fulldev copies in `src/components/ui/` are exempt from every rule, so they stay as delivered.
 

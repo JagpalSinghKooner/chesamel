@@ -130,6 +130,8 @@
   --rings-on-light: rgb(117 66 255 / 0.24);
   --rings-on-dark: rgb(115 66 255);
   --rings-on-band: rgb(255 255 255 / 0.1);
+  /* An open role's light hero: solid Indigo, as live (#44). */
+  --rings-on-role: rgb(115 66 255);
 
   /* Logo colours the guidelines permit (Logo.astro). */
   --logo-on-dark: rgb(255 255 255);
@@ -206,6 +208,25 @@
 
   /* AA: live's Systango orange is rgb(240 147 0); under white text 2.4:1. The "Learn More" button on Systango's page. */
   --partner: rgb(168 103 0);
+
+  /* The podcast platforms' own colours (#44): the icons on the dark episode
+     list, hovered. Not Chesamel's colours, so the brand palette keeps them. */
+  --platform-spotify: rgb(30 215 96);
+  --platform-amazon: rgb(2 152 231);
+  --platform-podcast-addict: rgb(244 132 45);
+  --platform-podchaser: rgb(254 38 101);
+  /* AA: the same as icons on the light band's tiles, darkened to 3:1 on the
+     page (live's are 1.8, 2.9 and 2.4:1). Podchaser's passes as it is. */
+  --platform-spotify-on-light: rgb(23 163 73);
+  --platform-amazon-on-light: rgb(2 149 226);
+  --platform-podcast-addict-on-light: rgb(215 116 40);
+  /* A platform tile or icon, hovered: live's 10% grey square. */
+  --platform-hover: rgb(181 186 191 / 0.1);
+  /* AA: Indigo text on a dark band. Live's guest name is rgb(115 66 255), 3.2:1 at 18px. */
+  --emphasis-on-dark: rgb(146 108 255);
+  /* An episode's play button: live's Indigo at 30%, between the chip's 10%
+     and the icon button's 20%; hovered it takes `primary`. */
+  --play-on-dark: rgb(115 66 255 / 0.3);
 
   /* Fonts. Live sets everything in Figtree. */
   --font-heading: "Figtree Variable", var(--font-arabic), Helvetica, Arial, sans-serif;
@@ -308,6 +329,7 @@
   --rings-on-light: color-mix(in srgb, #7342ff 25%, transparent);
   --rings-on-dark: color-mix(in srgb, #ffffff 15%, transparent);
   --rings-on-band: color-mix(in srgb, #ffffff 15%, transparent);
+  --rings-on-role: var(--primary);
 
   --logo-on-dark: #ffffff;
   --logo-on-light: #141e25;
@@ -350,6 +372,18 @@
 
 
   --partner: #a86700;
+
+  --platform-spotify: #1ed760;
+  --platform-amazon: #0298e7;
+  --platform-podcast-addict: #f4842d;
+  --platform-podchaser: #fe2665;
+  --platform-spotify-on-light: #17a349;
+  --platform-amazon-on-light: #0295e2;
+  --platform-podcast-addict-on-light: #d77428;
+  --platform-hover: color-mix(in srgb, var(--border-strong) 10%, transparent);
+  /* The guidelines set text on Black in white, not Indigo. */
+  --emphasis-on-dark: var(--inverse);
+  --play-on-dark: color-mix(in srgb, var(--primary) 30%, transparent);
 
   /* The guidelines: Figtree, with DM Sans for subheadings. */
   --font-heading: "Figtree Variable", var(--font-arabic), Helvetica, Arial, sans-serif;
@@ -492,6 +526,7 @@
   --color-rings-on-light: var(--rings-on-light);
   --color-rings-on-dark: var(--rings-on-dark);
   --color-rings-on-band: var(--rings-on-band);
+  --color-rings-on-role: var(--rings-on-role);
 
   --color-logo-on-dark: var(--logo-on-dark);
   --color-logo-on-light: var(--logo-on-light);
@@ -560,4 +595,14 @@
   --color-search-panel: var(--search-panel);
   --color-control-on-light-hover: var(--control-on-light-hover);
   --color-partner: var(--partner);
+  --color-platform-spotify: var(--platform-spotify);
+  --color-platform-amazon: var(--platform-amazon);
+  --color-platform-podcast-addict: var(--platform-podcast-addict);
+  --color-platform-podchaser: var(--platform-podchaser);
+  --color-platform-spotify-on-light: var(--platform-spotify-on-light);
+  --color-platform-amazon-on-light: var(--platform-amazon-on-light);
+  --color-platform-podcast-addict-on-light: var(--platform-podcast-addict-on-light);
+  --color-platform-hover: var(--platform-hover);
+  --color-emphasis-on-dark: var(--emphasis-on-dark);
+  --color-play-on-dark: var(--play-on-dark);
 }

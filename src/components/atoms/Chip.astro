@@ -1,0 +1,14 @@
+---
+// Chip: one of an open role's facts ("Hybrid", "Full-Time") on a faint
+// Indigo fill, as live's Careers cards and open-role heroes show them. The
+// text stays dark grey: live's Indigo on the fill is 4.2:1, under AA
+// (ADR-0006). Classes passed set the border (the card's turns white on
+// hover, the hero's is soft grey). Renders an <li>; put it in a list.
+interface Props {
+  class?: string;
+}
+
+const { class: className } = Astro.props;
+---
+
+<li class:list={['border bg-chip px-5.5 py-4 text-base leading-none font-semibold', className]}><slot /></li>

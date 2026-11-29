@@ -1,0 +1,30 @@
+---
+// InsightClose: how a Blog Post, Case Study, Podcast or Webinar page ends, as
+// on live (#44): the share bar, then "Back to …" its own listing and "Let's
+// talk". Reports and open roles have neither.
+//   share  the share bar's label ("Share Post")
+//   title  the page's title, for the share links
+//   back   the listing to go back to: { label: "Back to Blog Posts", href }
+import Button from '../atoms/Button.astro';
+import ButtonRow from './ButtonRow.astro';
+import ShareBar from './ShareBar.astro';
+
+export interface Back {
+  label: string;
+  href: string;
+}
+
+interface Props {
+  share: string;
+  title: string;
+  back: Back;
+}
+
+const { share, title, back } = Astro.props;
+---
+
+<ShareBar label={share} title={title} />
+<ButtonRow>
+  <Button href={back.href} tone="light" back>{back.label}</Button>
+  <Button href="/contact/" tone="dark">Let’s talk</Button>
+</ButtonRow>

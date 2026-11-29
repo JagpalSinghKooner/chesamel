@@ -1,28 +1,18 @@
 ---
-// Case Studies at their original addresses, /case-studies/<slug>/. The layout
-// follows the live page: a light hero with the title, main Pillar and excerpt;
-// the date, objective and services beside the story; then the client logos
-// and "Our Related Case Studies". The card image isn't shown here, as on the
-// live site.
+// Case Studies at their original addresses, /case-studies/<slug>/, as on
+// live (#44): the hero with the title, main Pillar and excerpt; the story
+// beside the side column of its date, objective, Industries and services;
+// the share bar, "Back to Case Studies" and "Let's talk"; then the client
+// logos and "Our Related Case Studies". The card image isn't shown here, as
+// on the live site.
 import { render } from 'astro:content';
-import Base from '../../layouts/Base.astro';
-import Band from '../../components/atoms/Band.astro';
-import BrandmarkRings from '../../components/atoms/BrandmarkRings.astro';
-import Button from '../../components/atoms/Button.astro';
-import Container from '../../components/atoms/Container.astro';
-import Heading from '../../components/atoms/Heading.astro';
-import PillarLabel from '../../components/atoms/PillarLabel.astro';
+import InsightPage from '../../layouts/InsightPage.astro';
 import Prose from '../../components/atoms/Prose.astro';
-import Breadcrumb from '../../components/molecules/Breadcrumb.astro';
-import ButtonRow from '../../components/molecules/ButtonRow.astro';
 import LabelLinks from '../../components/molecules/LabelLinks.astro';
 import CaseStudySlider from '../../components/organisms/CaseStudySlider.astro';
-import ClientLogos from '../../components/organisms/home/ClientLogos.astro';
-import { insightTitle } from '../../components/lib/heading';
-import { heroRings } from '../../components/lib/rings';
+import { sidebarLabel } from '../../components/lib/heading';
 import { getCaseStudies, related, summariseCaseStudy, type CaseStudy } from '../../content/case-studies';
 import { formatDate, isoDate, primaryPillar } from '../../content/shared';
-import { labelAccents } from '../../data/pillars';
 import { insightSeo } from '../../lib/insight-seo';
 import { article } from '../../lib/structured-data';
 
@@ -35,48 +25,28 @@ const { caseStudy, all } = Astro.props as { caseStudy: CaseStudy; all: CaseStudy
 const { title, date, excerpt, objective, pillars, industries } = caseStudy.data;
 const { Content } = await render(caseStudy);
 const OUR_WORK = '/insights/our-work/';
-// The rings and the Pillar line take the main Pillar's accent, as on live.
-const accent = labelAccents[primaryPillar(caseStudy.data)];
 const { trail, seo } = insightSeo(caseStudy, [{ label: 'Our Work', href: OUR_WORK }, { label: title }], (story) => article('Article', story));
 ---
 
-<Base seo={seo}>
-  <Band labelledby="case-study-title" tone="muted" space="80/128" layered data-case-study-hero>
-    <BrandmarkRings accent={accent} class={heroRings} />
-    <Container>
-      <Heading level={1} id="case-study-title" class:list={[insightTitle, 'max-w-4xl text-hero-title']}>{title}</Heading>
-      <PillarLabel pillar={primaryPillar(caseStudy.data)} slash class="mt-6" />
-      <p class="type-subheading mt-4 max-w-3xl text-body">{excerpt}</p>
-    </Container>
-  </Band>
-  <Breadcrumb band trail={trail} />
-  <Container as="article" space="64/80" class="grid gap-12 lg:grid-cols-[1fr_2fr]">
-    <div class="flex flex-col gap-10">
-      <dl class="flex flex-col gap-8">
-        <div data-pagefind-ignore>
-          <dt class="type-tag">/ date</dt>
-          <dd class="mt-2"><time datetime={isoDate(date)}>{formatDate(date)}</time></dd>
-        </div>
-        <div>
-          <dt class="type-tag" data-pagefind-ignore>/ objective</dt>
-          <dd class="mt-2 text-heading">{objective}</dd>
-        </div>
-      </dl>
-      <LabelLinks pillars={pillars} industries={industries} placement="column" />
+<InsightPage title={title} seo={seo} trail={trail} pillar={primaryPillar(caseStudy.data)} sidebarLabel="Case Study details" share="Share Case Study" back={{ label: 'Back to Case Studies', href: OUR_WORK }}>
+  <p slot="hero" class="mt-1 max-w-3xl text-lg font-medium lg:text-xl">{excerpt}</p>
+  <Prose data-case-study-body><Content /></Prose>
+  <dl slot="sidebar" class="flex flex-col gap-16">
+    <div data-pagefind-ignore>
+      <dt class={sidebarLabel}>/ date</dt>
+      <dd class="mt-2 text-sm font-medium"><time datetime={isoDate(date)}>{formatDate(date)}</time></dd>
     </div>
     <div>
-      <Prose data-case-study-body><Content /></Prose>
-      <ButtonRow class="mt-16 border-t border-border pt-8">
-        <Button href={OUR_WORK} tone="dark">Back to Case Studies</Button>
-        <Button href="/what-we-do/" tone="light">Our Services</Button>
-      </ButtonRow>
+      <dt class={sidebarLabel} data-pagefind-ignore>/ objective</dt>
+      <dd class="mt-2 text-sm font-medium">{objective}</dd>
     </div>
-  </Container>
-  <ClientLogos />
+  </dl>
+  <LabelLinks slot="sidebar" pillars={pillars} industries={industries} placement="column" />
   <CaseStudySlider
+    slot="related"
     eyebrow="/ why not read more"
     heading="Our Related Case Studies"
     actions={[{ label: 'View All Case Studies', href: OUR_WORK, tone: 'outline' }]}
     caseStudies={related(caseStudy, all).map(summariseCaseStudy)}
   />
-</Base>
+</InsightPage>

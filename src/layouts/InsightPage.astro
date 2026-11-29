@@ -1,29 +1,69 @@
 ---
-// The page of one Insight: a Blog Post, Podcast, Webinar or Report. An
-// <article> at reading width, opening with the Insight header.
-// Props: `title`, `seo` (Seo.astro's props, from insightSeo), `trail` (the
-// breadcrumb back to its listing) and `pillar`. The `caption` slot fills the line under the title;
-// the default slot is the rest of the article.
+// The page of one Insight (a Blog Post, Case Study, Podcast, Webinar or
+// Report) or of an open role (RolePage), as on live (#44). An <article>: the light hero with its breadcrumb
+// strip, then the body, in two columns with a side column when the page
+// fills the `sidebar` slot, or at reading width when it doesn't. After the
+// article, live's dark client-logo strip, then "Our Related Blog Posts", or
+// the `related` slot in its place.
+//
+// Props:
+//   title, seo (Seo.astro's props, from insightSeo), trail, pillar, meta,
+//            chips, rings (InsightHero's)
+//   share, back   the share bar's label and the "Back to …" button
+//            (InsightClose); both or neither
+//   related  the Blog Posts for "Our Related Blog Posts" (latestBlogPosts)
+//   sidebarLabel  names the side column, when the page fills it ("Blog Post
+//            details")
+// Slots: the default (the body), `sidebar`, `hero` (under the Pillar line:
+// a Case Study's excerpt) and `related` (used when `related` isn't given).
 import Base from './Base.astro';
 import Container from '../components/atoms/Container.astro';
-import InsightHeader from '../components/organisms/InsightHeader.astro';
+import InsightClose, { type Back } from '../components/molecules/InsightClose.astro';
+import SidebarColumns from '../components/molecules/SidebarColumns.astro';
+import InsightHero, { type MetaItem } from '../components/organisms/InsightHero.astro';
+import RelatedBlogPosts from '../components/organisms/RelatedBlogPosts.astro';
+import ClientLogos from '../components/organisms/home/ClientLogos.astro';
 import type { Trail } from '../components/lib/trails';
+import type { BlogPostSummary } from '../content/blog';
 import type { PillarSlug } from '../data/taxonomy';
 import type { SeoProps } from '../lib/seo';
 
-interface Props {
+type Props = {
   title: string;
   seo: SeoProps;
   trail: Trail;
   pillar?: PillarSlug;
-}
+  meta?: MetaItem[];
+  chips?: string[];
+  rings?: 'pillar' | 'role';
+  related?: BlogPostSummary[];
+  sidebarLabel?: string;
+} & ({ share: string; back: Back } | { share?: never; back?: never });
 
-const { title, seo, trail, pillar } = Astro.props;
+const { title, seo, trail, pillar, meta, chips, rings, share, back, related, sidebarLabel = 'Details' } = Astro.props;
+const hasSidebar = Astro.slots.has('sidebar');
 ---
 
 <Base seo={seo}>
-  <Container as="article" width="narrow" space="64/80">
-    <InsightHeader trail={trail} pillar={pillar} title={title}><slot name="caption" /></InsightHeader>
-    <slot />
-  </Container>
+  <article>
+    <InsightHero title={title} pillar={pillar} trail={trail} meta={meta} chips={chips} rings={rings}><slot name="hero" /></InsightHero>
+    <Container width={hasSidebar ? 'wide' : 'narrow'} space="32/104">
+      {
+        hasSidebar ? (
+          <SidebarColumns label={sidebarLabel}>
+            <slot />
+            {share && back && <InsightClose share={share} title={title} back={back} />}
+            <slot name="sidebar" slot="sidebar" />
+          </SidebarColumns>
+        ) : (
+          <>
+            <slot />
+            {share && back && <InsightClose share={share} title={title} back={back} />}
+          </>
+        )
+      }
+    </Container>
+  </article>
+  <ClientLogos tone="dark" />
+  {related ? <RelatedBlogPosts posts={related} /> : <slot name="related" />}
 </Base>

@@ -1,0 +1,40 @@
+---
+// "Our Related Blog Posts": the Black band at the foot of a Blog Post,
+// Podcast, Webinar, Report or open-role page, as on live (#44). The eyebrow
+// "/ why not read more", a "View All Blog Posts" button, and the Blog Post
+// cards in a Slider: one per view on phones, two from 768px, three from
+// 1024px. Other pages' cards, so site search leaves it out (#13).
+// Props: `posts`, the 3 latest Blog Posts other than the page's own
+// (latestBlogPosts in src/content/blog.ts), and `headingLevel` (2 by
+// default; the cards' titles sit one below).
+import BlogPostCard from '../molecules/BlogPostCard.astro';
+import SliderBand from '../molecules/SliderBand.astro';
+import SliderItem from '../molecules/SliderItem.astro';
+import { below, type HeadingLevel } from '../lib/heading';
+import type { BlogPostSummary } from '../../content/blog';
+
+interface Props {
+  posts: BlogPostSummary[];
+  headingLevel?: HeadingLevel;
+}
+
+const { posts, headingLevel = 2 } = Astro.props;
+---
+
+<SliderBand
+  id="related-blog-posts"
+  heading="Our Related Blog Posts"
+  eyebrow="/ why not read more"
+  level={headingLevel}
+  actions={[{ label: 'View All Blog Posts', href: '/insights/blog/', tone: 'outline' }]}
+  data-component="related-blog-posts"
+  data-pagefind-ignore
+>
+  {
+    posts.map((post) => (
+      <SliderItem class="md:basis-1/2 lg:basis-1/3">
+        <BlogPostCard post={post} tone="dark" headingLevel={below(headingLevel)} />
+      </SliderItem>
+    ))
+  }
+</SliderBand>

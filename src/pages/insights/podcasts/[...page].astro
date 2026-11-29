@@ -1,13 +1,17 @@
 ---
 // Podcast: every episode of Chesamel Unplugged, newest first. Unlike the live
 // listing, each card links to the episode's own page. 3 episodes a page
-// (#42): later pages are /insights/podcasts/page/N/.
+// (#42): later pages are /insights/podcasts/page/N/. As on live (#44): the
+// "Listen to Chesamel Unplugged" band with "Listen now" and the platform
+// tiles, then the episodes on a Black band.
 import type { GetStaticPaths } from 'astro';
 import Base from '../../../layouts/Base.astro';
 import Band from '../../../components/atoms/Band.astro';
 import Button from '../../../components/atoms/Button.astro';
 import Container from '../../../components/atoms/Container.astro';
 import Heading from '../../../components/atoms/Heading.astro';
+import PlatformLinks from '../../../components/molecules/PlatformLinks.astro';
+import { showLinks } from '../../../data/podcast';
 import Pager from '../../../components/molecules/Pager.astro';
 import PodcastCard from '../../../components/molecules/PodcastCard.astro';
 import CaseStudySlider from '../../../components/organisms/CaseStudySlider.astro';
@@ -38,17 +42,20 @@ const trail = insightsTrail({ label: 'Podcast' });
 <Base seo={{ ...pagedMeta(pageMeta(BASE), current, last), breadcrumb: trail }}>
   <ListingRedirect base={BASE} last={last} />
   <InsightsHero heading="Podcast" trail={trail} text="Listen to the latest episodes in our podcast series, Chesamel Unplugged." />
-  <Band labelledby="listen" tone="dark" space="48">
-    <Container class="flex flex-wrap items-center justify-between gap-6">
-      <Heading level={2} look="heading-2" id="listen" class="text-inverse">Listen to Chesamel Unplugged</Heading>
-      <Button href="https://open.spotify.com/show/3vQMN7K3w5z6T23vDhipjt" tone="outline">Listen now</Button>
+  <Band labelledby="listen">
+    <Container class="flex flex-col gap-6 lg:flex-row lg:items-center lg:justify-between lg:gap-24">
+      <Heading level={2} look="heading-2" id="listen" class="lg:w-5/12">Listen to Chesamel Unplugged</Heading>
+      <div class="flex flex-wrap-reverse items-center justify-end gap-7">
+        <Button href={showLinks.spotify} tone="light">Listen now</Button>
+        <PlatformLinks listen={showLinks} tone="light" all listClass="gap-7" />
+      </div>
     </Container>
   </Band>
-  <SectionBand id="episodes" heading="Latest episodes" eyebrow="/ explore our" eyebrowLook="caption" space="64/80" width="medium">
-    <CardGrid columns="one" class="mt-10">
+  <SectionBand id="episodes" heading="Latest episodes" eyebrow="/ explore our" tone="dark">
+    <CardGrid columns="one" class="mt-15">
       {podcasts.map((p) => <li><PodcastCard podcast={p} /></li>)}
     </CardGrid>
-    <Pager last={last} current={current} href={pageHref(BASE)} label="Podcast pages" />
+    <Pager last={last} current={current} href={pageHref(BASE)} label="Podcast pages" tone="dark" />
   </SectionBand>
   <CtaBlock
     heading="Feature on our podcast"

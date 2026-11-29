@@ -1,5 +1,7 @@
 ---
-// A Podcast episode of Chesamel Unplugged at its original address. The live
+// A Podcast episode of Chesamel Unplugged at its original address (#44): the
+// hero with its date and guest, then the episode at reading width, where to
+// listen, the share bar and buttons, and "Our Related Blog Posts". The live
 // page falls back to the Blog Post template and leaves out the guest and the
 // platform links; both are shown here.
 import { render } from 'astro:content';
@@ -7,7 +9,8 @@ import InsightPage from '../../layouts/InsightPage.astro';
 import Figure from '../../components/atoms/Figure.astro';
 import Prose from '../../components/atoms/Prose.astro';
 import LabelLinks from '../../components/molecules/LabelLinks.astro';
-import ListenLinks from '../../components/molecules/ListenLinks.astro';
+import PlatformLinks from '../../components/molecules/PlatformLinks.astro';
+import { latestBlogPosts } from '../../content/blog';
 import { getNewest, type Podcast } from '../../content/insight-items';
 import { formatDate, isoDate, primaryPillar } from '../../content/shared';
 import { insightSeo } from '../../lib/insight-seo';
@@ -24,13 +27,21 @@ const platforms = Object.values(listen).filter((href) => href !== undefined);
 const { trail, seo } = insightSeo(podcast, [{ label: 'Podcast', href: '/insights/podcasts/' }], (story) => podcastEpisode({ ...story, listen: platforms }));
 ---
 
-<InsightPage title={title} seo={seo} trail={trail} pillar={primaryPillar(podcast.data)}>
-  <Fragment slot="caption">
-    <span>with our guest <strong class="font-semibold text-heading">{guest}</strong></span>
-    <time datetime={isoDate(date)}>{formatDate(date)}</time>
-  </Fragment>
-  {image && <Figure src={image.src} alt={image.alt} class="mt-10" />}
-  <Prose class="mt-10"><Content /></Prose>
-  <ListenLinks listen={listen} episode={title} class="mt-10" />
+<InsightPage
+  title={title}
+  seo={seo}
+  trail={trail}
+  pillar={primaryPillar(podcast.data)}
+  meta={[
+    { icon: 'calendar', text: formatDate(date), datetime: isoDate(date) },
+    { icon: 'mic', text: `with our guest ${guest}` },
+  ]}
+  share="Share Podcast"
+  back={{ label: 'Back to Podcasts', href: '/insights/podcasts/' }}
+  related={await latestBlogPosts()}
+>
+  {image && <Figure src={image.src} alt={image.alt} class="mb-10" />}
+  <Prose><Content /></Prose>
+  <PlatformLinks listen={listen} episode={title} tone="light" label class="mt-10" listClass="gap-3.5" />
   <LabelLinks pillars={pillars} />
 </InsightPage>
