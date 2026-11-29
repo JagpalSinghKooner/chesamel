@@ -25,12 +25,14 @@ Each ticket runs in a fresh context window. Starting or finishing a ticket: foll
 Tickets are run by Site Agents on GitHub Actions (`anthropics/claude-code-action`), posting as the `chesamel-bot` GitHub App, never from a chat (ADR-0009). Three jobs stay separate:
 
 - **Deciding:** a fresh chat per topic, which only writes decisions into tickets and ADRs. It never runs, merges or queues tickets.
-- **Running:** the Developer and the Reviewer on GitHub Actions. Agents start only from labels or comments made by the Project Manager (`JagpalSinghKooner`) or `chesamel-bot`, and ignore everyone else. Every trigger reaches the dispatcher through one entry point, `repository_dispatch`, so a Slack relay can be added later without changing it.
+- **Running:** the six Roles (Coordinator, Content Writer, Designer, Developer, SEO Specialist and Reviewer) on GitHub Actions. A ticket names its Role with one `role:` label. Agents start only from labels or comments made by the Project Manager (`JagpalSinghKooner`) or `chesamel-bot`, and ignore everyone else. Every trigger reaches the dispatcher through one entry point, `repository_dispatch`, so a Slack relay can be added later without changing it.
 - **Remembering:** GitHub only: tickets, labels, pull requests and the pinned status issue.
 
 **Chats post as the bot.** A Deciding chat or a local window posts on GitHub as `chesamel-bot`, never with the Project Manager's login: run `export GH_TOKEN=$(node scripts/bot-token.mjs)` first (it mints a one-hour App token from the key in the Mac's Keychain, #23 and #74) and commit as `chesamel-bot[bot]`. So a bot comment never counts as the Project Manager: only a comment typed from `JagpalSinghKooner`'s own account restarts a `needs-info` or `needs-human` ticket.
 
-**Bootstrap exception:** the core tickets (#23, #16, #17, #24) and the status issue (#77) are worked from fresh local windows the Project Manager opens, because the harness can't run them before it exists. The Project Manager merges each.
+**Bootstrap exception:** the engine's tickets (#23, #16, #17, #24) and the status issue (#77) are worked from fresh local windows the Project Manager opens, because the harness can't run them before it exists. The Project Manager merges each.
+
+**Requests before Slack:** the Project Manager writes a plain request as a GitHub issue from their own account, and the Coordinator splits it into Role tickets (#79). Slack (#18, #19) comes after the parity work and before the employee trial (#20), which comes before the DNS switch (#21, ADR-0009).
 
 The overnight-lane coordinator (a chat running tickets in parallel worktrees and merging them) is retired.
 

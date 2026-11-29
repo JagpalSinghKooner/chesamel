@@ -1,6 +1,6 @@
 # Site Agents work as a team of Roles, coordinated through GitHub tickets
 
-Narrowed by ADR-0009 (29 Nov 2026) for the first version: Site Agents run on GitHub Actions as `chesamel-bot`, with only a Developer and a Reviewer, no Coordinator and no Slack until after launch, and at most 2 fix rounds before escalation.
+Narrowed a little by ADR-0009 (29 Nov 2026): Site Agents run on GitHub Actions as `chesamel-bot`, with all six Roles built before the parity work. Until Slack exists (#18, #19, before go-live), the Project Manager writes requests as GitHub issues for the Coordinator and approves on GitHub. A ticket gets at most 2 fix rounds before escalation.
 
 Rather than one generalist agent, the site is run by a team of Site Agents, each holding one Role: Coordinator, Content Writer, Designer, Developer, SEO Specialist and Reviewer. The Project Manager is the only one who can create or change a Role. Requesters talk only to the Coordinator, in Slack. The Coordinator asks clarifying questions, splits each Change Request into GitHub tickets with blocking order, and copies the Requester's name and original words into every ticket. Roles hand work to each other through those tickets: for example, the Designer's Design Brief is posted as the handoff on a ticket that blocks the Developer's ticket. Agents wake only when their ticket or message arrives.
 

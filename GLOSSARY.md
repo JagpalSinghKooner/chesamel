@@ -27,7 +27,7 @@ A single ask from a Requester to change the site, for example "publish this docu
 _Avoid_: Ticket, task, job
 
 **Site Agent**:
-An AI agent that carries out Change Requests on the site. Every Site Agent holds exactly one Role and is treated like an employee. In the first version (ADR-0009) Site Agents are the Developer and the Reviewer, running on GitHub Actions and posting as the `chesamel-bot` GitHub App; they work tickets the Project Manager wrote, not Change Requests.
+An AI agent that carries out Change Requests on the site. Every Site Agent holds exactly one Role and is treated like an employee. Site Agents run on GitHub Actions and post as the `chesamel-bot` GitHub App (ADR-0009). Until Slack exists, the Change Requests they work come from the Project Manager, written as GitHub issues.
 _Avoid_: Bot, AI, assistant
 
 **Design Brief**:
