@@ -14,7 +14,9 @@ const resultLinks = (page: Page) => panel(page).locator('.pf-result-link');
 // each query's results, best first.
 async function ask(page: Page, queries: string[]): Promise<string[][]> {
   return page.evaluate(async (queries) => {
-    const pagefind = await import(/* @vite-ignore */ '/pagefind/pagefind.js');
+    // Served by the built site, so not a module TypeScript can see.
+    const bundle: string = '/pagefind/pagefind.js';
+    const pagefind = await import(/* @vite-ignore */ bundle);
     await pagefind.init();
     const answers: string[][] = [];
     for (const query of queries) {
