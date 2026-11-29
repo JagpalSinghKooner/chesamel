@@ -11,6 +11,8 @@ test.describe('header looks', () => {
     const header = page.locator('[data-header]');
     await expect(header).toHaveAttribute('data-variant', 'home');
     await expect(header).toHaveCSS('position', 'fixed');
+    // The pointer starts at the top-left corner, over the header.
+    await page.mouse.move(700, 800);
     await expect(header).toHaveAttribute('data-tone', 'dark');
     await header.hover();
     await expect(header).toHaveAttribute('data-tone', 'light');
