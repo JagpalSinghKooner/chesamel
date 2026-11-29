@@ -330,6 +330,7 @@ These change how the site is built and run, not what visitors see.
 | Colours come from one theme file, with `live` and `brand` palettes | ADR-0006, PR #56 |
 | Copy live 1:1 before any redesign; sizes are theme variables, not rounded; the parity work comes before Arabic and the CMS | ADR-0008, PR #64 |
 | Building blocks are organised from smallest to largest, and any pattern used twice becomes a shared piece | ADR-0007, PR #57 |
+| The `Policy check` makes a pull request that touches a risky path (page deletion, URLs and redirects, forms and HubSpot, core Design System tokens, the rules themselves) wait for the Project Manager's approval on its latest commit, and fails AI attribution and a Change Request missing its Requester; `.github/CODEOWNERS` names the Project Manager as owner of the whole-file risky paths | #16 |
 | AI attribution is blocked in commits, pull requests and comments | PR #34 |
 | Automated tests run two at a time on GitHub | #46, PR #47 |
 | Tickets for the team of site agents, with no site change: #16, #17, #18, #19, #20, #23, #24, #25, #26 | Spec #1, ADR-0004 |

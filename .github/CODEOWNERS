@@ -1,4 +1,36 @@
-# Only the Project Manager creates or changes a Role (ADR-0004, #23).
-# #16 adds the risky paths and the other rule paths to this file.
-/site-agents/developer/ @JagpalSinghKooner
-/site-agents/reviewer/ @JagpalSinghKooner
+# Risky paths and the rules themselves wait for the Project Manager (#16,
+# ADR-0009 decisions 7 and 13). Only whole files and folders are listed here.
+# The `Policy check` (.github/policy/policy.ts) also enforces what CODEOWNERS
+# can't express: deleted or renamed pages and content files, changed lines
+# inside global.css's @theme blocks, and changed or deleted tests (a new test
+# file is fine, so tests/ is not listed, decision 29).
+
+# URL or redirect changes
+/public/_redirects @JagpalSinghKooner
+/public/_headers @JagpalSinghKooner
+/urls/ @JagpalSinghKooner
+/astro.config.mjs @JagpalSinghKooner
+
+# Forms or HubSpot
+/src/data/forms.ts @JagpalSinghKooner
+/src/data/consent.ts @JagpalSinghKooner
+/src/components/organisms/Form.astro @JagpalSinghKooner
+/src/components/organisms/CookieBanner.astro @JagpalSinghKooner
+/src/components/molecules/FormField.astro @JagpalSinghKooner
+/src/components/lib/form.ts @JagpalSinghKooner
+/src/components/lib/form-styles.ts @JagpalSinghKooner
+
+# Core Design System tokens
+/src/styles/theme.css @JagpalSinghKooner
+/src/data/theme.ts @JagpalSinghKooner
+/src/design-system/colours.ts @JagpalSinghKooner
+
+# The rules themselves. site-agents/ covers every Role folder (#23) and
+# company-knowledge.md; only the Project Manager creates or changes a Role.
+/site-agents/ @JagpalSinghKooner
+/AGENTS.md @JagpalSinghKooner
+/GLOSSARY.md @JagpalSinghKooner
+/docs/adr/ @JagpalSinghKooner
+/.github/ @JagpalSinghKooner
+/.claude/ @JagpalSinghKooner
+/docs/agents/ @JagpalSinghKooner
