@@ -1,0 +1,150 @@
+{
+  "$comment": [
+    "Role scope (#95, ADR-0009 decisions 30 and 31). Only the Project Manager changes this file: it is a rule path.",
+    "The Policy check reads it from main, never from the pull request. A change outside the ticket's Role waits for the Project Manager's approval on the head commit.",
+    "files: globs a Role may add, change or delete (* is one path segment, ** any number). except: globs taken back out.",
+    "contentFiles: files checked field by field. A Role whose files include one may change only the fields its fields list allows.",
+    "Fields are dotted paths into the frontmatter: * is one key or list index, ** any number. body is the Markdown body; sections is adding, removing or reordering Sections.",
+    "@group names a field group. A field on no list is out of scope for every Role (Q45).",
+    "Answers recorded on #95: Q56 (more wording keys and the Content Writer's countryCode and job.countries), Q57 (more design keys), Q58 (the Project Manager's own pull requests skip Role scope), Q59 (uploads are shared by the Content Writer and the Developer)."
+  ],
+  "contentFiles": ["src/content/**/*.md"],
+  "fieldGroups": {
+    "design": [
+      "**.space",
+      "**.space.top",
+      "**.space.bottom",
+      "**.tone",
+      "**.layout",
+      "**.type",
+      "**.imageSide",
+      "**.icon",
+      "sections",
+      "order",
+      "sections.**.pillar",
+      "sections.**.members.*",
+      "sections.**.social",
+      "sections.**.src"
+    ],
+    "seo": ["seoTitle", "seoDescription", "seoImage"],
+    "alt": ["**.alt"],
+    "wording": [
+      "**.title",
+      "**.subtitle",
+      "**.eyebrow",
+      "**.heading",
+      "**.intro",
+      "**.text",
+      "**.paragraphs.*",
+      "**.tagline",
+      "**.excerpt",
+      "**.note",
+      "**.listLabel",
+      "sections.**.items.*",
+      "**.label",
+      "**.href",
+      "**.value",
+      "**.summary",
+      "**.linkLabel",
+      "**.list.*",
+      "**.details.*",
+      "body"
+    ]
+  },
+  "roles": {
+    "coordinator": {
+      "files": [],
+      "fields": []
+    },
+    "content-writer": {
+      "files": ["src/content/**/*.md", "public/wp-content/uploads/**", "docs/changes-from-live.md"],
+      "fields": [
+        "@wording",
+        "@alt",
+        "date",
+        "author",
+        "pillars.*",
+        "industries.*",
+        "image.src",
+        "photo.src",
+        "hero.src",
+        "client",
+        "objective",
+        "guest",
+        "video",
+        "listen.**",
+        "relatedPosts.**",
+        "caseStudies.**",
+        "name",
+        "role",
+        "teams.*",
+        "linkedin",
+        "email",
+        "city",
+        "address.*",
+        "postalCode",
+        "country",
+        "countryCode",
+        "phone",
+        "directions",
+        "job.employmentType",
+        "job.remote",
+        "job.city",
+        "job.countries.*",
+        "posted",
+        "employer"
+      ]
+    },
+    "designer": {
+      "files": [],
+      "fields": []
+    },
+    "seo-specialist": {
+      "files": [
+        "public/_redirects",
+        "urls/**",
+        "src/data/seo.ts",
+        "src/data/page-seo.json",
+        "src/lib/seo.ts",
+        "src/lib/insight-seo.ts",
+        "src/lib/structured-data.ts",
+        "src/lib/share-image.ts",
+        "src/components/organisms/Seo.astro",
+        "src/pages/robots.txt.ts",
+        "src/pages/llms.txt.ts",
+        "src/noindex.mjs",
+        "scripts/seo-from-live.ts",
+        "scripts/url-inventory.ts",
+        "public/images/share/**",
+        "src/content/**/*.md",
+        "docs/changes-from-live.md"
+      ],
+      "fields": ["@seo"]
+    },
+    "developer": {
+      "files": ["**"],
+      "except": [
+        "public/_redirects",
+        "urls/**",
+        "src/data/seo.ts",
+        "src/data/page-seo.json",
+        "src/lib/seo.ts",
+        "src/lib/insight-seo.ts",
+        "src/lib/structured-data.ts",
+        "src/lib/share-image.ts",
+        "src/components/organisms/Seo.astro",
+        "src/pages/robots.txt.ts",
+        "src/pages/llms.txt.ts",
+        "src/noindex.mjs",
+        "scripts/seo-from-live.ts",
+        "scripts/url-inventory.ts",
+        "public/images/share/**"
+      ],
+      "fields": ["@design"]
+    },
+    "reviewer": {
+      "files": [],
+      "fields": []
+    }
+  }
+}

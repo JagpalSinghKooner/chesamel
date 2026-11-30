@@ -1,7 +1,9 @@
 // Fixture pull requests for the `Policy check` (#16), one per rule and case.
 // tests/policy-check.spec.ts runs each through evaluate() in `Build and test`.
 
+import { readFileSync } from 'node:fs';
 import type { ChangedFile, PolicyInput, Review } from './policy.ts';
+import type { Scopes } from './scope.ts';
 
 export interface Fixture {
   name: string;
@@ -295,5 +297,217 @@ export const FIXTURES: Fixture[] = [
     input: pr({ files: [file('src/styles/global.css', 'removed')] }),
     conclusion: 'failure',
     rules: ['risky-path'],
+  },
+];
+
+// Role scope (#95): each Role's pull request against site-agents/scopes.json.
+// tests/role-scope.spec.ts runs these, checking each names what waits.
+
+export interface ScopeFixture extends Fixture {
+  /** Exactly what the check names as out of scope. */
+  outOfScope: string[];
+}
+
+export const SCOPES = JSON.parse(readFileSync('site-agents/scopes.json', 'utf8')) as Scopes;
+
+const PAGE = `---
+title: Our Culture
+hero:
+  title: Our Culture
+  subtitle: Take a look
+sections:
+  - type: intro
+    heading: Our Vision
+    paragraphs:
+      - We aspire to bring people together.
+    image: { src: /wp-content/uploads/2025/01/a.png, alt: "" }
+    links:
+      - { label: Who We Are, href: /who-we-are/, tone: light }
+  - type: cards
+    heading: Our values
+    tone: dark
+    layout: boxes
+    items:
+      - { heading: Teamwork, text: Finding the right collaborators., icon: users }
+  - type: logos
+    tone: light
+seoTitle: Culture | Chesamel
+---
+
+The body.
+`;
+
+const POST = `---
+title: "A new Insight"
+date: "2026-11-30T09:00:00Z"
+author: "chesamel"
+hero: {"src":"/wp-content/uploads/2026/11/new.jpg","alt":"A team at work"}
+pillars: ["marketing-engine"]
+industries: []
+---
+
+What we learned.
+`;
+
+const PAGE_FILE = 'src/content/pages/culture.md';
+const POST_FILE = 'src/content/blog/a-new-insight.md';
+const edit = (from: string, to: string, text = PAGE) => {
+  if (!text.includes(from)) throw new Error(`fixture text not found: ${from}`);
+  return text.replace(from, to);
+};
+
+/** A pull request for ticket #200 labelled `role:<role>`; each content file changes from PAGE (or nothing, when added) to `heads`. */
+const scoped = (role: string | null, files: ChangedFile[], heads: Record<string, string> = {}, over: Partial<PolicyInput> = {}): PolicyInput =>
+  pr({
+    body: 'Ticket: #200',
+    files,
+    scope: {
+      scopes: SCOPES,
+      ticket: 200,
+      role,
+      contents: Object.fromEntries(
+        files
+          .filter((f) => f.filename.startsWith('src/content/') && f.filename.endsWith('.md'))
+          .map((f) => [f.filename, { base: f.status === 'added' ? undefined : PAGE, head: heads[f.filename] ?? PAGE }]),
+      ),
+    },
+    ...over,
+  });
+
+const inScope = (name: string, input: PolicyInput): ScopeFixture => ({ name, input, conclusion: 'success', outOfScope: [] });
+const waits = (name: string, input: PolicyInput, outOfScope: string[]): ScopeFixture => ({
+  name,
+  input,
+  conclusion: 'failure',
+  rules: ['role-scope'],
+  approvalOnly: true,
+  outOfScope,
+});
+
+const pageEdit = (role: string, from: string, to: string) => scoped(role, [file(PAGE_FILE)], { [PAGE_FILE]: edit(from, to) });
+// The logos Section moved from last to first.
+const REORDERED = edit('  - type: logos\n    tone: light\n', '').replace('sections:\n', 'sections:\n  - type: logos\n    tone: light\n');
+const UNLISTED = 'hubspotFormId: 00000000-0000-0000-0000-000000000000\nseoTitle:';
+const BUTTON = 'src/components/atoms/Button.astro';
+
+export const SCOPE_FIXTURES: ScopeFixture[] = [
+  // The Developer: everything but the SEO files, and design fields only.
+  inScope('the Developer changes a Component', scoped('developer', [file(BUTTON)])),
+  inScope(
+    'the Developer adds a Section photo under uploads (Q59) and a register row',
+    scoped('developer', [file('public/wp-content/uploads/2026/11/a.png', 'added'), file('docs/changes-from-live.md')]),
+  ),
+  inScope('the Developer changes a design field', pageEdit('developer', '    layout: boxes\n', '    layout: grid\n')),
+  inScope('the Developer sets a Section space', pageEdit('developer', '  - type: logos\n', '  - type: logos\n    space: 72/112\n')),
+  inScope('the Developer reorders Sections', scoped('developer', [file(PAGE_FILE)], { [PAGE_FILE]: REORDERED })),
+  inScope('the Developer changes a Section image path (Q57)', pageEdit('developer', '2025/01/a.png', '2025/01/b.png')),
+  inScope('the Developer changes a card icon', pageEdit('developer', 'icon: users', 'icon: star')),
+  waits('the Developer changes an SEO file', scoped('developer', [file('src/lib/seo.ts'), file(BUTTON)]), ['src/lib/seo.ts']),
+  waits('the Developer changes a share image', scoped('developer', [file('public/images/share/culture.png')]), ['public/images/share/culture.png']),
+  waits('the Developer changes wording', pageEdit('developer', 'heading: Our Vision', 'heading: Our Mission'), [`${PAGE_FILE}: sections.0.heading`]),
+  waits('the Developer changes the body', pageEdit('developer', 'The body.', 'A new body.'), [`${PAGE_FILE}: body`]),
+  waits('the Developer changes an seo field', pageEdit('developer', 'Culture | Chesamel', 'Our Culture | Chesamel'), [`${PAGE_FILE}: seoTitle`]),
+  waits('the Developer changes alt text in a content file', pageEdit('developer', 'alt: ""', 'alt: A photo'), [`${PAGE_FILE}: sections.0.image.alt`]),
+  waits(
+    'the Developer adds a Section with wording',
+    pageEdit('developer', '  - type: logos\n', '  - type: cta\n    heading: Talk to us\n  - type: logos\n'),
+    [`${PAGE_FILE}: sections.2.heading`],
+  ),
+  inScope('the Developer passes once the Project Manager approves the head commit', {
+    ...pageEdit('developer', 'heading: Our Vision', 'heading: Our Mission'),
+    reviews: [review('APPROVED')],
+  }),
+  waits(
+    'an approval of an older commit does not count',
+    { ...pageEdit('developer', 'heading: Our Vision', 'heading: Our Mission'), reviews: [review('APPROVED', OLD)] },
+    [`${PAGE_FILE}: sections.0.heading`],
+  ),
+
+  // The Content Writer: content .md files, wording, alt and entry metadata.
+  inScope(
+    'the Content Writer rewords a heading and the body',
+    scoped('content-writer', [file(PAGE_FILE)], { [PAGE_FILE]: edit('The body.', 'New words.', edit('Our Vision', 'Our Mission')) }),
+  ),
+  inScope('the Content Writer writes alt text', pageEdit('content-writer', 'alt: ""', 'alt: A photo')),
+  inScope('the Content Writer changes a button label and link (Q56)', pageEdit('content-writer', '{ label: Who We Are, href: /who-we-are/', '{ label: About us, href: /about/')),
+  inScope(
+    'the Content Writer adds a new Insight with its image and a register row',
+    scoped('content-writer', [file(POST_FILE, 'added'), file('public/wp-content/uploads/2026/11/new.jpg', 'added'), file('docs/changes-from-live.md')], {
+      [POST_FILE]: POST,
+    }),
+  ),
+  waits('the Content Writer changes a Component', scoped('content-writer', [file(BUTTON)]), [BUTTON]),
+  waits('the Content Writer changes a content schema', scoped('content-writer', [file('src/content/page-schemas.ts')]), ['src/content/page-schemas.ts']),
+  waits('the Content Writer changes a design field', pageEdit('content-writer', '    layout: boxes\n', '    layout: grid\n'), [`${PAGE_FILE}: sections.1.layout`]),
+  waits('the Content Writer reorders Sections', scoped('content-writer', [file(PAGE_FILE)], { [PAGE_FILE]: REORDERED }), [`${PAGE_FILE}: sections`]),
+  waits('the Content Writer changes an seo field', pageEdit('content-writer', 'Culture | Chesamel', 'Our Culture'), [`${PAGE_FILE}: seoTitle`]),
+  waits(
+    'the Content Writer adds a new Insight with an seo field',
+    scoped('content-writer', [file(POST_FILE, 'added')], { [POST_FILE]: edit('industries: []\n', 'industries: []\nseoTitle: "New"\n', POST) }),
+    [`${POST_FILE}: seoTitle`],
+  ),
+  {
+    ...waits(
+      'the Content Writer adds a new Page, which needs tests/pages.ts and design fields',
+      scoped('content-writer', [file('src/content/pages/new.md', 'added'), file('tests/pages.ts')], { 'src/content/pages/new.md': PAGE }),
+      [
+        'src/content/pages/new.md: sections.0.image.src, sections.0.links.0.tone, sections.0.type, sections.1.items.0.icon, sections.1.layout, sections.1.tone, sections.1.type, sections.2.tone, sections.2.type, seoTitle',
+        'tests/pages.ts',
+      ],
+    ),
+    // Changing tests/pages.ts is a risky path too (#16).
+    rules: ['risky-path', 'role-scope'],
+  },
+
+  // The SEO Specialist: the SEO files and the seo* fields.
+  inScope(
+    'the SEO Specialist changes the SEO files and a share image',
+    scoped('seo-specialist', [
+      file('src/lib/seo.ts'),
+      file('src/data/page-seo.json'),
+      file('src/components/organisms/Seo.astro'),
+      file('public/images/share/a.png', 'added'),
+      file('docs/changes-from-live.md'),
+    ]),
+  ),
+  inScope('the SEO Specialist changes an seo field', pageEdit('seo-specialist', 'Culture | Chesamel', 'Our Culture | Chesamel')),
+  waits('the SEO Specialist changes wording', pageEdit('seo-specialist', 'heading: Our Vision', 'heading: Vision'), [`${PAGE_FILE}: sections.0.heading`]),
+  waits('the SEO Specialist changes a Component', scoped('seo-specialist', [file(BUTTON)]), [BUTTON]),
+  {
+    // Deleting a content file is a risky path too (#16).
+    ...waits('the SEO Specialist deletes a content file', scoped('seo-specialist', [file(PAGE_FILE, 'removed')]), [`${PAGE_FILE} (a content file deleted)`]),
+    rules: ['risky-path', 'role-scope'],
+  },
+
+  // Roles with no files.
+  ...['coordinator', 'designer', 'reviewer'].map((role) =>
+    waits(`the ${role} Role changes any file`, scoped(role, [file('docs/changes-from-live.md')]), ['docs/changes-from-live.md']),
+  ),
+
+  // A field on no list waits for every Role (Q45).
+  waits('an unlisted field waits for the Developer', pageEdit('developer', 'seoTitle:', UNLISTED), [`${PAGE_FILE}: hubspotFormId`]),
+  waits('an unlisted field waits for the Content Writer', pageEdit('content-writer', 'seoTitle:', UNLISTED), [`${PAGE_FILE}: hubspotFormId`]),
+
+  // Frontmatter it can't read waits rather than guess.
+  waits('frontmatter it cannot read waits', pageEdit('content-writer', 'title: Our Culture\nhero:', 'title: |\n  Our Culture\nhero:'), [
+    `${PAGE_FILE} (its frontmatter could not be read: line 1: anchors, aliases, tags and block scalars are not supported)`,
+  ]),
+
+  // The ticket and its Role.
+  waits('a ticket with no role: label waits', scoped(null, [file(BUTTON)]), ['#200 has no single `role:` label']),
+  waits('a Role not in scopes.json waits', scoped('poet', [file(BUTTON)]), ['`role:poet` is not in site-agents/scopes.json']),
+  waits(
+    'a pull request with no ticket waits',
+    { ...scoped('developer', [file(BUTTON)]), scope: { scopes: SCOPES, ticket: null, role: null, contents: {} } },
+    ['no ticket: the body has no `Ticket: #<n>` line and the branch is not `<n>-slug`'],
+  ),
+  inScope("the Project Manager's own pull request skips Role scope (Q58)", { ...scoped(null, [file('src/lib/seo.ts')]), author: 'JagpalSinghKooner' }),
+  {
+    name: 'Role scope next to AI attribution is not approval-only',
+    input: scoped('content-writer', [file(BUTTON)], {}, { commitMessages: ['Fix\n\nCo-Authored-By: Claude <noreply@anthropic.com>'] }),
+    conclusion: 'failure',
+    rules: ['role-scope', 'ai-attribution'],
+    approvalOnly: false,
+    outOfScope: [BUTTON],
   },
 ];

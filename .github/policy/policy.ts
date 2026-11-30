@@ -7,10 +7,15 @@
 //     current head commit (a pull request the Project Manager opened passes);
 //   - a commit message or its body carries AI attribution;
 //   - it belongs to a Change Request and its body lacks the Requester's name
-//     or their quoted words.
-// Only the first can be cured by an approval, so a failure that is nothing but
-// a missing approval is marked `approvalOnly`, and #24 never wakes the
+//     or their quoted words;
+//   - it changes a file, or a field inside a content file, outside its
+//     ticket's Role scope (#95, site-agents/scopes.json, scope.ts), unless
+//     the Project Manager approved the head commit or opened it (Q58).
+// Only a risky path and Role scope can be cured by an approval, so a failure
+// that is nothing but those is marked `approvalOnly`, and #24 never wakes the
 // Developer for it.
+
+import { outOfScope, type ScopeInput } from './scope.ts';
 
 export const PROJECT_MANAGER = 'JagpalSinghKooner';
 
@@ -40,10 +45,12 @@ export interface PolicyInput {
   isChangeRequest: boolean;
   /** src/styles/global.css on the base and head, when the pull request changes it. */
   globalCss?: { base: string; head: string };
+  /** Role scope (#95). run.ts always sets it; the #16 fixtures leave it out to test the other rules alone. */
+  scope?: ScopeInput;
 }
 
 export interface Failure {
-  rule: 'risky-path' | 'ai-attribution' | 'requester';
+  rule: 'risky-path' | 'role-scope' | 'ai-attribution' | 'requester';
   message: string;
   files?: string[];
 }
@@ -53,6 +60,8 @@ export interface PolicyResult {
   failures: Failure[];
   /** Risky files touched, approved or not. */
   riskyFiles: string[];
+  /** Files and fields outside the ticket's Role scope, approved or not (#95). */
+  outOfScope: string[];
   approved: boolean;
   /** The only failure is the missing approval. */
   approvalOnly: boolean;
@@ -215,6 +224,18 @@ export function evaluate(input: PolicyInput): PolicyResult {
     });
   }
 
+  // #95: a change outside the ticket's Role waits like a risky path. The
+  // Project Manager's own pull requests skip it (Q58).
+  const scoped = input.scope && input.author !== PROJECT_MANAGER ? outOfScope(input.files, input.scope) : [];
+  if (scoped.length && !approved) {
+    const role = input.scope?.role ? `\`role:${input.scope.role}\`` : 'its Role';
+    failures.push({
+      rule: 'role-scope',
+      message: `Changes something outside ${role}'s scope (site-agents/scopes.json), so it waits for the Project Manager's approval on the current head commit.`,
+      files: scoped,
+    });
+  }
+
   const tagged = [
     ...input.commitMessages.filter((m) => ATTRIBUTION.test(m)).map((m) => `commit: ${m.split('\n')[0]}`),
     ...(ATTRIBUTION.test(input.body) ? ['the pull request body'] : []),
@@ -234,20 +255,25 @@ export function evaluate(input: PolicyInput): PolicyResult {
     conclusion: failures.length ? 'failure' : 'success',
     failures,
     riskyFiles,
+    outOfScope: scoped,
     approved,
-    approvalOnly: failures.length > 0 && failures.every((f) => f.rule === 'risky-path'),
+    approvalOnly: failures.length > 0 && failures.every((f) => f.rule === 'risky-path' || f.rule === 'role-scope'),
   };
 }
 
 /** Marks a failure that only the Project Manager's approval can clear; #24 reads it. */
 export const APPROVAL_ONLY_MARKER = '<!-- policy-check: approval-only -->';
-/** Marks the one risky-path comment, so it is posted once per pull request. */
+/** Marks the one risky-path or Role scope comment, so it is posted once per pull request. */
 export const COMMENT_MARKER = '<!-- policy-check: risky-path -->';
 
 export function report(result: PolicyResult): { title: string; summary: string } {
   if (result.conclusion === 'success') {
-    const title = result.riskyFiles.length ? 'Passed: risky paths approved by, or opened by, the Project Manager' : 'Passed';
-    return { title, summary: result.riskyFiles.length ? `Risky files:\n${result.riskyFiles.map((f) => `- \`${f}\``).join('\n')}` : 'No rule failed.' };
+    const waived = [
+      ...(result.riskyFiles.length ? [`Risky files:\n${result.riskyFiles.map((f) => `- \`${f}\``).join('\n')}`] : []),
+      ...(result.outOfScope.length ? [`Outside the Role's scope:\n${result.outOfScope.map((f) => `- \`${f}\``).join('\n')}`] : []),
+    ];
+    const title = waived.length ? 'Passed: approved by, or opened by, the Project Manager' : 'Passed';
+    return { title, summary: waived.length ? waived.join('\n\n') : 'No rule failed.' };
   }
   const title = result.approvalOnly
     ? "Waiting for the Project Manager's approval (approval only)"
