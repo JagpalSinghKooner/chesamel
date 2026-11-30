@@ -38,6 +38,13 @@ Tickets are run by Site Agents on GitHub Actions (`anthropics/claude-code-action
 
 **Role folders:** each Role reads its own folder and nothing from another's (#23). The Developer: `site-agents/developer/` (`role.md`, `lessons.md`). The Reviewer: `site-agents/reviewer/`. Every Role first loads `site-agents/company-knowledge.md`. Only the Project Manager changes them (`.github/CODEOWNERS`).
 
+**The engine** (#17): three workflows, with their rules in `.github/agents/engine.ts` and tests in `tests/site-agents-engine.spec.ts`.
+
+- **`forwarder.yml`** turns a `ready-for-agent` label, the Project Manager's comment on a `needs-info` or `needs-human` ticket, the Project Manager removing `needs-human`, a merged pull request and a manual run into `repository_dispatch`. It drops anything from anyone else.
+- **`dispatcher.yml`** listens only to `repository_dispatch` (payload in `docs/agents/handoff.md`). After a merge it posts the pull request's `## Handoff` on the ticket and each ticket it unblocks, closes the ticket (and a split parent with its last child), and starts the Developer on any agent pull request that now conflicts. Then it starts frontier tickets, lowest number first, at most 3 carrying `in-progress`. A ticket whose Role has no `role-<role>.yml` yet is left alone.
+- **`role-developer.yml`** works one ticket: it reads only a context file a step wrote, may run only the commands in `engine.ts`, opens a pull request labelled `agent-pr` with `Ticket: #<n>`, and stops with `needs-info` (a question) or `needs-human` (a cap: 300 turns or 120 minutes). The model is the repository variable `AGENT_MODEL`.
+- Until #76, the Project Manager merges a Developer pull request by hand, after reading it.
+
 **Role scope:** each Role's files and content-file fields are listed in `site-agents/scopes.json` (a rule path), and the `Policy check` makes a change outside its ticket's Role wait for the Project Manager (#95).
 
 **The repo is public:** nothing confidential (client details, prices, employee data) goes in tickets, comments or code.

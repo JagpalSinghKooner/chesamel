@@ -1,0 +1,111 @@
+name: Site Agents dispatcher
+
+# The one entry point (#17 item 2, ADR-0009 decision 12): it listens only to
+# repository_dispatch, with client_payload { kind, ticket, actor, message }
+# (docs/agents/handoff.md). A plain script, no model call. It checks the
+# payload's actor again, since a relay may call it directly.
+#
+# - after-merge (kind `merged`): posts the handoff, closes the ticket and a
+#   finished split parent, as chesamel-bot. The only job here holding a secret,
+#   through the `agents` environment; it never checks out a pull request.
+# - event: this payload's own work (a restart's label, `request-done`,
+#   conflicted agent pull requests), with GITHUB_TOKEN.
+# - fill: starts frontier tickets, at most 3 in flight, in one `dispatcher`
+#   concurrency group so two events never start the same ticket. Role jobs
+#   are started with GITHUB_TOKEN (actions: write), so the App needs no
+#   Actions permission.
+
+on:
+  repository_dispatch:
+    types: [site-agents]
+
+permissions: {}
+
+jobs:
+  after-merge:
+    name: After merge
+    if: >-
+      github.event.client_payload.kind == 'merged' &&
+      contains(fromJSON('["JagpalSinghKooner","chesamel-bot[bot]"]'), github.event.client_payload.actor)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment: agents
+    permissions: {}
+    steps:
+      - id: token
+        uses: actions/create-github-app-token@v3
+        with:
+          app-id: ${{ secrets.CHESAMEL_BOT_APP_ID }}
+          private-key: ${{ secrets.CHESAMEL_BOT_PRIVATE_KEY }}
+          permission-contents: write # repository_dispatch for request-done
+          permission-issues: write
+          permission-pull-requests: read
+
+      - uses: actions/checkout@v7
+        with:
+          ref: main
+          persist-credentials: false
+          sparse-checkout: .github/agents
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .node-version
+
+      - run: node .github/agents/after-merge.ts
+        env:
+          GITHUB_TOKEN: ${{ steps.token.outputs.token }}
+          PR_NUMBER: ${{ github.event.client_payload.message }}
+
+  event:
+    name: This event
+    needs: after-merge
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      actions: write
+      issues: write
+      pull-requests: read
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: main
+          persist-credentials: false
+          sparse-checkout: .github/agents
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .node-version
+
+      - run: node .github/agents/dispatch.ts
+        env:
+          STEP: event
+          GITHUB_TOKEN: ${{ github.token }}
+
+  fill:
+    name: Fill free slots
+    needs: [after-merge, event]
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    concurrency:
+      group: dispatcher
+      cancel-in-progress: false
+    permissions:
+      actions: write
+      issues: write
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: main
+          persist-credentials: false
+          sparse-checkout: .github/agents
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .node-version
+
+      - run: node .github/agents/dispatch.ts
+        env:
+          STEP: fill
+          GITHUB_TOKEN: ${{ github.token }}

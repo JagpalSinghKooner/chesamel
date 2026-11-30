@@ -1,0 +1,77 @@
+// After a merge (#17 item 4), for a pull request labelled `agent-pr`: posts its
+// `## Handoff` on the ticket and on each ticket it unblocks, removes
+// `in-progress`, closes the ticket, and closes a split parent once its last
+// child is closed, firing `request-done` (decision 40, Q11). The dispatcher
+// job that runs next starts the next frontier ticket and the conflict merges.
+//
+// Runs in .github/workflows/dispatcher.yml as chesamel-bot, with a token
+// minted for this job only. It never checks out or runs the pull request.
+//
+//   GITHUB_TOKEN=… GITHUB_REPOSITORY=owner/repo PR_NUMBER=123 node .github/agents/after-merge.ts
+
+import { AGENT_PR, BOT, IN_PROGRESS, PROJECT_MANAGER, extractHandoff, handoffComment, parentDone, ticketOf } from './engine.ts';
+import { HttpError, all, api, dispatch, post, removeLabel, type Issue } from './github.ts';
+
+const number = Number(process.env.PR_NUMBER);
+if (!number) throw new Error('PR_NUMBER is required');
+
+interface Pull {
+  number: number;
+  html_url: string;
+  merged_at: string | null;
+  body: string | null;
+  head: { ref: string };
+  labels: { name: string }[];
+}
+
+const marker = (ticket: number) => `<!-- handoff: #${ticket} via pull request #${number} -->`;
+
+async function commentOnce(n: number, body: string, mark: string) {
+  const comments = await all<{ body: string }>(`/issues/${n}/comments`, 1000);
+  if (comments.some((c) => c.body.includes(mark))) return console.log(`#${n} already has it`);
+  await post(`/issues/${n}/comments`, { body: `${mark}\n${body}` });
+  console.log(`Posted on #${n}`);
+}
+
+async function main() {
+  const pr = await api<Pull>(`/pulls/${number}`);
+  if (!pr.merged_at) return console.log(`#${number} is not merged`);
+  if (!pr.labels.some((l) => l.name === AGENT_PR)) return console.log(`#${number} has no ${AGENT_PR} label: a local window posts its own handoff`);
+  const ticket = ticketOf(pr.body, pr.head.ref);
+  if (!ticket) return console.log(`#${number} names no ticket`);
+
+  const issue = await api<Issue>(`/issues/${ticket}`);
+  const handoff = extractHandoff(pr.body);
+  if (!handoff) {
+    await commentOnce(
+      ticket,
+      `@${PROJECT_MANAGER}, ${pr.html_url} merged without a \`## Handoff\` section (Q6), so #${ticket} stays open. Post the handoff and close it by hand.`,
+      `<!-- no-handoff: #${number} -->`,
+    );
+    await removeLabel(ticket, IN_PROGRESS);
+    return;
+  }
+
+  const comment = handoffComment(ticket, issue.title, pr.html_url, handoff);
+  const unblocks = (await all<Issue>(`/issues/${ticket}/dependencies/blocking`, 200)).filter((i) => i.state === 'open');
+  for (const n of [ticket, ...unblocks.map((i) => i.number)]) await commentOnce(n, comment, marker(ticket));
+
+  await removeLabel(ticket, IN_PROGRESS);
+  if (issue.state === 'open') await post(`/issues/${ticket}`, { state: 'closed', state_reason: 'completed' }, 'PATCH');
+  console.log(`Closed #${ticket}`);
+
+  // Decision 40: a split parent closes with its last child, which starts the
+  // Coordinator's whole-request check (decision 35) through the entry point.
+  const parent = await api<Issue>(`/issues/${ticket}/parent`).catch((e: HttpError) => {
+    if (e.status === 404) return null;
+    throw e;
+  });
+  if (!parent || parent.state !== 'open') return;
+  const children = await all<Issue>(`/issues/${parent.number}/sub_issues`, 100);
+  if (!parentDone(children.map((c) => ({ open: c.state === 'open' })))) return console.log(`Parent #${parent.number} still has open children`);
+  await post(`/issues/${parent.number}`, { state: 'closed', state_reason: 'completed' }, 'PATCH');
+  console.log(`Closed parent #${parent.number}`);
+  await dispatch({ kind: 'request-done', ticket: parent.number, actor: BOT, message: `last child #${ticket} closed` });
+}
+
+await main();

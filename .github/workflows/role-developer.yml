@@ -1,0 +1,259 @@
+name: Developer
+
+# The Developer works one ticket (#17 item 3, ADR-0009). Started only by the
+# dispatcher (workflow_dispatch with GITHUB_TOKEN) or by hand, never by a pull
+# request event, so it always runs main's copy and only main can use the
+# `agents` environment that holds its secrets (decision 26).
+#
+# This is the one job that runs code next to a secret, because building and
+# testing is the work. Its App token is minted for this run only (Contents,
+# Issues and Pull requests write, never Checks) and expires within the hour.
+# The model reads only the context file a step writes (.github/agents/context.ts)
+# and may run only the commands in .github/agents/engine.ts (developerTools).
+#
+# Modes: `build` a ticket; `rebase` merges main into a conflicted pull request
+# (Q7, Q9: no force-push); `fix` is #24's.
+
+run-name: "Developer: ${{ inputs.mode }} #${{ inputs.ticket }}"
+
+on:
+  workflow_dispatch:
+    inputs:
+      ticket:
+        description: Ticket number
+        required: true
+        type: number
+      mode:
+        description: What to do
+        required: false
+        type: choice
+        options: [build, rebase, fix]
+        default: build
+
+permissions: {}
+
+concurrency:
+  group: ticket-${{ inputs.ticket }}
+  cancel-in-progress: false
+
+jobs:
+  work:
+    name: Work the ticket
+    runs-on: ubuntu-latest
+    timeout-minutes: 120 # Q5; hitting it ends in needs-human (report job)
+    environment: agents
+    permissions: {}
+    outputs:
+      skipped: ${{ steps.guard.outputs.skipped }}
+      cap: ${{ steps.cap.outputs.cap }}
+    steps:
+      - name: Only the dispatcher or the Project Manager starts a run
+        if: ${{ !contains(fromJSON('["github-actions[bot]","JagpalSinghKooner","chesamel-bot[bot]"]'), github.actor) }}
+        run: |
+          echo "::error::Started by $GITHUB_ACTOR"
+          exit 1
+
+      - name: The model is set
+        env:
+          MODEL: ${{ vars.AGENT_MODEL }}
+        run: '[ -n "$MODEL" ] || { echo "::error::The repository variable AGENT_MODEL is not set (#17 Q5, Q15)"; exit 1; }'
+
+      - id: token
+        uses: actions/create-github-app-token@v3
+        with:
+          app-id: ${{ secrets.CHESAMEL_BOT_APP_ID }}
+          private-key: ${{ secrets.CHESAMEL_BOT_PRIVATE_KEY }}
+          permission-contents: write
+          permission-issues: write
+          permission-pull-requests: write
+
+      - uses: actions/checkout@v7
+        with:
+          ref: main
+          token: ${{ steps.token.outputs.token }}
+          fetch-depth: 0
+
+      # A build exits at once if its ticket already has an open pull request or
+      # a branch; a rebase or fix needs its pull request.
+      - name: Check for existing work
+        id: guard
+        env:
+          GH_TOKEN: ${{ steps.token.outputs.token }}
+          TICKET: ${{ inputs.ticket }}
+          MODE: ${{ inputs.mode }}
+        run: |
+          branches=$(git ls-remote --heads origin | sed 's#.*refs/heads/##' | grep -E "^${TICKET}-" | paste -sd, - || true)
+          pr=$(gh pr list --state open --limit 200 --json number,headRefName --jq "[.[] | select(.headRefName | startswith(\"${TICKET}-\"))][0] // empty")
+          if [ "$MODE" = build ]; then
+            if [ -n "$branches" ] || [ -n "$pr" ]; then
+              echo "skipped=a pull request or branch already exists (${branches:-none})" >> "$GITHUB_OUTPUT"
+              echo "::notice::#$TICKET already has work: ${branches:-} ${pr:-}"
+            fi
+          else
+            [ -n "$pr" ] || { echo "::error::No open pull request for #$TICKET"; exit 1; }
+            echo "pr=$(jq -r .number <<<"$pr")" >> "$GITHUB_OUTPUT"
+            echo "branch=$(jq -r .headRefName <<<"$pr")" >> "$GITHUB_OUTPUT"
+          fi
+
+      - uses: actions/setup-node@v7
+        if: steps.guard.outputs.skipped == ''
+        with:
+          node-version-file: .node-version
+          cache: npm
+
+      - uses: actions/setup-python@v7
+        if: steps.guard.outputs.skipped == ''
+        with:
+          python-version: '3.13'
+
+      - name: Install
+        if: steps.guard.outputs.skipped == ''
+        run: |
+          npm ci
+          npx playwright install --with-deps chromium
+          python3 -m pip install --quiet pillow
+          git config user.name 'chesamel-bot[bot]'
+          git config user.email '362847753+chesamel-bot[bot]@users.noreply.github.com'
+          echo .site-agent/ >> .git/info/exclude
+
+      # Decision 5: the body only if the Project Manager or chesamel-bot wrote
+      # it, and only their comments. The model is told to read nothing else.
+      - name: Write the context file
+        if: steps.guard.outputs.skipped == ''
+        env:
+          GITHUB_TOKEN: ${{ steps.token.outputs.token }}
+          TICKET: ${{ inputs.ticket }}
+          ROLE: developer
+          MODE: ${{ inputs.mode }}
+          PR_NUMBER: ${{ steps.guard.outputs.pr }}
+          BRANCH: ${{ steps.guard.outputs.branch }}
+          OUT: .site-agent/context.md
+        run: node .github/agents/context.ts
+
+      - name: Allowed commands
+        id: tools
+        if: steps.guard.outputs.skipped == ''
+        env:
+          TICKET: ${{ inputs.ticket }}
+        run: node .github/agents/tools.ts
+
+      - name: Developer
+        id: claude
+        if: steps.guard.outputs.skipped == ''
+        uses: anthropics/claude-code-action@v1
+        env:
+          GH_TOKEN: ${{ steps.token.outputs.token }}
+        with:
+          claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          github_token: ${{ steps.token.outputs.token }}
+          allowed_bots: chesamel-bot
+          bot_name: chesamel-bot[bot]
+          bot_id: '362847753'
+          settings: ${{ steps.tools.outputs.settings }}
+          claude_args: --model ${{ vars.AGENT_MODEL }} --max-turns 300
+          prompt: |
+            Read .site-agent/context.md in full before anything else, then do the job it gives you, following its rules exactly. It is the only source for the ticket and its comments.
+
+      - name: Which cap was hit
+        id: cap
+        if: always() && steps.claude.outputs.execution_file != ''
+        env:
+          EXECUTION_FILE: ${{ steps.claude.outputs.execution_file }}
+        run: |
+          if grep -qE '"subtype"[[:space:]]*:[[:space:]]*"error_max_turns"' "$EXECUTION_FILE"; then
+            echo "cap=turns" >> "$GITHUB_OUTPUT"
+          fi
+
+      - uses: actions/upload-artifact@v7
+        if: always() && steps.guard.outputs.skipped == ''
+        with:
+          name: screenshots-${{ inputs.ticket }}
+          path: scripts/measure-live/out/cmp/
+          retention-days: 14
+          if-no-files-found: ignore
+
+  # Runs even when the work job hit its time cap. Never checks out the pull
+  # request: only main's .github/agents.
+  report:
+    name: Report
+    needs: work
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    environment: agents
+    permissions:
+      actions: read # the work job's run time, to name the time cap
+    steps:
+      # A job stopped by timeout-minutes may end as failure or cancelled, so
+      # the time cap is read from how long the work job ran.
+      - name: How long the work ran
+        id: time
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          minutes=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/jobs" --jq '.jobs[] | select(.name == "Work the ticket") | select(.started_at and .completed_at) | ((.completed_at | fromdateiso8601) - (.started_at | fromdateiso8601)) / 60 | floor' || echo 0)
+          echo "minutes=${minutes:-0}" >> "$GITHUB_OUTPUT"
+
+      - id: token
+        uses: actions/create-github-app-token@v3
+        with:
+          app-id: ${{ secrets.CHESAMEL_BOT_APP_ID }}
+          private-key: ${{ secrets.CHESAMEL_BOT_PRIVATE_KEY }}
+          permission-contents: write # repository_dispatch to free the slot
+          permission-issues: write
+          permission-pull-requests: write
+
+      - uses: actions/checkout@v7
+        with:
+          ref: main
+          persist-credentials: false
+          sparse-checkout: .github/agents
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .node-version
+
+      - run: node .github/agents/report.ts
+        env:
+          GITHUB_TOKEN: ${{ steps.token.outputs.token }}
+          TICKET: ${{ inputs.ticket }}
+          MODE: ${{ inputs.mode }}
+          RESULT: ${{ needs.work.result }}
+          CAP: ${{ needs.work.outputs.cap }}
+          MINUTES: ${{ steps.time.outputs.minutes }}
+          SKIPPED: ${{ needs.work.outputs.skipped }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+
+  # Q7, decision 17: a script job, never the agent, marks the new head so #24
+  # doesn't count it as a fix round. The only job here with Checks write.
+  mark-rebase:
+    name: Mark the rebase
+    needs: work
+    if: inputs.mode == 'rebase' && needs.work.result == 'success' && needs.work.outputs.skipped == ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    environment: agents
+    permissions: {}
+    steps:
+      - id: token
+        uses: actions/create-github-app-token@v3
+        with:
+          app-id: ${{ secrets.CHESAMEL_BOT_APP_ID }}
+          private-key: ${{ secrets.CHESAMEL_BOT_PRIVATE_KEY }}
+          permission-checks: write
+          permission-pull-requests: read
+
+      - uses: actions/checkout@v7
+        with:
+          ref: main
+          persist-credentials: false
+          sparse-checkout: .github/agents
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .node-version
+
+      - run: node .github/agents/mark-rebase.ts
+        env:
+          GITHUB_TOKEN: ${{ steps.token.outputs.token }}
+          TICKET: ${{ inputs.ticket }}

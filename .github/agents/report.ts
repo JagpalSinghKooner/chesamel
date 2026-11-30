@@ -1,0 +1,66 @@
+// Closes out one Role run (#17 items 3 and 4, Q1, Q5). A separate job in the
+// Role's workflow, so it runs even when the work job hit its time cap:
+//
+// - a cap hit or a failed run: `needs-human` and a comment naming the cap or the run;
+// - a `needs-info` or `needs-human` stop: the slot is freed;
+// - a build that opened its pull request: `agent-pr` is made sure of;
+// - a build that ended with neither: `needs-human`.
+//
+// Freeing a slot removes `in-progress` and fires `freed`, so the dispatcher
+// starts the next frontier ticket. It never checks out the pull request.
+
+import { AGENT_PR, BOT, IN_PROGRESS, NEEDS_HUMAN, NEEDS_INFO, PROJECT_MANAGER, whichCap } from './engine.ts';
+import { all, api, dispatch, labels, post, removeLabel, type Issue } from './github.ts';
+
+const ticket = Number(process.env.TICKET);
+const mode = process.env.MODE ?? 'build';
+const result = process.env.RESULT ?? ''; // needs.work.result
+const cap = process.env.CAP ?? ''; // 'turns' when the execution file says so
+const minutes = Number(process.env.MINUTES ?? 0); // how long the work job ran
+const skipped = process.env.SKIPPED ?? '';
+const run = process.env.RUN_URL ?? '';
+if (!ticket) throw new Error('TICKET is required');
+
+const CAPS = { turns: 'the turn cap (`--max-turns 300`)', time: 'the time cap (`timeout-minutes: 120`)' } as const;
+
+async function freeSlot(why: string) {
+  await removeLabel(ticket, IN_PROGRESS);
+  await dispatch({ kind: 'freed', ticket, actor: BOT, message: why });
+}
+
+async function stop(text: string) {
+  await post(`/issues/${ticket}/labels`, { labels: [NEEDS_HUMAN] });
+  await post(`/issues/${ticket}/comments`, { body: `@${PROJECT_MANAGER}, ${text}\n\nRun: ${run}\n\nTake \`${NEEDS_HUMAN}\` off, or comment here, to restart it from the latest \`main\` (Q14).` });
+  await freeSlot(`#${ticket} stopped: needs-human`);
+}
+
+async function ownPulls() {
+  const pulls = await all<{ number: number; html_url: string; head: { ref: string }; labels: { name: string }[] }>(`/pulls?state=open`, 500);
+  return pulls.filter((p) => p.head.ref.startsWith(`${ticket}-`));
+}
+
+async function main() {
+  const issue = await api<Issue>(`/issues/${ticket}`);
+  const capHit = whichCap(cap, result, minutes);
+
+  if (capHit) return stop(`the ${mode} run on #${ticket} stopped at ${CAPS[capHit]} (Q5).`);
+  if (result !== 'success') return stop(`the ${mode} run on #${ticket} failed before it finished.`);
+
+  if (skipped) {
+    // The guard found work already there. A pull request means the ticket is in hand.
+    if ((await ownPulls()).length) return console.log(`#${ticket}: ${skipped}; its pull request is open`);
+    return stop(`#${ticket} wasn't started: ${skipped}, but no pull request is open for it. Delete the leftover branch, then restart.`);
+  }
+
+  if (labels(issue).some((l) => l === NEEDS_INFO || l === NEEDS_HUMAN)) return freeSlot(`#${ticket} stopped to ask`);
+  if (mode !== 'build') return console.log(`#${ticket}: ${mode} run finished`);
+
+  const pulls = await ownPulls();
+  if (!pulls.length) return stop(`the build run on #${ticket} ended without a pull request or a question.`);
+  for (const p of pulls) {
+    if (!p.labels.some((l) => l.name === AGENT_PR)) await post(`/issues/${p.number}/labels`, { labels: [AGENT_PR] });
+    console.log(`#${ticket}: ${p.html_url}`);
+  }
+}
+
+await main();

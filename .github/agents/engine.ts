@@ -1,0 +1,269 @@
+// The Site Agent engine's rules (#17, ADR-0009), as pure functions with no
+// network, so tests/site-agents-engine.spec.ts can run them on fixtures.
+// The scripts beside this file call them from the workflows:
+//
+//   forward.ts     .github/workflows/forwarder.yml   triggers -> repository_dispatch
+//   dispatch.ts    .github/workflows/dispatcher.yml  fills free slots from the frontier
+//   after-merge.ts .github/workflows/dispatcher.yml  handoff, close, parent, request-done
+//   context.ts     .github/workflows/role-developer.yml  the pre-filtered context file
+//   report.ts      .github/workflows/role-developer.yml  caps, stops and freed slots
+//   mark-rebase.ts .github/workflows/role-developer.yml  the neutral `Rebase` check
+
+export const PROJECT_MANAGER = 'JagpalSinghKooner';
+export const BOT = 'chesamel-bot[bot]';
+/** The only accounts whose labels, comments, merges and ticket bodies count (decision 5). */
+export const TRUSTED = [PROJECT_MANAGER, BOT] as const;
+export const MAX_IN_FLIGHT = 3; // decision 9
+/** repository_dispatch's event type: the one entry point (decision 12). */
+export const EVENT_TYPE = 'site-agents';
+
+export const READY = 'ready-for-agent';
+export const IN_PROGRESS = 'in-progress';
+export const NEEDS_INFO = 'needs-info';
+export const NEEDS_HUMAN = 'needs-human';
+export const AGENT_PR = 'agent-pr';
+const STOPS = [NEEDS_INFO, NEEDS_HUMAN];
+
+export const isTrusted = (login: string | undefined | null) => !!login && (TRUSTED as readonly string[]).includes(login);
+
+/**
+ * The one payload every trigger becomes (decision 12), documented in
+ * docs/agents/handoff.md so a Slack relay can send the same thing.
+ * - `ready`: a ticket was labelled `ready-for-agent`.
+ * - `restart`: the Project Manager answered a `needs-info` or `needs-human` ticket.
+ * - `merged`: a pull request merged; `ticket` is its ticket (or null), `message` its number.
+ * - `manual`: someone ran the forwarder by hand, with or without a ticket.
+ * - `freed`: a run stopped and gave its slot back.
+ * - `request-done`: a split parent closed with its last child (Q11); `ticket` is the parent.
+ */
+export type Kind = 'ready' | 'restart' | 'merged' | 'manual' | 'freed' | 'request-done';
+export const KINDS: readonly Kind[] = ['ready', 'restart', 'merged', 'manual', 'freed', 'request-done'];
+
+export interface Payload {
+  kind: Kind;
+  ticket: number | null;
+  actor: string;
+  message: string;
+}
+
+// Only the fields of GitHub's webhook payloads the forwarder reads.
+export interface GitHubEvent {
+  action?: string;
+  sender?: { login: string };
+  label?: { name: string };
+  issue?: { number: number; labels?: { name: string }[]; pull_request?: unknown };
+  comment?: { user?: { login: string }; html_url?: string };
+  pull_request?: { number: number; merged?: boolean; body?: string | null; head?: { ref: string } };
+  inputs?: { ticket?: string };
+}
+
+const labelNames = (issue: GitHubEvent['issue']) => (issue?.labels ?? []).map((l) => l.name);
+
+/** `Ticket: #<n>` in a pull request body, else the `<n>-slug` branch. */
+export function ticketOf(body: string | null | undefined, branch?: string): number | null {
+  const named = (body ?? '').match(/^Ticket:\s*#(\d+)\b/m);
+  if (named) return Number(named[1]);
+  const fromBranch = branch?.match(/^(\d+)-/);
+  return fromBranch ? Number(fromBranch[1]) : null;
+}
+
+/**
+ * Turns one GitHub event into the payload, or null when it must not reach the
+ * dispatcher. Anyone other than the Project Manager or chesamel-bot is ignored
+ * (decision 5), and only the Project Manager restarts a ticket (decision 15).
+ */
+export function toPayload(eventName: string, event: GitHubEvent, actor?: string): Payload | null {
+  const sender = event.sender?.login ?? actor ?? '';
+  switch (eventName) {
+    case 'issues': {
+      const issue = event.issue;
+      if (!issue || issue.pull_request) return null;
+      if (event.action === 'labeled' && event.label?.name === READY && isTrusted(sender)) {
+        return { kind: 'ready', ticket: issue.number, actor: sender, message: `#${issue.number} labelled ${READY}` };
+      }
+      // #24's restart: the Project Manager takes `needs-human` off.
+      if (event.action === 'unlabeled' && event.label?.name === NEEDS_HUMAN && sender === PROJECT_MANAGER) {
+        return { kind: 'restart', ticket: issue.number, actor: sender, message: `${NEEDS_HUMAN} removed from #${issue.number}` };
+      }
+      return null;
+    }
+    case 'issue_comment': {
+      const issue = event.issue;
+      const author = event.comment?.user?.login;
+      if (event.action !== 'created' || !issue || issue.pull_request) return null;
+      // A comment from chesamel-bot, which chats also post as, never restarts.
+      if (sender !== PROJECT_MANAGER || author !== PROJECT_MANAGER) return null;
+      if (!labelNames(issue).some((l) => STOPS.includes(l))) return null;
+      return { kind: 'restart', ticket: issue.number, actor: sender, message: event.comment?.html_url ?? `comment on #${issue.number}` };
+    }
+    case 'pull_request_target':
+    case 'pull_request': {
+      const pr = event.pull_request;
+      if (event.action !== 'closed' || !pr?.merged || !isTrusted(sender)) return null;
+      return { kind: 'merged', ticket: ticketOf(pr.body, pr.head?.ref), actor: sender, message: String(pr.number) };
+    }
+    case 'workflow_dispatch': {
+      if (!isTrusted(sender)) return null;
+      const n = Number(event.inputs?.ticket);
+      return { kind: 'manual', ticket: n > 0 ? n : null, actor: sender, message: 'run by hand' };
+    }
+    default:
+      return null;
+  }
+}
+
+/** The dispatcher checks the payload's actor again: it may come from a relay, not the forwarder. */
+export function payloadProblem(p: Partial<Payload> | null | undefined): string | null {
+  if (!p || typeof p !== 'object') return 'no payload';
+  if (!KINDS.includes(p.kind as Kind)) return `unknown kind ${JSON.stringify(p.kind)}`;
+  if (!isTrusted(p.actor)) return `actor ${JSON.stringify(p.actor)} is not the Project Manager or ${BOT}`;
+  if (p.kind === 'restart' && p.actor !== PROJECT_MANAGER) return `only ${PROJECT_MANAGER} restarts a ticket`;
+  if (p.ticket != null && !(Number.isInteger(p.ticket) && p.ticket > 0)) return `bad ticket ${JSON.stringify(p.ticket)}`;
+  if ((p.kind === 'restart' || p.kind === 'request-done') && !p.ticket) return `${p.kind} needs a ticket`;
+  return null;
+}
+
+export interface Ticket {
+  number: number;
+  open: boolean;
+  author: string;
+  labels: string[];
+  /** Open issues that block this one (GitHub's native dependencies). */
+  openBlockers: number[];
+}
+
+export const roleOf = (labels: string[]): string | null => {
+  const roles = labels.filter((l) => l.startsWith('role:'));
+  return roles.length === 1 ? roles[0].slice('role:'.length) : null;
+};
+
+/** A Role's workflow file (Q10). */
+export const roleWorkflow = (role: string) => `role-${role}.yml`;
+
+/** Why a ticket is not in the frontier, or null when it could start now. */
+export function notFrontier(t: Ticket): string | null {
+  if (!t.open) return 'closed';
+  if (!t.labels.includes(READY)) return `not ${READY}`;
+  if (t.labels.includes(IN_PROGRESS)) return 'already in flight';
+  const stop = t.labels.find((l) => STOPS.includes(l));
+  if (stop) return `waiting on the Project Manager (${stop})`;
+  if (!roleOf(t.labels)) return 'not exactly one role: label';
+  if (!isTrusted(t.author)) return `body written by ${t.author}, not the Project Manager or ${BOT}`;
+  if (t.openBlockers.length) return `blocked by ${t.openBlockers.map((n) => `#${n}`).join(', ')}`;
+  return null;
+}
+
+export interface Plan {
+  start: { ticket: number; role: string }[];
+  /** Frontier tickets whose Role has no workflow yet (Q10): left alone, no slot used. */
+  skipped: { ticket: number; reason: string }[];
+  inFlight: number[];
+}
+
+/**
+ * Fills free slots up to 3 from the frontier, lowest issue number first
+ * (Q2). `preferred` (a manual run naming a ticket) goes first if it qualifies.
+ */
+export function plan(tickets: Ticket[], workflows: Set<string>, preferred?: number | null): Plan {
+  const inFlight = tickets.filter((t) => t.open && t.labels.includes(IN_PROGRESS)).map((t) => t.number);
+  const frontier = tickets.filter((t) => notFrontier(t) === null).sort((a, b) => a.number - b.number);
+  if (preferred) frontier.sort((a, b) => Number(b.number === preferred) - Number(a.number === preferred));
+  const start: Plan['start'] = [];
+  const skipped: Plan['skipped'] = [];
+  let free = Math.max(0, MAX_IN_FLIGHT - inFlight.length);
+  for (const t of frontier) {
+    const role = roleOf(t.labels)!;
+    if (!workflows.has(roleWorkflow(role))) {
+      skipped.push({ ticket: t.number, reason: `no ${roleWorkflow(role)} yet` });
+      continue;
+    }
+    if (free === 0) continue;
+    start.push({ ticket: t.number, role });
+    free--;
+  }
+  return { start, skipped, inFlight };
+}
+
+/** The `## Handoff` section at the end of a pull request body (Q6), heading included. */
+export function extractHandoff(body: string | null | undefined): string | null {
+  const text = (body ?? '').replace(/\r\n/g, '\n');
+  const match = text.match(/^## Handoff\b[^\n]*\n([\s\S]*)$/m);
+  if (!match) return null;
+  // The section runs to the next level-2 heading, or the end.
+  const rest = match[1].split(/^## /m)[0].trim();
+  return rest ? rest : null;
+}
+
+/** The comment posted on the ticket and each ticket it unblocks. */
+export function handoffComment(ticket: number, title: string, prUrl: string, handoff: string): string {
+  return `## Handoff from #${ticket}: ${title}\n\n_Copied from ${prUrl} when it merged._\n\n${handoff}`;
+}
+
+/** A split parent closes once every child is closed (decision 40). */
+export const parentDone = (children: { open: boolean }[]) => children.length > 0 && children.every((c) => !c.open);
+
+/**
+ * Which Q5 cap a Role run hit: `turns` when its execution file said
+ * error_max_turns, `time` when the work job didn't succeed and ran to within a
+ * minute of `timeout-minutes: 120` (a timed-out job may end as failure or cancelled).
+ */
+export function whichCap(cap: string, result: string, minutes: number, limit = 120): 'turns' | 'time' | null {
+  if (cap === 'turns') return 'turns';
+  if (result !== 'success' && minutes >= limit - 1) return 'time';
+  return null;
+}
+
+/** The Developer's allowed and banned tools (#17 item 3). A ban wins over an allow. */
+export function developerTools(ticket: number) {
+  const allowed = [
+    'Read',
+    'Glob',
+    'Grep',
+    'Edit',
+    'MultiEdit',
+    'Write',
+    'TodoWrite',
+    'Bash(npm ci)',
+    'Bash(npm run:*)',
+    'Bash(npm test:*)',
+    'Bash(npx playwright:*)',
+    'Bash(npx astro:*)',
+    'Bash(node scripts/measure-live/:*)',
+    'Bash(BASE=http://localhost:4321 TAG=ours node scripts/measure-live/:*)',
+    'Bash(env BASE=http://localhost:4321 TAG=ours node scripts/measure-live/:*)',
+    'Bash(python3 scripts/measure-live/compare.py:*)',
+    'Bash(git:*)',
+    'Bash(ls:*)',
+    'Bash(mkdir:*)',
+    'Bash(cp:*)',
+    'Bash(mv:*)',
+    'Bash(rm:*)',
+    'Bash(sleep:*)',
+    'Bash(gh pr create:*)',
+    'Bash(gh pr edit:*)',
+    `Bash(gh issue comment ${ticket}:*)`,
+    `Bash(gh issue edit ${ticket} --add-label ${NEEDS_INFO})`,
+    `Bash(gh issue edit ${ticket} --add-label ${NEEDS_HUMAN})`,
+  ];
+  const banned = [
+    'WebFetch',
+    'WebSearch',
+    'Bash(git push --force:*)',
+    'Bash(git push -f:*)',
+    'Bash(git push --force-with-lease:*)',
+    'Bash(git push --mirror:*)',
+    'Bash(git push --delete:*)',
+    'Bash(git push origin --delete:*)',
+    'Bash(git push origin main:*)',
+    'Bash(gh issue view:*)',
+    'Bash(gh pr view:*)',
+    'Bash(gh pr merge:*)',
+    'Bash(gh api:*)',
+    'Bash(gh search:*)',
+    'Bash(gh run:*)',
+    'Bash(gh workflow:*)',
+    'Bash(curl:*)',
+    'Bash(wget:*)',
+  ];
+  return { allowed, banned };
+}
