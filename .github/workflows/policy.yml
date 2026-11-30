@@ -15,9 +15,15 @@ name: Policy
 # pull_request_target run's own check lands on main's commit. Its comment
 # shows as github-actions[bot] (#16, Q5).
 
+# Only opened and synchronize: one pull_request_target run per head commit.
+# The script posts `Policy check` into the commit's oldest Actions check
+# suite, and a second pull_request_target run on the same commit (an `edited`
+# body, a reopen) makes that suite stale, which hides the check from the merge
+# box and blocks the merge (#17, PR #110). A body change is re-checked by the
+# next push or review.
 on:
   pull_request_target:
-    types: [opened, synchronize, edited, reopened]
+    types: [opened, synchronize]
   pull_request_review:
     types: [submitted, dismissed]
 
