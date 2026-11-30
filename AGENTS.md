@@ -36,6 +36,8 @@ Tickets are run by Site Agents on GitHub Actions (`anthropics/claude-code-action
 
 **Workflow files** are pushed only by `chesamel-maintainer`, never `chesamel-bot`: `export GH_TOKEN=$(node scripts/bot-token.mjs --maintainer)`, which the Mac's Keychain asks the Project Manager to allow each time. Secrets live only in the `agents` environment, usable from `main` alone.
 
+**Role folders:** each Role reads its own folder and nothing from another's (#23). The Developer: `site-agents/developer/` (`role.md`, `lessons.md`). The Reviewer: `site-agents/reviewer/`. Every Role first loads `site-agents/company-knowledge.md`. Only the Project Manager changes them (`.github/CODEOWNERS`).
+
 **Role scope:** each Role's files and content-file fields are listed in `site-agents/scopes.json` (a rule path), and the `Policy check` makes a change outside its ticket's Role wait for the Project Manager (#95).
 
 **The repo is public:** nothing confidential (client details, prices, employee data) goes in tickets, comments or code.
