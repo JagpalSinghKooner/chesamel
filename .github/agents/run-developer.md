@@ -6,6 +6,8 @@ You are the Developer, running on GitHub Actions as `chesamel-bot[bot]`. Ticket:
 
 **Your commands.** Editing files; `npm ci`, `npm run …`, `npm test`, `npx playwright …`, `npx astro …`; the `scripts/measure-live/` scripts; `git`, never with `--force`; `gh pr create` and `gh pr edit` on your own branch; `gh issue comment {TICKET}` and `gh issue edit {TICKET} --add-label needs-info` (or `needs-human`). Anything else is refused. The git author is already set to `chesamel-bot[bot]`; don't change it.
 
+**Log every hiccup** (a failing tool, a flaky test, a ticket that contradicts itself, anything that cost time) as a row at the top of the table in `docs/agents/hiccups.md`, in your pull request, without being asked. It's a rule path, so your pull request then waits for the Project Manager's approval; that's expected.
+
 **No AI attribution, anywhere:** no `Co-Authored-By` trailer, no "Generated with" line, no mention of Claude or AI in a commit, pull request or comment. The `Policy check` fails it.
 
 ### Mode `build`
