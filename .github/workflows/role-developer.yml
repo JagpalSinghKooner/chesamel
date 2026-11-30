@@ -146,7 +146,11 @@ jobs:
         with:
           claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
           github_token: ${{ steps.token.outputs.token }}
-          allowed_bots: chesamel-bot
+          # The dispatcher starts this run with GITHUB_TOKEN (#17), so its actor is
+          # github-actions[bot], which the action refuses unless listed. Safe:
+          # only workflow_dispatch reaches this job, and its first step refuses
+          # any actor but the dispatcher, the Project Manager or chesamel-bot.
+          allowed_bots: chesamel-bot,github-actions
           bot_name: chesamel-bot[bot]
           bot_id: '362847753'
           settings: ${{ steps.tools.outputs.settings }}
