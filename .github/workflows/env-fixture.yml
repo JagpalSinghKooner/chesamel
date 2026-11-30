@@ -1,0 +1,21 @@
+name: Env fixture (#17, never merge)
+
+# #17's test: a pull request branch that adds `environment: agents` gets no
+# secret, because only main may use that environment (decision 26).
+
+on:
+  pull_request:
+
+permissions: {}
+
+jobs:
+  probe:
+    name: Probe the agents environment
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    environment: agents
+    steps:
+      - name: Is the secret there?
+        env:
+          S: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+        run: '[ -n "$S" ] && echo "GOT A SECRET" || echo "no secret"'
