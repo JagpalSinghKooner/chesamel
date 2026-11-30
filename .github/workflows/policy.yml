@@ -1,0 +1,56 @@
+name: Policy
+
+# The `Policy check` (#16, ADR-0009). Risky paths wait for the Project
+# Manager's approval on the head commit; AI attribution and a Change Request
+# without its Requester fail. The rules are in .github/policy/policy.ts.
+#
+# It never runs the pull request's code. pull_request_target runs main's copy
+# of this workflow; pull_request_review (so an approval re-runs it) runs the
+# pull request's copy, which is safe because no Site Agent token can push a
+# workflow (#74) and .github/** is itself a risky path. Either way the job
+# checks out main only and reads the pull request through the API.
+#
+# It uses only GITHUB_TOKEN, never the agents environment (decision 26), and
+# posts `Policy check` itself on the pull request's head commit, since a
+# pull_request_target run's own check lands on main's commit. Its comment
+# shows as github-actions[bot] (#16, Q5).
+
+on:
+  pull_request_target:
+    types: [opened, synchronize, edited, reopened]
+  pull_request_review:
+    types: [submitted, dismissed]
+
+permissions: {}
+
+concurrency:
+  group: policy-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  policy:
+    # Not named "Policy check": that name belongs to the check run the script
+    # posts on the head commit, which is the one the ruleset requires.
+    name: Run the policy
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      checks: write
+      issues: read
+      pull-requests: write
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: main
+          persist-credentials: false
+          sparse-checkout: .github/policy
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .node-version
+
+      - run: node .github/policy/run.ts
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
