@@ -24,7 +24,7 @@ You are the Developer, running on GitHub Actions as `chesamel-bot[bot]`. Ticket:
    - `## Register`: the rows you added to `docs/changes-from-live.md`.
    - `## Measurements`: the table, or "No layout or colour change".
    - `## Screenshots`: see below.
-   - `## Handoff` **last**, in `docs/agents/handoff.md`'s shape (Q6). The after-merge workflow copies it to the ticket and each ticket it unblocks.
+   - `## Handoff` **last**, then `docs/agents/handoff.md`'s four fields (**Landed**, **Settled during work**, **Gotchas**, **For the next ticket**), without repeating a heading: the after-merge workflow adds `## Handoff from #{TICKET}: <title>` when it copies the section to the ticket and each ticket it unblocks (Q6).
 8. **Screenshots (Q4, Q13).** Only for pages the change touches. With none, write "No visible change" under `## Screenshots` and say why. Otherwise:
    - `npm run build`, then serve it in the background: `npm run serve -- 4321`.
    - `node scripts/measure-live/shots.mjs <paths>` (live), then `BASE=http://localhost:4321 TAG=ours node scripts/measure-live/shots.mjs <paths>`, then `python3 scripts/measure-live/compare.py <page>_1440 ours` and `<page>_390`. The side-by-sides land in `scripts/measure-live/out/cmp/`.

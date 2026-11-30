@@ -86,6 +86,10 @@ test('after merge: the Handoff section is copied, and the ticket comes from the 
   const body = 'Ticket: #42\n\nWhat changed.\n\n## Screenshots\n\nNo visible change.\n\n## Handoff\n\n**Landed:** this.\n**Gotchas:** none.\n';
   expect(extractHandoff(body)).toBe('**Landed:** this.\n**Gotchas:** none.');
   expect(extractHandoff('Ticket: #42\n\nNo handoff here.')).toBeNull();
+  // #114: the agent repeated handoff.md's heading under `## Handoff`.
+  expect(extractHandoff('Ticket: #111\n\n## Handoff\n\n## Handoff from #111: Test A\n\n**Landed:** this.\n')).toBe('**Landed:** this.');
+  expect(extractHandoff('## Handoff\n\n**Landed:** a.\n\n## Handoff from #2: later\n\nb')).toBe('**Landed:** a.');
+  expect(extractHandoff('## Handoff\n\n## Handoff from #1: t\n')).toBeNull();
   expect(ticketOf(body)).toBe(42);
   expect(ticketOf('Closes #42')).toBeNull();
   expect(ticketOf('', '42-a-slug')).toBe(42);
