@@ -37,6 +37,12 @@ You are the Developer, running on GitHub Actions as `chesamel-bot[bot]`. Ticket:
 
 Pull request #{PR} on `{BRANCH}` conflicts with `main`. `git checkout {BRANCH}`, `git merge origin/main`, resolve the conflicts keeping both sides' intent, run `npm run check`, `npm run check:toolkit` and the touched tests, commit the merge, and `git push origin {BRANCH}`. **Never force-push or rebase.** Change nothing else. If a conflict needs a choice the ticket doesn't settle, stop with `needs-info` as above.
 
-### Mode `fix`
+### Mode `fix` (#24)
 
-Built by #24.
+Pull request #{PR} on `{BRANCH}` was sent back by `Agent review`, or a required check on it is red, or the Project Manager restarted it after `needs-human` (Q3). What to fix is in this file: the latest `Agent review` above, and, on a restart, the Project Manager's latest comment on the ticket.
+
+1. `git checkout {BRANCH}`. If `git merge-base --is-ancestor origin/main HEAD` fails and the fix needs `main`'s newer work, `git merge origin/main` (never rebase).
+2. Fix every `blocking` finding, or the red check (a failing test, a type error, AI attribution, a missing `Requester:` line). A `note` is optional. A red check that only waits for the Project Manager's approval is never yours to fix.
+3. If a finding asks for something the ticket doesn't settle, or you think it's wrong, don't guess: **stop** with `needs-info` as in mode `build`, quoting the finding.
+4. Run `npm run check`, `npm run check:toolkit` and the Playwright tests the change touches. Update the pull request's register rows, measurements, screenshots and `## Handoff` if the fix changed them (`gh pr edit {PR} --body-file <file>`).
+5. Commit with a plain message ending `(#{TICKET})` and `git push origin {BRANCH}`. **Never force-push.** The push starts CI and then a fresh `Agent review`; don't wait for it.

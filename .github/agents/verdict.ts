@@ -1,0 +1,123 @@
+// The verdict job of .github/workflows/review.yml (#24 item 3). It never checks
+// out or runs the pull request's code, and never runs the model's output: it
+// reads the output as data, validates it against the schema in the repo, and:
+//
+// - posts `Agent review` (success or failure) on the head commit, and one
+//   review comment listing the findings;
+// - on an `agent-pr` pull request, wakes the Developer for a fix round
+//   (repository_dispatch, kind `fix`) or, at the cap or a failed run, adds
+//   `needs-human` to the ticket and the pull request and @mentions the
+//   Project Manager (Q2 to Q8).
+//
+// GITHUB_TOKEN is chesamel-bot's token for this job (Checks, Pull requests and
+// Issues write); DISPATCH_TOKEN is the job's own GITHUB_TOKEN (contents: write),
+// used only for repository_dispatch.
+
+import { existsSync, readFileSync } from 'node:fs';
+import { BOT, EVENT_TYPE, IN_PROGRESS, NEEDS_HUMAN, whichCap, type Payload } from './engine.ts';
+import { all, api, post, removeLabel, repo } from './github.ts';
+import {
+  AGENT_REVIEW,
+  BOT_APP,
+  REBASE,
+  REVIEW_TIMEOUT_MINUTES,
+  escalation,
+  nextAction,
+  parseVerdict,
+  posted,
+  quiet,
+  roundsUsed,
+  type Head,
+  type Outcome,
+  type Schema,
+  type Verdict,
+} from './review-rules.ts';
+
+const env = (k: string) => process.env[k] ?? '';
+const number = Number(env('PR_NUMBER'));
+const sha = env('SHA');
+const go = env('GO'); // review | red
+const ticket = Number(env('TICKET')) || null;
+const agentPr = env('AGENT_PR') === 'true';
+const run = env('RUN_URL');
+if (!number || !sha || !['review', 'red'].includes(go)) throw new Error('PR_NUMBER, SHA and GO (review or red) are required');
+
+async function dispatch(payload: Payload) {
+  const res = await fetch(`https://api.github.com/repos/${repo}/dispatches`, {
+    method: 'POST',
+    headers: { authorization: `Bearer ${env('DISPATCH_TOKEN')}`, accept: 'application/vnd.github+json' },
+    body: JSON.stringify({ event_type: EVENT_TYPE, client_payload: payload }),
+  });
+  if (!res.ok) throw new Error(`repository_dispatch: ${res.status} ${await res.text()}`);
+  console.log(`repository_dispatch ${EVENT_TYPE}: ${JSON.stringify(payload)}`);
+}
+
+type Run = { name: string; head_sha: string; output: { title: string | null }; app: { slug: string } | null };
+const ours = (r: Run) => r.app?.slug === BOT_APP;
+
+/** Every head commit of the pull request, with the `Agent review` and `Rebase` checks chesamel-bot posted on it. */
+async function history(): Promise<Head[]> {
+  const commits = await all<{ sha: string }>(`/pulls/${number}/commits`, 250);
+  const heads: Head[] = [];
+  for (const c of commits) {
+    const runs = (await api<{ check_runs: Run[] }>(`/commits/${c.sha}/check-runs?filter=all&per_page=100`)).check_runs.filter(ours);
+    heads.push({
+      sha: c.sha,
+      reviews: runs.filter((r) => r.name === AGENT_REVIEW).map((r) => r.output.title ?? ''),
+      rebase: runs.some((r) => r.name === REBASE),
+    });
+  }
+  return heads;
+}
+
+/** What happened: from the gate (red), the review job's result and caps (Q4), and the validated output (Q1, Q6). */
+function judge(): { outcome: Outcome; verdict?: Verdict; reasons?: string[]; problem?: string } {
+  if (go === 'red') return { outcome: 'red-check', reasons: JSON.parse(env('REASONS') || '[]') };
+  const cap = whichCap(env('CAP'), env('RESULT'), Number(env('MINUTES') || 0), REVIEW_TIMEOUT_MINUTES);
+  if (cap === 'turns') return { outcome: 'run-failed', problem: 'it hit the turn cap (`--max-turns 80`)' };
+  if (cap === 'time') return { outcome: 'run-failed', problem: `it hit the time cap (\`timeout-minutes: ${REVIEW_TIMEOUT_MINUTES}\`)` };
+  if (env('RESULT') !== 'success') return { outcome: 'run-failed', problem: `the review job ended as ${env('RESULT') || 'unknown'}` };
+  const file = env('VERDICT_FILE');
+  const raw = file && existsSync(file) ? readFileSync(file, 'utf8') : '';
+  const schema = JSON.parse(readFileSync('.github/agents/review-verdict.schema.json', 'utf8')) as Schema;
+  const parsed = parseVerdict(raw, schema);
+  if (!parsed.ok) return { outcome: 'run-failed', problem: parsed.problem };
+  return { outcome: parsed.outcome, verdict: parsed.verdict };
+}
+
+async function main() {
+  const pr = await api<{ state: string; head: { sha: string } }>(`/pulls/${number}`);
+  if (pr.state !== 'open' || pr.head.sha !== sha) return console.log(`#${number} is ${pr.state} at ${pr.head.sha.slice(0, 7)}, not ${sha.slice(0, 7)}: nothing posted`);
+
+  const j = judge();
+  const heads = await history();
+  const rebaseHead = heads.find((h) => h.sha === sha)?.rebase ?? false;
+  const roundsBefore = roundsUsed(heads, sha);
+  const action = nextAction({ outcome: j.outcome, agentPr: agentPr && !!ticket, rebaseHead, roundsBefore });
+  const p = posted({ ...j, action, run });
+  console.log(`#${number} ${sha.slice(0, 7)}: ${p.title}; rounds before ${roundsBefore}; rebase head ${rebaseHead}; next ${JSON.stringify(action)}`);
+
+  await post('/check-runs', {
+    name: AGENT_REVIEW,
+    head_sha: sha,
+    status: 'completed',
+    conclusion: p.conclusion,
+    output: { title: p.title, summary: p.summary.slice(0, 65_000) },
+  });
+  await post(`/pulls/${number}/reviews`, { commit_id: sha, event: 'COMMENT', body: p.comment.slice(0, 65_000) });
+
+  if (action.do === 'wake') {
+    await dispatch({ kind: 'fix', ticket: ticket!, actor: BOT, message: String(number) });
+  }
+  if (action.do === 'escalate') {
+    const reason = j.outcome === 'run-failed' ? j.problem! : j.outcome === 'red-check' ? j.reasons!.join('; ') : j.verdict!.summary;
+    await post(`/issues/${ticket}/labels`, { labels: [NEEDS_HUMAN] });
+    await post(`/issues/${number}/labels`, { labels: [NEEDS_HUMAN] });
+    await post(`/issues/${ticket}/comments`, { body: escalation({ ticket: ticket!, pr: number, why: action.why, reason: quiet(reason), run }) });
+    // Give the slot back, as #17's Report job does on a stop.
+    await removeLabel(ticket!, IN_PROGRESS);
+    await dispatch({ kind: 'freed', ticket: ticket!, actor: BOT, message: `#${ticket} stopped: needs-human (Agent review)` });
+  }
+}
+
+await main();

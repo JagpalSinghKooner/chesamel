@@ -4,7 +4,7 @@
 // Role jobs. Two steps:
 //
 // - STEP=event: what this one payload asks for (a restart's label, a
-//   `request-done`, conflicted agent pull requests after a merge). Outside the
+//   `request-done`, a `fix` round (#24), conflicted agent pull requests after a merge). Outside the
 //   concurrency group, since GitHub keeps only one pending run per group and
 //   would drop an event.
 // - STEP=fill: fills free slots from the frontier. In the `dispatcher` group,
@@ -50,12 +50,54 @@ async function startJob(file: string, inputs: Record<string, string>) {
   say(`Started ${file} ${JSON.stringify(inputs)}`);
 }
 
-/** Q1 and decision 15: the Project Manager's answer takes the stop label off, so the ticket rejoins the frontier. */
-async function restart(n: number) {
+/** The ticket's open agent pull request, found by its `<n>-` branch. */
+async function agentPull(n: number) {
+  const open = (await all<Issue>(`/issues?state=open&labels=${AGENT_PR}`, 200)).filter((i) => i.pull_request);
+  for (const i of open) {
+    const p = await api<{ number: number; head: { ref: string }; body: string | null }>(`/pulls/${i.number}`);
+    if (ticketOf(p.body, p.head.ref) === n) return p.number;
+  }
+  return null;
+}
+
+/**
+ * Q1 and decision 15: the Project Manager's answer takes the stop label off,
+ * so the ticket rejoins the frontier. A ticket whose agent pull request is
+ * open (a `needs-human` after review, #24 Q3) gets one more fix round on that
+ * pull request instead, with the Project Manager's comment as input.
+ */
+async function restart(n: number, workflows: Set<string>) {
   const issue = await api<Issue>(`/issues/${n}`);
   const stops = labels(issue).filter((l) => l === NEEDS_INFO || l === NEEDS_HUMAN);
   if (!dryRun) for (const l of stops) await removeLabel(n, l);
   say(`Restart #${n}: removed ${stops.join(', ') || 'nothing (already cleared)'}`);
+  const pr = await agentPull(n);
+  if (!pr || !workflows.has(roleWorkflow('developer'))) return;
+  // The Project Manager may both comment and take the label off: two
+  // restarts, but only one fix round.
+  if (await fixRunning(n)) return say(`#${n}: a fix run is already queued or running`);
+  if (!dryRun) {
+    await removeLabel(pr, NEEDS_HUMAN);
+    await post(`/issues/${n}/labels`, { labels: [IN_PROGRESS] });
+  }
+  say(`#${n} has pull request #${pr} open: one more fix round (#24 Q3)`);
+  await startJob(roleWorkflow('developer'), { ticket: String(n), mode: 'fix' });
+}
+
+/** A Developer fix run for ticket `n` already queued or running (its run-name is `Developer: fix #<n>`). */
+async function fixRunning(n: number) {
+  for (const status of ['queued', 'in_progress', 'waiting', 'pending']) {
+    const res = await api<{ workflow_runs: { display_title: string }[] }>(`/actions/workflows/${roleWorkflow('developer')}/runs?status=${status}&per_page=100`);
+    if (res.workflow_runs.some((r) => r.display_title === `Developer: fix #${n}`)) return true;
+  }
+  return false;
+}
+
+/** #24: `Agent review` sent the pull request back or found a red check. */
+async function fix(n: number, workflows: Set<string>) {
+  const file = roleWorkflow('developer');
+  if (!workflows.has(file)) return say(`No ${file}: #${n}'s fix round can't start`);
+  await startJob(file, { ticket: String(n), mode: 'fix' });
 }
 
 /** Q11: the Coordinator's whole-request check, once role-coordinator.yml exists (#79). */
@@ -127,7 +169,8 @@ async function main() {
   say(`Payload: ${JSON.stringify(p)}`);
   const workflows = await roleWorkflows();
   if (process.env.STEP === 'event') {
-    if (p.kind === 'restart') await restart(p.ticket!);
+    if (p.kind === 'restart') await restart(p.ticket!, workflows);
+    if (p.kind === 'fix') await fix(p.ticket!, workflows);
     if (p.kind === 'request-done') await requestDone(p.ticket!, workflows);
     if (p.kind === 'merged') await conflicts(workflows);
     return;

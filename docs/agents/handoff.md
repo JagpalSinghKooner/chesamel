@@ -28,6 +28,14 @@ The dispatcher then starts frontier tickets: open, `ready-for-agent`, exactly on
 
 **Running.** The Role job reads only `.site-agent/context.md` (Company Knowledge, its Role files, this doc, the ticket body and the trusted comments, plus the run's rules from `.github/agents/run-<role>.md`) and may run only the commands in `.github/agents/engine.ts`. The Developer opens a pull request labelled `agent-pr` with a `Ticket: #<n>` line (never a closing keyword), the register rows, the measurement table, screenshots (or "No visible change") and a `## Handoff` section last. A `needs-info` or `needs-human` stop pushes no branch, so the restart begins fresh from `main`.
 
+**Review (#24).** When CI finishes on a pull request by the Project Manager or `chesamel-bot`, `.github/workflows/review.yml` runs. A red first CI attempt is re-run once (Q7). With the three CI checks green, the Reviewer reads only `.site-agent/review.md` (its Role, Company Knowledge, this doc, the pull request's body and diff, the ticket's body and trusted comments; rules in `.github/agents/run-reviewer.md`) and answers with JSON matching `.github/agents/review-verdict.schema.json`. The verdict job posts `Agent review` on the head commit and one review comment. Then, for an `agent-pr` pull request:
+
+- **Pass:** nothing more; it merges once every required check is green.
+- **Send-back, or a red required check** (`Build and test`, `URL parity on Preview`, or a `Policy check` failure that isn't approval-only): a fix round. The verdict job sends `repository_dispatch` with `kind: fix` and the pull request's number as `message`, and the Developer fixes the same branch from that review comment. Rounds are counted from the `Agent review` history: a head counts once, a `Rebase` head never counts (but still wakes), and a failed review run never counts.
+- **The third counted failure, a cap (80 turns, 30 minutes), or output not matching the schema:** `needs-human` on the ticket and the pull request, a comment @mentioning the Project Manager, and the slot is freed. Only the Project Manager restarts it: taking `needs-human` off, or commenting on the ticket, starts one more fix round with their comment as input.
+
+On anyone else's pull request (the Project Manager's own, or a local window's), `Agent review` only comments: nothing wakes and it never auto-merges (decision 16). A new push leaves the new head without `Agent review` until the Reviewer runs again. To review a pull request again by hand, run the "Agent review" workflow with its number.
+
 **After merge.** The dispatcher copies the `## Handoff` section to the ticket and each ticket it unblocks, removes `in-progress`, closes the ticket, closes a split parent with its last child, and starts the Developer on any open `agent-pr` pull request that now conflicts. That run merges `main` in, never force-pushes, and its head gets a neutral `Rebase` check, which is never a fix round.
 
 ## Starting a ticket

@@ -85,11 +85,11 @@ The job of doing the work: Site Agents on GitHub Actions, with no chat involved.
 The job of keeping the record: GitHub only, meaning tickets, labels, pull requests and the pinned status issue.
 
 **Agent review**:
-The required check, posted only by `chesamel-bot`, that carries the Reviewer's verdict on a pull request's head commit: success for a pass, failure for a send-back.
+The required check, posted only by `chesamel-bot`, that carries the Reviewer's verdict on a pull request's head commit: success for a pass; failure for a send-back, a red required check, or a review run that failed (#24).
 _Avoid_: Approval (that is the Requester's), QA
 
 **Fix round**:
-One go by the Developer at fixing a pull request after a send-back or a red required check. A ticket gets at most 2; rounds are counted from the `Agent review` history, and a rebase is never one.
+One go by the Developer at fixing a pull request after a send-back or a red required check. A ticket gets at most 2, and one more each time the Project Manager restarts it; rounds are counted from the `Agent review` history. A rebase head, a `Policy check` that only waits for approval, and a failed review run never count (#24).
 _Avoid_: Retry, iteration
 
 **Role scope**:
@@ -97,7 +97,7 @@ The files, and the fields inside content files, a Role may change, listed in `si
 _Avoid_: Permissions, access
 
 **needs-human**:
-The label a ticket and its pull request get when the fix rounds run out or a run hits a cap. Only the Project Manager's own account restarts it.
+The label a ticket and its pull request get when the fix rounds run out, a run hits a cap, or the Reviewer's output doesn't match its schema. Only the Project Manager's own account restarts it, by taking the label off or commenting on the ticket; with a pull request open, that starts one more fix round (#24).
 
 **in-progress**:
 The label a ticket carries from the moment the dispatcher starts it until its pull request merges, or until it stops on `needs-info` or `needs-human`. At most 3 tickets carry it.
