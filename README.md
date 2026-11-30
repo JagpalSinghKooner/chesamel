@@ -2,8 +2,6 @@
 
 The public website of Chesamel Group, rebuilt as an [Astro](https://astro.build) site styled with [Tailwind CSS](https://tailwindcss.com). Content and design live as plain files in this repo (see `docs/adr/0001-leave-wordpress-for-files-in-git.md`).
 
-Site Agents on GitHub Actions also work tickets in this repo (see `AGENTS.md`).
-
 ## Requirements
 
 - Node.js, at the version in `.node-version`
