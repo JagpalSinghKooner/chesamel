@@ -3,6 +3,7 @@
 import { test, expect } from '@playwright/test';
 import AxeBuilder from '@axe-core/playwright';
 import { revealAll } from './reveal-all';
+import { scrollSettled } from './scroll-settled';
 import { pages } from './pages';
 
 test.describe('header looks', () => {
@@ -118,6 +119,7 @@ test.describe('the sticky header never covers what has focus', () => {
       await page.setViewportSize({ width, height: 900 });
       await page.goto('/what-we-do/');
       await page.keyboard.press('End');
+      await scrollSettled(page);
       await page.locator('footer').getByRole('link').last().focus();
       const header = page.locator('[data-header]');
       for (let i = 0; i < 120; i++) {
