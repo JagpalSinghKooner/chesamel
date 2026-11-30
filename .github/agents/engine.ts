@@ -184,13 +184,26 @@ export function plan(tickets: Ticket[], workflows: Set<string>, preferred?: numb
   return { start, skipped, inFlight };
 }
 
-/** The `## Handoff` section at the end of a pull request body (Q6), heading included. */
+/**
+ * The `## Handoff` section at the end of a pull request body (Q6), without its
+ * heading. An agent may also repeat handoff.md's own `## Handoff from #<n>: …`
+ * heading under it (#114 did); that heading is dropped too, since
+ * handoffComment adds it.
+ */
 export function extractHandoff(body: string | null | undefined): string | null {
   const text = (body ?? '').replace(/\r\n/g, '\n');
-  const match = text.match(/^## Handoff\b[^\n]*\n([\s\S]*)$/m);
-  if (!match) return null;
-  // The section runs to the next level-2 heading, or the end.
-  const rest = match[1].split(/^## /m)[0].trim();
+  const at = text.search(/^## Handoff\b/m);
+  if (at < 0) return null;
+  const lines = text.slice(at).split('\n');
+  const kept: string[] = [];
+  for (const [i, line] of lines.entries()) {
+    const blank = kept.every((l) => !l.trim());
+    // Skip the heading, and a repeat of it before any text; stop at any later heading.
+    if (/^## Handoff\b/.test(line) && (i === 0 || blank)) continue;
+    if (/^## /.test(line)) break;
+    kept.push(line);
+  }
+  const rest = kept.join('\n').trim();
   return rest ? rest : null;
 }
 
