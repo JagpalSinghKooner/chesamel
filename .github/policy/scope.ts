@@ -146,9 +146,9 @@ export function changedFields(base: string | undefined, head: string | undefined
 export function outOfScope(files: ChangedFile[], input: ScopeInput): string[] {
   const { scopes, role } = input;
   if (input.problem) return [input.problem];
-  if (input.ticket === null) return ['no ticket: the body has no `Ticket: #<n>` line and the branch is not `<n>-slug`'];
-  if (!role) return [`#${input.ticket} has no single \`role:\` label`];
-  if (!scopes.roles[role]) return [`\`role:${role}\` is not in site-agents/scopes.json`];
+  if (input.ticket === null) return ['no ticket: the body has no Ticket: #<n> line and the branch is not <n>-slug'];
+  if (!role) return [`#${input.ticket} has no single role: label`];
+  if (!scopes.roles[role]) return [`role:${role} is not in site-agents/scopes.json`];
   const allowed = roleFields(scopes, role);
   const out: string[] = [];
   for (const f of files) {

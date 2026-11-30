@@ -47,11 +47,17 @@ async function graphql<T>(query: string, variables: Record<string, unknown>): Pr
   return res.data ?? null;
 }
 
-const rawStrict = (path: string, ref: string) =>
-  api<string>(`/repos/${repo}/contents/${encodeURIComponent(path).replace(/%2F/g, '/')}?ref=${ref}`, {
-    headers: { accept: 'application/vnd.github.raw+json' },
-  });
-const raw = (path: string, ref: string) => rawStrict(path, ref).catch(() => '');
+/**
+ * A file's text at a commit. Not through api(): GitHub answers a raw read as
+ * `application/vnd.github.raw+json` whatever the file is, so api() would try
+ * to parse it as JSON (#95 found #16's global.css compare reading '' that way).
+ */
+async function rawStrict(path: string, ref: string): Promise<string> {
+  const url = `${API}/repos/${repo}/contents/${encodeURIComponent(path).replace(/%2F/g, '/')}?ref=${encodeURIComponent(ref)}`;
+  const res = await fetch(url, { headers: { ...headers, accept: 'application/vnd.github.raw+json' } });
+  if (!res.ok) throw new Error(`GET ${path}@${ref}: ${res.status} ${await res.text()}`);
+  return res.text();
+}
 /** A file's text at a commit, undefined if it doesn't exist there, null if it couldn't be fetched. */
 const rawOrMissing = (path: string, ref: string) =>
   rawStrict(path, ref).catch((err: Error) => (/: 404 /.test(err.message) ? undefined : null));
@@ -137,7 +143,8 @@ async function main() {
       (base ??= (await api<{ merge_base_commit: { sha: string } }>(`/repos/${repo}/compare/${pr.base.sha}...${headSha}`)).merge_base_commit.sha);
     if (files.some((f) => f.filename === 'src/styles/global.css' && f.status === 'modified')) {
       const path = 'src/styles/global.css';
-      input.globalCss = { base: await raw(path, await mergeBase()), head: await raw(path, headSha) };
+      // A failed read throws, and the check says it couldn't run, rather than compare '' with ''.
+      input.globalCss = { base: await rawStrict(path, await mergeBase()), head: await rawStrict(path, headSha) };
     }
     input.scope = await roleScope(pr, files, mergeBase);
 

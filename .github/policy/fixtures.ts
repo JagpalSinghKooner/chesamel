@@ -494,12 +494,12 @@ export const SCOPE_FIXTURES: ScopeFixture[] = [
   ]),
 
   // The ticket and its Role.
-  waits('a ticket with no role: label waits', scoped(null, [file(BUTTON)]), ['#200 has no single `role:` label']),
-  waits('a Role not in scopes.json waits', scoped('poet', [file(BUTTON)]), ['`role:poet` is not in site-agents/scopes.json']),
+  waits('a ticket with no role: label waits', scoped(null, [file(BUTTON)]), ['#200 has no single role: label']),
+  waits('a Role not in scopes.json waits', scoped('poet', [file(BUTTON)]), ['role:poet is not in site-agents/scopes.json']),
   waits(
     'a pull request with no ticket waits',
     { ...scoped('developer', [file(BUTTON)]), scope: { scopes: SCOPES, ticket: null, role: null, contents: {} } },
-    ['no ticket: the body has no `Ticket: #<n>` line and the branch is not `<n>-slug`'],
+    ['no ticket: the body has no Ticket: #<n> line and the branch is not <n>-slug'],
   ),
   inScope("the Project Manager's own pull request skips Role scope (Q58)", { ...scoped(null, [file('src/lib/seo.ts')]), author: 'JagpalSinghKooner' }),
   {
