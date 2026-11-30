@@ -1,0 +1,157 @@
+import { test, expect } from '@playwright/test';
+import { readFileSync } from 'node:fs';
+import {
+  developerTools,
+  extractHandoff,
+  parentDone,
+  payloadProblem,
+  plan,
+  ticketOf,
+  toPayload,
+  whichCap,
+  type Payload,
+} from '../.github/agents/engine';
+import { EVENTS, ticket } from '../.github/agents/fixtures';
+
+// The Site Agent engine (#17): the forwarder, the dispatcher's frontier, the
+// handoff copy and the Developer's limits, on fixtures, plus the workflow rules.
+
+const DEV = new Set(['role-developer.yml']);
+const yml = (name: string) => readFileSync(`.github/workflows/${name}`, 'utf8');
+
+for (const f of EVENTS) {
+  test(`forwarder: ${f.name}`, () => {
+    expect(toPayload(f.eventName, f.event, f.actor)).toEqual(f.expect);
+  });
+}
+
+test('forwarder: every payload it sends passes the dispatcher', () => {
+  for (const f of EVENTS.filter((e) => e.expect)) expect(payloadProblem(f.expect)).toBeNull();
+});
+
+test('dispatcher: a relay payload starts a ticket exactly as a forwarded label does', () => {
+  const forwarded = toPayload('issues', EVENTS[0].event)!;
+  const relayed: Payload = { kind: 'ready', ticket: 200, actor: 'JagpalSinghKooner', message: 'from Slack' };
+  expect(payloadProblem(relayed)).toBeNull();
+  expect(payloadProblem(forwarded)).toBeNull();
+  const tickets = [ticket(200)];
+  expect(plan(tickets, DEV)).toEqual(plan(tickets, DEV));
+  expect(plan(tickets, DEV).start).toEqual([{ ticket: 200, role: 'developer' }]);
+});
+
+test("dispatcher: a payload whose actor isn't the Project Manager or chesamel-bot starts nothing", () => {
+  expect(payloadProblem({ kind: 'ready', ticket: 200, actor: 'someone-else', message: '' })).toMatch(/not the Project Manager/);
+  expect(payloadProblem({ kind: 'ready', ticket: 200, actor: 'github-actions[bot]', message: '' })).toMatch(/not the Project Manager/);
+  expect(payloadProblem({ kind: 'restart', ticket: 200, actor: 'chesamel-bot[bot]', message: '' })).toMatch(/only JagpalSinghKooner/);
+  expect(payloadProblem({ kind: 'launch' as never, ticket: 200, actor: 'JagpalSinghKooner', message: '' })).toMatch(/unknown kind/);
+  expect(payloadProblem(null)).toBe('no payload');
+});
+
+test('dispatcher: never more than 3 in flight, lowest number first', () => {
+  const tickets = [ticket(9), ticket(4), ticket(7), ticket(5), ticket(2, { labels: ['ready-for-agent', 'role:developer', 'in-progress'] })];
+  expect(plan(tickets, DEV).start.map((s) => s.ticket)).toEqual([4, 5]);
+  const full = [1, 2, 3].map((n) => ticket(n, { labels: ['role:developer', 'in-progress'] }));
+  expect(plan([...full, ticket(10)], DEV).start).toEqual([]);
+});
+
+test('dispatcher: starts only frontier tickets', () => {
+  const tickets = [
+    ticket(11, { openBlockers: [10] }),
+    ticket(12, { labels: ['ready-for-agent', 'role:developer', 'needs-info'] }),
+    ticket(13, { labels: ['ready-for-agent', 'role:developer', 'needs-human'] }),
+    ticket(14, { labels: ['ready-for-agent'] }), // a split parent: no role
+    ticket(15, { labels: ['ready-for-agent', 'role:developer', 'role:designer'] }),
+    ticket(16, { labels: ['role:developer'] }),
+    ticket(17, { author: 'someone-else' }),
+    ticket(18, { open: false }),
+    ticket(19),
+  ];
+  expect(plan(tickets, DEV).start).toEqual([{ ticket: 19, role: 'developer' }]);
+});
+
+test('dispatcher: a Role with no workflow yet is skipped without using a slot (Q10)', () => {
+  const p = plan([ticket(3, { labels: ['ready-for-agent', 'role:designer'] }), ticket(8)], DEV);
+  expect(p.skipped).toEqual([{ ticket: 3, reason: 'no role-designer.yml yet' }]);
+  expect(p.start).toEqual([{ ticket: 8, role: 'developer' }]);
+  expect(plan([ticket(3, { labels: ['ready-for-agent', 'role:designer'] })], new Set(['role-designer.yml'])).start).toEqual([
+    { ticket: 3, role: 'designer' },
+  ]);
+});
+
+test('dispatcher: a manual run naming a ticket starts it first', () => {
+  expect(plan([ticket(4), ticket(5), ticket(6), ticket(30)], DEV, 30).start.map((s) => s.ticket)).toEqual([30, 4, 5]);
+});
+
+test('after merge: the Handoff section is copied, and the ticket comes from the body', () => {
+  const body = 'Ticket: #42\n\nWhat changed.\n\n## Screenshots\n\nNo visible change.\n\n## Handoff\n\n**Landed:** this.\n**Gotchas:** none.\n';
+  expect(extractHandoff(body)).toBe('**Landed:** this.\n**Gotchas:** none.');
+  expect(extractHandoff('Ticket: #42\n\nNo handoff here.')).toBeNull();
+  expect(ticketOf(body)).toBe(42);
+  expect(ticketOf('Closes #42')).toBeNull();
+  expect(ticketOf('', '42-a-slug')).toBe(42);
+});
+
+test('after merge: a parent closes only when every child is closed', () => {
+  expect(parentDone([{ open: false }, { open: false }])).toBe(true);
+  expect(parentDone([{ open: false }, { open: true }])).toBe(false);
+  expect(parentDone([])).toBe(false);
+});
+
+test('report: the caps in Q5 are named', () => {
+  expect(whichCap('turns', 'failure', 10)).toBe('turns');
+  expect(whichCap('', 'cancelled', 120)).toBe('time');
+  expect(whichCap('', 'failure', 119)).toBe('time');
+  expect(whichCap('', 'failure', 30)).toBeNull();
+  expect(whichCap('', 'success', 120)).toBeNull();
+});
+
+test("developer: its commands are the list, and no one else's text can reach it", () => {
+  const { allowed, banned } = developerTools(55);
+  expect(allowed).toContain('Bash(gh issue comment 55:*)');
+  expect(allowed).toContain('Bash(gh issue edit 55 --add-label needs-info)');
+  expect(allowed.filter((a) => a.startsWith('Bash(gh issue'))).toHaveLength(3);
+  expect(allowed.some((a) => /gh (api|search)|gh issue view|WebFetch|WebSearch/.test(a))).toBe(false);
+  for (const b of ['WebFetch', 'WebSearch', 'Bash(gh api:*)', 'Bash(gh issue view:*)', 'Bash(gh search:*)', 'Bash(git push --force:*)', 'Bash(gh pr merge:*)']) {
+    expect(banned).toContain(b);
+  }
+});
+
+test('workflows: every one starts read-only, and none sets show_full_output', () => {
+  for (const name of ['forwarder.yml', 'dispatcher.yml', 'role-developer.yml']) {
+    expect(yml(name)).toMatch(/^permissions: \{\}$/m);
+    expect(yml(name)).not.toMatch(/show_full_output/);
+  }
+});
+
+test('workflows: the forwarder and dispatcher run no pull request code, and only after-merge holds a secret', () => {
+  const fwd = yml('forwarder.yml');
+  expect(fwd).not.toMatch(/secrets\.|environment:/);
+  expect(fwd).toMatch(/ref: main\n/);
+  expect(fwd).not.toMatch(/head\.(sha|ref)|github\.head_ref|npm (ci|install)/);
+  const disp = yml('dispatcher.yml');
+  expect(disp).toMatch(/^on:\n {2}repository_dispatch:\n {4}types: \[site-agents\]\n\n/m);
+  expect(disp).toMatch(/concurrency:\n\s+group: dispatcher\n\s+cancel-in-progress: false/);
+  expect(disp.match(/environment: agents/g)).toHaveLength(1);
+  expect(disp).not.toMatch(/head\.(sha|ref)|npm (ci|install)|checks: write|permission-checks/);
+});
+
+test('workflows: the Developer starts only from workflow_dispatch, with its caps and a token without Checks', () => {
+  const dev = yml('role-developer.yml');
+  expect(dev).toMatch(/^on:\n {2}workflow_dispatch:\n/m);
+  expect(dev).not.toMatch(/^\s+(pull_request|pull_request_target|issues|issue_comment):/m);
+  expect(dev).toMatch(/group: ticket-\$\{\{ inputs\.ticket \}\}/);
+  expect(dev).toMatch(/timeout-minutes: 120/);
+  expect(dev).toMatch(/--max-turns 300/);
+  expect(dev).toMatch(/--model \$\{\{ vars\.AGENT_MODEL \}\}/);
+  expect(dev).toMatch(/allowed_bots: chesamel-bot\n/);
+  expect(dev).toMatch(/bot_name: chesamel-bot\[bot\]/);
+  expect(dev).not.toMatch(/allowed_non_write_users/);
+  // Only the rebase marker's token has Checks write; the work job's doesn't.
+  const work = dev.slice(dev.indexOf('  work:'), dev.indexOf('  report:'));
+  expect(work).not.toMatch(/permission-checks|checks: write/);
+  expect(dev.match(/permission-checks: write/g)).toHaveLength(1);
+  // Every job that mints the bot's token is in the agents environment.
+  for (const job of dev.split(/\n {2}(?=[a-z-]+:\n)/).filter((j) => j.includes('create-github-app-token'))) {
+    expect(job).toMatch(/environment: agents/);
+  }
+});

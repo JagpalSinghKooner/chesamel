@@ -11,6 +11,25 @@ Tickets are run by Site Agents on GitHub Actions, posting as `chesamel-bot`, not
 - `chesamel-bot`: `git config user.name 'chesamel-bot[bot]'` and `git config user.email '362847753+chesamel-bot[bot]@users.noreply.github.com'`.
 - `--maintainer`: `chesamel-maintainer[bot]` and `362847854+chesamel-maintainer[bot]@users.noreply.github.com`. Its key lives in its own keychain file, so macOS asks the Project Manager for that keychain's password on every run, and the script locks it again straight after.
 
+## How the harness runs a ticket (#17)
+
+**Starting.** Every trigger reaches one entry point, `repository_dispatch` with event type `site-agents`, which `.github/workflows/dispatcher.yml` listens to. Today `.github/workflows/forwarder.yml` sends it; a Slack relay (#18, #19) will send the same payload with any token that can dispatch to the repo:
+
+```json
+{ "event_type": "site-agents", "client_payload": { "kind": "ready", "ticket": 123, "actor": "JagpalSinghKooner", "message": "why, in a few words" } }
+```
+
+- `kind`: `ready` (labelled `ready-for-agent`), `restart` (the Project Manager answered a `needs-info` or `needs-human` ticket), `merged` (`message` is the pull request's number), `manual`, `freed` (a run stopped and gave its slot back) or `request-done` (a split parent closed with its last child; `ticket` is the parent).
+- `ticket`: the issue number, or `null` when the event names none.
+- `actor`: who caused it. The dispatcher drops any payload whose actor isn't `JagpalSinghKooner` or `chesamel-bot[bot]`, and a `restart` from anyone but `JagpalSinghKooner`.
+- `message`: free text for the log.
+
+The dispatcher then starts frontier tickets: open, `ready-for-agent`, exactly one `role:` label, every blocker closed, not `in-progress`, `needs-info` or `needs-human`, and the body written by the Project Manager or `chesamel-bot`. Lowest number first, never more than 3 carrying `in-progress`. A Role runs as `.github/workflows/role-<role>.yml`; a Role without that file is skipped until its ticket adds it.
+
+**Running.** The Role job reads only `.site-agent/context.md` (Company Knowledge, its Role files, this doc, the ticket body and the trusted comments, plus the run's rules from `.github/agents/run-<role>.md`) and may run only the commands in `.github/agents/engine.ts`. The Developer opens a pull request labelled `agent-pr` with a `Ticket: #<n>` line (never a closing keyword), the register rows, the measurement table, screenshots (or "No visible change") and a `## Handoff` section last. A `needs-info` or `needs-human` stop pushes no branch, so the restart begins fresh from `main`.
+
+**After merge.** The dispatcher copies the `## Handoff` section to the ticket and each ticket it unblocks, removes `in-progress`, closes the ticket, closes a split parent with its last child, and starts the Developer on any open `agent-pr` pull request that now conflicts. That run merges `main` in, never force-pushes, and its head gets a neutral `Rebase` check, which is never a fix round.
+
 ## Starting a ticket
 
 1. Read the ticket with its comments. Handoffs from the tickets that blocked it are posted there.
@@ -67,4 +86,4 @@ Every script takes `BASE` (default `https://chesamel.com`) and `WIDTHS` (default
 
    Write only what the next window cannot learn from the code, the ticket, or git history.
 3. Close the ticket.
-4. Don't start the next ticket yourself. Once #17 is live, the after-merge workflow posts the handoff, closes the ticket and starts the next unblocked `ready-for-agent` ticket (at most 3 at once). Until then, the Project Manager starts it.
+4. Don't start the next ticket yourself. For a Developer pull request (`agent-pr`), the dispatcher posts the handoff, closes the ticket and starts the next frontier ticket (at most 3 at once). A local window's pull request isn't `agent-pr`, so the window posts its own handoff and closes its own ticket, and the merge still fires the dispatcher.

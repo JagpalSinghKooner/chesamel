@@ -102,6 +102,13 @@ The label a ticket and its pull request get when the fix rounds run out or a run
 **in-progress**:
 The label a ticket carries from the moment the dispatcher starts it until its pull request merges, or until it stops on `needs-info` or `needs-human`. At most 3 tickets carry it.
 
+**agent-pr**:
+The label on a pull request the Developer job opened, as against one from the Project Manager or a local window. After it merges, the dispatcher copies its `## Handoff` to the ticket and closes it (#17).
+
+**Frontier**:
+The tickets that could start now: open, `ready-for-agent`, exactly one `role:` label, every blocker closed, not `in-progress`, `needs-info` or `needs-human`, and written by the Project Manager or `chesamel-bot`. The dispatcher starts them lowest number first (#17).
+_Avoid_: Queue, backlog
+
 ## Brain
 
 **Company Knowledge**:
