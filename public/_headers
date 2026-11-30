@@ -1,4 +1,5 @@
 # Response headers, applied by Cloudflare Pages (#54).
+# Test line for #16: verifies the Policy check on a risky path. Not for merge (#75).
 # Previews and the project's own pages.dev address are never indexed: only
 # https://chesamel.com is. The custom domain matches neither rule.
 https://:project.pages.dev/*
