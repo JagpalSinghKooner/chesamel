@@ -49,7 +49,7 @@ _Avoid_: Sign-off, merge
 ## Team
 
 **Role**:
-A Site Agent's job: what it does, what it must never touch, and how it knows it is done. Only the Project Manager can create or change a Role.
+A Site Agent's job: what it does, what it must never touch, and how it knows it is done. Only the Project Manager can create or change a Role. Each Role's description lives in `site-agents/<role>/role.md`, next to its `lessons.md` (#23).
 _Avoid_: Persona, agent type
 
 **Coordinator**:
@@ -105,7 +105,7 @@ The label a ticket carries from the moment the dispatcher starts it until its pu
 ## Brain
 
 **Company Knowledge**:
-What every Site Agent knows regardless of Role: `AGENTS.md`, this glossary, the ADRs and `docs/agents/handoff.md`, plus the brand guidelines when a ticket names them (#23).
+What every Site Agent knows regardless of Role: `AGENTS.md`, this glossary, the ADRs and `docs/agents/handoff.md`, plus its own Role's `role.md` and `lessons.md` and the brand guidelines when a ticket names them. Listed in `site-agents/company-knowledge.md` (#23).
 
 **Diary**:
 A Site Agent's record of what happened on each piece of work and the Feedback it received. Each entry is written by a workflow step from Feedback, never by the agent itself (#25), and is never treated as truth on its own.
