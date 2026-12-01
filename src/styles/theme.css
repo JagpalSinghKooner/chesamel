@@ -153,6 +153,8 @@
   --chip: rgb(115 66 255 / 0.1);
   /* Their outline on a hovered card. */
   --chip-border-hover: rgb(255 255 255 / 0.6);
+  /* The dot pattern on a hovered or focused card. */
+  --card-dots: rgb(255 255 255 / 0.15);
   /* The Team Member card's icon buttons. */
   --icon-button: rgb(115 66 255 / 0.2);
   /* Rules between rows on dark: header menu, cookie bar, hero panel. */
@@ -343,6 +345,7 @@
   --card-border: color-mix(in srgb, #7f848c 60%, transparent);
   --chip: color-mix(in srgb, #7342ff 10%, transparent);
   --chip-border-hover: color-mix(in srgb, #ffffff 60%, transparent);
+  --card-dots: color-mix(in srgb, #ffffff 15%, transparent);
   --icon-button: color-mix(in srgb, #7342ff 20%, transparent);
   --rule-on-dark: color-mix(in srgb, #ffffff 10%, transparent);
   --divider-on-dark: color-mix(in srgb, #ffffff 20%, transparent);
@@ -539,6 +542,7 @@
   --color-card-border: var(--card-border);
   --color-chip: var(--chip);
   --color-chip-border-hover: var(--chip-border-hover);
+  --color-card-dots: var(--card-dots);
   --color-icon-button: var(--icon-button);
   --color-rule-on-dark: var(--rule-on-dark);
   --color-divider-on-dark: var(--divider-on-dark);

@@ -54,6 +54,7 @@ import PodcastAddict from './icons/podcast-addict.svg';
 import Spotify from './icons/spotify.svg';
 import X from './icons/x.svg';
 import YouTube from './icons/youtube.svg';
+import CardDots from './icons/card-dots.svg';
 
 export interface IconEntry {
   // An Astro component that draws an <svg>: a Lucide icon or an imported file.
@@ -116,7 +117,16 @@ export const brandIcons = {
   'google-maps': solid(GoogleMaps),
 };
 
-export type IconName = keyof typeof interfaceIcons | keyof typeof brandIcons;
+// Decorative patterns, drawn by Icon too so no Component holds an inline
+// <svg>. Not icons, so the style guide's icon grid leaves them out.
+// card-dots: live's dot grid on a hovered job card (ticket 151), copied from live's
+// inline SVG: 17 x 16 dots of radius 1, 30 apart from (-40, -39), in live's
+// 400 x 373 viewBox. Live fills them white at 15%; here currentColor does.
+export const patternIcons = {
+  'card-dots': solid(CardDots),
+};
 
-export const icons: Record<IconName, IconEntry> = { ...interfaceIcons, ...brandIcons };
+export type IconName = keyof typeof interfaceIcons | keyof typeof brandIcons | keyof typeof patternIcons;
+
+export const icons: Record<IconName, IconEntry> = { ...interfaceIcons, ...brandIcons, ...patternIcons };
 
