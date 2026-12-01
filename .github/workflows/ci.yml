@@ -129,10 +129,11 @@ jobs:
 
       # Cloudflare deploys the Preview through its Git integration and reports
       # it only as the "Cloudflare Pages" check run. Its summary holds the
-      # Preview URL for this exact commit.
+      # Preview URL for this exact commit. Docs only waits too (#132 Q6):
+      # review.yml's gate fires only when CI finishes and needs Cloudflare
+      # green by then, so a CI run that ended first would never be reviewed.
       - name: Wait for the Cloudflare Preview
         id: preview
-        if: steps.docs.outputs.only != 'true'
         env:
           GH_TOKEN: ${{ github.token }}
           SHA: ${{ github.event.pull_request.head.sha }}
@@ -169,6 +170,6 @@ jobs:
           path: playwright-report/
           retention-days: 14
 
-      - name: Docs only, so no Preview to check
+      - name: Docs only, so no parity to check
         if: steps.docs.outputs.only == 'true'
-        run: echo "Only Markdown docs changed (#132), so URL parity on the Preview was skipped." >> "$GITHUB_STEP_SUMMARY"
+        run: echo "Only Markdown docs changed (#132), so URL parity on the Preview was skipped once the Preview was up." >> "$GITHUB_STEP_SUMMARY"
