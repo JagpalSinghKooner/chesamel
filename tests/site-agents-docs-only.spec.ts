@@ -89,12 +89,20 @@ test.describe('the workflows', () => {
       expect(block).toContain('else echo "only=false"');
       expect(block).toContain('pull-requests: read');
       for (const step of steps(block)) {
-        if (/^(run: |name: (Wait|Check|Install))/.test(step) && !step.includes('only == ')) {
+        if (/^(run: |name: (Check|Install))/.test(step) && !step.includes('only == ')) {
           expect(step, `step "${step.split('\n')[0]}" is skipped only on docs only`).toContain(FULL);
         }
       }
     });
   }
+
+  test('URL parity waits for the Cloudflare Preview even on docs only, so the review gate sees it green (Q6)', () => {
+    const wait = steps(job('ci.yml', 'preview-parity')).find((s) => s.startsWith('name: Wait for the Cloudflare Preview'));
+    expect(wait).toBeDefined();
+    expect(wait).not.toContain('steps.docs.outputs.only');
+    // The wait uses only gh and jq, so it needs no npm ci.
+    expect(wait).not.toMatch(/\bnpx?\b/);
+  });
 
   test('Build and test still builds and tests on every other pull request', () => {
     const block = job('ci.yml', 'test');
