@@ -14,7 +14,7 @@ name: Agent review
 #   tools/. Its output is saved as an artifact, never run.
 # - verdict: never checks out the pull request. The only job with Checks write
 #   (chesamel-bot's token): validates the output against the schema, posts
-#   `Agent review` and one review comment, then wakes the Developer
+#   `Agent review` and one review comment, then wakes the ticket's Role
 #   (repository_dispatch, kind `fix`) or adds `needs-human`. A send-back is
 #   also written to the Diary of the Role that caused it (#25).
 #

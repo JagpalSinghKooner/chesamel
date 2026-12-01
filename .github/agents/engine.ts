@@ -6,8 +6,11 @@
 //   dispatch.ts    .github/workflows/dispatcher.yml  fills free slots from the frontier
 //   after-merge.ts .github/workflows/dispatcher.yml  handoff, close, parent, request-done
 //   context.ts     .github/workflows/role-developer.yml  the pre-filtered context file
+//   tools.ts       .github/workflows/role-developer.yml  the allowed commands
 //   report.ts      .github/workflows/role-developer.yml  caps, stops and freed slots
 //   mark-rebase.ts .github/workflows/role-developer.yml  the neutral `Rebase` check
+//
+// role-content-writer.yml (#80) runs the same four scripts with ROLE=content-writer.
 //
 // The Reviewer's rules (#24) are in review-rules.ts, the Coordinator's (#79)
 // in coordinator-rules.ts.
@@ -151,6 +154,26 @@ export const roleOf = (labels: string[]): string | null => {
 
 /** A Role's workflow file (Q10). */
 export const roleWorkflow = (role: string) => `role-${role}.yml`;
+
+/** A Role's name in prose and run names: `content-writer` -> `Content Writer`. */
+export const roleTitle = (role: string) =>
+  role
+    .split('-')
+    .map((w) => w.charAt(0).toUpperCase() + w.slice(1))
+    .join(' ');
+
+/**
+ * The Roles that open pull requests (`agent-pr`), so their tickets get fix
+ * rounds, restarts on an open pull request and rebases, each worked by the
+ * ticket's own Role (#80 Q67). The SEO Specialist joins with #82.
+ */
+export const PR_ROLES = ['developer', 'content-writer'] as const;
+
+/** The ticket's Role when it is one that opens pull requests, else null. */
+export const prRole = (labels: string[]): string | null => {
+  const role = roleOf(labels);
+  return role && (PR_ROLES as readonly string[]).includes(role) ? role : null;
+};
 
 /** Why a ticket is not in the frontier, or null when it could start now. */
 export function notFrontier(t: Ticket): string | null {
@@ -296,4 +319,30 @@ export function developerTools(ticket: number) {
     'Bash(wget:*)',
   ];
   return { allowed, banned };
+}
+
+/**
+ * The Content Writer's tools (#80): the Developer's, plus reading live
+ * chesamel.com (Q65: WebFetch on that domain only; any other web read is
+ * refused, since nothing else is allowed) and copying an image from live's
+ * uploads to the same path under public/ (Q66).
+ */
+export function contentWriterTools(ticket: number) {
+  const dev = developerTools(ticket);
+  const allowed = [
+    ...dev.allowed,
+    'WebFetch(domain:chesamel.com)',
+    'WebFetch(domain:www.chesamel.com)',
+    'Bash(node scripts/copy-live-upload.mjs:*)',
+  ];
+  // WebFetch comes off the ban list, since a ban wins over any allow.
+  const banned = dev.banned.filter((b) => b !== 'WebFetch');
+  return { allowed, banned };
+}
+
+/** The allowed and banned tools for a Role that opens pull requests. */
+export function roleTools(role: string, ticket: number) {
+  if (role === 'developer') return developerTools(ticket);
+  if (role === 'content-writer') return contentWriterTools(ticket);
+  throw new Error(`No tool list for the ${role} Role`);
 }

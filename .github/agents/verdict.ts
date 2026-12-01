@@ -4,7 +4,7 @@
 //
 // - posts `Agent review` (success or failure) on the head commit, and one
 //   review comment listing the findings;
-// - on an `agent-pr` pull request, wakes the Developer for a fix round
+// - on an `agent-pr` pull request, wakes the ticket's Role for a fix round (#80 Q67)
 //   (repository_dispatch, kind `fix`) or, at the cap or a failed run, adds
 //   `needs-human` to the ticket and the pull request and @mentions the
 //   Project Manager (Q2 to Q8);
@@ -17,7 +17,7 @@
 // used only for repository_dispatch.
 
 import { existsSync, readFileSync } from 'node:fs';
-import { BOT, EVENT_TYPE, IN_PROGRESS, NEEDS_HUMAN, whichCap, type Payload } from './engine.ts';
+import { BOT, EVENT_TYPE, IN_PROGRESS, NEEDS_HUMAN, prRole, whichCap, type Payload } from './engine.ts';
 import { all, api, labels, post, removeLabel, repo, type Issue } from './github.ts';
 import { diaryRole, reviewFeedback, routeFindings } from './diary-rules.ts';
 import { writeEntry } from './diary.ts';
@@ -99,7 +99,8 @@ async function main() {
   const rebaseHead = heads.find((h) => h.sha === sha)?.rebase ?? false;
   const roundsBefore = roundsUsed(heads, sha);
   const action = nextAction({ outcome: j.outcome, agentPr: agentPr && !!ticket, rebaseHead, roundsBefore });
-  const p = posted({ ...j, action, run });
+  const role = action.do === 'wake' && ticket ? prRole(labels(await api<Issue>(`/issues/${ticket}`))) : null;
+  const p = posted({ ...j, action, run, role });
   console.log(`#${number} ${sha.slice(0, 7)}: ${p.title}; rounds before ${roundsBefore}; rebase head ${rebaseHead}; next ${JSON.stringify(action)}`);
 
   await post('/check-runs', {

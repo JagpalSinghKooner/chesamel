@@ -61,7 +61,8 @@ The Coordinator's check, once every Role ticket split from a request has merged 
 _Avoid_: Review (that is the Reviewer's, per ticket), QA
 
 **Content Writer**:
-The Role that turns a Requester's material into Insights and page copy.
+The Role that turns a Requester's material into Insights and page copy. It changes only the wording, alt text and entry facts in `src/content/*.md`, takes every fact from live or the Requester's material, and opens pull requests the same way the Developer does (#80).
+_Avoid_: Copywriter, editor (a Content Editor edits in the CMS, #15)
 
 **Designer**:
 The Role that decides how a change should look and writes the Design Brief. It does not write site code.

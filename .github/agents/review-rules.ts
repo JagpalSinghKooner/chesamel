@@ -6,7 +6,7 @@
 //   review-context.ts  review job   the Reviewer's pre-filtered prompt file
 //   verdict.ts         verdict job  validates the output, posts `Agent review`, wakes or escalates
 
-import { PROJECT_MANAGER, BOT } from './engine.ts';
+import { PROJECT_MANAGER, BOT, roleTitle } from './engine.ts';
 
 export const AGENT_REVIEW = 'Agent review';
 export const REBASE = 'Rebase';
@@ -195,12 +195,12 @@ export type Action =
   | { do: 'none' }
   /** Only the review comment and the check (decision 16, or not an `agent-pr`). */
   | { do: 'comment' }
-  /** Start the Developer's fix run. `round` is null when it isn't counted (a rebase head). */
+  /** Start the ticket's Role's fix run (#80 Q67). `round` is null when it isn't counted (a rebase head). */
   | { do: 'wake'; round: number | null }
   | { do: 'escalate'; why: 'rounds' | 'run' };
 
 /**
- * What follows a verdict. Only an `agent-pr` pull request wakes the Developer
+ * What follows a verdict. Only an `agent-pr` pull request wakes its Role
  * or escalates; a send-back on anyone else's only comments (decision 16).
  * After the Project Manager restarts an escalated ticket (Q3), its fix run is
  * the one more round: the next counted failure escalates again.
@@ -242,17 +242,19 @@ export interface Posted {
 }
 
 /** The `Agent review` check run and the one review comment, for each outcome. */
-export function posted(o: { outcome: Outcome; verdict?: Verdict; reasons?: string[]; problem?: string; action: Action; run: string }): Posted {
+export function posted(o: { outcome: Outcome; verdict?: Verdict; reasons?: string[]; problem?: string; action: Action; run: string; role?: string | null }): Posted {
   const title = TITLES[o.outcome];
+  // #80 Q67: the ticket's own Role works the fix round.
+  const who = `The ${roleTitle(o.role || 'developer')}`;
   const next =
     o.action.do === 'wake'
       ? o.action.round
-        ? `The Developer is starting fix round ${o.action.round} of ${MAX_ROUNDS}.`
-        : 'The Developer is starting a fix run; this head came from merging `main` in, so it isn’t one of the fix rounds (decision 17).'
+        ? `${who} is starting fix round ${o.action.round} of ${MAX_ROUNDS}.`
+        : `${who} is starting a fix run; this head came from merging \`main\` in, so it isn’t one of the fix rounds (decision 17).`
       : o.action.do === 'escalate'
         ? `Labelled \`needs-human\`: the Project Manager decides what happens next.`
         : o.action.do === 'comment' && o.outcome !== 'pass'
-          ? 'Nothing is started: only a Developer pull request (`agent-pr`) gets fix rounds (decision 16).'
+          ? 'Nothing is started: only an agent’s pull request (`agent-pr`) gets fix rounds (decision 16).'
           : '';
   let body: string;
   if (o.outcome === 'red-check') body = `A required check is red, so the Reviewer didn't run:\n\n${(o.reasons ?? []).map((r) => `- ${r}`).join('\n')}`;
