@@ -96,3 +96,4 @@ GitHub Actions (`.github/workflows/ci.yml`) runs the type check and tests on eve
 See `AGENTS.md` for the workflow rules and `GLOSSARY.md` for the project's vocabulary.
 
 <!-- Throwaway line for #132's docs-only proof; this pull request is closed unmerged. -->
+<!-- Second docs-only proof after #142. -->
