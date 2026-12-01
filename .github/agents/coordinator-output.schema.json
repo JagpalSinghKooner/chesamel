@@ -1,5 +1,5 @@
 {
-  "$comment": "The Coordinator's answer (#79, Q60). Passed to claude-code-action as --json-schema, and checked again by .github/agents/coordinator-rules.ts (parseOutput), which also checks what a schema can't: the action fits the mode, keys and blockers are sound, and a send-back names a child. Output that doesn't match is a failed run: needs-human, never a guess.",
+  "$comment": "The Coordinator's answer (#79, Q60). Passed to claude-code-action as --json-schema, and checked again by .github/agents/coordinator-rules.ts (parseOutput), which also checks what a schema can't: the action fits the mode, keys and blockers are sound, and a send-back names a child, and related is only on split or mismatch with no ticket twice. Output that doesn't match is a failed run: needs-human, never a guess.",
   "type": "object",
   "additionalProperties": false,
   "required": ["action", "summary", "tickets"],
@@ -20,6 +20,20 @@
           "body": { "type": "string", "minLength": 1, "maxLength": 20000 },
           "blockedBy": { "type": "array", "maxItems": 10, "items": { "type": "string", "pattern": "^[a-z0-9-]{1,20}$" } },
           "sentBack": { "type": "integer", "minimum": 0 }
+        }
+      }
+    },
+    "related": {
+      "$comment": "#158: optional, only on split or mismatch. Open tickets outside the request that it overlaps; the apply step tells each with one comment.",
+      "type": "array",
+      "maxItems": 10,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["ticket", "note"],
+        "properties": {
+          "ticket": { "type": "integer", "minimum": 1 },
+          "note": { "type": "string", "minLength": 1, "maxLength": 1000 }
         }
       }
     }

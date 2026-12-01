@@ -40,11 +40,28 @@ export interface NewTicket {
   sentBack: number;
 }
 
+/**
+ * #158: an open ticket outside the request that the request overlaps. The
+ * apply step tells it with one comment and nothing else (no label, edit or
+ * blocker change).
+ */
+export interface Related {
+  ticket: number;
+  /** What overlaps, and what the other ticket should drop or check. */
+  note: string;
+}
+
 export interface Output {
   action: Action;
   summary: string;
   tickets: NewTicket[];
+  /** #158: optional, only on `split` or `mismatch`. */
+  related?: Related[];
 }
+
+/** #158: at most this many related tickets, each note at most this long. */
+export const MAX_RELATED = 10;
+export const MAX_RELATED_NOTE = 1000;
 
 const ACTIONS: Record<Mode, Action[]> = { split: ['ask', 'split'], check: ['match', 'mismatch'] };
 const KEY = /^[a-z0-9-]{1,20}$/;
@@ -72,7 +89,7 @@ export function parseOutput(raw: string, mode: Mode, children: number[]): { ok: 
   const problems: string[] = [];
   const o = data as Partial<Output> | null;
   if (!o || typeof o !== 'object' || Array.isArray(o)) return { ok: false, problems: ['not an object'] };
-  const extra = Object.keys(o).filter((k) => !['action', 'summary', 'tickets'].includes(k));
+  const extra = Object.keys(o).filter((k) => !['action', 'summary', 'tickets', 'related'].includes(k));
   if (extra.length) problems.push(`unknown fields: ${extra.join(', ')}`);
   if (!ACTIONS[mode].includes(o.action as Action)) problems.push(`action ${JSON.stringify(o.action)} isn't one of ${ACTIONS[mode].join(', ')} in mode ${mode}`);
   if (typeof o.summary !== 'string' || !o.summary.trim() || o.summary.length > 4000) problems.push('summary must be 1 to 4000 characters');
@@ -108,6 +125,7 @@ export function parseOutput(raw: string, mode: Mode, children: number[]): { ok: 
     else if (o.action === 'split' && t.sentBack !== 0) problems.push(`${at}: a split sends nothing back (sentBack 0)`);
     else if (o.action === 'mismatch' && !children.includes(t.sentBack)) problems.push(`${at}: sentBack #${t.sentBack} isn't one of this request's children`);
   }
+  problems.push(...relatedProblems(o.related, o.action));
   if (problems.length) return { ok: false, problems };
 
   for (const t of o.tickets) {
@@ -118,6 +136,31 @@ export function parseOutput(raw: string, mode: Mode, children: number[]): { ok: 
   }
   if (!problems.length && hasCycle(o.tickets)) problems.push('the blockers form a cycle');
   return problems.length ? { ok: false, problems } : { ok: true, output: o as Output };
+}
+
+/** #158: what is wrong with an answer's `related` list, if anything. Leaving it out is fine. */
+function relatedProblems(related: unknown, action: unknown): string[] {
+  if (related === undefined) return [];
+  if (!Array.isArray(related)) return ['related must be a list'];
+  const problems: string[] = [];
+  if (related.length && action !== 'split' && action !== 'mismatch') problems.push(`${action} takes no related tickets`);
+  if (related.length > MAX_RELATED) problems.push(`at most ${MAX_RELATED} related tickets`);
+  const seen = new Set<number>();
+  for (const [i, r] of related.entries()) {
+    const at = `related ${i + 1}`;
+    if (!r || typeof r !== 'object' || Array.isArray(r)) {
+      problems.push(`${at} isn't an object`);
+      continue;
+    }
+    const extra = Object.keys(r).filter((k) => !['ticket', 'note'].includes(k));
+    if (extra.length) problems.push(`${at}: unknown fields ${extra.join(', ')}`);
+    const { ticket, note } = r as Partial<Related>;
+    if (typeof ticket !== 'number' || !Number.isInteger(ticket) || ticket < 1) problems.push(`${at}: ticket must be a whole number`);
+    else if (seen.has(ticket)) problems.push(`${at}: #${ticket} listed twice`);
+    else seen.add(ticket);
+    if (typeof note !== 'string' || !note.trim() || note.length > MAX_RELATED_NOTE) problems.push(`${at}: note must be 1 to ${MAX_RELATED_NOTE} characters`);
+  }
+  return problems;
 }
 
 function hasCycle(tickets: NewTicket[]): boolean {
@@ -195,6 +238,55 @@ export const MARK = {
   mismatchCap: '<!-- coordinator: mismatch-cap -->',
   stopped: '<!-- coordinator: stopped -->',
 } as const;
+
+/**
+ * #158: the marker on an overlap comment, one per request and round (the
+ * Role tickets it opened), so a re-run never posts the same one twice while a
+ * later send-back round may still tell the ticket about its new tickets.
+ */
+export const overlapMark = (request: number, opened: number[]) =>
+  `<!-- coordinator: overlap #${request} via ${[...opened]
+    .sort((a, b) => a - b)
+    .map((n) => `#${n}`)
+    .join(',')} -->`;
+
+/**
+ * #158: why a related ticket gets no overlap comment, or null when it gets
+ * one. Only an open issue in this repo (never a pull request), and never the
+ * request or one of its children. `issue` is null when GitHub has no such issue.
+ */
+export function relatedSkip(
+  issue: { number: number; state: 'open' | 'closed'; pull_request?: unknown } | null,
+  request: number,
+  children: number[],
+): string | null {
+  if (!issue) return 'missing';
+  if (issue.pull_request) return 'a pull request';
+  if (issue.number === request) return 'the request itself';
+  if (children.includes(issue.number)) return "one of the request's children";
+  if (issue.state !== 'open') return 'closed';
+  return null;
+}
+
+/** #158: the comment on a related ticket, naming the request and the Role tickets it opened. */
+export function overlapComment(request: number, opened: number[], note: string): string {
+  const list = opened.map((n) => `#${n}`).join(', ');
+  return [
+    overlapMark(request, opened),
+    `## Overlap with #${request}`,
+    '',
+    `The Coordinator found that request #${request} overlaps this ticket. Its Role ticket${opened.length === 1 ? '' : 's'}: ${list}.`,
+    '',
+    quietMentions(note.trim()),
+    '',
+  ].join('\n');
+}
+
+/** #158: the lines a split or mismatch comment adds about related tickets. */
+export function relatedLines(told: number[], skipped: { ticket: number; why: string }[]): string[] {
+  if (!told.length && !skipped.length) return [];
+  return ['', 'Overlapping tickets:', '', ...told.map((n) => `- #${n}: told in a comment`), ...skipped.map((s) => `- #${s.ticket}: skipped (${s.why})`)];
+}
 
 /**
  * Q63: a mismatch sends work back while fewer than MAX_SEND_BACKS have been
