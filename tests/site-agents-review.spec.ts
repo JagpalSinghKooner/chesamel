@@ -62,7 +62,7 @@ test.describe('verdict', () => {
     expect(schema.required).toEqual(['verdict', 'summary', 'findings']);
     expect(schema.properties!.verdict.enum).toEqual(['pass', 'send_back']);
     expect(schema.properties!.findings.items!.properties!.severity.enum).toEqual(['blocking', 'note']);
-    expect(Object.keys(schema.properties!.findings.items!.properties!)).toEqual(['severity', 'file', 'line', 'rule', 'problem', 'fix']);
+    expect(Object.keys(schema.properties!.findings.items!.properties!)).toEqual(['severity', 'file', 'line', 'rule', 'problem', 'fix', 'cause']); // cause: #25 Q1
   });
 
   test('the checker refuses a schema keyword it does not know', () => {

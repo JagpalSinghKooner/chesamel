@@ -35,6 +35,8 @@ export interface Finding {
   rule: string;
   problem: string;
   fix: string;
+  /** `design-brief` when the Developer followed the Design Brief and the Brief disagrees with live (#25 Q1, decision 34); else `work`. */
+  cause: 'work' | 'design-brief';
 }
 export interface Verdict {
   verdict: 'pass' | 'send_back';
@@ -226,7 +228,8 @@ export function findingsList(findings: Finding[]): string {
       const where = f.file ? ` \`${quiet(f.file)}${f.line ? `:${f.line}` : ''}\`` : '';
       const rule = f.rule ? ` (${quiet(f.rule)})` : '';
       const fix = f.fix ? `\n  Fix: ${quiet(f.fix)}` : '';
-      return `- **${f.severity}**${where}${rule}: ${quiet(f.problem)}${fix}`;
+      const brief = f.cause === 'design-brief' ? ' [caused by the Design Brief]' : '';
+      return `- **${f.severity}**${brief}${where}${rule}: ${quiet(f.problem)}${fix}`;
     })
     .join('\n');
 }

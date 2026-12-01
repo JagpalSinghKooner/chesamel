@@ -15,7 +15,8 @@ name: Agent review
 # - verdict: never checks out the pull request. The only job with Checks write
 #   (chesamel-bot's token): validates the output against the schema, posts
 #   `Agent review` and one review comment, then wakes the Developer
-#   (repository_dispatch, kind `fix`) or adds `needs-human`.
+#   (repository_dispatch, kind `fix`) or adds `needs-human`. A send-back is
+#   also written to the Diary of the Role that caused it (#25).
 #
 # workflow_run always runs main's copy of this file, and only main can use the
 # `agents` environment.
@@ -235,6 +236,7 @@ jobs:
           permission-checks: write
           permission-pull-requests: write
           permission-issues: write
+          permission-contents: write # the send-back's Diary entry on the diaries branch (#25)
 
       - uses: actions/checkout@v7
         with:
