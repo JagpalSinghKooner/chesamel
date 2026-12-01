@@ -36,6 +36,14 @@ The dispatcher then starts frontier tickets: open, `ready-for-agent`, exactly on
 
 On anyone else's pull request (the Project Manager's own, or a local window's), `Agent review` only comments: nothing wakes and it never auto-merges (decision 16). A new push leaves the new head without `Agent review` until the Reviewer runs again. To review a pull request again by hand, run the "Agent review" workflow with its number.
 
+**Design Briefs (#81).** A `role:designer` ticket starts from the frontier like any Role ticket and holds a slot (Q76). `.github/workflows/role-designer.yml` runs the Designer with a read-only token: it reads only `.site-agent/context.md` (its Role, Company Knowledge, this doc, the ticket and its trusted comments, and each open ticket it blocks; rules in `.github/agents/run-designer.md`), measures live chesamel.com with `scripts/measure-live/` (`motion.mjs` gives the interaction timings), and answers JSON matching `.github/agents/designer-output.schema.json`. It changes no files and opens no pull request (decision 41). A separate apply job validates the answer and then:
+
+- **`ask`:** adds `needs-info`, posts the question and frees the slot. The Project Manager's answer restarts it.
+- **`brief`:** pushes the chosen screenshots of live to the `screenshots` branch (`designer/<ticket>/<run>/`, with `[CF-Pages-Skip]`), posts the handoff with its `## Design Brief` (live measurements, tokens, Components and layout, interactions, live's screenshots) on the Designer's ticket and each open ticket it blocks, removes `in-progress`, closes the ticket (and a split parent with its last child, firing `request-done`), and fires `freed`.
+- **A cap (80 turns, 30 minutes, Q75), a failed run or an answer that doesn't validate:** `needs-human` and the slot is freed.
+
+The Developer's context and the Reviewer's include the Brief, since it is a `chesamel-bot` comment on the Developer's ticket. Live wins over the Brief: the Developer re-measures, a Brief gets no separate review, and a send-back the Reviewer marks `cause: design-brief` goes to the Designer's Diary (decision 34, #25).
+
 **Requests (#79).** The Project Manager writes a plain request as an issue from their own account and labels it `change-request`. The dispatcher starts `.github/workflows/role-coordinator.yml` in mode `split`, without an in-flight slot (Q61). The Coordinator reads only `.site-agent/context.md` (its Role, Company Knowledge, this doc, the ticket template, the request and its trusted comments; rules in `.github/agents/run-coordinator.md`) with a read-only token, and answers JSON matching `.github/agents/coordinator-output.schema.json`. A separate apply job validates the answer and then:
 
 - **`ask`:** adds `needs-info` and posts the question. The Project Manager's answer, typed from their own account, restarts the split.
@@ -109,6 +117,7 @@ Measure live with the headless Playwright scripts in `scripts/measure-live/`, no
 
 - `node scripts/measure-live/measure.mjs /what-we-do/ /culture/`: each block's background, padding, flex and grid rows, and its text's size, weight and colour.
 - `node scripts/measure-live/colours.mjs /what-we-do/`: every colour the page uses, grouped as text (with the background behind it), fills, borders and SVG paint, with sample elements. Use it to give a new theme role its `live` value (ADR-0006).
+- `node scripts/measure-live/motion.mjs /what-we-do/`: every transition and animation with its duration, easing and delay, and what each link or button changes on hover (#81, the Design Brief's interaction timings).
 - `node scripts/measure-live/shots.mjs /what-we-do/`, then the same with `BASE=http://localhost:4321 TAG=ours`, then `python3 scripts/measure-live/compare.py what-we-do_1440 ours`: live and ours side by side, for the PR's screenshots.
 
 Every script takes `BASE` (default `https://chesamel.com`) and `WIDTHS` (default `1440,390`). Use Claude in Chrome only to spot-check one value, such as a hover state.

@@ -1,0 +1,164 @@
+// The apply job of .github/workflows/role-designer.yml (#81, decision 41). The
+// only Designer job holding a write token. It never runs the model's output:
+// it reads it as data, validates it (designer-rules.ts), and then:
+//
+// - ask: `needs-info` on the ticket and the question, @mentioning the
+//   Project Manager, whose answer restarts it; the slot is freed;
+// - brief: pushes live's screenshots to the `screenshots` branch in one
+//   commit, posts the `## Design Brief` as the handoff on the Designer's
+//   ticket and each open ticket it blocks, removes `in-progress`, closes the
+//   ticket (and a split parent with its last child, firing `request-done`,
+//   as after-merge.ts does for a pull request), and fires `freed` so the
+//   dispatcher starts the next frontier ticket (Q76).
+//
+// A cap hit, a failed run or output that doesn't validate adds `needs-human`
+// and frees the slot.
+
+import { existsSync, readFileSync, statSync } from 'node:fs';
+import { BOT, IN_PROGRESS, NEEDS_HUMAN, NEEDS_INFO, PROJECT_MANAGER, parentDone, whichCap } from './engine.ts';
+import { quietMentions } from './coordinator-rules.ts';
+import {
+  DESIGNER_TIMEOUT_MINUTES,
+  MAX_SCREENSHOT_BYTES,
+  SCREENSHOTS_BRANCH,
+  SKIP_PAGES,
+  briefComment,
+  briefMark,
+  isPng,
+  parseOutput,
+  shotPath,
+  shotUrl,
+} from './designer-rules.ts';
+import { HttpError, all, api, dispatch, post, removeLabel, repo, type Issue } from './github.ts';
+
+const env = (k: string) => process.env[k] ?? '';
+const ticket = Number(env('TICKET'));
+const run = env('RUN_URL');
+const runId = env('RUN_ID');
+const shotsDir = env('SHOTS_DIR');
+const server = env('GITHUB_SERVER_URL') || 'https://github.com';
+if (!ticket || !/^\d+$/.test(runId)) throw new Error('TICKET and RUN_ID are required');
+
+const comment = (n: number, body: string) => post(`/issues/${n}/comments`, { body });
+
+async function freeSlot(why: string) {
+  await removeLabel(ticket, IN_PROGRESS);
+  await dispatch({ kind: 'freed', ticket, actor: BOT, message: why });
+}
+
+async function stop(why: string) {
+  await post(`/issues/${ticket}/labels`, { labels: [NEEDS_HUMAN] });
+  await comment(ticket, `@${PROJECT_MANAGER}, the Designer's run on #${ticket} stopped: ${why}\n\nRun: ${run}\n\nTake \`${NEEDS_HUMAN}\` off, or comment here, to run it again from the latest \`main\`.`);
+  await freeSlot(`#${ticket} stopped: needs-human`);
+  console.log(`#${ticket} stopped: ${why}`);
+}
+
+/** The `screenshots` branch's head, created the first time as an orphan with a README, so no Preview of `main` builds. */
+async function branchHead(): Promise<string> {
+  try {
+    return (await api<{ object: { sha: string } }>(`/git/ref/heads/${SCREENSHOTS_BRANCH}`)).object.sha;
+  } catch (e) {
+    if ((e as HttpError).status !== 404) throw e;
+  }
+  const readme = "# Screenshots\n\nLive chesamel.com's screenshots for the Designer's Design Briefs (#81), one folder per ticket and run. Written only by `role-designer.yml`'s apply job.\n";
+  const tree = await post<{ sha: string }>('/git/trees', { tree: [{ path: 'README.md', mode: '100644', type: 'blob', content: readme }] });
+  const commit = await post<{ sha: string }>('/git/commits', { message: `Start the screenshots branch (#81) ${SKIP_PAGES}`, tree: tree.sha, parents: [] });
+  await post('/git/refs', { ref: `refs/heads/${SCREENSHOTS_BRANCH}`, sha: commit.sha }).catch((err: HttpError) => {
+    if (err.status !== 422) throw err; // another run created it first
+  });
+  return (await api<{ object: { sha: string } }>(`/git/ref/heads/${SCREENSHOTS_BRANCH}`)).object.sha;
+}
+
+/** Pushes the files in one commit; retries when another run moved the branch at the same moment. */
+async function pushShots(files: { path: string; bytes: Buffer }[]) {
+  const blobs = [];
+  for (const f of files) {
+    const blob = await post<{ sha: string }>('/git/blobs', { content: f.bytes.toString('base64'), encoding: 'base64' });
+    blobs.push({ path: f.path, mode: '100644', type: 'blob', sha: blob.sha });
+  }
+  for (let attempt = 1; ; attempt++) {
+    const head = await branchHead();
+    const base = await api<{ tree: { sha: string } }>(`/git/commits/${head}`);
+    const tree = await post<{ sha: string }>('/git/trees', { base_tree: base.tree.sha, tree: blobs });
+    const commit = await post<{ sha: string }>('/git/commits', { message: `Design Brief screenshots for #${ticket} ${SKIP_PAGES}`, tree: tree.sha, parents: [head] });
+    try {
+      await post(`/git/refs/heads/${SCREENSHOTS_BRANCH}`, { sha: commit.sha }, 'PATCH');
+      return console.log(`Pushed ${files.length} screenshots to ${SCREENSHOTS_BRANCH}`);
+    } catch (err) {
+      if (attempt >= 5 || (err as HttpError).status !== 422) throw err;
+      await new Promise((r) => setTimeout(r, attempt * 1500));
+    }
+  }
+}
+
+async function commentOnce(n: number, body: string, mark: string) {
+  const comments = await all<{ body: string }>(`/issues/${n}/comments`, 1000);
+  if (comments.some((c) => c.body.includes(mark))) return console.log(`#${n} already has the Brief`);
+  await comment(n, `${mark}\n${body}`);
+  console.log(`Posted the Brief on #${n}`);
+}
+
+/** Decision 40: a split parent closes with its last child, which starts the Coordinator's whole-request check. */
+async function closeParent() {
+  const parent = await api<Issue>(`/issues/${ticket}/parent`).catch((e: HttpError) => {
+    if (e.status === 404) return null;
+    throw e;
+  });
+  if (!parent || parent.state !== 'open') return;
+  const children = await all<Issue>(`/issues/${parent.number}/sub_issues`, 100);
+  if (!parentDone(children.map((c) => ({ open: c.state === 'open' })))) return console.log(`Parent #${parent.number} still has open children`);
+  await post(`/issues/${parent.number}`, { state: 'closed', state_reason: 'completed' }, 'PATCH');
+  console.log(`Closed parent #${parent.number}`);
+  await dispatch({ kind: 'request-done', ticket: parent.number, actor: BOT, message: `last child #${ticket} closed` });
+}
+
+async function main() {
+  const capHit = whichCap(env('CAP'), env('RESULT'), Number(env('MINUTES') || 0), DESIGNER_TIMEOUT_MINUTES);
+  if (capHit) return stop(capHit === 'turns' ? 'it hit the turn cap (80, Q75).' : `it hit the time cap (${DESIGNER_TIMEOUT_MINUTES} minutes, Q75).`);
+  if (env('RESULT') !== 'success') return stop('it failed before it answered.');
+  const file = env('OUTPUT_FILE');
+  if (!file || !existsSync(file)) return stop('it gave no answer.');
+
+  const parsed = parseOutput(readFileSync(file, 'utf8'));
+  if (!parsed.ok) return stop(`its answer didn't validate:\n\n${parsed.problems.map((p) => `- ${p}`).join('\n')}`);
+  const { action, summary, brief, screenshots } = parsed.output;
+
+  if (action === 'ask') {
+    await post(`/issues/${ticket}/labels`, { labels: [NEEDS_INFO] });
+    await comment(ticket, `@${PROJECT_MANAGER}, a question before the Design Brief:\n\n${quietMentions(summary.trim())}\n\nAnswer here from your own account; that restarts the Designer.`);
+    await freeSlot(`#${ticket} asked: needs-info`);
+    return console.log(`#${ticket}: asked`);
+  }
+
+  // Every screenshot the answer names must be a PNG shots.mjs wrote in this run.
+  const files: { path: string; bytes: Buffer }[] = [];
+  for (const s of screenshots) {
+    const local = `${shotsDir}/${s.file}`;
+    if (!shotsDir || !existsSync(local)) return stop(`its answer names \`${s.file}\`, which \`shots.mjs\` didn't write in this run.`);
+    if (statSync(local).size > MAX_SCREENSHOT_BYTES) return stop(`\`${s.file}\` is over ${MAX_SCREENSHOT_BYTES / 1024 / 1024} MB.`);
+    const bytes = readFileSync(local);
+    if (!isPng(bytes)) return stop(`\`${s.file}\` isn't a PNG.`);
+    files.push({ path: shotPath(ticket, runId, s.file), bytes });
+  }
+  await pushShots(files);
+
+  const issue = await api<Issue>(`/issues/${ticket}`);
+  const body = briefComment({
+    ticket,
+    title: issue.title,
+    runUrl: run,
+    summary: quietMentions(summary),
+    brief: quietMentions(brief),
+    shots: screenshots.map((s, i) => ({ caption: s.caption, url: shotUrl(server, repo, files[i].path) })),
+  });
+  const blocks = (await all<Issue>(`/issues/${ticket}/dependencies/blocking`, 200)).filter((b) => b.state === 'open');
+  for (const n of [ticket, ...blocks.map((b) => b.number)]) await commentOnce(n, body, briefMark(ticket, runId));
+
+  await removeLabel(ticket, IN_PROGRESS);
+  if (issue.state === 'open') await post(`/issues/${ticket}`, { state: 'closed', state_reason: 'completed' }, 'PATCH');
+  console.log(`Closed #${ticket}`);
+  await closeParent();
+  await dispatch({ kind: 'freed', ticket, actor: BOT, message: `#${ticket} posted its Design Brief` });
+}
+
+await main();
