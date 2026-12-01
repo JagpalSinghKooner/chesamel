@@ -9,6 +9,7 @@
 import { chromium } from '@playwright/test';
 import fs from 'node:fs';
 import { cli } from './args.mjs';
+import { extractText } from './text-extract.mjs';
 
 const { base, tag, paths } = cli();
 
@@ -30,46 +31,7 @@ for (const path of paths) {
   }
   await page.waitForTimeout(800);
 
-  const lines = await page.evaluate(() => {
-    const BLOCK = /^(H[1-6]|P|LI|BLOCKQUOTE|FIGCAPTION|DT|DD|TD|TH|BUTTON|LABEL|LEGEND|SUMMARY|OPTION|A)$/;
-    const SKIP = /^(SCRIPT|STYLE|NOSCRIPT|TEMPLATE|SVG)$/;
-    const out = [];
-    const seen = new Set();
-    const visible = (el) => (el.checkVisibility ? el.checkVisibility({ checkOpacity: true, checkVisibilityCSS: true }) : true);
-    const blockOf = (node) => {
-      for (let el = node.parentElement; el; el = el.parentElement) {
-        if (SKIP.test(el.tagName.toUpperCase())) return null;
-        if (BLOCK.test(el.tagName) || el === document.body) return el;
-      }
-      return null;
-    };
-    const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT | NodeFilter.SHOW_ELEMENT);
-    for (let n = walker.nextNode(); n; n = walker.nextNode()) {
-      if (n.nodeType === Node.ELEMENT_NODE) {
-        const el = n;
-        if (el.tagName === 'IMG') {
-          const alt = el.hasAttribute('alt') ? JSON.stringify(el.getAttribute('alt')) : '(no alt attribute)';
-          // A lazy image keeps its real address in a data- attribute until it loads.
-          const src = [el.currentSrc, el.src, el.dataset.src, el.dataset.lazySrc].find((u) => u && !u.startsWith('data:')) ?? el.src;
-          out.push(`${visible(el) ? '' : '[hidden] '}IMG ${src} alt=${alt}`);
-        }
-        continue;
-      }
-      const block = blockOf(n);
-      if (!block || seen.has(block)) continue;
-      seen.add(block);
-      // A block's own text, without nested blocks (they get their own line).
-      const own = [];
-      const inner = document.createTreeWalker(block, NodeFilter.SHOW_TEXT);
-      for (let t = inner.nextNode(); t; t = inner.nextNode()) if (blockOf(t) === block) own.push(t.textContent);
-      const text = own.join('').replace(/\s+/g, ' ').trim();
-      if (!text) continue;
-      const label = block === document.body ? 'TEXT' : block.tagName;
-      const href = block.tagName === 'A' ? ` (${block.getAttribute('href')})` : '';
-      out.push(`${visible(block) ? '' : '[hidden] '}${label}${href}: ${text}`);
-    }
-    return out;
-  });
+  const lines = await page.evaluate(extractText);
 
   const name = path.replace(/\//g, '_').replace(/^_|_$/g, '') || 'home';
   const file = new URL(`${name}.txt`, dir);

@@ -33,7 +33,7 @@ export function allowedBase(base) {
  * TAG. Any other `--name` or `--name=value` is a script's own option, returned
  * in `options` (`true` when it has no value).
  */
-export function cli(argv = process.argv.slice(2), env = process.env) {
+export function parse(argv = process.argv.slice(2), env = process.env) {
   let base = env.BASE ?? LIVE;
   let tag = env.TAG ?? 'live';
   const paths = [];
@@ -51,9 +51,25 @@ export function cli(argv = process.argv.slice(2), env = process.env) {
     else paths.push(a);
   }
   base = base.replace(/\/+$/, '');
-  if (!allowedBase(base)) throw new Error(`${base} isn't live chesamel.com, our local build or a chesamel.pages.dev Preview`);
+  // A local fixture (file://) only through BASE: a test sets it, and an agent
+  // can't, since no allow rule matches a command with BASE=… in front.
+  const fixture = base === env.BASE && base.startsWith('file://');
+  if (!fixture && !allowedBase(base)) throw new Error(`${base} isn't live chesamel.com, our local build or a chesamel.pages.dev Preview`);
   // The tag names an output folder, so it stays one plain word.
   if (!/^[a-z0-9-]+$/i.test(tag)) throw new Error(`Bad tag ${JSON.stringify(tag)}`);
-  for (const p of paths) if (!p.startsWith('/') || p.includes('..') || /\s/.test(p)) throw new Error(`Bad page path ${JSON.stringify(p)}`);
+  for (const p of paths) {
+    if (!p.startsWith('/')) throw new Error(`Page ${p} must start with /, for example /what-we-do/.`);
+    if (p.includes('..') || /\s/.test(p)) throw new Error(`Bad page path ${JSON.stringify(p)}`);
+  }
   return { base, tag, paths, options };
+}
+
+/** parse(), for a script: a bad argument prints its reason and exits 1. */
+export function cli(argv = process.argv.slice(2), env = process.env) {
+  try {
+    return parse(argv, env);
+  } catch (e) {
+    console.error(e.message);
+    process.exit(1);
+  }
 }

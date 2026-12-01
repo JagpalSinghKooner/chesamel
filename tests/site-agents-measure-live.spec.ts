@@ -3,7 +3,8 @@ import { readFileSync } from 'node:fs';
 import { contentWriterTools, developerTools } from '../.github/agents/engine';
 import { coordinatorTools } from '../.github/agents/coordinator-rules';
 import { reviewerTools } from '../.github/agents/review-rules';
-import { allowedBase, cli } from '../scripts/measure-live/args.mjs';
+import { allowedBase, parse as cli } from '../scripts/measure-live/args.mjs';
+import { extractText } from '../scripts/measure-live/text-extract.mjs';
 
 // #153: the measure-live commands each Role's run rules print must match one
 // of its allow rules, read the way Claude Code reads them
@@ -84,4 +85,32 @@ test('args.mjs: flags, options, and only our own sites', () => {
   expect(() => cli(['--tag=../x', '/'], {})).toThrow();
   expect(() => cli(['no-slash'], {})).toThrow();
   expect(() => cli(['/../x/'], {})).toThrow();
+  // A local fixture only through BASE (a test), never the --base flag (an agent).
+  expect(cli(['/a.html'], { BASE: 'file:///tmp/site' })).toMatchObject({ base: 'file:///tmp/site' });
+  expect(() => cli(['--base=file:///etc', '/passwd'], {})).toThrow();
+});
+
+test('text.mjs: words never run together, loose text keeps its place, hidden text is marked', async ({ page }) => {
+  await page.setContent(`<!doctype html><body>
+    <h2>We build<br>brands</h2>
+    <div class="elementor-text">Loose text in a div.</div>
+    <p>Read <a href="/who-we-are/">who we are</a> today.</p>
+    <div class="testimonial">Second loose text.</div>
+    <div style="display:none"><div>A bio behind a button.</div></div>
+    <p>Shown <span style="display:none">not shown</span>here.</p>
+    <img data-src="https://chesamel.com/wp-content/uploads/2024/05/a.png" src="data:image/svg+xml,x" alt="A team photo">
+    <img src="https://chesamel.com/b.png">
+  </body>`);
+  const lines = (await page.evaluate(extractText)) as string[];
+  expect(lines).toEqual([
+    'H2: We build\n    brands',
+    'DIV: Loose text in a div.',
+    'P: Read who we are today.',
+    '    link: "who we are" -> /who-we-are/',
+    'DIV: Second loose text.',
+    '[hidden] DIV: A bio behind a button.',
+    'P: Shown here.',
+    'IMG https://chesamel.com/wp-content/uploads/2024/05/a.png alt="A team photo"',
+    'IMG https://chesamel.com/b.png alt=(no alt attribute)',
+  ]);
 });
