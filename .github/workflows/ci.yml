@@ -10,6 +10,9 @@ jobs:
     name: Build and test
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    permissions:
+      contents: read
+      pull-requests: read # the changed files, for "Docs only?"
     steps:
       - uses: actions/checkout@v7
 
@@ -18,18 +21,59 @@ jobs:
           node-version-file: .node-version
           cache: npm
 
+      # #132: a pull request that changes only Markdown docs skips the slow
+      # steps below and still reports this check, green. main's copy of the
+      # rule decides (.github/agents/docs-only.ts), and any doubt, or a main
+      # without the rule, runs everything.
+      - name: main's docs-only rule
+        if: github.event_name == 'pull_request'
+        uses: actions/checkout@v7
+        with:
+          ref: main
+          path: .main-rules
+          sparse-checkout: .github/agents
+          persist-credentials: false
+
+      - name: Docs only?
+        id: docs
+        if: github.event_name == 'pull_request'
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          CHANGED_FILES: ${{ github.event.pull_request.changed_files }}
+        run: |
+          rule=.main-rules/.github/agents/docs-only-check.ts
+          if [ -f "$rule" ]; then node "$rule"; else echo "only=false" >> "$GITHUB_OUTPUT"; fi
+          rm -rf .main-rules
+
       - run: npm ci
+        if: steps.docs.outputs.only != 'true'
 
       - run: npm run check
+        if: steps.docs.outputs.only != 'true'
 
       # ADR-0005's Toolkit rules: no inline svg, hex, stray @keyframes or
       # arbitrary sizes in our Components and layouts. Prints file and line.
       - run: npm run check:toolkit
+        if: steps.docs.outputs.only != 'true'
 
-      - run: npx playwright install --with-deps chromium
+      # #132 Q4: Ubuntu's package servers sometimes time out (#25), so up to 3 tries.
+      - name: Install Chromium (up to 3 tries)
+        if: steps.docs.outputs.only != 'true'
+        run: |
+          for try in 1 2 3; do
+            npx playwright install --with-deps chromium && exit 0
+            [ "$try" = 3 ] || { echo "::warning::Playwright install failed (try $try of 3); retrying in 30s"; sleep 30; }
+          done
+          exit 1
 
       # Builds the site, serves dist/, then runs the smoke, axe and URL parity tests.
       - run: npm test
+        if: steps.docs.outputs.only != 'true'
+
+      - name: Docs only, so nothing to build or test
+        if: steps.docs.outputs.only == 'true'
+        run: echo "Only Markdown docs changed (#132), so the build and tests were skipped." >> "$GITHUB_STEP_SUMMARY"
 
       - uses: actions/upload-artifact@v7
         if: failure()
@@ -46,6 +90,7 @@ jobs:
     permissions:
       contents: read
       checks: read
+      pull-requests: read # the changed files, for "Docs only?"
     steps:
       - uses: actions/checkout@v7
 
@@ -54,13 +99,40 @@ jobs:
           node-version-file: .node-version
           cache: npm
 
+      # #132: a pull request that changes only Markdown docs skips the slow
+      # steps below and still reports this check, green. main's copy of the
+      # rule decides (.github/agents/docs-only.ts), and any doubt, or a main
+      # without the rule, runs everything.
+      - name: main's docs-only rule
+        if: github.event_name == 'pull_request'
+        uses: actions/checkout@v7
+        with:
+          ref: main
+          path: .main-rules
+          sparse-checkout: .github/agents
+          persist-credentials: false
+
+      - name: Docs only?
+        id: docs
+        if: github.event_name == 'pull_request'
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          CHANGED_FILES: ${{ github.event.pull_request.changed_files }}
+        run: |
+          rule=.main-rules/.github/agents/docs-only-check.ts
+          if [ -f "$rule" ]; then node "$rule"; else echo "only=false" >> "$GITHUB_OUTPUT"; fi
+          rm -rf .main-rules
+
       - run: npm ci
+        if: steps.docs.outputs.only != 'true'
 
       # Cloudflare deploys the Preview through its Git integration and reports
       # it only as the "Cloudflare Pages" check run. Its summary holds the
       # Preview URL for this exact commit.
       - name: Wait for the Cloudflare Preview
         id: preview
+        if: steps.docs.outputs.only != 'true'
         env:
           GH_TOKEN: ${{ github.token }}
           SHA: ${{ github.event.pull_request.head.sha }}
@@ -85,6 +157,7 @@ jobs:
 
       # Also checks the Preview sends noindex, so it never reaches search (#54).
       - name: Check URL parity against the Preview
+        if: steps.docs.outputs.only != 'true'
         run: npx playwright test tests/url-parity/site.spec.ts tests/url-parity/preview-noindex.spec.ts
         env:
           BASE_URL: ${{ steps.preview.outputs.url }}
@@ -95,3 +168,7 @@ jobs:
           name: preview-parity-report
           path: playwright-report/
           retention-days: 14
+
+      - name: Docs only, so no Preview to check
+        if: steps.docs.outputs.only == 'true'
+        run: echo "Only Markdown docs changed (#132), so URL parity on the Preview was skipped." >> "$GITHUB_STEP_SUMMARY"
