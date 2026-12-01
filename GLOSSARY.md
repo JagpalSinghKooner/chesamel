@@ -93,7 +93,7 @@ One go by the Developer at fixing a pull request after a send-back or a red requ
 _Avoid_: Retry, iteration
 
 **Role scope**:
-The files, and the fields inside content files, a Role may change, listed in `site-agents/scopes.json`. A change outside its ticket's Role scope waits for the Project Manager.
+The files, and the fields inside content files, a Role may change, listed in `site-agents/scopes.json`. Fields fall into four groups: design (the Developer's), SEO (the SEO Specialist's), alt and wording (the Content Writer's, with an entry's own facts such as `date` and `author`). A change outside its ticket's Role scope waits for the Project Manager's approval in the `Policy check`, and a field on no list waits for every Role.
 _Avoid_: Permissions, access
 
 **needs-human**:
