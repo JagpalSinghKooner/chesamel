@@ -8,11 +8,15 @@
 //   until the retry finishes (Q7).
 // - Otherwise it says `review` (the three CI checks green) or `red` (Q2, Q8).
 //
-// Writes go, pr, sha, base, ticket, agent_pr, preview and reasons to $GITHUB_OUTPUT.
+// - docs_only: true when only Markdown docs changed (#132), so the review job
+//   skips its browser install. Any doubt says false.
+//
+// Writes go, pr, sha, base, ticket, agent_pr, preview, docs_only and reasons to $GITHUB_OUTPUT.
 
 import { appendFileSync, readFileSync } from 'node:fs';
 import { AGENT_PR, ticketOf } from './engine.ts';
-import { api, post } from './github.ts';
+import { isDocsOnly, type ChangedFile } from './docs-only.ts';
+import { all, api, post } from './github.ts';
 import { REVIEWED_AUTHORS, ciGreen, redReasons, shouldRetry, type CheckRun } from './review-rules.ts';
 
 interface Pull {
@@ -23,6 +27,7 @@ interface Pull {
   labels: { name: string }[];
   head: { sha: string; ref: string; repo: { full_name: string } | null };
   base: { sha: string; ref: string };
+  changed_files: number;
 }
 
 const eventName = process.env.GITHUB_EVENT_NAME ?? '';
@@ -86,8 +91,11 @@ async function main() {
     return say(`#${number} at ${sha.slice(0, 7)} is red: ${reasons.join('; ')}`);
   }
   if (!ciGreen(checks)) return say(`#${number} at ${sha.slice(0, 7)}: the CI checks aren't all finished and green yet`);
+  // Any doubt is a full review, with the browser installed (#132).
+  const files = await all<ChangedFile>(`/pulls/${number}/files`, 3000).catch(() => []);
+  out.docs_only = String(isDocsOnly(files, pr.changed_files));
   out.go = 'review';
-  say(`#${number} at ${sha.slice(0, 7)}: review (${out.agent_pr === 'true' ? 'agent-pr' : 'not agent-pr'}, ticket ${out.ticket || 'none'})`);
+  say(`#${number} at ${sha.slice(0, 7)}: review (${out.agent_pr === 'true' ? 'agent-pr' : 'not agent-pr'}, ticket ${out.ticket || 'none'}${out.docs_only === 'true' ? ', docs only' : ''})`);
 }
 
 try {
