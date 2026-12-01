@@ -9,7 +9,8 @@
 //   report.ts      .github/workflows/role-developer.yml  caps, stops and freed slots
 //   mark-rebase.ts .github/workflows/role-developer.yml  the neutral `Rebase` check
 //
-// The Reviewer's rules (#24) are in review-rules.ts.
+// The Reviewer's rules (#24) are in review-rules.ts, the Coordinator's (#79)
+// in coordinator-rules.ts.
 
 export const PROJECT_MANAGER = 'JagpalSinghKooner';
 export const BOT = 'chesamel-bot[bot]';
@@ -24,6 +25,8 @@ export const IN_PROGRESS = 'in-progress';
 export const NEEDS_INFO = 'needs-info';
 export const NEEDS_HUMAN = 'needs-human';
 export const AGENT_PR = 'agent-pr';
+/** Marks a request the Project Manager wrote for the Coordinator (decision 27, #79). */
+export const CHANGE_REQUEST = 'change-request';
 const STOPS = [NEEDS_INFO, NEEDS_HUMAN];
 
 export const isTrusted = (login: string | undefined | null) => !!login && (TRUSTED as readonly string[]).includes(login);
@@ -36,11 +39,12 @@ export const isTrusted = (login: string | undefined | null) => !!login && (TRUST
  * - `merged`: a pull request merged; `ticket` is its ticket (or null), `message` its number.
  * - `manual`: someone ran the forwarder by hand, with or without a ticket.
  * - `freed`: a run stopped and gave its slot back.
+ * - `request`: a `change-request` the Project Manager wrote was labelled (#79); the Coordinator splits it.
  * - `request-done`: a split parent closed with its last child (Q11); `ticket` is the parent.
  * - `fix`: `Agent review` sent the ticket's pull request back or found a red check (#24); `message` is the pull request's number.
  */
-export type Kind = 'ready' | 'restart' | 'merged' | 'manual' | 'freed' | 'request-done' | 'fix';
-export const KINDS: readonly Kind[] = ['ready', 'restart', 'merged', 'manual', 'freed', 'request-done', 'fix'];
+export type Kind = 'ready' | 'restart' | 'merged' | 'manual' | 'freed' | 'request' | 'request-done' | 'fix';
+export const KINDS: readonly Kind[] = ['ready', 'restart', 'merged', 'manual', 'freed', 'request', 'request-done', 'fix'];
 
 export interface Payload {
   kind: Kind;
@@ -54,7 +58,7 @@ export interface GitHubEvent {
   action?: string;
   sender?: { login: string };
   label?: { name: string };
-  issue?: { number: number; labels?: { name: string }[]; pull_request?: unknown };
+  issue?: { number: number; user?: { login: string }; labels?: { name: string }[]; pull_request?: unknown };
   comment?: { user?: { login: string }; html_url?: string };
   pull_request?: { number: number; merged?: boolean; body?: string | null; head?: { ref: string } };
   inputs?: { ticket?: string };
@@ -83,6 +87,11 @@ export function toPayload(eventName: string, event: GitHubEvent, actor?: string)
       if (!issue || issue.pull_request) return null;
       if (event.action === 'labeled' && event.label?.name === READY && isTrusted(sender)) {
         return { kind: 'ready', ticket: issue.number, actor: sender, message: `#${issue.number} labelled ${READY}` };
+      }
+      // #79: a request starts only when the Project Manager wrote it. A
+      // `change-request` on anyone else's issue, or chesamel-bot's, starts nothing.
+      if (event.action === 'labeled' && event.label?.name === CHANGE_REQUEST && isTrusted(sender) && issue.user?.login === PROJECT_MANAGER) {
+        return { kind: 'request', ticket: issue.number, actor: sender, message: `#${issue.number} labelled ${CHANGE_REQUEST}` };
       }
       // #24's restart: the Project Manager takes `needs-human` off.
       if (event.action === 'unlabeled' && event.label?.name === NEEDS_HUMAN && sender === PROJECT_MANAGER) {
@@ -122,7 +131,7 @@ export function payloadProblem(p: Partial<Payload> | null | undefined): string |
   if (!isTrusted(p.actor)) return `actor ${JSON.stringify(p.actor)} is not the Project Manager or ${BOT}`;
   if (p.kind === 'restart' && p.actor !== PROJECT_MANAGER) return `only ${PROJECT_MANAGER} restarts a ticket`;
   if (p.ticket != null && !(Number.isInteger(p.ticket) && p.ticket > 0)) return `bad ticket ${JSON.stringify(p.ticket)}`;
-  if ((p.kind === 'restart' || p.kind === 'request-done' || p.kind === 'fix') && !p.ticket) return `${p.kind} needs a ticket`;
+  if ((p.kind === 'restart' || p.kind === 'request' || p.kind === 'request-done' || p.kind === 'fix') && !p.ticket) return `${p.kind} needs a ticket`;
   return null;
 }
 
@@ -176,6 +185,11 @@ export function plan(tickets: Ticket[], workflows: Set<string>, preferred?: numb
   let free = Math.max(0, MAX_IN_FLIGHT - inFlight.length);
   for (const t of frontier) {
     const role = roleOf(t.labels)!;
+    // Q64 (#79): the Coordinator starts only from `request` or `request-done`, never the frontier.
+    if (role === 'coordinator') {
+      skipped.push({ ticket: t.number, reason: 'the Coordinator starts only from a change-request or a closed split parent (#79, Q64)' });
+      continue;
+    }
     if (!workflows.has(roleWorkflow(role))) {
       skipped.push({ ticket: t.number, reason: `no ${roleWorkflow(role)} yet` });
       continue;

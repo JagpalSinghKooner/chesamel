@@ -4,7 +4,8 @@
 // Role jobs. Two steps:
 //
 // - STEP=event: what this one payload asks for (a restart's label, a
-//   `request-done`, a `fix` round (#24), conflicted agent pull requests after a merge). Outside the
+//   `request` or `request-done` for the Coordinator (#79), a `fix` round
+//   (#24), conflicted agent pull requests after a merge). Outside the
 //   concurrency group, since GitHub keeps only one pending run per group and
 //   would drop an event.
 // - STEP=fill: fills free slots from the frontier. In the `dispatcher` group,
@@ -28,6 +29,7 @@ import {
   type Payload,
   type Ticket,
 } from './engine.ts';
+import { coordinatorMode, type Mode } from './coordinator-rules.ts';
 import { all, api, labels, openBlockers, post, removeLabel, type Issue } from './github.ts';
 
 const dryRun = !!process.env.DRY_RUN;
@@ -71,6 +73,9 @@ async function restart(n: number, workflows: Set<string>) {
   const stops = labels(issue).filter((l) => l === NEEDS_INFO || l === NEEDS_HUMAN);
   if (!dryRun) for (const l of stops) await removeLabel(n, l);
   say(`Restart #${n}: removed ${stops.join(', ') || 'nothing (already cleared)'}`);
+  // #79: a request or a split parent restarts the Coordinator, never the Developer.
+  const mode = await coordinatorFor(issue);
+  if (mode) return startCoordinator(n, mode, workflows);
   const pr = await agentPull(n);
   if (!pr || !workflows.has(roleWorkflow('developer'))) return;
   // The Project Manager may both comment and take the label off: two
@@ -100,11 +105,36 @@ async function fix(n: number, workflows: Set<string>) {
   await startJob(file, { ticket: String(n), mode: 'fix' });
 }
 
-/** Q11: the Coordinator's whole-request check, once role-coordinator.yml exists (#79). */
-async function requestDone(parent: number, workflows: Set<string>) {
+/** What the Coordinator should do on this issue now (#79), from its sub-issues. */
+async function coordinatorFor(issue: Issue): Promise<Mode | null> {
+  const children = await all<Issue>(`/issues/${issue.number}/sub_issues`, 100);
+  return coordinatorMode(
+    { author: issue.user?.login ?? '', labels: labels(issue), open: issue.state === 'open' },
+    children.map((c) => ({ open: c.state === 'open' })),
+  );
+}
+
+/** #79, Q61: a Coordinator run takes no in-flight slot, so it gets no `in-progress`. */
+async function startCoordinator(n: number, mode: Mode, workflows: Set<string>) {
   const file = roleWorkflow('coordinator');
-  if (!workflows.has(file)) return say(`#${parent} closed with its last child; no ${file} yet, so no whole-request check (#79)`);
-  await startJob(file, { ticket: String(parent), mode: 'request-done' });
+  if (!workflows.has(file)) return say(`No ${file}: #${n}'s ${mode} can't start`);
+  await startJob(file, { ticket: String(n), mode });
+}
+
+/** #79: a `change-request` the Project Manager wrote was labelled. Split it, unless it already is. */
+async function request(n: number, workflows: Set<string>) {
+  const issue = await api<Issue>(`/issues/${n}`);
+  const mode = await coordinatorFor(issue);
+  if (mode !== 'split') return say(`#${n}: not split (it isn't an open change-request by the Project Manager without sub-issues)`);
+  if (labels(issue).some((l) => l === NEEDS_INFO || l === NEEDS_HUMAN)) return say(`#${n}: waiting on the Project Manager`);
+  await startCoordinator(n, 'split', workflows);
+}
+
+/** Q11, decision 35: the Coordinator's whole-request check on a split parent that closed with its last child. */
+async function requestDone(parent: number, workflows: Set<string>) {
+  const issue = await api<Issue>(`/issues/${parent}`);
+  if ((await coordinatorFor(issue)) !== 'check') return say(`#${parent}: some sub-issues are still open, so no whole-request check yet`);
+  await startCoordinator(parent, 'check', workflows);
 }
 
 /** Q7 and Q9: after a merge, an open agent pull request that now conflicts gets main merged in. */
@@ -171,6 +201,7 @@ async function main() {
   if (process.env.STEP === 'event') {
     if (p.kind === 'restart') await restart(p.ticket!, workflows);
     if (p.kind === 'fix') await fix(p.ticket!, workflows);
+    if (p.kind === 'request') await request(p.ticket!, workflows);
     if (p.kind === 'request-done') await requestDone(p.ticket!, workflows);
     if (p.kind === 'merged') await conflicts(workflows);
     return;

@@ -1,0 +1,27 @@
+{
+  "$comment": "The Coordinator's answer (#79, Q60). Passed to claude-code-action as --json-schema, and checked again by .github/agents/coordinator-rules.ts (parseOutput), which also checks what a schema can't: the action fits the mode, keys and blockers are sound, and a send-back names a child. Output that doesn't match is a failed run: needs-human, never a guess.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["action", "summary", "tickets"],
+  "properties": {
+    "action": { "type": "string", "enum": ["ask", "split", "match", "mismatch"] },
+    "summary": { "type": "string", "minLength": 1, "maxLength": 4000 },
+    "tickets": {
+      "type": "array",
+      "maxItems": 10,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["key", "role", "title", "body", "blockedBy", "sentBack"],
+        "properties": {
+          "key": { "type": "string", "pattern": "^[a-z0-9-]{1,20}$" },
+          "role": { "type": "string", "enum": ["content-writer", "designer", "developer", "seo-specialist"] },
+          "title": { "type": "string", "minLength": 1, "maxLength": 200 },
+          "body": { "type": "string", "minLength": 1, "maxLength": 20000 },
+          "blockedBy": { "type": "array", "maxItems": 10, "items": { "type": "string", "pattern": "^[a-z0-9-]{1,20}$" } },
+          "sentBack": { "type": "integer", "minimum": 0 }
+        }
+      }
+    }
+  }
+}

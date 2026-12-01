@@ -3,7 +3,8 @@ name: Site Agents forwarder
 # Turns today's triggers into the one entry point, repository_dispatch (#17
 # item 1, ADR-0009 decision 12). The rules are in .github/agents/engine.ts
 # (toPayload): only the Project Manager or chesamel-bot[bot] gets through, and
-# only the Project Manager restarts a ticket. A Slack relay will later call
+# only the Project Manager restarts a ticket. A `change-request` label starts
+# the Coordinator only on an issue the Project Manager wrote (#79). A Slack relay will later call
 # repository_dispatch with the same payload; these triggers stay as a backup.
 #
 # It never checks out or runs a pull request's code (pull_request_target runs
@@ -31,7 +32,7 @@ jobs:
     name: Forward to the dispatcher
     # Cheap filters so most events never start a runner; toPayload decides.
     if: >-
-      (github.event_name != 'issues' || github.event.label.name == 'ready-for-agent' || github.event.label.name == 'needs-human') &&
+      (github.event_name != 'issues' || github.event.label.name == 'ready-for-agent' || github.event.label.name == 'needs-human' || github.event.label.name == 'change-request') &&
       (github.event_name != 'issue_comment' || github.event.comment.user.login == 'JagpalSinghKooner') &&
       (github.event_name != 'pull_request_target' || github.event.pull_request.merged == true)
     runs-on: ubuntu-latest

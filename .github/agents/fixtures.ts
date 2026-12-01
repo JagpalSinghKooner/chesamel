@@ -22,6 +22,14 @@ const labelled = (label: string, sender: string, action = 'labeled', labels: str
   issue: { number: 200, labels: labels.map((name) => ({ name })) },
 });
 
+// #79: a `change-request` label on an issue written by `author`.
+const request = (sender: string, author: string): GitHubEvent => ({
+  action: 'labeled',
+  sender: { login: sender },
+  label: { name: 'change-request' },
+  issue: { number: 205, user: { login: author }, labels: [{ name: 'change-request' }] },
+});
+
 const comment = (sender: string, labels: string[], onPr = false): GitHubEvent => ({
   action: 'created',
   sender: { login: sender },
@@ -99,6 +107,21 @@ export const EVENTS: EventFixture[] = [
     event: { sender: { login: PM }, inputs: { ticket: '' } },
     expect: { kind: 'manual', ticket: null, actor: PM, message: 'run by hand' },
   },
+  {
+    name: 'the Project Manager labels their own request change-request (#79)',
+    eventName: 'issues',
+    event: request(PM, PM),
+    expect: { kind: 'request', ticket: 205, actor: PM, message: '#205 labelled change-request' },
+  },
+  {
+    name: "chesamel-bot labelling the Project Manager's request change-request starts it (#79)",
+    eventName: 'issues',
+    event: request(BOT, PM),
+    expect: { kind: 'request', ticket: 205, actor: BOT, message: '#205 labelled change-request' },
+  },
+  { name: 'a change-request written by chesamel-bot starts nothing (#79)', eventName: 'issues', event: request(PM, BOT), expect: null },
+  { name: 'a change-request written by a stranger starts nothing (#79)', eventName: 'issues', event: request(PM, STRANGER), expect: null },
+  { name: "a stranger labelling the Project Manager's issue change-request starts nothing (#79)", eventName: 'issues', event: request(STRANGER, PM), expect: null },
   { name: 'a manual run by a stranger does nothing', eventName: 'workflow_dispatch', event: { sender: { login: STRANGER }, inputs: {} }, expect: null },
   { name: 'any other event does nothing', eventName: 'push', event: { sender: { login: PM } }, expect: null },
 ];

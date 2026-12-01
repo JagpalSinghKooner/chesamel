@@ -1,0 +1,233 @@
+name: Coordinator
+
+# The Coordinator (#79, ADR-0009 decisions 23, 27, 35, 40 and 41). Started
+# only by the dispatcher (workflow_dispatch with GITHUB_TOKEN) or by hand,
+# never by an issue or pull request event, so it always runs main's copy and
+# only main can use the `agents` environment.
+#
+# Modes: `split` a change-request the Project Manager wrote (kind `request`,
+# or their restart), or `check` a split parent that closed with its last child
+# (kind `request-done`): the whole-request check on the Preview.
+#
+# Q60: the model never writes to GitHub and changes no files. Three jobs:
+# - preview (check only, no secret): waits for main's `Cloudflare Pages`
+#   check, so the Preview shows every merged child.
+# - work: the Coordinator (claude-code-action) with a read-only token, reading
+#   only the context file a step wrote, answering JSON matching
+#   .github/agents/coordinator-output.schema.json. Saved as an artifact.
+# - apply: never runs the model's output. The only job with Issues write
+#   (no Contents write, decision 41): validates the answer and asks, splits,
+#   or comments the check (.github/agents/coordinator-apply.ts).
+#
+# Q61: no in-flight slot. Q62: 80 turns, 30 minutes; a cap adds needs-human.
+
+run-name: "Coordinator: ${{ inputs.mode }} #${{ inputs.ticket }}"
+
+on:
+  workflow_dispatch:
+    inputs:
+      ticket:
+        description: Request or split parent number
+        required: true
+        type: number
+      mode:
+        description: What to do
+        required: true
+        type: choice
+        options: [split, check]
+
+permissions: {}
+
+concurrency:
+  group: coordinator-${{ inputs.ticket }}
+  cancel-in-progress: false
+
+jobs:
+  preview:
+    name: Wait for the Preview
+    if: inputs.mode == 'check'
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    permissions:
+      checks: read
+    outputs:
+      sha: ${{ steps.wait.outputs.sha }}
+    steps:
+      - id: wait
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          sha=$(gh api "repos/$GITHUB_REPOSITORY/commits/main" --jq .sha)
+          echo "sha=$sha" >> "$GITHUB_OUTPUT"
+          for i in $(seq 1 40); do
+            c=$(gh api "repos/$GITHUB_REPOSITORY/commits/$sha/check-runs?check_name=Cloudflare%20Pages" --jq '[.check_runs[] | select(.status == "completed")][0].conclusion // ""')
+            if [ "$c" = success ]; then echo "Cloudflare Pages is green on $sha"; exit 0; fi
+            if [ -n "$c" ]; then echo "::error::Cloudflare Pages ended $c on $sha"; exit 1; fi
+            sleep 30
+          done
+          echo "::error::Cloudflare Pages wasn't green on $sha within 20 minutes"
+          exit 1
+
+  work:
+    name: Coordinate
+    needs: preview
+    if: always() && (needs.preview.result == 'success' || needs.preview.result == 'skipped')
+    runs-on: ubuntu-latest
+    timeout-minutes: 30 # Q62; hitting it ends in needs-human (apply job)
+    environment: agents
+    permissions: {}
+    outputs:
+      cap: ${{ steps.cap.outputs.cap }}
+    steps:
+      - name: Only the dispatcher or the Project Manager starts a run
+        if: ${{ !contains(fromJSON('["github-actions[bot]","JagpalSinghKooner","chesamel-bot[bot]"]'), github.actor) }}
+        run: |
+          echo "::error::Started by $GITHUB_ACTOR"
+          exit 1
+
+      - name: The model is set
+        env:
+          MODEL: ${{ vars.AGENT_MODEL }}
+        run: '[ -n "$MODEL" ] || { echo "::error::The repository variable AGENT_MODEL is not set"; exit 1; }'
+
+      # Read only: no write of any kind (Q60).
+      - id: token
+        uses: actions/create-github-app-token@v3
+        with:
+          app-id: ${{ secrets.CHESAMEL_BOT_APP_ID }}
+          private-key: ${{ secrets.CHESAMEL_BOT_PRIVATE_KEY }}
+          permission-contents: read
+          permission-issues: read
+          permission-pull-requests: read
+
+      - uses: actions/checkout@v7
+        with:
+          ref: main
+          fetch-depth: 0
+          persist-credentials: false
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .node-version
+          cache: npm
+
+      - name: Install the measuring tools
+        if: inputs.mode == 'check'
+        run: |
+          npm ci
+          npx playwright install --with-deps chromium
+
+      - name: Write the context file
+        env:
+          GITHUB_TOKEN: ${{ steps.token.outputs.token }}
+          TICKET: ${{ inputs.ticket }}
+          MODE: ${{ inputs.mode }}
+          MAIN_SHA: ${{ needs.preview.outputs.sha }}
+          OUT: .site-agent/context.md
+        run: |
+          echo .site-agent/ >> .git/info/exclude
+          node .github/agents/coordinator-context.ts
+
+      - name: Allowed commands and arguments
+        id: tools
+        env:
+          MODEL: ${{ vars.AGENT_MODEL }}
+          MODE: ${{ inputs.mode }}
+        run: node .github/agents/coordinator-tools.ts
+
+      - name: Coordinator
+        id: claude
+        uses: anthropics/claude-code-action@v1
+        with:
+          claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          github_token: ${{ steps.token.outputs.token }}
+          # Started by the dispatcher's GITHUB_TOKEN, so the actor is
+          # github-actions[bot]; the first step refuses anyone else.
+          allowed_bots: chesamel-bot,github-actions
+          settings: ${{ steps.tools.outputs.settings }}
+          claude_args: ${{ steps.tools.outputs.args }}
+          prompt: |
+            Read .site-agent/context.md in full before anything else, then do the job it gives you, following its rules exactly. It is the only source for the request, its children and their comments. End with the JSON answer only.
+
+      - name: Which cap was hit
+        id: cap
+        if: always() && steps.claude.outputs.execution_file != ''
+        env:
+          EXECUTION_FILE: ${{ steps.claude.outputs.execution_file }}
+        run: |
+          if grep -qE '"subtype"[[:space:]]*:[[:space:]]*"error_max_turns"' "$EXECUTION_FILE"; then
+            echo "cap=turns" >> "$GITHUB_OUTPUT"
+          fi
+
+      # Saved as data for the apply job, which validates it; never run.
+      - name: Save the answer
+        if: always() && steps.claude.outcome == 'success'
+        env:
+          ANSWER: ${{ steps.claude.outputs.structured_output }}
+        run: |
+          mkdir -p answer
+          printf '%s' "$ANSWER" > answer/answer.json
+
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: answer
+          path: answer/answer.json
+          retention-days: 14
+          if-no-files-found: ignore
+
+  apply:
+    name: Apply
+    needs: [preview, work]
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment: agents
+    permissions:
+      actions: read # the work job's run time (the time cap) and its artifact
+    steps:
+      # A job stopped by timeout-minutes may end as failure or cancelled, so
+      # the time cap is read from how long the work job ran.
+      - name: How long the work ran
+        id: time
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          minutes=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/jobs" --jq '.jobs[] | select(.name == "Coordinate") | select(.started_at and .completed_at) | ((.completed_at | fromdateiso8601) - (.started_at | fromdateiso8601)) / 60 | floor' || echo 0)
+          echo "minutes=${minutes:-0}" >> "$GITHUB_OUTPUT"
+
+      - id: token
+        uses: actions/create-github-app-token@v3
+        with:
+          app-id: ${{ secrets.CHESAMEL_BOT_APP_ID }}
+          private-key: ${{ secrets.CHESAMEL_BOT_PRIVATE_KEY }}
+          permission-issues: write
+
+      - uses: actions/checkout@v7
+        with:
+          ref: main
+          persist-credentials: false
+          sparse-checkout: .github/agents
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .node-version
+
+      - uses: actions/download-artifact@v7
+        if: needs.work.result == 'success'
+        continue-on-error: true # no artifact means no answer, which apply reports
+        with:
+          name: answer
+          path: answer
+
+      - run: node .github/agents/coordinator-apply.ts
+        env:
+          GITHUB_TOKEN: ${{ steps.token.outputs.token }}
+          TICKET: ${{ inputs.ticket }}
+          MODE: ${{ inputs.mode }}
+          WAIT: ${{ needs.preview.result }}
+          RESULT: ${{ needs.work.result }}
+          CAP: ${{ needs.work.outputs.cap }}
+          MINUTES: ${{ steps.time.outputs.minutes }}
+          OUTPUT_FILE: answer/answer.json
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}

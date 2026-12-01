@@ -23,7 +23,7 @@ _Avoid_: Vendor, developer
 ## Work
 
 **Change Request**:
-A single ask from a Requester to change the site, for example "publish this document as a Blog Post" or "change the hero colour". It always carries the Requester's name and their original words.
+A single ask from a Requester to change the site, for example "publish this document as a Blog Post" or "change the hero colour". It always carries the Requester's name and their original words. Until Slack exists, a Change Request is a GitHub issue the Project Manager writes from their own account and labels `change-request` (#79).
 _Avoid_: Ticket, task, job
 
 **Site Agent**:
@@ -53,8 +53,12 @@ A Site Agent's job: what it does, what it must never touch, and how it knows it 
 _Avoid_: Persona, agent type
 
 **Coordinator**:
-The Role that takes in Change Requests, asks Requesters clarifying questions, splits each request into tickets for the other Roles, tracks them, confirms the finished whole matches the Requester's original words, and collects their Approval.
+The Role that takes in Change Requests, asks Requesters clarifying questions, splits each request into tickets for the other Roles, tracks them, confirms the finished whole matches the Requester's original words, and collects their Approval. It changes no files: it answers in JSON, and a workflow step makes the issues, sub-issues, blockers and comments (#79, Q60).
 _Avoid_: Manager, dispatcher, triager
+
+**Whole-request check**:
+The Coordinator's check, once every Role ticket split from a request has merged and closed, that the finished whole on the Preview matches the request's words. A mismatch sends the gap back as new Role tickets, each naming the child it came from in a `Sent back: #<n>` line; the third mismatch goes to the Project Manager as `needs-human` (#79, Q63).
+_Avoid_: Review (that is the Reviewer's, per ticket), QA
 
 **Content Writer**:
 The Role that turns a Requester's material into Insights and page copy.
