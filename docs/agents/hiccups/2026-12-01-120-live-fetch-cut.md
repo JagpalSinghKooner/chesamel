@@ -2,7 +2,7 @@
 date: 2026-12-01
 ticket: 120
 cost: A few minutes; the wording could not be re-checked on live from this run
-followUp: none
+followUp: fixed in #153 (`scripts/measure-live/text.mjs` reads live's full text and alt text)
 ---
 
 ## What happened
