@@ -12,4 +12,4 @@ Nothing from another Role's folder is loaded.
 
 The brand guidelines (`Chesamel-Brand-Guidelines.pdf`) are loaded only when the ticket names them.
 
-There is no Diary file yet. #25 adds Diaries, written by a workflow step from Feedback. Until then the ticket, its pull request, the review comments and the handoff hold the record (#23, Q3).
+Diaries are not loaded. A workflow step writes each Role's Feedback into its Diary on the `diaries` branch (#25), and a Diary entry is never truth on its own: a Role learns from it only once Consolidation (#26) turns it into a Lesson the Project Manager approves (ADR-0003).
