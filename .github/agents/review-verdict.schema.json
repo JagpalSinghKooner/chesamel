@@ -12,14 +12,15 @@
       "items": {
         "type": "object",
         "additionalProperties": false,
-        "required": ["severity", "file", "line", "rule", "problem", "fix"],
+        "required": ["severity", "file", "line", "rule", "problem", "fix", "cause"],
         "properties": {
           "severity": { "type": "string", "enum": ["blocking", "note"] },
           "file": { "type": "string", "maxLength": 300 },
           "line": { "type": "integer", "minimum": 0 },
           "rule": { "type": "string", "maxLength": 300 },
           "problem": { "type": "string", "minLength": 1, "maxLength": 2000 },
-          "fix": { "type": "string", "maxLength": 2000 }
+          "fix": { "type": "string", "maxLength": 2000 },
+          "cause": { "type": "string", "enum": ["work", "design-brief"] }
         }
       }
     }

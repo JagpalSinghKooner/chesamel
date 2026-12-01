@@ -1,0 +1,66 @@
+name: Diary
+
+# Records Feedback in the Diary of the Role that did the work (#25, ADR-0003,
+# ADR-0009 decisions 19, 24 and 28). A plain script, no model call: no agent
+# ever writes its own Diary. The rules are in .github/agents/diary-rules.ts.
+#
+# - issue_comment: the Project Manager's comment on a Role's ticket or its
+#   pull request (Q3). Only JagpalSinghKooner's own account counts.
+# - issues (opened): a Coordinator send-back, a ticket chesamel-bot opened
+#   with one `Sent back: #<n>` line (Q2).
+# - workflow_run of "Diary relay": the Project Manager reviewed a pull
+#   request. The relay holds no secret and is only a wake-up; the script reads
+#   the reviews through the API.
+#
+# Reviewer send-backs are written by the review workflow's verdict job.
+# Entries go to the `diaries` branch through the contents API as chesamel-bot;
+# #26's weekly pull request merges them. Every trigger here runs main's copy
+# of this file, and nothing checks out or runs a pull request's code. No
+# concurrency group: a queued run would cancel the one waiting before it, and
+# writes retry when the branch moves.
+
+on:
+  issue_comment:
+    types: [created]
+  issues:
+    types: [opened]
+  workflow_run:
+    workflows: [Diary relay]
+    types: [completed]
+
+permissions: {}
+
+jobs:
+  record:
+    name: Record Feedback
+    if: >-
+      (github.event_name == 'issue_comment' && github.event.comment.user.login == 'JagpalSinghKooner' && github.event.sender.login == 'JagpalSinghKooner') ||
+      (github.event_name == 'issues' && github.event.issue.user.login == 'chesamel-bot[bot]' && contains(github.event.issue.body, 'Sent back: #')) ||
+      (github.event_name == 'workflow_run' && github.event.workflow_run.conclusion == 'success')
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    environment: agents
+    permissions: {}
+    steps:
+      - id: token
+        uses: actions/create-github-app-token@v3
+        with:
+          app-id: ${{ secrets.CHESAMEL_BOT_APP_ID }}
+          private-key: ${{ secrets.CHESAMEL_BOT_PRIVATE_KEY }}
+          permission-contents: write # the diaries branch, through the contents API
+          permission-issues: read
+          permission-pull-requests: read
+
+      - uses: actions/checkout@v7
+        with:
+          ref: main
+          persist-credentials: false
+          sparse-checkout: .github/agents
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .node-version
+
+      - run: node .github/agents/diary-run.ts
+        env:
+          GITHUB_TOKEN: ${{ steps.token.outputs.token }}
