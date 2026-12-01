@@ -7,7 +7,10 @@
 // - on an `agent-pr` pull request, wakes the Developer for a fix round
 //   (repository_dispatch, kind `fix`) or, at the cap or a failed run, adds
 //   `needs-human` to the ticket and the pull request and @mentions the
-//   Project Manager (Q2 to Q8).
+//   Project Manager (Q2 to Q8);
+// - on a send-back whose ticket has one `role:` label, writes the Diary entry
+//   (#25): `design-brief` findings to the Designer's Diary when a Designer
+//   ticket blocks the ticket, the rest to the ticket's Role (Q1, decision 34).
 //
 // GITHUB_TOKEN is chesamel-bot's token for this job (Checks, Pull requests and
 // Issues write); DISPATCH_TOKEN is the job's own GITHUB_TOKEN (contents: write),
@@ -15,7 +18,9 @@
 
 import { existsSync, readFileSync } from 'node:fs';
 import { BOT, EVENT_TYPE, IN_PROGRESS, NEEDS_HUMAN, whichCap, type Payload } from './engine.ts';
-import { all, api, post, removeLabel, repo } from './github.ts';
+import { all, api, labels, post, removeLabel, repo, type Issue } from './github.ts';
+import { diaryRole, reviewFeedback, routeFindings } from './diary-rules.ts';
+import { writeEntry } from './diary.ts';
 import {
   AGENT_REVIEW,
   BOT_APP,
@@ -104,7 +109,7 @@ async function main() {
     conclusion: p.conclusion,
     output: { title: p.title, summary: p.summary.slice(0, 65_000) },
   });
-  await post(`/pulls/${number}/reviews`, { commit_id: sha, event: 'COMMENT', body: p.comment.slice(0, 65_000) });
+  const review = await post<{ id: number; html_url: string; submitted_at: string | null }>(`/pulls/${number}/reviews`, { commit_id: sha, event: 'COMMENT', body: p.comment.slice(0, 65_000) });
 
   if (action.do === 'wake') {
     await dispatch({ kind: 'fix', ticket: ticket!, actor: BOT, message: String(number) });
@@ -117,6 +122,37 @@ async function main() {
     // Give the slot back, as #17's Report job does on a stop.
     await removeLabel(ticket!, IN_PROGRESS);
     await dispatch({ kind: 'freed', ticket: ticket!, actor: BOT, message: `#${ticket} stopped: needs-human (Agent review)` });
+  }
+  if (j.outcome === 'send-back' && ticket) await diary(j.verdict!, review);
+}
+
+/**
+ * The send-back's Diary entries (#25). Last, after the check, the comment and
+ * the wake-up, so a failed write never holds up a fix round; it still fails
+ * the job, so it shows.
+ */
+async function diary(verdict: Verdict, review: { id: number; html_url: string; submitted_at: string | null }) {
+  try {
+    const issue = await api<Issue>(`/issues/${ticket}`);
+    const workRole = diaryRole(labels(issue));
+    if (!workRole) return console.log(`#${ticket} has no single role: label, so no Diary entry`);
+    const blockers = (await all<Issue>(`/issues/${ticket}/dependencies/blocked_by`, 200)).map((b) => ({ number: b.number, labels: labels(b) }));
+    for (const route of routeFindings({ findings: verdict.findings, workRole, workTicket: ticket!, blockers })) {
+      await writeEntry({
+        role: route.role,
+        kind: 'review-send-back',
+        ticket: route.ticket,
+        pr: number,
+        source: review.html_url,
+        author: BOT,
+        date: review.submitted_at ?? new Date().toISOString(),
+        id: `pr${number}-r${review.id}`,
+        feedback: reviewFeedback({ summary: verdict.summary, route, pr: number, workTicket: ticket! }),
+      });
+    }
+  } catch (e) {
+    console.log(`::error::The Diary entry wasn't written: ${(e as Error).message}`);
+    process.exitCode = 1;
   }
 }
 

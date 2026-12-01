@@ -6,14 +6,14 @@ import type { CheckRun, Head, Verdict } from './review-rules.ts';
 export const PASS: Verdict = {
   verdict: 'pass',
   summary: 'The pull request does what the ticket asks.',
-  findings: [{ severity: 'note', file: 'src/pages/index.astro', line: 3, rule: 'ADR-0005', problem: 'A class could be shorter.', fix: 'Use the token.' }],
+  findings: [{ severity: 'note', file: 'src/pages/index.astro', line: 3, rule: 'ADR-0005', problem: 'A class could be shorter.', fix: 'Use the token.', cause: 'work' }],
 };
 
 export const SEND_BACK: Verdict = {
   verdict: 'send_back',
   summary: 'The register row is missing.',
   findings: [
-    { severity: 'blocking', file: 'docs/changes-from-live.md', line: 0, rule: 'AGENTS.md: register', problem: 'No row for the new spacing.', fix: 'Add the row.' },
+    { severity: 'blocking', file: 'docs/changes-from-live.md', line: 0, rule: 'AGENTS.md: register', problem: 'No row for the new spacing.', fix: 'Add the row.', cause: 'work' },
   ],
 };
 
@@ -30,6 +30,8 @@ export const BAD_OUTPUTS: { name: string; raw: string }[] = [
   { name: 'finding without a problem', raw: JSON.stringify({ ...SEND_BACK, findings: [{ severity: 'blocking', file: '', line: 0, rule: '', fix: '' }] }) },
   { name: 'unknown severity', raw: JSON.stringify({ ...SEND_BACK, findings: [{ ...SEND_BACK.findings[0], severity: 'critical' }] }) },
   { name: 'line not an integer', raw: JSON.stringify({ ...SEND_BACK, findings: [{ ...SEND_BACK.findings[0], line: 1.5 }] }) },
+  { name: 'finding without a cause (#25)', raw: JSON.stringify({ ...SEND_BACK, findings: [{ severity: 'blocking', file: '', line: 0, rule: '', problem: 'x', fix: '' }] }) },
+  { name: 'unknown cause (#25)', raw: JSON.stringify({ ...SEND_BACK, findings: [{ ...SEND_BACK.findings[0], cause: 'designer' }] }) },
   { name: 'an array', raw: JSON.stringify([PASS]) },
 ];
 

@@ -1,0 +1,26 @@
+name: Diary relay
+
+# Wakes .github/workflows/diary.yml when the Project Manager reviews a pull
+# request (#25, Q3). Review events run in the pull request's context, where
+# the `agents` environment is out of reach (decision 26), so this job holds no
+# secret, checks nothing out and reads nothing: its finished run is the
+# signal, and diary.yml (workflow_run, main's copy) reads the review itself
+# through the API.
+
+on:
+  pull_request_review:
+    types: [submitted]
+  pull_request_review_comment:
+    types: [created]
+
+permissions: {}
+
+jobs:
+  relay:
+    name: Wake the Diary
+    if: github.event.sender.login == 'JagpalSinghKooner'
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    permissions: {}
+    steps:
+      - run: echo "The Project Manager reviewed this pull request; diary.yml records it."

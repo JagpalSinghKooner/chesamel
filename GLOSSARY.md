@@ -115,7 +115,7 @@ _Avoid_: Queue, backlog
 What every Site Agent knows regardless of Role: `AGENTS.md`, this glossary, the ADRs and `docs/agents/handoff.md`, plus its own Role's `role.md` and `lessons.md` and the brand guidelines when a ticket names them. Listed in `site-agents/company-knowledge.md` (#23).
 
 **Diary**:
-A Site Agent's record of what happened on each piece of work and the Feedback it received. Each entry is written by a workflow step from Feedback, never by the agent itself (#25), and is never treated as truth on its own.
+A Role's record of the Feedback its work received: one file per entry under `site-agents/<role>/diary/` on the `diaries` branch, which Consolidation's weekly pull request merges (#26). A workflow step writes each entry as `chesamel-bot`, never the agent itself (#25, ADR-0009 decision 28). Every entry has one shape, linking the ticket and the pull request. It records three kinds of Feedback: a Reviewer send-back with its findings, a comment or review typed from the Project Manager's own account on the Role's ticket or its pull request, and a Coordinator send-back (a ticket with one `Sent back: #<n>` line). Each lands in the Diary of the Role that did the work, the ticket's one `role:` label, except that a finding the Reviewer marks as caused by the Design Brief lands in the Designer's Diary (#25, Q1 to Q3). A Diary entry is never treated as truth on its own, and no Role loads it.
 _Avoid_: Log, memory
 
 **Feedback**:
