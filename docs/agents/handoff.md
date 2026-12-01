@@ -72,7 +72,21 @@ Done when you can name every acceptance criterion, every settled decision and ev
 
 A choice the ticket doesn't settle stops the work: `needs-info`, a comment with the question that @mentions the Project Manager, and wait for the answer. The Project Manager answers by commenting from their own account (`JagpalSinghKooner`), and that comment restarts the ticket. A comment from anyone else does not, and nor does one from `chesamel-bot`, which chats also post as (ADR-0009, decision 15). The same goes for `needs-human`. Record each answer as a comment on the ticket. An answer that outlives the ticket also goes into the repo (`GLOSSARY.md`, an ADR or a `src/data/` file), and the ticket links to where.
 
-**Log every error or hiccup** (a flaky test, a tool or permission in the way, a ticket that contradicts itself, work left behind) as a row in `docs/agents/hiccups.md`, in the same pull request, so the Project Manager can see what keeps going wrong and fix it.
+**Log every error or hiccup** (a flaky test, a tool or permission in the way, a ticket that contradicts itself, work left behind) as its own file in `docs/agents/hiccups/`, named `<YYYY-MM-DD>-<ticket>-<slug>.md`, in the same pull request, so the Project Manager can see what keeps going wrong and fix it. The shape is in `docs/agents/hiccups.md`. Never add a row to that file's table: one file per hiccup means two pull requests never edit the same lines (#131).
+
+## Parallel windows (#131)
+
+Several local windows may work tickets at once. These rules keep them from colliding:
+
+- **Start in a worktree,** never the main checkout: `git worktree add .worktrees/<n>-<slug> -b <n>-<slug> origin/main`. Two windows in one checkout move each other's uncommitted edits between branches.
+- **Name the session after the ticket** (for example "#26 Lessons"), so other windows can find it.
+- **Log hiccups as files** in `docs/agents/hiccups/`, never as rows in a shared table (above).
+- **Prose docs** (`AGENTS.md`, `GLOSSARY.md`, this file): add a section or an entry rather than rewording a shared paragraph. A shared line, such as the Bootstrap exception list in `AGENTS.md`, is edited only when the ticket needs it, and the window says so in its chat first.
+- **`docs/changes-from-live.md`** stays as it is: its rows go into topic tables, so clashes are rare.
+- **Engine files: one open pull request at a time.** `.github/agents/engine.ts`, `dispatch.ts`, `review-rules.ts`, `verdict.ts`, `forwarder.yml`, `dispatcher.yml` and `review.yml` are logic, where keeping both sides of a conflict can break behaviour. A window that needs one while another open pull request touches it stops and asks in its chat. This is a written rule; the `Policy check` doesn't enforce it.
+- **On a conflict, the second to merge** merges `main` in and keeps both sides. Never force-push or rebase.
+- **Keychain prompts:** a window about to push workflow files (`--maintainer`) warns the Project Manager in its chat just before.
+- **Cleaning up in a worktree:** delete the remote branch with `git push origin --delete <branch>`, since `gh pr close --delete-branch` tries to switch to `main`, which the main checkout holds, and fails. Then `git worktree remove .worktrees/<n>-<slug>`.
 
 ## Finishing a ticket
 

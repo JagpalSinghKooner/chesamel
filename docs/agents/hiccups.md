@@ -2,7 +2,28 @@
 
 Every error or hiccup hit while working a ticket: a flaky test, a tool or permission that got in the way, a ticket that contradicted itself, work left behind. The Project Manager reads this to see what keeps going wrong and to open tickets that fix it (asked for on 29 Nov 2026, while #16 was worked).
 
-**How to log one.** Add a row at the top of the table in the same pull request as the ticket you hit it on. Say what happened, what it cost (time, a CI run, a stop), the workaround used, and the follow-up: a ticket number, a question posted, or "none". When a follow-up lands, update its row's Follow-up to say so. The repo is public: nothing confidential goes here.
+**How to log one** (#131). Each hiccup is its own file in [`hiccups/`](hiccups/), added in the same pull request as the ticket you hit it on, so two pull requests that each log one never conflict. Name it `<YYYY-MM-DD>-<ticket>-<slug>.md` (for example `2026-12-01-131-shared-checkout.md`); date-first names keep the folder in order. Shape:
+
+```markdown
+---
+date: 2026-12-01
+ticket: 131
+cost: what it cost (time, a CI run, a stop)
+followUp: a ticket number, a question posted, or "none"
+---
+
+## What happened
+
+One or two sentences.
+
+## Workaround
+
+What was done instead.
+```
+
+When a follow-up lands, update that file's `followUp` to say so. The repo is public: nothing confidential goes here.
+
+**History.** The table below is the log before #131. It stays as it was and gets no new rows; a follow-up that lands may still update its row.
 
 | Date | Ticket | What happened | Cost | Workaround | Follow-up |
 | --- | --- | --- | --- | --- | --- |
