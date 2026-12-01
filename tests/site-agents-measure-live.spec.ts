@@ -82,6 +82,9 @@ test('args.mjs: flags, options, and only our own sites', () => {
     expect(allowedBase(base), base).toBe(false);
   }
   expect(() => cli(['--base=https://evil.example', '/'], {})).toThrow();
+  // A Preview without --tag never lands in live's folder.
+  expect(cli(['--base=https://0123abcd.chesamel.pages.dev', '/'], {}).tag).toBe('other');
+  expect(cli(['--base=https://chesamel.com', '/'], {}).tag).toBe('live');
   expect(() => cli(['--tag=../x', '/'], {})).toThrow();
   expect(() => cli(['no-slash'], {})).toThrow();
   expect(() => cli(['/../x/'], {})).toThrow();

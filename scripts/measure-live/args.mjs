@@ -35,7 +35,7 @@ export function allowedBase(base) {
  */
 export function parse(argv = process.argv.slice(2), env = process.env) {
   let base = env.BASE ?? LIVE;
-  let tag = env.TAG ?? 'live';
+  let tag = env.TAG;
   const paths = [];
   const options = {};
   for (const a of argv) {
@@ -51,6 +51,9 @@ export function parse(argv = process.argv.slice(2), env = process.env) {
     else paths.push(a);
   }
   base = base.replace(/\/+$/, '');
+  // Without a tag, only live's own output goes to `live`: anything else gets
+  // its own folder, so a Preview's values never overwrite live's.
+  tag ??= base === LIVE || base === 'https://www.chesamel.com' ? 'live' : base === OURS ? 'ours' : 'other';
   // A local fixture (file://) only through BASE: a test sets it, and an agent
   // can't, since no allow rule matches a command with BASE=… in front.
   const fixture = base === env.BASE && base.startsWith('file://');

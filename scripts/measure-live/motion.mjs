@@ -26,6 +26,10 @@ for (const name of Object.keys(given)) {
     process.exit(1);
   }
 }
+if (given.shots !== undefined && given.shots !== true) {
+  console.error('--shots takes no value.');
+  process.exit(1);
+}
 const options = { select: given.select ?? 'a, button, summary, [role="button"]', shots: given.shots === true };
 if (typeof options.select !== 'string' || !options.select.trim()) {
   console.error('--select needs a CSS selector.');
