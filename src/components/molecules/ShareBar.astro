@@ -52,7 +52,7 @@ const control = [focusOutline, 'grid size-7.5 place-items-center text-heading tr
     {
       networks.map((n) => (
         <li>
-          <a href={n.href} target="_blank" rel="noopener" aria-label={`Share on ${n.name}`} class:list={control}>
+          <a href={n.href} target="_blank" rel="noopener" aria-label={`Share on ${n.name} (opens in a new tab)`} class:list={control}>
             <Icon name={n.icon} class="size-4.5" />
           </a>
         </li>

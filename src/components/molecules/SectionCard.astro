@@ -51,6 +51,7 @@ const gaps = { ruled: 'gap-3', plain: 'gap-2', row: 'gap-2', box: 'gap-5' };
         item.href ? (
           <a href={item.href} class={textLink} {...(external(item.href) && { rel: 'noopener', target: '_blank' })}>
             {item.heading}
+            {external(item.href) && <span class="sr-only"> (opens in a new tab)</span>}
           </a>
         ) : (
           markedParts(item.heading).map(({ part, marked }) => (marked ? <span class={markedColour}>{part}</span> : part))

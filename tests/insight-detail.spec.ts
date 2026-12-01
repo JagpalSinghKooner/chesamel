@@ -142,7 +142,7 @@ test.describe('Podcast listing', () => {
   test('each episode has a play button, its date as live shows it, and "Read more"', async ({ page }) => {
     await page.goto('/insights/podcasts/');
     const episode = page.locator('[data-component="podcast-card"]').first();
-    await expect(episode.getByRole('link', { name: /^Play .* on Spotify$/ })).toHaveAttribute('href', /open\.spotify\.com\/episode\//);
+    await expect(episode.getByRole('link', { name: /^Play .* on Spotify \(opens in a new tab\)$/ })).toHaveAttribute('href', /open\.spotify\.com\/episode\//);
     await expect(episode.locator('time')).toHaveText('Feb 25');
     await expect(episode.locator('time')).toHaveAttribute('datetime', '2025-02-25');
     const more = episode.locator('summary');
