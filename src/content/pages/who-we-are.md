@@ -47,11 +47,11 @@ sections:
     layout: slider
     space: 80/152
     items:
-      - { heading: Planning, text: Gearing up for growth. With the right plan in place, we turn potential into progress with measurable results. }
-      - { heading: Teamwork, text: Finding the right collaborators. Together, we bring out the best in each other, creating solutions that transform businesses. }
-      - { heading: Collaboration, text: Syncing our values and ways of working. By aligning our goals, we turn shared vision into meaningful impact. }
+      - { heading: Planning, text: "Gearing up for growth. With the right plan in place, we turn potential into progress with measurable results." }
+      - { heading: Teamwork, text: "Finding the right collaborators. Together, we bring out the best in each other, creating solutions that transform businesses." }
+      - { heading: Collaboration, text: "Syncing our values and ways of working. By aligning our goals, we turn shared vision into meaningful impact." }
       - { heading: Opportunity, text: Always seeking transformation. We embrace every challenge as a chance to innovate and move forward. }
-      - { heading: Business goal, text: Sharing in our successes. Because when we grow together, the possibilities become limitless. }
+      - { heading: Business goal, text: "Sharing in our successes. Because when we grow together, the possibilities become limitless." }
   - type: intro
     heading: By Choosing Us You Can Have It All
     tone: dark
