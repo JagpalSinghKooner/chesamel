@@ -232,6 +232,7 @@ Since 26 Nov the site copies live's colours 1:1 (ADR-0006). The one exception is
 | "Skip to content" link and one marked main area on every page | every page | Keyboard users | #6, PR #30 | Approved (PM, 29 Nov: R2, keyboard support) |
 | Every page button and icon button has a name for screen readers; changing page is announced as "Page n of m" | listings, Our Team | Screen readers | #42, PR #49 | Approved (#42 settled) |
 | Every hover effect has a matching keyboard-focus look | sitewide | Keyboard users | #35, PR #40 | Approved (#35) |
+| Every link that opens in a new tab tells screen readers so with "(opens in a new tab)", as the team LinkedIn links already did. Nothing visible changes | podcast cards' Spotify play button, share buttons, podcast platform links, card heading links to other sites; brand and team LinkedIn links unchanged (`PodcastCard`, `ShareBar`, `PlatformLinks`, `SectionCard`) | Screen-reader users aren't surprised by a new tab | #136, #137 | Approved (PM, #136: R2, accessibility) |
 
 ## Added that live doesn't have
 
