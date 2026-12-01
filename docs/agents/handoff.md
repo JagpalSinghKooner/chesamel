@@ -19,7 +19,7 @@ Tickets are run by Site Agents on GitHub Actions, posting as `chesamel-bot`, not
 { "event_type": "site-agents", "client_payload": { "kind": "ready", "ticket": 123, "actor": "JagpalSinghKooner", "message": "why, in a few words" } }
 ```
 
-- `kind`: `ready` (labelled `ready-for-agent`), `restart` (the Project Manager answered a `needs-info` or `needs-human` ticket), `merged` (`message` is the pull request's number), `manual`, `freed` (a run stopped and gave its slot back) or `request-done` (a split parent closed with its last child; `ticket` is the parent).
+- `kind`: `ready` (labelled `ready-for-agent`), `restart` (the Project Manager answered a `needs-info` or `needs-human` ticket), `merged` (`message` is the pull request's number), `manual`, `freed` (a run stopped and gave its slot back), `request` (a `change-request` label on an issue the Project Manager wrote, #79), `request-done` (a split parent closed with its last child; `ticket` is the parent) or `fix` (#24: `message` is the pull request's number).
 - `ticket`: the issue number, or `null` when the event names none.
 - `actor`: who caused it. The dispatcher drops any payload whose actor isn't `JagpalSinghKooner` or `chesamel-bot[bot]`, and a `restart` from anyone but `JagpalSinghKooner`.
 - `message`: free text for the log.
@@ -35,6 +35,17 @@ The dispatcher then starts frontier tickets: open, `ready-for-agent`, exactly on
 - **The third counted failure, a cap (80 turns, 30 minutes), or output not matching the schema:** `needs-human` on the ticket and the pull request, a comment @mentioning the Project Manager, and the slot is freed. Only the Project Manager restarts it: taking `needs-human` off, or commenting on the ticket, starts one more fix round with their comment as input.
 
 On anyone else's pull request (the Project Manager's own, or a local window's), `Agent review` only comments: nothing wakes and it never auto-merges (decision 16). A new push leaves the new head without `Agent review` until the Reviewer runs again. To review a pull request again by hand, run the "Agent review" workflow with its number.
+
+**Requests (#79).** The Project Manager writes a plain request as an issue from their own account and labels it `change-request`. The dispatcher starts `.github/workflows/role-coordinator.yml` in mode `split`, without an in-flight slot (Q61). The Coordinator reads only `.site-agent/context.md` (its Role, Company Knowledge, this doc, the ticket template, the request and its trusted comments; rules in `.github/agents/run-coordinator.md`) with a read-only token, and answers JSON matching `.github/agents/coordinator-output.schema.json`. A separate apply job validates the answer and then:
+
+- **`ask`:** adds `needs-info` and posts the question. The Project Manager's answer, typed from their own account, restarts the split.
+- **`split`:** opens one issue per Role ticket, as a sub-issue of the request. Each names the Requester, quotes their words, and gets its `role:` label, its blockers and the request's own open blockers. `ready-for-agent` goes on every child last.
+- **When the last child closes** (`request-done`), mode `check` waits for `main`'s `Cloudflare Pages` check, then compares the whole with the request on the Preview (`chesamel.pages.dev`). This runs for every split parent, parity parents included (decision 35).
+  - **`match`:** comments the result with an @mention of the Project Manager.
+  - **`mismatch`:** reopens the request and opens new Role tickets the same way, each with a `Sent back: #<n>` line naming the child whose work didn't match (#25 reads it for that Role's Diary). After 2 send-backs, the next mismatch adds `needs-human` instead, and each restart by the Project Manager allows one more (Q63).
+- **A cap (80 turns, 30 minutes) or an answer that doesn't validate:** `needs-human` on the request.
+
+A `role:coordinator` ticket is never started from the frontier (Q64).
 
 **After merge.** The dispatcher copies the `## Handoff` section to the ticket and each ticket it unblocks, removes `in-progress`, closes the ticket, closes a split parent with its last child, and starts the Developer on any open `agent-pr` pull request that now conflicts. That run merges `main` in, never force-pushes, and its head gets a neutral `Rebase` check, which is never a fix round.
 

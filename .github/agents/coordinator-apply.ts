@@ -1,0 +1,125 @@
+// The apply job of .github/workflows/role-coordinator.yml (#79, Q60). The only
+// Coordinator job holding Issues write. It never runs the model's output: it
+// reads it as data, validates it (coordinator-rules.ts), and then:
+//
+// - ask: `needs-info` on the request and the question, @mentioning the
+//   Project Manager, whose answer restarts it;
+// - split: one issue per Role ticket, each a sub-issue of the request with its
+//   blockers (and the request's own open blockers, decision 40), then
+//   `ready-for-agent` on every child last, so none starts before its
+//   blockers are linked;
+// - match: the result on the request, @mentioning the Project Manager;
+// - mismatch: reopens the request and opens the send-back tickets the same
+//   way, each with `Sent back: #<n>` (#25 Q2), or at the cap adds
+//   `needs-human` (Q63).
+//
+// A cap hit, a failed run or output that doesn't validate adds `needs-human`.
+// No slot to free: a Coordinator run never takes one (Q61).
+
+import { existsSync, readFileSync } from 'node:fs';
+import { NEEDS_HUMAN, NEEDS_INFO, PROJECT_MANAGER, READY, whichCap } from './engine.ts';
+import {
+  CHANGE_REQUEST,
+  COORDINATOR_TIMEOUT_MINUTES,
+  MARK,
+  MAX_SEND_BACKS,
+  childBody,
+  inOrder,
+  parseOutput,
+  quietMentions,
+  sendBackAllowed,
+  type Mode,
+  type NewTicket,
+} from './coordinator-rules.ts';
+import { all, api, labels, post, type Issue } from './github.ts';
+
+const env = (k: string) => process.env[k] ?? '';
+const ticket = Number(env('TICKET'));
+const mode = env('MODE') as Mode;
+const run = env('RUN_URL');
+if (!ticket || !['split', 'check'].includes(mode)) throw new Error('TICKET and MODE (split or check) are required');
+
+type Full = Issue & { id: number };
+const comment = (n: number, body: string) => post(`/issues/${n}/comments`, { body });
+
+async function stop(why: string) {
+  await post(`/issues/${ticket}/labels`, { labels: [NEEDS_HUMAN] });
+  await comment(
+    ticket,
+    `${MARK.stopped}\n@${PROJECT_MANAGER}, the Coordinator's ${mode} run on #${ticket} stopped: ${why}\n\nRun: ${run}\n\nTake \`${NEEDS_HUMAN}\` off, or comment here, to run it again.`,
+  );
+  console.log(`#${ticket} stopped: ${why}`);
+}
+
+/** Creates the tickets, links each as a sub-issue with its blockers, then labels them all ready. */
+async function open(parent: Full, tickets: NewTicket[]) {
+  const words = { number: parent.number, author: parent.user?.login ?? '', body: parent.body ?? '', changeRequest: labels(parent).includes(CHANGE_REQUEST) };
+  const parentBlockers = (await all<Full>(`/issues/${parent.number}/dependencies/blocked_by`, 200)).filter((b) => b.state === 'open');
+  const made = new Map<string, Full>();
+  for (const t of inOrder(tickets)) {
+    const child = await post<Full>('/issues', { title: quietMentions(t.title), body: childBody(words, t), labels: [`role:${t.role}`] });
+    made.set(t.key, child);
+    await post(`/issues/${parent.number}/sub_issues`, { sub_issue_id: child.id });
+    for (const b of [...t.blockedBy.map((k) => made.get(k)!), ...parentBlockers]) {
+      await post(`/issues/${child.number}/dependencies/blocked_by`, { issue_id: b.id });
+    }
+    console.log(`Opened #${child.number} (role:${t.role})`);
+  }
+  // Last, so the dispatcher never sees a child before its blockers exist.
+  for (const child of made.values()) await post(`/issues/${child.number}/labels`, { labels: [READY] });
+  return inOrder(tickets).map((t) => {
+    const c = made.get(t.key)!;
+    const by = [...t.blockedBy.map((k) => `#${made.get(k)!.number}`), ...parentBlockers.map((b) => `#${b.number}`)];
+    return `- #${c.number} \`role:${t.role}\`${t.sentBack ? `, sent back from #${t.sentBack}` : ''}${by.length ? `, blocked by ${by.join(', ')}` : ''}`;
+  });
+}
+
+async function main() {
+  const parent = await api<Full>(`/issues/${ticket}`);
+  const capHit = whichCap(env('CAP'), env('RESULT'), Number(env('MINUTES') || 0), COORDINATOR_TIMEOUT_MINUTES);
+  if (env('WAIT') === 'failure') return stop("`main`'s `Cloudflare Pages` deploy wasn't green in time, so the Preview couldn't be checked.");
+  if (capHit) return stop(capHit === 'turns' ? 'it hit the turn cap (80, Q62).' : `it hit the time cap (${COORDINATOR_TIMEOUT_MINUTES} minutes, Q62).`);
+  if (env('RESULT') !== 'success') return stop('it failed before it answered.');
+  const file = env('OUTPUT_FILE');
+  if (!file || !existsSync(file)) return stop('it gave no answer.');
+
+  const children = await all<Full>(`/issues/${ticket}/sub_issues`, 100);
+  const parsed = parseOutput(readFileSync(file, 'utf8'), mode, children.map((c) => c.number));
+  if (!parsed.ok) return stop(`its answer didn't validate:\n\n${parsed.problems.map((p) => `- ${p}`).join('\n')}`);
+  const { action, summary, tickets } = parsed.output;
+  const text = quietMentions(summary.trim());
+
+  if (action === 'ask') {
+    await post(`/issues/${ticket}/labels`, { labels: [NEEDS_INFO] });
+    await comment(ticket, `${MARK.ask}\n@${PROJECT_MANAGER}, a question before this request is split:\n\n${text}\n\nAnswer here from your own account; that restarts the Coordinator.`);
+    return console.log(`#${ticket}: asked`);
+  }
+
+  if (action === 'split') {
+    if (children.length) return console.log(`#${ticket} already has sub-issues: not split again`);
+    const list = await open(parent, tickets);
+    await comment(ticket, `${MARK.split}\nSplit into ${tickets.length} Role ticket${tickets.length > 1 ? 's' : ''}:\n\n${list.join('\n')}\n\n${text}`);
+    return console.log(`#${ticket}: split`);
+  }
+
+  // The whole-request check (decision 35).
+  const bot = (await all<{ user: { login: string } | null; body: string }>(`/issues/${ticket}/comments`, 1000)).filter((c) => c.user?.login === 'chesamel-bot[bot]').map((c) => c.body);
+  if (action === 'match') {
+    await comment(ticket, `${MARK.match}\n@${PROJECT_MANAGER}, the whole-request check on the Preview matches the request.\n\n${text}`);
+    return console.log(`#${ticket}: match`);
+  }
+  if (!sendBackAllowed(bot)) {
+    await post(`/issues/${ticket}/labels`, { labels: [NEEDS_HUMAN] });
+    await comment(
+      ticket,
+      `${MARK.mismatchCap}\n@${PROJECT_MANAGER}, the whole-request check still doesn't match after ${MAX_SEND_BACKS} send-backs, so nothing more is sent back (Q63).\n\n${text}\n\nRun: ${run}\n\nTake \`${NEEDS_HUMAN}\` off, or comment here, to check it once more; a mismatch then sends work back one more time.`,
+    );
+    return console.log(`#${ticket}: mismatch at the cap`);
+  }
+  if (parent.state !== 'open') await post(`/issues/${ticket}`, { state: 'open' }, 'PATCH');
+  const list = await open(parent, tickets);
+  await comment(ticket, `${MARK.mismatch}\n@${PROJECT_MANAGER}, the whole-request check doesn't match the request yet, so work goes back as new Role tickets:\n\n${list.join('\n')}\n\n${text}`);
+  console.log(`#${ticket}: mismatch, sent back`);
+}
+
+await main();

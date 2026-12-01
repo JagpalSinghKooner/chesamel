@@ -1,0 +1,239 @@
+// The Coordinator's rules (#79, ADR-0009 decisions 23, 27, 35, 40 and 41), as
+// pure functions with no network, so tests/site-agents-coordinator.spec.ts can
+// run them on fixtures. The scripts that use them:
+//
+//   coordinator-context.ts  role-coordinator.yml  the pre-filtered context file
+//   coordinator-tools.ts    role-coordinator.yml  allowed commands and --json-schema
+//   coordinator-apply.ts    role-coordinator.yml  validates the answer and applies it
+//
+// Q60: the model never writes to GitHub. It answers with JSON matching
+// coordinator-output.schema.json, and the apply job, the only one holding
+// Issues write, makes the issues, sub-issues, blockers, labels and comments.
+// So a fooled model can only act inside its own request's sub-issues, and
+// Slack (#18, #19) later changes only the apply step.
+
+import { CHANGE_REQUEST, PROJECT_MANAGER } from './engine.ts';
+
+export { CHANGE_REQUEST };
+export const COORDINATOR_MAX_TURNS = 80; // Q62
+export const COORDINATOR_TIMEOUT_MINUTES = 30; // Q62
+/** Send-backs before the next mismatch adds needs-human (Q63, decision 8). */
+export const MAX_SEND_BACKS = 2;
+/** main's deployment, which is the Preview until the DNS switch (#21). */
+export const PREVIEW = 'https://chesamel.pages.dev';
+/** The Roles a Coordinator may open tickets for. Never itself or the Reviewer. */
+export const TICKET_ROLES = ['content-writer', 'designer', 'developer', 'seo-specialist'] as const;
+/** Headings every child body must carry (.github/ISSUE_TEMPLATE/ticket.md). */
+export const REQUIRED_HEADINGS = ['## What to build', '## Settled decisions', '## Acceptance criteria'];
+
+/** `split` a request (from `request` or a restart), or `check` a closed split parent (`request-done`). */
+export type Mode = 'split' | 'check';
+export type Action = 'ask' | 'split' | 'match' | 'mismatch';
+
+export interface NewTicket {
+  key: string;
+  role: (typeof TICKET_ROLES)[number];
+  title: string;
+  body: string;
+  blockedBy: string[];
+  /** Q63 and #25 Q2: the child whose work didn't match; 0 on a split. */
+  sentBack: number;
+}
+
+export interface Output {
+  action: Action;
+  summary: string;
+  tickets: NewTicket[];
+}
+
+const ACTIONS: Record<Mode, Action[]> = { split: ['ask', 'split'], check: ['match', 'mismatch'] };
+const KEY = /^[a-z0-9-]{1,20}$/;
+
+/**
+ * What a Coordinator run on this issue should do, or null for nothing:
+ * - no sub-issues yet: `split`, but only an open `change-request` the Project
+ *   Manager wrote (a request by anyone else, or by chesamel-bot, starts nothing);
+ * - every sub-issue closed: `check` (decision 35);
+ * - some still open: nothing, the children are still running.
+ */
+export function coordinatorMode(issue: { author: string; labels: string[]; open: boolean }, children: { open: boolean }[]): Mode | null {
+  if (!children.length) return issue.open && issue.author === PROJECT_MANAGER && issue.labels.includes(CHANGE_REQUEST) ? 'split' : null;
+  return children.every((c) => !c.open) ? 'check' : null;
+}
+
+/** Validates the model's answer for this mode. Returns the output, or the reasons it was refused. */
+export function parseOutput(raw: string, mode: Mode, children: number[]): { ok: true; output: Output } | { ok: false; problems: string[] } {
+  let data: unknown;
+  try {
+    data = JSON.parse(raw);
+  } catch {
+    return { ok: false, problems: ['not JSON'] };
+  }
+  const problems: string[] = [];
+  const o = data as Partial<Output> | null;
+  if (!o || typeof o !== 'object' || Array.isArray(o)) return { ok: false, problems: ['not an object'] };
+  const extra = Object.keys(o).filter((k) => !['action', 'summary', 'tickets'].includes(k));
+  if (extra.length) problems.push(`unknown fields: ${extra.join(', ')}`);
+  if (!ACTIONS[mode].includes(o.action as Action)) problems.push(`action ${JSON.stringify(o.action)} isn't one of ${ACTIONS[mode].join(', ')} in mode ${mode}`);
+  if (typeof o.summary !== 'string' || !o.summary.trim() || o.summary.length > 4000) problems.push('summary must be 1 to 4000 characters');
+  if (!Array.isArray(o.tickets)) return { ok: false, problems: [...problems, 'tickets must be a list'] };
+
+  const wantsTickets = o.action === 'split' || o.action === 'mismatch';
+  if (wantsTickets && !o.tickets.length) problems.push(`${o.action} needs at least one ticket`);
+  if (!wantsTickets && o.tickets.length) problems.push(`${o.action} takes no tickets`);
+  if (o.tickets.length > 10) problems.push('at most 10 tickets');
+
+  const keys = new Set<string>();
+  for (const [i, t] of o.tickets.entries()) {
+    const at = `ticket ${i + 1}`;
+    if (!t || typeof t !== 'object') {
+      problems.push(`${at} isn't an object`);
+      continue;
+    }
+    const tExtra = Object.keys(t).filter((k) => !['key', 'role', 'title', 'body', 'blockedBy', 'sentBack'].includes(k));
+    if (tExtra.length) problems.push(`${at}: unknown fields ${tExtra.join(', ')}`);
+    if (typeof t.key !== 'string' || !KEY.test(t.key)) problems.push(`${at}: bad key`);
+    else if (keys.has(t.key)) problems.push(`${at}: key ${t.key} used twice`);
+    else keys.add(t.key);
+    if (!(TICKET_ROLES as readonly string[]).includes(t.role)) problems.push(`${at}: role ${JSON.stringify(t.role)} isn't one of ${TICKET_ROLES.join(', ')}`);
+    if (typeof t.title !== 'string' || !t.title.trim() || t.title.length > 200) problems.push(`${at}: title must be 1 to 200 characters`);
+    if (typeof t.body !== 'string' || !t.body.trim() || t.body.length > 20000) problems.push(`${at}: body must be 1 to 20000 characters`);
+    else {
+      for (const h of REQUIRED_HEADINGS) if (!new RegExp(`^${h}\\s*$`, 'm').test(t.body)) problems.push(`${at}: body lacks "${h}"`);
+      // The apply step writes these lines itself (#25 Q2, the Policy check's Requester rule).
+      if (/^(Sent back:|Requester:|## Parent\b)/m.test(t.body)) problems.push(`${at}: body must not write its own "Sent back:", "Requester:" or "## Parent"`);
+    }
+    if (!Array.isArray(t.blockedBy) || t.blockedBy.some((b) => typeof b !== 'string')) problems.push(`${at}: blockedBy must be a list of keys`);
+    if (!Number.isInteger(t.sentBack) || t.sentBack < 0) problems.push(`${at}: sentBack must be a whole number`);
+    else if (o.action === 'split' && t.sentBack !== 0) problems.push(`${at}: a split sends nothing back (sentBack 0)`);
+    else if (o.action === 'mismatch' && !children.includes(t.sentBack)) problems.push(`${at}: sentBack #${t.sentBack} isn't one of this request's children`);
+  }
+  if (problems.length) return { ok: false, problems };
+
+  for (const t of o.tickets) {
+    for (const b of t.blockedBy) {
+      if (b === t.key) problems.push(`${t.key} blocks itself`);
+      else if (!keys.has(b)) problems.push(`${t.key} is blocked by unknown key ${b}`);
+    }
+  }
+  if (!problems.length && hasCycle(o.tickets)) problems.push('the blockers form a cycle');
+  return problems.length ? { ok: false, problems } : { ok: true, output: o as Output };
+}
+
+function hasCycle(tickets: NewTicket[]): boolean {
+  const edges = new Map(tickets.map((t) => [t.key, t.blockedBy]));
+  const state = new Map<string, 'visiting' | 'done'>();
+  const visit = (k: string): boolean => {
+    if (state.get(k) === 'done') return false;
+    if (state.get(k) === 'visiting') return true;
+    state.set(k, 'visiting');
+    if ((edges.get(k) ?? []).some(visit)) return true;
+    state.set(k, 'done');
+    return false;
+  };
+  return tickets.some((t) => visit(t.key));
+}
+
+/** Blockers in an order where each ticket comes after the tickets that block it (not needed by GitHub, but tidy in the comment). */
+export function inOrder(tickets: NewTicket[]): NewTicket[] {
+  const out: NewTicket[] = [];
+  const left = [...tickets];
+  while (left.length) {
+    const i = left.findIndex((t) => t.blockedBy.every((b) => out.some((o) => o.key === b)));
+    out.push(...left.splice(i < 0 ? 0 : i, 1));
+  }
+  return out;
+}
+
+/**
+ * An @mention of anyone but the Project Manager is put in backticks, so a
+ * model fooled by someone's text can't notify strangers (AGENTS.md).
+ */
+export const quietMentions = (text: string) =>
+  text.replace(/(^|[^\w`])@([A-Za-z0-9](?:[A-Za-z0-9-]{0,38}))\b/g, (m, pre: string, login: string) => (login === PROJECT_MANAGER ? m : `${pre}\`@${login}\``));
+
+const QUOTE_LIMIT = 6000;
+
+/**
+ * A child ticket's body: the parent, the Requester and their words quoted
+ * (decision 23, ADR-0004, the Policy check's Change Request rule), the
+ * `Sent back: #<n>` line #25's Diary writer reads (#25 Q2), then the model's
+ * sections.
+ */
+export function childBody(
+  parent: { number: number; author: string; body: string; changeRequest: boolean },
+  t: Pick<NewTicket, 'body' | 'sentBack'>,
+): string {
+  const words = parent.body.trim().replace(/\r\n/g, '\n');
+  const cut = words.length > QUOTE_LIMIT ? `${words.slice(0, QUOTE_LIMIT)}\n\n(cut here; the rest is in #${parent.number})` : words;
+  const quote = cut
+    .split('\n')
+    .map((l) => (l ? `> ${l}` : '>'))
+    .join('\n');
+  const lines = [
+    '## Parent',
+    '',
+    `#${parent.number}, ${parent.changeRequest ? 'a Change Request' : 'a ticket'} the Coordinator split into Role tickets.`,
+    '',
+    ...(parent.changeRequest ? [`Requester: ${parent.author}`, ''] : []),
+    `${parent.changeRequest ? "The Requester's original words" : "The parent's words"}:`,
+    '',
+    quote,
+    '',
+    ...(t.sentBack ? [`Sent back: #${t.sentBack}`, ''] : []),
+    quietMentions(t.body.trim()),
+  ];
+  return lines.join('\n') + '\n';
+}
+
+/** Markers on the Coordinator's comments, so a later run can count them. */
+export const MARK = {
+  split: '<!-- coordinator: split -->',
+  ask: '<!-- coordinator: ask -->',
+  match: '<!-- coordinator: match -->',
+  mismatch: '<!-- coordinator: mismatch -->',
+  mismatchCap: '<!-- coordinator: mismatch-cap -->',
+  stopped: '<!-- coordinator: stopped -->',
+} as const;
+
+/**
+ * Q63: a mismatch sends work back while fewer than MAX_SEND_BACKS have been
+ * sent, plus one more for each time the Project Manager restarted it after
+ * the cap. Otherwise it adds needs-human. Counted from chesamel-bot's own
+ * comments on the parent.
+ */
+export function sendBackAllowed(botComments: string[]): boolean {
+  const sent = botComments.filter((c) => c.includes(MARK.mismatch)).length;
+  const capped = botComments.filter((c) => c.includes(MARK.mismatchCap)).length;
+  return sent < MAX_SEND_BACKS + capped;
+}
+
+/** The Coordinator's allowed and banned tools (Q60). Read only; `check` adds measuring the Preview. A ban wins over an allow. */
+export function coordinatorTools(mode: Mode) {
+  const allowed = ['Read', 'Glob', 'Grep', 'Bash(git log:*)', 'Bash(git show:*)', 'Bash(git diff:*)'];
+  if (mode === 'check') {
+    for (const script of ['measure.mjs', 'shots.mjs']) {
+      const run = `node scripts/measure-live/${script}`;
+      allowed.push(`Bash(${run}:*)`, `Bash(BASE=${PREVIEW} TAG=preview ${run}:*)`, `Bash(env BASE=${PREVIEW} TAG=preview ${run}:*)`);
+    }
+  }
+  const banned = [
+    'Edit',
+    'MultiEdit',
+    'Write',
+    'NotebookEdit',
+    'WebFetch',
+    'WebSearch',
+    'Bash(gh:*)',
+    'Bash(git push:*)',
+    'Bash(git commit:*)',
+    'Bash(git log --output:*)',
+    'Bash(git show --output:*)',
+    'Bash(git diff --output:*)',
+    'Bash(npm:*)',
+    'Bash(npx:*)',
+    'Bash(curl:*)',
+    'Bash(wget:*)',
+  ];
+  return { allowed, banned };
+}
