@@ -133,8 +133,8 @@ test('tools: read only, no gh, no web; only a check measures, and only live or t
     expect(split.banned).toContain(b);
   }
   const check = coordinatorTools('check');
-  expect(check.allowed).toContain('Bash(BASE=https://chesamel.pages.dev TAG=preview node scripts/measure-live/shots.mjs:*)');
-  expect(check.allowed.filter((a) => a.includes('BASE=')).every((a) => a.includes('BASE=https://chesamel.pages.dev '))).toBe(true);
+  expect(check.allowed).toContain('Bash(node scripts/measure-live/shots.mjs --base=https://chesamel.pages.dev --tag=preview:*)');
+  expect(check.allowed.some((a) => a.includes('BASE='))).toBe(false);
 });
 
 test('schema: the answer schema, less its $comment, holds no single quote (it goes in claude_args)', () => {

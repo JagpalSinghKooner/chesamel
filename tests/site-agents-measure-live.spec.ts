@@ -1,0 +1,87 @@
+import { test, expect } from '@playwright/test';
+import { readFileSync } from 'node:fs';
+import { contentWriterTools, developerTools } from '../.github/agents/engine';
+import { coordinatorTools } from '../.github/agents/coordinator-rules';
+import { reviewerTools } from '../.github/agents/review-rules';
+import { allowedBase, cli } from '../scripts/measure-live/args.mjs';
+
+// #153: the measure-live commands each Role's run rules print must match one
+// of its allow rules, read the way Claude Code reads them
+// (code.claude.com/docs/en/permissions): `:*` at the end is the same as ` *`,
+// `*` matches any text, and nothing matches past an unknown VAR=… in front.
+
+const matches = (rule: string, command: string) => {
+  const inner = rule.match(/^Bash\((.*)\)$/)?.[1];
+  if (inner === undefined) return false;
+  const pattern = inner.endsWith(':*') ? `${inner.slice(0, -2)} *` : inner;
+  const re = new RegExp(`^${pattern.split('*').map((p) => p.replace(/[.+?^${}()|[\]\\]/g, '\\$&')).join('.*')}$`);
+  // `ls *` also matches a bare `ls`.
+  return re.test(command) || (pattern.endsWith(' *') && command === pattern.slice(0, -2));
+};
+const allowed = (rules: string[], command: string) => rules.some((r) => matches(r, command));
+
+test('the matcher reads rules as the docs say', () => {
+  expect(matches('Bash(ls:*)', 'ls -la')).toBe(true);
+  expect(matches('Bash(ls:*)', 'lsof')).toBe(false);
+  // The #137 and #120 refusals, reproduced.
+  expect(matches('Bash(node scripts/measure-live/:*)', 'node scripts/measure-live/shots.mjs /who-we-are/')).toBe(false);
+  expect(matches('Bash(node scripts/measure-live/shots.mjs:*)', 'node scripts/measure-live/shots.mjs /who-we-are/')).toBe(true);
+});
+
+for (const [role, tools] of [
+  ['Developer', developerTools(1)],
+  ['Content Writer', contentWriterTools(1)],
+] as const) {
+  test(`${role}: every measure-live command its run rules print is allowed`, () => {
+    for (const command of [
+      'node scripts/measure-live/shots.mjs /who-we-are/',
+      'node scripts/measure-live/shots.mjs --ours /who-we-are/ /culture/',
+      'node scripts/measure-live/measure.mjs /what-we-do/',
+      'node scripts/measure-live/measure.mjs --ours /',
+      'node scripts/measure-live/colours.mjs /',
+      'node scripts/measure-live/motion.mjs /what-we-do/',
+      'node scripts/measure-live/text.mjs /our-team/',
+      'node scripts/measure-live/text.mjs --ours /our-team/',
+      'python3 scripts/measure-live/compare.py who-we-are_1440 ours',
+      'npm run serve -- 4321',
+    ]) {
+      expect(allowed(tools.allowed, command), command).toBe(true);
+    }
+    // Only the named scripts: no folder-wide rule a `../` path could slip through.
+    expect(allowed(tools.allowed, 'node scripts/measure-live/../../evil.mjs')).toBe(false);
+    expect(tools.allowed.some((a) => a.includes('BASE='))).toBe(false);
+  });
+}
+
+test('Reviewer and Coordinator: the Preview command they print is allowed', () => {
+  const preview = 'https://0123abcd.chesamel.pages.dev';
+  expect(allowed(reviewerTools(preview).allowed, `node tools/scripts/measure-live/measure.mjs --base=${preview} --tag=preview /who-we-are/`)).toBe(true);
+  const coordinator = coordinatorTools('check');
+  expect(allowed(coordinator.allowed, 'node scripts/measure-live/shots.mjs --base=https://chesamel.pages.dev --tag=preview /who-we-are/')).toBe(true);
+});
+
+test('the run rules print the flag form, never BASE= in front', () => {
+  for (const f of ['run-developer.md', 'run-content-writer.md', 'run-reviewer.md', 'run-coordinator.md']) {
+    const text = readFileSync(`.github/agents/${f}`, 'utf8');
+    expect(text, f).not.toMatch(/`BASE=\S+ (TAG=\S+ )?node /);
+  }
+});
+
+test('args.mjs: flags, options, and only our own sites', () => {
+  expect(cli(['/a/'], {})).toEqual({ base: 'https://chesamel.com', tag: 'live', paths: ['/a/'], options: {} });
+  expect(cli(['--ours', '/a/', '/b/'], {})).toMatchObject({ base: 'http://localhost:4321', tag: 'ours', paths: ['/a/', '/b/'] });
+  expect(cli(['--base=https://0123abcd.chesamel.pages.dev/', '--tag=preview', '/'], {})).toMatchObject({ base: 'https://0123abcd.chesamel.pages.dev', tag: 'preview' });
+  expect(cli(['/'], { BASE: 'http://localhost:4321', TAG: 'ours' })).toMatchObject({ base: 'http://localhost:4321', tag: 'ours' });
+  // A script's own options (#149's --select, --shots) pass through.
+  expect(cli(['--select=.card a', '--shots', '/'], {}).options).toEqual({ select: '.card a', shots: true });
+  for (const base of ['https://chesamel.com', 'https://www.chesamel.com', 'http://localhost:4321', 'https://chesamel.pages.dev', 'https://0123abcd.chesamel.pages.dev']) {
+    expect(allowedBase(base), base).toBe(true);
+  }
+  for (const base of ['https://evil.example', 'http://chesamel.com', 'https://chesamel.com.evil.example', 'https://evil.pages.dev', 'https://a.b.chesamel.pages.dev', 'https://u:p@chesamel.com', 'not a url']) {
+    expect(allowedBase(base), base).toBe(false);
+  }
+  expect(() => cli(['--base=https://evil.example', '/'], {})).toThrow();
+  expect(() => cli(['--tag=../x', '/'], {})).toThrow();
+  expect(() => cli(['no-slash'], {})).toThrow();
+  expect(() => cli(['/../x/'], {})).toThrow();
+});

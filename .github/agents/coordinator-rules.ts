@@ -214,7 +214,8 @@ export function coordinatorTools(mode: Mode) {
   if (mode === 'check') {
     for (const script of ['measure.mjs', 'shots.mjs']) {
       const run = `node scripts/measure-live/${script}`;
-      allowed.push(`Bash(${run}:*)`, `Bash(BASE=${PREVIEW} TAG=preview ${run}:*)`, `Bash(env BASE=${PREVIEW} TAG=preview ${run}:*)`);
+      // #153: flags, since an allow rule never matches past BASE=… in front.
+      allowed.push(`Bash(${run}:*)`, `Bash(${run} --base=${PREVIEW} --tag=preview:*)`);
     }
   }
   const banned = [

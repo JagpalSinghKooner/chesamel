@@ -4,12 +4,13 @@
 // the `live` palette in src/styles/theme.css (#52).
 //
 //   node scripts/measure-live/colours.mjs / /what-we-do/
-//   BASE=http://localhost:4321 TAG=ours node scripts/measure-live/colours.mjs /
+//   node scripts/measure-live/colours.mjs --ours /
 import { chromium } from '@playwright/test';
 import fs from 'node:fs';
+import { cli } from './args.mjs';
 
-const base = process.env.BASE ?? 'https://chesamel.com';
-const tag = process.env.TAG ?? 'live';
+const { base, tag, paths } = cli();
+
 const widths = (process.env.WIDTHS ?? '1440,390').split(',').map(Number);
 const out = new URL(`./out/colours/${tag}/`, import.meta.url);
 fs.mkdirSync(out, { recursive: true });
@@ -62,7 +63,7 @@ const collect = () => {
 };
 
 const browser = await chromium.launch();
-for (const path of process.argv.slice(2)) {
+for (const path of paths) {
   for (const width of widths) {
     const page = await browser.newPage({ viewport: { width, height: 900 }, reducedMotion: 'reduce' });
     await page.goto(base + path, { waitUntil: 'networkidle', timeout: 60000 }).catch(() => {});

@@ -5,15 +5,17 @@
 // out/<TAG>/<page>_<width>_motion.txt.
 //
 //   node scripts/measure-live/motion.mjs /what-we-do/
-//   BASE=http://localhost:4321 TAG=ours node scripts/measure-live/motion.mjs /   (ours)
+//   node scripts/measure-live/motion.mjs --ours /   (ours)
 //
 // MAX=40 limits how many elements are hovered per width.
 import { chromium } from '@playwright/test';
 import fs from 'node:fs';
+import { cli } from './args.mjs';
 
-const out = new URL(`./out/${process.env.TAG ?? 'live'}/`, import.meta.url);
+const { base, tag, paths } = cli();
+
+const out = new URL(`./out/${tag}/`, import.meta.url);
 fs.mkdirSync(out, { recursive: true });
-const base = process.env.BASE ?? 'https://chesamel.com';
 const widths = (process.env.WIDTHS ?? '1440,390').split(',').map(Number);
 const max = Number(process.env.MAX ?? 40);
 // What a hover usually changes.
@@ -26,7 +28,7 @@ const ms = (s) =>
     .reduce((a, b) => Math.max(a, b), 0);
 
 const browser = await chromium.launch();
-for (const path of process.argv.slice(2)) {
+for (const path of paths) {
   for (const width of widths) {
     const page = await browser.newPage({ viewport: { width, height: 900 } });
     await page.goto(base + path, { waitUntil: 'networkidle', timeout: 60000 }).catch(() => {});
