@@ -20,7 +20,8 @@ Each writes `tools/scripts/measure-live/out/<live|preview>/<page>_<width>.txt`, 
   - a `## Handoff` section last, with the four fields;
   - a `Ticket: #<n>` line and no closing keyword (`close`, `fix`, `resolve` and their forms) naming an issue;
   - no AI attribution anywhere;
-  - wording copied word for word from live: a Developer never rewords copy (decisions 33 and 41).
+  - on a `role:developer` ticket, wording copied word for word from live: a Developer never rewords copy (decisions 33 and 41);
+  - on a `role:content-writer` ticket (#80 Q68), the wording against its source: live word for word, punctuation included, when the ticket says to copy live, else the Requester's material quoted on the ticket, with no fact, name, number, quote or claim it doesn't give. Each text the Content Writer wrote with no source (an alt text live lacks, say) is flagged in its register row "for the Project Manager to check". Its `## Sources` section names where each changed text came from.
 - **Kind `own`** (the Project Manager's pull request, or a local window's): the pull request against its own body and its linked ticket (decision 16).
 - Role scope is the `Policy check`'s job, not yours (decision 31). Never judge whether a whole Change Request matches what was asked: that is the Coordinator's check.
 

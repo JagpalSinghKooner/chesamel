@@ -24,6 +24,8 @@ import {
   notFrontier,
   payloadProblem,
   plan,
+  prRole,
+  roleTitle,
   roleWorkflow,
   ticketOf,
   type Payload,
@@ -76,31 +78,40 @@ async function restart(n: number, workflows: Set<string>) {
   // #79: a request or a split parent restarts the Coordinator, never the Developer.
   const mode = await coordinatorFor(issue);
   if (mode) return startCoordinator(n, mode, workflows);
+  // #80 Q67: the fix round is the ticket's own Role's.
+  const role = prRole(labels(issue));
   const pr = await agentPull(n);
-  if (!pr || !workflows.has(roleWorkflow('developer'))) return;
+  if (!pr || !role || !workflows.has(roleWorkflow(role))) return;
   // The Project Manager may both comment and take the label off: two
   // restarts, but only one fix round.
-  if (await fixRunning(n)) return say(`#${n}: a fix run is already queued or running`);
+  if (await fixRunning(n, role)) return say(`#${n}: a fix run is already queued or running`);
   if (!dryRun) {
     await removeLabel(pr, NEEDS_HUMAN);
     await post(`/issues/${n}/labels`, { labels: [IN_PROGRESS] });
   }
   say(`#${n} has pull request #${pr} open: one more fix round (#24 Q3)`);
-  await startJob(roleWorkflow('developer'), { ticket: String(n), mode: 'fix' });
+  await startJob(roleWorkflow(role), { ticket: String(n), mode: 'fix' });
 }
 
-/** A Developer fix run for ticket `n` already queued or running (its run-name is `Developer: fix #<n>`). */
-async function fixRunning(n: number) {
+/** A fix run for ticket `n` already queued or running (its run-name is `<Role>: fix #<n>`, e.g. `Developer: fix #12`). */
+async function fixRunning(n: number, role: string) {
   for (const status of ['queued', 'in_progress', 'waiting', 'pending']) {
-    const res = await api<{ workflow_runs: { display_title: string }[] }>(`/actions/workflows/${roleWorkflow('developer')}/runs?status=${status}&per_page=100`);
-    if (res.workflow_runs.some((r) => r.display_title === `Developer: fix #${n}`)) return true;
+    const res = await api<{ workflow_runs: { display_title: string }[] }>(`/actions/workflows/${roleWorkflow(role)}/runs?status=${status}&per_page=100`);
+    if (res.workflow_runs.some((r) => r.display_title === `${roleTitle(role)}: fix #${n}`)) return true;
   }
   return false;
 }
 
-/** #24: `Agent review` sent the pull request back or found a red check. */
+/** The ticket's Role that opens pull requests (#80 Q67), or null. */
+async function ticketRole(n: number) {
+  return prRole(labels(await api<Issue>(`/issues/${n}`)));
+}
+
+/** #24: `Agent review` sent the pull request back or found a red check. The ticket's own Role fixes it (#80 Q67). */
 async function fix(n: number, workflows: Set<string>) {
-  const file = roleWorkflow('developer');
+  const role = await ticketRole(n);
+  if (!role) return say(`#${n} has no role: label for a Role that opens pull requests: its fix round can't start`);
+  const file = roleWorkflow(role);
   if (!workflows.has(file)) return say(`No ${file}: #${n}'s fix round can't start`);
   await startJob(file, { ticket: String(n), mode: 'fix' });
 }
@@ -137,10 +148,8 @@ async function requestDone(parent: number, workflows: Set<string>) {
   await startCoordinator(parent, 'check', workflows);
 }
 
-/** Q7 and Q9: after a merge, an open agent pull request that now conflicts gets main merged in. */
+/** Q7 and Q9: after a merge, an open agent pull request that now conflicts gets main merged in, by its ticket's Role (#80 Q67). */
 async function conflicts(workflows: Set<string>) {
-  const file = roleWorkflow('developer');
-  if (!workflows.has(file)) return;
   const open = (await all<Issue>(`/issues?state=open&labels=${AGENT_PR}`, 200)).filter((i) => i.pull_request);
   for (const pr of open) {
     let state = 'unknown';
@@ -157,6 +166,12 @@ async function conflicts(workflows: Set<string>) {
     const ticket = ticketOf(pr.body, ref);
     if (!ticket) {
       say(`#${pr.number} conflicts but names no ticket; left for the Project Manager`);
+      continue;
+    }
+    const role = await ticketRole(ticket);
+    const file = role ? roleWorkflow(role) : null;
+    if (!file || !workflows.has(file)) {
+      say(`#${pr.number} conflicts, but #${ticket}'s Role has no workflow that opens pull requests; left for the Project Manager`);
       continue;
     }
     await startJob(file, { ticket: String(ticket), mode: 'rebase' });

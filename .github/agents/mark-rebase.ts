@@ -3,10 +3,12 @@
 // (decision 17). A script, never the agent: its job alone mints a token with
 // Checks write, and it never checks out the pull request.
 
+import { roleTitle } from './engine.ts';
 import { api, post } from './github.ts';
 
 const ticket = Number(process.env.TICKET);
 if (!ticket) throw new Error('TICKET is required');
+const role = roleTitle(process.env.ROLE || 'developer');
 
 const pulls = await api<{ number: number; head: { ref: string; sha: string } }[]>(`/pulls?state=open&per_page=100`);
 const pr = pulls.find((p) => p.head.ref.startsWith(`${ticket}-`));
@@ -19,7 +21,7 @@ await post('/check-runs', {
   conclusion: 'neutral',
   output: {
     title: 'main merged in after a conflict (not a fix round)',
-    summary: `<!-- site-agents: rebase -->\nThe Developer merged \`main\` into #${pr.number} to clear a conflict (Q9). Decision 17: this head is not a fix round.`,
+    summary: `<!-- site-agents: rebase -->\nThe ${role} merged \`main\` into #${pr.number} to clear a conflict (Q9). Decision 17: this head is not a fix round.`,
   },
 });
 console.log(`Marked ${pr.head.sha} on #${pr.number}`);
