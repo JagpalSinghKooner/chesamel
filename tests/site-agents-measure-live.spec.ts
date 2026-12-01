@@ -59,6 +59,10 @@ test('Reviewer and Coordinator: the Preview command they print is allowed', () =
   expect(allowed(reviewerTools(preview).allowed, `node tools/scripts/measure-live/measure.mjs --base=${preview} --tag=preview /who-we-are/`)).toBe(true);
   const coordinator = coordinatorTools('check');
   expect(allowed(coordinator.allowed, 'node scripts/measure-live/shots.mjs --base=https://chesamel.pages.dev --tag=preview /who-we-are/')).toBe(true);
+  // #81 asked: the whole-request check can hover and read the Preview too.
+  expect(allowed(coordinator.allowed, "node scripts/measure-live/motion.mjs --base=https://chesamel.pages.dev --tag=preview --select='.job-card' --shots /careers/")).toBe(true);
+  expect(allowed(coordinator.allowed, 'node scripts/measure-live/text.mjs --base=https://chesamel.pages.dev --tag=preview /who-we-are/')).toBe(true);
+  expect(allowed(coordinatorTools('split').allowed, 'node scripts/measure-live/motion.mjs /')).toBe(false);
 });
 
 test('the run rules print the flag form, never BASE= in front', () => {
