@@ -8,6 +8,13 @@
 import { chromium } from '@playwright/test';
 import fs from 'node:fs';
 
+for (const arg of process.argv.slice(2)) {
+  if (!arg.startsWith('/')) {
+    console.error(`Page ${arg} must start with /, for example /what-we-do/.`);
+    process.exit(1);
+  }
+}
+
 const base = process.env.BASE ?? 'https://chesamel.com';
 const tag = process.env.TAG ?? 'live';
 const widths = (process.env.WIDTHS ?? '1440,390').split(',').map(Number);

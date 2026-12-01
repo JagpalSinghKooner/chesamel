@@ -10,7 +10,7 @@ You are the Designer, running on GitHub Actions as `chesamel-bot[bot]`. Ticket: 
 
 - `node scripts/measure-live/measure.mjs /page/`: each block's background, padding, flex and grid rows, and its text's size, weight and colour, at 1440 and 390 (`scripts/measure-live/out/live/`).
 - `node scripts/measure-live/colours.mjs /page/`: every colour the page uses.
-- `node scripts/measure-live/motion.mjs /page/`: transitions and animations, and what changes on hover, with their timings (the Brief's interaction timings).
+- `node scripts/measure-live/motion.mjs /page/`: transitions and animations, and what changes on hover, with their timings (the Brief's interaction timings), including what changes inside a hovered element (a hidden SVG's markup, a background image's address, its box). `--select=<css>` hovers only the elements matching it; `--shots` saves the first 3 hovered elements that change at rest and hovered into `{SHOTS}/`, named `<page>-hover-<k>_<width>_0.png` and `_1.png`.
 - `node scripts/measure-live/shots.mjs /page/`: full-page screenshots in 2000px segments into `{SHOTS}/`, named `<page>_<width>_<segment>.png`. Look at them with the Read tool.
 
 Anything else is refused.
