@@ -1,3 +1,4 @@
+// Throwaway comment for #132's code proof; this pull request is closed unmerged.
 // Serves the built site the way Cloudflare Pages does, so local tests see the
 // same answers as a Preview: _redirects, /x to /x/, and 404.html for unknown
 // addresses. `astro preview` does none of these.
