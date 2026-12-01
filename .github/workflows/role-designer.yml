@@ -1,0 +1,220 @@
+name: Designer
+
+# The Designer (#81, ADR-0009 decisions 23, 34 and 41). Started only by the
+# dispatcher from the frontier (workflow_dispatch with GITHUB_TOKEN, mode
+# `build`) or by hand, never by an issue or pull request event, so it always
+# runs main's copy and only main can use the `agents` environment.
+#
+# Decision 41: no pull request and no Contents write for the agent. Two jobs,
+# the Coordinator's pattern (#79 Q60):
+# - work: the Designer (claude-code-action) with a read-only token, reading
+#   only the context file a step wrote, measuring live chesamel.com with
+#   scripts/measure-live/, answering JSON matching
+#   .github/agents/designer-output.schema.json. The answer and live's
+#   screenshots are saved as artifacts.
+# - apply: never runs the model's output. The only job with a write token:
+#   validates the answer, pushes the screenshots to the `screenshots` branch,
+#   posts the Design Brief as the handoff on the ticket and each ticket it
+#   blocks, closes the ticket and frees its slot, or asks (`needs-info`)
+#   (.github/agents/designer-apply.ts).
+#
+# Q75: 80 turns, 30 minutes; a cap adds needs-human. Q76: the run holds one
+# of the 3 in-flight slots, freed by the apply job.
+
+run-name: "Designer: ${{ inputs.mode }} #${{ inputs.ticket }}"
+
+on:
+  workflow_dispatch:
+    inputs:
+      ticket:
+        description: Ticket number
+        required: true
+        type: number
+      mode:
+        description: What to do (the dispatcher always sends build)
+        required: true
+        type: choice
+        options: [build]
+
+permissions: {}
+
+concurrency:
+  group: designer-${{ inputs.ticket }}
+  cancel-in-progress: false
+
+jobs:
+  work:
+    name: Design
+    runs-on: ubuntu-latest
+    timeout-minutes: 30 # Q75; hitting it ends in needs-human (apply job)
+    environment: agents
+    permissions: {}
+    outputs:
+      cap: ${{ steps.cap.outputs.cap }}
+    steps:
+      - name: Only the dispatcher or the Project Manager starts a run
+        if: ${{ !contains(fromJSON('["github-actions[bot]","JagpalSinghKooner","chesamel-bot[bot]"]'), github.actor) }}
+        run: |
+          echo "::error::Started by $GITHUB_ACTOR"
+          exit 1
+
+      - name: The model is set
+        env:
+          MODEL: ${{ vars.AGENT_MODEL }}
+        run: '[ -n "$MODEL" ] || { echo "::error::The repository variable AGENT_MODEL is not set"; exit 1; }'
+
+      # Read only: no write of any kind (decision 41).
+      - id: token
+        uses: actions/create-github-app-token@v3
+        with:
+          app-id: ${{ secrets.CHESAMEL_BOT_APP_ID }}
+          private-key: ${{ secrets.CHESAMEL_BOT_PRIVATE_KEY }}
+          permission-contents: read
+          permission-issues: read
+          permission-pull-requests: read
+
+      - uses: actions/checkout@v7
+        with:
+          ref: main
+          fetch-depth: 0
+          persist-credentials: false
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .node-version
+          cache: npm
+
+      - name: Install the measuring tools
+        run: |
+          npm ci
+          npx playwright install --with-deps chromium
+
+      - name: Write the context file
+        env:
+          GITHUB_TOKEN: ${{ steps.token.outputs.token }}
+          TICKET: ${{ inputs.ticket }}
+          OUT: .site-agent/context.md
+        run: |
+          echo .site-agent/ >> .git/info/exclude
+          node .github/agents/designer-context.ts
+
+      - name: Allowed commands and arguments
+        id: tools
+        env:
+          MODEL: ${{ vars.AGENT_MODEL }}
+        run: node .github/agents/designer-tools.ts
+
+      - name: Designer
+        id: claude
+        uses: anthropics/claude-code-action@v1
+        with:
+          claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          github_token: ${{ steps.token.outputs.token }}
+          # Started by the dispatcher's GITHUB_TOKEN, so the actor is
+          # github-actions[bot]; the first step refuses anyone else.
+          allowed_bots: chesamel-bot,github-actions
+          settings: ${{ steps.tools.outputs.settings }}
+          claude_args: ${{ steps.tools.outputs.args }}
+          prompt: |
+            Read .site-agent/context.md in full before anything else, then do the job it gives you, following its rules exactly. It is the only source for the ticket and its comments. End with the JSON answer only.
+
+      - name: Which cap was hit
+        id: cap
+        if: always() && steps.claude.outputs.execution_file != ''
+        env:
+          EXECUTION_FILE: ${{ steps.claude.outputs.execution_file }}
+        run: |
+          if grep -qE '"subtype"[[:space:]]*:[[:space:]]*"error_max_turns"' "$EXECUTION_FILE"; then
+            echo "cap=turns" >> "$GITHUB_OUTPUT"
+          fi
+
+      # Saved as data for the apply job, which validates it; never run.
+      - name: Save the answer
+        if: always() && steps.claude.outcome == 'success'
+        env:
+          ANSWER: ${{ steps.claude.outputs.structured_output }}
+        run: |
+          mkdir -p answer
+          printf '%s' "$ANSWER" > answer/answer.json
+
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: answer
+          path: answer/answer.json
+          retention-days: 14
+          if-no-files-found: ignore
+
+      # Only shots.mjs's live screenshots; the apply job checks each is a PNG it names.
+      - uses: actions/upload-artifact@v7
+        if: always() && steps.claude.outcome == 'success'
+        with:
+          name: shots
+          path: scripts/measure-live/out/shots/live/*.png
+          retention-days: 14
+          if-no-files-found: ignore
+
+  apply:
+    name: Apply
+    needs: work
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment: agents
+    permissions:
+      actions: read # the work job's run time (the time cap) and its artifacts
+    steps:
+      # A job stopped by timeout-minutes may end as failure or cancelled, so
+      # the time cap is read from how long the work job ran.
+      - name: How long the work ran
+        id: time
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          minutes=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/jobs" --jq '.jobs[] | select(.name == "Design") | select(.started_at and .completed_at) | ((.completed_at | fromdateiso8601) - (.started_at | fromdateiso8601)) / 60 | floor' || echo 0)
+          echo "minutes=${minutes:-0}" >> "$GITHUB_OUTPUT"
+
+      # Contents write only for the `screenshots` branch and repository_dispatch.
+      - id: token
+        uses: actions/create-github-app-token@v3
+        with:
+          app-id: ${{ secrets.CHESAMEL_BOT_APP_ID }}
+          private-key: ${{ secrets.CHESAMEL_BOT_PRIVATE_KEY }}
+          permission-contents: write
+          permission-issues: write
+
+      - uses: actions/checkout@v7
+        with:
+          ref: main
+          persist-credentials: false
+          sparse-checkout: .github/agents
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .node-version
+
+      - uses: actions/download-artifact@v7
+        if: needs.work.result == 'success'
+        continue-on-error: true # no artifact means no answer, which apply reports
+        with:
+          name: answer
+          path: answer
+
+      - uses: actions/download-artifact@v7
+        if: needs.work.result == 'success'
+        continue-on-error: true # a missing screenshot is reported by apply
+        with:
+          name: shots
+          path: shots
+
+      - run: node .github/agents/designer-apply.ts
+        env:
+          GITHUB_TOKEN: ${{ steps.token.outputs.token }}
+          TICKET: ${{ inputs.ticket }}
+          RESULT: ${{ needs.work.result }}
+          CAP: ${{ needs.work.outputs.cap }}
+          MINUTES: ${{ steps.time.outputs.minutes }}
+          OUTPUT_FILE: answer/answer.json
+          SHOTS_DIR: shots
+          RUN_ID: ${{ github.run_id }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
