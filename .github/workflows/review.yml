@@ -61,6 +61,7 @@ jobs:
       ticket: ${{ steps.gate.outputs.ticket }}
       agent_pr: ${{ steps.gate.outputs.agent_pr }}
       preview: ${{ steps.gate.outputs.preview }}
+      docs_only: ${{ steps.gate.outputs.docs_only }}
       reasons: ${{ steps.gate.outputs.reasons }}
     steps:
       - uses: actions/checkout@v7
@@ -141,11 +142,19 @@ jobs:
           cache: npm
           cache-dependency-path: tools/package-lock.json
 
+      # Only measure.mjs needs these, and a docs-only pull request has nothing
+      # to measure (#132 Q2). Ubuntu's package servers sometimes time out (#25),
+      # so the browser install gets up to 3 tries (Q4).
       - name: Install main's tools for measure.mjs
+        if: needs.gate.outputs.docs_only != 'true'
         working-directory: tools
         run: |
           npm ci
-          npx playwright install --with-deps chromium
+          for try in 1 2 3; do
+            npx playwright install --with-deps chromium && exit 0
+            [ "$try" = 3 ] || { echo "::warning::Playwright install failed (try $try of 3); retrying in 30s"; sleep 30; }
+          done
+          exit 1
 
       - name: Write the prompt file
         env:
