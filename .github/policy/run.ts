@@ -5,12 +5,17 @@
 //
 // It posts `Policy check` as a check run on the pull request's head commit
 // (a pull_request_target run's own check lands on main's commit instead), and
-// on an unapproved risky path comments once, @mentioning the Project Manager.
+// on an unapproved risky path or Role scope change comments once,
+// @mentioning the Project Manager.
+//
+// Role scope (#95) reads site-agents/scopes.json from the base branch, never
+// the pull request's copy, and the changed content files' text as data.
 //
 //   GITHUB_TOKEN=… GITHUB_REPOSITORY=owner/repo PR_NUMBER=123 node .github/policy/run.ts
 //   DRY_RUN=1 prints the result instead of posting it.
 
 import { COMMENT_MARKER, PROJECT_MANAGER, evaluate, report, type ChangedFile, type PolicyInput, type Review } from './policy.ts';
+import { isContentFile, ticketOf, type ScopeInput, type Scopes } from './scope.ts';
 
 const token = process.env.GITHUB_TOKEN ?? '';
 const repo = process.env.GITHUB_REPOSITORY ?? '';
@@ -42,12 +47,24 @@ async function graphql<T>(query: string, variables: Record<string, unknown>): Pr
   return res.data ?? null;
 }
 
-const raw = (path: string, ref: string) =>
-  api<string>(`/repos/${repo}/contents/${path}?ref=${ref}`, { headers: { accept: 'application/vnd.github.raw+json' } }).catch(() => '');
+/**
+ * A file's text at a commit. Not through api(): GitHub answers a raw read as
+ * `application/vnd.github.raw+json` whatever the file is, so api() would try
+ * to parse it as JSON (#95 found #16's global.css compare reading '' that way).
+ */
+async function rawStrict(path: string, ref: string): Promise<string> {
+  const url = `${API}/repos/${repo}/contents/${encodeURIComponent(path).replace(/%2F/g, '/')}?ref=${encodeURIComponent(ref)}`;
+  const res = await fetch(url, { headers: { ...headers, accept: 'application/vnd.github.raw+json' } });
+  if (!res.ok) throw new Error(`GET ${path}@${ref}: ${res.status} ${await res.text()}`);
+  return res.text();
+}
+/** A file's text at a commit, undefined if it doesn't exist there, null if it couldn't be fetched. */
+const rawOrMissing = (path: string, ref: string) =>
+  rawStrict(path, ref).catch((err: Error) => (/: 404 /.test(err.message) ? undefined : null));
 
 interface Pull {
   head: { sha: string; ref: string };
-  base: { sha: string };
+  base: { sha: string; ref: string };
   user: { login: string };
   body: string | null;
 }
@@ -74,6 +91,27 @@ async function changeRequest(branch: string): Promise<boolean> {
   return isRequestParent(named?.repository.issue ?? null);
 }
 
+/** #95: the pull request's ticket, its one `role:` label, and its changed content files' text. */
+async function roleScope(pr: Pull, files: ChangedFile[], mergeBase: () => Promise<string>): Promise<ScopeInput> {
+  // The base branch's rules, never the pull request's: a pull request can't widen its own scope.
+  const scopes = JSON.parse(await rawStrict('site-agents/scopes.json', pr.base.ref)) as Scopes;
+  const { ticket, problem } = ticketOf(pr.body ?? '', pr.head.ref);
+  const input: ScopeInput = { scopes, ticket, role: null, problem, contents: {} };
+  if (ticket === null) return input;
+  const issue = await api<{ labels: { name: string }[]; pull_request?: unknown }>(`/repos/${repo}/issues/${ticket}`).catch(() => null);
+  if (!issue || issue.pull_request) return { ...input, problem: `#${ticket} is not an issue in this repository` };
+  const roles = issue.labels.map((l) => l.name).filter((l) => l.startsWith('role:'));
+  input.role = roles.length === 1 ? roles[0].slice('role:'.length) : null;
+  for (const f of files) {
+    if (!isContentFile(f.filename, scopes) || f.status === 'removed' || f.status === 'renamed') continue;
+    input.contents[f.filename] = {
+      base: f.status === 'added' ? undefined : await rawOrMissing(f.filename, await mergeBase()),
+      head: await rawOrMissing(f.filename, pr.head.sha),
+    };
+  }
+  return input;
+}
+
 async function main() {
   const pr = await api<Pull>(`/repos/${repo}/pulls/${number}`);
   const headSha = pr.head.sha;
@@ -98,13 +136,17 @@ async function main() {
       reviews,
       isChangeRequest: await changeRequest(pr.head.ref),
     };
+    // Compare against the merge base, as the pull request's diff does, so
+    // later changes on main don't look like removals.
+    let base: string | undefined;
+    const mergeBase = async () =>
+      (base ??= (await api<{ merge_base_commit: { sha: string } }>(`/repos/${repo}/compare/${pr.base.sha}...${headSha}`)).merge_base_commit.sha);
     if (files.some((f) => f.filename === 'src/styles/global.css' && f.status === 'modified')) {
-      // Compare against the merge base, as the pull request's diff does, so
-      // later changes on main don't look like removals.
-      const cmp = await api<{ merge_base_commit: { sha: string } }>(`/repos/${repo}/compare/${pr.base.sha}...${headSha}`);
       const path = 'src/styles/global.css';
-      input.globalCss = { base: await raw(path, cmp.merge_base_commit.sha), head: await raw(path, headSha) };
+      // A failed read throws, and the check says it couldn't run, rather than compare '' with ''.
+      input.globalCss = { base: await rawStrict(path, await mergeBase()), head: await rawStrict(path, headSha) };
     }
+    input.scope = await roleScope(pr, files, mergeBase);
 
     const result = evaluate(input);
     const output = report(result);
@@ -112,7 +154,7 @@ async function main() {
     if (dryRun) return;
 
     await postCheck(headSha, result.conclusion, output);
-    if (result.riskyFiles.length && !result.approved) await commentOnce(result.riskyFiles);
+    if ((result.riskyFiles.length || result.outOfScope.length) && !result.approved) await commentOnce(result.riskyFiles, result.outOfScope);
   } catch (err) {
     // Never leave a stale green check behind: say the check itself broke.
     if (!dryRun) {
@@ -129,11 +171,15 @@ function postCheck(sha: string, conclusion: string, output: { title: string; sum
   });
 }
 
-async function commentOnce(files: string[]) {
+async function commentOnce(risky: string[], scoped: string[]) {
   const comments = await all<{ body: string }>(`/repos/${repo}/issues/${number}/comments`, 1000);
   if (comments.some((c) => c.body.includes(COMMENT_MARKER))) return;
-  const list = files.map((f) => `- \`${f}\``).join('\n');
-  const body = `${COMMENT_MARKER}\n@${PROJECT_MANAGER}, this pull request touches a risky path, so it waits for your approving review on its current head commit (#16). A later push needs a fresh approval.\n\n${list}`;
+  const list = (xs: string[]) => xs.map((f) => `- \`${f}\``).join('\n');
+  const what = [risky.length ? 'touches a risky path (#16)' : '', scoped.length ? "changes something outside its ticket's Role scope (#95)" : '']
+    .filter(Boolean)
+    .join(' and ');
+  const lists = [risky.length ? `Risky paths:\n${list(risky)}` : '', scoped.length ? `Outside the Role's scope:\n${list(scoped)}` : ''].filter(Boolean).join('\n\n');
+  const body = `${COMMENT_MARKER}\n@${PROJECT_MANAGER}, this pull request ${what}, so it waits for your approving review on its current head commit. A later push needs a fresh approval.\n\n${lists}`;
   await api(`/repos/${repo}/issues/${number}/comments`, { method: 'POST', body: JSON.stringify({ body }) });
 }
 
