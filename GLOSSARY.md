@@ -31,7 +31,7 @@ An AI agent that carries out Change Requests on the site. Every Site Agent holds
 _Avoid_: Bot, AI, assistant
 
 **Design Brief**:
-The Designer's written spec for a change (which Components, which Theme roles, what layout, plus a rough mockup), posted in the ticket notes for the Developer to build from.
+The Designer's written spec for a change (which Components, which Theme roles, what layout, plus a rough mockup), posted in the ticket notes for the Developer to build from. Since #81 it is a `## Design Brief` section in the handoff a workflow step posts on the Designer's ticket and each ticket it blocks: live's measured table at 1440px and 390px, the token names and values, the Component choice and layout, the interaction timings, and live's screenshots from the `screenshots` branch (ADR-0009 decision 41). Live wins over it, and it gets no separate review (decision 34).
 _Avoid_: Mockup, design spec, handoff
 
 **Direct Edit**:

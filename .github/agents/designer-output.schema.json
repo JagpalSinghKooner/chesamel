@@ -1,0 +1,24 @@
+{
+  "$comment": "The Designer's answer (#81, decision 41). Passed to claude-code-action as --json-schema, and checked again by .github/agents/designer-rules.ts (parseOutput), which also checks what a schema can't: a brief carries its sections and screenshots, and an ask carries neither. Output that doesn't match is a failed run: needs-human, never a guess.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["action", "summary", "brief", "screenshots"],
+  "properties": {
+    "action": { "type": "string", "enum": ["ask", "brief"] },
+    "summary": { "type": "string", "minLength": 1, "maxLength": 4000 },
+    "brief": { "type": "string", "maxLength": 40000 },
+    "screenshots": {
+      "type": "array",
+      "maxItems": 12,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["file", "caption"],
+        "properties": {
+          "file": { "type": "string", "pattern": "^[a-z0-9_-]{1,80}_(1440|390)_[0-9]{1,2}[.]png$" },
+          "caption": { "type": "string", "minLength": 1, "maxLength": 200 }
+        }
+      }
+    }
+  }
+}
