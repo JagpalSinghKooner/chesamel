@@ -1,0 +1,313 @@
+// The Reviewer's rules (#24, ADR-0009), as pure functions with no network, so
+// tests/site-agents-review.spec.ts can run them on fixtures. The scripts that
+// call them, all from .github/workflows/review.yml:
+//
+//   review-gate.ts     gate job     which pull request, red checks, the one CI retry (Q7)
+//   review-context.ts  review job   the Reviewer's pre-filtered prompt file
+//   verdict.ts         verdict job  validates the output, posts `Agent review`, wakes or escalates
+
+import { PROJECT_MANAGER, BOT } from './engine.ts';
+
+export const AGENT_REVIEW = 'Agent review';
+export const REBASE = 'Rebase';
+/** The App that alone posts `Agent review` and `Rebase` (decision 4). */
+export const BOT_APP = 'chesamel-bot';
+/** Whose pull requests the Reviewer reviews (Q1, decision 16). */
+export const REVIEWED_AUTHORS = [PROJECT_MANAGER, BOT] as const;
+/** Fix rounds before `needs-human` (decision 8, Q2). */
+export const MAX_ROUNDS = 2;
+/** The review job's caps (Q4). */
+export const REVIEW_MAX_TURNS = 80;
+export const REVIEW_TIMEOUT_MINUTES = 30;
+/** The checks that must be green before the model runs (Q1). */
+export const CI_CHECKS = ['Build and test', 'URL parity on Preview', 'Cloudflare Pages'] as const;
+export const POLICY_CHECK = 'Policy check';
+/** Marks a `Policy check` failure that only the Project Manager's approval clears (#16). Kept in step with .github/policy/policy.ts. */
+export const APPROVAL_ONLY_MARKER = '<!-- policy-check: approval-only -->';
+
+// ---------------------------------------------------------------------------
+// The verdict and its schema (Q1)
+
+export interface Finding {
+  severity: 'blocking' | 'note';
+  file: string;
+  line: number;
+  rule: string;
+  problem: string;
+  fix: string;
+}
+export interface Verdict {
+  verdict: 'pass' | 'send_back';
+  summary: string;
+  findings: Finding[];
+}
+
+/** The subset of JSON Schema that review-verdict.schema.json uses. */
+export interface Schema {
+  type?: 'object' | 'array' | 'string' | 'integer' | 'number' | 'boolean';
+  enum?: unknown[];
+  required?: string[];
+  properties?: Record<string, Schema>;
+  additionalProperties?: boolean;
+  items?: Schema;
+  minLength?: number;
+  maxLength?: number;
+  minimum?: number;
+  maxItems?: number;
+}
+
+const KNOWN = new Set(['$comment', 'type', 'enum', 'required', 'properties', 'additionalProperties', 'items', 'minLength', 'maxLength', 'minimum', 'maxItems']);
+
+/** Problems found validating `value` against `schema`; empty when it matches. Unknown keywords are refused, so the schema can't silently outgrow this checker. */
+export function schemaProblems(value: unknown, schema: Schema, at = '$'): string[] {
+  const unknown = Object.keys(schema).filter((k) => !KNOWN.has(k));
+  if (unknown.length) return [`${at}: the schema uses ${unknown.join(', ')}, which this checker doesn't support`];
+  const out: string[] = [];
+  const typeOk: Record<string, (v: unknown) => boolean> = {
+    object: (v) => typeof v === 'object' && v !== null && !Array.isArray(v),
+    array: Array.isArray,
+    string: (v) => typeof v === 'string',
+    integer: Number.isInteger,
+    number: (v) => typeof v === 'number' && Number.isFinite(v),
+    boolean: (v) => typeof v === 'boolean',
+  };
+  if (schema.type && !typeOk[schema.type](value)) return [`${at}: expected ${schema.type}`];
+  if (schema.enum && !schema.enum.includes(value)) out.push(`${at}: must be one of ${schema.enum.map((e) => JSON.stringify(e)).join(', ')}`);
+  if (typeof value === 'string') {
+    if (schema.minLength != null && value.length < schema.minLength) out.push(`${at}: shorter than ${schema.minLength}`);
+    if (schema.maxLength != null && value.length > schema.maxLength) out.push(`${at}: longer than ${schema.maxLength}`);
+  }
+  if (typeof value === 'number' && schema.minimum != null && value < schema.minimum) out.push(`${at}: below ${schema.minimum}`);
+  if (Array.isArray(value)) {
+    if (schema.maxItems != null && value.length > schema.maxItems) out.push(`${at}: more than ${schema.maxItems} items`);
+    if (schema.items) value.forEach((v, i) => out.push(...schemaProblems(v, schema.items!, `${at}[${i}]`)));
+  }
+  if (schema.type === 'object') {
+    const obj = value as Record<string, unknown>;
+    for (const key of schema.required ?? []) if (!(key in obj)) out.push(`${at}: missing ${key}`);
+    for (const [key, v] of Object.entries(obj)) {
+      const sub = schema.properties?.[key];
+      if (sub) out.push(...schemaProblems(v, sub, `${at}.${key}`));
+      else if (schema.additionalProperties === false) out.push(`${at}: unexpected ${key}`);
+    }
+  }
+  return out;
+}
+
+export type ParsedVerdict = { ok: true; verdict: Verdict; outcome: 'pass' | 'send-back' } | { ok: false; problem: string };
+
+/**
+ * Reads the Reviewer's output. Anything that isn't JSON matching the schema is
+ * a failed run, never a pass (Q1). Any `blocking` finding is a send-back,
+ * whatever `verdict` says; `note`s never block.
+ */
+export function parseVerdict(raw: string | null | undefined, schema: Schema): ParsedVerdict {
+  if (!raw || !raw.trim()) return { ok: false, problem: 'the Reviewer gave no output' };
+  let value: unknown;
+  try {
+    value = JSON.parse(raw);
+  } catch {
+    return { ok: false, problem: 'the Reviewer’s output is not JSON' };
+  }
+  const problems = schemaProblems(value, schema);
+  if (problems.length) return { ok: false, problem: `the Reviewer’s output doesn't match the schema: ${problems.slice(0, 5).join('; ')}` };
+  const verdict = value as Verdict;
+  const blocking = verdict.findings.some((f) => f.severity === 'blocking');
+  return { ok: true, verdict, outcome: verdict.verdict === 'send_back' || blocking ? 'send-back' : 'pass' };
+}
+
+// ---------------------------------------------------------------------------
+// Red checks (Q2, Q7, Q8)
+
+export interface CheckRun {
+  name: string;
+  status: string;
+  conclusion: string | null;
+  summary?: string | null;
+  app?: string;
+}
+
+const RED = ['failure', 'cancelled', 'timed_out', 'action_required', 'startup_failure', 'stale'];
+
+/**
+ * Why a head commit is red, from its latest check runs, or [] when it isn't.
+ * A `Policy check` failure that only waits for the Project Manager's approval
+ * is never red (#16); any other `Policy check` failure is (Q8).
+ */
+export function redReasons(checks: CheckRun[]): string[] {
+  const reasons: string[] = [];
+  for (const name of [...CI_CHECKS, POLICY_CHECK]) {
+    const run = checks.find((c) => c.name === name);
+    if (!run || run.status !== 'completed' || !RED.includes(run.conclusion ?? '')) continue;
+    if (name === POLICY_CHECK && (run.summary ?? '').includes(APPROVAL_ONLY_MARKER)) continue;
+    reasons.push(`\`${name}\` is ${run.conclusion}`);
+  }
+  return reasons;
+}
+
+/** Whether the three CI checks are all green (Q1): only then does the model run. */
+export const ciGreen = (checks: CheckRun[]) => CI_CHECKS.every((name) => checks.find((c) => c.name === name)?.conclusion === 'success');
+
+/** Q7: a red CI run's first attempt is re-run once; only a red retry counts. */
+export const shouldRetry = (ciConclusion: string, attempt: number, manual: boolean) => !manual && ciConclusion !== 'success' && attempt === 1;
+
+// ---------------------------------------------------------------------------
+// Rounds (Q2, Q3, Q5, Q6, decision 17)
+
+/**
+ * What an `Agent review` check run says, read from its title, which only
+ * verdict.ts writes (the model's words go in the summary and text, never the title).
+ */
+export type Outcome = 'pass' | 'send-back' | 'red-check' | 'run-failed';
+export const TITLES: Record<Outcome, string> = {
+  pass: 'Passed',
+  'send-back': 'Sent back',
+  'red-check': 'Red check',
+  'run-failed': 'The review run failed',
+};
+export function outcomeOf(title: string | null | undefined): Outcome | null {
+  for (const [outcome, prefix] of Object.entries(TITLES) as [Outcome, string][]) if ((title ?? '').startsWith(prefix)) return outcome;
+  return null;
+}
+
+/** One head commit of the pull request and what was posted on it. */
+export interface Head {
+  sha: string;
+  /** Titles of every `Agent review` chesamel-bot posted on it, any order. */
+  reviews: string[];
+  /** chesamel-bot posted the neutral `Rebase` check on it (#17, Q7). */
+  rebase: boolean;
+}
+
+/**
+ * Fix rounds used so far, from the `Agent review` history (never labels,
+ * which the bot can edit): head commits with a send-back or a red check. A
+ * rebase head never counts (decision 17, Q5), nor does a failed review run
+ * (Q6). A head counts once however often it was reviewed.
+ */
+export function roundsUsed(heads: Head[], except?: string): number {
+  return heads.filter((h) => h.sha !== except && !h.rebase && h.reviews.some((t) => ['send-back', 'red-check'].includes(outcomeOf(t) ?? ''))).length;
+}
+
+export type Action =
+  | { do: 'none' }
+  /** Only the review comment and the check (decision 16, or not an `agent-pr`). */
+  | { do: 'comment' }
+  /** Start the Developer's fix run. `round` is null when it isn't counted (a rebase head). */
+  | { do: 'wake'; round: number | null }
+  | { do: 'escalate'; why: 'rounds' | 'run' };
+
+/**
+ * What follows a verdict. Only an `agent-pr` pull request wakes the Developer
+ * or escalates; a send-back on anyone else's only comments (decision 16).
+ * After the Project Manager restarts an escalated ticket (Q3), its fix run is
+ * the one more round: the next counted failure escalates again.
+ */
+export function nextAction(o: { outcome: Outcome; agentPr: boolean; rebaseHead: boolean; roundsBefore: number }): Action {
+  if (o.outcome === 'pass') return { do: 'none' };
+  if (!o.agentPr) return { do: 'comment' };
+  if (o.outcome === 'run-failed') return { do: 'escalate', why: 'run' }; // Q4, Q6
+  if (o.rebaseHead) return { do: 'wake', round: null }; // Q5
+  const round = o.roundsBefore + 1;
+  return round <= MAX_ROUNDS ? { do: 'wake', round } : { do: 'escalate', why: 'rounds' };
+}
+
+// ---------------------------------------------------------------------------
+// What the bot posts
+
+/** Model text goes into GitHub as data: no @mentions, no HTML comments that could pass for a marker. */
+export const quiet = (s: string) => s.replace(/@/g, '@​').replace(/<!--/g, '&lt;!--');
+
+export function findingsList(findings: Finding[]): string {
+  if (!findings.length) return '_No findings._';
+  const order = [...findings].sort((a, b) => Number(a.severity === 'note') - Number(b.severity === 'note'));
+  return order
+    .map((f) => {
+      const where = f.file ? ` \`${quiet(f.file)}${f.line ? `:${f.line}` : ''}\`` : '';
+      const rule = f.rule ? ` (${quiet(f.rule)})` : '';
+      const fix = f.fix ? `\n  Fix: ${quiet(f.fix)}` : '';
+      return `- **${f.severity}**${where}${rule}: ${quiet(f.problem)}${fix}`;
+    })
+    .join('\n');
+}
+
+export interface Posted {
+  conclusion: 'success' | 'failure';
+  title: string;
+  summary: string;
+  comment: string;
+}
+
+/** The `Agent review` check run and the one review comment, for each outcome. */
+export function posted(o: { outcome: Outcome; verdict?: Verdict; reasons?: string[]; problem?: string; action: Action; run: string }): Posted {
+  const title = TITLES[o.outcome];
+  const next =
+    o.action.do === 'wake'
+      ? o.action.round
+        ? `The Developer is starting fix round ${o.action.round} of ${MAX_ROUNDS}.`
+        : 'The Developer is starting a fix run; this head came from merging `main` in, so it isn’t one of the fix rounds (decision 17).'
+      : o.action.do === 'escalate'
+        ? `Labelled \`needs-human\`: the Project Manager decides what happens next.`
+        : o.action.do === 'comment' && o.outcome !== 'pass'
+          ? 'Nothing is started: only a Developer pull request (`agent-pr`) gets fix rounds (decision 16).'
+          : '';
+  let body: string;
+  if (o.outcome === 'red-check') body = `A required check is red, so the Reviewer didn't run:\n\n${(o.reasons ?? []).map((r) => `- ${r}`).join('\n')}`;
+  else if (o.outcome === 'run-failed') body = `The Reviewer's run didn't give a usable verdict: ${o.problem ?? 'no reason given'}. This is never a pass and never counts as a fix round.`;
+  else body = `${quiet(o.verdict!.summary)}\n\n${findingsList(o.verdict!.findings)}`;
+  const text = [body, next, `Run: ${o.run}`].filter(Boolean).join('\n\n');
+  return {
+    conclusion: o.outcome === 'pass' ? 'success' : 'failure',
+    title: o.outcome === 'red-check' ? `${title}: ${(o.reasons ?? []).length} failing` : title,
+    summary: text,
+    comment: `## ${AGENT_REVIEW}: ${title.toLowerCase()}\n\n${text}`,
+  };
+}
+
+/** The plain-words comment that @mentions the Project Manager (Q2, Q3, Q4, Q6). */
+export function escalation(o: { ticket: number; pr: number; why: 'rounds' | 'run'; reason: string; run: string }): string {
+  const what =
+    o.why === 'rounds'
+      ? `pull request #${o.pr} still fails review after ${MAX_ROUNDS} fix rounds: ${o.reason}`
+      : `the Reviewer couldn't finish on pull request #${o.pr}: ${o.reason}`;
+  const options =
+    o.why === 'rounds'
+      ? `You can fix it and merge by hand, or comment guidance here and take \`needs-human\` off: that starts one more fix round with your comment as input (Q3).`
+      : `You can re-run the review (Actions, "Agent review", Run workflow, pull request ${o.pr}), or comment guidance here and take \`needs-human\` off to start a fix round with your comment as input.`;
+  return `@${PROJECT_MANAGER}, ${what}.\n\n${options}\n\nRun: ${o.run}`;
+}
+
+// ---------------------------------------------------------------------------
+// The Reviewer's tools (#24 item 2)
+
+/** Reading files, `git diff` and the one measure.mjs command against live and the Preview. A ban wins over an allow. */
+export function reviewerTools(preview: string | null) {
+  const measure = 'node tools/scripts/measure-live/measure.mjs';
+  const allowed = ['Read', 'Glob', 'Grep', 'Bash(git diff:*)', 'Bash(git -C pr diff:*)', `Bash(${measure}:*)`];
+  if (preview && /^https:\/\/[0-9a-f]{8}\.chesamel\.pages\.dev$/.test(preview)) {
+    allowed.push(`Bash(BASE=${preview} TAG=preview ${measure}:*)`, `Bash(env BASE=${preview} TAG=preview ${measure}:*)`);
+  }
+  const banned = [
+    'Edit',
+    'MultiEdit',
+    'Write',
+    'NotebookEdit',
+    'WebFetch',
+    'WebSearch',
+    'Bash(gh:*)',
+    'Bash(git push:*)',
+    'Bash(git commit:*)',
+    'Bash(git -C pr push:*)',
+    'Bash(git -C pr commit:*)',
+    'Bash(git diff --output:*)',
+    'Bash(git -C pr diff --output:*)',
+    'Bash(npm:*)',
+    'Bash(npx:*)',
+    'Bash(curl:*)',
+    'Bash(wget:*)',
+  ];
+  return { allowed, banned };
+}
+
+/** Files in the pull request's checkout that Claude Code could load as instructions or settings; review.yml deletes them before the model runs. */
+export const PR_INSTRUCTION_FILES = ['CLAUDE.md', 'CLAUDE.local.md', '.claude', '.mcp.json'];

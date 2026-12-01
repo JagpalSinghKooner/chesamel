@@ -22,7 +22,9 @@ These are this repo's own, beyond the five triage roles:
 | --- | --- |
 | `role:developer`, `role:reviewer`, `role:coordinator`, `role:content-writer`, `role:designer`, `role:seo-specialist` | The one Role that works the ticket (#23, #79 to #82). The dispatcher never starts a ticket without exactly one, such as a split parent |
 | `in-progress` | The dispatcher started this ticket; cleared on merge or on a `needs-info` / `needs-human` stop (#17) |
-| `needs-human` | The fix rounds ran out or a run hit a cap; only the Project Manager's own account restarts it (#24) |
+| `needs-human` | The fix rounds ran out, a run hit a cap, or the Reviewer's output didn't match its schema; on the ticket and its pull request. Only the Project Manager's own account restarts it, which starts one more fix round (#24) |
 | `agent-pr` | A pull request the Developer job opened, as against one from the Project Manager or a local window (#17) |
 | `status` | The pinned Site Agent status issue (#77) |
 | `change-request` | A request issue for the Coordinator to split into Role tickets: the Project Manager's own requests on GitHub from #79, and Requesters' Change Requests from Slack from #18 (#16 uses it to find a Change Request's pull requests) |
+
+**`Agent review` and fix rounds** (#24) aren't labels: `Agent review` is a check run on the pull request's head, and fix rounds are counted from its history, never from labels, which the bot can edit. See `GLOSSARY.md`.

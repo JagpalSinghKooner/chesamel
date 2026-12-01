@@ -8,6 +8,8 @@
 //   context.ts     .github/workflows/role-developer.yml  the pre-filtered context file
 //   report.ts      .github/workflows/role-developer.yml  caps, stops and freed slots
 //   mark-rebase.ts .github/workflows/role-developer.yml  the neutral `Rebase` check
+//
+// The Reviewer's rules (#24) are in review-rules.ts.
 
 export const PROJECT_MANAGER = 'JagpalSinghKooner';
 export const BOT = 'chesamel-bot[bot]';
@@ -35,9 +37,10 @@ export const isTrusted = (login: string | undefined | null) => !!login && (TRUST
  * - `manual`: someone ran the forwarder by hand, with or without a ticket.
  * - `freed`: a run stopped and gave its slot back.
  * - `request-done`: a split parent closed with its last child (Q11); `ticket` is the parent.
+ * - `fix`: `Agent review` sent the ticket's pull request back or found a red check (#24); `message` is the pull request's number.
  */
-export type Kind = 'ready' | 'restart' | 'merged' | 'manual' | 'freed' | 'request-done';
-export const KINDS: readonly Kind[] = ['ready', 'restart', 'merged', 'manual', 'freed', 'request-done'];
+export type Kind = 'ready' | 'restart' | 'merged' | 'manual' | 'freed' | 'request-done' | 'fix';
+export const KINDS: readonly Kind[] = ['ready', 'restart', 'merged', 'manual', 'freed', 'request-done', 'fix'];
 
 export interface Payload {
   kind: Kind;
@@ -119,7 +122,7 @@ export function payloadProblem(p: Partial<Payload> | null | undefined): string |
   if (!isTrusted(p.actor)) return `actor ${JSON.stringify(p.actor)} is not the Project Manager or ${BOT}`;
   if (p.kind === 'restart' && p.actor !== PROJECT_MANAGER) return `only ${PROJECT_MANAGER} restarts a ticket`;
   if (p.ticket != null && !(Number.isInteger(p.ticket) && p.ticket > 0)) return `bad ticket ${JSON.stringify(p.ticket)}`;
-  if ((p.kind === 'restart' || p.kind === 'request-done') && !p.ticket) return `${p.kind} needs a ticket`;
+  if ((p.kind === 'restart' || p.kind === 'request-done' || p.kind === 'fix') && !p.ticket) return `${p.kind} needs a ticket`;
   return null;
 }
 

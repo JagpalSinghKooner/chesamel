@@ -12,7 +12,8 @@ name: Developer
 # and may run only the commands in .github/agents/engine.ts (developerTools).
 #
 # Modes: `build` a ticket; `rebase` merges main into a conflicted pull request
-# (Q7, Q9: no force-push); `fix` is #24's.
+# (Q7, Q9: no force-push); `fix` works an `Agent review` send-back, a red
+# required check, or the Project Manager's restart after `needs-human` (#24).
 
 run-name: "Developer: ${{ inputs.mode }} #${{ inputs.ticket }}"
 
@@ -227,6 +228,22 @@ jobs:
           MINUTES: ${{ steps.time.outputs.minutes }}
           SKIPPED: ${{ needs.work.outputs.skipped }}
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+
+      # #24 item 6: a workflow step, never the agent. Until #76 turns on
+      # "Allow auto-merge" the command fails; that is logged, not a failure.
+      - name: Turn on auto-merge
+        if: inputs.mode == 'build' && needs.work.result == 'success' && needs.work.outputs.skipped == ''
+        env:
+          GH_TOKEN: ${{ steps.token.outputs.token }}
+          TICKET: ${{ inputs.ticket }}
+        run: |
+          pr=$(gh pr list --repo "$GITHUB_REPOSITORY" --state open --label agent-pr --limit 200 --json number,headRefName --jq "[.[] | select(.headRefName | startswith(\"${TICKET}-\"))][0].number // empty")
+          if [ -z "$pr" ]; then echo "No agent-pr pull request for #$TICKET"; exit 0; fi
+          if gh pr merge "$pr" --repo "$GITHUB_REPOSITORY" --auto --squash; then
+            echo "Auto-merge on for #$pr"
+          else
+            echo "::notice::Auto-merge isn't on for #$pr: \"Allow auto-merge\" stays off until #76"
+          fi
 
   # Q7, decision 17: a script job, never the agent, marks the new head so #24
   # doesn't count it as a fix round. The only job here with Checks write.

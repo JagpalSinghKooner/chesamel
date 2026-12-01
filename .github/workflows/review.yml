@@ -1,0 +1,270 @@
+name: Agent review
+
+# The Reviewer (#24, ADR-0009 decisions 7, 8, 16, 17 and 26). Three jobs, so
+# the model's output never runs as code and no job holding a secret runs the
+# pull request's code. The rules are in .github/agents/review-rules.ts.
+#
+# - gate: no secret. Finds the pull request a finished CI run was for, skips
+#   anyone but the Project Manager or chesamel-bot, re-runs a red first
+#   attempt once (Q7), and says `review` or `red`.
+# - review: the Reviewer (claude-code-action) with a read-only token. Its
+#   working directory is main's checkout; the pull request's head sits read
+#   only in pr/, with its CLAUDE.md files, .claude/ and .mcp.json deleted, and
+#   nothing from it is run. measure.mjs runs from a separate main checkout in
+#   tools/. Its output is saved as an artifact, never run.
+# - verdict: never checks out the pull request. The only job with Checks write
+#   (chesamel-bot's token): validates the output against the schema, posts
+#   `Agent review` and one review comment, then wakes the Developer
+#   (repository_dispatch, kind `fix`) or adds `needs-human`.
+#
+# workflow_run always runs main's copy of this file, and only main can use the
+# `agents` environment.
+
+run-name: "Agent review${{ inputs.pr && format(': #{0} by hand', inputs.pr) || '' }}"
+
+on:
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
+  workflow_dispatch:
+    inputs:
+      pr:
+        description: Pull request number to review again
+        required: true
+        type: number
+
+permissions: {}
+
+concurrency:
+  group: agent-review-${{ github.event.workflow_run.pull_requests[0].number || inputs.pr || github.run_id }}
+  cancel-in-progress: false
+
+jobs:
+  gate:
+    name: Gate
+    if: >-
+      (github.event_name == 'workflow_run' && github.event.workflow_run.event == 'pull_request') ||
+      (github.event_name == 'workflow_dispatch' && contains(fromJSON('["JagpalSinghKooner","chesamel-bot[bot]"]'), github.actor))
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      actions: write # Q7: re-run a red CI run's failed jobs once
+      checks: read
+      contents: read
+      pull-requests: read
+    outputs:
+      go: ${{ steps.gate.outputs.go }}
+      pr: ${{ steps.gate.outputs.pr }}
+      sha: ${{ steps.gate.outputs.sha }}
+      base: ${{ steps.gate.outputs.base }}
+      ticket: ${{ steps.gate.outputs.ticket }}
+      agent_pr: ${{ steps.gate.outputs.agent_pr }}
+      preview: ${{ steps.gate.outputs.preview }}
+      reasons: ${{ steps.gate.outputs.reasons }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: main
+          persist-credentials: false
+          sparse-checkout: .github/agents
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .node-version
+
+      - id: gate
+        run: node .github/agents/review-gate.ts
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+
+  review:
+    name: Review
+    needs: gate
+    if: needs.gate.outputs.go == 'review'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30 # Q4; hitting it posts a failed run and needs-human
+    environment: agents
+    permissions: {}
+    outputs:
+      cap: ${{ steps.cap.outputs.cap }}
+    steps:
+      - name: The model is set
+        env:
+          MODEL: ${{ vars.AGENT_MODEL }}
+        run: '[ -n "$MODEL" ] || { echo "::error::The repository variable AGENT_MODEL is not set"; exit 1; }'
+
+      # Read only: no Checks, no write of any kind.
+      - id: token
+        uses: actions/create-github-app-token@v3
+        with:
+          app-id: ${{ secrets.CHESAMEL_BOT_APP_ID }}
+          private-key: ${{ secrets.CHESAMEL_BOT_PRIVATE_KEY }}
+          permission-contents: read
+          permission-pull-requests: read
+          permission-issues: read # the ticket's body and trusted comments, for the prompt file
+
+      - name: main, the working directory
+        uses: actions/checkout@v7
+        with:
+          ref: main
+          persist-credentials: false
+
+      - name: main again, for measure.mjs
+        uses: actions/checkout@v7
+        with:
+          ref: main
+          path: tools
+          persist-credentials: false
+
+      - name: The pull request's head, read only
+        uses: actions/checkout@v7
+        with:
+          ref: ${{ needs.gate.outputs.sha }}
+          path: pr
+          fetch-depth: 0
+          persist-credentials: false
+
+      # Claude Code loads a CLAUDE.md from any folder it reads in, and settings,
+      # hooks and MCP servers from .claude/ and .mcp.json. None of the pull
+      # request's may load: the Reviewer's instructions come from main only.
+      # The diff in the prompt file still shows any change to them.
+      - name: Keep the pull request's instructions and settings out
+        run: |
+          find pr -path pr/.git -prune -o \( -name CLAUDE.md -o -name CLAUDE.local.md -o -name AGENTS.md -o -name .mcp.json \) -type f -print -exec rm -f {} +
+          find pr -path pr/.git -prune -o -name .claude -type d -print -exec rm -rf {} +
+          chmod -R a-w pr
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .node-version
+          cache: npm
+          cache-dependency-path: tools/package-lock.json
+
+      - name: Install main's tools for measure.mjs
+        working-directory: tools
+        run: |
+          npm ci
+          npx playwright install --with-deps chromium
+
+      - name: Write the prompt file
+        env:
+          GITHUB_TOKEN: ${{ steps.token.outputs.token }}
+          PR_NUMBER: ${{ needs.gate.outputs.pr }}
+          SHA: ${{ needs.gate.outputs.sha }}
+          BASE_SHA: ${{ needs.gate.outputs.base }}
+          TICKET: ${{ needs.gate.outputs.ticket }}
+          AGENT_PR: ${{ needs.gate.outputs.agent_pr }}
+          PREVIEW: ${{ needs.gate.outputs.preview }}
+          OUT: .site-agent/review.md
+        run: node .github/agents/review-context.ts
+
+      - name: Allowed commands and arguments
+        id: tools
+        env:
+          MODEL: ${{ vars.AGENT_MODEL }}
+          PREVIEW: ${{ needs.gate.outputs.preview }}
+        run: node .github/agents/review-tools.ts
+
+      - name: Reviewer
+        id: claude
+        uses: anthropics/claude-code-action@v1
+        with:
+          claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          github_token: ${{ steps.token.outputs.token }}
+          # The CI run's actor is the Project Manager or chesamel-bot; a manual
+          # run's is the Project Manager. The gate already refused anyone else.
+          allowed_bots: chesamel-bot,github-actions
+          settings: ${{ steps.tools.outputs.settings }}
+          claude_args: ${{ steps.tools.outputs.args }}
+          prompt: |
+            Read .site-agent/review.md in full before anything else, then review the pull request as it says. It is the only source for the pull request, its ticket and their comments. End with the verdict JSON only.
+
+      - name: Which cap was hit
+        id: cap
+        if: always() && steps.claude.outputs.execution_file != ''
+        env:
+          EXECUTION_FILE: ${{ steps.claude.outputs.execution_file }}
+        run: |
+          if grep -qE '"subtype"[[:space:]]*:[[:space:]]*"error_max_turns"' "$EXECUTION_FILE"; then
+            echo "cap=turns" >> "$GITHUB_OUTPUT"
+          fi
+
+      # Saved as data for the verdict job, which validates it; never run.
+      - name: Save the verdict
+        if: always() && steps.claude.outcome == 'success'
+        env:
+          VERDICT: ${{ steps.claude.outputs.structured_output }}
+        run: |
+          mkdir -p verdict
+          printf '%s' "$VERDICT" > verdict/verdict.json
+
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: verdict
+          path: verdict/verdict.json
+          retention-days: 14
+          if-no-files-found: ignore
+
+  verdict:
+    name: Verdict
+    needs: [gate, review]
+    if: always() && (needs.gate.outputs.go == 'review' || needs.gate.outputs.go == 'red')
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    environment: agents
+    permissions:
+      actions: read # the review job's run time (the time cap) and its artifact
+      contents: write # repository_dispatch only, for `fix` and `freed`
+    steps:
+      # A job stopped by timeout-minutes may end as failure or cancelled, so
+      # the time cap is read from how long the review job ran.
+      - name: How long the review ran
+        id: time
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          minutes=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/jobs" --jq '.jobs[] | select(.name == "Review") | select(.started_at and .completed_at) | ((.completed_at | fromdateiso8601) - (.started_at | fromdateiso8601)) / 60 | floor' || echo 0)
+          echo "minutes=${minutes:-0}" >> "$GITHUB_OUTPUT"
+
+      - id: token
+        uses: actions/create-github-app-token@v3
+        with:
+          app-id: ${{ secrets.CHESAMEL_BOT_APP_ID }}
+          private-key: ${{ secrets.CHESAMEL_BOT_PRIVATE_KEY }}
+          permission-checks: write
+          permission-pull-requests: write
+          permission-issues: write
+
+      - uses: actions/checkout@v7
+        with:
+          ref: main
+          persist-credentials: false
+          sparse-checkout: .github/agents
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .node-version
+
+      - uses: actions/download-artifact@v7
+        if: needs.gate.outputs.go == 'review'
+        continue-on-error: true # no artifact is a failed run, which verdict.ts posts
+        with:
+          name: verdict
+          path: verdict
+
+      - run: node .github/agents/verdict.ts
+        env:
+          GITHUB_TOKEN: ${{ steps.token.outputs.token }}
+          DISPATCH_TOKEN: ${{ github.token }}
+          GO: ${{ needs.gate.outputs.go }}
+          PR_NUMBER: ${{ needs.gate.outputs.pr }}
+          SHA: ${{ needs.gate.outputs.sha }}
+          TICKET: ${{ needs.gate.outputs.ticket }}
+          AGENT_PR: ${{ needs.gate.outputs.agent_pr }}
+          REASONS: ${{ needs.gate.outputs.reasons }}
+          RESULT: ${{ needs.review.result }}
+          CAP: ${{ needs.review.outputs.cap }}
+          MINUTES: ${{ steps.time.outputs.minutes }}
+          VERDICT_FILE: verdict/verdict.json
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}

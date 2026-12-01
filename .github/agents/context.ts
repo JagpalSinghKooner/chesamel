@@ -32,8 +32,24 @@ const job =
   mode === 'rebase'
     ? `Bring pull request #${pr} (branch \`${branch}\`) up to date: merge \`origin/main\` into it, fix the conflicts, run the checks, and push. Never force-push (Q9). Don't change anything else.`
     : mode === 'fix'
-      ? `Fix pull request #${pr} (branch \`${branch}\`) from its review (#24).`
+      ? `Fix pull request #${pr} (branch \`${branch}\`) from its \`Agent review\` below, or from the Project Manager's latest comment on the ticket when they restarted it (#24).`
       : `Build ticket #${ticket} from the latest \`main\` and open its pull request.`;
+
+// #24: a fix run reads the latest `Agent review` comment chesamel-bot left on
+// the pull request's head (the findings, or the red check), never anyone
+// else's. A review comment, not the check run, so this job needs no Checks
+// permission.
+let review = '';
+if (mode === 'fix' && pr) {
+  const head = (await api<{ head: { sha: string } }>(`/pulls/${pr}`)).head.sha;
+  const reviews = await all<{ user: { login: string } | null; commit_id: string; body: string; submitted_at: string }>(`/pulls/${pr}/reviews`, 1000);
+  const latest = reviews
+    .filter((r) => r.user?.login === BOT && r.commit_id === head && r.body.startsWith('## Agent review'))
+    .sort((a, b) => b.submitted_at.localeCompare(a.submitted_at))[0];
+  review = latest
+    ? `${latest.body.trim().replace(/^## /, `## The latest review of ${head.slice(0, 7)}: `)}`
+    : `## No \`Agent review\` on ${head.slice(0, 7)} yet\n\nThis fix run comes from the Project Manager's restart (Q3): their latest comment on the ticket is your input.`;
+}
 
 const vars: Record<string, string> = { TICKET: String(ticket), MODE: mode, REPO: process.env.GITHUB_REPOSITORY ?? '', PR: pr, BRANCH: branch };
 const runRules = readFileSync(`.github/agents/run-${role}.md`, 'utf8').replace(/\{([A-Z]+)\}/g, (m, k: string) => vars[k] ?? m);
@@ -42,6 +58,7 @@ const parts = [
   `# Context for ${role} on #${ticket}`,
   `Written by a workflow step (#17). This file is the only place to read the ticket and its comments: never use \`gh issue view\`, \`gh api\` or the web.`,
   `## Your job this run\n\n${job}`,
+  ...(review ? [review] : []),
   runRules.trim(),
   `## Role and Company Knowledge`,
   file('site-agents/company-knowledge.md'),
