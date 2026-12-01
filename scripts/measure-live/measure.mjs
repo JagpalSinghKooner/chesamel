@@ -11,6 +11,13 @@
 import { chromium } from '@playwright/test';
 import fs from 'node:fs';
 
+for (const arg of process.argv.slice(2)) {
+  if (!arg.startsWith('/')) {
+    console.error(`Page ${arg} must start with /, for example /what-we-do/.`);
+    process.exit(1);
+  }
+}
+
 const out = new URL(`./out/${process.env.TAG ?? 'live'}/`, import.meta.url);
 fs.mkdirSync(out, { recursive: true });
 const base = process.env.BASE ?? 'https://chesamel.com';
