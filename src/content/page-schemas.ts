@@ -11,7 +11,7 @@ import { z } from 'astro/zod';
 import { pillarSlugs, teamSlugs } from '../data/taxonomy';
 import { text, date, image, seo, countryCode } from './schema-parts';
 import { spaceSteps } from '../lib/space-steps';
-import { cardIcons } from '../design-system/card-icons';
+import { cardIconNames } from '../design-system/card-icons';
 
 // A button. `tone` copies live where a Section's buttons differ from the
 // usual (src/components/lib/button.ts, linkTones).
@@ -49,7 +49,8 @@ const intro = z.object({
 // Cards: capabilities, approach steps, benefits, values, partners. A card's
 // heading may mark words to stand out in Indigo with *asterisks*. `layout`:
 //   grid      a grid, three across (two with four cards)
-//   slider    a Slider under the heading
+//   slider    a Slider under the heading (Who We Are's Our Approach, each
+//             card's `icon` one of live's drawings: card-icons.ts)
 //   beside    the heading, text and buttons beside a Slider (What We Do's Why Us)
 //   rows      icon rows, beside the heading or under it in a pair (benefits)
 //   vertical  a Slider that moves up and down (Culture's Why Us?)
@@ -66,7 +67,7 @@ const cards = z.object({
   tone: bandTone.default('light'),
   layout: z.enum(['grid', 'slider', 'beside', 'rows', 'vertical', 'boxes', 'paged']).default('grid'),
   links: z.array(link).default([]),
-  items: z.array(z.object({ heading: text, text: text.optional(), image: image.optional(), icon: z.enum(cardIcons).optional(), href: text.optional() })).min(1),
+  items: z.array(z.object({ heading: text, text: text.optional(), image: image.optional(), icon: z.enum(cardIconNames).optional(), href: text.optional() })).min(1),
 });
 
 const sectionTypes = [
