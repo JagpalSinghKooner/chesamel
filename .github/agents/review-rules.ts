@@ -2,6 +2,7 @@
 // tests/site-agents-review.spec.ts can run them on fixtures. The scripts that
 // call them, all from .github/workflows/review.yml:
 //
+//   review-sweep.ts    sweep job    every 15 minutes, starts reviews workflow_run missed (#219)
 //   review-gate.ts     gate job     which pull request, red checks, the one CI retry (Q7)
 //   review-context.ts  review job   the Reviewer's pre-filtered prompt file
 //   verdict.ts         verdict job  validates the output, posts `Agent review`, wakes or escalates
@@ -152,6 +153,60 @@ export const ciGreen = (checks: CheckRun[]) => CI_CHECKS.every((name) => checks.
 
 /** Q7: a red CI run's first attempt is re-run once; only a red retry counts. */
 export const shouldRetry = (ciConclusion: string, attempt: number, manual: boolean) => !manual && ciConclusion !== 'success' && attempt === 1;
+
+// ---------------------------------------------------------------------------
+// The sweep (#219)
+
+/** How often the sweep runs; kept in step with review.yml's `cron`. */
+export const SWEEP_CRON = '*/15 * * * *';
+
+/**
+ * Every review run's title names its pull request (review.yml's `run-name`):
+ * `Agent review: #12`, `Agent review: #12 by hand`, `Agent review: #12 swept`.
+ * The sweep's own runs are `Agent review: sweep`. Returns the number, or null.
+ */
+export function reviewRunPull(title: string | null | undefined): number | null {
+  const m = (title ?? '').match(/^Agent review: #(\d+)(?: by hand| swept)?$/);
+  return m ? Number(m[1]) : null;
+}
+
+/** One open pull request, as the sweep sees it on its head commit. */
+export interface SweepPull {
+  number: number;
+  author: string;
+  fork: boolean;
+  /** The latest CI run for the head commit, or null when CI hasn't run on it. */
+  ci: { id: number; status: string; conclusion: string | null; attempt: number } | null;
+  /** chesamel-bot has posted `Agent review` on the head commit. */
+  reviewed: boolean;
+  /** A review run for this pull request is queued or running. */
+  running: boolean;
+  /** The head commit's latest check runs. */
+  checks: CheckRun[];
+}
+
+export type SweepAction = { do: 'review' } | { do: 'retry'; run: number } | { do: 'skip'; why: string };
+
+/**
+ * What the sweep does for one open pull request (#219): the gate's rules, so a
+ * swept pull request is treated as one reached by `workflow_run`. Only the
+ * Project Manager's and chesamel-bot's own pull requests (Q1). Never a second
+ * review on a head that already has `Agent review` or a run in flight. A red
+ * first CI attempt is re-run once (Q7); otherwise `review` when the gate would
+ * say `review` or `red`, so a head still waiting on a check is left for the
+ * next sweep instead of starting a run that only skips.
+ */
+export function sweepAction(p: SweepPull): SweepAction {
+  if (!(REVIEWED_AUTHORS as readonly string[]).includes(p.author)) return { do: 'skip', why: `opened by ${p.author}: not reviewed (Q1)` };
+  if (p.fork) return { do: 'skip', why: 'comes from a fork' };
+  if (p.reviewed) return { do: 'skip', why: 'already has `Agent review` on its head' };
+  if (p.running) return { do: 'skip', why: 'a review run is already queued or running' };
+  if (!p.ci) return { do: 'skip', why: 'CI has not run on its head' };
+  if (p.ci.status !== 'completed') return { do: 'skip', why: `CI is ${p.ci.status}` };
+  if (shouldRetry(p.ci.conclusion ?? '', p.ci.attempt, false)) return { do: 'retry', run: p.ci.id };
+  if (redReasons(p.checks).length || ciGreen(p.checks)) return { do: 'review' };
+  return { do: 'skip', why: "the CI checks aren't all finished yet" };
+}
 
 // ---------------------------------------------------------------------------
 // Rounds (Q2, Q3, Q5, Q6, decision 17)
