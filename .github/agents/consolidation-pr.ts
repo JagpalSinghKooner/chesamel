@@ -8,14 +8,16 @@
 // - workflow_run of "Diary relay": the Project Manager reviewed it. If their
 //   latest review approves the head, auto-merge (squash) is turned on; if
 //   that approval names Lessons to drop, it is refused with a comment, since
-//   the push would void the approval.
+//   the push would void the approval. If GitHub refuses auto-merge because
+//   the pull request is already clean, it is squash-merged directly once the
+//   approval of the current head is re-read (#186).
 //
 // Only a Lesson pull request counts (opened by chesamel-bot from a
 // consolidation branch, labelled), and nothing from the pull request is run.
 
 import { readFileSync, writeFileSync, existsSync } from 'node:fs';
 import { PROJECT_MANAGER } from './engine.ts';
-import { batchOf, bodyAfterDrops, dropsOf, isLessonPr, lessonFile, onReview, pendingDrops, removeLesson, COMPANY, type Pull, type Review } from './consolidation-rules.ts';
+import { batchOf, bodyAfterDrops, dropsOf, isLessonPr, lessonFile, mergeOnApproval, onReview, pendingDrops, removeLesson, COMPANY, type Pull, type Review } from './consolidation-rules.ts';
 import { git } from './consolidation-git.ts';
 import { all, api, post, repo } from './github.ts';
 
@@ -116,16 +118,30 @@ async function approval() {
     return console.log('Approval names drops: refused');
   }
   if (pull.auto_merge) return console.log('Auto-merge is already on');
-  const r = await post<{ errors?: { message: string }[] }>('https://api.github.com/graphql', {
-    query: 'mutation($id: ID!) { enablePullRequestAutoMerge(input: { pullRequestId: $id, mergeMethod: SQUASH }) { clientMutationId } }',
-    variables: { id: pull.node_id },
+  const result = await mergeOnApproval({
+    enableAutoMerge: async () =>
+      (
+        await post<{ errors?: { message: string }[] }>('https://api.github.com/graphql', {
+          query: 'mutation($id: ID!) { enablePullRequestAutoMerge(input: { pullRequestId: $id, mergeMethod: SQUASH }) { clientMutationId } }',
+          variables: { id: pull.node_id },
+        })
+      ).errors ?? [],
+    // Already clean (#186): re-read that the Project Manager's latest review still approves the current head.
+    reread: async () => ({ head: (await api<Pull>(`/pulls/${number}`)).head.sha, reviews: await all<Review>(`/pulls/${number}/reviews`, 500) }),
+    squash: async (head) => {
+      await post(`/pulls/${number}/merge`, { merge_method: 'squash', sha: head }, 'PUT');
+    },
   });
-  if (r.errors?.length) {
+  if (result.outcome === 'refused') {
     // Like the Developer's Report job: a notice, never a red run. The Project Manager merges by hand.
-    const why = r.errors.map((e) => e.message).join('; ');
-    console.log(`::notice::Auto-merge couldn't be turned on: ${why}`);
-    await comment(number, `@${PROJECT_MANAGER}, approved, but auto-merge couldn't be turned on (${why}). Merge it by hand (squash) once every required check is green.`);
+    console.log(`::notice::Auto-merge couldn't be turned on: ${result.why}`);
+    await comment(number, `@${PROJECT_MANAGER}, approved, but auto-merge couldn't be turned on (${result.why}). Merge it by hand (squash) once every required check is green.`);
     return;
+  }
+  if (result.outcome === 'not-approved') return console.log(`Already clean, but the Project Manager's latest review no longer approves ${result.head.slice(0, 7)}: not merged`);
+  if (result.outcome === 'merged') {
+    await comment(number, 'Approved by the Project Manager with every required check already green, so it is merged (squash). The Lessons take effect from the next ticket each Role works.');
+    return console.log(`Merged #${number} (squash) at ${result.head.slice(0, 7)}: auto-merge was refused as already clean`);
   }
   await comment(number, 'Approved by the Project Manager: auto-merge (squash) is on, so this merges once every required check is green. The Lessons take effect from the next ticket each Role works.');
   console.log(`Auto-merge on for #${number}`);
