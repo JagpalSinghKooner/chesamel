@@ -81,14 +81,17 @@ test('The Sorting control works from the keyboard: Enter opens, Tab reaches each
 
 for (const width of [1440, 390]) {
   test(`Sorting and the count sit where live has them at ${width}px`, async ({ page }) => {
+    // The Section rises 2rem into place over 0.7s (global.css, scroll reveal),
+    // so measure with motion off and read all three boxes in one frame.
+    await page.emulateMedia({ reducedMotion: 'reduce' });
     await page.setViewportSize({ width, height: 900 });
     await page.goto('/careers/');
-    const control = region(page).locator('[data-sort-menu]');
-    const count = region(page).locator('[data-roles-count]');
-    const grid = region(page).locator('[data-roles-grid]');
-    const c = (await control.boundingBox())!;
-    const n = (await count.boundingBox())!;
-    const g = (await grid.boundingBox())!;
+    const [c, n, g] = await region(page).evaluate((section) =>
+      ['[data-sort-menu]', '[data-roles-count]', '[data-roles-grid]'].map((selector) => {
+        const { x, y, width, height } = section.querySelector(selector)!.getBoundingClientRect();
+        return { x, y, width, height };
+      }),
+    );
     expect(c.height).toBe(56);
     if (width === 1440) {
       // Beside each other: the control 225px wide on the left, the count at the right edge.
