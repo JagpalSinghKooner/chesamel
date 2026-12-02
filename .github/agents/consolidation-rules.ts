@@ -5,7 +5,7 @@
 //   consolidation-due.ts      is a run due? (the daily check, Q98)
 //   consolidation-context.ts  the model's context file: new Diary entries, every Lesson
 //   consolidation-tools.ts    the model's read-only tools and its output schema
-//   consolidation-apply.ts    validates the answer and opens the Lesson pull request
+//   consolidation-apply.ts    validates the answer, opens the hiccup tickets (#177) and the Lesson pull request
 //   consolidation-pr.ts       the Project Manager's drops (a comment) and approval (Q97)
 //
 // The model never writes: it answers JSON, and a separate job writes the
@@ -114,6 +114,8 @@ export interface Output {
   summary: string;
   lessons: Lesson[];
   flagged: Flagged[];
+  /** #177: groups of two or more open hiccups with one cause, each a ticket. Optional: none when left out. */
+  repeats?: Repeat[];
 }
 
 /**
@@ -121,7 +123,7 @@ export interface Output {
  * cited entry exists, each Lesson cites at least one entry from this batch,
  * and the outcome fits. Problems mean a red run that posts nothing (Q99).
  */
-export function parseOutput(raw: string | null | undefined, o: { roles: string[]; batch: string[]; history: string[] }): { ok: true; output: Output } | { ok: false; problems: string[] } {
+export function parseOutput(raw: string | null | undefined, o: { roles: string[]; batch: string[]; history: string[]; hiccups?: { id: string }[] }): { ok: true; output: Output } | { ok: false; problems: string[] } {
   let data: unknown;
   try {
     data = JSON.parse(raw ?? '');
@@ -131,7 +133,7 @@ export function parseOutput(raw: string | null | undefined, o: { roles: string[]
   const out = data as Partial<Output> | null;
   if (!out || typeof out !== 'object' || Array.isArray(out)) return { ok: false, problems: ['not an object'] };
   const problems: string[] = [];
-  const extra = Object.keys(out).filter((k) => !['outcome', 'summary', 'lessons', 'flagged'].includes(k));
+  const extra = Object.keys(out).filter((k) => !['outcome', 'summary', 'lessons', 'flagged', 'repeats'].includes(k));
   if (extra.length) problems.push(`unknown fields: ${extra.join(', ')}`);
   if (out.outcome !== 'lessons' && out.outcome !== 'nothing') problems.push('outcome must be lessons or nothing');
   if (typeof out.summary !== 'string' || !out.summary.trim() || out.summary.length > 4000) problems.push('summary must be 1 to 4000 characters');
@@ -158,6 +160,7 @@ export function parseOutput(raw: string | null | undefined, o: { roles: string[]
   };
   out.lessons.forEach((l, i) => check(l, `lesson ${i + 1}`, false));
   out.flagged.forEach((l, i) => check(l, `flagged ${i + 1}`, true));
+  problems.push(...repeatProblems(out.repeats, o.hiccups ?? []));
   return problems.length ? { ok: false, problems } : { ok: true, output: out as Output };
 }
 
@@ -229,7 +232,17 @@ export function prTitle(batch: string, count: number): string {
   return `Lessons from Consolidation, ${batch} (${count} proposed)`;
 }
 
-export function prBody(o: { batch: string; lessons: Numbered[]; flagged: Flagged[]; batchEntries: string[]; summary: string; why: string; run: string }): string {
+export function prBody(o: {
+  batch: string;
+  lessons: Numbered[];
+  flagged: Flagged[];
+  batchEntries: string[];
+  summary: string;
+  why: string;
+  run: string;
+  /** #177: the hiccup tickets this run opened, and those over the cap. */
+  tickets?: { opened: { number: number; title: string }[]; unopened: Repeat[] };
+}): string {
   const parts = [
     BATCH_MARK(o.batch),
     `## Lessons from Consolidation, ${o.batch}`,
@@ -252,6 +265,7 @@ export function prBody(o: { batch: string; lessons: Numbered[]; flagged: Flagged
     // Text and clash go through prose(), like a Lesson's text (#186), so no line of them can pass for a Lesson heading.
     for (const f of o.flagged) parts.push(`- **${quiet(f.title.trim())}** (${heading(f.role)}): ${prose(f.text)}\n  Clashes with: ${prose(f.clash)}\n  From: ${f.entries.map((e) => `\`${e}\``).join(', ')}`);
   }
+  if (o.tickets && (o.tickets.opened.length || o.tickets.unopened.length)) parts.push(ticketsSection(o.tickets.opened, o.tickets.unopened));
   parts.push(
     '### Diary entries merged with this pull request',
     'The `diaries` branch is merged in, so every entry above stays searchable on `main` (decision 28).',
@@ -383,4 +397,181 @@ export function consolidationTools() {
     'Bash(wget:*)',
   ];
   return { allowed, banned };
+}
+
+// ---------------------------------------------------------------- repeated hiccups (#177, ADR-0010 decision 4, Q4)
+
+/** The hiccup files, and the old table (before #131) whose rows also count. */
+export const HICCUP_DIR = 'docs/agents/hiccups/';
+export const HICCUP_TABLE = 'docs/agents/hiccups.md';
+/** #177: at most this many tickets a run; the rest are listed. */
+export const MAX_TICKETS = 5;
+/** The only label a hiccup ticket gets: the Project Manager decides whether it becomes work. */
+export const TICKET_LABEL = 'needs-triage';
+/** The ticket template's sections (.github/ISSUE_TEMPLATE/ticket.md), each required in a repeat's body. */
+export const TEMPLATE_HEADINGS = ['## Parent', '## What to build', '## Settled decisions', '## Live measurements', '## Approved deviations from live', '## Acceptance criteria', '## Out of scope'];
+
+const HICCUP_FILE = /^docs\/agents\/hiccups\/[A-Za-z0-9._-]+\.md$/;
+const HICCUP_ROW = /^docs\/agents\/hiccups\.md#row-[1-9][0-9]{0,3}$/;
+export const isHiccupFile = (path: string) => HICCUP_FILE.test(path);
+export const isHiccupId = (id: string) => HICCUP_FILE.test(id) || HICCUP_ROW.test(id);
+
+export interface Hiccup {
+  /** A file's path, or `docs/agents/hiccups.md#row-<n>` for the old table's nth row (top row 1). */
+  id: string;
+  /** What identifies it across commits: the path, or a row's date, ticket and what happened. */
+  key: string;
+  followUp: string;
+  /** Its whole text, as the model reads it. */
+  text: string;
+}
+
+/** One hiccup file: its `followUp` from the frontmatter ('' when missing). */
+export function hiccupFromFile(path: string, text: string): Hiccup {
+  const front = /^---\n([\s\S]*?)\n---/.exec(text)?.[1] ?? '';
+  const raw = /^followUp:[ \t]*(.*)$/m.exec(front)?.[1]?.trim() ?? '';
+  const followUp = raw.replace(/^(["'])(.*)\1$/, '$2').trim();
+  return { id: path, key: path, followUp, text: text.trim() };
+}
+
+/** The old table's rows (Date, Ticket, What happened, Cost, Workaround, Follow-up), numbered from the top. */
+export function hiccupsFromTable(text: string): Hiccup[] {
+  const rows: Hiccup[] = [];
+  let inTable = false;
+  for (const line of text.split('\n')) {
+    if (/^\| Date \| Ticket \|/.test(line)) {
+      inTable = true;
+      continue;
+    }
+    if (!inTable || /^\| ---/.test(line)) continue;
+    if (!line.startsWith('|')) {
+      if (rows.length) break;
+      continue;
+    }
+    const cells = line.replace(/^\|/, '').replace(/\|\s*$/, '').split(' | ').map((c) => c.trim());
+    if (cells.length !== 6) continue;
+    const [date, ticket, what, cost, workaround, followUp] = cells;
+    rows.push({
+      id: `${HICCUP_TABLE}#row-${rows.length + 1}`,
+      key: `${date} | ${ticket} | ${what}`,
+      followUp,
+      text: `Date: ${date}\nTicket: ${ticket}\nWhat happened: ${what}\nCost: ${cost}\nWorkaround: ${workaround}\nFollow-up: ${followUp}`,
+    });
+  }
+  return rows;
+}
+
+/**
+ * Whether a hiccup is still open (Q4): its follow-up is none. One that names
+ * a ticket (`#123`) or says "Fixed in" is skipped, even after a "none".
+ */
+export const isOpenHiccup = (h: Pick<Hiccup, 'followUp'>) => /^none\b/i.test(h.followUp) && !/#\d+/.test(h.followUp) && !/\bfixed in\b/i.test(h.followUp);
+
+export interface OpenHiccup extends Hiccup {
+  /** Added since the last run: not on main at the last run (every one, when there was no last run). */
+  isNew: boolean;
+}
+
+/**
+ * This run's hiccups (Q4): every open one on main now, each marked new when
+ * its key wasn't on main at the last run. `before` (those keys) is null with
+ * no last run.
+ */
+export function openHiccups(now: Hiccup[], before: string[] | null): OpenHiccup[] {
+  const old = before ? new Set(before) : null;
+  return now.filter(isOpenHiccup).map((h) => ({ ...h, isNew: !old || !old.has(h.key) }));
+}
+
+export interface Repeat {
+  /** The ticket's title. */
+  title: string;
+  /** The one cause the hiccups share. */
+  cause: string;
+  /** The hiccups it groups, by id: at least two. */
+  hiccups: string[];
+  /** The ticket's body, in the ticket template. */
+  body: string;
+}
+
+/** Checks the model's repeats against this run's open hiccups; problems, or none. */
+export function repeatProblems(repeats: unknown, open: { id: string }[]): string[] {
+  if (repeats === undefined) return [];
+  if (!Array.isArray(repeats)) return ['repeats must be a list'];
+  const problems: string[] = [];
+  if (repeats.length > MAX_LESSONS) problems.push(`at most ${MAX_LESSONS} repeats`);
+  const known = new Set(open.map((h) => h.id));
+  repeats.forEach((r: Partial<Repeat>, i) => {
+    const at = `repeat ${i + 1}`;
+    if (!r || typeof r !== 'object' || Array.isArray(r)) return problems.push(`${at} isn't an object`);
+    const odd = Object.keys(r).filter((k) => !['title', 'cause', 'hiccups', 'body'].includes(k));
+    if (odd.length) problems.push(`${at}: unknown fields ${odd.join(', ')}`);
+    if (typeof r.title !== 'string' || !r.title.trim() || r.title.length > 120 || /[\n#<>]/.test(r.title)) problems.push(`${at}: title must be one line of 1 to 120 characters, with no # < >`);
+    if (typeof r.cause !== 'string' || !r.cause.trim() || r.cause.length > 1000) problems.push(`${at}: cause must be 1 to 1000 characters`);
+    if (typeof r.body !== 'string' || !r.body.trim() || r.body.length > 8000) problems.push(`${at}: body must be 1 to 8000 characters`);
+    else {
+      const missing = TEMPLATE_HEADINGS.filter((h) => !new RegExp(`^${h}\\s*$`, 'm').test(r.body!));
+      if (missing.length) problems.push(`${at}: body isn't in the ticket template (missing ${missing.join(', ')})`);
+    }
+    if (!Array.isArray(r.hiccups) || r.hiccups.length < 2 || r.hiccups.length > 20) return problems.push(`${at}: hiccups must list 2 to 20 hiccups with one cause`);
+    if (new Set(r.hiccups).size !== r.hiccups.length) problems.push(`${at}: a hiccup is cited twice`);
+    for (const h of r.hiccups) if (typeof h !== 'string' || !known.has(h)) problems.push(`${at}: ${JSON.stringify(h)} isn't an open hiccup in this run`);
+  });
+  return problems;
+}
+
+/** The hidden marker in a hiccup ticket's body, listing the hiccups it cites. */
+export const HICCUP_MARK = (ids: string[]) => `<!-- consolidation-hiccups: ${[...ids].sort().join(' ')} -->`;
+/** The hiccups an earlier ticket's marker cites (none when it has no marker). */
+export function hiccupsOf(body: string | null | undefined): string[] {
+  const m = /<!-- consolidation-hiccups: ([^<>]*?) -->/.exec(body ?? '');
+  return m ? m[1].split(/\s+/).filter(isHiccupId) : [];
+}
+
+export interface Pick5 {
+  /** The tickets this run opens, at most MAX_TICKETS. */
+  open: Repeat[];
+  /** Due a ticket but over the cap: listed, not opened. */
+  unopened: Repeat[];
+  /** Not due a ticket, with why. */
+  skipped: { repeat: Repeat; why: string }[];
+}
+
+/**
+ * Which repeats open a ticket (Q4): one holding a hiccup new since the last
+ * run, whose hiccups no earlier Consolidation ticket already cites all of.
+ * At most MAX_TICKETS, in the model's order; the rest are listed.
+ */
+export function ticketsToOpen(repeats: Repeat[], hiccups: OpenHiccup[], earlier: string[][]): Pick5 {
+  const isNew = new Set(hiccups.filter((h) => h.isNew).map((h) => h.id));
+  const result: Pick5 = { open: [], unopened: [], skipped: [] };
+  for (const r of repeats) {
+    const covered = earlier.find((cited) => r.hiccups.every((h) => cited.includes(h)));
+    if (covered) result.skipped.push({ repeat: r, why: 'an earlier Consolidation ticket already cites all its hiccups' });
+    else if (!r.hiccups.some((h) => isNew.has(h))) result.skipped.push({ repeat: r, why: 'none of its hiccups is new since the last run' });
+    else if (result.open.length < MAX_TICKETS) result.open.push(r);
+    else result.unopened.push(r);
+  }
+  return result;
+}
+
+/** One hiccup ticket as it is opened: `needs-triage` only, @mentioning the Project Manager, with the marker. */
+export function hiccupTicket(r: Repeat, o: { batch: string; run: string }): { title: string; body: string; labels: string[] } {
+  const body = [
+    HICCUP_MARK(r.hiccups),
+    `@${PROJECT_MANAGER}, Consolidation ${o.batch} found ${r.hiccups.length} hiccups with one cause (#177, ADR-0010 decision 4). This ticket is \`${TICKET_LABEL}\`: you decide whether it becomes work.`,
+    `**Cause:** ${quiet(r.cause.trim())}`,
+    `**Hiccups:**\n${r.hiccups.map((h) => `- \`${h}\``).join('\n')}`,
+    `Run: ${o.run}`,
+    quiet(r.body.trim()),
+  ].join('\n\n');
+  return { title: quiet(r.title.trim()), body: `${body}\n`, labels: [TICKET_LABEL] };
+}
+
+/** The tickets a run opened and those over the cap, for the Lesson pull request or the run summary. */
+export function ticketsSection(opened: { number: number; title: string }[], unopened: Repeat[]): string {
+  const parts = ['### Tickets from repeated hiccups'];
+  parts.push(opened.length ? `Opened as \`${TICKET_LABEL}\` (#177):\n\n${opened.map((t) => `- #${t.number}: ${quiet(t.title)}`).join('\n')}` : 'None opened this run.');
+  if (unopened.length)
+    parts.push(`Over the cap of ${MAX_TICKETS} a run, so not opened:\n\n${unopened.map((r) => `- **${quiet(r.title.trim())}**: ${r.hiccups.map((h) => `\`${h}\``).join(', ')}`).join('\n')}`);
+  return parts.join('\n\n');
 }

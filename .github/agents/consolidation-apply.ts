@@ -2,9 +2,14 @@
 // the model's output: it reads it as data, validates it
 // (consolidation-rules.ts), and then:
 //
+// - repeated hiccups (#177, Q4): each group of two or more open hiccups with
+//   one cause that holds a hiccup new since the last run, and isn't already
+//   cited in full by an earlier Consolidation ticket's marker, becomes one
+//   ticket labelled `needs-triage` only, @mentioning the Project Manager. At
+//   most 5 a run; the rest are listed. Tickets open even with no Lessons.
 // - no new Diary entries, or `nothing` to learn: opens no pull request, and
-//   lists anything flagged in the run's summary. The entries stay on
-//   `diaries` and are read again with the next batch.
+//   lists anything flagged (and the tickets) in the run's summary. The
+//   entries stay on `diaries` and are read again with the next batch.
 // - Lessons: a `consolidation-<date>` branch from main, with `diaries`
 //   merged in (decision 28) and each Lesson added to its Role's lessons.md
 //   (or Company Knowledge), pushed as chesamel-bot, and one pull request
@@ -22,14 +27,18 @@ import {
   LABEL,
   TIMEOUT_MINUTES,
   addLessons,
+  hiccupTicket,
+  hiccupsOf,
   lessonBlock,
   lessonFile,
   numbered,
   parseOutput,
   prBody,
   prTitle,
+  ticketsSection,
+  ticketsToOpen,
 } from './consolidation-rules.ts';
-import { batchAndHistory, git, rolesOnMain } from './consolidation-git.ts';
+import { batchAndHistory, git, rolesOnMain, runHiccups } from './consolidation-git.ts';
 import { HttpError, all, api, post, repo } from './github.ts';
 
 const env = (k: string) => process.env[k] ?? '';
@@ -38,7 +47,10 @@ const run = env('RUN_URL');
 const why = env('WHY');
 // The `diaries` commit the daily check pinned: the model read this batch, so the pull request merges exactly it.
 const diaries = env('DIARIES');
-if (!name) throw new Error('BATCH is required');
+// The main commit the daily check pinned, and the last run's start: the hiccups the model read (#177).
+const main = env('MAIN');
+const last = env('LAST');
+if (!name || !main) throw new Error('BATCH and MAIN are required');
 
 const summary = (text: string) => {
   console.log(text);
@@ -46,8 +58,9 @@ const summary = (text: string) => {
 };
 
 const { batch, history } = batchAndHistory(diaries);
-if (env('ENTRIES') === '0' || !batch.length) {
-  summary('No new Diary entries since the last run: nothing to learn, so no pull request.');
+const hiccups = runHiccups(main, last);
+if ((env('ENTRIES') === '0' || !batch.length) && (env('HICCUPS') === '0' || !hiccups.some((h) => h.isNew))) {
+  summary('No new Diary entries and no new open hiccup since the last run: nothing to learn, no ticket and no pull request.');
   process.exit(0);
 }
 
@@ -55,22 +68,39 @@ const cap = whichCap(env('CAP'), env('RESULT'), Number(env('MINUTES') || 0), TIM
 if (cap) throw new Error(`Consolidation hit its ${cap === 'turns' ? 'turn' : 'time'} cap; nothing was posted (Q99). Run: ${run}`);
 if (env('RESULT') !== 'success') throw new Error(`The Consolidate job ended ${env('RESULT') || 'without a result'}; nothing was posted (Q99). Run: ${run}`);
 const raw = existsSync(env('OUTPUT_FILE')) ? readFileSync(env('OUTPUT_FILE'), 'utf8') : '';
-const parsed = parseOutput(raw, { roles: rolesOnMain(), batch, history });
+const parsed = parseOutput(raw, { roles: rolesOnMain(), batch, history, hiccups });
 if (!parsed.ok) throw new Error(`Consolidation's answer doesn't validate; nothing was posted (Q99):\n- ${parsed.problems.join('\n- ')}`);
 const { output } = parsed;
 
-if (!output.lessons.length) {
-  summary(`Nothing new to learn from ${batch.length} new Diary entries, so no pull request.\n\n${output.summary}`);
-  for (const f of output.flagged) summary(`Flagged, not proposed: **${f.title}** (${f.role}): ${f.text}\nClashes with: ${f.clash}`);
-  process.exit(0);
-}
-
 // Q95 again, since a manual and a scheduled run can overlap (their Apply jobs queue one after the other).
+// The run that opened it read the same hiccups, so this one opens no ticket either.
 const open = (await all<{ number: number; user: { login: string } | null; labels: { name: string }[] }>('/pulls?state=open', 300)).find(
   (p) => p.user?.login === BOT && p.labels.some((l) => l.name === LABEL),
 );
 if (open) {
-  summary(`Lesson pull request #${open.number} opened meanwhile, so this run opens none (Q95).`);
+  summary(`Lesson pull request #${open.number} opened meanwhile, so this run opens no pull request and no ticket (Q95).`);
+  process.exit(0);
+}
+
+// #177: the hiccup tickets, before the pull request so it can list them. Earlier
+// Consolidation tickets are chesamel-bot's issues (open or closed) with a marker.
+const earlier = (await all<{ body: string | null; user: { login: string } | null; pull_request?: unknown }>(`/issues?state=all&creator=${encodeURIComponent(BOT)}`, 3000))
+  .filter((i) => !i.pull_request && i.user?.login === BOT)
+  .map((i) => hiccupsOf(i.body))
+  .filter((ids) => ids.length);
+const pick = ticketsToOpen(output.repeats ?? [], hiccups, earlier);
+const opened: { number: number; title: string }[] = [];
+for (const r of pick.open) {
+  const issue = await post<{ number: number; title: string }>('/issues', hiccupTicket(r, { batch: name, run }));
+  opened.push({ number: issue.number, title: issue.title });
+}
+for (const s of pick.skipped) summary(`Repeat not ticketed, ${s.why}: **${s.repeat.title}** (${s.repeat.hiccups.join(', ')})`);
+const tickets = { opened, unopened: pick.unopened };
+
+if (!output.lessons.length) {
+  summary(`Nothing new to learn from ${batch.length} new Diary entries, so no pull request.\n\n${output.summary}`);
+  for (const f of output.flagged) summary(`Flagged, not proposed: **${f.title}** (${f.role}): ${f.text}\nClashes with: ${f.clash}`);
+  summary(ticketsSection(opened, pick.unopened));
   process.exit(0);
 }
 
@@ -110,7 +140,8 @@ const pr = await post<{ number: number; html_url: string }>('/pulls', {
   title: prTitle(batchName, lessons.length),
   head: branch,
   base: 'main',
-  body: prBody({ batch: batchName, lessons, flagged: output.flagged, batchEntries: batch, summary: output.summary, why, run }),
+  body: prBody({ batch: batchName, lessons, flagged: output.flagged, batchEntries: batch, summary: output.summary, why, run, tickets }),
 });
 await post(`/issues/${pr.number}/labels`, { labels: [LABEL] });
 summary(`Opened ${pr.html_url} with ${lessons.length} Lesson${lessons.length === 1 ? '' : 's'} from ${batch.length} new Diary entries.`);
+summary(ticketsSection(opened, pick.unopened));
