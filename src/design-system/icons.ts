@@ -55,6 +55,7 @@ import Spotify from './icons/spotify.svg';
 import X from './icons/x.svg';
 import YouTube from './icons/youtube.svg';
 import CardDots from './icons/card-dots.svg';
+import SortArrow from './icons/sort-arrow.svg';
 
 export interface IconEntry {
   // An Astro component that draws an <svg>: a Lucide icon or an imported file.
@@ -101,6 +102,9 @@ export const interfaceIcons = {
   share: outline(Share2),
   smartphone: outline(Smartphone),
   sun: outline(Sun),
+  // Live's own arrow on the Careers "Sorting" control (#69), copied from its
+  // inline SVG: an 8 x 5 chevron, stroked 1.75. Size it w-2 h-1.25.
+  'sort-arrow': outline(SortArrow),
 };
 
 export const brandIcons = {

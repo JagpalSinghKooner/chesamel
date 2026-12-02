@@ -51,6 +51,7 @@ import Pager from '../components/molecules/Pager.astro';
 import ReportCard from '../components/molecules/ReportCard.astro';
 import ReportCover from '../components/molecules/ReportCover.astro';
 import CareerCard from '../components/molecules/CareerCard.astro';
+import SortMenu from '../components/molecules/SortMenu.astro';
 import { getNewest, addressOf } from '../content/insight-items';
 import { primaryPillar } from '../content/shared';
 import Sections from '../components/organisms/Sections.astro';
@@ -407,6 +408,24 @@ const brand = paletteValues(themeCss, 'brand');
           employer={sampleRole.data.employer}
           posted={sampleRole.data.posted}
           headingLevel={4}
+        />
+      </div>
+    </StyleGuideSample>
+    <StyleGuideSample
+      title="Sorting control"
+      text="Above the Careers job cards, with the “Query Found” count beside it. Opens a list of live’s options; each loads the page again with ?sort=… Full width below 768px."
+      contained
+    >
+      <div class="pb-48">
+        <SortMenu
+          id="style-guide-sort"
+          label="Sorting:"
+          options={[
+            { value: 'new', label: 'New' },
+            { value: 'old', label: 'Old' },
+            { value: 'title-az', label: 'A-Z' },
+            { value: 'title-za', label: 'Z-A' },
+          ]}
         />
       </div>
     </StyleGuideSample>
