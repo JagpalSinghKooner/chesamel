@@ -196,8 +196,7 @@ test.describe('the review workflow', () => {
       'Bash(git diff:*)',
       'Bash(git -C pr diff:*)',
       'Bash(node tools/scripts/measure-live/measure.mjs:*)',
-      'Bash(BASE=https://0123abcd.chesamel.pages.dev TAG=preview node tools/scripts/measure-live/measure.mjs:*)',
-      'Bash(env BASE=https://0123abcd.chesamel.pages.dev TAG=preview node tools/scripts/measure-live/measure.mjs:*)',
+      'Bash(node tools/scripts/measure-live/measure.mjs --base=https://0123abcd.chesamel.pages.dev --tag=preview:*)',
     ]);
     for (const t of ['Edit', 'Write', 'WebFetch', 'WebSearch', 'Bash(gh:*)', 'Bash(git push:*)']) expect(banned).toContain(t);
     expect(reviewerTools('https://evil.example.com').allowed.some((t) => t.includes('evil'))).toBe(false);

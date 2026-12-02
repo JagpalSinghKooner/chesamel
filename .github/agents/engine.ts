@@ -266,6 +266,9 @@ export function whichCap(cap: string, result: string, minutes: number, limit = 1
   return null;
 }
 
+/** The scripts in scripts/measure-live/ a Role that opens pull requests may run (#153). Each reads only chesamel.com, our local build or a Preview (args.mjs). */
+export const MEASURE_SCRIPTS = ['measure.mjs', 'colours.mjs', 'shots.mjs', 'motion.mjs', 'text.mjs'] as const;
+
 /** The Developer's allowed and banned tools (#17 item 3). A ban wins over an allow. */
 export function developerTools(ticket: number) {
   const allowed = [
@@ -281,9 +284,10 @@ export function developerTools(ticket: number) {
     'Bash(npm test:*)',
     'Bash(npx playwright:*)',
     'Bash(npx astro:*)',
-    'Bash(node scripts/measure-live/:*)',
-    'Bash(BASE=http://localhost:4321 TAG=ours node scripts/measure-live/:*)',
-    'Bash(env BASE=http://localhost:4321 TAG=ours node scripts/measure-live/:*)',
+    // #153: one rule per script. `:*` needs a space after the prefix, so a
+    // folder prefix never matched, and an allow rule never matches past
+    // BASE=… in front: the scripts take --ours or --base= instead.
+    ...MEASURE_SCRIPTS.map((s) => `Bash(node scripts/measure-live/${s}:*)`),
     'Bash(python3 scripts/measure-live/compare.py:*)',
     'Bash(git:*)',
     'Bash(ls:*)',

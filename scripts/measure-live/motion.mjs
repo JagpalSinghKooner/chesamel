@@ -7,7 +7,7 @@
 //
 //   node scripts/measure-live/motion.mjs /what-we-do/
 //   node scripts/measure-live/motion.mjs --select='.job-card' --shots /careers/
-//   BASE=http://localhost:4321 TAG=ours node scripts/measure-live/motion.mjs /   (ours)
+//   node scripts/measure-live/motion.mjs --ours /   (ours)
 //
 // --select=<css> hovers only the elements matching it (default: links,
 // buttons, summaries and [role="button"]). --shots saves, for the first 3
@@ -16,31 +16,24 @@
 // MAX=40 limits how many elements are hovered per width.
 import { chromium } from '@playwright/test';
 import fs from 'node:fs';
+import { cli } from './args.mjs';
 
-const options = { select: 'a, button, summary, [role="button"]', shots: false };
-const paths = [];
-for (const arg of process.argv.slice(2)) {
-  if (arg.startsWith('--select=')) options.select = arg.slice('--select='.length);
-  else if (arg === '--shots') options.shots = true;
-  else if (arg.startsWith('--')) {
-    console.error(`Unknown option ${arg}: use --select=<css> or --shots.`);
-    process.exit(1);
-  } else if (!arg.startsWith('/')) {
-    console.error(`Page ${arg} must start with /, for example /careers/.`);
-    process.exit(1);
-  } else paths.push(arg);
+// Base, tag and pages from args.mjs (#153); --select and --shots are this script's own (#149).
+const { base, tag, paths, options: given } = cli(['select', 'shots']);
+if (given.shots !== undefined && given.shots !== true) {
+  console.error('--shots takes no value.');
+  process.exit(1);
 }
-if (!options.select.trim()) {
+const options = { select: given.select ?? 'a, button, summary, [role="button"]', shots: given.shots === true };
+if (typeof options.select !== 'string' || !options.select.trim()) {
   console.error('--select needs a CSS selector.');
   process.exit(1);
 }
 
-const tag = process.env.TAG ?? 'live';
 const out = new URL(`./out/${tag}/`, import.meta.url);
 fs.mkdirSync(out, { recursive: true });
 const shotsDir = new URL(`./out/shots/${tag}/`, import.meta.url);
 if (options.shots) fs.mkdirSync(shotsDir, { recursive: true });
-const base = process.env.BASE ?? 'https://chesamel.com';
 const widths = (process.env.WIDTHS ?? '1440,390').split(',').map(Number);
 const max = Number(process.env.MAX ?? 40);
 const MAX_SHOTS = 3;

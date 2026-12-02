@@ -3,24 +3,19 @@
 // weight, colour and box of its text. Writes out/live/<page>_<width>.txt.
 //
 //   node scripts/measure-live/measure.mjs /what-we-do/ /culture/
-//   BASE=http://localhost:4321 node scripts/measure-live/measure.mjs /   (ours)
+//   node scripts/measure-live/measure.mjs --ours /   (ours)
 //   SHOT=1 also saves a full-page screenshot next to each text file.
 //
 // Live's scripts wait for the first mouse move or scroll, so it does both
 // before measuring. See docs/agents/handoff.md.
 import { chromium } from '@playwright/test';
 import fs from 'node:fs';
+import { cli } from './args.mjs';
 
-for (const arg of process.argv.slice(2)) {
-  if (!arg.startsWith('/')) {
-    console.error(`Page ${arg} must start with /, for example /what-we-do/.`);
-    process.exit(1);
-  }
-}
+const { base, tag, paths } = cli();
 
-const out = new URL(`./out/${process.env.TAG ?? 'live'}/`, import.meta.url);
+const out = new URL(`./out/${tag}/`, import.meta.url);
 fs.mkdirSync(out, { recursive: true });
-const base = process.env.BASE ?? 'https://chesamel.com';
 const widths = (process.env.WIDTHS ?? '1440,390').split(',').map(Number);
 
 const measure = () => {
@@ -79,7 +74,7 @@ const measure = () => {
 };
 
 const browser = await chromium.launch();
-for (const path of process.argv.slice(2)) {
+for (const path of paths) {
   for (const width of widths) {
     const page = await browser.newPage({ viewport: { width, height: 900 } });
     await page.goto(base + path, { waitUntil: 'networkidle', timeout: 60000 }).catch(() => {});

@@ -2,27 +2,21 @@
 // out/shots/<TAG>/<page>_<width>_<n>.png, for compare.py.
 //
 //   node scripts/measure-live/shots.mjs /what-we-do/                 (live)
-//   BASE=http://localhost:4321 TAG=ours node scripts/measure-live/shots.mjs /what-we-do/
+//   node scripts/measure-live/shots.mjs --ours /what-we-do/
 //
 // WIDTHS=1440 limits the widths, ONLY=0,1 the segments, MOTION=1 keeps motion on.
 import { chromium } from '@playwright/test';
 import fs from 'node:fs';
+import { cli } from './args.mjs';
 
-for (const arg of process.argv.slice(2)) {
-  if (!arg.startsWith('/')) {
-    console.error(`Page ${arg} must start with /, for example /what-we-do/.`);
-    process.exit(1);
-  }
-}
+const { base, tag, paths } = cli();
 
-const base = process.env.BASE ?? 'https://chesamel.com';
-const tag = process.env.TAG ?? 'live';
 const widths = (process.env.WIDTHS ?? '1440,390').split(',').map(Number);
 const seg = Number(process.env.SEG ?? 2000);
 const dir = new URL(`./out/shots/${tag}/`, import.meta.url);
 fs.mkdirSync(dir, { recursive: true });
 const browser = await chromium.launch();
-for (const path of process.argv.slice(2)) {
+for (const path of paths) {
   for (const width of widths) {
     const page = await browser.newPage({ viewport: { width, height: 900 }, reducedMotion: process.env.MOTION ? 'no-preference' : 'reduce' });
     // A cookie choice already made, so our consent bar doesn't cover the page.
