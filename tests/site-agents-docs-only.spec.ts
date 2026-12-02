@@ -108,7 +108,9 @@ test.describe('the workflows', () => {
   test('Build and test still builds and tests on every other pull request', () => {
     const block = job('ci.yml', 'shard');
     for (const cmd of ['npm ci', 'npm run check', 'npm run check:toolkit', 'npm test']) {
-      expect(steps(block).some((s) => s.includes(cmd) && s.includes(FULL)), cmd).toBe(true);
+      // npm test sits inside the shard's script (#164); the others are their own step.
+      const has = (s: string) => (cmd === 'npm test' ? /\n\s+npm test -- /.test(s) : s.startsWith(`run: ${cmd}\n`));
+      expect(steps(block).some((s) => has(s) && s.includes(FULL)), cmd).toBe(true);
     }
   });
 
