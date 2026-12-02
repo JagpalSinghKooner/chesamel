@@ -14,6 +14,7 @@
 
 import { BOT, IN_PROGRESS, READY, notFrontier, roleOf, roleTitle, type Ticket } from './engine.ts';
 import { APPROVAL_ONLY_MARKER, MAX_ROUNDS, quiet } from './review-rules.ts';
+import { productionSection } from './production-rules.ts';
 
 export const LABEL = 'status';
 export const TITLE = 'Site Agent status';
@@ -41,7 +42,7 @@ export type CheckName = (typeof CHECKS)[number][0];
  */
 export const isAgentWorkflow = (path: string) => {
   const file = path.split('/').pop() ?? '';
-  return file.startsWith('role-') || ['forwarder.yml', 'dispatcher.yml', 'review.yml', 'diary.yml', 'diary-relay.yml', 'consolidation.yml', 'status.yml'].includes(file);
+  return file.startsWith('role-') || ['forwarder.yml', 'dispatcher.yml', 'review.yml', 'diary.yml', 'diary-relay.yml', 'consolidation.yml', 'status.yml', 'production-check.yml', 'production-hold.yml'].includes(file);
 };
 
 // ---------------------------------------------------------------- input
@@ -96,7 +97,12 @@ export interface StatusInput {
   failedRuns: Run[];
   /** Consolidation's last run: the newest schedule or manual run whose `Apply` job succeeded (#26). */
   consolidation: Run | null;
-  // #175 (Q115): its pull request adds `production` here, from productionSection()'s input.
+  /**
+   * Production's state (#175, Q115): the lowest open `production-red` issue,
+   * and the newest successful push run of production-check.yml (the last good
+   * deploy). status.ts always sets it; left out, the section is too.
+   */
+  production?: { redIssue: number | null; lastGood: { sha: string; at: string } | null };
 }
 
 // ---------------------------------------------------------------- formatting
@@ -217,7 +223,10 @@ export function sections(input: StatusInput): string {
     blocked(input.ready),
     merged(input.merged),
     harness(input),
-    // #175 (Q115): productionSection() goes here.
+    // #175 (Q115). An absolute time, like every other line here (Q116).
+    ...(input.production
+      ? [productionSection({ redIssue: input.production.redIssue, lastGoodSha: input.production.lastGood?.sha ?? null, lastGoodAt: input.production.lastGood ? when(input.production.lastGood.at) : null })]
+      : []),
   ].join('\n\n');
 }
 
