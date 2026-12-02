@@ -2,7 +2,7 @@
 date: 2026-12-02
 ticket: 145
 cost: three build runs that ended without a pull request or a question, each a needs-human stop and a restart
-followUp: none
+followUp: "#156 (Role runs say why they stopped)"
 ---
 
 ## What happened
