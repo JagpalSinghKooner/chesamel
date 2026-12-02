@@ -195,6 +195,13 @@ export function inOrder(tickets: NewTicket[]): NewTicket[] {
 export const quietMentions = (text: string) =>
   text.replace(/(^|[^\w`])@([A-Za-z0-9](?:[A-Za-z0-9-]{0,38}))\b/g, (m, pre: string, login: string) => (login === PROJECT_MANAGER ? m : `${pre}\`@${login}\``));
 
+/**
+ * #158: every @mention put in backticks, the Project Manager's included, for a
+ * note posted on a ticket outside the request, so it pings no one there.
+ */
+export const quietAllMentions = (text: string) =>
+  text.replace(/(^|[^\w`])@([A-Za-z0-9](?:[A-Za-z0-9-]{0,38}))\b/g, (_m, pre: string, login: string) => `${pre}\`@${login}\``);
+
 const QUOTE_LIMIT = 6000;
 
 /**
@@ -277,7 +284,7 @@ export function overlapComment(request: number, opened: number[], note: string):
     '',
     `The Coordinator found that request #${request} overlaps this ticket. Its Role ticket${opened.length === 1 ? '' : 's'}: ${list}.`,
     '',
-    quietMentions(note.trim()),
+    quietAllMentions(note.trim()),
     '',
   ].join('\n');
 }

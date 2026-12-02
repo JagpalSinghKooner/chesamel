@@ -81,13 +81,14 @@ test('apply: only an open issue outside the request and its children gets the co
   expect(relatedSkip(issue(161), 148, children)).toBe("one of the request's children");
 });
 
-test('apply: the comment names the request and its new tickets, carries a marker, and quiets strangers', () => {
+test('apply: the comment names the request and its new tickets, carries a marker, and quiets every mention', () => {
   const body = overlapComment(148, [161, 160], 'Item 3 is covered; ask @someone-else, or @JagpalSinghKooner.');
   expect(body.startsWith(overlapMark(148, [160, 161]))).toBe(true);
   expect(body).toContain('## Overlap with #148');
   expect(body).toContain('Its Role tickets: #161, #160.');
   expect(body).toContain('`@someone-else`');
-  expect(body).toContain(' @JagpalSinghKooner.');
+  expect(body).toContain('`@JagpalSinghKooner`.');
+  expect(body).not.toMatch(/(^|[^`])@JagpalSinghKooner/);
   expect(overlapComment(148, [160], 'n')).toContain('Its Role ticket: #160.');
 });
 
@@ -124,4 +125,11 @@ test('run rules: in mode split the Coordinator looks for overlapping tickets and
   expect(split).toContain('To change: #<n>');
   expect(split).toContain('ADR-0009');
   expect(split).toContain('`related`');
+});
+
+test("run rules: the summary and each note carry no @mention, since the apply step adds the Project Manager's", () => {
+  const run = readFileSync('.github/agents/run-coordinator.md', 'utf8');
+  expect(run).toContain('The `summary` and each `note` carry no @mention of anyone, `@JagpalSinghKooner` included');
+  expect(run).toContain("the apply step adds the Project Manager's mention itself");
+  expect(run).toMatch(/- `summary`: [^\n]*with no @mention/);
 });
