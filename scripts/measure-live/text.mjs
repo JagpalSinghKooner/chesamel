@@ -1,8 +1,9 @@
 // Writes a page's full text and every image's src and alt, in reading order,
 // into out/text/<TAG>/<page>.txt (#153). For copying live's wording and alt
 // text word for word: unlike WebFetch it never cuts a long page short, and it
-// keeps text that is hidden until clicked (a bio behind "Read full bio", a
-// slide off screen), marked [hidden].
+// keeps text that is in the page but hidden (a closed panel, a slide off
+// screen), marked [hidden]. Text a page fetches only on a click (live's
+// Founders' bios) isn't in the page, so it isn't here either.
 //
 //   node scripts/measure-live/text.mjs /who-we-are/ /our-team/          (live)
 //   node scripts/measure-live/text.mjs --ours /who-we-are/

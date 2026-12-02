@@ -7,8 +7,8 @@
 //     item, a div, a card link…), so text placed straight in a div gets its
 //     own line instead of joining a page-wide one;
 //   - <br> is a line break (the line goes on, indented), never glued words;
-//   - text in a hidden block is kept and marked [hidden] (a bio behind a
-//     button, a slide off screen); text hidden inside a visible block is left
+//   - text in a hidden block is kept and marked [hidden] (a closed panel, a
+//     slide off screen); text fetched only on a click isn't in the page; text hidden inside a visible block is left
 //     out, as on screen;
 //   - a link inside a sentence stays in the sentence, and its address follows
 //     on its own `link:` line;
