@@ -90,7 +90,7 @@ test.describe('the workflows', () => {
       expect(block).toContain('else echo "only=false"');
       expect(block).toContain('pull-requests: read');
       for (const step of steps(block)) {
-        if (/^(run: |name: (Check|Install))/.test(step) && !step.includes('only == ')) {
+        if (/^(run: |name: (Check|Install|Run))/.test(step) && !step.includes('only == ')) {
           expect(step, `step "${step.split('\n')[0]}" is skipped only on docs only`).toContain(FULL);
         }
       }
@@ -108,7 +108,7 @@ test.describe('the workflows', () => {
   test('Build and test still builds and tests on every other pull request', () => {
     const block = job('ci.yml', 'shard');
     for (const cmd of ['npm ci', 'npm run check', 'npm run check:toolkit', 'npm test']) {
-      expect(steps(block).some((s) => s.startsWith(`run: ${cmd}`) && s.includes(FULL)), cmd).toBe(true);
+      expect(steps(block).some((s) => s.includes(cmd) && s.includes(FULL)), cmd).toBe(true);
     }
   });
 

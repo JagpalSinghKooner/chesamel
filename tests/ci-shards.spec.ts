@@ -2,6 +2,7 @@ import { test, expect } from '@playwright/test';
 import { readFileSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
 import { ciGreen, redReasons, type CheckRun } from '../.github/agents/review-rules';
+import { listedTests, roundRobin, shardList, testListLine, type ListedTest } from '../scripts/test-shard';
 
 // Sharded tests (#164): ci.yml splits the Playwright run across 3 shard jobs,
 // and one final job, `Build and test`, reports the result the ruleset requires.
@@ -30,9 +31,13 @@ test.describe('the shard jobs', () => {
     expect(upload).toContain('name: playwright-report-shard-${{ matrix.shard }}-of-3');
   });
 
-  test("each shard builds the site itself and runs its third of the tests, never against a Preview", () => {
-    const run = steps(shard).find((s) => s.startsWith('run: npm test'));
-    expect(run).toContain('npm test -- --shard=${{ matrix.shard }}/3');
+  test("each shard builds the site itself and runs every third test, never against a Preview (Q4)", () => {
+    const run = steps(shard).find((s) => s.startsWith("name: Run this shard's tests"));
+    expect(run).toContain('SHARD: ${{ matrix.shard }}');
+    expect(run).toContain('if node scripts/test-shard.ts "$SHARD" 3 "$list"; then');
+    expect(run).toContain('npm test -- --test-list="$list"');
+    // No list, still a third of the tests.
+    expect(run).toContain('npm test -- --shard="$SHARD/3"');
     // No BASE_URL, so playwright.config.ts's webServer builds and serves dist/.
     expect(shard).not.toContain('BASE_URL');
   });
@@ -40,6 +45,7 @@ test.describe('the shard jobs', () => {
   test('2 workers on CI (#145 measured 4 as no faster) and a fresh build per run', () => {
     const config = readFileSync('playwright.config.ts', 'utf8');
     expect(config).toContain('workers: process.env.CI ? 2 : undefined');
+    expect(config).toContain('fullyParallel: true');
     expect(config).toContain('command: `npm run build && npm run serve -- ${PORT}`');
   });
 
@@ -112,5 +118,44 @@ test.describe("the Reviewer's reading of the checks with shards beside them", ()
 
   test('a skipped `Build and test` is not green', () => {
     expect(ciGreen([...shards('failure', 'success', 'success'), run('Build and test', 'skipped'), ...others])).toBe(false);
+  });
+});
+
+test.describe('the round-robin split (Q4)', () => {
+  const t = (file: string, ...titles: string[]): ListedTest => ({ project: 'chromium', file, titles });
+
+  test('every test lands in exactly one shard, each file spread over all of them', () => {
+    const tests = Array.from({ length: 10 }, (_, k) => k);
+    const shards = [1, 2, 3].map((i) => roundRobin(tests, i, 3));
+    expect(shards).toEqual([[0, 3, 6, 9], [1, 4, 7], [2, 5, 8]]);
+    expect(shards.flat().sort((a, b) => a - b)).toEqual(tests);
+    expect(() => roundRobin(tests, 4, 3)).toThrow();
+    expect(() => roundRobin(tests, 0, 3)).toThrow();
+  });
+
+  test("reads Playwright's JSON listing in order, describes included and file titles left out", () => {
+    const report = {
+      suites: [
+        {
+          title: 'a.spec.ts',
+          file: 'a.spec.ts',
+          specs: [{ title: 'top', file: 'a.spec.ts', tests: [{ projectName: 'chromium' }] }],
+          suites: [{ title: 'group', file: 'a.spec.ts', specs: [{ title: 'inner', file: 'a.spec.ts', tests: [{ projectName: 'chromium' }] }] }],
+        },
+        { title: 'b.spec.ts', file: 'b.spec.ts', specs: [{ title: 'only', file: 'b.spec.ts', tests: [{ projectName: 'chromium' }] }] },
+      ],
+    };
+    expect(listedTests(report)).toEqual([t('a.spec.ts', 'top'), t('a.spec.ts', 'group', 'inner'), t('b.spec.ts', 'only')]);
+  });
+
+  test('writes test-list lines, and refuses a title the format would misread', () => {
+    expect(testListLine(t('a.spec.ts', 'group', 'x > y'))).toBe('[chromium] › a.spec.ts › group › x > y');
+    expect(testListLine(t('a.spec.ts', 'a › b'))).toBeNull();
+    expect(testListLine(t('a.spec.ts', ' padded'))).toBeNull();
+    expect(testListLine(t('a.spec.ts', ''))).toBeNull();
+    // One unwritable title means no list at all, so ci.yml falls back to --shard.
+    expect(() => shardList([t('a.spec.ts', 'ok'), t('a.spec.ts', 'a › b')], 1, 3)).toThrow();
+    expect(() => shardList([], 1, 3)).toThrow();
+    expect(shardList([t('a.spec.ts', 'one'), t('a.spec.ts', 'two'), t('b.spec.ts', 'three')], 2, 3)).toBe('[chromium] › a.spec.ts › two\n');
   });
 });
