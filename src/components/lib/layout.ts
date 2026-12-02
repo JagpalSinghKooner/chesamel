@@ -42,6 +42,8 @@ const steps = {
   '60/130': ['pt-15 lg:pt-32.5', 'pb-15 lg:pb-32.5'],
   // Listings and an Insight's own page.
   '64/80': ['pt-16 lg:pt-20', 'pb-16 lg:pb-20'],
+  // Live's 126px: the Pillar cards' "How we add value" (the homepage, Our Work).
+  '126': ['pt-31.5', 'pb-31.5'],
   // Live's 128px: the foot of an Insight's hero with no meta row (#44).
   '128': ['pt-32', 'pb-32'],
   // Live's 70/110px: most content Sections. The default.

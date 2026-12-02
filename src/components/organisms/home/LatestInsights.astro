@@ -24,7 +24,7 @@ const filters = [
 const insights = (await getBlogPosts()).slice(0, 3).map(summarisePost);
 ---
 
-<Band labelledby="latest-insights" tone="muted" data-pagefind-ignore>
+<Band labelledby="latest-insights" tone="muted" space={{ top: '80/150', bottom: '60' }} data-pagefind-ignore>
   <Container>
     <div class="flex flex-col gap-6 lg:flex-row lg:items-center lg:justify-between">
       <Heading level={2} look="heading-2" id="latest-insights">Latest Insights</Heading>

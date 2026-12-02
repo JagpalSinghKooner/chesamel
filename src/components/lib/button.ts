@@ -70,7 +70,7 @@ export const compactControl = 'px-5 py-3 text-base leading-none';
 // 17px by 18px inside a 1px border (the `light` and `outline` tones).
 export type ButtonSize = 'md' | 'lg';
 export const buttonSize = (size: ButtonSize, tone: ButtonTone) =>
-  size === 'md' ? 'px-5 py-4 text-base' : ['h-14 text-meta-phone lg:text-xl', tone === 'light' || tone === 'outline' ? 'px-4.5 py-4.25' : 'px-4.75 py-4.5'];
+  size === 'md' ? 'px-5 py-4 text-base' : ['h-14 text-meta-phone lg:text-xl leading-none', tone === 'light' || tone === 'outline' ? 'px-4.5 py-4.25' : 'px-4.75 py-4.5'];
 
 export interface ButtonAction {
   label: string;
