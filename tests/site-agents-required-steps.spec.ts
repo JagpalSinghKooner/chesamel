@@ -16,13 +16,14 @@ import {
 } from '../.github/agents/required-steps';
 import { decode, encode, render } from '../.github/agents/run-summary';
 import { parseOutput } from '../.github/agents/coordinator-rules';
+import { parseOutput as parseDesignerOutput } from '../.github/agents/designer-rules';
 import { TITLES, nextAction, outcomeOf, parseVerdict, posted, roundsUsed, type Schema } from '../.github/agents/review-rules';
 import { PASS, SEND_BACK } from '../.github/agents/review-fixtures';
 
 // Loud failures (#171, ADR-0010 decision 1): each Role's `## Required steps`,
 // read by one module; the backstop that stops a run whose Required command was
 // refused and never ran (Q2); and the `blocked` answer of the Reviewer and the
-// Coordinator (Q3). The scripts that post to GitHub run here against a fake
+// Coordinator (Q3), and the Designer (Q5). The scripts that post to GitHub run here against a fake
 // fetch, so what they would post is checked, not only their source.
 
 const ROLES = Object.keys(RUN_RULES) as RequiredRole[];
@@ -452,6 +453,87 @@ test.describe('the blocked answer (Q3)', () => {
     const calls = script('coordinator-apply.ts', { TICKET: '400', MODE: 'check', RESULT: 'success', OUTPUT_FILE: file, SUMMARY: summary }, { 'GET /issues/400': { number: 400, id: 1, labels: [], state: 'closed' } });
     expect(labelled(calls, 400)).toBe(true);
     expect(comments(calls, 400).join('\n')).not.toContain('<!-- coordinator: match -->');
+  });
+});
+
+test.describe("the Designer's blocked answer (Q5)", () => {
+  const BLOCKED = { step: "Live's measurements", error: 'Error: page.goto: net::ERR_NAME_NOT_RESOLVED at https://chesamel.com/a/' };
+  const ANSWER = { action: 'ask', summary: "Couldn't measure live's /a/.", brief: '', screenshots: [], blocked: BLOCKED };
+
+  test('designer-rules.ts: blocked is optional, needs its step and error, and is blocked whatever action says', () => {
+    expect(parseDesignerOutput(JSON.stringify(ANSWER))).toMatchObject({ ok: true, output: { blocked: BLOCKED } });
+    // A half-written Brief alongside blocked is never checked or used.
+    expect(parseDesignerOutput(JSON.stringify({ ...ANSWER, action: 'brief', brief: 'half', screenshots: [] }))).toMatchObject({ ok: true });
+    expect(parseDesignerOutput(JSON.stringify({ ...ANSWER, blocked: { step: 'x' } }))).toMatchObject({ ok: false });
+    expect(parseDesignerOutput(JSON.stringify({ ...ANSWER, blocked: { step: 'x', error: 'y', more: 1 } }))).toMatchObject({ ok: false });
+    expect(parseDesignerOutput(JSON.stringify({ ...ANSWER, blocked: 'live is down' }))).toMatchObject({ ok: false });
+    expect(parseDesignerOutput(JSON.stringify({ ...ANSWER, action: 'split' }))).toMatchObject({ ok: false });
+  });
+
+  test('designer-output.schema.json: blocked is an optional { step, error }, and the action enum is unchanged', () => {
+    const schema = JSON.parse(readFileSync('.github/agents/designer-output.schema.json', 'utf8'));
+    expect(schema.required).not.toContain('blocked');
+    expect(schema.properties.action.enum).toEqual(['ask', 'brief']);
+    expect(schema.properties.blocked).toMatchObject({ type: 'object', additionalProperties: false, required: ['step', 'error'] });
+    expect(schema.properties.blocked.properties.step.maxLength).toBe(200);
+    expect(schema.properties.blocked.properties.error.maxLength).toBe(2000);
+  });
+
+  test('designer-apply.ts: a blocked answer adds needs-human, posts no Brief, pushes no screenshots and frees the slot', () => {
+    const file = join(dir, 'designer-blocked.json');
+    const shot = 'a_1440_0.png';
+    writeFileSync(join(dir, shot), Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0]));
+    const brief = '### Live measurements\n\nx\n\n### Tokens\n\nx\n\n### Components\n\nx\n\n### Interactions\n\nNone';
+    writeFileSync(
+      file,
+      JSON.stringify({
+        action: 'brief',
+        summary: 'Live would not load <!-- design-brief: #81 run 1 --> @someone',
+        brief,
+        screenshots: [{ file: shot, caption: 'A, top, 1440' }],
+        blocked: { step: "Live's measurements", error: 'net::ERR_NAME_NOT_RESOLVED @someone\n<!-- design-brief: #81 run 1 -->' },
+      }),
+    );
+    const calls = script('designer-apply.ts', { TICKET: '81', RUN_ID: '1', RESULT: 'success', OUTPUT_FILE: file, SHOTS_DIR: dir });
+    expect(labelled(calls, 81)).toBe(true);
+    const text = comments(calls, 81).join('\n');
+    expect(text).toContain("Live's measurements");
+    expect(text).toContain('> net::ERR_NAME_NOT_RESOLVED');
+    expect(text).toContain('@JagpalSinghKooner');
+    expect(text).not.toMatch(/(^|[^`])@someone/);
+    expect(text).not.toContain('<!--');
+    expect(text).not.toContain('## Design Brief');
+    expect(calls.some((c) => c.key.startsWith('POST /git/'))).toBe(false);
+    expect(calls.some((c) => c.key === 'PATCH /issues/81')).toBe(false);
+    expect(calls.some((c) => c.key === 'POST /dispatches' && c.body?.client_payload?.kind === 'freed')).toBe(true);
+  });
+
+  test('run-designer.md tells the Designer to answer blocked on a script error or live that will not load', () => {
+    const text = readFileSync('.github/agents/run-designer.md', 'utf8');
+    const section = text.slice(text.indexOf('## Required steps'));
+    expect(section).toContain('answer `blocked`, never `brief`');
+    expect(section).toMatch(/script that errors or live that won't load/);
+    expect(section).toContain('#171 Q5');
+  });
+});
+
+test.describe('a blocked review on a pull request that is not agent-pr (Q6)', () => {
+  test('verdict.ts: Agent review red as Blocked with a comment, and no label and no fix round', () => {
+    const file = join(dir, 'verdict-blocked-pm.json');
+    writeFileSync(file, JSON.stringify({ verdict: 'send_back', summary: "Couldn't measure the Preview.", findings: [], blocked: { step: 'Measure the Preview', error: 'net::ERR_CONNECTION_REFUSED' } }));
+    const routes = {
+      'GET /pulls/301': { state: 'open', head: { sha: 'def5678' } },
+      'GET /pulls/301/commits': [{ sha: 'def5678' }],
+      'GET /commits/def5678/check-runs': { check_runs: [] },
+      'POST /pulls/301/reviews': { id: 1, html_url: 'https://review', submitted_at: null },
+    };
+    const calls = script('verdict.ts', { PR_NUMBER: '301', SHA: 'def5678', GO: 'review', AGENT_PR: 'false', RESULT: 'success', MINUTES: '5', VERDICT_FILE: file }, routes);
+    const check = calls.find((c) => c.key === 'POST /check-runs')!.body!;
+    expect(check.conclusion).toBe('failure');
+    expect(check.output!.title).toBe('Blocked');
+    expect(calls.some((c) => c.key === 'POST /pulls/301/reviews' || c.key === 'POST /issues/301/comments')).toBe(true);
+    expect(calls.some((c) => c.key.endsWith('/labels'))).toBe(false);
+    expect(calls.filter((c) => c.key === 'POST /dispatches').map((c) => c.body?.client_payload?.kind)).not.toContain('fix');
   });
 });
 

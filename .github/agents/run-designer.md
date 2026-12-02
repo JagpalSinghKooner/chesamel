@@ -23,6 +23,8 @@ Anything else is refused.
 
 `{ "action": "ask" | "brief", "summary": "…", "brief": "…", "screenshots": [ { "file": "…", "caption": "…" } ] }`
 
+plus, only when a Required step couldn't run, `"blocked": { "step": "…", "error": "…" }` (see Required steps below).
+
 - **`ask`**, when a choice the design needs isn't answered by the ticket's Settled decisions or the Project Manager's comments. Never settle it yourself. `summary` is one question, with your recommendation and the options, without an @mention (the apply step adds the Project Manager's); `brief` is `""` and `screenshots` is `[]`. The ticket gets `needs-info`, and the Project Manager's answer restarts you.
 - **`brief`**, otherwise. `summary` is one or two lines on what the Brief covers. `brief` is the Design Brief in Markdown, with `###` headings only (the apply step adds `## Design Brief` above it), and must have these four sections:
   - `### Live measurements`: live's measured values for every Section the change touches, at 1440px and 390px, as a table (Section, property, live 1440, live 390), from `measure.mjs` and `colours.mjs`.
@@ -43,4 +45,4 @@ The steps below are **Required** whenever their condition holds (ADR-0010 decisi
 - **Live's screenshots**, for every page the ticket touches: `node scripts/measure-live/shots.mjs /page/`
 - **Live's interaction timings**, for a change with hover, focus, open or reveal states: `node scripts/measure-live/motion.mjs /page/`
 
-**If you can't do a Required step, never answer `brief`.** A refused command, a script that errors or live that won't load means the Brief would rest on guesses: never work around it, never fill a measurement from memory, a summary or the Design System. A Required command refused and never run afterwards stops the run by itself: the apply step adds `needs-human`, names the step, quotes the refusal and posts no Brief, whatever you answer (#171 Q2). A command refused once that then runs is fine: carry on.
+**If you can't do a Required step, answer `blocked`, never `brief`** (#171 Q5). A refused command, a script that errors or live that won't load means the Brief would rest on guesses: never work around it, never fill a measurement from memory, a summary or the Design System. Add `"blocked": { "step": "<the step's name above>", "error": "<the error, quoted as printed>" }` to your answer, with `action` `ask`, `summary` saying in plain words what you couldn't measure, `brief` `""` and `screenshots` `[]`. Whatever else it says, an answer with `blocked` adds `needs-human`, quotes the error and posts no Brief. A Required command refused and never run afterwards stops the run by itself: the apply step adds `needs-human`, names the step, quotes the refusal and posts no Brief, whatever you answer (#171 Q2). A command refused once that then runs is fine: carry on.

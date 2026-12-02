@@ -15,12 +15,15 @@
 // and frees the slot. So does a Required step (`## Required steps` in
 // run-designer.md) whose command was refused and never ran afterwards, even
 // when the answer is a Brief (#171 Q2): no Brief is posted from such a run.
+// And so does a `blocked` answer (#171 Q5), the Designer saying it couldn't do
+// a Required step (a script error, live that won't load): no Brief, no
+// screenshots, the error quoted with markers and @mentions neutralised.
 
 import { existsSync, readFileSync, statSync } from 'node:fs';
 import { BOT, IN_PROGRESS, NEEDS_HUMAN, NEEDS_INFO, PROJECT_MANAGER, parentDone, whichCap } from './engine.ts';
 import { decode, render } from './run-summary.ts';
-import { blockedReason } from './required-steps.ts';
-import { quietMentions } from './coordinator-rules.ts';
+import { blockedAnswerText, blockedReason } from './required-steps.ts';
+import { quietAllMentions, quietMentions } from './coordinator-rules.ts';
 import {
   DESIGNER_TIMEOUT_MINUTES,
   MAX_SCREENSHOT_BYTES,
@@ -132,6 +135,11 @@ async function main() {
   const parsed = parseOutput(readFileSync(file, 'utf8'));
   if (!parsed.ok) return stop(`its answer didn't validate:\n\n${parsed.problems.map((p) => `- ${p}`).join('\n')}`);
   const { action, summary, brief, screenshots } = parsed.output;
+
+  // #171 Q5: never a Brief resting on a step that couldn't run.
+  // The model's words can't forge a marker (a posted Brief) or @mention anyone.
+  const safe = (t: string) => quietAllMentions(t).replace(/<!--/g, '&lt;!--');
+  if (parsed.output.blocked) return stop(`${safe(blockedAnswerText(parsed.output.blocked))}\n\n${safe(summary.trim())}`);
 
   if (action === 'ask') {
     await post(`/issues/${ticket}/labels`, { labels: [NEEDS_INFO] });
