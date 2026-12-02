@@ -104,6 +104,8 @@ Done when you can name every acceptance criterion, every settled decision and ev
 
 A choice the ticket doesn't settle stops the work: `needs-info`, a comment with the question that @mentions the Project Manager, and wait for the answer. The Project Manager answers by commenting from their own account (`JagpalSinghKooner`), and that comment restarts the ticket. A comment from anyone else does not, and nor does one from `chesamel-bot`, which chats also post as (ADR-0009, decision 15). The same goes for `needs-human`. Record each answer as a comment on the ticket. An answer that outlives the ticket also goes into the repo (`GLOSSARY.md`, an ADR or a `src/data/` file), and the ticket links to where.
 
+**Evidence for facts** (ADR-0010 decision 5, #174). In a handoff, a Design Brief, a Coordinator's ticket or a comment that changes another ticket, every factual claim about live, production or how the system works names what it checked (the command and what it printed, or a link), or starts with "Unverified:". An "Unverified:" claim, or an unsourced one, that reaches you is something to check before acting on it, never settled. Local windows and Deciding chats follow it too. The full rule is in `site-agents/company-knowledge.md`.
+
 **Log every error or hiccup** (a flaky test, a tool or permission in the way, a ticket that contradicts itself, work left behind) as its own file in `docs/agents/hiccups/`, named `<YYYY-MM-DD>-<ticket>-<slug>.md`, in the same pull request, so the Project Manager can see what keeps going wrong and fix it. A new hiccup file doesn't make the pull request wait for the Project Manager; changing or deleting an existing one does (ADR-0010 decision 3, #173). The shape is in `docs/agents/hiccups.md`. Never add a row to that file's table: one file per hiccup means two pull requests never edit the same lines (#131).
 
 ## Parallel windows (#131)
@@ -160,5 +162,7 @@ Every script takes `--ours` (our local build at `http://localhost:4321`, tag `ou
    ```
 
    Write only what the next window cannot learn from the code, the ticket, or git history.
+
+   **Every fact names its source** (ADR-0010 decision 5, #174): a claim about live, production or how the system works names what it checked (the command and what it printed, or a link), or starts with "Unverified:". The Reviewer sends back an agent pull request's `## Handoff` with an unsourced claim; review-context.ts lists the lines with no source marker (`unsourcedHandoffLines()` in `.github/agents/review-rules.ts`) for it to judge.
 3. Close the ticket.
 4. Don't start the next ticket yourself. For a Developer pull request (`agent-pr`), the dispatcher posts the handoff, closes the ticket and starts the next frontier ticket (at most 3 at once). A local window's pull request isn't `agent-pr`, so the window posts its own handoff and closes its own ticket, and the merge still fires the dispatcher.
