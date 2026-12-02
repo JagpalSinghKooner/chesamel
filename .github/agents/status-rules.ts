@@ -98,11 +98,13 @@ export interface StatusInput {
   /** Consolidation's last run: the newest schedule or manual run whose `Apply` job succeeded (#26). */
   consolidation: Run | null;
   /**
-   * Production's state (#175, Q115): the lowest open `production-red` issue,
-   * and the newest successful push run of production-check.yml (the last good
-   * deploy). status.ts always sets it; left out, the section is too.
+   * Production's state (#175, Q115): the `production-red` issue that holds
+   * (.github/policy/hold.ts), with `waitsFor` (main's head) when it is closed
+   * but no check has passed there yet (#218), and the newest successful push
+   * run of production-check.yml (the last good deploy). status.ts always sets
+   * it; left out, the section is too.
    */
-  production?: { redIssue: number | null; lastGood: { sha: string; at: string } | null };
+  production?: { redIssue: number | null; waitsFor?: string | null; lastGood: { sha: string; at: string } | null };
 }
 
 // ---------------------------------------------------------------- formatting
@@ -225,7 +227,7 @@ export function sections(input: StatusInput): string {
     harness(input),
     // #175 (Q115). An absolute time, like every other line here (Q116).
     ...(input.production
-      ? [productionSection({ redIssue: input.production.redIssue, lastGoodSha: input.production.lastGood?.sha ?? null, lastGoodAt: input.production.lastGood ? when(input.production.lastGood.at) : null })]
+      ? [productionSection({ redIssue: input.production.redIssue, waitsFor: input.production.waitsFor, lastGoodSha: input.production.lastGood?.sha ?? null, lastGoodAt: input.production.lastGood ? when(input.production.lastGood.at) : null })]
       : []),
   ].join('\n\n');
 }

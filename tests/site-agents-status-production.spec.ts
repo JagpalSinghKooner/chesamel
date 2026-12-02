@@ -24,7 +24,8 @@ test('status: left out, there is no Production section, so older inputs are unch
 
 test('status: status.ts reads production state, and status.yml wakes on the check and the label', () => {
   const src = readFileSync('.github/agents/status.ts', 'utf8');
-  expect(src).toContain('labels=${PRODUCTION_RED}');
+  // #218: the same hold rule as the dispatcher and the Policy check.
+  expect(src).toContain("import { readHold } from '../policy/hold.ts'");
   expect(src).toContain('/actions/workflows/${CHECK_WORKFLOW}/runs?branch=main&event=push&status=success');
   const yml = readFileSync('.github/workflows/status.yml', 'utf8');
   expect(yml).toMatch(/workflows: \[[^\]]*Production check\]/);

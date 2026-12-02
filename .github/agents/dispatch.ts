@@ -20,7 +20,6 @@ import {
   IN_PROGRESS,
   NEEDS_HUMAN,
   NEEDS_INFO,
-  PRODUCTION_RED,
   READY,
   notFrontier,
   payloadProblem,
@@ -34,6 +33,8 @@ import {
 } from './engine.ts';
 import { coordinatorMode, type Mode } from './coordinator-rules.ts';
 import { all, api, labels, openBlockers, post, removeLabel, type Issue } from './github.ts';
+// The one hold rule (#218), shared with the Policy check: dispatcher.yml checks out .github/policy too.
+import { readHold, type Hold } from '../policy/hold.ts';
 
 const dryRun = !!process.env.DRY_RUN;
 const event = JSON.parse(readFileSync(process.env.GITHUB_EVENT_PATH ?? '', 'utf8')) as { client_payload?: Payload };
@@ -179,16 +180,19 @@ async function conflicts(workflows: Set<string>) {
   }
 }
 
-/** The open `production-red` issue, if any (#175): its number, else null. */
-async function productionRed(): Promise<number | null> {
-  const open = (await all<Issue>(`/issues?state=open&labels=${PRODUCTION_RED}`, 100)).filter((i) => !i.pull_request);
-  return open.length ? Math.min(...open.map((i) => i.number)) : null;
+/**
+ * Whether production holds the frontier (#175, #218): an open `production-red`
+ * issue, or a closed one whose fix hasn't passed the production check on
+ * main's head yet. The same rule as the Policy check and the status issue.
+ */
+async function productionRed(): Promise<Hold | null> {
+  return readHold((path) => api(path));
 }
 
 async function fill(workflows: Set<string>, preferred: number | null) {
   const red = await productionRed();
   if (red) {
-    const p = plan([], workflows, preferred, red);
+    const p = plan([], workflows, preferred, red.issue, red.open ? null : red.sha);
     return say(`Held: ${p.held}`);
   }
   const ready = (await all<Issue>(`/issues?state=open&labels=${READY}`, 500)).filter((i) => !i.pull_request);
