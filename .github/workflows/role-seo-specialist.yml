@@ -54,6 +54,7 @@ jobs:
     outputs:
       skipped: ${{ steps.guard.outputs.skipped }}
       cap: ${{ steps.cap.outputs.cap }}
+      summary: ${{ steps.summary.outputs.summary }}
     steps:
       - name: Only the dispatcher or the Project Manager starts a run
         if: ${{ !contains(fromJSON('["github-actions[bot]","JagpalSinghKooner","chesamel-bot[bot]"]'), github.actor) }}
@@ -177,6 +178,28 @@ jobs:
             echo "cap=turns" >> "$GITHUB_OUTPUT"
           fi
 
+      # #156: why the run ended (final message, turns, refused commands), never
+      # the transcript. Into the step summary, and to the report job for a stop.
+      # main's copy of the script, from its own checkout: the working tree is
+      # now the agent's branch. It never fails the job.
+      - name: main's run-summary script
+        if: always() && steps.claude.outputs.execution_file != ''
+        continue-on-error: true
+        uses: actions/checkout@v7
+        with:
+          ref: main
+          path: .run-summary
+          sparse-checkout: .github/agents
+          persist-credentials: false
+
+      - name: Run summary
+        id: summary
+        if: always() && steps.claude.outputs.execution_file != ''
+        continue-on-error: true
+        env:
+          EXECUTION_FILE: ${{ steps.claude.outputs.execution_file }}
+        run: node .run-summary/.github/agents/run-summary-step.ts
+
       - uses: actions/upload-artifact@v7
         if: always() && steps.guard.outputs.skipped == ''
         with:
@@ -233,6 +256,7 @@ jobs:
           MODE: ${{ inputs.mode }}
           RESULT: ${{ needs.work.result }}
           CAP: ${{ needs.work.outputs.cap }}
+          SUMMARY: ${{ needs.work.outputs.summary }}
           MINUTES: ${{ steps.time.outputs.minutes }}
           SKIPPED: ${{ needs.work.outputs.skipped }}
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}

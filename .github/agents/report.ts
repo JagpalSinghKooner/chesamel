@@ -11,6 +11,7 @@
 
 import { AGENT_PR, BOT, IN_PROGRESS, NEEDS_HUMAN, NEEDS_INFO, PROJECT_MANAGER, whichCap } from './engine.ts';
 import { all, api, dispatch, labels, post, removeLabel, type Issue } from './github.ts';
+import { decode, render } from './run-summary.ts';
 
 const ticket = Number(process.env.TICKET);
 const mode = process.env.MODE ?? 'build';
@@ -19,6 +20,8 @@ const cap = process.env.CAP ?? ''; // 'turns' when the execution file says so
 const minutes = Number(process.env.MINUTES ?? 0); // how long the work job ran
 const skipped = process.env.SKIPPED ?? '';
 const run = process.env.RUN_URL ?? '';
+// #156: why the run ended, quoted in a stop comment.
+const summary = render(decode(process.env.SUMMARY));
 if (!ticket) throw new Error('TICKET is required');
 
 const CAPS = { turns: 'the turn cap (`--max-turns 300`)', time: 'the time cap (`timeout-minutes: 120`)' } as const;
@@ -30,7 +33,7 @@ async function freeSlot(why: string) {
 
 async function stop(text: string) {
   await post(`/issues/${ticket}/labels`, { labels: [NEEDS_HUMAN] });
-  await post(`/issues/${ticket}/comments`, { body: `@${PROJECT_MANAGER}, ${text}\n\nRun: ${run}\n\nTake \`${NEEDS_HUMAN}\` off, or comment here, to restart it from the latest \`main\` (Q14).` });
+  await post(`/issues/${ticket}/comments`, { body: `@${PROJECT_MANAGER}, ${text}\n\n${summary ? `${summary}\n\n` : ''}Run: ${run}\n\nTake \`${NEEDS_HUMAN}\` off, or comment here, to restart it from the latest \`main\` (Q14).` });
   await freeSlot(`#${ticket} stopped: needs-human`);
 }
 
