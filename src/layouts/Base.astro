@@ -41,6 +41,12 @@ const beacon = cloudflareBeacon(CLOUDFLARE_WEB_ANALYTICS_TOKEN);
       // ask for less motion, or have no JavaScript, see everything still.
       if (!matchMedia('(prefers-reduced-motion: reduce)').matches) document.documentElement.classList.add('motion');
     </script>
+    <script is:inline>
+      // TEMPORARY, ticket 175 rollback rehearsal: breaks production on purpose so
+      // production-check.yml fails, rolls back and opens production-red. Only
+      // on the production alias, so CI and Previews stay green. Reverted next.
+      if (location.hostname === 'chesamel.pages.dev') console.error('Ticket 175 rehearsal: deliberately broken production deploy');
+    </script>
   </head>
   <body>
     <a
