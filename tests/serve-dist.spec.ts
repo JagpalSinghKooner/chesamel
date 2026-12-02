@@ -43,6 +43,22 @@ test('the trailing-slash redirect keeps the query string', () => {
   expect(route('/insights/blog', site(), '?x=1')).toEqual({ status: 308, location: '/insights/blog/?x=1' });
 });
 
-test('wildcard and placeholder rules are refused, since only exact addresses are served', () => {
-  expect(() => parseRedirects('/old/* /new/:splat 301')).toThrow('Only exact addresses are supported');
+test('placeholder rules are refused, since only exact addresses and * are served', () => {
+  expect(() => parseRedirects('/old/:slug /new/:slug 301')).toThrow('Only exact addresses and * are supported');
+});
+
+// Cloudflare's * greedily matches any characters, / included, and :splat in
+// the target stands for them (#90).
+test('a * line sends every address under it on, with :splat filled in', () => {
+  const s = site('/team-members/* /who-we-are/our-team/ 301\n/old/* /new/:splat 301');
+  expect(route('/team-members/anything/', s)).toEqual({ status: 301, location: '/who-we-are/our-team/' });
+  expect(route('/team-members/a/b', s)).toEqual({ status: 301, location: '/who-we-are/our-team/' });
+  expect(route('/old/x/y/', s)).toEqual({ status: 301, location: '/new/x/y/' });
+  expect(route('/team-membersx/', s)).toEqual({ status: 404, file: '404.html' });
+});
+
+test('the first matching line wins', () => {
+  const s = site('/old/kept/ /contact/ 301\n/old/* / 301');
+  expect(route('/old/kept/', s)).toEqual({ status: 301, location: '/contact/' });
+  expect(route('/old/other/', s)).toEqual({ status: 301, location: '/' });
 });

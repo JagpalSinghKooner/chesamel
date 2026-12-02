@@ -19,7 +19,9 @@ interface Props {
 const { post } = Astro.props;
 const { title, date, hero, pillars, industries } = post.data;
 const { Content } = await render(post);
-const { trail, seo } = insightSeo(post, [{ label: 'News', href: '/insights/blog/' }], (story) => article('BlogPosting', story));
+const { trail, seo } = insightSeo(post, [{ label: 'News', href: '/insights/blog/' }], (story) =>
+  article(isNewsPost(post) ? 'NewsArticle' : 'BlogPosting', story),
+);
 const meta = [
   { icon: 'calendar', text: formatDate(date), datetime: isoDate(date) },
   { icon: 'clock', text: `${readingMinutes(post.body ?? '')} min read` },

@@ -91,10 +91,10 @@ export interface Story {
   image: ShareImage;
 }
 
-// A Blog Post (BlogPosting), or a Case Study or Report (Article). The content
-// holds one date, so it is both the published and the modified date. No
-// author until bylines are settled (#7).
-export const article = (type: 'BlogPosting' | 'Article', story: Story): Node => ({
+// A Blog Post (BlogPosting), a News Post under /news/ (NewsArticle, #71), or
+// a Case Study or Report (Article). The content holds one date, so it is both
+// the published and the modified date. No author until bylines are settled (#7).
+export const article = (type: 'BlogPosting' | 'NewsArticle' | 'Article', story: Story): Node => ({
   '@type': type,
   headline: story.headline,
   description: story.description,
