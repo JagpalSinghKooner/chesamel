@@ -215,11 +215,20 @@ export interface Plan {
  * Fills free slots up to 3 from the frontier, lowest issue number first
  * (Q2). `preferred` (a manual run naming a ticket) goes first if it qualifies.
  */
-export function plan(tickets: Ticket[], workflows: Set<string>, preferred?: number | null, productionRed?: number | null): Plan {
+export function plan(tickets: Ticket[], workflows: Set<string>, preferred?: number | null, productionRed?: number | null, waitsFor?: string | null): Plan {
   const inFlight = tickets.filter((t) => t.open && t.labels.includes(IN_PROGRESS)).map((t) => t.number);
   // #175, Q2: while production is red only frontier starts are held. Fix
   // rounds, rebases and Coordinator runs carry on, since the Policy check
-  // already keeps their pull requests from merging.
+  // already keeps their pull requests from merging. #218: a red issue closed
+  // before production's check passed on main's head (`waitsFor`) still holds
+  // (.github/policy/hold.ts decides it).
+  if (productionRed && waitsFor)
+    return {
+      start: [],
+      skipped: [],
+      inFlight,
+      held: `production-red #${productionRed} is closed, but no ticket starts until a production check passes on main's head (${waitsFor.slice(0, 7)}) (ADR-0010 decision 7)`,
+    };
   if (productionRed) return { start: [], skipped: [], inFlight, held: `production is red (#${productionRed}), so no ticket starts until it is closed (ADR-0010 decision 7)` };
   const frontier = tickets.filter((t) => notFrontier(t) === null).sort((a, b) => a.number - b.number);
   if (preferred) frontier.sort((a, b) => Number(b.number === preferred) - Number(a.number === preferred));

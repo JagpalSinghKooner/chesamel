@@ -95,10 +95,13 @@ test('policy: held next to a risky path still only waits, next to attribution it
   expect(report(tagged).summary).not.toContain(APPROVAL_ONLY_MARKER);
 });
 
-test('policy: run.ts reads the open production-red issue for every pull request', () => {
+test('policy: run.ts reads the production hold for every pull request', () => {
   const src = readFileSync('.github/policy/run.ts', 'utf8');
-  expect(src).toContain('input.productionRed = await productionRed()');
-  expect(src).toMatch(/issues\?state=open&labels=\$\{PRODUCTION_RED\}/);
+  expect(src).toContain('const hold = await productionRed()');
+  expect(src).toContain('input.productionRed = hold?.issue ?? null');
+  expect(src).toContain('readHold(');
+  // #218: the hold's rule reads every production-red issue, open or closed.
+  expect(readFileSync('.github/policy/hold.ts', 'utf8')).toMatch(/issues\?state=all&labels=\$\{PRODUCTION_RED\}/);
 });
 
 // The check's report
@@ -251,6 +254,9 @@ test('production-hold.yml: a production-red change re-runs every Policy check, a
   expect(w).toContain("contains(github.event.issue.labels.*.name, 'production-red')");
   expect(w).toContain('PR_NUMBER=$n node .github/policy/run.ts');
   expect(w).toMatch(/ref: main\n/);
-  expect(w).not.toMatch(/secrets\.|environment:|npm (ci|install)|npx /);
+  expect(w).not.toMatch(/npm (ci|install)|npx /);
   expect(w).toContain('kind: "manual"');
+  // #218: only the comment job, as chesamel-bot, holds a secret.
+  const before = w.slice(0, w.indexOf('  comment:'));
+  expect(before).not.toMatch(/secrets\.|environment:/);
 });
