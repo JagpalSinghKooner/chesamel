@@ -114,6 +114,12 @@
   --transition-property-padding: padding;
   --transition-property-header: background-color, padding;
   --transition-property-width: width;
+
+  /* #67: Our Partner Brands' heading band from 768px, the heading in live's
+     48% and its text in the other 52%. */
+  --grid-template-columns-partners-heading: 48% 52%;
+  /* #67: the Logo Tile's hover panel fades in on live's CSS `ease`. */
+  --ease-logo-tile: ease;
 }
 
 /*

@@ -2,11 +2,14 @@
 // CardList: a Cards Section's cards, laid out by its `layout` as on live
 // (src/content/page-schemas.ts): a grid, a Slider (sideways or, for
 // `vertical`, up and down), icon rows, bordered boxes, or a grid paged in the
-// browser with a button Pager (`paged`, as live's partners).
+// browser with a button Pager (`paged`, as live's partners: Logo Tiles, one
+// across on phones and three across from 768px, #67).
 // Props: `items`, `layout`, `tone` (the band: light, dark or indigo),
 // `labelledby` (the Section heading's id, naming a Slider), and for `paged`
-// `perPage` (9 by default) and `pagerLabel`, the Pager's name.
+// `perPage` (from 768px, 9 by default), `perPagePhone` (4 by default) and
+// `pagerLabel`, the Pager's name.
 import CardGrid from './CardGrid.astro';
+import LogoTile from './LogoTile.astro';
 import Pager from './Pager.astro';
 import SectionCard from './SectionCard.astro';
 import Slider from './Slider.astro';
@@ -21,12 +24,14 @@ interface Props {
   tone?: OnBand;
   labelledby: string;
   perPage?: number;
+  perPagePhone?: number;
   pagerLabel?: string;
 }
-const { items, layout, tone = 'light', labelledby, perPage = 9, pagerLabel = 'Pages' } = Astro.props;
+const { items, layout, tone = 'light', labelledby, perPage = 9, perPagePhone = 4, pagerLabel = 'Pages' } = Astro.props;
 // A Slider's controls suit a light or a dark band.
 const sliderTone = tone === 'light' ? 'light' : 'dark';
-const lastPage = Math.ceil(items.length / perPage);
+// Every page button the smaller page size needs; the script hides the rest.
+const lastPage = Math.ceil(items.length / Math.min(perPage, perPagePhone));
 // How each layout draws its cards (SectionCard's variants).
 const variants = { grid: 'ruled', slider: 'row', beside: 'plain', rows: 'benefit', vertical: 'plain', boxes: 'box', paged: 'ruled' } as const;
 const variant = variants[layout];
@@ -59,42 +64,55 @@ const variant = variants[layout];
         </li>
       ))}
     </ul>
-  ) : (
-    <div data-paged-cards={layout === 'paged' ? '' : undefined} data-per-page={perPage}>
-      {layout === 'paged' && <p aria-live="polite" class="sr-only" data-page-status></p>}
-      {/* The grid takes focus after paging, so the new page's first cards show under the header. */}
-      <CardGrid columns={items.length === 4 ? 'two' : 'three'} tabindex={layout === 'paged' ? '-1' : undefined} aria-labelledby={layout === 'paged' ? labelledby : undefined} data-cards>
+  ) : layout === 'paged' ? (
+    <div data-paged-cards data-per-page={perPagePhone} data-per-page-md={perPage}>
+      <p aria-live="polite" class="sr-only" data-page-status></p>
+      {/* The grid takes focus after paging, so the new page's first tiles show under the header. */}
+      <CardGrid columns="three-at-md" tabindex="-1" aria-labelledby={labelledby} data-cards>
         {items.map((item) => (
           <li data-card>
-            <SectionCard item={item} tone={tone} variant={variant} />
+            <LogoTile name={item.heading} text={item.text} logo={item.image} />
           </li>
         ))}
       </CardGrid>
-      {layout === 'paged' && lastPage > 1 && <Pager last={lastPage} label={pagerLabel} hidden data-cards-pager />}
+      {lastPage > 1 && <Pager last={lastPage} label={pagerLabel} look="arrows" hidden data-cards-pager />}
     </div>
+  ) : (
+    <CardGrid columns={items.length === 4 ? 'two' : 'three'}>
+      {items.map((item) => (
+        <li>
+          <SectionCard item={item} tone={tone} variant={variant} />
+        </li>
+      ))}
+    </CardGrid>
   )
 }
 
 <script>
   import { showPage, onPage, afterPaging } from '../lib/pager';
 
-  // `perPage` cards to a page; without JavaScript they all show and the Pager stays hidden.
+  // `perPage` tiles to a page from 768px (Tailwind's md, where live changes),
+  // `perPagePhone` below it. Without JavaScript they all show and the Pager
+  // stays hidden.
+  const wide = matchMedia('(width >= 48rem)');
   for (const root of document.querySelectorAll<HTMLElement>('[data-paged-cards]')) {
     const pager = root.querySelector<HTMLElement>('[data-cards-pager]');
     if (!pager) continue;
     const grid = root.querySelector<HTMLElement>('[data-cards]')!;
     const cards = [...grid.querySelectorAll<HTMLElement>('[data-card]')];
     const status = root.querySelector<HTMLElement>('[data-page-status]')!;
-    const perPage = Number(root.dataset.perPage);
-    const last = Math.ceil(cards.length / perPage);
+    const perPage = () => Number(wide.matches ? root.dataset.perPageMd : root.dataset.perPage);
+    const last = () => Math.ceil(cards.length / perPage());
     const show = (page: number) => {
-      cards.forEach((card, i) => (card.hidden = Math.floor(i / perPage) + 1 !== page));
-      showPage(pager, page, last);
+      cards.forEach((card, i) => (card.hidden = Math.floor(i / perPage()) + 1 !== page));
+      showPage(pager, page, last());
     };
     onPage(pager, (page) => {
       show(page);
-      afterPaging(grid, status, page, last);
+      afterPaging(grid, status, page, last());
     });
+    // Crossing 768px changes the page size, so paging starts again from page 1.
+    wide.addEventListener('change', () => show(1));
     show(1);
   }
 </script>
