@@ -160,6 +160,7 @@ export const roleGroups: RoleGroup[] = [
       { swatch: 'bg-card-border', use: 'The Careers card.' },
       { swatch: 'bg-chip', use: 'The Careers card’s fact chips.' },
       { swatch: 'bg-chip-border-hover', use: 'Their outline on a hovered card.' },
+      { swatch: 'bg-card-dots', use: 'The dot pattern on a hovered or focused card.' },
       { swatch: 'bg-icon-button', use: 'The Team Member card’s icon buttons.' },
       { swatch: 'bg-rule-on-dark', use: 'Rules between rows on dark: header menu, cookie bar, hero panel.' },
       { swatch: 'bg-divider-on-dark', use: 'Rules above list items and cards on a dark band.' },

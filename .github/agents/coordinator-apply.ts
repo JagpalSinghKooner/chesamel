@@ -12,6 +12,9 @@
 // - mismatch: reopens the request and opens the send-back tickets the same
 //   way, each with `Sent back: #<n>` (#25 Q2), or at the cap adds
 //   `needs-human` (Q63).
+// - split or mismatch with `related` (#158): one comment on each open related
+//   issue saying what the request covers, never a label, edit or blocker;
+//   a closed or missing one is named in the request's comment instead.
 //
 // A cap hit, a failed run or output that doesn't validate adds `needs-human`.
 // No slot to free: a Coordinator run never takes one (Q61).
@@ -25,13 +28,18 @@ import {
   MAX_SEND_BACKS,
   childBody,
   inOrder,
+  overlapComment,
+  overlapMark,
   parseOutput,
   quietMentions,
+  relatedLines,
+  relatedSkip,
   sendBackAllowed,
   type Mode,
   type NewTicket,
+  type Related,
 } from './coordinator-rules.ts';
-import { all, api, labels, post, type Issue } from './github.ts';
+import { HttpError, all, api, labels, post, type Issue } from './github.ts';
 
 const env = (k: string) => process.env[k] ?? '';
 const ticket = Number(env('TICKET'));
@@ -67,11 +75,44 @@ async function open(parent: Full, tickets: NewTicket[]) {
   }
   // Last, so the dispatcher never sees a child before its blockers exist.
   for (const child of made.values()) await post(`/issues/${child.number}/labels`, { labels: [READY] });
-  return inOrder(tickets).map((t) => {
+  const lines = inOrder(tickets).map((t) => {
     const c = made.get(t.key)!;
     const by = [...t.blockedBy.map((k) => `#${made.get(k)!.number}`), ...parentBlockers.map((b) => `#${b.number}`)];
     return `- #${c.number} \`role:${t.role}\`${t.sentBack ? `, sent back from #${t.sentBack}` : ''}${by.length ? `, blocked by ${by.join(', ')}` : ''}`;
   });
+  return { lines, opened: inOrder(tickets).map((t) => made.get(t.key)!.number) };
+}
+
+/**
+ * #158: tells each open related ticket what the request covers, with one
+ * comment and nothing else. A closed, missing or otherwise ineligible ticket is
+ * skipped and named in the request's comment. A marker keeps a re-run from
+ * posting the same comment twice.
+ */
+async function tellRelated(related: Related[], children: number[], opened: number[]) {
+  const told: number[] = [];
+  const skipped: { ticket: number; why: string }[] = [];
+  for (const r of related) {
+    let issue: Full | null = null;
+    try {
+      issue = await api<Full>(`/issues/${r.ticket}`);
+    } catch (e) {
+      if (!(e instanceof HttpError) || ![404, 410].includes(e.status)) throw e;
+    }
+    const why = relatedSkip(issue, ticket, [...children, ...opened]);
+    if (why) {
+      skipped.push({ ticket: r.ticket, why });
+      continue;
+    }
+    const mark = overlapMark(ticket, opened);
+    const posted = (await all<{ user: { login: string } | null; body: string }>(`/issues/${r.ticket}/comments`, 1000)).some(
+      (c) => c.user?.login === 'chesamel-bot[bot]' && c.body.includes(mark),
+    );
+    if (!posted) await comment(r.ticket, overlapComment(ticket, opened, r.note));
+    told.push(r.ticket);
+    console.log(`#${r.ticket}: ${posted ? 'already told' : 'told'} of the overlap with #${ticket}`);
+  }
+  return relatedLines(told, skipped);
 }
 
 async function main() {
@@ -86,7 +127,7 @@ async function main() {
   const children = await all<Full>(`/issues/${ticket}/sub_issues`, 100);
   const parsed = parseOutput(readFileSync(file, 'utf8'), mode, children.map((c) => c.number));
   if (!parsed.ok) return stop(`its answer didn't validate:\n\n${parsed.problems.map((p) => `- ${p}`).join('\n')}`);
-  const { action, summary, tickets } = parsed.output;
+  const { action, summary, tickets, related } = parsed.output;
   const text = quietMentions(summary.trim());
 
   if (action === 'ask') {
@@ -95,10 +136,12 @@ async function main() {
     return console.log(`#${ticket}: asked`);
   }
 
+  const childNumbers = children.map((c) => c.number);
   if (action === 'split') {
     if (children.length) return console.log(`#${ticket} already has sub-issues: not split again`);
-    const list = await open(parent, tickets);
-    await comment(ticket, `${MARK.split}\nSplit into ${tickets.length} Role ticket${tickets.length > 1 ? 's' : ''}:\n\n${list.join('\n')}\n\n${text}`);
+    const { lines, opened } = await open(parent, tickets);
+    const overlaps = await tellRelated(related ?? [], childNumbers, opened);
+    await comment(ticket, `${MARK.split}\nSplit into ${tickets.length} Role ticket${tickets.length > 1 ? 's' : ''}:\n\n${[...lines, ...overlaps].join('\n')}\n\n${text}`);
     return console.log(`#${ticket}: split`);
   }
 
@@ -117,8 +160,12 @@ async function main() {
     return console.log(`#${ticket}: mismatch at the cap`);
   }
   if (parent.state !== 'open') await post(`/issues/${ticket}`, { state: 'open' }, 'PATCH');
-  const list = await open(parent, tickets);
-  await comment(ticket, `${MARK.mismatch}\n@${PROJECT_MANAGER}, the whole-request check doesn't match the request yet, so work goes back as new Role tickets:\n\n${list.join('\n')}\n\n${text}`);
+  const { lines, opened } = await open(parent, tickets);
+  const overlaps = await tellRelated(related ?? [], childNumbers, opened);
+  await comment(
+    ticket,
+    `${MARK.mismatch}\n@${PROJECT_MANAGER}, the whole-request check doesn't match the request yet, so work goes back as new Role tickets:\n\n${[...lines, ...overlaps].join('\n')}\n\n${text}`,
+  );
   console.log(`#${ticket}: mismatch, sent back`);
 }
 
