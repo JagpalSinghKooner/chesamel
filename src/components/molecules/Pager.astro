@@ -13,6 +13,11 @@
 // First and previous are left out on page 1, next and last on the last page,
 // and the current page carries aria-current="page". Square 42px controls (live's) with
 // a 60% Medium Grey border; the current page is Indigo.
+//
+// `look="arrows"` (#67) is live's Our Partner Brands Pager, for a button
+// Pager only: previous, the page numbers and next, square 46px controls with
+// the body's size of number and a light border, 48px under the list. Previous and next
+// always show, and are disabled on the first and last page.
 import Icon from '../atoms/Icon.astro';
 import { focusOutline } from '../lib/button';
 import { pageWindow } from '../lib/pager';
@@ -25,41 +30,52 @@ interface Props {
   // Names the navigation landmark, e.g. "News pages".
   label: string;
   tone?: 'light' | 'dark';
+  look?: 'numbered' | 'arrows';
   class?: string;
   // Starts hidden, for a Pager a script shows when it is needed.
   hidden?: boolean;
   [key: `data-${string}`]: unknown;
 }
 
-const { last, current = 1, href, label, tone = 'light', class: className, hidden = false, ...rest } = Astro.props;
+const { last, current = 1, href, label, tone = 'light', look = 'numbered', class: className, hidden = false, ...rest } = Astro.props;
 const dark = tone === 'dark';
+const arrows = look === 'arrows' && !href;
 
 const control = [
   focusOutline,
-  'grid size-10.5 place-items-center border text-base font-semibold transition-colors duration-300',
-  'aria-[current=page]:border-primary aria-[current=page]:bg-primary aria-[current=page]:text-inverse',
+  'grid place-items-center border transition-colors duration-300',
+  // The arrows look's numbers take the body's size: 14.44px on phones, 20px from 1024px.
+  arrows ? 'size-11.5 font-medium' : 'size-10.5 text-base font-semibold',
+  arrows
+    ? 'aria-[current=page]:border-primary aria-[current=page]:bg-primary aria-[current=page]:text-page'
+    : 'aria-[current=page]:border-primary aria-[current=page]:bg-primary aria-[current=page]:text-inverse',
   dark
     ? 'border-control-border-on-dark text-inverse hover:border-inverse focus-visible:outline-inverse'
-    : 'border-border-soft text-body hover:border-primary hover:text-emphasis focus-visible:outline-focus',
+    : arrows
+      ? 'border-border text-heading hover:border-primary hover:text-emphasis focus-visible:outline-focus disabled:cursor-default disabled:hover:border-border disabled:hover:text-heading'
+      : 'border-border-soft text-body hover:border-primary hover:text-emphasis focus-visible:outline-focus',
 ];
 // Mirrored in right-to-left pages, so the arrows point the reading way.
-const arrow = 'size-4 rtl:-scale-x-100';
+const arrow = arrows ? 'size-3 rtl:-scale-x-100' : 'size-4 rtl:-scale-x-100';
 
 const steps = [
   { step: 'first', icon: 'chevrons-left', label: 'First page', target: 1, show: current > 1, gap: '' },
-  { step: 'prev', icon: 'chevron-left', label: 'Previous page', target: current - 1, show: current > 1, gap: 'me-4' },
-  { step: 'next', icon: 'chevron-right', label: 'Next page', target: current + 1, show: current < last, gap: 'ms-4' },
+  { step: 'prev', icon: 'chevron-left', label: 'Previous page', target: current - 1, show: current > 1, gap: arrows ? 'me-0.5' : 'me-4' },
+  { step: 'next', icon: 'chevron-right', label: 'Next page', target: current + 1, show: current < last, gap: arrows ? 'ms-0.5' : 'ms-4' },
   { step: 'last', icon: 'chevrons-right', label: 'Last page', target: last, show: current < last, gap: '' },
 ] as const;
 const [first, prev, next, end] = steps;
+// The arrows look has no first and last.
+const before = arrows ? [prev] : [first, prev];
+const after = arrows ? [next] : [next, end];
 const numbers = href ? pageWindow(current, last) : Array.from({ length: last }, (_, i) => i + 1);
 const inWindow = new Set(pageWindow(current, last));
 ---
 
-<nav aria-label={label} hidden={hidden || last <= 1} class:list={['mt-10 md:mt-16', className]} data-component="pager" {...rest}>
-  <ul class="flex flex-wrap items-center justify-center gap-2 md:gap-3">
+<nav aria-label={label} hidden={hidden || last <= 1} class:list={[arrows ? 'mt-12' : 'mt-10 md:mt-16', className]} data-component="pager" data-look={arrows ? 'arrows' : undefined} {...rest}>
+  <ul class:list={['flex flex-wrap items-center justify-center', arrows ? 'gap-3' : 'gap-2 md:gap-3']}>
     {
-      [first, prev].map((s) =>
+      before.map((s) =>
         href ? (
           s.show && (
             <li class={s.gap}>
@@ -69,8 +85,8 @@ const inWindow = new Set(pageWindow(current, last));
             </li>
           )
         ) : (
-          <li class={s.gap} hidden={!s.show}>
-            <button type="button" data-step={s.step} data-target={s.target} aria-label={s.label} class:list={['cursor-pointer', control]}>
+          <li class={s.gap} hidden={!arrows && !s.show}>
+            <button type="button" data-step={s.step} data-target={s.target} aria-label={s.label} disabled={arrows && !s.show} class:list={['cursor-pointer', control]}>
               <Icon name={s.icon} class={arrow} />
             </button>
           </li>
@@ -95,7 +111,7 @@ const inWindow = new Set(pageWindow(current, last));
       )
     }
     {
-      [next, end].map((s) =>
+      after.map((s) =>
         href ? (
           s.show && (
             <li class={s.gap}>
@@ -105,8 +121,8 @@ const inWindow = new Set(pageWindow(current, last));
             </li>
           )
         ) : (
-          <li class={s.gap} hidden={!s.show}>
-            <button type="button" data-step={s.step} data-target={s.target} aria-label={s.label} class:list={['cursor-pointer', control]}>
+          <li class={s.gap} hidden={!arrows && !s.show}>
+            <button type="button" data-step={s.step} data-target={s.target} aria-label={s.label} disabled={arrows && !s.show} class:list={['cursor-pointer', control]}>
               <Icon name={s.icon} class={arrow} />
             </button>
           </li>
