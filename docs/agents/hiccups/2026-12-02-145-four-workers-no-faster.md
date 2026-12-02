@@ -2,7 +2,7 @@
 date: 2026-12-02
 ticket: 145
 cost: two CI runs (about 26 minutes) and one change of a settled decision
-followUp: a ticket for sharding or a longer cap on Build and test (needs a workflow change)
+followUp: "#164"
 ---
 
 ## What happened

@@ -2,7 +2,7 @@
 date: 2026-12-02
 ticket: 145
 cost: two extra full local test runs to tell it apart from 4 workers
-followUp: listed in the pull request for its own ticket
+followUp: "#163"
 ---
 
 ## What happened
