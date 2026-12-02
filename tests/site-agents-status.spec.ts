@@ -13,6 +13,7 @@ import {
   needsYou,
   nextBody,
   nextUp,
+  pickIssue,
   sections,
   sectionsOf,
   when,
@@ -214,6 +215,12 @@ test.describe('status issue body (#77)', () => {
     expect(nextBody('A body someone else wrote', FULL)).not.toBeNull();
   });
 
+  test("the status issue is chesamel-bot's oldest open one, by either login form", () => {
+    expect(pickIssue([{ number: 199, author: 'chesamel-bot' }, { number: 196, author: 'chesamel-bot' }])?.number).toBe(196);
+    expect(pickIssue([{ number: 5, author: 'someone' }, { number: 9, author: 'chesamel-bot[bot]' }])?.number).toBe(9);
+    expect(pickIssue([{ number: 5, author: 'someone' }])).toBeNull();
+  });
+
   test('the body mentions no one and carries no other HTML comment (decision 10)', () => {
     const text = body(sections(FULL), NOW);
     expect(text).not.toMatch(/@\w/);
@@ -243,6 +250,15 @@ test.describe('status.yml (#77)', () => {
     expect(yml).toContain('permission-issues: write');
     expect(yml).not.toMatch(/permission-(contents|pull-requests|actions|checks):/);
     expect(yml).not.toMatch(/github\.event\.pull_request\.head/);
+  });
+
+  test('an event on the status issue itself never runs it', () => {
+    expect(yml).toContain("(github.event_name != 'issues' || !contains(github.event.issue.labels.*.name, 'status'))");
+  });
+
+  test('finds the issue through GraphQL, never the lagging REST list', () => {
+    expect(script).not.toMatch(/\/issues\?state=open&labels=\$\{LABEL\}/);
+    expect(script).toContain('issues(first:20,states:OPEN,labels:[$label]');
   });
 
   test('edits the body only: never comments', () => {

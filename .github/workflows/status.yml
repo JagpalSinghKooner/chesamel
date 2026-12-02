@@ -34,8 +34,10 @@ permissions: {}
 jobs:
   status:
     name: Rewrite the status issue
-    # Cheap filters, so most events never start a runner.
+    # Cheap filters, so most events never start a runner. An event on the
+    # status issue itself never runs it, so a run can't wake itself up.
     if: >-
+      (github.event_name != 'issues' || !contains(github.event.issue.labels.*.name, 'status')) &&
       (github.event_name != 'issues' || github.event.action == 'opened' || github.event.action == 'closed' || github.event.action == 'reopened' ||
         contains(fromJSON('["ready-for-agent","in-progress","needs-info","needs-human","production-red"]'), github.event.label.name)) &&
       (github.event_name != 'pull_request_target' || (github.event.action != 'labeled' && github.event.action != 'unlabeled') ||
