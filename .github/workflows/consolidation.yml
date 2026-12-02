@@ -1,0 +1,260 @@
+name: Consolidation
+
+# Consolidation (#26, ADR-0003, ADR-0009 decisions 19, 24 and 28): reads the
+# Diaries, merges repeats, flags contradictions and proposes Lessons in one
+# pull request the Project Manager approves. The rules are in
+# .github/agents/consolidation-rules.ts.
+#
+# - schedule (daily, 06:00 UTC) and workflow_dispatch: the check (Q98). It
+#   runs 7 days after the last run, or once 10 tickets have finished since
+#   it, and skips while a Lesson pull request is open (Q95).
+#     decide: no secret; is it due, and how many new Diary entries?
+#     work:   the model with a read-only token, answering JSON matching
+#             .github/agents/consolidation-output.schema.json. Saved as an
+#             artifact; it writes nothing (like the Coordinator, Q60).
+#     apply:  validates the answer and opens the pull request as
+#             chesamel-bot. Its success marks a run; a red run (cap, failed
+#             run, bad answer) posts nothing and the next check tries again (Q99).
+# - issue_comment: the Project Manager's `Drop L2` on a Lesson pull request (Q97).
+# - workflow_run of "Diary relay": the Project Manager reviewed a pull
+#   request; an approval of a Lesson pull request turns on auto-merge (Q97).
+#
+# Every trigger runs main's copy of this file, so only main uses the `agents`
+# environment, and nothing runs a pull request's code. A schedule on a public
+# repo stops after 60 days without activity; the status issue (#77) shows the
+# last run.
+
+on:
+  schedule:
+    - cron: '0 6 * * *'
+  workflow_dispatch:
+  issue_comment:
+    types: [created]
+  workflow_run:
+    workflows: [Diary relay]
+    types: [completed]
+
+permissions: {}
+
+concurrency:
+  group: consolidation-${{ github.event.issue.number || github.event.workflow_run.pull_requests[0].number || 'run' }}
+  cancel-in-progress: false
+
+jobs:
+  decide:
+    name: Is it due
+    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      actions: read # the last run: this workflow's runs and their jobs
+      contents: read
+      issues: read
+      pull-requests: read
+    outputs:
+      due: ${{ steps.due.outputs.due }}
+      why: ${{ steps.due.outputs.why }}
+      batch: ${{ steps.due.outputs.batch }}
+      entries: ${{ steps.due.outputs.entries }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: main
+          persist-credentials: false
+          sparse-checkout: .github/agents
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .node-version
+
+      - name: Fetch the Diaries
+        run: git fetch --no-tags --depth=1 origin main diaries || git fetch --no-tags --depth=1 origin main
+
+      - id: due
+        run: node .github/agents/consolidation-due.ts
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          MANUAL: ${{ github.event_name == 'workflow_dispatch' }}
+
+  work:
+    name: Consolidate
+    needs: decide
+    if: needs.decide.outputs.due == 'true' && needs.decide.outputs.entries != '0'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30 # Q99; hitting it is a red run (apply job)
+    environment: agents
+    permissions: {}
+    outputs:
+      cap: ${{ steps.cap.outputs.cap }}
+    steps:
+      - name: The model is set
+        env:
+          MODEL: ${{ vars.AGENT_MODEL }}
+        run: '[ -n "$MODEL" ] || { echo "::error::The repository variable AGENT_MODEL is not set"; exit 1; }'
+
+      # Read only: no write of any kind.
+      - id: token
+        uses: actions/create-github-app-token@v3
+        with:
+          app-id: ${{ secrets.CHESAMEL_BOT_APP_ID }}
+          private-key: ${{ secrets.CHESAMEL_BOT_PRIVATE_KEY }}
+          permission-contents: read
+
+      - uses: actions/checkout@v7
+        with:
+          ref: main
+          fetch-depth: 0
+          persist-credentials: false
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .node-version
+
+      - name: Write the context file
+        env:
+          BATCH: ${{ needs.decide.outputs.batch }}
+          OUT: .site-agent/context.md
+        run: |
+          git fetch --no-tags origin diaries
+          echo .site-agent/ >> .git/info/exclude
+          node .github/agents/consolidation-context.ts
+
+      - name: Allowed commands and arguments
+        id: tools
+        env:
+          MODEL: ${{ vars.AGENT_MODEL }}
+        run: node .github/agents/consolidation-tools.ts
+
+      - name: Consolidation
+        id: claude
+        uses: anthropics/claude-code-action@v1
+        with:
+          claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          github_token: ${{ steps.token.outputs.token }}
+          allowed_bots: chesamel-bot,github-actions
+          settings: ${{ steps.tools.outputs.settings }}
+          claude_args: ${{ steps.tools.outputs.args }}
+          prompt: |
+            Read .site-agent/context.md in full before anything else, then do the job it gives you, following its rules exactly. End with the JSON answer only.
+
+      - name: Which cap was hit
+        id: cap
+        if: always() && steps.claude.outputs.execution_file != ''
+        env:
+          EXECUTION_FILE: ${{ steps.claude.outputs.execution_file }}
+        run: |
+          if grep -qE '"subtype"[[:space:]]*:[[:space:]]*"error_max_turns"' "$EXECUTION_FILE"; then
+            echo "cap=turns" >> "$GITHUB_OUTPUT"
+          fi
+
+      # Saved as data for the apply job, which validates it; never run.
+      - name: Save the answer
+        if: always() && steps.claude.outcome == 'success'
+        env:
+          ANSWER: ${{ steps.claude.outputs.structured_output }}
+        run: |
+          mkdir -p answer
+          printf '%s' "$ANSWER" > answer/answer.json
+
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: answer
+          path: answer/answer.json
+          retention-days: 14
+          if-no-files-found: ignore
+
+  apply:
+    name: Apply
+    needs: [decide, work]
+    if: always() && needs.decide.outputs.due == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment: agents
+    permissions:
+      actions: read # the work job's run time (the time cap) and its artifact
+    steps:
+      - name: How long the work ran
+        id: time
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          minutes=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/jobs" --jq '.jobs[] | select(.name == "Consolidate") | select(.started_at and .completed_at) | ((.completed_at | fromdateiso8601) - (.started_at | fromdateiso8601)) / 60 | floor' || echo 0)
+          echo "minutes=${minutes:-0}" >> "$GITHUB_OUTPUT"
+
+      - id: token
+        uses: actions/create-github-app-token@v3
+        with:
+          app-id: ${{ secrets.CHESAMEL_BOT_APP_ID }}
+          private-key: ${{ secrets.CHESAMEL_BOT_PRIVATE_KEY }}
+          permission-contents: write # the consolidation branch
+          permission-pull-requests: write
+          permission-issues: write # the label
+
+      - uses: actions/checkout@v7
+        with:
+          ref: main
+          fetch-depth: 0
+          persist-credentials: false
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .node-version
+
+      - uses: actions/download-artifact@v7
+        if: needs.work.result == 'success'
+        continue-on-error: true # no artifact means no answer, which apply reports
+        with:
+          name: answer
+          path: answer
+
+      - name: Open the Lesson pull request
+        env:
+          GITHUB_TOKEN: ${{ steps.token.outputs.token }}
+          BATCH: ${{ needs.decide.outputs.batch }}
+          WHY: ${{ needs.decide.outputs.why }}
+          RESULT: ${{ needs.work.result }}
+          CAP: ${{ needs.work.outputs.cap }}
+          MINUTES: ${{ steps.time.outputs.minutes }}
+          OUTPUT_FILE: answer/answer.json
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          git config user.name 'chesamel-bot[bot]'
+          git config user.email '362847753+chesamel-bot[bot]@users.noreply.github.com'
+          git fetch --no-tags origin diaries || true
+          node .github/agents/consolidation-apply.ts
+
+  answer:
+    name: Drop or merge
+    if: >-
+      (github.event_name == 'issue_comment' && github.event.issue.pull_request && github.event.comment.user.login == 'JagpalSinghKooner' && github.event.sender.login == 'JagpalSinghKooner' && contains(github.event.issue.labels.*.name, 'consolidation')) ||
+      (github.event_name == 'workflow_run' && github.event.workflow_run.conclusion == 'success' && startsWith(github.event.workflow_run.head_branch, 'consolidation-'))
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    environment: agents
+    permissions: {}
+    steps:
+      - id: token
+        uses: actions/create-github-app-token@v3
+        with:
+          app-id: ${{ secrets.CHESAMEL_BOT_APP_ID }}
+          private-key: ${{ secrets.CHESAMEL_BOT_PRIVATE_KEY }}
+          permission-contents: write # a drop's push, and auto-merge
+          permission-pull-requests: write
+
+      - uses: actions/checkout@v7
+        with:
+          ref: main
+          fetch-depth: 0
+          persist-credentials: false
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .node-version
+
+      - run: |
+          git config user.name 'chesamel-bot[bot]'
+          git config user.email '362847753+chesamel-bot[bot]@users.noreply.github.com'
+          node .github/agents/consolidation-pr.ts
+        env:
+          GITHUB_TOKEN: ${{ steps.token.outputs.token }}

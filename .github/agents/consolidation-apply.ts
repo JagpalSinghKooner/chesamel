@@ -1,0 +1,105 @@
+// The apply job of .github/workflows/consolidation.yml (#26). It never runs
+// the model's output: it reads it as data, validates it
+// (consolidation-rules.ts), and then:
+//
+// - no new Diary entries, or `nothing` to learn: opens no pull request, and
+//   lists anything flagged in the run's summary. The entries stay on
+//   `diaries` and are read again with the next batch.
+// - Lessons: a `consolidation-<date>` branch from main, with `diaries`
+//   merged in (decision 28) and each Lesson added to its Role's lessons.md
+//   (or Company Knowledge), pushed as chesamel-bot, and one pull request
+//   labelled `consolidation` that @mentions the Project Manager. It never
+//   auto-merges: the Project Manager's approval does that (Q97).
+//
+// A cap, a failed run or an answer that doesn't validate throws: a red run
+// that posts nothing, so the next daily check tries again (Q99).
+
+import { appendFileSync, readFileSync, writeFileSync, existsSync } from 'node:fs';
+import { whichCap } from './engine.ts';
+import {
+  BRANCH_PREFIX,
+  COMPANY,
+  LABEL,
+  TIMEOUT_MINUTES,
+  addLessons,
+  lessonBlock,
+  lessonFile,
+  numbered,
+  parseOutput,
+  prBody,
+  prTitle,
+} from './consolidation-rules.ts';
+import { batchAndHistory, git, rolesOnMain } from './consolidation-git.ts';
+import { HttpError, api, post, repo } from './github.ts';
+
+const env = (k: string) => process.env[k] ?? '';
+const name = env('BATCH');
+const run = env('RUN_URL');
+const why = env('WHY');
+if (!name) throw new Error('BATCH is required');
+
+const summary = (text: string) => {
+  console.log(text);
+  if (process.env.GITHUB_STEP_SUMMARY) appendFileSync(process.env.GITHUB_STEP_SUMMARY, `${text}\n\n`);
+};
+
+const { batch, history } = batchAndHistory();
+if (!batch.length) {
+  summary('No new Diary entries since the last run: nothing to learn, so no pull request.');
+  process.exit(0);
+}
+
+const cap = whichCap(env('CAP'), env('RESULT'), Number(env('MINUTES') || 0), TIMEOUT_MINUTES);
+if (cap) throw new Error(`Consolidation hit its ${cap === 'turns' ? 'turn' : 'time'} cap; nothing was posted (Q99). Run: ${run}`);
+if (env('RESULT') !== 'success') throw new Error(`The Consolidate job ended ${env('RESULT') || 'without a result'}; nothing was posted (Q99). Run: ${run}`);
+const raw = existsSync(env('OUTPUT_FILE')) ? readFileSync(env('OUTPUT_FILE'), 'utf8') : '';
+const parsed = parseOutput(raw, { roles: rolesOnMain(), batch, history });
+if (!parsed.ok) throw new Error(`Consolidation's answer doesn't validate; nothing was posted (Q99):\n- ${parsed.problems.join('\n- ')}`);
+const { output } = parsed;
+
+if (!output.lessons.length) {
+  summary(`Nothing new to learn from ${batch.length} new Diary entries, so no pull request.\n\n${output.summary}`);
+  for (const f of output.flagged) summary(`Flagged, not proposed: **${f.title}** (${f.role}): ${f.text}\nClashes with: ${f.clash}`);
+  process.exit(0);
+}
+
+// A branch of its own; a second run on the same day (after a closed pull request) gets a suffix.
+async function freeBranch(): Promise<{ branch: string; batchName: string }> {
+  for (let n = 1; n < 20; n++) {
+    const batchName = n === 1 ? name : `${name}-${n}`;
+    const branch = `${BRANCH_PREFIX}${batchName}`;
+    try {
+      await api(`/branches/${branch}`);
+    } catch (e) {
+      if ((e as HttpError).status === 404) return { branch, batchName };
+      throw e;
+    }
+  }
+  throw new Error('No free consolidation branch name');
+}
+const { branch, batchName } = await freeBranch();
+const lessons = numbered(output.lessons);
+
+git('checkout', '-B', branch, 'origin/main');
+git('merge', '--no-ff', '--no-edit', '-m', `Consolidation ${batchName}: merge the Diaries`, 'origin/diaries');
+for (const role of [...new Set(lessons.map((l) => l.role))]) {
+  const path = lessonFile(role);
+  const blocks = lessons.filter((l) => l.role === role).map((l) => lessonBlock(l, batchName));
+  const text = existsSync(path) ? readFileSync(path, 'utf8') : '';
+  writeFileSync(path, addLessons(text, blocks, role === COMPANY));
+  git('add', path);
+}
+git('commit', '-m', `Consolidation ${batchName}: ${lessons.length} proposed Lesson${lessons.length === 1 ? '' : 's'}`);
+git('push', `https://x-access-token:${env('GITHUB_TOKEN')}@github.com/${repo}.git`, `HEAD:refs/heads/${branch}`);
+
+await post('/labels', { name: LABEL, color: '5319e7', description: 'A Lesson pull request from Consolidation (#26)' }).catch((e: HttpError) => {
+  if (e.status !== 422) throw e; // it exists
+});
+const pr = await post<{ number: number; html_url: string }>('/pulls', {
+  title: prTitle(batchName, lessons.length),
+  head: branch,
+  base: 'main',
+  body: prBody({ batch: batchName, lessons, flagged: output.flagged, batchEntries: batch, summary: output.summary, why, run }),
+});
+await post(`/issues/${pr.number}/labels`, { labels: [LABEL] });
+summary(`Opened ${pr.html_url} with ${lessons.length} Lesson${lessons.length === 1 ? '' : 's'} from ${batch.length} new Diary entries.`);

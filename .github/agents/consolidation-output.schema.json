@@ -1,0 +1,41 @@
+{
+  "$comment": "Consolidation's answer (#26). Passed to claude-code-action as --json-schema, and checked again by .github/agents/consolidation-rules.ts (parseOutput), which also checks what a schema can't: each role has a folder, each cited Diary entry exists, and each Lesson cites at least one entry from this batch. An answer that doesn't match is a red run that posts nothing (Q99).",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["outcome", "summary", "lessons", "flagged"],
+  "properties": {
+    "outcome": { "type": "string", "enum": ["lessons", "nothing"] },
+    "summary": { "type": "string", "minLength": 1, "maxLength": 4000 },
+    "lessons": {
+      "type": "array",
+      "maxItems": 20,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["role", "title", "text", "entries"],
+        "properties": {
+          "role": { "type": "string", "pattern": "^[a-z][a-z-]{0,30}$" },
+          "title": { "type": "string", "minLength": 1, "maxLength": 120 },
+          "text": { "type": "string", "minLength": 1, "maxLength": 2000 },
+          "entries": { "type": "array", "minItems": 1, "maxItems": 20, "items": { "type": "string", "pattern": "^site-agents/[a-z][a-z-]{0,30}/diary/[A-Za-z0-9._-]+[.]md$" } }
+        }
+      }
+    },
+    "flagged": {
+      "type": "array",
+      "maxItems": 20,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["role", "title", "text", "entries", "clash"],
+        "properties": {
+          "role": { "type": "string", "pattern": "^[a-z][a-z-]{0,30}$" },
+          "title": { "type": "string", "minLength": 1, "maxLength": 120 },
+          "text": { "type": "string", "minLength": 1, "maxLength": 2000 },
+          "entries": { "type": "array", "minItems": 1, "maxItems": 20, "items": { "type": "string", "pattern": "^site-agents/[a-z][a-z-]{0,30}/diary/[A-Za-z0-9._-]+[.]md$" } },
+          "clash": { "type": "string", "minLength": 1, "maxLength": 1000 }
+        }
+      }
+    }
+  }
+}

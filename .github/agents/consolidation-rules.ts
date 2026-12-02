@@ -1,0 +1,312 @@
+// Consolidation (#26, ADR-0003, ADR-0009 decisions 19, 24 and 28), as pure
+// functions with no network, so tests/site-agents-consolidation.spec.ts can
+// run them on fixtures. The scripts that call them:
+//
+//   consolidation-due.ts      is a run due? (the daily check, Q98)
+//   consolidation-context.ts  the model's context file: new Diary entries, every Lesson
+//   consolidation-tools.ts    the model's read-only tools and its output schema
+//   consolidation-apply.ts    validates the answer and opens the Lesson pull request
+//   consolidation-pr.ts       the Project Manager's drops (a comment) and approval (Q97)
+//
+// The model never writes: it answers JSON, and a separate job writes the
+// Lessons. A Lesson takes effect only when the Project Manager's approval
+// merges the pull request (ADR-0003).
+
+import { BOT, PROJECT_MANAGER, roleOf, roleTitle } from './engine.ts';
+import { quiet } from './review-rules.ts';
+
+/** The label on every Lesson pull request; at most one is open at a time (Q95). */
+export const LABEL = 'consolidation';
+export const BRANCH_PREFIX = 'consolidation-';
+/** Q99: the caps, like the Reviewer's and the Coordinator's. */
+export const MAX_TURNS = 80;
+export const TIMEOUT_MINUTES = 30;
+/** Q98: a run is due this many days after the last, or after this many finished tickets. */
+export const WEEK_DAYS = 7;
+export const TICKETS = 10;
+/** A Lesson for every Role is proposed as Company Knowledge (Q101). */
+export const COMPANY = 'company';
+export const COMPANY_FILE = 'site-agents/company-knowledge.md';
+export const COMPANY_HEADING = '## Lessons for every Role';
+/** The sentence each empty lessons.md starts with; the first Lesson removes it. */
+export const PLACEHOLDER = 'No Lessons yet. ';
+export const MAX_LESSONS = 20;
+
+const DIARY = /^site-agents\/([a-z][a-z-]{0,30})\/diary\/([A-Za-z0-9._-]+\.md)$/;
+export const isEntry = (path: string) => DIARY.test(path);
+
+// ---------------------------------------------------------------- the daily check (Q98, Q95)
+
+export interface Closed {
+  number: number;
+  closed_at: string | null;
+  state_reason?: string | null;
+  pull_request?: unknown;
+  labels: { name: string }[];
+}
+
+/** Tickets finished since the last run: closed as completed, with exactly one `role:` label. */
+export function finishedSince(issues: Closed[], since: string | null): number[] {
+  const after = since ? Date.parse(since) : -Infinity;
+  return issues
+    .filter((i) => !i.pull_request && i.state_reason === 'completed' && i.closed_at && Date.parse(i.closed_at) > after && roleOf(i.labels.map((l) => l.name)))
+    .map((i) => i.number)
+    .sort((a, b) => a - b);
+}
+
+/**
+ * Whether Consolidation runs now (Q98): 7 days since the last run, or 10
+ * finished tickets since it, whichever comes first. Each run resets both, so
+ * no batch runs twice. An open Lesson pull request makes it skip (Q95).
+ */
+export function due(o: { now: string; lastRun: string | null; finished: number; openPr: number | null; manual: boolean }): { due: boolean; why: string } {
+  if (o.openPr) return { due: false, why: `Lesson pull request #${o.openPr} is still open, so this waits until it is merged or closed (Q95)` };
+  if (o.manual) return { due: true, why: 'started by hand' };
+  if (!o.lastRun) return { due: true, why: 'no earlier run' };
+  const days = (Date.parse(o.now) - Date.parse(o.lastRun)) / 86_400_000;
+  if (days >= WEEK_DAYS) return { due: true, why: `${Math.floor(days)} days since the last run (${o.lastRun})` };
+  if (o.finished >= TICKETS) return { due: true, why: `${o.finished} tickets finished since the last run (${o.lastRun})` };
+  return { due: false, why: `${Math.floor(days)} of ${WEEK_DAYS} days and ${o.finished} of ${TICKETS} finished tickets since the last run (${o.lastRun})` };
+}
+
+/** Diary entries on `diaries` not yet on main: this run's batch. */
+export function newEntries(onDiaries: string[], onMain: string[]): string[] {
+  const merged = new Set(onMain);
+  return onDiaries.filter((p) => isEntry(p) && !merged.has(p)).sort();
+}
+
+// ---------------------------------------------------------------- the model's answer
+
+export interface Lesson {
+  /** A Role with a folder on main, or `company` for Company Knowledge (Q101). */
+  role: string;
+  title: string;
+  text: string;
+  /** The Diary entries it came from (paths), at least one of them new. */
+  entries: string[];
+}
+export interface Flagged extends Lesson {
+  /** What it contradicts: a Lesson, an ADR or GLOSSARY.md (Q100). */
+  clash: string;
+}
+export interface Output {
+  outcome: 'lessons' | 'nothing';
+  summary: string;
+  lessons: Lesson[];
+  flagged: Flagged[];
+}
+
+/**
+ * Checks the answer against what a schema can't: each Role has a folder, each
+ * cited entry exists, each Lesson cites at least one entry from this batch,
+ * and the outcome fits. Problems mean a red run that posts nothing (Q99).
+ */
+export function parseOutput(raw: string | null | undefined, o: { roles: string[]; batch: string[]; history: string[] }): { ok: true; output: Output } | { ok: false; problems: string[] } {
+  let data: unknown;
+  try {
+    data = JSON.parse(raw ?? '');
+  } catch {
+    return { ok: false, problems: ['not JSON'] };
+  }
+  const out = data as Partial<Output> | null;
+  if (!out || typeof out !== 'object' || Array.isArray(out)) return { ok: false, problems: ['not an object'] };
+  const problems: string[] = [];
+  const extra = Object.keys(out).filter((k) => !['outcome', 'summary', 'lessons', 'flagged'].includes(k));
+  if (extra.length) problems.push(`unknown fields: ${extra.join(', ')}`);
+  if (out.outcome !== 'lessons' && out.outcome !== 'nothing') problems.push('outcome must be lessons or nothing');
+  if (typeof out.summary !== 'string' || !out.summary.trim() || out.summary.length > 4000) problems.push('summary must be 1 to 4000 characters');
+  if (!Array.isArray(out.lessons) || !Array.isArray(out.flagged)) return { ok: false, problems: [...problems, 'lessons and flagged must be lists'] };
+  if (out.lessons.length > MAX_LESSONS || out.flagged.length > MAX_LESSONS) problems.push(`at most ${MAX_LESSONS} lessons and ${MAX_LESSONS} flagged`);
+  if (out.outcome === 'lessons' && !out.lessons.length) problems.push('outcome lessons needs at least one Lesson');
+  if (out.outcome === 'nothing' && out.lessons.length) problems.push('outcome nothing takes no Lessons');
+
+  const roles = new Set([...o.roles, COMPANY]);
+  const batch = new Set(o.batch);
+  const known = new Set([...o.batch, ...o.history]);
+  const check = (l: Partial<Flagged>, at: string, flagged: boolean) => {
+    if (!l || typeof l !== 'object') return problems.push(`${at} isn't an object`);
+    const keys = ['role', 'title', 'text', 'entries', ...(flagged ? ['clash'] : [])];
+    const odd = Object.keys(l).filter((k) => !keys.includes(k));
+    if (odd.length) problems.push(`${at}: unknown fields ${odd.join(', ')}`);
+    if (typeof l.role !== 'string' || !roles.has(l.role)) problems.push(`${at}: role ${JSON.stringify(l.role)} isn't ${[...roles].join(', ')}`);
+    if (typeof l.title !== 'string' || !l.title.trim() || l.title.length > 120 || /[\n#<>]/.test(l.title)) problems.push(`${at}: title must be one line of 1 to 120 characters, with no # < >`);
+    if (typeof l.text !== 'string' || !l.text.trim() || l.text.length > 2000) problems.push(`${at}: text must be 1 to 2000 characters`);
+    if (flagged && (typeof l.clash !== 'string' || !l.clash.trim() || l.clash.length > 1000)) problems.push(`${at}: clash must be 1 to 1000 characters`);
+    if (!Array.isArray(l.entries) || !l.entries.length || l.entries.length > 20) return problems.push(`${at}: entries must list 1 to 20 Diary entries`);
+    for (const e of l.entries) if (typeof e !== 'string' || !known.has(e)) problems.push(`${at}: ${JSON.stringify(e)} isn't a Diary entry`);
+    if (!flagged && !l.entries.some((e) => batch.has(e))) problems.push(`${at}: cites no Diary entry from this batch`);
+  };
+  out.lessons.forEach((l, i) => check(l, `lesson ${i + 1}`, false));
+  out.flagged.forEach((l, i) => check(l, `flagged ${i + 1}`, true));
+  return problems.length ? { ok: false, problems } : { ok: true, output: out as Output };
+}
+
+// ---------------------------------------------------------------- the files
+
+export interface Numbered extends Lesson {
+  /** L1, L2…, unique in this pull request (Q97). */
+  id: string;
+}
+
+/** Groups Lessons by Role (alphabetical, Company Knowledge last) and numbers them L1, L2… in that order. */
+export function numbered(lessons: Lesson[]): Numbered[] {
+  const order = (a: string, b: string) => Number(a === COMPANY) - Number(b === COMPANY) || (a < b ? -1 : a > b ? 1 : 0);
+  return lessons
+    .map((l, i) => ({ l, i }))
+    .sort((a, b) => order(a.l.role, b.l.role) || a.i - b.i)
+    .map(({ l }, n) => ({ ...l, id: `L${n + 1}` }));
+}
+
+export const lessonFile = (role: string) => (role === COMPANY ? COMPANY_FILE : `site-agents/${role}/lessons.md`);
+
+/** A link from `fromFile` to a Diary entry, relative so it works on GitHub. */
+export function entryLink(fromFile: string, entry: string): string {
+  const from = fromFile.split('/').slice(0, -1);
+  const to = entry.split('/');
+  let same = 0;
+  while (same < from.length && from[same] === to[same]) same++;
+  const rel = [...from.slice(same).map(() => '..'), ...to.slice(same)].join('/');
+  return `[${to.at(-1)!.replace(/\.md$/, '')}](${rel})`;
+}
+
+const START = (batch: string, id: string) => `<!-- lesson ${batch} ${id} -->`;
+const END = '<!-- /lesson -->';
+
+/** One Lesson as it sits in a lessons file, between markers the drop job finds. */
+export function lessonBlock(l: Numbered, batch: string): string {
+  const file = lessonFile(l.role);
+  return [START(batch, l.id), `### ${quiet(l.title.trim())}`, '', quiet(l.text.trim()), '', `From: ${l.entries.map((e) => entryLink(file, e)).join(', ')} (Consolidation ${batch}).`, END].join('\n');
+}
+
+/** A lessons file with these blocks added at the end, its "No Lessons yet." sentence removed. */
+export function addLessons(text: string, blocks: string[], company = false): string {
+  let body = text.replace(PLACEHOLDER, '').trimEnd();
+  if (company && !body.includes(COMPANY_HEADING)) body += `\n\n${COMPANY_HEADING}\n\nLessons that apply to every Role, approved by the Project Manager through Consolidation (#26, ADR-0003).`;
+  return `${body}\n\n${blocks.join('\n\n')}\n`;
+}
+
+/** Removes one Lesson from a lessons file. */
+export function removeLesson(text: string, batch: string, id: string): { text: string; found: boolean } {
+  const start = text.indexOf(START(batch, id));
+  if (start < 0) return { text, found: false };
+  const end = text.indexOf(END, start);
+  if (end < 0) return { text, found: false };
+  const before = text.slice(0, start).replace(/\n+$/, '');
+  const after = text.slice(end + END.length).replace(/^\n+/, '');
+  return { text: `${before}\n${after ? `\n${after}` : ''}`, found: true };
+}
+
+// ---------------------------------------------------------------- the pull request
+
+export const BATCH_MARK = (batch: string) => `<!-- consolidation-batch: ${batch} -->`;
+export const batchOf = (body: string | null | undefined) => /<!-- consolidation-batch: (\d{4}-\d{2}-\d{2}(?:-\d+)?) -->/.exec(body ?? '')?.[1] ?? null;
+const heading = (role: string) => (role === COMPANY ? 'Company Knowledge (every Role)' : roleTitle(role));
+const lessonHeading = (l: Numbered) => `#### ${l.id}: ${quiet(l.title.trim())}`;
+
+export function prTitle(batch: string, count: number): string {
+  return `Lessons from Consolidation, ${batch} (${count} proposed)`;
+}
+
+export function prBody(o: { batch: string; lessons: Numbered[]; flagged: Flagged[]; batchEntries: string[]; summary: string; why: string; run: string }): string {
+  const parts = [
+    BATCH_MARK(o.batch),
+    `## Lessons from Consolidation, ${o.batch}`,
+    `@${PROJECT_MANAGER}, Consolidation proposes ${o.lessons.length} Lesson${o.lessons.length === 1 ? '' : 's'} from ${o.batchEntries.length} new Diary entr${o.batchEntries.length === 1 ? 'y' : 'ies'} (run because: ${o.why}).`,
+    `**To reject a Lesson,** comment \`Drop L2\` (or \`Drop L2, L4\`), or delete it in the diff, before approving. **Then approve:** your approving review turns on auto-merge. An approval whose text names Lessons to drop is refused, since dropping them would need a push that voids it. Nothing takes effect until this merges (ADR-0003).`,
+    `### Summary\n\n${quiet(o.summary.trim())}`,
+  ];
+  for (const role of [...new Set(o.lessons.map((l) => l.role))]) {
+    parts.push(`### ${heading(role)}`);
+    for (const l of o.lessons.filter((x) => x.role === role)) {
+      parts.push(
+        `${lessonHeading(l)}${l.role === COMPANY ? ' (Company Knowledge)' : ''}`,
+        quiet(l.text.trim()),
+        `From: ${l.entries.map((e) => `\`${e}\``).join(', ')}`,
+      );
+    }
+  }
+  if (o.flagged.length) {
+    parts.push('### Flagged, not proposed', 'These contradict a Lesson, an ADR or `GLOSSARY.md`, so none was written into a file (Q100).');
+    for (const f of o.flagged) parts.push(`- **${quiet(f.title.trim())}** (${heading(f.role)}): ${quiet(f.text.trim())}\n  Clashes with: ${quiet(f.clash.trim())}\n  From: ${f.entries.map((e) => `\`${e}\``).join(', ')}`);
+  }
+  parts.push(
+    '### Diary entries merged with this pull request',
+    'The `diaries` branch is merged in, so every entry above stays searchable on `main` (decision 28).',
+    o.batchEntries.map((e) => `- \`${e}\``).join('\n'),
+    `Run: ${o.run}`,
+  );
+  return parts.join('\n\n') + '\n';
+}
+
+/** The pull request body after a drop: each dropped Lesson's heading struck through. */
+export function bodyAfterDrops(body: string, ids: string[]): string {
+  return body.replace(/^#### (L\d+): (.*)$/gm, (line, id: string, rest: string) => (ids.includes(id) && !rest.startsWith('~~') ? `#### ~~${id}: ${rest}~~ (dropped)` : line));
+}
+
+/** The Lessons a comment asks to drop: a line starting `Drop L2`, `Drop L2, L4` or `Drop L2 and L4`. */
+export function dropsOf(body: string | null | undefined): string[] {
+  const ids = new Set<string>();
+  for (const m of (body ?? '').matchAll(/^\s*drop\s+(L\d+(?:\s*(?:,|and|&)\s*L\d+)*)\s*\.?\s*$/gim)) for (const id of m[1].match(/L\d+/gi) ?? []) ids.add(id.toUpperCase());
+  return [...ids].sort((a, b) => Number(a.slice(1)) - Number(b.slice(1)));
+}
+
+/** An approving review that names Lessons to drop is refused (Q97). */
+export const approvalNamesDrops = (body: string | null | undefined) => /\bdrop\s+L\d+/i.test(body ?? '');
+
+export interface Pull {
+  number: number;
+  state: string;
+  user: { login: string } | null;
+  head: { ref: string; sha: string };
+  labels: { name: string }[];
+  body: string | null;
+}
+
+/** A Lesson pull request: opened by chesamel-bot from a consolidation branch, with the label. */
+export const isLessonPr = (p: Pull) => p.user?.login === BOT && p.head.ref.startsWith(BRANCH_PREFIX) && p.labels.some((l) => l.name === LABEL);
+
+export interface Review {
+  id: number;
+  user: { login: string } | null;
+  state: string;
+  body: string | null;
+  commit_id: string;
+  submitted_at: string | null;
+}
+
+/**
+ * What the Project Manager's latest review on the head asks for (Q97):
+ * `merge` (an approval: turn on auto-merge), `refuse` (an approval naming
+ * drops) or `nothing`.
+ */
+export function onReview(reviews: Review[], head: string): { action: 'merge' | 'refuse' | 'nothing'; review: Review | null } {
+  const pm = reviews.filter((r) => r.user?.login === PROJECT_MANAGER && r.submitted_at && ['APPROVED', 'CHANGES_REQUESTED', 'DISMISSED'].includes(r.state));
+  const latest = pm.sort((a, b) => Date.parse(a.submitted_at!) - Date.parse(b.submitted_at!)).at(-1) ?? null;
+  if (!latest || latest.state !== 'APPROVED' || latest.commit_id !== head) return { action: 'nothing', review: latest };
+  return { action: approvalNamesDrops(latest.body) ? 'refuse' : 'merge', review: latest };
+}
+
+// ---------------------------------------------------------------- the model's tools
+
+/** Read only: the model reads the checkout and git history, and writes nothing (like the Coordinator, Q60). */
+export function consolidationTools() {
+  const allowed = ['Read', 'Glob', 'Grep', 'Bash(git log:*)', 'Bash(git show:*)'];
+  const banned = [
+    'Edit',
+    'MultiEdit',
+    'Write',
+    'NotebookEdit',
+    'WebFetch',
+    'WebSearch',
+    'Bash(gh:*)',
+    'Bash(git push:*)',
+    'Bash(git commit:*)',
+    'Bash(git log --output:*)',
+    'Bash(git show --output:*)',
+    'Bash(npm:*)',
+    'Bash(npx:*)',
+    'Bash(curl:*)',
+    'Bash(wget:*)',
+  ];
+  return { allowed, banned };
+}
