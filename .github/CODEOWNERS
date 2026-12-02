@@ -2,8 +2,10 @@
 # ADR-0009 decisions 7 and 13). Only whole files and folders are listed here.
 # The `Policy check` (.github/policy/policy.ts) also enforces what CODEOWNERS
 # can't express: deleted or renamed pages and content files, changed lines
-# inside global.css's @theme blocks, and changed or deleted tests (a new test
-# file is fine, so tests/ is not listed, decision 29).
+# inside global.css's @theme blocks, changed or deleted tests (a new test
+# file is fine, so tests/ is not listed, decision 29), and changed, renamed or
+# deleted hiccup files (a new one is fine, so docs/agents/hiccups/ has no
+# owner below, ADR-0010 decision 3, #173).
 
 # URL or redirect changes
 /public/_redirects @JagpalSinghKooner
@@ -34,3 +36,4 @@
 /.github/ @JagpalSinghKooner
 /.claude/ @JagpalSinghKooner
 /docs/agents/ @JagpalSinghKooner
+/docs/agents/hiccups/

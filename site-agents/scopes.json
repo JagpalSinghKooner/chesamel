@@ -3,6 +3,7 @@
     "Role scope (#95, ADR-0009 decisions 30 and 31). Only the Project Manager changes this file: it is a rule path.",
     "The Policy check reads it from main, never from the pull request. A change outside the ticket's Role waits for the Project Manager's approval on the head commit.",
     "files: globs a Role may add, change or delete (* is one path segment, ** any number). except: globs taken back out.",
+    "addOnly: globs a Role may only add a new file under, never change, rename or delete one; they win over files and except (ADR-0010 decision 3, #173: new hiccup files).",
     "contentFiles: files checked field by field. A Role whose files include one may change only the fields its fields list allows.",
     "Fields are dotted paths into the frontmatter: * is one key or list index, ** any number. body is the Markdown body; sections is adding, removing or reordering Sections.",
     "@group names a field group. A field on no list is out of scope for every Role (Q45).",
@@ -58,6 +59,7 @@
     },
     "content-writer": {
       "files": ["src/content/**/*.md", "public/wp-content/uploads/**", "docs/changes-from-live.md"],
+      "addOnly": ["docs/agents/hiccups/*.md"],
       "fields": [
         "@wording",
         "@alt",
@@ -119,6 +121,7 @@
         "src/content/**/*.md",
         "docs/changes-from-live.md"
       ],
+      "addOnly": ["docs/agents/hiccups/*.md"],
       "fields": ["@seo"]
     },
     "developer": {
@@ -140,6 +143,7 @@
         "scripts/url-inventory.ts",
         "public/images/share/**"
       ],
+      "addOnly": ["docs/agents/hiccups/*.md"],
       "fields": ["@design"]
     },
     "reviewer": {

@@ -25,7 +25,7 @@ Load [Company Knowledge](../company-knowledge.md) first, then this file and [les
 - **It never merges.** A workflow step turns on auto-merge; anything waiting for the Project Manager waits.
 - **Wording and alt text:** the wording fields, the body and `**.alt` in content files (decision 32). That is the Content Writer's work.
 - **Design and code:** the design fields, Components, layouts, pages other than its own, other `src/data/` files, theme files and `public/images/**` except `public/images/share/**`. That is the Developer's work.
-- **The rule paths** (decision 13): `.github/`, `site-agents/`, `.claude/`, `AGENTS.md`, `GLOSSARY.md`, `docs/adr/`, `docs/agents/**` (except its own hiccup file, which waits for approval), and changing an existing file under `tests/**`.
+- **The rule paths** (decision 13): `.github/`, `site-agents/`, `.claude/`, `AGENTS.md`, `GLOSSARY.md`, `docs/adr/`, `docs/agents/**` (except adding a new hiccup file, which doesn't wait, ADR-0010 decision 3; changing or deleting one does), and changing an existing file under `tests/**`.
 
 The exact files and fields are listed in `site-agents/scopes.json` (#95). A change outside them waits for the Project Manager through the `Policy check`.
 
