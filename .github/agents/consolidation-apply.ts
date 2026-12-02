@@ -36,6 +36,8 @@ const env = (k: string) => process.env[k] ?? '';
 const name = env('BATCH');
 const run = env('RUN_URL');
 const why = env('WHY');
+// The `diaries` commit the daily check pinned: the model read this batch, so the pull request merges exactly it.
+const diaries = env('DIARIES');
 if (!name) throw new Error('BATCH is required');
 
 const summary = (text: string) => {
@@ -43,8 +45,8 @@ const summary = (text: string) => {
   if (process.env.GITHUB_STEP_SUMMARY) appendFileSync(process.env.GITHUB_STEP_SUMMARY, `${text}\n\n`);
 };
 
-const { batch, history } = batchAndHistory();
-if (!batch.length) {
+const { batch, history } = batchAndHistory(diaries);
+if (env('ENTRIES') === '0' || !batch.length) {
   summary('No new Diary entries since the last run: nothing to learn, so no pull request.');
   process.exit(0);
 }
@@ -81,7 +83,7 @@ const { branch, batchName } = await freeBranch();
 const lessons = numbered(output.lessons);
 
 git('checkout', '-B', branch, 'origin/main');
-git('merge', '--no-ff', '--no-edit', '-m', `Consolidation ${batchName}: merge the Diaries`, 'origin/diaries');
+git('merge', '--no-ff', '--no-edit', '-m', `Consolidation ${batchName}: merge the Diaries`, diaries);
 for (const role of [...new Set(lessons.map((l) => l.role))]) {
   const path = lessonFile(role);
   const blocks = lessons.filter((l) => l.role === role).map((l) => lessonBlock(l, batchName));

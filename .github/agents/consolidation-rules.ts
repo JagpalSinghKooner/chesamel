@@ -69,6 +69,26 @@ export function due(o: { now: string; lastRun: string | null; finished: number; 
   return { due: false, why: `${Math.floor(days)} of ${WEEK_DAYS} days and ${o.finished} of ${TICKETS} finished tickets since the last run (${o.lastRun})` };
 }
 
+export interface RunInfo {
+  id: number;
+  event: string;
+  created_at: string;
+}
+
+/**
+ * The last run (Q98): the newest schedule or manual run, other than this one,
+ * whose `Apply` job succeeded. Runs are asked for by event, since every issue
+ * comment and Diary relay run also starts this workflow (its jobs skipped),
+ * and would push a week's real runs off one page of all runs.
+ */
+export async function findLastRun(o: { runs: (event: string) => Promise<RunInfo[]>; applied: (id: number) => Promise<boolean>; thisRun: number }): Promise<string | null> {
+  const runs = (await Promise.all(['schedule', 'workflow_dispatch'].map(o.runs))).flat();
+  for (const run of runs.filter((r) => r.id !== o.thisRun && ['schedule', 'workflow_dispatch'].includes(r.event)).sort((a, b) => Date.parse(b.created_at) - Date.parse(a.created_at))) {
+    if (await o.applied(run.id)) return run.created_at;
+  }
+  return null;
+}
+
 /** Diary entries on `diaries` not yet on main: this run's batch. */
 export function newEntries(onDiaries: string[], onMain: string[]): string[] {
   const merged = new Set(onMain);

@@ -3,7 +3,7 @@
 // Manager's own words or the Reviewer's and Coordinator's (#25), so nothing
 // from anyone else on this public repo reaches the model.
 //
-//   BATCH=2026-12-09 OUT=.site-agent/context.md node .github/agents/consolidation-context.ts
+//   BATCH=2026-12-09 DIARIES=<sha> OUT=.site-agent/context.md node .github/agents/consolidation-context.ts
 
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname } from 'node:path';
@@ -12,10 +12,11 @@ import { batchAndHistory, git, rolesOnMain } from './consolidation-git.ts';
 
 const out = process.env.OUT ?? '';
 const name = process.env.BATCH ?? '';
-if (!out || !name) throw new Error('OUT and BATCH are required');
+const diaries = process.env.DIARIES ?? '';
+if (!out || !name || !diaries) throw new Error('OUT, BATCH and DIARIES are required');
 
 const file = (path: string) => `### ${path}\n\n${readFileSync(path, 'utf8').trim()}\n`;
-const { batch, history } = batchAndHistory();
+const { batch, history } = batchAndHistory(diaries);
 const roles = rolesOnMain();
 
 const parts = [
@@ -27,7 +28,7 @@ const parts = [
   file(COMPANY_FILE),
   ...roles.map((r) => file(lessonFile(r))),
   `## This run's batch: ${batch.length} new Diary entr${batch.length === 1 ? 'y' : 'ies'} (on \`diaries\`, not yet on \`main\`)`,
-  ...batch.map((p) => `### ${p}\n\n${git('show', `origin/diaries:${p}`).trim()}\n`),
+  ...batch.map((p) => `### ${p}\n\n${git('show', `${diaries}:${p}`).trim()}\n`),
   `## Older Diary entries already on \`main\` (${history.length}; read any with \`Read\`)`,
   history.length ? history.map((p) => `- ${p}`).join('\n') : 'None yet.',
 ];

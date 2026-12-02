@@ -17,10 +17,22 @@ export function entriesOn(ref: string): string[] {
   }
 }
 
-/** This run's batch (on `diaries`, not on main) and the history already on main. */
-export function batchAndHistory(): { batch: string[]; history: string[] } {
+/** The `diaries` commit a run reads, or '' when the branch doesn't exist yet. */
+export function diariesHead(): string {
+  try {
+    return git('rev-parse', '--verify', 'origin/diaries^{commit}').trim();
+  } catch {
+    return '';
+  }
+}
+
+/**
+ * This run's batch (on `diaries` at `diaries`, the commit the daily check
+ * pinned, not on main) and the history already on main.
+ */
+export function batchAndHistory(diaries: string): { batch: string[]; history: string[] } {
   const history = entriesOn('origin/main');
-  return { batch: newEntries(entriesOn('origin/diaries'), history), history };
+  return { batch: diaries ? newEntries(entriesOn(diaries), history) : [], history };
 }
 
 /** The Roles with a folder and a role.md on main's checkout: the only ones a Lesson can go to. */

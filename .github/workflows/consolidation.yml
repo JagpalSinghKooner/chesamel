@@ -8,7 +8,9 @@ name: Consolidation
 # - schedule (daily, 06:00 UTC) and workflow_dispatch: the check (Q98). It
 #   runs 7 days after the last run, or once 10 tickets have finished since
 #   it, and skips while a Lesson pull request is open (Q95).
-#     decide: no secret; is it due, and how many new Diary entries?
+#     decide: no secret; is it due, and how many new Diary entries? It pins
+#             the `diaries` commit, so the model and the pull request see
+#             the same batch.
 #     work:   the model with a read-only token, answering JSON matching
 #             .github/agents/consolidation-output.schema.json. Saved as an
 #             artifact; it writes nothing (like the Coordinator, Q60).
@@ -56,6 +58,7 @@ jobs:
       why: ${{ steps.due.outputs.why }}
       batch: ${{ steps.due.outputs.batch }}
       entries: ${{ steps.due.outputs.entries }}
+      diaries: ${{ steps.due.outputs.diaries }}
     steps:
       - uses: actions/checkout@v7
         with:
@@ -113,6 +116,7 @@ jobs:
       - name: Write the context file
         env:
           BATCH: ${{ needs.decide.outputs.batch }}
+          DIARIES: ${{ needs.decide.outputs.diaries }}
           OUT: .site-agent/context.md
         run: |
           git fetch --no-tags origin diaries
@@ -213,6 +217,8 @@ jobs:
           GITHUB_TOKEN: ${{ steps.token.outputs.token }}
           BATCH: ${{ needs.decide.outputs.batch }}
           WHY: ${{ needs.decide.outputs.why }}
+          ENTRIES: ${{ needs.decide.outputs.entries }}
+          DIARIES: ${{ needs.decide.outputs.diaries }}
           RESULT: ${{ needs.work.result }}
           CAP: ${{ needs.work.outputs.cap }}
           MINUTES: ${{ steps.time.outputs.minutes }}

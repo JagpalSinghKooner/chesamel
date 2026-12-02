@@ -95,13 +95,17 @@ async function approval() {
     return console.log('Approval names drops: refused');
   }
   if (pull.auto_merge) return console.log('Auto-merge is already on');
-  await post('https://api.github.com/graphql', {
+  const r = await post<{ errors?: { message: string }[] }>('https://api.github.com/graphql', {
     query: 'mutation($id: ID!) { enablePullRequestAutoMerge(input: { pullRequestId: $id, mergeMethod: SQUASH }) { clientMutationId } }',
     variables: { id: pull.node_id },
-  }).then((r) => {
-    const errors = (r as { errors?: { message: string }[] }).errors;
-    if (errors?.length) throw new Error(`Turning on auto-merge failed: ${errors.map((e) => e.message).join('; ')}`);
   });
+  if (r.errors?.length) {
+    // Like the Developer's Report job: a notice, never a red run. The Project Manager merges by hand.
+    const why = r.errors.map((e) => e.message).join('; ');
+    console.log(`::notice::Auto-merge couldn't be turned on: ${why}`);
+    await comment(number, `@${PROJECT_MANAGER}, approved, but auto-merge couldn't be turned on (${why}). Merge it by hand (squash) once every required check is green.`);
+    return;
+  }
   await comment(number, 'Approved by the Project Manager: auto-merge (squash) is on, so this merges once every required check is green. The Lessons take effect from the next ticket each Role works.');
   console.log(`Auto-merge on for #${number}`);
 }

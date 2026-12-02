@@ -16,6 +16,7 @@ import {
   dropsOf,
   due,
   entryLink,
+  findLastRun,
   finishedSince,
   isLessonPr,
   lessonBlock,
@@ -30,6 +31,7 @@ import {
   type Lesson,
   type Pull,
   type Review,
+  type RunInfo,
 } from '../.github/agents/consolidation-rules';
 
 // Consolidation (#26): the Diaries become proposed Lessons in one pull request
@@ -87,6 +89,35 @@ test.describe('when it runs (Q98, Q95)', () => {
       issue(7, { closed_at: '2026-12-01T00:00:00Z' }),
     ];
     expect(finishedSince(issues, '2026-12-02T06:00:00Z')).toEqual([1, 3]);
+  });
+
+  test('the last run is found by event, past any number of comment-started runs (#168 review)', async () => {
+    const comments: RunInfo[] = Array.from({ length: 200 }, (_, i) => ({ id: 1000 + i, event: 'issue_comment', created_at: '2026-12-08T00:00:00Z' }));
+    const all: RunInfo[] = [
+      ...comments,
+      { id: 1, event: 'schedule', created_at: '2026-12-02T06:00:00Z' },
+      { id: 2, event: 'schedule', created_at: '2026-12-03T06:00:00Z' },
+      { id: 3, event: 'workflow_dispatch', created_at: '2026-12-04T09:00:00Z' },
+      { id: 4, event: 'schedule', created_at: '2026-12-09T06:00:00Z' },
+    ];
+    const asked: string[] = [];
+    const runs = async (event: string) => {
+      asked.push(event);
+      return all.filter((r) => r.event === event);
+    };
+    // Run 3 (manual) applied, run 2 only checked, run 4 is this run.
+    const last = await findLastRun({ runs, applied: async (id) => id === 1 || id === 3, thisRun: 4 });
+    expect(last).toBe('2026-12-04T09:00:00Z');
+    expect(asked.sort()).toEqual(['schedule', 'workflow_dispatch']);
+    expect(await findLastRun({ runs, applied: async () => false, thisRun: 4 })).toBeNull();
+    expect(readFileSync('.github/agents/consolidation-due.ts', 'utf8')).toContain('runs?event=${event}');
+  });
+
+  test('the model and the pull request read the same pinned diaries commit', () => {
+    expect(yml).toContain('diaries: ${{ steps.due.outputs.diaries }}');
+    expect(yml.match(/DIARIES: \$\{\{ needs\.decide\.outputs\.diaries \}\}/g)).toHaveLength(2);
+    expect(yml).toContain('ENTRIES: ${{ needs.decide.outputs.entries }}');
+    expect(readFileSync('.github/agents/consolidation-apply.ts', 'utf8')).not.toContain('origin/diaries');
   });
 
   test('the batch is what is on diaries and not yet on main', () => {
