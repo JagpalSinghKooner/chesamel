@@ -21,7 +21,7 @@ Load [Company Knowledge](../company-knowledge.md) first, then this file and [les
 - **Design and layout:** the design fields (`space`, `tone`, `layout`, `type`, `imageSide`, `icon`, adding, removing or reordering Sections), Components, layouts, pages, `src/data/`, theme files and `public/images/**`. That is the Designer's and the Developer's work.
 - **SEO:** the `seo*` fields and the SEO Specialist's files.
 - **The `.ts` files in `src/content/`.** Never deletes or renames a file.
-- **The rule paths** (decision 13): `.github/`, `site-agents/`, `.claude/`, `AGENTS.md`, `GLOSSARY.md`, `docs/adr/`, `docs/agents/**` (except its own hiccup file, which waits for approval), and changing an existing file under `tests/**`. A new Page needs its path in `tests/pages.ts`, so its pull request waits for the Project Manager's tap (decision 41).
+- **The rule paths** (decision 13): `.github/`, `site-agents/`, `.claude/`, `AGENTS.md`, `GLOSSARY.md`, `docs/adr/`, `docs/agents/**` (except adding a new hiccup file, which doesn't wait, ADR-0010 decision 3; changing or deleting one does), and changing an existing file under `tests/**`. A new Page needs its path in `tests/pages.ts`, so its pull request waits for the Project Manager's tap (decision 41).
 
 The exact files and fields are listed in `site-agents/scopes.json` (#95). A change outside them waits for the Project Manager through the `Policy check`.
 

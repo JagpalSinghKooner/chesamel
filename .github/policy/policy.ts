@@ -15,7 +15,7 @@
 // that is nothing but those is marked `approvalOnly`, and #24 never wakes the
 // Developer for it.
 
-import { outOfScope, type ScopeInput } from './scope.ts';
+import { globRegExp, outOfScope, type ScopeInput } from './scope.ts';
 
 export const PROJECT_MANAGER = 'JagpalSinghKooner';
 
@@ -96,6 +96,11 @@ const RISKY_PATHS: string[] = [
   'docs/agents/**',
 ];
 
+// ADR-0010 decision 3 (#173): a new file here doesn't wait. Changing, renaming
+// or deleting one still does, since it stays under a rule path above. Every
+// pull-request-opening Role lists the same glob as addOnly in scopes.json.
+export const NEW_FILE_PATHS: string[] = ['docs/agents/hiccups/*.md'];
+
 const GLOBAL_CSS = 'src/styles/global.css';
 
 // The same patterns .claude/hooks/no-ai-attribution.sh blocks.
@@ -111,6 +116,7 @@ const underPages = (path: string) => path.startsWith('src/pages/') || path.start
 /** Why this one file waits for the Project Manager, or null if it doesn't. */
 export function riskyReason(file: ChangedFile, globalCss?: PolicyInput['globalCss']): string | null {
   const paths = [file.filename, file.previous_filename].filter((p): p is string => !!p);
+  if (file.status === 'added' && NEW_FILE_PATHS.some((p) => globRegExp(p, '/').test(file.filename))) return null;
   if (paths.some(isRiskyPath)) return 'a rule or risky path';
   if (file.status === 'removed' && underPages(file.filename)) return 'a deleted page or content file';
   if (file.status === 'renamed' && paths.some(underPages)) return 'a renamed page or content file';

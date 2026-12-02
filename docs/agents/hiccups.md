@@ -21,7 +21,9 @@ One or two sentences.
 What was done instead.
 ```
 
-When a follow-up lands, update that file's `followUp` to say so. The repo is public: nothing confidential goes here.
+**Approval** (ADR-0010 decision 3, #173). Adding a new hiccup file doesn't make a pull request wait for the Project Manager: it is in every pull-request-opening Role's scope (`addOnly` in `site-agents/scopes.json`) and outside the rule paths (`NEW_FILE_PATHS` in `.github/policy/policy.ts`, no owner in `.github/CODEOWNERS`). Only a new `.md` file directly in `hiccups/` counts. Changing, renaming or deleting an existing one still waits, and so does this file. No agent loads hiccups as instructions.
+
+When a follow-up lands, update that file's `followUp` to say so; that change waits for the Project Manager's approval. The repo is public: nothing confidential goes here.
 
 **History.** The table below is the log before #131. It stays as it was and gets no new rows; a follow-up that lands may still update its row.
 

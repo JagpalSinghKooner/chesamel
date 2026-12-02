@@ -6,11 +6,13 @@
 
 import { isDeepStrictEqual } from 'node:util';
 import { splitFrontmatter, type Yaml } from './frontmatter.ts';
-import type { ChangedFile } from './policy.ts';
+import type { ChangedFile, FileStatus } from './policy.ts';
 
 export interface RoleScopeRules {
   files: string[];
   except?: string[];
+  /** Globs the Role may only add a file under, never change, rename or delete one (#173). They win over files and except. */
+  addOnly?: string[];
   fields: string[];
 }
 
@@ -64,9 +66,10 @@ export function roleFields(scopes: Scopes, role: string): string[] {
   return (scopes.roles[role]?.fields ?? []).flatMap((f) => (f.startsWith('@') ? (scopes.fieldGroups[f.slice(1)] ?? []) : [f]));
 }
 
-export function roleMayTouchFile(scopes: Scopes, role: string, path: string): boolean {
+export function roleMayTouchFile(scopes: Scopes, role: string, path: string, status?: FileStatus): boolean {
   const r = scopes.roles[role];
   if (!r) return false;
+  if (matchesAny(path, r.addOnly ?? [], '/')) return status === 'added';
   return matchesAny(path, r.files, '/') && !matchesAny(path, r.except ?? [], '/');
 }
 
@@ -154,7 +157,7 @@ export function outOfScope(files: ChangedFile[], input: ScopeInput): string[] {
   for (const f of files) {
     const paths = [f.filename, f.previous_filename].filter((p): p is string => !!p);
     const content = paths.some((p) => isContentFile(p, scopes));
-    if (!paths.every((p) => roleMayTouchFile(scopes, role, p))) {
+    if (!paths.every((p) => roleMayTouchFile(scopes, role, p, f.status))) {
       out.push(f.filename);
       continue;
     }

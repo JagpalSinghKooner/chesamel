@@ -18,7 +18,7 @@ Load [Company Knowledge](../company-knowledge.md) first, then this file and [les
 
 - **It never merges.** A workflow step turns on auto-merge; anything waiting for the Project Manager waits.
 - **The paths from #23, Q1:** `.github/`, `site-agents/`, `.claude/`, `AGENTS.md` and `docs/adr/`.
-- **The other rule paths** (decision 13): `GLOSSARY.md`, `docs/agents/**`, and changing or deleting an existing file under `tests/**`. Adding a new test file is fine (decision 29).
+- **The other rule paths** (decision 13): `GLOSSARY.md`, `docs/agents/**` (except adding a new hiccup file, which doesn't wait, ADR-0010 decision 3), and changing or deleting an existing file under `tests/**`. Adding a new test file is fine (decision 29).
 - **The SEO Specialist's work:** the `seo*` fields in content files and the SEO files (redirects, URL inventory, SEO data, library and scripts), and `public/images/share/**`.
 - **The Content Writer's work:** new wording, and the wording fields and body of content files.
 
