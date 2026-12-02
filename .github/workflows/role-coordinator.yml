@@ -160,11 +160,10 @@ jobs:
             echo "cap=turns" >> "$GITHUB_OUTPUT"
           fi
 
-      # Saved as data for the apply job, which validates it; never run.
       # #156: why the run ended (final message, turns, refused commands), never
-      # the transcript. Into the step summary, and to the report job for a stop.
-      # main's copy of the script, from its own checkout: the working tree is
-      # now the agent's branch. It never fails the job.
+      # the transcript. Into the step summary, and to the apply job for a stop.
+      # main's copy of the script, from its own checkout, as every Role's work
+      # job does. It never fails the job.
       - name: main's run-summary script
         if: always() && steps.claude.outputs.execution_file != ''
         continue-on-error: true
@@ -183,6 +182,7 @@ jobs:
           EXECUTION_FILE: ${{ steps.claude.outputs.execution_file }}
         run: node .run-summary/.github/agents/run-summary-step.ts
 
+      # Saved as data for the apply job, which validates it; never run.
       - name: Save the answer
         if: always() && steps.claude.outcome == 'success'
         env:
