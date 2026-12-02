@@ -56,7 +56,7 @@ export function parse(argv = process.argv.slice(2), env = process.env) {
   tag ??= base === LIVE || base === 'https://www.chesamel.com' ? 'live' : base === OURS ? 'ours' : 'other';
   // A local fixture (file://) only through BASE: a test sets it, and an agent
   // can't, since no allow rule matches a command with BASE=… in front.
-  const fixture = base === env.BASE && base.startsWith('file://');
+  const fixture = base === env.BASE?.replace(/\/+$/, '') && base.startsWith('file://');
   if (!fixture && !allowedBase(base)) throw new Error(`${base} isn't live chesamel.com, our local build or a chesamel.pages.dev Preview`);
   // The tag names an output folder, so it stays one plain word.
   if (!/^[a-z0-9-]+$/i.test(tag)) throw new Error(`Bad tag ${JSON.stringify(tag)}`);

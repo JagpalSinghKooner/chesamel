@@ -94,6 +94,7 @@ test('args.mjs: flags, options, and only our own sites', () => {
   expect(() => cli(['/../x/'], {})).toThrow();
   // A local fixture only through BASE (a test), never the --base flag (an agent).
   expect(cli(['/a.html'], { BASE: 'file:///tmp/site' })).toMatchObject({ base: 'file:///tmp/site' });
+  expect(cli(['/a.html'], { BASE: 'file:///tmp/site/' })).toMatchObject({ base: 'file:///tmp/site' });
   expect(() => cli(['--base=file:///etc', '/passwd'], {})).toThrow();
 });
 
