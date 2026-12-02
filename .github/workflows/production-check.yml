@@ -5,7 +5,7 @@ name: Production check
 # tests/pages.ts is loaded on production through tests/production.spec.ts:
 # status 200, a visible h1, no console error. Nothing visual, so a flaky test rarely
 # rolls back a good deploy.
-# Every page is loaded with `?check=<run id>` (GITHUB_RUN_ID, checkUrl() in
+# Every page is loaded with `?check=<run id>-<attempt>` (GITHUB_RUN_ID and GITHUB_RUN_ATTEMPT, checkUrl() in
 # production-rules.ts, #216): without it Cloudflare Pages answers a page
 # missing from the deploy from its edge cache of an earlier deploy for up to
 # 7 days, so a deploy that drops pages passed.
@@ -118,7 +118,8 @@ jobs:
       # tests/production.spec.ts: smoke.spec.ts's checks, but a slow `load`
       # doesn't fail a page (a timeout would roll back a good deploy). One
       # browser at a time, to go easy on production. Each page carries
-      # `?check=$GITHUB_RUN_ID` (#216), the same on the retry.
+      # `?check=$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT` (#216), the same on the
+      # 60-second retry; a manual re-run is a new attempt, so new URLs.
       - name: Load every page, retrying failures once
         id: pages
         env:

@@ -148,8 +148,9 @@ test('check: every page URL carries the check query with the run id', () => {
   expect(new URL(checkUrl('/contact/', '55'), PRODUCTION_URL).href).toBe('https://chesamel.pages.dev/contact/?check=55');
 });
 
-test("check: the run id is the workflow run's, or a timestamp for a local run", () => {
-  expect(checkRunId({ GITHUB_RUN_ID: '19876543210' })).toBe('19876543210');
+test("check: the run id is the workflow run's id and attempt, or a timestamp for a local run", () => {
+  expect(checkRunId({ GITHUB_RUN_ID: '19876543210', GITHUB_RUN_ATTEMPT: '2' })).toBe('19876543210-2');
+  expect(checkRunId({ GITHUB_RUN_ID: '19876543210' })).toBe('19876543210-1');
   const before = Date.now();
   const local = Number(checkRunId({}));
   expect(local).toBeGreaterThanOrEqual(before);

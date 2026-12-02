@@ -30,15 +30,17 @@ export const CHECK_WORKFLOW = 'production-check.yml';
  * cache of an earlier deploy for up to 7 days (`cf-cache-status: HIT`,
  * `s-maxage=604800`), while the same path with a query answers 404. A
  * redirect keeps the query (`/who-we-are?check=1` answers 308 to
- * `/who-we-are/?check=1`). The run id is the workflow's `GITHUB_RUN_ID`; a
- * local run has none and uses a timestamp.
+ * `/who-we-are/?check=1`). The run id is the workflow's `GITHUB_RUN_ID` and
+ * `GITHUB_RUN_ATTEMPT` (`<id>-<attempt>`), so a manual "Re-run failed jobs"
+ * loads fresh URLs; a local run has neither and uses a timestamp.
  */
 export function checkUrl(path: string, runId: string | number): string {
   return `${path}${path.includes('?') ? '&' : '?'}check=${encodeURIComponent(String(runId))}`;
 }
 
-/** The run id for checkUrl(): the workflow run's, or a timestamp for a local run. */
-export const checkRunId = (env: Record<string, string | undefined> = process.env): string => env.GITHUB_RUN_ID || String(Date.now());
+/** The run id for checkUrl(): the workflow run's id and attempt, or a timestamp for a local run. */
+export const checkRunId = (env: Record<string, string | undefined> = process.env): string =>
+  env.GITHUB_RUN_ID ? `${env.GITHUB_RUN_ID}-${env.GITHUB_RUN_ATTEMPT || '1'}` : String(Date.now());
 /** Marks the comment a later run adds to an open production-red issue, one per commit. */
 export const RED_MARKER = (sha: string) => `<!-- production-check: ${sha} -->`;
 
