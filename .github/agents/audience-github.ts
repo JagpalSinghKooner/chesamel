@@ -16,7 +16,13 @@ export async function ticketHasRequester(n: number): Promise<boolean> {
 
 /** The Designer's and the Coordinator's `ask`: the audience it is sent to, and the comment's head (top line and any relabel note). */
 export async function askHead(ticket: number, asked: Audience | undefined, question: string): Promise<{ decision: Decision; head: string }> {
-  const decision = decideAudience(asked, question, await ticketHasRequester(ticket));
+  // A failed parent lookup must never stop the question being asked: it goes
+  // to the Project Manager instead, as labelStopQuestion does.
+  const requester = await ticketHasRequester(ticket).catch((e: Error) => {
+    console.log(`::warning::#${ticket}: couldn't read the parent, so the question goes to the Project Manager: ${e.message}`);
+    return false;
+  });
+  const decision = decideAudience(asked, question, requester);
   if (decision.why) console.log(`#${ticket}: question sent to the Project Manager: ${decision.why}`);
   return { decision, head: questionHead(decision) };
 }
