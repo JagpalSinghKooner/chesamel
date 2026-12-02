@@ -18,9 +18,11 @@ on:
   pull_request_target:
     types: [opened, reopened, closed, synchronize, labeled, unlabeled]
   # A check or `Agent review` finishes: the CI checks, `Policy check`, the
-  # Reviewer, and the Role runs and engine (a ticket starts or stops).
+  # Reviewer, and the Role runs and engine (a ticket starts or stops). The
+  # forwarder and Diary relay finish on almost every event, so they count
+  # only when they fail (the Harness line, Q117).
   workflow_run:
-    workflows: [CI, Policy, Agent review, Site Agents dispatcher, Developer, Content Writer, SEO Specialist, Designer, Coordinator, Consolidation, Diary]
+    workflows: [CI, Policy, Agent review, Site Agents dispatcher, Developer, Content Writer, SEO Specialist, Designer, Coordinator, Consolidation, Diary, Site Agents forwarder, Diary relay]
     types: [completed]
   # `Cloudflare Pages` is another App's check, so no workflow_run covers it.
   check_run:
@@ -28,12 +30,6 @@ on:
   workflow_dispatch:
 
 permissions: {}
-
-# One run at a time. GitHub keeps one pending run and drops older ones, which
-# loses nothing: every run reads all of GitHub's state afresh.
-concurrency:
-  group: status-issue
-  cancel-in-progress: false
 
 jobs:
   status:
@@ -44,7 +40,16 @@ jobs:
         contains(fromJSON('["ready-for-agent","in-progress","needs-info","needs-human"]'), github.event.label.name)) &&
       (github.event_name != 'pull_request_target' || (github.event.action != 'labeled' && github.event.action != 'unlabeled') ||
         contains(fromJSON('["needs-info","needs-human"]'), github.event.label.name)) &&
-      (github.event_name != 'check_run' || github.event.check_run.name == 'Cloudflare Pages')
+      (github.event_name != 'check_run' || github.event.check_run.name == 'Cloudflare Pages') &&
+      (github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'failure' ||
+        !contains(fromJSON('["Site Agents forwarder","Diary relay"]'), github.event.workflow_run.name))
+    # One run at a time, set on the job, never the whole workflow: a job its
+    # `if` skips never joins the group, so a filtered event can't replace a
+    # pending real run (#193's review). GitHub keeps one pending run, which
+    # loses nothing: every run reads all of GitHub's state afresh.
+    concurrency:
+      group: status-issue
+      cancel-in-progress: false
     runs-on: ubuntu-latest
     timeout-minutes: 10
     environment: agents
