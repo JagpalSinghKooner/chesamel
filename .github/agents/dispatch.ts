@@ -20,6 +20,7 @@ import {
   IN_PROGRESS,
   NEEDS_HUMAN,
   NEEDS_INFO,
+  PRODUCTION_RED,
   READY,
   notFrontier,
   payloadProblem,
@@ -178,7 +179,18 @@ async function conflicts(workflows: Set<string>) {
   }
 }
 
+/** The open `production-red` issue, if any (#175): its number, else null. */
+async function productionRed(): Promise<number | null> {
+  const open = (await all<Issue>(`/issues?state=open&labels=${PRODUCTION_RED}`, 100)).filter((i) => !i.pull_request);
+  return open.length ? Math.min(...open.map((i) => i.number)) : null;
+}
+
 async function fill(workflows: Set<string>, preferred: number | null) {
+  const red = await productionRed();
+  if (red) {
+    const p = plan([], workflows, preferred, red);
+    return say(`Held: ${p.held}`);
+  }
   const ready = (await all<Issue>(`/issues?state=open&labels=${READY}`, 500)).filter((i) => !i.pull_request);
   const flying = (await all<Issue>(`/issues?state=open&labels=${IN_PROGRESS}`, 100)).filter((i) => !i.pull_request);
   const byNumber = new Map<number, Issue>([...ready, ...flying].map((i) => [i.number, i]));

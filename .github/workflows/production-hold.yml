@@ -1,0 +1,83 @@
+name: Production hold
+
+# What holds while production is red (#175, ADR-0010 decision 7). When a
+# `production-red` issue opens, closes, reopens or gains or loses the label,
+# every open pull request's `Policy check` is run again from main's rules, so
+# it reads the new state at once: held (failing, approval only, never a fix
+# round) while the issue is open, back to its own result once it is closed.
+# The Project Manager's own pull requests are never held.
+#
+# Closing it (or taking the label off) also sends the dispatcher a `manual`
+# payload, so the frontier tickets held meanwhile start. The dispatcher
+# drops it unless whoever closed it is the Project Manager or chesamel-bot.
+#
+# Only GITHUB_TOKEN, never the agents environment; it checks out main only
+# and reads each pull request through the API, as policy.yml does.
+
+on:
+  issues:
+    types: [opened, reopened, closed, labeled, unlabeled]
+
+permissions: {}
+
+concurrency:
+  group: production-hold
+  cancel-in-progress: false
+
+jobs:
+  policy:
+    name: Re-run every Policy check
+    if: >-
+      ((github.event.action == 'labeled' || github.event.action == 'unlabeled') && github.event.label.name == 'production-red') ||
+      ((github.event.action == 'opened' || github.event.action == 'reopened' || github.event.action == 'closed') &&
+       contains(github.event.issue.labels.*.name, 'production-red'))
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      checks: write
+      issues: read
+      pull-requests: write
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: main
+          persist-credentials: false
+          sparse-checkout: .github/policy
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .node-version
+
+      - name: Each open pull request
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          failed=0
+          for n in $(gh api --paginate "repos/$GITHUB_REPOSITORY/pulls?state=open&per_page=100" --jq '.[].number'); do
+            echo "::group::#$n"
+            PR_NUMBER=$n node .github/policy/run.ts || { echo "::warning::The Policy check couldn't run on #$n"; failed=1; }
+            echo "::endgroup::"
+          done
+          exit $failed
+
+  lift:
+    name: Start the held tickets
+    needs: policy
+    if: >-
+      always() && needs.policy.result != 'skipped' &&
+      (github.event.action == 'closed' || (github.event.action == 'unlabeled' && github.event.issue.state == 'open'))
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write # repository_dispatch
+    steps:
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          ACTOR: ${{ github.event.sender.login }}
+          ISSUE: ${{ github.event.issue.number }}
+        run: |
+          jq -n --arg actor "$ACTOR" --arg msg "production-red #$ISSUE lifted: start the held tickets" \
+            '{event_type: "site-agents", client_payload: {kind: "manual", ticket: null, actor: $actor, message: $msg}}' |
+            gh api "repos/$GITHUB_REPOSITORY/dispatches" --input -
