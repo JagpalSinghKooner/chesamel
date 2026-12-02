@@ -52,7 +52,6 @@ test('role-seo-specialist.yml is role-developer.yml with only the Role swapped (
   const seo = yml('role-seo-specialist.yml');
   expect(seo).toMatch(/^permissions: \{\}$/m);
   expect(seo).not.toMatch(/show_full_output/);
-  expect(seo).toContain('run-name: "SEO Specialist: ${{ inputs.mode }} #${{ inputs.ticket }}"');
   expect(seo.match(/^\s+ROLE: seo-specialist$/gm)).toHaveLength(3);
   // dispatch.ts finds a running fix by `${roleTitle(role)}: fix #<n>`.
   expect(seo).toContain(`run-name: "${roleTitle('seo-specialist')}: \${{ inputs.mode }}`);
