@@ -22,9 +22,9 @@
 //
 // On phones the meta row stacks, one item a line, as live's. As on live, the
 // hero is at least 520px tall with live's header (416px
-// below ours from 1024px, 448px on phones), grows with its content, and
-// sets its content at the foot: 40px above the breadcrumb under a meta row,
-// 128px without one.
+// below ours from 1024px, 448px on phones) and grows with its content. Its
+// title starts where live's does, 173px under the header (86px on phones,
+// #65), with at least 40px under a meta row, 128px without one.
 import Band from '../atoms/Band.astro';
 import BrandmarkRings from '../atoms/BrandmarkRings.astro';
 import Container from '../atoms/Container.astro';
@@ -65,9 +65,9 @@ const headingId = `${id}-heading`;
 <Band
   labelledby={headingId}
   tone="muted"
-  space={{ top: '88/172', bottom: hasMeta ? '40' : '128' }}
+  space={{ top: '86/173', bottom: hasMeta ? '40' : '128' }}
   layered
-  class="flex min-h-112 flex-col justify-end lg:min-h-104"
+  class="flex min-h-112 flex-col lg:min-h-104"
   data-component="insight-hero"
 >
   {rings === 'role' ? <BrandmarkRings on="role" class={insightRings} /> : pillar && <BrandmarkRings accent={labelAccents[pillar]} class={insightRings} />}
@@ -82,7 +82,7 @@ const headingId = `${id}-heading`;
       <slot />
       {
         hasMeta && (
-          <ul data-pagefind-ignore class="mt-5 flex flex-col gap-x-12 gap-y-3 text-lg leading-none font-medium sm:flex-row sm:flex-wrap sm:items-center lg:mt-16 lg:text-xl" data-meta>
+          <ul data-pagefind-ignore class="mt-5 flex flex-col gap-x-12 gap-y-3 text-meta-phone leading-none font-medium sm:flex-row sm:flex-wrap sm:items-center lg:mt-16 lg:text-xl" data-meta>
             {chips.length > 0 && (
               <li>
                 <ul class="flex flex-wrap gap-3">

@@ -81,7 +81,7 @@ const caseStudiesFor = (pillar?: string) => {
             text={section.text}
             actions={section.links ? linkTones(section.links) : viewAllAndTalk('/insights/our-work/')}
             tone="light"
-            space={section.space ?? '72/112'}
+            space={section.space ?? '70/110'}
             caseStudies={caseStudiesFor(section.pillar)}
           />
         );
@@ -103,7 +103,7 @@ const caseStudiesFor = (pillar?: string) => {
         return <RolesSection id={id} section={section} />;
       case 'body':
         return (
-          <Container space={section.space ?? '60/128'}>
+          <Container space={section.space ?? '60/130'}>
             <Prose data-page-body class="marker:text-emphasis">
               <slot />
             </Prose>

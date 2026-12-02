@@ -5,7 +5,7 @@
 // Props: `field` (from src/data/forms.ts), `idPrefix`, `tone` and `invalid`,
 // which shows the "required" error for the style guide's preview.
 import { focusOutline } from '../lib/button';
-import { smallText, formTones, type FormTone } from '../lib/form-styles';
+import { errorText, formTones, type FormTone } from '../lib/form-styles';
 import { formMessages, type FormField } from '../../data/forms';
 
 interface Props {
@@ -45,7 +45,7 @@ const classes = formTones[tone];
       class:list={['block w-full px-8 font-semibold', focusOutline, classes.input]}
     />
   </div>
-  <p id={`${inputId}-error`} hidden={!invalid} class:list={['mt-1', smallText, classes.error]}>
+  <p id={`${inputId}-error`} hidden={!invalid} class:list={['mt-1', errorText, classes.error]}>
     {invalid ? formMessages.required : ''}
   </p>
 </div>

@@ -7,7 +7,7 @@
 //            dark    the dark band
 //            indigo  the Indigo band
 //   space  vertical padding: a step in ../lib/layout.ts, or { top, bottom }
-//          for a step each ('72/112', live's usual, by default)
+//          for a step each ('70/110', live's usual, by default)
 //   labelledby  the id of the section's Heading, which names it
 //   label  a name of its own, only for a section with no visible heading
 //   layered  holds layers placed behind its content (BrandmarkRings, a
@@ -24,7 +24,7 @@ type Props = Omit<HTMLAttributes<'section'>, 'aria-labelledby' | 'aria-label'> &
   layered?: boolean;
 } & ({ labelledby: string; label?: never } | { label: string; labelledby?: never });
 
-const { tone = 'light', space = '72/112', layered = false, labelledby, label, class: className, ...rest } = Astro.props;
+const { tone = 'light', space = '70/110', layered = false, labelledby, label, class: className, ...rest } = Astro.props;
 ---
 
 <section aria-labelledby={labelledby} aria-label={label} class:list={[tones[tone], spacing(space), layered && 'relative isolate overflow-hidden', className]} {...rest}><slot /></section>

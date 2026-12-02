@@ -88,14 +88,44 @@ const logoExamples = [
 ] as const;
 
 const typeStyles = [
-  { cls: 'type-heading-1', spec: 'Heading 1: heading font, Medium, 56px (72px from 1024px), leading 100%, heading', sample: 'Believe it’s possible' },
-  { cls: 'type-heading-2', spec: 'Heading 2: heading font, Medium, 40px (52px from 1024px), leading 110%, heading', sample: 'Believe it’s possible' },
-  { cls: 'type-heading-3', spec: 'Heading 3: heading font, Medium, 28px (30px from 1024px), leading 110%, heading', sample: 'Believe it’s possible' },
+  { cls: 'type-heading-1', spec: 'Heading 1: heading font, SemiBold, 48.25px (82px from 1024px), leading 110%, heading', sample: 'Believe it’s possible' },
+  { cls: 'type-heading-2', spec: 'Heading 2: heading font, Medium, 44.58px (52px from 1024px), leading 110%, heading', sample: 'Believe it’s possible' },
+  { cls: 'type-heading-3', spec: 'Heading 3: heading font, Medium, 30px, leading 110%, heading', sample: 'Believe it’s possible' },
   { cls: 'type-subheading', spec: 'Subheading: subheading font (DM Sans in the brand palette), Regular, 20px, leading 145%, emphasis', sample: 'An agile collective of experts driving extraordinary growth.' },
   { cls: 'type-body', spec: 'Body: body font, Regular, 16px, leading 145%, body', sample: 'We create innovative, bespoke solutions that fuel positive change. Together we challenge accepted ways of thinking to deliver transformative business outcomes.' },
   { cls: 'type-tag', spec: 'Tag: body font, SemiBold, 14px, tracking 0.04em, uppercase, body', sample: 'Digital Transformation' },
   { cls: 'type-caption', spec: 'Caption: body font, Regular, 14px, body', sample: 'Photo: the Chesamel team in London.' },
   { cls: 'type-large', spec: 'Large: body font, Regular, 24px, subtle. The subtle role only at this size or larger.', sample: 'Be compassionate. Be brave. Be brilliant.' },
+];
+// Live's sizes that aren't on Tailwind's scale, as named theme tokens in
+// global.css (ADR-0008, R4), each shown at its own size.
+const typeTokens = [
+  { cls: 'text-copy-phone', spec: 'Body text on phones: 14.44px, leading 150% (20px, text-xl, from 1024px)' },
+  { cls: 'text-hero-home', spec: 'The homepage hero’s title: 84px, leading 100% (48px, text-5xl, on phones)' },
+  { cls: 'text-hero', spec: 'A page hero’s title: 82px, leading 110% (type-heading-1 from 1024px)' },
+  { cls: 'text-hero-phone', spec: 'A page hero’s title on phones: 48.25px, leading 110%' },
+  { cls: 'text-heading-2-phone', spec: 'Heading 2 on phones: 44.58px, leading 110%' },
+  { cls: 'text-quote', spec: 'Pull quotes, stat figures, What We Do’s tab titles, the newsletter heading: 42px' },
+  { cls: 'text-quote-phone', spec: 'The same on phones: 32.73px' },
+  { cls: 'text-insight-title', spec: 'An Insight’s title: 51.84px, leading 110%' },
+  { cls: 'text-insight-title-phone', spec: 'An Insight’s title on phones: 33.45px' },
+  { cls: 'text-meta-phone', spec: 'An Insight’s meta row and the large buttons on phones: 18.15px (20px, text-xl, from 1024px)' },
+  { cls: 'text-card-title', spec: 'A Report tile’s and a Culture benefit’s title: 22px' },
+  { cls: 'text-card-title-phone', spec: 'The same on phones: 20.15px' },
+  { cls: 'text-small-phone', spec: 'A Culture benefit’s text on phones: 14.61px (16px, text-base, from 1024px)' },
+  { cls: 'text-form-error', spec: 'A form’s error message: 10px' },
+];
+// The other named sizes: widths, heights, column tracks and transitions.
+const sizeTokens = [
+  { name: '--container-split-photo', use: 'w-split-photo: 44.03%, a Pillar’s capabilities photo from 1024px' },
+  { name: '--container-split-photo-narrow', use: 'w-split-photo-narrow: 42.01%, “Start with an Exploratory Assessment”' },
+  { name: '--container-slide-peek', use: 'basis-slide-peek: 85%, a slide with the next one peeking in' },
+  { name: '--spacing-page-edge', use: 'ps-page-edge: the page column’s edge, for content beside a narrow photo' },
+  { name: '--spacing-phone-menu', use: 'max-h-phone-menu: the screen less the header' },
+  { name: '--spacing-home-hero', use: 'min-h-home-hero: live’s 896px, or the screen’s height' },
+  { name: '--grid-template-columns-*', use: 'grid-cols-approach, -intro, -join-us, -join-us-photo, -cards-heading, -cards-heading-wide, -side-list, -points, -pillars: live’s column proportions' },
+  { name: '--transition-property-*', use: 'transition-padding, transition-header, transition-width: named properties only' },
+  { name: '--text-size-inherit', use: 'text-size-inherit: keeps the size of what holds it, against a Fulldev default' },
 ];
 // Both palettes' values, read from theme.css, the only place colours live.
 const live = paletteValues(themeCss, 'live');
@@ -246,6 +276,33 @@ const brand = paletteValues(themeCss, 'brand');
         <p lang="ar" dir="rtl" class="type-body mt-2 text-xl">آمن بأن كل شيء ممكن</p>
       </li>
     </ul>
+    <Heading level={3} look="heading-3" class="mt-16">Theme sizes</Heading>
+    <p class="type-body mt-3 max-w-2xl">
+      Live’s sizes that aren’t on Tailwind’s scale, as named tokens in <code>global.css</code> (ADR-0008). Below 1024px
+      a phone size applies, from 1024px the wide one.
+    </p>
+    <ul class="mt-8 space-y-8" data-style-guide="type-tokens">
+      {
+        typeTokens.map((t) => (
+          <li data-type-token={t.cls}>
+            <p class="type-caption">
+              <code>{t.cls}</code>: {t.spec}
+            </p>
+            <p class:list={[t.cls, 'mt-2 font-medium text-heading']}>Believe it’s possible</p>
+          </li>
+        ))
+      }
+    </ul>
+    <dl class="type-body mt-10 grid gap-3" data-style-guide="size-tokens">
+      {
+        sizeTokens.map((t) => (
+          <div>
+            <dt><code>{t.name}</code></dt>
+            <dd>{t.use}</dd>
+          </div>
+        ))
+      }
+    </dl>
     </Container>
   </Band>
 
@@ -479,7 +536,7 @@ const brand = paletteValues(themeCss, 'brand');
     </StyleGuideSample>
     <StyleGuideSample
       title="Sections"
-      text="Pages, Pillars and Services are lists of Sections, each drawn by its own Component, laid out as live (#43). Shown here: stats; intros split, in a row on Indigo and beside a photo; a Pair; cards as a grid, beside a Slider, as icon rows, as boxes and nine to a page; points as a pull-quote and beside a photo; the delivery models; the Group Brands; tabs; both Join us layouts; the newsletter band's social links; and the offices."
+      text="Pages, Pillars and Services are lists of Sections, each drawn by its own Component, laid out as live (#43). Shown here: stats; intros split, in a row on Indigo and beside a photo; a Pair; cards beside a photo, as a grid, beside a Slider, as icon rows (live's 22px benefit titles), as boxes and nine to a page; points as a pull-quote and beside a photo; the delivery models; the Group Brands; tabs; both Join us layouts; the newsletter band's social links; and the offices."
     >
       <Sections
         accent="marketing"
@@ -487,12 +544,13 @@ const brand = paletteValues(themeCss, 'brand');
           { type: 'stats', items: [{ value: '150+', label: '/ People' }, { value: '17+', label: '/ Operating Countries' }, { value: '16+', label: '/ Years in business' }] },
           { type: 'intro', heading: 'An intro, split', paragraphs: ['The heading on the left, the text on the right from 1024px.'], imageSide: 'end', links: [], tone: 'light', layout: 'split' },
           { type: 'intro', heading: 'An intro in a row', paragraphs: ['Each paragraph takes a column.', 'As live’s Discover our approach.'], imageSide: 'end', links: [{ label: 'Let’s chat', href: '/contact/', tone: 'dark' }], tone: 'indigo', layout: 'row' },
-          { type: 'intro', heading: 'An intro beside a photo', paragraphs: ['The photo fills its half of the band.'], image: { src: '/wp-content/uploads/2024/10/pexels-cookiecutter-19353800-scaled.jpg', alt: '' }, imageSide: 'end', links: [{ label: 'Book an assessment', href: '/contact/', tone: 'outline' }], tone: 'dark', layout: 'split' },
+          { type: 'intro', heading: 'An intro beside a photo', paragraphs: ['From 1024px the photo takes live’s 42.01% of the band (split-photo-narrow).'], image: { src: '/wp-content/uploads/2024/10/pexels-cookiecutter-19353800-scaled.jpg', alt: '' }, imageSide: 'end', links: [{ label: 'Book an assessment', href: '/contact/', tone: 'outline' }], tone: 'dark', layout: 'split' },
           {
             type: 'pair',
             start: { type: 'intro', heading: 'A Pair: Mission', tagline: 'Think Global. Build Local.', paragraphs: ['Each half has its own background.'], imageSide: 'end', links: [{ label: 'What we do', href: '/what-we-do/', tone: 'dark' }], tone: 'indigo', layout: 'split' },
             end: { type: 'cards', heading: 'Why Us?', tone: 'dark', layout: 'vertical', links: [], items: [{ heading: 'Recognition', text: 'We recognise and reward our people.' }, { heading: 'Support', text: 'Private healthcare.' }, { heading: 'Celebrate', text: 'Birthdays and cultural days.' }, { heading: 'Balance', text: 'Three days in the office.' }] },
           },
+          { type: 'cards', heading: 'Cards beside a photo', text: 'As a Pillar’s capabilities: from 1024px the photo takes live’s 44.03% of the band (split-photo).', image: { src: '/wp-content/uploads/2024/10/image-213.png', alt: '' }, tone: 'surface', layout: 'grid', links: [], items: [{ heading: 'Research & Data', text: 'A card under the heading.' }, { heading: 'Branding', text: 'One under another.' }] },
           { type: 'cards', heading: 'Cards as a grid', tone: 'surface', layout: 'grid', links: [], items: [{ heading: 'Planning', text: 'Gearing up for growth.' }, { heading: 'Teamwork', text: 'Finding the right collaborators.' }, { heading: 'Collaboration', text: 'Syncing our values.' }] },
           { type: 'cards', heading: '+ Cards beside a Slider', text: 'As What We Do’s Why Us.', tone: 'light', layout: 'beside', links: [{ label: 'Get in touch', href: '/contact/' }], items: [{ heading: 'We lead with knowledge', text: 'Strategic thinking.' }, { heading: 'We think people first', text: 'Designed around people.' }, { heading: 'We find the way', text: 'Focused on outcomes.' }, { heading: 'A fourth', text: 'So the Slider moves.' }] },
           { type: 'cards', heading: 'Cards as icon rows', eyebrow: '/ bringing people together', tone: 'dark', layout: 'rows', links: [{ label: 'Our Culture', href: '/culture/' }], items: [{ heading: 'Recognition', text: 'We recognise and reward.', icon: 'award' }, { heading: 'Friendly', text: 'A dog-friendly office.', icon: 'dog' }] },

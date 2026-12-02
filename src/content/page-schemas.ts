@@ -20,7 +20,7 @@ const heading = { eyebrow: text.optional(), heading: text };
 
 // Every Section may set its vertical padding, a step from
 // src/lib/space-steps.ts: one for top and bottom ("72/112") or one each
-// ({ top: "72/112", bottom: "60" }). Each kind of Section has its own default,
+// ({ top: "70/110", bottom: "60" }). Each kind of Section has its own default,
 // live's usual for it; `space` matches a page where live differs (#43).
 const step = z.enum(spaceSteps);
 const space = { space: z.union([step, z.object({ top: step, bottom: step })]).optional() };

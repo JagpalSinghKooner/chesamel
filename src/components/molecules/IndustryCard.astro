@@ -30,7 +30,7 @@ const dark = tone === 'dark';
     class:list={[brandCard, focusOutline, 'group h-full border transition-colors duration-300 focus-visible:outline-focus', dark ? 'border-border-on-dark hover:border-inverse focus-visible:outline-inverse' : 'border-border bg-panel hover:border-primary']}
     data-component="industry-card"
   >
-    <div class="aspect-[4/3] overflow-hidden">
+    <div class="aspect-4/3 overflow-hidden">
       <img src={card.image.src} alt={card.image.alt} loading="lazy" class={zoomImageSoft} />
     </div>
     <CardContent class:list={[brandCardContent, 'block p-5']}>

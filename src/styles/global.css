@@ -35,6 +35,85 @@
   --spacing-insight-rings-out: min(8.25rem, 9.17vw);
   --spacing-insight-rings-below: min(34rem, 37.78vw);
   --container-insight-text: min(35.75rem, calc(45.28vw - 1.5rem));
+
+  /*
+    Live's type sizes that aren't on Tailwind's scale (ADR-0008, R4), each
+    named by its role. Live's phone type scales with the screen; these hold
+    its value at 390px and apply below 1024px (lg), and the wide value from
+    lg (the Project Manager on #85: Tailwind's breakpoints for all
+    responsive work). Measured on live, 2 Dec 2026 (#84, #85).
+  */
+  /* Body text on phones, 14.44px (20px from lg is text-xl). */
+  --text-copy-phone: 0.90234375rem;
+  --text-copy-phone--line-height: 1.5;
+  /* The homepage hero's title, 84px (48px on phones is text-5xl). */
+  --text-hero-home: 5.25rem;
+  --text-hero-home--line-height: 1;
+  /* A page, Pillar, Service or listing hero's title: 82px, 48.25px on phones. */
+  --text-hero: 5.125rem;
+  --text-hero--line-height: 1.1;
+  --text-hero-phone: 3.0159rem;
+  --text-hero-phone--line-height: 1.1;
+  /* Heading 2 on phones, 44.58px (52px from lg). */
+  --text-heading-2-phone: 2.78644375rem;
+  --text-heading-2-phone--line-height: 1.1;
+  /* Pull quotes, stat figures, What We Do's tab titles and the newsletter
+     heading: 42px, 32.73px on phones. */
+  --text-quote: 2.625rem;
+  --text-quote--line-height: 1.1;
+  --text-quote-phone: 2.0455875rem;
+  --text-quote-phone--line-height: 1.1;
+  /* An Insight's title: 51.84px, 33.45px on phones. */
+  --text-insight-title: 3.24rem;
+  --text-insight-title--line-height: 1.1;
+  --text-insight-title-phone: 2.09043125rem;
+  --text-insight-title-phone--line-height: 1.1;
+  /* An Insight's meta row and the 20px buttons, on phones: 18.15px. */
+  --text-meta-phone: 1.1341rem;
+  --text-meta-phone--line-height: 1;
+  /* A Report tile's title and a Culture benefit's title: 22px, 20.15px on phones. */
+  --text-card-title: 1.375rem;
+  --text-card-title--line-height: 1.1;
+  --text-card-title-phone: 1.2591rem;
+  --text-card-title-phone--line-height: 1.1;
+  /* A Culture benefit's text on phones, 14.61px (16px from lg is text-base). */
+  --text-small-phone: 0.91286875rem;
+  --text-small-phone--line-height: 1.5;
+  /* A form's error message, 10px (not text-error, the error colour's class). */
+  --text-form-error: 0.625rem;
+  --text-form-error--line-height: 1.45;
+  /* Keeps the size of what holds it, against a Fulldev default. */
+  --text-size-inherit: inherit;
+
+  /* Live's photo widths beside text from lg: the Pillar capabilities photo,
+     and the narrower "Start with an Exploratory Assessment" one. */
+  --container-split-photo: 44.03%;
+  --container-split-photo-narrow: 42.01%;
+  /* A slide that shows the next one peeking in. */
+  --container-slide-peek: 85%;
+  /* The page column's left edge from the screen's: the 1280px column
+     centred, or the 24px gutter on narrower screens. */
+  --spacing-page-edge: max(1.5rem, calc((100vw - 80rem) / 2));
+  /* The phone menu: the screen less the header. */
+  --spacing-phone-menu: calc(100vh - 5rem);
+  /* The homepage hero from lg: live's height, or the screen's. */
+  --spacing-home-hero: min(56rem, 100svh);
+
+  /* Columns in live's proportions, named by where they're used. */
+  --grid-template-columns-approach: 1fr 2fr;
+  --grid-template-columns-intro: 4fr 6fr;
+  --grid-template-columns-join-us: auto 2fr 3fr auto;
+  --grid-template-columns-join-us-photo: 7fr 5fr;
+  --grid-template-columns-cards-heading: 3fr 7fr;
+  --grid-template-columns-cards-heading-wide: 2fr 3fr;
+  --grid-template-columns-side-list: 1fr 3fr;
+  --grid-template-columns-points: 11fr 9fr;
+  --grid-template-columns-pillars: 3fr 2fr;
+
+  /* Transitions of named properties only. */
+  --transition-property-padding: padding;
+  --transition-property-header: background-color, padding;
+  --transition-property-width: width;
 }
 
 /*
@@ -72,38 +151,40 @@
   html {
     @apply font-body;
   }
+  /* Live's body text: weight 500, 14.44px on phones and 20px from 1024px,
+     line-height 1.5 (ADR-0008). Its colour stays the `body` role (R2). */
   body {
     @apply bg-background text-foreground;
-    line-height: 1.45;
+    font-size: var(--text-copy-phone);
+    font-weight: 500;
+    line-height: 1.5;
   }
-  /* The live site sets body text at 20px on wide screens; 18px keeps long
-     reads comfortable while closing most of the gap. */
   @media (width >= 64rem) {
     body {
-      font-size: 1.125rem;
+      font-size: var(--text-xl);
     }
   }
 }
 
 /* Type styles, from the type hierarchy on page 14 of the guidelines. */
 /*
-  The guidelines give one size per style. On screens 1024px and wider the
-  headings grow to the live site's sizes (h1 72px, h2 52px, h3 30px), keeping
-  the guidelines' order and weights.
+  The headings take live's sizes (ADR-0008): a hero's h1 82px (48.25px on
+  phones) at weight 600, h2 52px (44.58px on phones) and h3 30px, the phone
+  size below 1024px and the wide one from there.
 */
 @utility type-heading-1 {
-  font-weight: 500;
-  font-size: 3.5rem;
-  line-height: 1;
+  font-weight: 600;
+  font-size: var(--text-hero-phone);
+  line-height: 1.1;
   color: var(--heading);
   @media (width >= 64rem) {
-    font-size: 4.5rem;
+    font-size: var(--text-hero);
   }
 }
 
 @utility type-heading-2 {
   font-weight: 500;
-  font-size: 2.5rem;
+  font-size: var(--text-heading-2-phone);
   line-height: 1.1;
   color: var(--heading);
   @media (width >= 64rem) {
@@ -113,12 +194,9 @@
 
 @utility type-heading-3 {
   font-weight: 500;
-  font-size: 1.75rem;
+  font-size: var(--text-3xl);
   line-height: 1.1;
   color: var(--heading);
-  @media (width >= 64rem) {
-    font-size: 1.875rem;
-  }
 }
 
 @utility type-subheading {

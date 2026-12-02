@@ -43,7 +43,7 @@ interface Props {
   // Keeps the heading's id unique when a page shows more than one hero.
   id?: string;
 }
-const { title, eyebrow, subtitle, paragraphs = [], details = [], links = [], tone = 'brand', accent, space = { top: '128/96', bottom: '20/64' }, headingLevel = 1, id = 'page-hero' } = Astro.props;
+const { title, eyebrow, subtitle, paragraphs = [], details = [], links = [], tone = 'brand', accent, space = { top: '127/97', bottom: '20/64' }, headingLevel = 1, id = 'page-hero' } = Astro.props;
 const headingId = `${id}-heading`;
 const indigo = tone === 'brand';
 // The buttons' tones: one stands out (`lead`, first or last) and the rest share a tone.

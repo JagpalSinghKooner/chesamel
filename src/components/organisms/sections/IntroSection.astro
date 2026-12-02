@@ -40,7 +40,7 @@ const actions = linkTones(links.filter((link) => !link.image), tone);
 const buttonsUnderHeading = actions.length > 0 && (layout === 'split' || (layout === 'row' && paragraphs.length > 1));
 // An Indigo row carries live's faint rings in its corner.
 const rings = tone === 'indigo' && layout === 'row';
-const columns = { split: 'lg:grid-cols-[4fr_6fr] lg:gap-24', row: 'lg:grid-flow-col lg:auto-cols-fr lg:items-center lg:gap-12', stacked: '', centred: 'max-w-3xl justify-items-center text-center' };
+const columns = { split: 'lg:grid-cols-intro lg:gap-24', row: 'lg:grid-flow-col lg:auto-cols-fr lg:items-center lg:gap-12', stacked: '', centred: 'max-w-3xl justify-items-center text-center' };
 ---
 
 {
@@ -64,8 +64,9 @@ const columns = { split: 'lg:grid-cols-[4fr_6fr] lg:gap-24', row: 'lg:grid-flow-
       labelledby={id}
       image={image}
       imageSide={imageSide}
+      photoWidth="narrow"
       {...(imageSide === 'start' ? { endTone: bandTone } : { startTone: bandTone })}
-      space={section.space ?? '60/128'}
+      space={section.space ?? '60/130'}
       data-component="section-intro"
     >
       <SectionHeading id={id} heading={heading} eyebrow={eyebrow} tone={headingTone} />
@@ -76,7 +77,7 @@ const columns = { split: 'lg:grid-cols-[4fr_6fr] lg:gap-24', row: 'lg:grid-flow-
 }
 {
   !panel && !image && (
-    <Band labelledby={id} tone={bandTone} space={section.space ?? (tone === 'indigo' ? '56/72' : undefined)} layered={rings} data-component="section-intro">
+    <Band labelledby={id} tone={bandTone} space={section.space ?? (tone === 'indigo' ? '55/70' : undefined)} layered={rings} data-component="section-intro">
       {rings && <BrandmarkRings on="brand" class="absolute -start-42 -top-20 -z-10 size-175" />}
       <Container class:list={['grid gap-6', columns[layout]]}>
         <div>

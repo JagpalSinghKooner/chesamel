@@ -6,7 +6,7 @@ hero:
   subtitle: Take a look at what makes us who we are
 sections:
   - type: pair
-    space: 60/128
+    space: 60/130
     start:
       type: intro
       heading: Our Vision
@@ -25,7 +25,7 @@ sections:
         - { label: Our Work, href: /insights/our-work/, tone: light }
         - { label: Join the team, href: /careers/, tone: primary }
   - type: pair
-    space: 72/112
+    space: 70/110
     start:
       type: cards
       eyebrow: / benefits of working with us
@@ -58,7 +58,7 @@ sections:
     text: Our team are united by our three core values.
     tone: dark
     layout: boxes
-    space: 80/152
+    space: 80/150
     items:
       - { heading: We work as a *Community.*, text: "We believe the best outcomes come from people who genuinely look out for one another. We collaborate across teams, share knowledge openly, and create space where every voice is heard. We include people early, not just when decisions are already made, because belonging isn't a perk, it's how we do our best work." }
       - { heading: We lean in to *Accountability.*, text: "Accountability is more than ticking tasks off a list, it means owning what you commit to, communicating early and taking responsibility for the impact of your work on the wider business. We set honest expectations, manage them with care, and build a culture where admitting mistakes and asking for help is a sign of strength, not failure." }
@@ -76,7 +76,7 @@ sections:
   - type: roles
     heading: Open Roles
     layout: slider
-    space: { top: 60/128, bottom: 20/48 }
+    space: { top: 60/130, bottom: 20/48 }
     links:
       - { label: View all Vacancies, href: /careers/, tone: light }
       - { label: Get in touch, href: /contact/, tone: primary }

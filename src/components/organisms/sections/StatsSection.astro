@@ -16,7 +16,7 @@ const { items } = section;
 const rows = items.length > 4;
 ---
 
-<Band label="Chesamel in numbers" space={section.space ?? '48/104'} data-component="section-stats">
+<Band label="Chesamel in numbers" space={section.space ?? '46/105'} data-component="section-stats">
   <Container>
     <Slider
       label="Chesamel in numbers"
@@ -28,7 +28,7 @@ const rows = items.length > 4;
           <SliderItem class:list={['md:basis-1/2 lg:basis-1/3', !rows && 'xl:basis-1/4']}>
             <dl class="flex h-full flex-col-reverse justify-end gap-1 border border-border px-10 py-10">
               <dt class="font-subheading text-body lg:text-xl">{item.label}</dt>
-              <dd class="text-4xl font-medium text-emphasis">{item.value}</dd>
+              <dd class="text-quote-phone font-medium text-emphasis lg:text-quote">{item.value}</dd>
             </dl>
           </SliderItem>
         ))
