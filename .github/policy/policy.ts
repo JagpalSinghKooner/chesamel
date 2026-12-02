@@ -10,14 +10,19 @@
 //     or their quoted words;
 //   - it changes a file, or a field inside a content file, outside its
 //     ticket's Role scope (#95, site-agents/scopes.json, scope.ts), unless
-//     the Project Manager approved the head commit or opened it (Q58).
-// Only a risky path and Role scope can be cured by an approval, so a failure
-// that is nothing but those is marked `approvalOnly`, and #24 never wakes the
-// Developer for it.
+//     the Project Manager approved the head commit or opened it (Q58);
+//   - production is red: a `production-red` issue is open, and the pull
+//     request isn't the Project Manager's own (#175, ADR-0010 decision 7).
+//     No approval clears it; closing the issue re-runs this check.
+// A risky path and Role scope wait for an approval, and production-red waits
+// for the issue to close, so a failure that is nothing but those is marked
+// `approvalOnly` (nothing to fix), and #24 never wakes the Developer for it.
 
 import { outOfScope, type ScopeInput } from './scope.ts';
 
 export const PROJECT_MANAGER = 'JagpalSinghKooner';
+/** The same label as engine.ts's PRODUCTION_RED; this folder is checked out alone, so it can't import it. */
+export const PRODUCTION_RED = 'production-red';
 
 export type FileStatus = 'added' | 'removed' | 'modified' | 'renamed' | 'copied' | 'changed' | 'unchanged';
 
@@ -47,10 +52,12 @@ export interface PolicyInput {
   globalCss?: { base: string; head: string };
   /** Role scope (#95). run.ts always sets it; the #16 fixtures leave it out to test the other rules alone. */
   scope?: ScopeInput;
+  /** The open `production-red` issue's number, if any (#175). */
+  productionRed?: number | null;
 }
 
 export interface Failure {
-  rule: 'risky-path' | 'role-scope' | 'ai-attribution' | 'requester';
+  rule: 'risky-path' | 'role-scope' | 'ai-attribution' | 'requester' | 'production-red';
   message: string;
   files?: string[];
 }
@@ -63,7 +70,7 @@ export interface PolicyResult {
   /** Files and fields outside the ticket's Role scope, approved or not (#95). */
   outOfScope: string[];
   approved: boolean;
-  /** The only failure is the missing approval. */
+  /** Every failure only waits (an approval, or production-red closing): nothing to fix. */
   approvalOnly: boolean;
 }
 
@@ -251,17 +258,29 @@ export function evaluate(input: PolicyInput): PolicyResult {
     }
   }
 
+  // #175: held while production is red, so a green pull request doesn't
+  // auto-merge onto a broken site. The Project Manager's own pass, so their
+  // fix can merge.
+  if (input.productionRed && input.author !== PROJECT_MANAGER) {
+    failures.push({
+      rule: 'production-red',
+      message: `Production is red (#${input.productionRed}), so every pull request but the Project Manager's own is held until that issue is closed. Nothing here needs fixing; closing it re-runs this check.`,
+    });
+  }
+
   return {
     conclusion: failures.length ? 'failure' : 'success',
     failures,
     riskyFiles,
     outOfScope: scoped,
     approved,
-    approvalOnly: failures.length > 0 && failures.every((f) => f.rule === 'risky-path' || f.rule === 'role-scope'),
+    approvalOnly: failures.length > 0 && failures.every((f) => WAITING.includes(f.rule)),
   };
 }
 
-/** Marks a failure that only the Project Manager's approval can clear; #24 reads it. */
+const WAITING: Failure['rule'][] = ['risky-path', 'role-scope', 'production-red'];
+
+/** Marks a failure that only waits (an approval, or production-red closing), never a fix round; #24 reads it. */
 export const APPROVAL_ONLY_MARKER = '<!-- policy-check: approval-only -->';
 /** Marks the one risky-path or Role scope comment, so it is posted once per pull request. */
 export const COMMENT_MARKER = '<!-- policy-check: risky-path -->';
@@ -275,13 +294,19 @@ export function report(result: PolicyResult): { title: string; summary: string }
     const title = waived.length ? 'Passed: approved by, or opened by, the Project Manager' : 'Passed';
     return { title, summary: waived.length ? waived.join('\n\n') : 'No rule failed.' };
   }
-  const title = result.approvalOnly
-    ? "Waiting for the Project Manager's approval (approval only)"
-    : `Failed: ${result.failures.map((f) => f.rule).join(', ')}`;
+  const held = result.failures.some((f) => f.rule === 'production-red');
+  const title = !result.approvalOnly
+    ? `Failed: ${result.failures.map((f) => f.rule).join(', ')}`
+    : held
+      ? 'Held while production is red (approval only)'
+      : "Waiting for the Project Manager's approval (approval only)";
   const parts = result.failures.map((f) => {
     const list = f.files?.length ? '\n' + f.files.map((x) => `- \`${x}\``).join('\n') : '';
     return `**${f.rule}:** ${f.message}${list}`;
   });
-  if (result.approvalOnly) parts.unshift(`${APPROVAL_ONLY_MARKER}\nThe only failure is the missing approval: not a fix round.`);
+  if (result.approvalOnly) {
+    const why = held ? 'This pull request only waits, for production to be fixed' : 'The only failure is the missing approval';
+    parts.unshift(`${APPROVAL_ONLY_MARKER}\n${why}: not a fix round.`);
+  }
   return { title, summary: parts.join('\n\n') };
 }

@@ -69,6 +69,14 @@ A `role:coordinator` ticket is never started from the frontier (Q64).
 
 No agent writes a Diary, and no Role loads one: only Lessons approved through #26 are acted on (ADR-0003).
 
+**Production (#175).** After every merge, `.github/workflows/production-check.yml` waits for `main`'s `Cloudflare Pages` deploy, then loads every page on production with `tests/production.spec.ts` (200, a visible h1, no console error; a slow `load` doesn't fail a page), retrying failures once. Failing twice, it rolls production back to the newest `main` commit whose check passed and opens a `production-red` issue (`needs-human`, @mentioning the Project Manager, with the failing pages, the merge and the rollback). While it is open:
+
+- the dispatcher's fill step starts no ticket; fix rounds, rebases and Coordinator runs carry on;
+- the `Policy check` fails every pull request but the Project Manager's as `production-red`, marked approval only, so it is never a fix round and no approval clears it;
+- a later green run comments on the issue but never closes it.
+
+Closing it is the Project Manager's call: `.github/workflows/production-hold.yml` then re-runs every open pull request's `Policy check` and sends the dispatcher a `manual` payload, so held tickets start. A manual run of the check with a `url` checks another deploy and only reports. The Production section for the status issue (#77) is `productionSection()` in `.github/agents/production-rules.ts`.
+
 **After merge.** The dispatcher copies the `## Handoff` section to the ticket and each ticket it unblocks, removes `in-progress`, closes the ticket, closes a split parent with its last child, and starts the Developer on any open `agent-pr` pull request that now conflicts. That run merges `main` in, never force-pushes, and its head gets a neutral `Rebase` check, which is never a fix round.
 
 ## Starting a ticket
