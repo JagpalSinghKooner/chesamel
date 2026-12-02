@@ -195,6 +195,16 @@ test('production-hold.yml: a successful push check on main wakes it; the comment
   expect(yml('production-check.yml')).toMatch(/^name: Production check$/m);
 });
 
+test('production-hold.yml: concurrency is per job, so a filtered event never replaces a pending lift', () => {
+  const w = yml('production-hold.yml');
+  expect(w).not.toMatch(/^concurrency:/m);
+  const job = (name: string) => w.slice(w.indexOf(`\n  ${name}:\n`), w.indexOf('\n    steps:', w.indexOf(`\n  ${name}:\n`)));
+  expect(job('decide')).not.toContain('concurrency:');
+  expect(job('policy')).toMatch(/concurrency:\n\s+group: production-hold-policy\n\s+cancel-in-progress: false/);
+  expect(job('lift')).toMatch(/concurrency:\n\s+group: production-hold-lift\n\s+cancel-in-progress: false/);
+  expect(job('comment')).toMatch(/concurrency:\n\s+group: production-hold-comment-\$\{\{ github\.event\.issue\.number \}\}\n\s+cancel-in-progress: false/);
+});
+
 test('the dispatcher and status workflows check out .github/policy beside .github/agents', () => {
   const d = yml('dispatcher.yml');
   expect(d.match(/sparse-checkout: \|\n\s+\.github\/agents\n\s+\.github\/policy/g)).toHaveLength(2);

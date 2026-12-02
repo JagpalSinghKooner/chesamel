@@ -33,9 +33,16 @@ on:
 
 permissions: {}
 
-concurrency:
-  group: production-hold
-  cancel-in-progress: false
+# Concurrency is set on jobs, never the whole workflow: a run joins a group
+# only once a job's `if` passes, so a filtered event (any other issue's label,
+# a failed or manual check) can't replace a pending run that matters. GitHub
+# keeps one pending job per group, so each group holds jobs that lose nothing
+# when a newer one replaces them, because each reads GitHub's state afresh:
+# - `decide` has none: it only reads, and a dropped one would drop its lift.
+# - `policy` re-runs every Policy check; the newest re-run covers all.
+# - `lift` wakes the dispatcher, which reads the frontier afresh; a `lift`
+#   whose `policy` was replaced still runs.
+# - `comment` is one group per issue, so it posts once per commit.
 
 jobs:
   decide:
@@ -84,6 +91,9 @@ jobs:
     name: Re-run every Policy check
     needs: decide
     if: needs.decide.outputs.rerun == 'true'
+    concurrency:
+      group: production-hold-policy
+      cancel-in-progress: false
     runs-on: ubuntu-latest
     timeout-minutes: 20
     permissions:
@@ -120,6 +130,9 @@ jobs:
     name: Start the held tickets
     needs: [decide, policy]
     if: always() && needs.policy.result != 'skipped' && needs.decide.outputs.lift == 'true'
+    concurrency:
+      group: production-hold-lift
+      cancel-in-progress: false
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
@@ -143,6 +156,9 @@ jobs:
     name: Say the closed issue still holds
     needs: decide
     if: needs.decide.outputs.comment == 'true'
+    concurrency:
+      group: production-hold-comment-${{ github.event.issue.number }}
+      cancel-in-progress: false
     runs-on: ubuntu-latest
     timeout-minutes: 5
     environment: agents
