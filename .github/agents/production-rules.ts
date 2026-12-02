@@ -7,7 +7,8 @@
 //
 // The page check itself is tests/production.spec.ts, run against production:
 // smoke.spec.ts's checks (status 200, a visible h1, no console error), except
-// that a slow `load` doesn't fail a page.
+// that a slow `load` doesn't fail a page, and every page carries a
+// cache-busting `check` query (checkUrl(), #216).
 // While a `production-red` issue is open, plan() in engine.ts starts no
 // ticket and policy.ts holds every pull request but the Project Manager's.
 
@@ -21,6 +22,25 @@ export { PRODUCTION_RED };
  */
 export const PRODUCTION_URL = 'https://chesamel.pages.dev';
 export const CHECK_WORKFLOW = 'production-check.yml';
+
+/**
+ * The URL the production check loads for a page: the path with a
+ * cache-busting `check=<run id>` query (#216). On `chesamel.pages.dev`,
+ * Cloudflare answers a path missing from the current deploy from its edge
+ * cache of an earlier deploy for up to 7 days (`cf-cache-status: HIT`,
+ * `s-maxage=604800`), while the same path with a query answers 404. A
+ * redirect keeps the query (`/who-we-are?check=1` answers 308 to
+ * `/who-we-are/?check=1`). The run id is the workflow's `GITHUB_RUN_ID` and
+ * `GITHUB_RUN_ATTEMPT` (`<id>-<attempt>`), so a manual "Re-run failed jobs"
+ * loads fresh URLs; a local run has neither and uses a timestamp.
+ */
+export function checkUrl(path: string, runId: string | number): string {
+  return `${path}${path.includes('?') ? '&' : '?'}check=${encodeURIComponent(String(runId))}`;
+}
+
+/** The run id for checkUrl(): the workflow run's id and attempt, or a timestamp for a local run. */
+export const checkRunId = (env: Record<string, string | undefined> = process.env): string =>
+  env.GITHUB_RUN_ID ? `${env.GITHUB_RUN_ID}-${env.GITHUB_RUN_ATTEMPT || '1'}` : String(Date.now());
 /** Marks the comment a later run adds to an open production-red issue, one per commit. */
 export const RED_MARKER = (sha: string) => `<!-- production-check: ${sha} -->`;
 
