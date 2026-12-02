@@ -18,21 +18,37 @@ name: Agent review
 #   (repository_dispatch, kind `fix`) or adds `needs-human`. A send-back is
 #   also written to the Diary of the Role that caused it (#25).
 #
-# workflow_run always runs main's copy of this file, and only main can use the
-# `agents` environment.
+# - sweep (#219): no secret. GitHub sometimes drops `workflow_run` events, so
+#   every 15 minutes it finds open pull requests by the Project Manager or
+#   chesamel-bot whose head has CI finished but no `Agent review` and no review
+#   run queued or running, and applies the gate's rules: a red first attempt
+#   is re-run once, else it starts this workflow by `workflow_dispatch` with
+#   `sweep: true`, which then runs the three jobs above. Rules in
+#   sweepAction (review-rules.ts).
+#
+# workflow_run and schedule always run main's copy of this file, and only main
+# can use the `agents` environment. Every run's title names its pull request,
+# which is how the sweep sees a review already in flight (reviewRunPull).
 
-run-name: "Agent review${{ inputs.pr && format(': #{0} by hand', inputs.pr) || '' }}"
+run-name: "Agent review${{ github.event_name == 'schedule' && ': sweep' || inputs.pr && format(': #{0} {1}', inputs.pr, inputs.sweep && 'swept' || 'by hand') || github.event.workflow_run.pull_requests[0].number && format(': #{0}', github.event.workflow_run.pull_requests[0].number) || '' }}"
 
 on:
   workflow_run:
     workflows: [CI]
     types: [completed]
+  schedule:
+    - cron: '*/15 * * * *' # SWEEP_CRON in review-rules.ts
   workflow_dispatch:
     inputs:
       pr:
         description: Pull request number to review again
         required: true
         type: number
+      sweep:
+        description: Started by the sweep (skips a head that already has Agent review)
+        required: false
+        default: false
+        type: boolean
 
 permissions: {}
 
@@ -41,11 +57,41 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  sweep:
+    name: Sweep
+    if: github.event_name == 'schedule'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    concurrency:
+      group: agent-review-sweep
+      cancel-in-progress: false
+    permissions:
+      actions: write # Q7's one CI re-run, and starting this workflow for a missed review
+      checks: read
+      contents: read
+      pull-requests: read
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: main
+          persist-credentials: false
+          sparse-checkout: .github/agents
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .node-version
+
+      - run: node .github/agents/review-sweep.ts
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+
   gate:
     name: Gate
+    # The sweep starts its runs with GITHUB_TOKEN, so their actor is
+    # github-actions[bot] (#219), as the dispatcher's Role runs are (#17).
     if: >-
       (github.event_name == 'workflow_run' && github.event.workflow_run.event == 'pull_request') ||
-      (github.event_name == 'workflow_dispatch' && contains(fromJSON('["JagpalSinghKooner","chesamel-bot[bot]"]'), github.actor))
+      (github.event_name == 'workflow_dispatch' && contains(fromJSON('["JagpalSinghKooner","chesamel-bot[bot]","github-actions[bot]"]'), github.actor))
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
@@ -182,7 +228,8 @@ jobs:
           claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
           github_token: ${{ steps.token.outputs.token }}
           # The CI run's actor is the Project Manager or chesamel-bot; a manual
-          # run's is the Project Manager. The gate already refused anyone else.
+          # run's is the Project Manager, and a swept run's github-actions
+          # (#219). The gate already refused anyone else.
           allowed_bots: chesamel-bot,github-actions
           settings: ${{ steps.tools.outputs.settings }}
           claude_args: ${{ steps.tools.outputs.args }}
