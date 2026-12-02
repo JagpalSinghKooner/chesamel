@@ -9,6 +9,7 @@ import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname } from 'node:path';
 import { BOT, PROJECT_MANAGER, isTrusted } from './engine.ts';
 import { HttpError, all, api, type Issue } from './github.ts';
+import { unsourcedSection } from './review-rules.ts';
 
 const number = Number(process.env.PR_NUMBER);
 const sha = process.env.SHA ?? '';
@@ -71,6 +72,8 @@ const parts = [
   `## Pull request #${number}: ${pr.title}`,
   `Opened by ${pr.user.login}. Branch \`${pr.head.ref}\`. Labels: ${pr.labels.map((l) => l.name).join(', ') || 'none'}. Head \`${sha}\`, base \`${base}\`.`,
   `### Body\n\n${(pr.body ?? '').trim() || '(empty)'}`,
+  // #174: the handoff lines with no source, for the Reviewer to judge.
+  ...(agentPr ? [unsourcedSection(pr.body)] : []),
   `### Files changed (${files.length})\n\n${files.map((f) => `- \`${f.filename}\` ${f.status} +${f.additions} -${f.deletions}`).join('\n')}`,
   `### Diff${truncated ? ` (cut short: read the rest with \`git -C pr diff ${base}...HEAD -- <file>\`)` : ''}\n\n\`\`\`\`diff\n${diff}\n\`\`\`\``,
   ticketPart,

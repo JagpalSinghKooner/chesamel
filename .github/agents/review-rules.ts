@@ -319,3 +319,86 @@ export function reviewerTools(preview: string | null) {
 
 /** Files in the pull request's checkout that Claude Code could load as instructions or settings; review.yml deletes them before the model runs. */
 export const PR_INSTRUCTION_FILES = ['CLAUDE.md', 'CLAUDE.local.md', '.claude', '.mcp.json'];
+
+// ---------------------------------------------------------------------------
+// Evidence for facts (#174, ADR-0010 decision 5)
+//
+// Every factual claim about live, production or how the system works, in a
+// handoff, names what it checked or starts with "Unverified:". Code can't tell
+// a claim from advice, so this only flags the lines of a pull request's
+// `## Handoff` section that carry no source marker; review-context.ts lists
+// them in the Reviewer's prompt, and the Reviewer sends back the ones that are
+// claims (answered on #174: flag, then the model decides).
+
+const FENCE = /^\s*(```|~~~)/;
+
+/** The `## Handoff` section of a pull request body, without its heading, to the next `## ` heading outside a code block; null when there is none. */
+export function handoffSection(body: string | null | undefined): string | null {
+  const lines = (body ?? '').split(/\r?\n/);
+  const start = lines.findIndex((l) => /^##\s+Handoff\b/i.test(l));
+  if (start < 0) return null;
+  const out: string[] = [];
+  let fenced = false;
+  for (const line of lines.slice(start + 1)) {
+    if (FENCE.test(line)) fenced = !fenced;
+    else if (!fenced && /^##\s/.test(line)) break;
+    out.push(line);
+  }
+  return out.join('\n');
+}
+
+/** A link, a markdown link, an issue or pull request number, or an inline `command` or path. */
+const SOURCE_MARKERS = [/https?:\/\/\S/, /\]\([^)\s]+\)/, /(^|[^\w&])#\d+\b/, /`[^`\n]+`/];
+const EMPTY = /^(none|nothing|n\/a|no gotchas|-|—)?[.!]?$/i;
+
+/** The words of a line without its list or quote marker and emphasis. */
+const plainLine = (line: string) =>
+  line
+    .replace(/^\s*(?:>\s*)*(?:[-*+]|\d+[.)])?\s*/, '')
+    .replace(/[*_]/g, '')
+    .trim();
+
+/** Whether a line starts with "Unverified:", alone or right after a field label such as "Gotchas:". */
+export const isUnverified = (line: string) => {
+  const plain = plainLine(line);
+  return /^unverified:/i.test(plain) || /^[^:`]{1,40}:\s*unverified:/i.test(plain);
+};
+
+/**
+ * The lines of the `## Handoff` section with no source marker and no
+ * "Unverified:", trimmed, in order: the candidates the Reviewer judges
+ * (#174). Headings, code blocks, empty fields ("**Gotchas:** None.") and a
+ * field label standing alone above its bullets are skipped.
+ */
+export function unsourcedHandoffLines(body: string | null | undefined): string[] {
+  const section = handoffSection(body);
+  if (section == null) return [];
+  const out: string[] = [];
+  let fenced = false;
+  for (const line of section.split('\n')) {
+    if (FENCE.test(line)) {
+      fenced = !fenced;
+      continue;
+    }
+    if (fenced || /^\s*#/.test(line)) continue;
+    const plain = plainLine(line);
+    const afterLabel = plain.replace(/^[^:`]{1,40}:\s*/, '');
+    if (!plain || EMPTY.test(afterLabel)) continue;
+    if (isUnverified(line) || SOURCE_MARKERS.some((m) => m.test(line))) continue;
+    out.push(line.trim());
+  }
+  return out;
+}
+
+/** The Reviewer's prompt section listing those lines (#174). */
+export function unsourcedSection(body: string | null | undefined): string {
+  const heading = '### Handoff lines with no source (#174)';
+  if (handoffSection(body) == null) return `${heading}\n\nThe body has no \`## Handoff\` section.`;
+  const lines = unsourcedHandoffLines(body);
+  if (!lines.length) return `${heading}\n\nEvery line of the \`## Handoff\` section names a source or starts with "Unverified:".`;
+  return [
+    heading,
+    `A workflow step found ${lines.length} line${lines.length === 1 ? '' : 's'} in the \`## Handoff\` section with no link, no issue or pull request number, no inline \`command\` or path, and no "Unverified:". Judge each one as "Evidence for facts" in your rules says:`,
+    lines.map((l) => `- ${quiet(l.replace(/^\s*(?:[-*+]|\d+[.)])\s*/, ''))}`).join('\n'),
+  ].join('\n\n');
+}

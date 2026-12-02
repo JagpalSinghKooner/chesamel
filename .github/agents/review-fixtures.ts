@@ -43,3 +43,51 @@ export const withCheck = (name: string, conclusion: string, summary = ''): Check
 ];
 
 export const head = (sha: string, reviews: string[] = [], rebase = false): Head => ({ sha, reviews, rebase });
+
+/**
+ * Evidence for facts (#174): a pull request body whose `## Handoff` holds one
+ * unsourced claim about live (the one that spread on #92, #153 and #159), next
+ * to sourced, "Unverified:" and advice lines. HANDOFF_FLAGGED is what
+ * unsourcedHandoffLines() must return for it.
+ */
+export const HANDOFF_BODY = `Ticket: #92
+
+Builds the Founders' bios.
+
+## Screenshots
+
+No visible change: the bios are in a test.
+
+## Handoff
+
+**Landed:** https://github.com/JagpalSinghKooner/chesamel/pull/999, the Founders' bios open and close.
+**Settled during work:** None.
+**Gotchas:**
+- Live loads the Founders' bios only on a click.
+- The bios are in live's page at load (\`node scripts/measure-live/text.mjs /our-team/\` printed them with no [hidden] mark).
+- Unverified: live's bio panel closes on Escape.
+- **Unverified:** live animates the panel for 300ms.
+\`\`\`
+Live loads nothing else on a click.
+\`\`\`
+**For the next ticket:** Start with the card spacing.
+`;
+
+export const HANDOFF_FLAGGED = ["- Live loads the Founders' bios only on a click.", '**For the next ticket:** Start with the card spacing.'];
+
+/** What the Reviewer answers for HANDOFF_BODY's unsourced claim: a send-back (#174). */
+export const UNSOURCED_CLAIM_SEND_BACK: Verdict = {
+  verdict: 'send_back',
+  summary: 'The handoff states a fact about live without saying what checked it.',
+  findings: [
+    {
+      severity: 'blocking',
+      file: '',
+      line: 0,
+      rule: 'ADR-0010 decision 5',
+      problem: 'The handoff says "Live loads the Founders\' bios only on a click" with no command, output or link, and no "Unverified:".',
+      fix: 'Cite the command and what it printed, or start the line with "Unverified:".',
+      cause: 'work',
+    },
+  ],
+};
