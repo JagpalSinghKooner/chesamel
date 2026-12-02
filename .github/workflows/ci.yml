@@ -78,9 +78,21 @@ jobs:
           exit 1
 
       # Builds the site, serves dist/, then runs this shard's third of the
-      # smoke, axe and URL parity tests, with 2 workers (#145).
-      - run: npm test -- --shard=${{ matrix.shard }}/3
+      # smoke, axe and URL parity tests, with 2 workers (#145). The third is
+      # every third test (#164 Q4: --shard's contiguous slices ran 10.3, 6.1
+      # and 1.6 minutes); if that list can't be made, --shard instead.
+      - name: Run this shard's tests
         if: steps.docs.outputs.only != 'true'
+        env:
+          SHARD: ${{ matrix.shard }}
+        run: |
+          list="$RUNNER_TEMP/shard-tests.txt"
+          if node scripts/test-shard.ts "$SHARD" 3 "$list"; then
+            npm test -- --test-list="$list"
+          else
+            echo "::warning::No round-robin list, so this shard runs --shard=$SHARD/3"
+            npm test -- --shard="$SHARD/3"
+          fi
 
       - name: Docs only, so nothing to build or test
         if: steps.docs.outputs.only == 'true'
