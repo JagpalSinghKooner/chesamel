@@ -12,11 +12,11 @@
 //   as after-merge.ts does for a pull request), and fires `freed` so the
 //   dispatcher starts the next frontier ticket (Q76).
 //
-// #230: the Brief's `### Follow-ups` section is checked with the rest of the
-// answer (a missing or unreadable list, or one opening more than 5 tickets,
-// stops the run before anything is posted), and its follow-ups are opened as
-// sub-issues before the Brief is posted and the ticket closes
-// (follow-ups-github.ts), so a parent never closes before they exist.
+// #230: the Brief's `### Follow-ups` are opened as sub-issues before the Brief
+// is posted and the ticket closes (follow-ups-github.ts), so a parent never
+// closes before they exist. A missing section counts as none; a list that
+// doesn't read, or opens more than 5 tickets, doesn't hold the Brief up: it
+// goes on a `needs-human` sub-issue instead (decided 3 Dec 2026).
 //
 // A cap hit, a failed run or output that doesn't validate adds `needs-human`
 // and frees the slot.
@@ -38,7 +38,7 @@ import {
   shotUrl,
 } from './designer-rules.ts';
 import { askHead } from './audience-github.ts';
-import { checkFollowUps, openItems } from './follow-ups-github.ts';
+import { checkFollowUps, flagBriefFollowUps, openItems } from './follow-ups-github.ts';
 import { HttpError, all, api, dispatch, post, removeLabel, repo, type Issue } from './github.ts';
 
 const env = (k: string) => process.env[k] ?? '';
@@ -145,14 +145,8 @@ async function main() {
     return console.log(`#${ticket}: asked`);
   }
 
-  // #230: the follow-ups list is part of a valid Brief.
+  // #230: a missing list counts as none; a broken or over-cap list doesn't hold the Brief up (PM, 3 Dec 2026).
   const followUps = checkFollowUps(brief, 3);
-  if (!followUps.ok)
-    return stop(
-      followUps.why === 'cap'
-        ? `its Brief's \`### Follow-ups\` would open more than 5 tickets, so none were opened (#230):\n\n${followUps.detail.join('\n')}`
-        : `its Brief's \`### Follow-ups\` section couldn't be read (#230):\n\n${followUps.detail.join('\n')}`,
-    );
 
   // Every screenshot the answer names must be a PNG shots.mjs wrote in this run.
   const files: { path: string; bytes: Buffer }[] = [];
@@ -167,7 +161,9 @@ async function main() {
   await pushShots(files);
 
   // #230: follow-ups first, then the Brief, then the close and the parent-close check.
-  await openItems({ api, post, all }, { kind: 'brief', ticket, runId, url: run }, followUps.items);
+  const origin = { kind: 'brief' as const, ticket, runId, url: run };
+  if (followUps.ok) await openItems({ api, post, all }, origin, followUps.items);
+  else await flagBriefFollowUps({ api, post, all }, origin, followUps.why, followUps.detail);
 
   const issue = await api<Issue>(`/issues/${ticket}`);
   const body = briefComment({

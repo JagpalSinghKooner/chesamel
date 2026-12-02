@@ -15,7 +15,7 @@ import {
   settledDecisions,
   type Origin,
 } from '../.github/agents/follow-ups';
-import { checkFollowUps, openFollowUps, reviewFollowUps, type Client } from '../.github/agents/follow-ups-github';
+import { checkFollowUps, flagBriefFollowUps, openFollowUps, reviewFollowUps, type Client } from '../.github/agents/follow-ups-github';
 
 // #230: work an agent finds but doesn't do becomes a sub-ticket an agent can
 // pick up, never a note that gets lost. #85's pull request #208 left a
@@ -266,11 +266,30 @@ test.describe('after merge, follow-ups become sub-issues', () => {
     expect(g.comments.get(85)![0]).toContain('Item 5');
   });
 
-  test('a missing section opens none and stops the ticket loudly', async () => {
+  test('a missing section counts as none: the merge finishes normally (PM, 3 Dec 2026)', async () => {
     const g = fakeGitHub({ issues: [{ number: 65, body: parentBody }, { number: 85 }], parents: { 85: 65 } });
-    expect(await openFollowUps(g.gh, origin, 'Ticket: #85\n\n## Handoff\n\nx', 2)).toBeNull();
+    expect(await openFollowUps(g.gh, origin, 'Ticket: #85\n\n## Handoff\n\nx', 2)).toEqual([]);
+    expect(g.labelsOf(85)).not.toContain(NEEDS_HUMAN);
+    expect(g.issues.size).toBe(2);
+  });
+
+  test('a section that is there but broken opens none and stops the ticket loudly', async () => {
+    const g = fakeGitHub({ issues: [{ number: 65, body: parentBody }, { number: 85 }], parents: { 85: 65 } });
+    expect(await openFollowUps(g.gh, origin, prBody('not a bullet'), 2)).toBeNull();
     expect(g.labelsOf(85)).toContain(NEEDS_HUMAN);
     expect(g.comments.get(85)![0]).toContain("couldn't be read");
+  });
+
+  test("a Brief's broken or over-cap list goes on a needs-human sub-issue of the parent, and the Brief isn't held up (PM, 3 Dec 2026)", async () => {
+    const g = fakeGitHub({ issues: [{ number: 65, body: parentBody }, { number: 84 }], parents: { 84: 65 } });
+    const brief: Origin = { kind: 'brief', ticket: 84, runId: '1', url: 'https://github.com/o/r/actions/runs/1' };
+    const flagged = await flagBriefFollowUps(g.gh, brief, 'invalid', ['- line 1 isn\'t a bullet']);
+    expect(g.labelsOf(flagged)).toContain(NEEDS_HUMAN);
+    expect(g.childrenOf(65).map((c) => c.number)).toContain(flagged);
+    expect(g.labelsOf(84)).not.toContain(NEEDS_HUMAN);
+    // A re-run finds it and opens nothing twice.
+    expect(await flagBriefFollowUps(g.gh, brief, 'invalid', ['- again'])).toBe(flagged);
+    expect(g.childrenOf(65).filter((c) => c.number === flagged)).toHaveLength(1);
   });
 
   test('a parent with an open follow-up does not close', async () => {
@@ -299,6 +318,8 @@ test.describe('after merge, follow-ups become sub-issues', () => {
     const check = s.indexOf('checkFollowUps(brief, 3)');
     expect(check).toBeGreaterThan(0);
     expect(check).toBeLessThan(s.indexOf('await pushShots(files)'));
+    expect(s).toContain('flagBriefFollowUps(');
+    expect(s.indexOf('flagBriefFollowUps(', s.indexOf('await pushShots(files)'))).toBeLessThan(s.indexOf('briefComment({'));
     const open = s.indexOf('await openItems(');
     expect(open).toBeGreaterThan(s.indexOf('await pushShots(files)'));
     expect(open).toBeLessThan(s.indexOf('briefComment({'));
@@ -378,8 +399,11 @@ test('planFollowUps opens Designer tickets before the tickets they block', () =>
   const plan = planFollowUps(parsed.items, origin, { number: 65, body: parentBody, author: PROJECT_MANAGER, changeRequest: false, isTicket: false });
   expect(plan.tickets.map((t) => [t.key, t.labels, t.blockedBy])).toEqual([
     ['item-1-brief', ['role:designer', NEEDS_INFO], []],
-    ['item-1', ['role:developer', NEEDS_INFO], ['item-1-brief']],
+    // A decide item with a Brief asks once, on the Designer ticket (PM, 3 Dec 2026).
+    ['item-1', ['role:developer'], ['item-1-brief']],
     ['item-2', ['role:developer'], []],
   ]);
   expect(plan.tickets[0].question).toContain('this ticket is the Design Brief for');
+  expect(plan.tickets[1].question).toBeNull();
+  expect(plan.tickets[1].body({ 'item-1-brief': 300 })).toContain('answers once, on the Design Brief ticket #300');
 });

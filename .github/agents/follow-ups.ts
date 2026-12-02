@@ -240,7 +240,11 @@ export function followUpBody(o: {
     '',
     copyLive
       ? '- **Kind: copy-live** (#230): this copies live (ADR-0008 R1, or R2 to R5 as settled above), so it started by itself. A choice the above doesn\'t settle stops it with `needs-info`.'
-      : "- **Kind: decide** (#230): it waits for the Project Manager's answer to the question in its comments; that answer is a Settled decision.",
+      : o.briefBy
+        ? `- **Kind: decide** (#230): the Project Manager answers once, on the Design Brief ticket #${o.briefBy}; the Brief posted here quotes that answer, and it is a Settled decision.`
+        : o.briefFor
+          ? "- **Kind: decide** (#230): it waits for the Project Manager's answer to the question in its comments. The Brief opens with that answer, quoted word for word, so the ticket it blocks has it as a Settled decision."
+          : "- **Kind: decide** (#230): it waits for the Project Manager's answer to the question in its comments; that answer is a Settled decision.",
     ...(o.briefBy ? [`- **Design Brief:** #${o.briefBy} measures live first and blocks this ticket; build from its Brief (live still wins, decision 34).`] : []),
     '',
     '## Live measurements',
@@ -327,9 +331,10 @@ export function planFollowUps(items: FollowUp[], origin: Origin, parent: ParentI
       item: i,
       title,
       body: (opened) => followUpBody({ item: f, origin, parent, mark, briefBy: f.brief ? opened[briefKey] : undefined }),
-      labels: [`role:${f.role}`, ...(decide ? [NEEDS_INFO] : [])],
+      // A decide item with a Brief asks once, on the Designer ticket; the Brief carries the answer here (PM, 3 Dec 2026, on #230).
+      labels: [`role:${f.role}`, ...(decide && !f.brief ? [NEEDS_INFO] : [])],
       blockedBy: f.brief ? [briefKey] : [],
-      question: decide ? decideQuestion(f, origin) : null,
+      question: decide && !f.brief ? decideQuestion(f, origin) : null,
       mark,
     });
   }

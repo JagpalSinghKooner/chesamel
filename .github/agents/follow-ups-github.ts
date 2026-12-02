@@ -11,6 +11,7 @@ import {
   LAST_LABEL,
   MAX_NEW_TICKETS,
   addedLines,
+  followUpsSection,
   itemLine,
   newTicketCount,
   parseFollowUps,
@@ -60,6 +61,9 @@ async function commentOnce(gh: Client, n: number, body: string, mark: string) {
 
 /** Whether the list can be opened as it stands: it parses and opens at most 5 tickets. */
 export function checkFollowUps(text: string | null | undefined, level: 2 | 3): { ok: true; items: FollowUp[] } | { ok: false; why: 'cap' | 'invalid'; detail: string[] } {
+  // A missing section counts as none (PM, 3 Dec 2026, on #230): pull requests opened before #230 have none.
+  // The Reviewer still sends back a new pull request without one; only a list that's there and broken stops.
+  if (followUpsSection(text, level) === null) return { ok: true, items: [] };
   const parsed = parseFollowUps(text, level);
   if (!parsed.ok) return { ok: false, why: 'invalid', detail: parsed.problems.map((p) => `- ${p}`) };
   const count = newTicketCount(parsed.items);
@@ -72,6 +76,30 @@ export async function stopFollowUps(gh: Client, origin: Origin, why: 'cap' | 'in
   await gh.post(`/issues/${origin.ticket}/labels`, { labels: [NEEDS_HUMAN] });
   await commentOnce(gh, origin.ticket, stopComment(origin, why, detail), summaryMark(origin));
   console.log(`#${origin.ticket}: follow-ups not opened (${why})`);
+}
+
+/**
+ * A Brief whose `### Follow-ups` is broken or over the cap (PM, 3 Dec 2026, on
+ * #230): the Brief is still posted, so the ticket it blocks isn't held up, and
+ * the list goes on a `needs-human` sub-issue of the parent (or of the Designer
+ * ticket), opened before the Brief closes the ticket, so the parent can't
+ * close first. A re-run finds it by its marker.
+ */
+export async function flagBriefFollowUps(gh: Client, origin: Origin, why: 'cap' | 'invalid', detail: string[]): Promise<number> {
+  const mark = `${summaryMark(origin).replace('-->', 'flagged -->')}`;
+  const parent = (await parentOf(gh, origin.ticket)) ?? (await gh.api<Issue>(`/issues/${origin.ticket}`));
+  const children = await gh.all<Issue>(`/issues/${parent.number}/sub_issues`, 100);
+  const found = children.find((c) => (c.body ?? '').includes(mark));
+  if (found) return found.number;
+  const issue = await gh.post<Issue>('/issues', {
+    title: `Follow-ups from #${origin.ticket}'s Design Brief couldn't be opened`,
+    body: `${mark}
+${stopComment(origin, why, detail).replace(/#\d+ stays open with[^\n]*$/, `The Brief was posted and #${origin.ticket} closed, so the ticket it blocks isn't held up. Open the follow-ups you want by hand as sub-issues of #${parent.number}, then close this issue.`)}`,
+    labels: [NEEDS_HUMAN],
+  });
+  await gh.post(`/issues/${parent.number}/sub_issues`, { sub_issue_id: issue.id });
+  console.log(`#${origin.ticket}: Brief follow-ups not opened (${why}); flagged on #${issue.number}`);
+  return issue.number;
 }
 
 /**
