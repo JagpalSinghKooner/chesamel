@@ -10,9 +10,9 @@
 // - The Developer, Content Writer and SEO Specialist start every question with
 //   a first line `Audience: Requester` or `Audience: Project Manager`; the
 //   Designer and the Coordinator carry `audience` in their `ask` answer.
-// - Only a ticket under a `change-request` parent (or, for the Coordinator, the
-//   Change Request itself, whose Requester it asks: GLOSSARY.md, Coordinator)
-//   may ask its Requester. Every other question goes to the Project Manager.
+// - Only a ticket under a `change-request` parent may ask its Requester. Every
+//   other question goes to the Project Manager, including the Coordinator's
+//   `ask` on the Change Request itself, which is not under one.
 // - A Requester question fails the plain-words check if it has backticks, a
 //   file path, a label name, "ADR", "PR" or "pull request", a `#` and a number,
 //   or more than one question mark. A failure is relabelled, never rejected.
@@ -67,11 +67,11 @@ export function plainWordsProblems(question: string): string[] {
 }
 
 /**
- * Only a ticket that has a Requester may ask one: a ticket under a
- * `change-request` parent, or the Change Request itself.
+ * Only a ticket under a `change-request` parent may ask its Requester (the
+ * grilling's answer). The Change Request itself is not under one, so its own
+ * labels never count.
  */
-export const hasRequester = (ticketLabels: string[], parentLabels: string[] | null) =>
-  ticketLabels.includes(CHANGE_REQUEST) || (parentLabels ?? []).includes(CHANGE_REQUEST);
+export const hasRequester = (parentLabels: string[] | null) => (parentLabels ?? []).includes(CHANGE_REQUEST);
 
 export interface Decision {
   audience: Audience;

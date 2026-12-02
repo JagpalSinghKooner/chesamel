@@ -74,11 +74,11 @@ test('the plain-words check: a plain question with choices, a web address and a 
   expect(plainWordsProblems('For the button, "Get in touch" or "Contact us"? I suggest "Get in touch", e.g. as on the home page and/or the footer.')).toEqual([]);
 });
 
-test('only a ticket under a Change Request (or the request itself) has a Requester', () => {
-  expect(hasRequester(['role:content-writer'], ['change-request'])).toBe(true);
-  expect(hasRequester(['change-request'], null)).toBe(true);
-  expect(hasRequester(['role:developer'], ['role:developer'])).toBe(false);
-  expect(hasRequester(['role:developer'], null)).toBe(false);
+test('only a ticket under a Change Request has a Requester; the request itself does not', () => {
+  expect(hasRequester(['change-request'])).toBe(true);
+  expect(hasRequester(null)).toBe(false);
+  expect(hasRequester(['role:developer'])).toBe(false);
+  expect(hasRequester(['kind: request'])).toBe(false);
 });
 
 test('the audience: a failing or Requester-less Requester question is relabelled, never rejected; unsure is the Project Manager', () => {
