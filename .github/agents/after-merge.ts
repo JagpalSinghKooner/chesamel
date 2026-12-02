@@ -1,8 +1,14 @@
-// After a merge (#17 item 4), for a pull request labelled `agent-pr`: posts its
+// After a merge (#17 item 4), for a pull request labelled `agent-pr`: opens
+// its `## Follow-ups` as sub-issues first (#230, follow-ups-github.ts), then posts its
 // `## Handoff` on the ticket and on each ticket it unblocks, removes
 // `in-progress`, closes the ticket, and closes a split parent once its last
 // child is closed, firing `request-done` (decision 40, Q11). The dispatcher
 // job that runs next starts the next frontier ticket and the conflict merges.
+//
+// The order is the grilling's on #230: follow-ups, then the handoff, then the
+// parent-close check, so a parent never closes a moment before its follow-up
+// exists. A list that doesn't parse, or would open more than 5 tickets, opens
+// none: the ticket gets `needs-human` and stays open, so its parent can't close.
 //
 // Runs in .github/workflows/dispatcher.yml as chesamel-bot, with a token
 // minted for this job only. It never checks out or runs the pull request.
@@ -11,6 +17,7 @@
 
 import { AGENT_PR, BOT, IN_PROGRESS, PROJECT_MANAGER, extractHandoff, handoffComment, parentDone, ticketOf } from './engine.ts';
 import { HttpError, all, api, dispatch, post, removeLabel, type Issue } from './github.ts';
+import { openFollowUps } from './follow-ups-github.ts';
 
 const number = Number(process.env.PR_NUMBER);
 if (!number) throw new Error('PR_NUMBER is required');
@@ -40,6 +47,9 @@ async function main() {
   const ticket = ticketOf(pr.body, pr.head.ref);
   if (!ticket) return console.log(`#${number} names no ticket`);
 
+  // #230: follow-ups first, so each exists before the ticket or its parent can close.
+  const followUps = await openFollowUps({ api, post, all }, { kind: 'pr', ticket, pr: number, url: pr.html_url }, pr.body, 2);
+
   const issue = await api<Issue>(`/issues/${ticket}`);
   const handoff = extractHandoff(pr.body);
   if (!handoff) {
@@ -57,6 +67,7 @@ async function main() {
   for (const n of [ticket, ...unblocks.map((i) => i.number)]) await commentOnce(n, comment, marker(ticket));
 
   await removeLabel(ticket, IN_PROGRESS);
+  if (!followUps) return console.log(`#${ticket} stays open: its follow-ups weren't opened (needs-human)`);
   if (issue.state === 'open') await post(`/issues/${ticket}`, { state: 'closed', state_reason: 'completed' }, 'PATCH');
   console.log(`Closed #${ticket}`);
 

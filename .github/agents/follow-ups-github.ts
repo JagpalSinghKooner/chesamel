@@ -1,0 +1,190 @@
+// The network half of #230 (follow-ups.ts holds the rules). It takes the
+// GitHub client as an argument rather than importing github.ts, so
+// tests/site-agents-follow-ups.spec.ts can run it against an in-memory GitHub.
+//
+//   after-merge.ts     opens a merged agent pull request's follow-ups, before the handoff and the parent-close check
+//   designer-apply.ts  opens a Design Brief's follow-ups, before the Brief is posted
+//   review-context.ts  gathers what the Reviewer matches against the list
+
+import { CHANGE_REQUEST, NEEDS_HUMAN } from './engine.ts';
+import {
+  LAST_LABEL,
+  MAX_NEW_TICKETS,
+  addedLines,
+  itemLine,
+  newTicketCount,
+  parseFollowUps,
+  planFollowUps,
+  registerRefs,
+  reviewSection,
+  stopComment,
+  summaryComment,
+  summaryMark,
+  type FollowUp,
+  type Origin,
+  type ParentInfo,
+  type ReviewFacts,
+} from './follow-ups.ts';
+
+export interface Client {
+  api<T>(path: string): Promise<T>;
+  post<T = unknown>(path: string, body: unknown, method?: string): Promise<T>;
+  all<T>(path: string, cap?: number): Promise<T[]>;
+}
+
+interface Issue {
+  id: number;
+  number: number;
+  title: string;
+  state: 'open' | 'closed';
+  user: { login: string } | null;
+  labels: { name: string }[];
+  body: string | null;
+}
+
+const status = (e: unknown) => (e as { status?: number }).status;
+
+async function parentOf(gh: Client, n: number): Promise<Issue | null> {
+  return gh.api<Issue>(`/issues/${n}/parent`).catch((e) => {
+    if (status(e) === 404) return null;
+    throw e;
+  });
+}
+
+async function commentOnce(gh: Client, n: number, body: string, mark: string) {
+  const comments = await gh.all<{ body: string }>(`/issues/${n}/comments`, 1000);
+  if (comments.some((c) => c.body.includes(mark))) return false;
+  await gh.post(`/issues/${n}/comments`, { body: body.includes(mark) ? body : `${mark}\n${body}` });
+  return true;
+}
+
+/** Whether the list can be opened as it stands: it parses and opens at most 5 tickets. */
+export function checkFollowUps(text: string | null | undefined, level: 2 | 3): { ok: true; items: FollowUp[] } | { ok: false; why: 'cap' | 'invalid'; detail: string[] } {
+  const parsed = parseFollowUps(text, level);
+  if (!parsed.ok) return { ok: false, why: 'invalid', detail: parsed.problems.map((p) => `- ${p}`) };
+  const count = newTicketCount(parsed.items);
+  if (count > MAX_NEW_TICKETS) return { ok: false, why: 'cap', detail: [`${count} new tickets (a \`brief: yes\` item opens two):`, '', ...parsed.items.map(itemLine)] };
+  return { ok: true, items: parsed.items };
+}
+
+/** Adds `needs-human` to the ticket and says why no follow-up was opened. */
+export async function stopFollowUps(gh: Client, origin: Origin, why: 'cap' | 'invalid', detail: string[]) {
+  await gh.post(`/issues/${origin.ticket}/labels`, { labels: [NEEDS_HUMAN] });
+  await commentOnce(gh, origin.ticket, stopComment(origin, why, detail), summaryMark(origin));
+  console.log(`#${origin.ticket}: follow-ups not opened (${why})`);
+}
+
+/**
+ * Opens every follow-up as a sub-issue of the ticket's parent (or of the
+ * ticket when it has none), Designer tickets first and linked as blockers,
+ * comments on each `existing` ticket, adds `ready-for-agent` to the new ones
+ * last, and posts a summary on the ticket. A re-run finds what it opened by
+ * each ticket's marker and opens nothing twice. Returns the new tickets'
+ * numbers, or null when the list couldn't be opened (the ticket then has
+ * `needs-human` and a comment saying why).
+ */
+export async function openFollowUps(gh: Client, origin: Origin, text: string | null | undefined, level: 2 | 3): Promise<number[] | null> {
+  const checked = checkFollowUps(text, level);
+  if (!checked.ok) {
+    await stopFollowUps(gh, origin, checked.why, checked.detail);
+    return null;
+  }
+  return openItems(gh, origin, checked.items);
+}
+
+/** Opens a list already checked with checkFollowUps. */
+export async function openItems(gh: Client, origin: Origin, items: FollowUp[]): Promise<number[]> {
+  if (!items.length) {
+    console.log(`#${origin.ticket}: no follow-ups`);
+    return [];
+  }
+  const ticket = await gh.api<Issue>(`/issues/${origin.ticket}`);
+  const parentIssue = (await parentOf(gh, origin.ticket)) ?? ticket;
+  const parent: ParentInfo = {
+    number: parentIssue.number,
+    body: parentIssue.body ?? '',
+    author: parentIssue.user?.login ?? '',
+    changeRequest: parentIssue.labels.some((l) => l.name === CHANGE_REQUEST),
+    isTicket: parentIssue.number === ticket.number,
+  };
+  const plan = planFollowUps(items, origin, parent);
+  const children = await gh.all<Issue>(`/issues/${parent.number}/sub_issues`, 100);
+
+  const opened: Record<string, number> = {};
+  const ids: Record<string, number> = {};
+  const fresh: number[] = [];
+  const lines: string[] = [];
+  for (const t of plan.tickets) {
+    let issue = children.find((c) => (c.body ?? '').includes(t.mark)) ?? null;
+    if (!issue) {
+      issue = await gh.post<Issue>('/issues', { title: t.title, body: t.body(opened), labels: t.labels });
+      await gh.post(`/issues/${parent.number}/sub_issues`, { sub_issue_id: issue.id });
+      for (const b of t.blockedBy) await gh.post(`/issues/${issue.number}/dependencies/blocked_by`, { issue_id: ids[b] });
+      if (t.question) await gh.post(`/issues/${issue.number}/comments`, { body: `${t.question}\n\n${t.mark.replace('-->', 'question -->')}` });
+      fresh.push(issue.number);
+      console.log(`Opened #${issue.number} (${t.labels.join(', ')}) under #${parent.number}`);
+    } else console.log(`#${issue.number} was already opened for ${t.key}`);
+    opened[t.key] = issue.number;
+    ids[t.key] = issue.id;
+    const by = t.blockedBy.map((b) => `#${opened[b]}`);
+    lines.push(`- #${issue.number} \`${t.labels[0]}\`${t.question ? ', waiting for your answer (`needs-info`)' : ''}${by.length ? `, blocked by ${by.join(', ')}` : ''}`);
+  }
+  for (const e of plan.existing) {
+    if (await commentOnce(gh, e.issue, e.body, e.mark)) console.log(`Commented the follow-up on #${e.issue}`);
+    lines.push(`- commented on #${e.issue} (existing)`);
+  }
+  // Last, so the dispatcher never sees a follow-up before its Designer ticket blocks it.
+  for (const t of plan.tickets) await gh.post(`/issues/${opened[t.key]}/labels`, { labels: [LAST_LABEL] });
+  await commentOnce(gh, origin.ticket, summaryComment(origin, lines), summaryMark(origin));
+  console.log(`#${origin.ticket}: ${fresh.length} follow-up tickets opened, ${plan.tickets.length - fresh.length} already there, ${plan.existing.length} existing commented`);
+  return plan.tickets.map((t) => opened[t.key]);
+}
+
+/**
+ * What the Reviewer matches against the list (#230 item 2): register rows at
+ * the head naming a ticket that is closed or closes with this merge, the
+ * "Status unclear" rows the pull request adds, and `existing` tickets that
+ * can't take a comment. Never throws: a failure is named in the section.
+ */
+export async function reviewFollowUps(gh: Client, o: { body: string | null; sha: string; ticket: number | null; diff: string }): Promise<string> {
+  const facts: ReviewFacts = { body: o.body, staleRows: [], unclearRows: [], badExisting: [] };
+  facts.unclearRows = addedLines(o.diff, 'docs/changes-from-live.md').filter((l) => /Status unclear/i.test(l));
+  try {
+    const state = new Map<number, string | null>();
+    const stateOf = async (n: number) => {
+      if (!state.has(n)) state.set(n, await gh.api<Issue>(`/issues/${n}`).then((i) => i.state, (e) => (status(e) === 404 || status(e) === 410 ? null : Promise.reject(e))));
+      return state.get(n)!;
+    };
+    const parsed = parseFollowUps(o.body, 2);
+    if (parsed.ok) {
+      for (const f of parsed.items.filter((i) => i.existing)) {
+        const s = await stateOf(f.existing!);
+        if (s !== 'open') facts.badExisting.push({ ticket: f.existing!, why: s ? 'closed' : 'not found' });
+      }
+    }
+    // A merge closes the ticket, and its parent too when every other sub-issue is closed (after-merge.ts).
+    const closing = new Map<number, string>();
+    if (o.ticket) {
+      closing.set(o.ticket, "this pull request's ticket, which closes when it merges");
+      const parent = await parentOf(gh, o.ticket);
+      if (parent && parent.state === 'open') {
+        const kids = await gh.all<Issue>(`/issues/${parent.number}/sub_issues`, 100);
+        if (kids.every((k) => k.number === o.ticket || k.state !== 'open')) closing.set(parent.number, "the ticket's parent, which closes with this merge");
+      }
+    }
+    let register = '';
+    try {
+      const file = await gh.api<{ content?: string; encoding?: string }>(`/contents/docs/changes-from-live.md?ref=${o.sha}`);
+      register = file.encoding === 'base64' && file.content ? Buffer.from(file.content, 'base64').toString('utf8') : '';
+    } catch (e) {
+      if (status(e) !== 404) throw e;
+    }
+    for (const ref of registerRefs(register)) {
+      const why = closing.get(ref.ticket) ?? ((await stateOf(ref.ticket)) === 'closed' ? 'closed' : null);
+      if (why) facts.staleRows.push({ ref, why });
+    }
+  } catch (e) {
+    facts.registerUnread = (e as Error).message.slice(0, 200);
+  }
+  return reviewSection(facts);
+}
