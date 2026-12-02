@@ -95,6 +95,13 @@ const RISKY: [string, ChangedFile][] = [
   ['a deleted test', file('tests/smoke.spec.ts', 'removed')],
   ['a renamed test', file('tests/new.spec.ts', 'renamed', 'tests/old.spec.ts')],
   ['a file moved out of a risky folder', file('docs/notes.md', 'renamed', 'docs/adr/0001-old.md')],
+  // ADR-0010 decision 3 (#173): only a new hiccup file skips approval.
+  ['a changed hiccup file', file('docs/agents/hiccups/2026-12-01-131-session-name.md')],
+  ['a deleted hiccup file', file('docs/agents/hiccups/2026-12-01-131-session-name.md', 'removed')],
+  ['a renamed hiccup file', file('docs/agents/hiccups/2026-12-01-131-renamed.md', 'renamed', 'docs/agents/hiccups/2026-12-01-131-session-name.md')],
+  ['a rule file moved into the hiccups folder', file('docs/agents/hiccups/2026-12-02-200-x.md', 'renamed', 'docs/agents/handoff.md')],
+  ['a new non-Markdown file in the hiccups folder', file('docs/agents/hiccups/run.sh', 'added')],
+  ['a new file in a hiccups subfolder', file('docs/agents/hiccups/old/2026-12-02-200-x.md', 'added')],
 ];
 
 export const FIXTURES: Fixture[] = [
@@ -110,6 +117,12 @@ export const FIXTURES: Fixture[] = [
     input: pr({ files: [f], reviews: [review('APPROVED')] }),
     conclusion: 'success',
   })),
+
+  {
+    name: 'a new hiccup file passes without approval (ADR-0010 decision 3)',
+    input: pr({ files: [file('src/content/insights/a.md'), file('docs/agents/hiccups/2026-12-02-200-flaky-test.md', 'added')] }),
+    conclusion: 'success',
+  },
 
   // The tap (Q2).
   {
@@ -389,6 +402,8 @@ const pageEdit = (role: string, from: string, to: string) => scoped(role, [file(
 const REORDERED = edit('  - type: logos\n    tone: light\n', '').replace('sections:\n', 'sections:\n  - type: logos\n    tone: light\n');
 const UNLISTED = 'hubspotFormId: 00000000-0000-0000-0000-000000000000\nseoTitle:';
 const BUTTON = 'src/components/atoms/Button.astro';
+const HICCUP = 'docs/agents/hiccups/2026-12-02-200-flaky-test.md';
+const OLD_HICCUP = 'docs/agents/hiccups/2026-12-01-131-session-name.md';
 
 export const SCOPE_FIXTURES: ScopeFixture[] = [
   // The Developer: everything but the SEO files, and design fields only.
@@ -478,6 +493,27 @@ export const SCOPE_FIXTURES: ScopeFixture[] = [
     ...waits('the SEO Specialist deletes a content file', scoped('seo-specialist', [file(PAGE_FILE, 'removed')]), [`${PAGE_FILE} (a content file deleted)`]),
     rules: ['risky-path', 'role-scope'],
   },
+
+  // New hiccup files (ADR-0010 decision 3, #173): every pull-request-opening Role may add one, and only add.
+  ...['developer', 'content-writer', 'seo-specialist'].map((role) =>
+    inScope(`the ${role} Role adds a hiccup file beside its work`, scoped(role, [file('docs/changes-from-live.md'), file(HICCUP, 'added')])),
+  ),
+  ...['developer', 'content-writer', 'seo-specialist'].flatMap((role) => [
+    { ...waits(`the ${role} Role changes an existing hiccup file`, scoped(role, [file(OLD_HICCUP)]), [OLD_HICCUP]), rules: ['risky-path', 'role-scope'] },
+    {
+      ...waits(`the ${role} Role deletes an existing hiccup file`, scoped(role, [file(OLD_HICCUP, 'removed')]), [OLD_HICCUP]),
+      rules: ['risky-path', 'role-scope'],
+    },
+  ]),
+  {
+    ...waits(
+      'the Developer renames an existing hiccup file',
+      scoped('developer', [file(HICCUP, 'renamed', OLD_HICCUP)]),
+      [HICCUP],
+    ),
+    rules: ['risky-path', 'role-scope'],
+  },
+  waits('the designer Role adds a hiccup file', scoped('designer', [file(HICCUP, 'added')]), [HICCUP]),
 
   // Roles with no files.
   ...['coordinator', 'designer', 'reviewer'].map((role) =>
