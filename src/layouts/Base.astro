@@ -72,6 +72,24 @@ const beacon = cloudflareBeacon(CLOUDFLARE_WEB_ANALYTICS_TOKEN);
         { rootMargin: '0px 0px -10% 0px' },
       );
       for (const element of document.querySelectorAll('[data-motion], [data-reveal]')) observer.observe(element);
+      // Keyboard focus shows a revealing Section at once (ticket 145, WCAG 2.4.11).
+      // The header's focus fix measures one frame after focus; a Section still
+      // rising after that would carry what has focus under the header. Capture
+      // phase, so this runs before that fix measures. Keyboard focus only: a
+      // click focuses on mousedown, and a Section jumping then would move the
+      // button out from under the mouseup, losing the click.
+      document.addEventListener(
+        'focusin',
+        (event) => {
+          if (!(event.target instanceof Element) || !event.target.matches(':focus-visible')) return;
+          const section = event.target.closest('[data-reveal]');
+          if (!section) return;
+          section.style.transition = 'none';
+          section.dataset.inView = '';
+          observer.unobserve(section);
+        },
+        true,
+      );
       }
     </script>
   </body>
