@@ -1,0 +1,170 @@
+// The status issue's writer (#77), run by .github/workflows/status.yml as
+// chesamel-bot. It reads GitHub's own data (issues, labels, pull requests,
+// check runs, issue dependencies and Actions runs), builds the body with
+// status-rules.ts, and edits the body of the one open issue labelled `status`,
+// creating and pinning it first if there is none. It never comments, so it
+// sends no notification (decision 10), and it skips the edit when nothing
+// changed (Q116).
+//
+//   DRY_RUN=1 GITHUB_TOKEN=… GITHUB_REPOSITORY=owner/repo node .github/agents/status.ts
+
+import { appendFileSync } from 'node:fs';
+import { BOT, IN_PROGRESS, NEEDS_HUMAN, NEEDS_INFO, PROJECT_MANAGER, READY, isTrusted, ticketOf } from './engine.ts';
+import { AGENT_REVIEW, BOT_APP, REBASE, roundsUsed, type Head } from './review-rules.ts';
+import { findLastRun, type RunInfo } from './consolidation-rules.ts';
+import {
+  FAILED_WINDOW_HOURS,
+  LABEL,
+  TITLE,
+  awaitsApproval,
+  isAgentWorkflow,
+  nextBody,
+  type CheckRun,
+  type Flight,
+  type ReadyTicket,
+  type Run,
+  type StatusInput,
+  type Waiting,
+} from './status-rules.ts';
+import { all, api, labels, openBlockers, post, repo, type Issue } from './github.ts';
+
+const dryRun = !!process.env.DRY_RUN;
+const now = new Date().toISOString();
+
+interface Pull {
+  number: number;
+  title: string;
+  body: string | null;
+  user: { login: string } | null;
+  head: { ref: string; sha: string };
+  merged_at?: string | null;
+}
+type Check = CheckRun & { started_at: string; completed_at: string | null; app: { slug: string } | null; output: { title: string | null; summary: string | null } | null };
+
+const checksCache = new Map<string, Check[]>();
+async function checks(sha: string): Promise<Check[]> {
+  if (!checksCache.has(sha)) checksCache.set(sha, (await api<{ check_runs: Check[] }>(`/commits/${sha}/check-runs?filter=all&per_page=100`)).check_runs);
+  return checksCache.get(sha)!;
+}
+
+/** Fix rounds used, counted from the `Agent review` history as verdict.ts does (#24). */
+async function rounds(pr: number): Promise<number> {
+  const heads: Head[] = [];
+  for (const c of await all<{ sha: string }>(`/pulls/${pr}/commits`, 250)) {
+    const ours = (await checks(c.sha)).filter((r) => r.app?.slug === BOT_APP);
+    heads.push({ sha: c.sha, reviews: ours.filter((r) => r.name === AGENT_REVIEW).map((r) => r.output?.title ?? ''), rebase: ours.some((r) => r.name === REBASE) });
+  }
+  return roundsUsed(heads);
+}
+
+/** When `label` was last added to issue or pull request `i` (its opening time if no event says), never "now", so a re-run changes nothing (Q116). */
+async function labelledAt(i: Issue & { created_at: string }, label: string): Promise<string> {
+  const events = await all<{ event: string; label?: { name: string }; created_at: string }>(`/issues/${i.number}/events`, 1000);
+  return events.filter((e) => e.event === 'labeled' && e.label?.name === label).pop()?.created_at ?? i.created_at;
+}
+
+async function gather(): Promise<StatusInput> {
+  const openPulls = (await all<Pull>('/pulls?state=open', 300)).filter((p) => isTrusted(p.user?.login));
+
+  // Needs you: `needs-info` and `needs-human` on tickets and pull requests, and risky-path pull requests awaiting approval.
+  const waiting: Waiting[] = [];
+  for (const label of [NEEDS_INFO, NEEDS_HUMAN] as const) {
+    for (const i of await all<Issue & { created_at: string }>(`/issues?state=open&labels=${label}`, 200)) {
+      waiting.push({ number: i.number, title: i.title, why: label, pr: !!i.pull_request, since: await labelledAt(i, label) });
+    }
+  }
+  for (const p of openPulls.filter((p) => p.user?.login !== PROJECT_MANAGER)) {
+    const runs = await checks(p.head.sha);
+    if (!awaitsApproval(runs)) continue;
+    const policy = runs.filter((r) => r.name === 'Policy check').sort((a, b) => b.id - a.id)[0];
+    waiting.push({ number: p.number, title: p.title, why: 'approval', pr: true, since: policy.completed_at ?? policy.started_at });
+  }
+
+  // In flight: tickets carrying `in-progress`, each with its open pull request.
+  const inFlight: Flight[] = [];
+  for (const i of (await all<Issue>(`/issues?state=open&labels=${IN_PROGRESS}`, 100)).filter((i) => !i.pull_request)) {
+    const p = openPulls.find((p) => ticketOf(p.body, p.head.ref) === i.number);
+    inFlight.push({ number: i.number, title: i.title, pr: p ? { number: p.number, checks: await checks(p.head.sha), rounds: await rounds(p.number) } : null });
+  }
+
+  // Next up and Blocked: every open `ready-for-agent` ticket with its open blockers.
+  const ready: ReadyTicket[] = [];
+  for (const i of (await all<Issue>(`/issues?state=open&labels=${READY}`, 500)).filter((i) => !i.pull_request)) {
+    ready.push({ number: i.number, title: i.title, open: true, author: i.user?.login ?? '', labels: labels(i), openBlockers: await openBlockers(i.number) });
+  }
+
+  const merged = (await api<Pull[]>('/pulls?state=closed&sort=updated&direction=desc&per_page=100'))
+    .filter((p) => p.merged_at)
+    .map((p) => ({ number: p.number, title: p.title, mergedAt: p.merged_at! }));
+
+  // Harness (Q117): Site Agent runs that failed in the window.
+  type ActionsRun = { id: number; name: string; display_title: string; path: string; html_url: string; updated_at: string };
+  const from = new Date(Date.parse(now) - FAILED_WINDOW_HOURS * 3600_000).toISOString();
+  const failedRuns: Run[] = [];
+  for (const status of ['failure', 'timed_out']) {
+    const res = await api<{ workflow_runs: ActionsRun[] }>(`/actions/runs?status=${status}&created=${encodeURIComponent(`>=${from}`)}&per_page=100`);
+    for (const r of res.workflow_runs.filter((r) => isAgentWorkflow(r.path))) {
+      failedRuns.push({ name: r.display_title.startsWith(r.name) ? r.display_title : `${r.name}: ${r.display_title}`, url: r.html_url, at: r.updated_at });
+    }
+  }
+
+  // Consolidation's last run, found as consolidation-due.ts finds it (#26).
+  let lastId = 0;
+  const lastAt = await findLastRun({
+    thisRun: 0,
+    runs: async (event) => (await api<{ workflow_runs: RunInfo[] }>(`/actions/workflows/consolidation.yml/runs?event=${event}&per_page=60`)).workflow_runs,
+    applied: async (id) => {
+      const ok = (await api<{ jobs: { name: string; conclusion: string | null }[] }>(`/actions/runs/${id}/jobs`)).jobs.some((j) => j.name === 'Apply' && j.conclusion === 'success');
+      if (ok) lastId = id;
+      return ok;
+    },
+  });
+  const consolidation = lastAt ? { name: 'Consolidation', url: `https://github.com/${repo}/actions/runs/${lastId}`, at: lastAt } : null;
+
+  return { now, waiting, inFlight, ready, merged, failedRuns, consolidation };
+}
+
+interface GraphIssue {
+  id: string;
+  isPinned: boolean;
+}
+async function graphql<T>(query: string, variables: Record<string, unknown>): Promise<T> {
+  const res = await api<{ data: T; errors?: { message: string }[] }>('https://api.github.com/graphql', { method: 'POST', body: JSON.stringify({ query, variables }) });
+  if (res.errors?.length) throw new Error(res.errors.map((e) => e.message).join('; '));
+  return res.data;
+}
+
+async function pin(n: number) {
+  const [owner, name] = repo.split('/');
+  const { repository } = await graphql<{ repository: { issue: GraphIssue } }>(
+    'query($owner:String!,$name:String!,$n:Int!){repository(owner:$owner,name:$name){issue(number:$n){id isPinned}}}',
+    { owner, name, n },
+  );
+  if (repository.issue.isPinned) return;
+  await graphql('mutation($id:ID!){pinIssue(input:{issueId:$id}){issue{number}}}', { id: repository.issue.id });
+  console.log(`Pinned #${n}`);
+}
+
+async function main() {
+  const input = await gather();
+  const issue = (await all<Issue>(`/issues?state=open&labels=${LABEL}`, 100)).find((i) => !i.pull_request && i.user?.login === BOT);
+  const next = nextBody(issue?.body, input);
+  if (process.env.GITHUB_STEP_SUMMARY) appendFileSync(process.env.GITHUB_STEP_SUMMARY, `## Status issue\n\n${next ? 'Rewritten.' : 'Unchanged: no edit.'}\n\n${next ?? ''}\n`);
+  if (dryRun) return console.log(next ?? `Unchanged (#${issue?.number})`);
+
+  if (!issue) {
+    await post('/labels', { name: LABEL, color: '0e8a16', description: 'The pinned Site Agent status issue (#77)' }).catch((e: { status?: number }) => {
+      if (e.status !== 422) throw e; // already there
+    });
+    const created = await post<Issue>('/issues', { title: TITLE, body: next, labels: [LABEL] });
+    console.log(`Created #${created.number}`);
+    return pin(created.number);
+  }
+  if (next) {
+    await post(`/issues/${issue.number}`, { body: next }, 'PATCH');
+    console.log(`Rewrote #${issue.number}`);
+  } else console.log(`#${issue.number} unchanged: no edit`);
+  await pin(issue.number);
+}
+
+await main();

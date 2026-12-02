@@ -1,0 +1,77 @@
+name: Status issue
+
+# The pinned "Site Agent status" issue (#77, ADR-0009 decisions 2 and 10): a
+# plain script, no model call, rewrites its body whenever the queue changes.
+# The rules are in .github/agents/status-rules.ts, the script in status.ts.
+#
+# It edits the body only: no comment, no @mention, so it notifies no one. A
+# run with nothing new makes no edit (Q116). It finds the issue by its
+# `status` label, and creates and pins it when there is none.
+#
+# Every trigger here runs main's copy of this file, and only main can use the
+# `agents` environment. It never checks out or runs a pull request's code.
+# The App token writes Issues only; on this public repo it reads the rest.
+
+on:
+  issues:
+    types: [opened, closed, reopened, labeled, unlabeled]
+  pull_request_target:
+    types: [opened, reopened, closed, synchronize, labeled, unlabeled]
+  # A check or `Agent review` finishes: the CI checks, `Policy check`, the
+  # Reviewer, and the Role runs and engine (a ticket starts or stops). The
+  # forwarder and Diary relay finish on almost every event, so they count
+  # only when they fail (the Harness line, Q117).
+  workflow_run:
+    workflows: [CI, Policy, Agent review, Site Agents dispatcher, Developer, Content Writer, SEO Specialist, Designer, Coordinator, Consolidation, Diary, Site Agents forwarder, Diary relay]
+    types: [completed]
+  # `Cloudflare Pages` is another App's check, so no workflow_run covers it.
+  check_run:
+    types: [completed]
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  status:
+    name: Rewrite the status issue
+    # Cheap filters, so most events never start a runner.
+    if: >-
+      (github.event_name != 'issues' || github.event.action == 'opened' || github.event.action == 'closed' || github.event.action == 'reopened' ||
+        contains(fromJSON('["ready-for-agent","in-progress","needs-info","needs-human"]'), github.event.label.name)) &&
+      (github.event_name != 'pull_request_target' || (github.event.action != 'labeled' && github.event.action != 'unlabeled') ||
+        contains(fromJSON('["needs-info","needs-human"]'), github.event.label.name)) &&
+      (github.event_name != 'check_run' || github.event.check_run.name == 'Cloudflare Pages') &&
+      (github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'failure' ||
+        !contains(fromJSON('["Site Agents forwarder","Diary relay"]'), github.event.workflow_run.name))
+    # One run at a time, set on the job, never the whole workflow: a job its
+    # `if` skips never joins the group, so a filtered event can't replace a
+    # pending real run (#193's review). GitHub keeps one pending run, which
+    # loses nothing: every run reads all of GitHub's state afresh.
+    concurrency:
+      group: status-issue
+      cancel-in-progress: false
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment: agents
+    permissions: {}
+    steps:
+      - id: token
+        uses: actions/create-github-app-token@v3
+        with:
+          app-id: ${{ secrets.CHESAMEL_BOT_APP_ID }}
+          private-key: ${{ secrets.CHESAMEL_BOT_PRIVATE_KEY }}
+          permission-issues: write
+
+      - uses: actions/checkout@v7
+        with:
+          ref: main
+          persist-credentials: false
+          sparse-checkout: .github/agents
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .node-version
+
+      - run: node .github/agents/status.ts
+        env:
+          GITHUB_TOKEN: ${{ steps.token.outputs.token }}

@@ -1,0 +1,239 @@
+// The pinned status issue's body (#77, ADR-0009 decisions 2 and 10), as pure
+// functions with no network, so tests/site-agents-status.spec.ts can run them
+// on fixtures. status.ts gathers GitHub's data and calls them from
+// .github/workflows/status.yml. A plain script, no model call.
+//
+// The sections, in order (Q1): last updated, Needs you, In flight, Next up,
+// Blocked, Merged recently, Harness. Each line links its ticket or pull
+// request with `#<n>`.
+//
+// Q116: nothing in the body depends on the clock except the Harness window
+// (24 hours) and Consolidation's age warning, so a re-run with nothing new
+// leaves it unchanged and status.ts makes no edit. "Last updated" is when the
+// body last changed.
+
+import { IN_PROGRESS, READY, notFrontier, roleOf, roleTitle, type Ticket } from './engine.ts';
+import { APPROVAL_ONLY_MARKER, MAX_ROUNDS, quiet } from './review-rules.ts';
+
+export const LABEL = 'status';
+export const TITLE = 'Site Agent status';
+/** Splits the "last updated" line from the rest, which is what's compared (Q116). */
+export const MARKER = '<!-- status: sections -->';
+export const NEXT_UP = 5;
+export const MERGED = 10;
+export const FAILED_WINDOW_HOURS = 24;
+/** Consolidation checks daily and runs weekly (#26 Q98): older than this, the schedule may have stopped. */
+export const CONSOLIDATION_WARN_DAYS = 8;
+
+/** The five checks a pull request needs, with the short names the body shows. */
+export const CHECKS = [
+  ['Build and test', 'Build'],
+  ['URL parity on Preview', 'URL parity'],
+  ['Cloudflare Pages', 'Cloudflare'],
+  ['Policy check', 'Policy'],
+  ['Agent review', 'Review'],
+] as const;
+export type CheckName = (typeof CHECKS)[number][0];
+
+/**
+ * The Site Agent workflows whose failures the Harness line shows (Q117):
+ * not CI, `Policy` or Cloudflare, which show per pull request under In flight.
+ */
+export const isAgentWorkflow = (path: string) => {
+  const file = path.split('/').pop() ?? '';
+  return file.startsWith('role-') || ['forwarder.yml', 'dispatcher.yml', 'review.yml', 'diary.yml', 'diary-relay.yml', 'consolidation.yml', 'status.yml'].includes(file);
+};
+
+// ---------------------------------------------------------------- input
+
+export interface Ref {
+  number: number;
+  title: string;
+}
+
+export interface Waiting extends Ref {
+  /** `needs-info` or `needs-human` on a ticket or pull request, or `approval` for a risky-path pull request. */
+  why: 'needs-info' | 'needs-human' | 'approval';
+  pr: boolean;
+  /** When the label was added, or when `Policy check` asked for the approval (ISO). */
+  since: string;
+}
+
+/** A check run as GitHub's check-runs API gives it (only the fields read here). */
+export interface CheckRun {
+  id: number;
+  name: string;
+  status: string;
+  conclusion: string | null;
+  output?: { summary?: string | null } | null;
+}
+
+export interface Flight extends Ref {
+  pr: { number: number; checks: CheckRun[]; rounds: number } | null;
+}
+
+export interface ReadyTicket extends Ticket, Ref {}
+
+export interface Merged extends Ref {
+  mergedAt: string;
+}
+
+export interface Run {
+  name: string;
+  url: string;
+  at: string;
+}
+
+export interface StatusInput {
+  /** Now (ISO): only the Harness window and Consolidation's age use it. */
+  now: string;
+  waiting: Waiting[];
+  inFlight: Flight[];
+  /** Every open `ready-for-agent` ticket, with its open blockers. */
+  ready: ReadyTicket[];
+  merged: Merged[];
+  /** Site Agent runs that failed recently, any order (status.ts asks for the past 24 hours). */
+  failedRuns: Run[];
+  /** Consolidation's last run: the newest schedule or manual run whose `Apply` job succeeded (#26). */
+  consolidation: Run | null;
+  // #175 (Q115): its pull request adds `production` here, from productionSection()'s input.
+}
+
+// ---------------------------------------------------------------- formatting
+
+const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+
+/** `2 Dec, 14:05 UTC`: an absolute time, so the body doesn't change as time passes (Q116). */
+export function when(iso: string): string {
+  const d = new Date(iso);
+  const pad = (n: number) => String(n).padStart(2, '0');
+  return `${d.getUTCDate()} ${MONTHS[d.getUTCMonth()]}, ${pad(d.getUTCHours())}:${pad(d.getUTCMinutes())} UTC`;
+}
+
+/** A title on one line, with no @mention or HTML comment, so the edit notifies no one (decision 10). */
+export const title = (s: string) => quiet(s.replace(/\s+/g, ' ').trim());
+
+const ref = (r: Ref) => `#${r.number} ${title(r.title)}`;
+
+/** One check's state, from its newest run on the head commit. */
+export function checkState(runs: CheckRun[], name: CheckName): string {
+  const run = runs.filter((r) => r.name === name).sort((a, b) => b.id - a.id)[0];
+  if (!run) return '·';
+  if (run.status !== 'completed') return '⏳';
+  if (run.conclusion === 'success') return '✅';
+  if (run.conclusion === 'failure' && name === 'Policy check' && (run.output?.summary ?? '').includes(APPROVAL_ONLY_MARKER)) return '⏸ approval';
+  if (['neutral', 'skipped'].includes(run.conclusion ?? '')) return '➖';
+  return '❌';
+}
+
+/** Whether `Policy check` on a head only waits for the Project Manager's approval. */
+export const awaitsApproval = (runs: CheckRun[]) => checkState(runs, 'Policy check') === '⏸ approval';
+
+// ---------------------------------------------------------------- sections
+
+export function needsYou(waiting: Waiting[]): string {
+  const lines = [...waiting]
+    .sort((a, b) => Date.parse(a.since) - Date.parse(b.since) || a.number - b.number)
+    .map((w) => {
+      const what = w.why === 'approval' ? 'your approval (risky path)' : `\`${w.why}\``;
+      return `- ${ref(w)}: ${what}, waiting since ${when(w.since)}`;
+    });
+  return section(`Needs you (${waiting.length})`, lines, 'Nothing is waiting on you.');
+}
+
+export function inFlight(flights: Flight[], max = 3): string {
+  const lines = [...flights]
+    .sort((a, b) => a.number - b.number)
+    .map((f) => {
+      if (!f.pr) return `- ${ref(f)}: no pull request yet`;
+      const checks = CHECKS.map(([name, short]) => `${short} ${checkState(f.pr!.checks, name)}`).join(' · ');
+      const round = f.pr.rounds ? ` · fix round ${f.pr.rounds} of ${MAX_ROUNDS}` : '';
+      return `- ${ref(f)}: pull request #${f.pr.number} · ${checks}${round}`;
+    });
+  return section(`In flight (${flights.length} of ${max})`, lines, 'Nothing in flight.');
+}
+
+/** The frontier in the dispatcher's order (lowest number first), the Coordinator's tickets left out (#79 Q64). */
+export function frontier(ready: ReadyTicket[]): ReadyTicket[] {
+  return ready.filter((t) => notFrontier(t) === null && roleOf(t.labels) !== 'coordinator').sort((a, b) => a.number - b.number);
+}
+
+export function nextUp(ready: ReadyTicket[], n = NEXT_UP): string {
+  const lines = frontier(ready)
+    .slice(0, n)
+    .map((t, i) => `${i + 1}. ${ref(t)} (${roleTitle(roleOf(t.labels)!)})`);
+  return section('Next up', lines, 'No ticket can start now.');
+}
+
+export function blocked(ready: ReadyTicket[]): string {
+  const lines = ready
+    .filter((t) => t.open && t.labels.includes(READY) && !t.labels.includes(IN_PROGRESS) && t.openBlockers.length)
+    .sort((a, b) => a.number - b.number)
+    .map((t) => `- ${ref(t)}: blocked by ${[...t.openBlockers].sort((a, b) => a - b).map((b) => `#${b}`).join(', ')}`);
+  return section(`Blocked (${lines.length})`, lines, 'Nothing is blocked.');
+}
+
+export function merged(prs: Merged[], n = MERGED): string {
+  const lines = [...prs]
+    .sort((a, b) => Date.parse(b.mergedAt) - Date.parse(a.mergedAt))
+    .slice(0, n)
+    .map((p) => `- ${ref(p)}, merged ${when(p.mergedAt)}`);
+  return section('Merged recently', lines, 'Nothing merged yet.');
+}
+
+export function harness(o: { now: string; failedRuns: Run[]; consolidation: Run | null }): string {
+  const since = Date.parse(o.now) - FAILED_WINDOW_HOURS * 3600_000;
+  const failed = o.failedRuns.filter((r) => Date.parse(r.at) >= since).sort((a, b) => Date.parse(b.at) - Date.parse(a.at))[0];
+  const lines = [
+    failed
+      ? `- Last failed run in the past ${FAILED_WINDOW_HOURS} hours: [${title(failed.name)}](${failed.url}), ${when(failed.at)}`
+      : `- No Site Agent run failed in the past ${FAILED_WINDOW_HOURS} hours.`,
+  ];
+  if (!o.consolidation) {
+    lines.push('- Consolidation has never run. Run it from Actions, Consolidation, Run workflow.');
+  } else {
+    const days = (Date.parse(o.now) - Date.parse(o.consolidation.at)) / 86400_000;
+    const warn =
+      days > CONSOLIDATION_WARN_DAYS
+        ? ` ⚠️ More than ${CONSOLIDATION_WARN_DAYS} days ago: its daily schedule may have stopped (GitHub stops it after 60 days without repo activity). Run it from Actions, Consolidation, Run workflow.`
+        : '';
+    lines.push(`- Consolidation last ran [${when(o.consolidation.at)}](${o.consolidation.url}).${warn}`);
+  }
+  return section('Harness', lines, '');
+}
+
+function section(heading: string, lines: string[], empty: string): string {
+  return `## ${heading}\n\n${lines.length ? lines.join('\n') : `_${empty}_`}`;
+}
+
+// ---------------------------------------------------------------- the body
+
+/** Everything below the "last updated" line: what a re-run compares (Q116). */
+export function sections(input: StatusInput): string {
+  return [
+    needsYou(input.waiting),
+    inFlight(input.inFlight),
+    nextUp(input.ready),
+    blocked(input.ready),
+    merged(input.merged),
+    harness(input),
+    // #175 (Q115): productionSection() goes here.
+  ].join('\n\n');
+}
+
+export function body(sectionsText: string, updated: string): string {
+  return `_Last updated ${when(updated)}. Kept current by \`status.yml\`; it never comments._\n\n${MARKER}\n\n${sectionsText}\n`;
+}
+
+/** The sections of a body status.ts wrote before, or null for any other body. */
+export function sectionsOf(old: string | null | undefined): string | null {
+  const text = (old ?? '').replace(/\r\n/g, '\n');
+  const at = text.indexOf(MARKER);
+  return at < 0 ? null : text.slice(at + MARKER.length).trim();
+}
+
+/** The new body, or null when nothing changed and the issue is left as it is (Q116). */
+export function nextBody(old: string | null | undefined, input: StatusInput): string | null {
+  const now = sections(input);
+  return sectionsOf(old) === now.trim() ? null : body(now, input.now);
+}
