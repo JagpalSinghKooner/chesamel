@@ -129,11 +129,11 @@ Any signal that a Site Agent's work fell short: a rejected Preview, a Reviewer s
 _Avoid_: Error, complaint
 
 **Consolidation**:
-The periodic step that reads Diaries, merges repeats, drops contradictions, and proposes Lessons.
+The periodic step that reads Diaries, merges repeats, drops contradictions, and proposes Lessons. It runs weekly or after 10 finished tickets, whichever comes first, and proposes the Lessons in one pull request the Project Manager approves (#26).
 _Avoid_: Training, reflection
 
 **Lesson**:
-A piece of experience that has passed Consolidation and been approved by the Project Manager. Lessons, unlike Diary entries, are what a Site Agent acts on.
+A piece of experience that has passed Consolidation and been approved by the Project Manager. Lessons, unlike Diary entries, are what a Site Agent acts on. A Role's Lessons live in `site-agents/<role>/lessons.md`; one for every Role lives in Company Knowledge (#26).
 _Avoid_: Memory, rule, learning
 
 ## Design
