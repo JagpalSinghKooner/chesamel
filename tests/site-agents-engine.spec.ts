@@ -147,7 +147,7 @@ test('workflows: the Developer starts only from workflow_dispatch, with its caps
   expect(dev).toMatch(/timeout-minutes: 120/);
   expect(dev).toMatch(/--max-turns 300/);
   expect(dev).toMatch(/--model \$\{\{ vars\.AGENT_MODEL \}\}/);
-  expect(dev).toMatch(/allowed_bots: chesamel-bot,github-actions\n/);
+  expect(dev).toMatch(/allowed_bots: chesamel-bot,chesamel-maintainer,github-actions\n/);
   expect(dev).toMatch(/bot_name: chesamel-bot\[bot\]/);
   expect(dev).not.toMatch(/allowed_non_write_users/);
   // Only the rebase marker's token has Checks write; the work job's doesn't.
