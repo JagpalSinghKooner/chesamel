@@ -16,6 +16,7 @@
 
 import { existsSync, readFileSync, statSync } from 'node:fs';
 import { BOT, IN_PROGRESS, NEEDS_HUMAN, NEEDS_INFO, PROJECT_MANAGER, parentDone, whichCap } from './engine.ts';
+import { decode, render } from './run-summary.ts';
 import { quietMentions } from './coordinator-rules.ts';
 import {
   DESIGNER_TIMEOUT_MINUTES,
@@ -46,9 +47,12 @@ async function freeSlot(why: string) {
   await dispatch({ kind: 'freed', ticket, actor: BOT, message: why });
 }
 
+// #156: why the run ended, quoted in a stop comment.
+const summary = render(decode(process.env.SUMMARY));
+
 async function stop(why: string) {
   await post(`/issues/${ticket}/labels`, { labels: [NEEDS_HUMAN] });
-  await comment(ticket, `@${PROJECT_MANAGER}, the Designer's run on #${ticket} stopped: ${why}\n\nRun: ${run}\n\nTake \`${NEEDS_HUMAN}\` off, or comment here, to run it again from the latest \`main\`.`);
+  await comment(ticket, `@${PROJECT_MANAGER}, the Designer's run on #${ticket} stopped: ${why}\n\n${summary ? `${summary}\n\n` : ''}Run: ${run}\n\nTake \`${NEEDS_HUMAN}\` off, or comment here, to run it again from the latest \`main\`.`);
   await freeSlot(`#${ticket} stopped: needs-human`);
   console.log(`#${ticket} stopped: ${why}`);
 }

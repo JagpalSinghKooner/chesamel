@@ -21,6 +21,7 @@
 
 import { existsSync, readFileSync } from 'node:fs';
 import { NEEDS_HUMAN, NEEDS_INFO, PROJECT_MANAGER, READY, whichCap } from './engine.ts';
+import { decode, render } from './run-summary.ts';
 import {
   CHANGE_REQUEST,
   COORDINATOR_TIMEOUT_MINUTES,
@@ -50,11 +51,14 @@ if (!ticket || !['split', 'check'].includes(mode)) throw new Error('TICKET and M
 type Full = Issue & { id: number };
 const comment = (n: number, body: string) => post(`/issues/${n}/comments`, { body });
 
+// #156: why the run ended, quoted in a stop comment.
+const summary = render(decode(process.env.SUMMARY));
+
 async function stop(why: string) {
   await post(`/issues/${ticket}/labels`, { labels: [NEEDS_HUMAN] });
   await comment(
     ticket,
-    `${MARK.stopped}\n@${PROJECT_MANAGER}, the Coordinator's ${mode} run on #${ticket} stopped: ${why}\n\nRun: ${run}\n\nTake \`${NEEDS_HUMAN}\` off, or comment here, to run it again.`,
+    `${MARK.stopped}\n@${PROJECT_MANAGER}, the Coordinator's ${mode} run on #${ticket} stopped: ${why}\n\n${summary ? `${summary}\n\n` : ''}Run: ${run}\n\nTake \`${NEEDS_HUMAN}\` off, or comment here, to run it again.`,
   );
   console.log(`#${ticket} stopped: ${why}`);
 }
