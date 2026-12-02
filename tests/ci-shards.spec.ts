@@ -45,8 +45,29 @@ test.describe('the shard jobs', () => {
   test('2 workers on CI (#145 measured 4 as no faster) and a fresh build per run', () => {
     const config = readFileSync('playwright.config.ts', 'utf8');
     expect(config).toContain('workers: process.env.CI ? 2 : undefined');
-    expect(config).toContain('fullyParallel: true');
+    // Not fullyParallel (Q4): measure-live's afterAll deletes a temp site its other tests share.
+    expect(config).not.toContain('fullyParallel');
     expect(config).toContain('command: `npm run build && npm run serve -- ${PORT}`');
+  });
+
+  test('the browser and its apt packages come from a cache, and a miss installs as before and saves it (Q5)', () => {
+    const names = steps(shard).map((s) => s.split('\n')[0]);
+    const at = (name: string) => names.findIndex((n) => n.startsWith(`name: ${name}`));
+    const order = ['Playwright version and runner image', 'Restore the browser cache', 'Hand apt the cached packages', 'Install Chromium', 'Keep the downloaded packages', 'Save the browser cache'].map(at);
+    expect(order.every((i) => i > -1), names.join('\n')).toBe(true);
+    expect([...order].sort((a, b) => a - b)).toEqual(order);
+    const step = (name: string) => steps(shard)[at(name)];
+    expect(step('Restore the browser cache')).toContain('uses: actions/cache/restore@');
+    expect(step('Restore the browser cache')).toContain('key: playwright-${{ runner.os }}-${{ runner.arch }}-${{ steps.pw.outputs.image }}-${{ steps.pw.outputs.version }}');
+    for (const name of ['Restore the browser cache', 'Save the browser cache']) {
+      expect(step(name)).toContain('~/.cache/ms-playwright');
+      expect(step(name)).toContain('~/.cache/playwright-debs');
+    }
+    for (const name of ['Keep the downloaded packages', 'Save the browser cache']) {
+      expect(step(name)).toContain("steps.browser-cache.outputs.cache-hit != 'true'");
+    }
+    // Every cache step is skipped on docs only, like the install itself.
+    for (const i of order) expect(steps(shard)[i]).toContain("if: steps.docs.outputs.only != 'true'");
   });
 
   test('the whole-repo checks run once, in shard 1', () => {

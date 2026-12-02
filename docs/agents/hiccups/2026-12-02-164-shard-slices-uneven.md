@@ -11,4 +11,4 @@ Playwright's `--shard=i/3` split the tests evenly by count (560, 603 and 517) bu
 
 ## Workaround
 
-Each shard lists every test and runs every third one through `--test-list`, with `fullyParallel` on, falling back to `--shard` if the list can't be made.
+Each shard lists every test and runs every third one through `--test-list`, falling back to `--shard` if the list can't be made. (`fullyParallel` was tried with it and dropped: see `2026-12-02-164-fully-parallel-shared-fixture.md`.)
