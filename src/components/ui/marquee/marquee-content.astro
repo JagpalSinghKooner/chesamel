@@ -13,12 +13,21 @@ const {
   "data-slot": dataSlot = "marquee-content",
   ...props
 } = Astro.props
+
+// Chesamel patch (ADR-0005): the row is keyboard-reachable from the first
+// paint. Until the marquee's script runs, the viewport is a native scrolling
+// row, so it carries a tab stop unless the caller set its own tabindex.
+// `data-marquee-tabindex` tells the script the tab stop is its own to keep
+// (a static row that needs it) or remove (a moving row, or one that needs none).
+const ownTabIndex = props.tabindex == null
 ---
 
 <div
   data-slot={dataSlot}
   data-marquee-viewport
   data-reverse={reverse ? "" : undefined}
+  tabindex={ownTabIndex ? 0 : undefined}
+  data-marquee-tabindex={ownTabIndex ? "" : undefined}
   class={cn(
     "focus-visible:ring-ring/50 overflow-x-auto outline-none contain-inline-size focus-visible:ring-3 data-active:overflow-hidden",
     className
