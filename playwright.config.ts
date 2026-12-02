@@ -1,10 +1,22 @@
 import { defineConfig, devices } from '@playwright/test';
+import { portProblem } from './scripts/port-check';
 
 // PORT lets tests run while `astro dev` holds the default port.
 const PORT = Number(process.env.PORT ?? 4321);
 
 // Set BASE_URL to test a deployed site (a Preview) instead of a local build.
 const BASE_URL = process.env.BASE_URL;
+
+// Fail at once, naming the holder, when another process holds PORT (#180), instead
+// of waiting out the web server's timeout. Only in the main process: each worker
+// loads this file too, while our own server holds the port.
+if (!BASE_URL && process.env.TEST_WORKER_INDEX === undefined) {
+  const problem = portProblem(PORT);
+  if (problem) {
+    console.error(problem);
+    process.exit(1);
+  }
+}
 
 export default defineConfig({
   testDir: './tests',
