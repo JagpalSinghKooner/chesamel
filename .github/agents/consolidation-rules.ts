@@ -249,7 +249,8 @@ export function prBody(o: { batch: string; lessons: Numbered[]; flagged: Flagged
   }
   if (o.flagged.length) {
     parts.push('### Flagged, not proposed', 'These contradict a Lesson, an ADR or `GLOSSARY.md`, so none was written into a file (Q100).');
-    for (const f of o.flagged) parts.push(`- **${quiet(f.title.trim())}** (${heading(f.role)}): ${quiet(f.text.trim())}\n  Clashes with: ${quiet(f.clash.trim())}\n  From: ${f.entries.map((e) => `\`${e}\``).join(', ')}`);
+    // Text and clash go through prose(), like a Lesson's text (#186), so no line of them can pass for a Lesson heading.
+    for (const f of o.flagged) parts.push(`- **${quiet(f.title.trim())}** (${heading(f.role)}): ${prose(f.text)}\n  Clashes with: ${prose(f.clash)}\n  From: ${f.entries.map((e) => `\`${e}\``).join(', ')}`);
   }
   parts.push(
     '### Diary entries merged with this pull request',
@@ -312,6 +313,51 @@ export function onReview(reviews: Review[], head: string): { action: 'merge' | '
   const latest = pm.sort((a, b) => Date.parse(a.submitted_at!) - Date.parse(b.submitted_at!)).at(-1) ?? null;
   if (!latest || latest.state !== 'APPROVED' || latest.commit_id !== head) return { action: 'nothing', review: latest };
   return { action: approvalNamesDrops(latest.body) ? 'refuse' : 'merge', review: latest };
+}
+
+/**
+ * GitHub's refusal to turn on auto-merge because the pull request can merge
+ * now: every required check is already green ("Pull request is in clean
+ * status", seen on #185). Any other refusal is not this.
+ */
+export const refusedAsClean = (errors: { message: string }[]) => errors.some((e) => /\bis in clean status\b/i.test(e.message));
+
+export type ApprovalOutcome =
+  | { outcome: 'auto-merge' }
+  | { outcome: 'merged'; head: string }
+  | { outcome: 'not-approved'; head: string }
+  | { outcome: 'refused'; why: string };
+
+/**
+ * After the Project Manager's approval of the head (`onReview` said `merge`,
+ * Q97): turn on auto-merge (squash). If GitHub refuses because the pull
+ * request is already clean, re-read the pull request and its reviews and,
+ * only while the Project Manager's latest review still approves the current
+ * head, squash-merge it directly as chesamel-bot (#186): the same outcome
+ * approval always meant. Any other refusal, or a failed merge, is `refused`:
+ * a notice and a comment, never a red run. Network calls are passed in, so
+ * tests run it on fixtures.
+ */
+export async function mergeOnApproval(o: {
+  /** The GraphQL enablePullRequestAutoMerge call: its error messages, none on success. */
+  enableAutoMerge: () => Promise<{ message: string }[]>;
+  /** The pull request's head and reviews, read again now. */
+  reread: () => Promise<{ head: string; reviews: Review[] }>;
+  /** A squash merge pinned to this head (the merge fails if the head moved). */
+  squash: (head: string) => Promise<void>;
+}): Promise<ApprovalOutcome> {
+  const errors = await o.enableAutoMerge();
+  if (!errors.length) return { outcome: 'auto-merge' };
+  const why = errors.map((e) => e.message).join('; ');
+  if (!refusedAsClean(errors)) return { outcome: 'refused', why };
+  const { head, reviews } = await o.reread();
+  if (onReview(reviews, head).action !== 'merge') return { outcome: 'not-approved', head };
+  try {
+    await o.squash(head);
+  } catch (e) {
+    return { outcome: 'refused', why: `the pull request was already clean, and the squash merge failed: ${(e as Error).message}` };
+  }
+  return { outcome: 'merged', head };
 }
 
 // ---------------------------------------------------------------- the model's tools
