@@ -80,7 +80,8 @@ test.describe('the workflows', () => {
   const steps = (block: string) => block.split(/\n {6}- /).slice(1);
   const FULL = "if: steps.docs.outputs.only != 'true'";
 
-  for (const name of ['test', 'preview-parity']) {
+  // #164: the test work runs in the `shard` job (3 shards); `test` is only the `Build and test` result.
+  for (const name of ['shard', 'preview-parity']) {
     test(`ci.yml's ${name} job always runs and skips only its slow steps on docs only`, () => {
       const block = job('ci.yml', name);
       // No path filter on a required check: it would never report (Settled decisions).
@@ -105,14 +106,14 @@ test.describe('the workflows', () => {
   });
 
   test('Build and test still builds and tests on every other pull request', () => {
-    const block = job('ci.yml', 'test');
+    const block = job('ci.yml', 'shard');
     for (const cmd of ['npm ci', 'npm run check', 'npm run check:toolkit', 'npm test']) {
-      expect(steps(block).some((s) => s.startsWith(`run: ${cmd}\n`) && s.includes(FULL)), cmd).toBe(true);
+      expect(steps(block).some((s) => s.startsWith(`run: ${cmd}`) && s.includes(FULL)), cmd).toBe(true);
     }
   });
 
   test('the browser install retries up to 3 times (Q4)', () => {
-    for (const block of [job('ci.yml', 'test'), job('review.yml', 'review')]) {
+    for (const block of [job('ci.yml', 'shard'), job('review.yml', 'review')]) {
       expect(block).toContain('for try in 1 2 3; do');
       expect(block).toContain('npx playwright install --with-deps chromium && exit 0');
       expect(block).not.toMatch(/^\s+- run: npx playwright install/m);
