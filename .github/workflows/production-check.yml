@@ -153,9 +153,12 @@ jobs:
       - uses: actions/checkout@v7
         with:
           persist-credentials: false
+          # Not cone mode, so root files come only when listed: setup-node
+          # reads .node-version (the #175 rehearsal failed without it).
           sparse-checkout: |
             .github/agents
             tests/pages.ts
+            .node-version
           sparse-checkout-cone-mode: false
 
       - uses: actions/setup-node@v7
