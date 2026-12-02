@@ -10,7 +10,8 @@ export default defineConfig({
   testDir: './tests',
   forbidOnly: !!process.env.CI,
   retries: 0,
-  // 2 CI workers settled in #46. The repo is now public, so GitHub's standard runner has 4 vCPUs; more workers are a possible later step.
+  // 2 CI workers (#46). Ticket 145 measured 4 on CI: no faster (11.1 and 12.0 min for 1639 tests, against
+  // 9.9 min for 1563 at 2), since the runner's 4 vCPUs also build and serve the site.
   workers: process.env.CI ? 2 : undefined,
   reporter: process.env.CI ? [['github'], ['html', { open: 'never' }]] : 'list',
   use: {
