@@ -2,14 +2,16 @@
 // the model's output: it reads it as data, validates it
 // (consolidation-rules.ts), and then:
 //
-// - repeated hiccups (#177, Q4): each group of two or more open hiccups with
-//   one cause that holds a hiccup new since the last run, and isn't already
-//   cited in full by an earlier Consolidation ticket's marker, becomes one
-//   ticket labelled `needs-triage` only, @mentioning the Project Manager. At
-//   most 5 a run; the rest are listed. Tickets open even with no Lessons.
-// - no new Diary entries, or `nothing` to learn: opens no pull request, and
-//   lists anything flagged (and the tickets) in the run's summary. The
-//   entries stay on `diaries` and are read again with the next batch.
+// - no new Diary entries: the model didn't run, so nothing is posted (no
+//   ticket either). The entries stay on `diaries` for the next batch.
+// - repeated hiccups (#177, Q4 to Q7): each group of two or more open
+//   hiccups with one cause that holds a hiccup no earlier Consolidation
+//   ticket's marker cites becomes one ticket labelled `needs-triage` only,
+//   @mentioning the Project Manager. At most 5 a run; the rest are listed and
+//   stay new for the next run. Tickets open even with no Lessons.
+// - `nothing` to learn: opens no pull request, and lists anything flagged
+//   (and the tickets) in the run's summary. The entries stay on `diaries`
+//   and are read again with the next batch.
 // - Lessons: a `consolidation-<date>` branch from main, with `diaries`
 //   merged in (decision 28) and each Lesson added to its Role's lessons.md
 //   (or Company Knowledge), pushed as chesamel-bot, and one pull request
@@ -47,10 +49,7 @@ const run = env('RUN_URL');
 const why = env('WHY');
 // The `diaries` commit the daily check pinned: the model read this batch, so the pull request merges exactly it.
 const diaries = env('DIARIES');
-// The main commit the daily check pinned, and the last run's start: the hiccups the model read (#177).
-const main = env('MAIN');
-const last = env('LAST');
-if (!name || !main) throw new Error('BATCH and MAIN are required');
+if (!name) throw new Error('BATCH is required');
 
 const summary = (text: string) => {
   console.log(text);
@@ -58,11 +57,12 @@ const summary = (text: string) => {
 };
 
 const { batch, history } = batchAndHistory(diaries);
-const hiccups = runHiccups(main, last);
-if ((env('ENTRIES') === '0' || !batch.length) && (env('HICCUPS') === '0' || !hiccups.some((h) => h.isNew))) {
-  summary('No new Diary entries and no new open hiccup since the last run: nothing to learn, no ticket and no pull request.');
+if (env('ENTRIES') === '0' || !batch.length) {
+  summary('No new Diary entries since the last run: nothing to learn, so no pull request and no hiccup ticket.');
   process.exit(0);
 }
+// main's checkout here: a hiccup closed since the model read it makes the answer fail, and the next check tries again (Q99).
+const hiccups = runHiccups();
 
 const cap = whichCap(env('CAP'), env('RESULT'), Number(env('MINUTES') || 0), TIMEOUT_MINUTES);
 if (cap) throw new Error(`Consolidation hit its ${cap === 'turns' ? 'turn' : 'time'} cap; nothing was posted (Q99). Run: ${run}`);
@@ -88,7 +88,7 @@ const earlier = (await all<{ body: string | null; user: { login: string } | null
   .filter((i) => !i.pull_request && i.user?.login === BOT)
   .map((i) => hiccupsOf(i.body))
   .filter((ids) => ids.length);
-const pick = ticketsToOpen(output.repeats ?? [], hiccups, earlier);
+const pick = ticketsToOpen(output.repeats ?? [], earlier);
 const opened: { number: number; title: string }[] = [];
 for (const r of pick.open) {
   const issue = await post<{ number: number; title: string }>('/issues', hiccupTicket(r, { batch: name, run }));

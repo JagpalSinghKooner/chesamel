@@ -2,21 +2,20 @@ name: Consolidation
 
 # Consolidation (#26, ADR-0003, ADR-0009 decisions 19, 24 and 28): reads the
 # Diaries, merges repeats, flags contradictions and proposes Lessons in one
-# pull request the Project Manager approves. Since #177 (ADR-0010 decision 4)
-# it also reads every open hiccup and opens a `needs-triage` ticket for each
-# repeated cause. The rules are in .github/agents/consolidation-rules.ts.
+# pull request the Project Manager approves. The rules are in
+# .github/agents/consolidation-rules.ts.
 #
 # - schedule (daily, 06:00 UTC) and workflow_dispatch: the check (Q98). It
 #   runs 7 days after the last run, or once 10 tickets have finished since
 #   it, and skips while a Lesson pull request is open (Q95).
-#     decide: no secret; is it due, and how many new Diary entries and new
-#             open hiccups? It pins the `diaries` and main commits, so the
-#             model and the apply job see the same batch and hiccups.
+#     decide: no secret; is it due, and how many new Diary entries? It pins
+#             the `diaries` commit, so the model and the pull request see
+#             the same batch.
 #     work:   the model with a read-only token, answering JSON matching
 #             .github/agents/consolidation-output.schema.json. Saved as an
 #             artifact; it writes nothing (like the Coordinator, Q60).
-#     apply:  validates the answer and opens the hiccup tickets (at most 5,
-#             `needs-triage` only) and the pull request as chesamel-bot. Its success marks a run; a red run (cap, failed
+#     apply:  validates the answer and opens the pull request as
+#             chesamel-bot. Its success marks a run; a red run (cap, failed
 #             run, bad answer) posts nothing and the next check tries again (Q99).
 # - issue_comment: the Project Manager's `Drop L2` on a Lesson pull request (Q97).
 # - workflow_run of "Diary relay": the Project Manager reviewed a pull
@@ -61,25 +60,19 @@ jobs:
       batch: ${{ steps.due.outputs.batch }}
       entries: ${{ steps.due.outputs.entries }}
       diaries: ${{ steps.due.outputs.diaries }}
-      main: ${{ steps.due.outputs.main }}
-      last: ${{ steps.due.outputs.last }}
-      hiccups: ${{ steps.due.outputs.hiccups }}
     steps:
       - uses: actions/checkout@v7
         with:
           ref: main
-          fetch-depth: 0 # main's history: which hiccups were there at the last run (#177)
           persist-credentials: false
-          sparse-checkout: |
-            .github/agents
-            docs/agents
+          sparse-checkout: .github/agents
 
       - uses: actions/setup-node@v7
         with:
           node-version-file: .node-version
 
       - name: Fetch the Diaries
-        run: git fetch --no-tags origin main diaries || git fetch --no-tags origin main
+        run: git fetch --no-tags --depth=1 origin main diaries || git fetch --no-tags --depth=1 origin main
 
       - id: due
         run: node .github/agents/consolidation-due.ts
@@ -90,7 +83,7 @@ jobs:
   work:
     name: Consolidate
     needs: decide
-    if: needs.decide.outputs.due == 'true' && (needs.decide.outputs.entries != '0' || needs.decide.outputs.hiccups != '0')
+    if: needs.decide.outputs.due == 'true' && needs.decide.outputs.entries != '0'
     runs-on: ubuntu-latest
     timeout-minutes: 30 # Q99; hitting it is a red run (apply job)
     environment: agents
@@ -125,11 +118,9 @@ jobs:
         env:
           BATCH: ${{ needs.decide.outputs.batch }}
           DIARIES: ${{ needs.decide.outputs.diaries }}
-          MAIN: ${{ needs.decide.outputs.main }}
-          LAST: ${{ needs.decide.outputs.last }}
           OUT: .site-agent/context.md
         run: |
-          git fetch --no-tags origin diaries || true
+          git fetch --no-tags origin diaries
           echo .site-agent/ >> .git/info/exclude
           node .github/agents/consolidation-context.ts
 
@@ -190,7 +181,6 @@ jobs:
     environment: agents
     permissions:
       actions: read # the work job's run time (the time cap) and its artifact
-      issues: write # Q4 on #177; the tickets themselves are opened with chesamel-bot's token below, which has Issues write
     steps:
       - name: How long the work ran
         id: time
@@ -207,7 +197,7 @@ jobs:
           private-key: ${{ secrets.CHESAMEL_BOT_PRIVATE_KEY }}
           permission-contents: write # the consolidation branch
           permission-pull-requests: write
-          permission-issues: write # the label, and the hiccup tickets (#177)
+          permission-issues: write # the label
 
       - uses: actions/checkout@v7
         with:
@@ -226,16 +216,13 @@ jobs:
           name: answer
           path: answer
 
-      - name: Open the hiccup tickets and the Lesson pull request
+      - name: Open the Lesson pull request
         env:
           GITHUB_TOKEN: ${{ steps.token.outputs.token }}
           BATCH: ${{ needs.decide.outputs.batch }}
           WHY: ${{ needs.decide.outputs.why }}
           ENTRIES: ${{ needs.decide.outputs.entries }}
           DIARIES: ${{ needs.decide.outputs.diaries }}
-          MAIN: ${{ needs.decide.outputs.main }}
-          LAST: ${{ needs.decide.outputs.last }}
-          HICCUPS: ${{ needs.decide.outputs.hiccups }}
           RESULT: ${{ needs.work.result }}
           CAP: ${{ needs.work.outputs.cap }}
           MINUTES: ${{ steps.time.outputs.minutes }}

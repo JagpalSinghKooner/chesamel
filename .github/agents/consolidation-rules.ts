@@ -419,8 +419,6 @@ export const isHiccupId = (id: string) => HICCUP_FILE.test(id) || HICCUP_ROW.tes
 export interface Hiccup {
   /** A file's path, or `docs/agents/hiccups.md#row-<n>` for the old table's nth row (top row 1). */
   id: string;
-  /** What identifies it across commits: the path, or a row's date, ticket and what happened. */
-  key: string;
   followUp: string;
   /** Its whole text, as the model reads it. */
   text: string;
@@ -431,7 +429,7 @@ export function hiccupFromFile(path: string, text: string): Hiccup {
   const front = /^---\n([\s\S]*?)\n---/.exec(text)?.[1] ?? '';
   const raw = /^followUp:[ \t]*(.*)$/m.exec(front)?.[1]?.trim() ?? '';
   const followUp = raw.replace(/^(["'])(.*)\1$/, '$2').trim();
-  return { id: path, key: path, followUp, text: text.trim() };
+  return { id: path, followUp, text: text.trim() };
 }
 
 /** The old table's rows (Date, Ticket, What happened, Cost, Workaround, Follow-up), numbered from the top. */
@@ -453,7 +451,6 @@ export function hiccupsFromTable(text: string): Hiccup[] {
     const [date, ticket, what, cost, workaround, followUp] = cells;
     rows.push({
       id: `${HICCUP_TABLE}#row-${rows.length + 1}`,
-      key: `${date} | ${ticket} | ${what}`,
       followUp,
       text: `Date: ${date}\nTicket: ${ticket}\nWhat happened: ${what}\nCost: ${cost}\nWorkaround: ${workaround}\nFollow-up: ${followUp}`,
     });
@@ -462,25 +459,14 @@ export function hiccupsFromTable(text: string): Hiccup[] {
 }
 
 /**
- * Whether a hiccup is still open (Q4): its follow-up is none. One that names
- * a ticket (`#123`) or says "Fixed in" is skipped, even after a "none".
+ * Whether a hiccup is still open (Q6): it is, unless its follow-up names a
+ * ticket (`#123`) or says "Fixed in". A follow-up that only suggests work
+ * ("A ticket: …", "For a Deciding chat: …") or is empty leaves it open.
  */
-export const isOpenHiccup = (h: Pick<Hiccup, 'followUp'>) => /^none\b/i.test(h.followUp) && !/#\d+/.test(h.followUp) && !/\bfixed in\b/i.test(h.followUp);
+export const isOpenHiccup = (h: Pick<Hiccup, 'followUp'>) => !/#\d+/.test(h.followUp) && !/\bfixed in\b/i.test(h.followUp);
 
-export interface OpenHiccup extends Hiccup {
-  /** Added since the last run: not on main at the last run (every one, when there was no last run). */
-  isNew: boolean;
-}
-
-/**
- * This run's hiccups (Q4): every open one on main now, each marked new when
- * its key wasn't on main at the last run. `before` (those keys) is null with
- * no last run.
- */
-export function openHiccups(now: Hiccup[], before: string[] | null): OpenHiccup[] {
-  const old = before ? new Set(before) : null;
-  return now.filter(isOpenHiccup).map((h) => ({ ...h, isNew: !old || !old.has(h.key) }));
-}
+/** This run's hiccups: every open one on main. */
+export const openHiccups = (now: Hiccup[]): Hiccup[] => now.filter(isOpenHiccup);
 
 export interface Repeat {
   /** The ticket's title. */
@@ -537,17 +523,22 @@ export interface Pick5 {
 }
 
 /**
- * Which repeats open a ticket (Q4): one holding a hiccup new since the last
- * run, whose hiccups no earlier Consolidation ticket already cites all of.
- * At most MAX_TICKETS, in the model's order; the rest are listed.
+ * Which hiccups count as new (Q7): those no earlier Consolidation ticket's
+ * marker cites. So the first run (no earlier ticket) counts every open
+ * hiccup as new, and a group left over the cap stays new until a ticket
+ * cites it. `earlier` is each earlier ticket's cited hiccups.
  */
-export function ticketsToOpen(repeats: Repeat[], hiccups: OpenHiccup[], earlier: string[][]): Pick5 {
-  const isNew = new Set(hiccups.filter((h) => h.isNew).map((h) => h.id));
+export const isNewHiccup = (id: string, earlier: string[][]) => !earlier.some((cited) => cited.includes(id));
+
+/**
+ * Which repeats open a ticket (Q4, Q7): one holding a hiccup that is new,
+ * which also means no earlier ticket cites all of it. At most MAX_TICKETS,
+ * in the model's order; the rest are listed, and stay new for the next run.
+ */
+export function ticketsToOpen(repeats: Repeat[], earlier: string[][]): Pick5 {
   const result: Pick5 = { open: [], unopened: [], skipped: [] };
   for (const r of repeats) {
-    const covered = earlier.find((cited) => r.hiccups.every((h) => cited.includes(h)));
-    if (covered) result.skipped.push({ repeat: r, why: 'an earlier Consolidation ticket already cites all its hiccups' });
-    else if (!r.hiccups.some((h) => isNew.has(h))) result.skipped.push({ repeat: r, why: 'none of its hiccups is new since the last run' });
+    if (!r.hiccups.some((h) => isNewHiccup(h, earlier))) result.skipped.push({ repeat: r, why: 'earlier Consolidation tickets already cite all its hiccups' });
     else if (result.open.length < MAX_TICKETS) result.open.push(r);
     else result.unopened.push(r);
   }

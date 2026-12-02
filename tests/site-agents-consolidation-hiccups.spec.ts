@@ -9,6 +9,7 @@ import {
   hiccupTicket,
   hiccupsFromTable,
   hiccupsOf,
+  isNewHiccup,
   isOpenHiccup,
   numbered,
   openHiccups,
@@ -18,14 +19,13 @@ import {
   ticketsToOpen,
   type Hiccup,
   type Lesson,
-  type OpenHiccup,
   type Repeat,
 } from '../.github/agents/consolidation-rules';
-import { hiccupKeysOn, hiccupsOn } from '../.github/agents/consolidation-git';
+import { hiccupsOn, runHiccups } from '../.github/agents/consolidation-git';
 
 // Consolidation turns repeated hiccups into needs-triage tickets (#177,
-// ADR-0010 decision 4, Q4): every open hiccup is read, repeats with one cause
-// become one ticket each, at most 5 a run, never ready-for-agent.
+// ADR-0010 decision 4, Q4 to Q8): every open hiccup is read, repeats with one
+// cause become one ticket each, at most 5 a run, never ready-for-agent.
 
 const yml = readFileSync('.github/workflows/consolidation.yml', 'utf8');
 const schema = JSON.parse(readFileSync('.github/agents/consolidation-output.schema.json', 'utf8'));
@@ -41,19 +41,30 @@ const FIXED = 'docs/agents/hiccups/2026-12-02-140-fixed.md';
 
 const body = TEMPLATE_HEADINGS.map((h) => `${h}\n\nText.`).join('\n\n');
 const repeat = (over: Partial<Repeat> = {}): Repeat => ({ title: 'Allow the screenshot command', cause: 'The run rules never allow shots.mjs.', hiccups: [A, B], body, ...over });
-const h = (id: string, isNew: boolean): OpenHiccup => ({ id, key: id, followUp: 'none', text: '', isNew });
+const h = (id: string): Hiccup => ({ id, followUp: 'none', text: '' });
 
-test.describe('which hiccups a run reads (Q4)', () => {
-  test('a file with followUp none is open; one naming a ticket or "Fixed in" is skipped', () => {
+test.describe('which hiccups a run reads (Q4, Q6)', () => {
+  test('a file whose follow-up names a ticket or says "Fixed in" is skipped', () => {
     expect(hiccupFromFile(A, hiccupFile('none')).followUp).toBe('none');
     expect(isOpenHiccup(hiccupFromFile(A, hiccupFile('none')))).toBe(true);
     expect(isOpenHiccup(hiccupFromFile(A, hiccupFile('None; the first rollback rehearsal proves it')))).toBe(true);
     expect(isOpenHiccup(hiccupFromFile(A, hiccupFile('"#186"')))).toBe(false);
+    expect(isOpenHiccup(hiccupFromFile(A, hiccupFile('#158 (blocks #69)')))).toBe(false);
+    expect(isOpenHiccup(hiccupFromFile(A, hiccupFile('answered on #175 (Q1)')))).toBe(false);
     expect(isOpenHiccup(hiccupFromFile(A, hiccupFile('fixed in #153 (one allow rule per script)')))).toBe(false);
+    expect(isOpenHiccup(hiccupFromFile(A, hiccupFile('Fixed in this pull request')))).toBe(false);
     expect(isOpenHiccup(hiccupFromFile(A, hiccupFile('none, fixed in #211')))).toBe(false);
     expect(isOpenHiccup(hiccupFromFile(A, hiccupFile('none (fixed in this pull request)')))).toBe(false);
-    expect(isOpenHiccup(hiccupFromFile(A, hiccupFile('a Deciding chat may want the forwarder to wake the dispatcher')))).toBe(false);
-    expect(isOpenHiccup(hiccupFromFile(A, '## What happened\n\nNo frontmatter.'))).toBe(false);
+  });
+
+  test('Q6: a follow-up that only suggests work is open', () => {
+    expect(isOpenHiccup(hiccupFromFile(A, hiccupFile('A ticket: make the slider test wait for the slider to start')))).toBe(true);
+    expect(isOpenHiccup(hiccupFromFile(A, hiccupFile('For a Deciding chat: whether to add a ticket to the Bootstrap exception list')))).toBe(true);
+    expect(isOpenHiccup(hiccupFromFile(A, hiccupFile('a Deciding chat may want the forwarder to wake the dispatcher')))).toBe(true);
+    expect(isOpenHiccup(hiccupFromFile(A, hiccupFile('the run rules could say one command per call')))).toBe(true);
+    expect(isOpenHiccup(hiccupFromFile(A, hiccupFile('ADR-0010 decision 5 (evidence for facts), its own ticket')))).toBe(true);
+    expect(isOpenHiccup(hiccupFromFile(A, '## What happened\n\nNo frontmatter.'))).toBe(true);
+    expect(openHiccups([hiccupFromFile(A, hiccupFile('A ticket: x')), hiccupFromFile(FIXED, hiccupFile('Fixed in #153'))]).map((x) => x.id)).toEqual([A]);
   });
 
   test("the old table's rows count, numbered from the top, with their Follow-up", () => {
@@ -65,19 +76,14 @@ test.describe('which hiccups a run reads (Q4)', () => {
       '| 1 Dec 2026 | #132 | A race | A stop | Asked | None: a change that makes a CI job finish sooner should check what CI triggers |',
       '| 1 Dec 2026 | #137 | Shots refused | No screenshots | None | Fixed in #153: one allow rule per script |',
       '| 30 Nov 2026 | #95 | Settled | One question | Asked | None: settled on #95 |',
+      '| 29 Nov 2026 | #90 | Slow | An hour | Waited | A Deciding chat could cache it |',
       '',
       'After the table.',
     ].join('\n');
     const rows = hiccupsFromTable(table);
-    expect(rows.map((r) => r.id)).toEqual(['docs/agents/hiccups.md#row-1', 'docs/agents/hiccups.md#row-2', 'docs/agents/hiccups.md#row-3']);
+    expect(rows.map((r) => r.id)).toEqual(['docs/agents/hiccups.md#row-1', 'docs/agents/hiccups.md#row-2', 'docs/agents/hiccups.md#row-3', 'docs/agents/hiccups.md#row-4']);
     expect(rows[0].text).toContain('What happened: A race');
-    expect(rows.filter(isOpenHiccup).map((r) => r.id)).toEqual(['docs/agents/hiccups.md#row-1']);
-  });
-
-  test('new since the last run: not on main then; every one is new with no last run', () => {
-    const now: Hiccup[] = [hiccupFromFile(A, hiccupFile('none')), hiccupFromFile(B, hiccupFile('none')), hiccupFromFile(FIXED, hiccupFile('fixed in #153'))];
-    expect(openHiccups(now, [A]).map((x) => `${x.id} ${x.isNew}`)).toEqual([`${A} false`, `${B} true`]);
-    expect(openHiccups(now, null).every((x) => x.isNew)).toBe(true);
+    expect(rows.filter(isOpenHiccup).map((r) => r.id)).toEqual(['docs/agents/hiccups.md#row-1', 'docs/agents/hiccups.md#row-4']);
   });
 
   test("main's real hiccups parse: every file has a followUp, and the table's rows are all read", () => {
@@ -88,12 +94,12 @@ test.describe('which hiccups a run reads (Q4)', () => {
     for (const f of files) expect(f.followUp, f.id).not.toBe('');
     const tableLines = readFileSync('docs/agents/hiccups.md', 'utf8').split('\n').filter((l) => /^\| \d/.test(l));
     expect(rows).toHaveLength(tableLines.length);
-    expect(hiccupKeysOn('HEAD')).toEqual(all.map((x) => x.key));
+    expect(runHiccups('HEAD')).toEqual(all.filter(isOpenHiccup));
   });
 });
 
 test.describe('the model groups repeats; a step checks them', () => {
-  const open = [h(A, true), h(B, true), h(C, false)];
+  const open = [h(A), h(B), h(C)];
   const ctx = { roles: ['developer'], batch: [], history: [], hiccups: open };
   const answer = (repeats: unknown) => JSON.stringify({ outcome: 'nothing', summary: 'Hiccups only.', lessons: [], flagged: [], repeats });
 
@@ -121,9 +127,9 @@ test.describe('the model groups repeats; a step checks them', () => {
   });
 });
 
-test.describe('which repeats open a ticket (Q4)', () => {
+test.describe('which repeats open a ticket (Q4, Q7)', () => {
   test('two fixtures with one cause give one needs-triage ticket citing both', () => {
-    const pick = ticketsToOpen([repeat()], [h(A, false), h(B, true)], []);
+    const pick = ticketsToOpen([repeat()], []);
     expect(pick.open).toHaveLength(1);
     const t = hiccupTicket(pick.open[0], { batch: '2026-12-09', run: 'https://run' });
     expect(t.labels).toEqual([TICKET_LABEL]);
@@ -144,18 +150,28 @@ test.describe('which repeats open a ticket (Q4)', () => {
     expect(apply).toContain("post<{ number: number; title: string }>('/issues', hiccupTicket(");
   });
 
-  test('a group with no hiccup new since the last run opens nothing', () => {
-    const pick = ticketsToOpen([repeat()], [h(A, false), h(B, false)], []);
-    expect(pick.open).toEqual([]);
-    expect(pick.skipped[0].why).toContain('new since the last run');
+  test('Q7: the first run (no earlier Consolidation ticket) counts every open hiccup as new', () => {
+    for (const id of [A, B, C]) expect(isNewHiccup(id, [])).toBe(true);
+    const pick = ticketsToOpen([repeat(), repeat({ title: 'Other', hiccups: [C, FIXED] })], []);
+    expect(pick.open.map((r) => r.title)).toEqual(['Allow the screenshot command', 'Other']);
+    expect(pick.skipped).toEqual([]);
   });
 
-  test('an already-ticketed group is not reopened; one with a hiccup more is', () => {
+  test('Q7: a hiccup an earlier ticket cites is no longer new; a group of only such hiccups opens nothing', () => {
     const earlier = [hiccupsOf(hiccupTicket(repeat(), { batch: '2026-12-02', run: 'r' }).body)];
-    const same = ticketsToOpen([repeat({ hiccups: [B, A] })], [h(A, true), h(B, true)], earlier);
+    expect(isNewHiccup(A, earlier)).toBe(false);
+    expect(isNewHiccup(C, earlier)).toBe(true);
+    const same = ticketsToOpen([repeat({ hiccups: [B, A] })], earlier);
     expect(same.open).toEqual([]);
-    expect(same.skipped[0].why).toContain('earlier Consolidation ticket');
-    const grown = ticketsToOpen([repeat({ hiccups: [A, B, C] })], [h(A, false), h(B, false), h(C, true)], earlier);
+    expect(same.skipped[0].why).toContain('earlier Consolidation tickets');
+    // Cited across two earlier tickets counts too.
+    const split = ticketsToOpen([repeat({ hiccups: [A, C] })], [[A, B], [C, FIXED]]);
+    expect(split.open).toEqual([]);
+  });
+
+  test('Q7: a group with one hiccup more than an earlier ticket opens again', () => {
+    const earlier = [hiccupsOf(hiccupTicket(repeat(), { batch: '2026-12-02', run: 'r' }).body)];
+    const grown = ticketsToOpen([repeat({ hiccups: [A, B, C] })], earlier);
     expect(grown.open).toHaveLength(1);
   });
 
@@ -170,13 +186,28 @@ test.describe('which repeats open a ticket (Q4)', () => {
     expect(MAX_TICKETS).toBe(5);
     const ids = Array.from({ length: 14 }, (_, i) => `docs/agents/hiccups/2026-12-0${(i % 9) + 1}-${i}-x.md`);
     const repeats = Array.from({ length: 7 }, (_, i) => repeat({ title: `Fix ${i + 1}`, hiccups: [ids[2 * i], ids[2 * i + 1]] }));
-    const pick = ticketsToOpen(repeats, ids.map((id) => h(id, true)), []);
+    const pick = ticketsToOpen(repeats, []);
     expect(pick.open.map((r) => r.title)).toEqual(['Fix 1', 'Fix 2', 'Fix 3', 'Fix 4', 'Fix 5']);
     expect(pick.unopened.map((r) => r.title)).toEqual(['Fix 6', 'Fix 7']);
     const section = ticketsSection([{ number: 300, title: 'Fix 1' }], pick.unopened);
     expect(section).toContain('- #300: Fix 1');
     expect(section).toContain('**Fix 6**');
     expect(section).toContain('Over the cap of 5');
+  });
+
+  test('Q7: a group over the cap stays eligible on the next run, until a ticket cites it', () => {
+    const ids = Array.from({ length: 14 }, (_, i) => `docs/agents/hiccups/2026-12-0${(i % 9) + 1}-${i}-x.md`);
+    const repeats = Array.from({ length: 7 }, (_, i) => repeat({ title: `Fix ${i + 1}`, hiccups: [ids[2 * i], ids[2 * i + 1]] }));
+    const first = ticketsToOpen(repeats, []);
+    // The next run: the five opened tickets now carry markers; nothing new was logged meanwhile.
+    const earlier = first.open.map((r) => hiccupsOf(hiccupTicket(r, { batch: '2026-12-09', run: 'r' }).body));
+    const next = ticketsToOpen(repeats, earlier);
+    expect(next.open.map((r) => r.title)).toEqual(['Fix 6', 'Fix 7']);
+    expect(next.unopened).toEqual([]);
+    expect(next.skipped.map((s) => s.repeat.title)).toEqual(['Fix 1', 'Fix 2', 'Fix 3', 'Fix 4', 'Fix 5']);
+    // And the run after that opens nothing.
+    const after = ticketsToOpen(repeats, [...earlier, ...next.open.map((r) => hiccupsOf(hiccupTicket(r, { batch: '2026-12-16', run: 'r' }).body))]);
+    expect(after.open).toEqual([]);
   });
 });
 
@@ -195,24 +226,20 @@ test.describe('the Lesson pull request lists the tickets', () => {
   });
 });
 
-test.describe('the workflow (Q4, Q95)', () => {
-  test('the model runs for new hiccups even with no new Diary entry', () => {
-    expect(yml).toContain("if: needs.decide.outputs.due == 'true' && (needs.decide.outputs.entries != '0' || needs.decide.outputs.hiccups != '0')");
-    expect(yml).toContain('hiccups: ${{ steps.due.outputs.hiccups }}');
-  });
-
-  test('every job reads the hiccups at the main commit the daily check pinned, with history', () => {
-    expect(yml).toContain('main: ${{ steps.due.outputs.main }}');
-    expect(yml.match(/MAIN: \$\{\{ needs\.decide\.outputs\.main \}\}/g)).toHaveLength(2);
-    expect(yml.match(/LAST: \$\{\{ needs\.decide\.outputs\.last \}\}/g)).toHaveLength(2);
-    expect(yml).toMatch(/name: Is it due[\s\S]*?fetch-depth: 0/);
-    expect(yml).not.toContain('--depth=1');
-  });
-
-  test('the apply job may open issues; the model still writes nothing', () => {
-    expect(yml).toMatch(/name: Apply[\s\S]*?permissions:\n\s*actions: read[^\n]*\n\s*issues: write/);
+test.describe('the workflow (Q5, Q95)', () => {
+  test('Q5: consolidation.yml is unchanged: no new issues: write, tickets opened with the App token', () => {
+    expect(yml).not.toContain('hiccup');
+    expect(yml).toMatch(/name: Apply[\s\S]*?permissions:\n\s*actions: read[^\n]*\n\s*steps:/);
     expect(yml).toMatch(/name: Apply[\s\S]*?permission-issues: write/);
     expect(yml).toMatch(/name: Consolidate[\s\S]*?permission-contents: read\n/);
+  });
+
+  test('the context and apply steps read the hiccups from the checkout, needing no new workflow input', () => {
+    for (const f of ['consolidation-context.ts', 'consolidation-apply.ts']) {
+      const src = readFileSync(`.github/agents/${f}`, 'utf8');
+      expect(src, f).toContain('runHiccups()');
+      expect(src, f).not.toMatch(/env\('(MAIN|LAST|HICCUPS)'\)|process\.env\.(MAIN|LAST)\b/);
+    }
   });
 
   test('a run still skips while a Lesson pull request is open, tickets included (Q95)', () => {

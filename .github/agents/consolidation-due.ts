@@ -2,9 +2,7 @@
 // Consolidation due? Uses only GITHUB_TOKEN (Actions, Issues and Pull
 // requests read). Writes due=, why=, batch=, entries= and diaries= (the `diaries`
 // commit this run reads, so the model and the pull request see the same
-// batch) to $GITHUB_OUTPUT, and for #177 main= (the main commit whose
-// hiccups every job reads), last= (the last run's start, '' with none) and
-// hiccups= (how many open hiccups are new since it).
+// batch) to $GITHUB_OUTPUT.
 //
 // The last run is the newest run of this workflow whose `Apply` job
 // succeeded: a run that opened a pull request, or found nothing to learn. A
@@ -15,7 +13,7 @@
 import { appendFileSync } from 'node:fs';
 import { BOT } from './engine.ts';
 import { LABEL, due, findLastRun, finishedSince, type Closed, type RunInfo } from './consolidation-rules.ts';
-import { batchAndHistory, diariesHead, mainHead, runHiccups } from './consolidation-git.ts';
+import { batchAndHistory, diariesHead } from './consolidation-git.ts';
 import { all, api } from './github.ts';
 
 const WORKFLOW = 'consolidation.yml';
@@ -41,10 +39,7 @@ const verdict = due({ now, lastRun: last, finished: finished.length, openPr: ope
 const diaries = diariesHead();
 const { batch } = batchAndHistory(diaries);
 const name = now.slice(0, 10);
-const main = mainHead();
-const hiccups = runHiccups(main, last ?? '');
-const fresh = hiccups.filter((h) => h.isNew).length;
 
-console.log(`Last run: ${last ?? 'none'}. Finished since: ${finished.map((n) => `#${n}`).join(', ') || 'none'}. New Diary entries: ${batch.length}. Open hiccups: ${hiccups.length}, ${fresh} new since the last run.`);
+console.log(`Last run: ${last ?? 'none'}. Finished since: ${finished.map((n) => `#${n}`).join(', ') || 'none'}. New Diary entries: ${batch.length}.`);
 console.log(`${verdict.due ? 'Due' : 'Not due'}: ${verdict.why}`);
-if (process.env.GITHUB_OUTPUT) appendFileSync(process.env.GITHUB_OUTPUT, `due=${verdict.due}\nwhy=${verdict.why.replace(/\n/g, ' ')}\nbatch=${name}\nentries=${batch.length}\ndiaries=${diaries}\nmain=${main}\nlast=${last ?? ''}\nhiccups=${fresh}\n`);
+if (process.env.GITHUB_OUTPUT) appendFileSync(process.env.GITHUB_OUTPUT, `due=${verdict.due}\nwhy=${verdict.why.replace(/\n/g, ' ')}\nbatch=${name}\nentries=${batch.length}\ndiaries=${diaries}\n`);
