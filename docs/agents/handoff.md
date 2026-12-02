@@ -65,6 +65,14 @@ A `role:coordinator` ticket is never started from the frontier (Q64).
 
 No agent writes a Diary, and no Role loads one: only Lessons approved through #26 are acted on (ADR-0003).
 
+**Consolidation (#26).** `.github/workflows/consolidation.yml` turns the Diaries into proposed Lessons (ADR-0003). Answers Q95 to Q101 are on #26.
+
+- **When:** a daily check at 06:00 UTC (no secret) runs it 7 days after the last run, or once 10 tickets (closed as completed, exactly one `role:` label) have finished since it, plus a manual run. The last run is the newest run whose `Apply` job succeeded, so each run resets both counts and no batch runs twice. While a pull request labelled `consolidation` is open, it skips.
+- **What it reads:** the batch is every Diary entry on `diaries` not yet on `main`; older entries on `main` are history it may read. With no new entry, `Apply` succeeds without the model. Otherwise the model (`AGENT_MODEL`, read-only token, `Read`, `Glob`, `Grep`, `git log`, `git show`; 80 turns, 30 minutes) reads `.site-agent/context.md` (rules in `.github/agents/run-consolidation.md`) and answers JSON matching `.github/agents/consolidation-output.schema.json`.
+- **What it writes:** the `Apply` job validates the answer. Nothing to learn opens no pull request; the entries stay on `diaries` for the next batch. Lessons: a `consolidation-<date>` branch from `main` with `diaries` merged in, each Lesson (L1, L2…, grouped by Role, Company Knowledge last) added to `site-agents/<role>/lessons.md` or to "Lessons for every Role" in `site-agents/company-knowledge.md`, between `<!-- lesson <date> L<n> -->` markers, citing its Diary entries, and one pull request @mentioning the Project Manager. A Lesson clashing with a Lesson, an ADR or `GLOSSARY.md` is listed only under "Flagged, not proposed". A Lesson can go only to a Role with a `role.md` on `main`.
+- **Approving:** the pull request touches `site-agents/**`, so the `Policy check` waits for the Project Manager. They comment `Drop L2` (or `Drop L2, L4`), or delete a Lesson in the diff, then approve; the approval (woken through `diary-relay.yml`) turns on auto-merge (squash). An approval whose text names drops is refused with a comment. Once merged, the next run of each Role loads its `lessons.md` and Company Knowledge from `main`.
+- **Failures:** a cap, a failed run or an answer that doesn't validate makes `Apply` red and posts nothing; the next daily check tries again.
+
 **After merge.** The dispatcher copies the `## Handoff` section to the ticket and each ticket it unblocks, removes `in-progress`, closes the ticket, closes a split parent with its last child, and starts the Developer on any open `agent-pr` pull request that now conflicts. That run merges `main` in, never force-pushes, and its head gets a neutral `Rebase` check, which is never a fix round.
 
 ## Starting a ticket
