@@ -23,7 +23,7 @@ const steps = [
 ---
 
 <Band labelledby="holding-back" tone="dark">
-  <Container class="grid gap-12 lg:grid-cols-[1fr_2fr] lg:items-center">
+  <Container class="grid gap-12 lg:grid-cols-approach lg:items-center">
     <div>
       <Heading level={2} look="heading-2" id="holding-back" class="text-inverse">What’s holding your business back?</Heading>
       <div class="mt-8"><Button href={contactLink.href} tone="outline">{contactLink.label}</Button></div>
@@ -31,7 +31,7 @@ const steps = [
     <Slider labelledby="holding-back" tone="dark" class="min-w-0">
       {
         steps.map((s, i) => (
-          <SliderItem class="basis-[85%] sm:basis-1/3">
+          <SliderItem class="basis-slide-peek sm:basis-1/3">
             <article class="relative h-full bg-band-dark-raised p-6 pt-16">
               <span aria-hidden="true" data-pagefind-ignore class="absolute top-0 right-0 bg-step-number px-3 py-2 text-xl font-medium text-muted-on-dark">
                 {String(i + 1).padStart(2, '0')}

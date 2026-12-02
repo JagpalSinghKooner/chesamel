@@ -9,7 +9,7 @@
 //
 // Each label is hidden and the placeholder shows in the field, as on the live
 // site; screen readers still read the label. Errors are white text on a Rose
-// fill, as on live, at 12px rather than live's 10px; the fill is the
+// fill, at live's 10px (#65); the fill is the
 // `error-fill` role, darkened so the text passes WCAG AA (ADR-0006). The
 // field's border marks it too. The newsletter's fields fill at 5% white, not
 // live's 10%, under which white text fails AA (#11).
@@ -26,7 +26,7 @@ import { Button } from '@/components/ui/button';
 import FormField from '../molecules/FormField.astro';
 import LinkedText from '../molecules/LinkedText.astro';
 import { brandButton, buttonFills, buttonTones, focusOutline } from '../lib/button';
-import { smallText, formTones } from '../lib/form-styles';
+import { errorText, smallText, formTones } from '../lib/form-styles';
 import { contactForm, newsletterForm, formMessages } from '../../data/forms';
 
 interface Props {
@@ -104,7 +104,7 @@ const submitClass = indigo
     }
   </div>
 
-  <p data-form-summary hidden={!showErrors} class:list={[smallText, tone.error]}>{formMessages.summary}</p>
+  <p data-form-summary hidden={!showErrors} class:list={[errorText, tone.error]}>{formMessages.summary}</p>
 </form>
 
 <div

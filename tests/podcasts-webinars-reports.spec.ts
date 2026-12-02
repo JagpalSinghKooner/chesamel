@@ -91,9 +91,9 @@ test.describe('Reports', () => {
     await page.goto('/insights/reports/');
     const agile = main(page).locator('[data-component="report-card"]', { hasText: 'Agile Marketing' });
     await expect(agile).toHaveAttribute('href', '/reports/agile-marketing/');
-    // Marketing Engine's fill: live's Rose, darkened so white text passes AA (ADR-0006).
+    // Marketing Engine's fill: live's own Rose, under dark text that passes AA (ADR-0008, #65).
     await expect(agile).toHaveAttribute('data-accent', 'marketing');
-    await expect(agile).toHaveCSS('background-color', 'rgb(211, 61, 104)');
+    await expect(agile).toHaveCSS('background-color', 'rgb(255, 74, 125)');
     await expect(agile).toContainText('/ read report');
   });
 

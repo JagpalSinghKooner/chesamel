@@ -1,7 +1,7 @@
 ---
 // Tag: the pill that names a card's Pillar, as on live (#42).
 //   variant  outline  the accent's border and text (Blog Post card, Webinar card)
-//            filled   filled with the accent under white text (Case Study card)
+//            filled   filled with the accent under `on-pillar-fill` text (Case Study card)
 //            new      the Indigo "New" badge (Our Work's "Latest Work")
 //   size     md (default) or sm, the small uppercase tag of the Webinar card
 //   accent   the Pillar accent the tag takes (data-accent, ADR-0006); leave it
@@ -28,11 +28,11 @@ const { variant = 'outline', size = 'md', accent, fillOnHover = false, onDark = 
 const sizes = { md: [compactControl, 'font-medium'], sm: 'type-tag px-3 py-1' };
 const variants = {
   outline: ['border border-pillar', onDark ? 'text-pillar' : 'text-pillar-text'],
-  filled: 'border border-pillar-fill bg-pillar-fill text-inverse',
+  filled: 'border border-pillar-fill bg-pillar-fill text-on-pillar-fill',
   new: 'bg-primary text-inverse',
 };
 const hoverFill =
-  'transition-colors duration-300 group-hover:border-pillar-fill group-hover:bg-pillar-fill group-hover:text-inverse group-focus-visible:border-pillar-fill group-focus-visible:bg-pillar-fill group-focus-visible:text-inverse';
+  'transition-colors duration-300 group-hover:border-pillar-fill group-hover:bg-pillar-fill group-hover:text-on-pillar-fill group-focus-visible:border-pillar-fill group-focus-visible:bg-pillar-fill group-focus-visible:text-on-pillar-fill';
 ---
 
 <span class:list={[variants[variant], sizes[size], fillOnHover && hoverFill, className]} data-accent={accent} {...rest}><slot /></span>

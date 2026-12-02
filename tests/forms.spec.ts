@@ -100,6 +100,10 @@ for (const { name, path, prefix, form } of cases) {
         return r.method() !== 'GET' || url.origin !== origin || url.search !== '' || r.resourceType() !== 'image';
       });
       expect(sends.map((r) => `${r.method()} ${r.url()}`)).toEqual([]);
+      // Back to the top first: the homepage's see-through header, over
+      // whichever band the success message scrolled under it, is #66's
+      // (raised on #85), not this form's.
+      await page.evaluate(() => scrollTo({ top: 0, behavior: 'instant' }));
       await revealAll(page);
       const results = await new AxeBuilder({ page }).withTags(WCAG_AA).analyze();
       expect(results.violations).toEqual([]);

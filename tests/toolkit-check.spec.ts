@@ -33,8 +33,10 @@ test('arbitrary sizes, spacing and breakpoints are caught', () => {
 });
 
 test('tokens and the allowed arbitrary values are allowed', () => {
+  // Since #65 (ADR-0008) only attribute and state variants stay arbitrary;
+  // every size is a theme token used as a class.
   const good =
-    'max-w-(--container-7xl) text-[length:inherit] data-[state=active]:bg-panel group-data-[tone=light]/header:flex aria-[current=page]:bg-primary lg:grid-cols-[3fr_7fr] aspect-[4/3] transition-[width] max-h-[calc(100vh-5rem)] min-h-136 max-w-7xl';
+    'max-w-(--container-7xl) text-size-inherit data-[state=active]:bg-panel group-data-[tone=light]/header:flex aria-[current=page]:bg-primary lg:grid-cols-cards-heading aspect-4/3 transition-width max-h-phone-menu min-h-136 max-w-7xl';
   expect(rules('src/components/Card.astro', `<div class="${good}"></div>`)).toEqual([]);
   // TypeScript's indexing and array types are not classes.
   expect(rules('src/components/Card.astro', 'const a = steps[top][0]; let b: string[] = list[i];')).toEqual([]);

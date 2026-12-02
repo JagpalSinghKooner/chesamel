@@ -17,15 +17,16 @@
 // `back` turns it into live's "Back to …" button: a ↖ arrow in Indigo before
 // the label, nudging up and left, in place of the ↗ after it.
 import { Button } from '@/components/ui/button';
-import { brandButton, buttonTones, focusOutline, type ButtonTone } from '../lib/button';
+import { brandButton, buttonSize, buttonTones, focusOutline, type ButtonSize, type ButtonTone } from '../lib/button';
 import type { PillarAccent } from '../../data/pillars';
 
-// The `accent` tone needs its Pillar; no other tone takes one.
-type Props = { href: string; back?: boolean } & ({ tone?: Exclude<ButtonTone, 'accent'>; accent?: never } | { tone: 'accent'; accent: PillarAccent });
+// The `accent` tone needs its Pillar; no other tone takes one. `size` is md
+// (default) or live's larger lg (button.ts).
+type Props = { href: string; back?: boolean; size?: ButtonSize } & ({ tone?: Exclude<ButtonTone, 'accent'>; accent?: never } | { tone: 'accent'; accent: PillarAccent });
 
-const { href, tone = 'dark', accent, back = false } = Astro.props;
+const { href, tone = 'dark', accent, back = false, size = 'md' } = Astro.props;
 // A label too long for the width wraps rather than pushing the page sideways.
-const brand = 'max-w-full gap-4 px-5 py-4 text-base leading-none duration-300';
+const brand = ['max-w-full gap-4 leading-none duration-300', buttonSize(size, tone)];
 // The arrow's colour: live's Lime on the dark and Indigo buttons (the Indigo one's since #44, as live's "Apply for this role" and "Get in Touch"), until hovered.
 const arrows = {
   cta: 'text-cta-arrow group-hover/button:text-current',

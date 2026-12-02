@@ -35,7 +35,7 @@ const full = layout === 'full';
   full ? (
     <Band labelledby={id} tone={tone} space="0" class="relative" data-component="section-join-us" data-layout="full">
       <img src="/wp-content/uploads/2024/12/join-us.jpg" alt="" loading="lazy" class="h-64 w-full object-cover" />
-      <Container class="relative grid gap-6 py-14 lg:grid-cols-[auto_2fr_3fr_auto] lg:items-center lg:gap-8">
+      <Container class="relative grid gap-6 py-14 lg:grid-cols-join-us lg:items-center lg:gap-8">
         <span aria-hidden="true" class="absolute start-5 -top-7 grid size-14 place-items-center rounded-full bg-primary text-inverse sm:start-6 lg:static lg:size-28 lg:-mt-36">
           <Icon name="plus" class="size-6 lg:size-10" />
         </span>
@@ -46,13 +46,13 @@ const full = layout === 'full';
     </Band>
   ) : (
     <Band labelledby={id} tone="muted" space={section.space} data-component="section-join-us" data-layout="split">
-      <Container class="grid gap-12 lg:grid-cols-[7fr_5fr] lg:items-center lg:gap-16">
+      <Container class="grid gap-12 lg:grid-cols-join-us-photo lg:items-center lg:gap-16">
         <Marquee class="flex items-center gap-4" style="--marquee-gap: 1.625rem">
           <MarqueeContent class="flex-1">
             {[0, 1].map((copy) =>
               members.map((member) => (
                 <MarqueeItem aria-hidden={copy === 1 ? 'true' : undefined} class="w-80 sm:w-64 lg:w-46">
-                  <img src={member.data.photo.src} alt={copy === 0 ? member.data.name : ''} loading="lazy" class="aspect-[185/207] w-full border border-border object-cover p-1" />
+                  <img src={member.data.photo.src} alt={copy === 0 ? member.data.name : ''} loading="lazy" class="aspect-185/207 w-full border border-border object-cover p-1" />
                 </MarqueeItem>
               )),
             )}

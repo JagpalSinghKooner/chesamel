@@ -12,6 +12,8 @@
 //            phones. row: from 1024px the heading, the text and the buttons
 //            side by side, as live's "Elevate your business" and "By
 //            Choosing Us" bands.
+//   size     heading-2 (default), or quote: the heading at live's 42px
+//            (32.73px on phones), as the newsletter band's
 // Classes passed go on the <hgroup>.
 import Heading from '../atoms/Heading.astro';
 import { leadingPlus } from '../lib/tone';
@@ -26,10 +28,11 @@ interface Props {
   tone?: 'light' | 'dark' | 'indigo';
   eyebrowLook?: 'subheading' | 'caption';
   layout?: 'stack' | 'row';
+  size?: 'heading-2' | 'quote';
   class?: string;
 }
 
-const { id, heading, eyebrow, text, level = 2, tone = 'light', eyebrowLook = 'subheading', layout = 'stack', class: className } = Astro.props;
+const { id, heading, eyebrow, text, level = 2, tone = 'light', eyebrowLook = 'subheading', layout = 'stack', size = 'heading-2', class: className } = Astro.props;
 const eyebrowColours = { light: undefined, dark: 'text-muted-on-dark', indigo: 'text-label-on-indigo' };
 const hasActions = Astro.slots.has('actions');
 // A heading written "+ Join us" shows its plus in Indigo, as live, unread.
@@ -47,7 +50,7 @@ const rowClass = row
 <Row {...((hasActions || row) && { class: rowClass })}>
   <hgroup class:list={[row && 'lg:contents', className]}>
     {eyebrow && <p class:list={[eyebrowLook === 'caption' ? 'type-caption' : 'font-subheading', eyebrowColours[tone]]}>{eyebrow}</p>}
-    <Heading level={level} look="heading-2" id={id} class:list={[eyebrow && (eyebrowLook === 'caption' ? 'mt-2' : 'mt-3'), tone !== 'light' && 'text-inverse']}>{plus && <span aria-hidden="true" class="text-emphasis">+{' '}</span>}{headingText}</Heading>
+    <Heading level={level} look="heading-2" id={id} class:list={[eyebrow && (eyebrowLook === 'caption' ? 'mt-2' : 'mt-3'), size === 'quote' && 'text-quote-phone lg:text-quote', tone !== 'light' && 'text-inverse']}>{plus && <span aria-hidden="true" class="text-emphasis">+{' '}</span>}{headingText}</Heading>
     {text && <p class:list={['mt-4', row ? 'lg:mt-0' : !hasActions && 'max-w-3xl', tone === 'dark' && 'text-muted-on-dark', tone === 'indigo' && 'text-body-on-indigo']}>{text}</p>}
   </hgroup>
   {row ? <div class="lg:justify-self-end"><slot name="actions" /></div> : <slot name="actions" />}
