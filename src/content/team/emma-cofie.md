@@ -8,3 +8,4 @@ linkedin: "https://www.linkedin.com/in/emma-cofie-8902979/"
 email: "emma@chesamel.com"
 ---
 
+Leading the delivery of digital and marketing solutions that help clients accelerate transformation. Emma is driving Chesamel’s internal growth strategy to ensure consistent, high-quality delivery.
