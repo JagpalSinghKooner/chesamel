@@ -537,10 +537,14 @@ export const isNewHiccup = (id: string, earlier: string[][]) => !earlier.some((c
  */
 export function ticketsToOpen(repeats: Repeat[], earlier: string[][]): Pick5 {
   const result: Pick5 = { open: [], unopened: [], skipped: [] };
+  // A group opened earlier in this run counts as cited, so two overlapping groups in one answer open one ticket.
+  const cited = [...earlier];
   for (const r of repeats) {
-    if (!r.hiccups.some((h) => isNewHiccup(h, earlier))) result.skipped.push({ repeat: r, why: 'earlier Consolidation tickets already cite all its hiccups' });
-    else if (result.open.length < MAX_TICKETS) result.open.push(r);
-    else result.unopened.push(r);
+    if (!r.hiccups.some((h) => isNewHiccup(h, cited))) result.skipped.push({ repeat: r, why: 'earlier Consolidation tickets already cite all its hiccups' });
+    else if (result.open.length < MAX_TICKETS) {
+      result.open.push(r);
+      cited.push(r.hiccups);
+    } else result.unopened.push(r);
   }
   return result;
 }

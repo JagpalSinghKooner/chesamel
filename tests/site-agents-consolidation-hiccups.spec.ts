@@ -169,6 +169,12 @@ test.describe('which repeats open a ticket (Q4, Q7)', () => {
     expect(split.open).toEqual([]);
   });
 
+  test('two identical groups in one answer open one ticket', () => {
+    const pick = ticketsToOpen([repeat(), repeat({ title: 'Same again', hiccups: [B, A] })], []);
+    expect(pick.open).toHaveLength(1);
+    expect(pick.skipped).toHaveLength(1);
+  });
+
   test('Q7: a group with one hiccup more than an earlier ticket opens again', () => {
     const earlier = [hiccupsOf(hiccupTicket(repeat(), { batch: '2026-12-02', run: 'r' }).body)];
     const grown = ticketsToOpen([repeat({ hiccups: [A, B, C] })], earlier);
