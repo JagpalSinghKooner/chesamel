@@ -311,9 +311,13 @@ export function sendBackAllowed(botComments: string[]): boolean {
 export function coordinatorTools(mode: Mode) {
   const allowed = ['Read', 'Glob', 'Grep', 'Bash(git log:*)', 'Bash(git show:*)', 'Bash(git diff:*)'];
   if (mode === 'check') {
-    for (const script of ['measure.mjs', 'shots.mjs']) {
+    // #153 Q3: motion.mjs to hover on the Preview, text.mjs to read its wording.
+    for (const script of ['measure.mjs', 'shots.mjs', 'motion.mjs', 'text.mjs']) {
       const run = `node scripts/measure-live/${script}`;
-      allowed.push(`Bash(${run}:*)`, `Bash(BASE=${PREVIEW} TAG=preview ${run}:*)`, `Bash(env BASE=${PREVIEW} TAG=preview ${run}:*)`);
+      // #153: flags, since an allow rule never matches past BASE=… in front. The
+      // first rule already allows any arguments; the second documents the
+      // Preview form. scripts/measure-live/args.mjs is what limits the sites.
+      allowed.push(`Bash(${run}:*)`, `Bash(${run} --base=${PREVIEW} --tag=preview:*)`);
     }
   }
   const banned = [

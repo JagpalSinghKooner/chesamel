@@ -120,9 +120,10 @@ Measure live with the headless Playwright scripts in `scripts/measure-live/`, no
 - `node scripts/measure-live/measure.mjs /what-we-do/ /culture/`: each block's background, padding, flex and grid rows, and its text's size, weight and colour.
 - `node scripts/measure-live/colours.mjs /what-we-do/`: every colour the page uses, grouped as text (with the background behind it), fills, borders and SVG paint, with sample elements. Use it to give a new theme role its `live` value (ADR-0006).
 - `node scripts/measure-live/motion.mjs /what-we-do/`: every transition and animation with its duration, easing and delay, and what each link or button changes on hover (#81, the Design Brief's interaction timings).
-- `node scripts/measure-live/shots.mjs /what-we-do/`, then the same with `BASE=http://localhost:4321 TAG=ours`, then `python3 scripts/measure-live/compare.py what-we-do_1440 ours`: live and ours side by side, for the PR's screenshots.
+- `node scripts/measure-live/text.mjs /our-team/`: every text in reading order, text in the page but hidden marked `[hidden]` (text loaded only on a click isn't there), and every image's `src` and `alt`, for copying live's wording and alt text word for word (#153).
+- `node scripts/measure-live/shots.mjs /what-we-do/`, then the same with `--ours`, then `python3 scripts/measure-live/compare.py what-we-do_1440 ours`: live and ours side by side, for the PR's screenshots.
 
-Every script takes `BASE` (default `https://chesamel.com`) and `WIDTHS` (default `1440,390`). Use Claude in Chrome only to spot-check one value, such as a hover state.
+Every script takes `--ours` (our local build at `http://localhost:4321`, tag `ours`) or `--base=<url> --tag=<name>`, and, except `text.mjs` (1440px only), `WIDTHS` (default `1440,390`). A Site Agent always uses the flags: Claude Code's allow rules never match a command with `BASE=…` in front (#153). A script reads only chesamel.com, `localhost` or a `chesamel.pages.dev` Preview (`scripts/measure-live/args.mjs`). Use Claude in Chrome only to spot-check one value, such as a hover state.
 
 1. List the tickets this one unblocks: `gh api repos/{owner}/{repo}/issues/<n>/dependencies/blocking --jq '.[].number'`.
 2. Post the handoff as a comment on the finished ticket and on each ticket it unblocks. Use this shape:

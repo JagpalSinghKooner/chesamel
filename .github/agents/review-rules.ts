@@ -290,7 +290,10 @@ export function reviewerTools(preview: string | null) {
   const measure = 'node tools/scripts/measure-live/measure.mjs';
   const allowed = ['Read', 'Glob', 'Grep', 'Bash(git diff:*)', 'Bash(git -C pr diff:*)', `Bash(${measure}:*)`];
   if (preview && /^https:\/\/[0-9a-f]{8}\.chesamel\.pages\.dev$/.test(preview)) {
-    allowed.push(`Bash(BASE=${preview} TAG=preview ${measure}:*)`, `Bash(env BASE=${preview} TAG=preview ${measure}:*)`);
+    // #153: flags, since an allow rule never matches past BASE=… in front. The
+    // live rule above already allows any arguments; this one documents the
+    // Preview form. scripts/measure-live/args.mjs is what limits the sites.
+    allowed.push(`Bash(${measure} --base=${preview} --tag=preview:*)`);
   }
   const banned = [
     'Edit',

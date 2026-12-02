@@ -2,7 +2,7 @@
 date: 2026-12-01
 ticket: 149
 cost: every local test run rebuilt the whole site; no check of motion.mjs on live /careers/
-followUp: none (the Developer's commands are #153)
+followUp: fixed in #153 (one allow rule per script; `motion.mjs` reads `--select` and `--shots` through `args.mjs`)
 ---
 
 ## What happened
