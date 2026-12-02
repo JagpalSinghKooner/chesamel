@@ -58,13 +58,13 @@ Something outside this scope that the ticket needs is a stop too: `needs-info`, 
 
 ### Mode `rebase` (Q7, Q9)
 
-Pull request #{PR} on `{BRANCH}` conflicts with `main`. `git checkout {BRANCH}`, `git merge origin/main`, resolve the conflicts keeping both sides' intent, run `npm run check`, `npm run check:toolkit` and the touched tests, commit the merge, and `git push origin {BRANCH}`. **Never force-push or rebase.** Change nothing else. If a conflict needs a choice the ticket doesn't settle, stop with `needs-info` as above.
+Pull request #{PR} on `{BRANCH}` conflicts with `main`, or is missing a commit on `main` that changed `public/_redirects` or `urls/**`, so `URL parity on Preview` failed for work it didn't do (#221). `git checkout {BRANCH}`, `git merge origin/main`, resolve any conflicts keeping both sides' intent, run `npm run check`, `npm run check:toolkit` and the touched tests, commit the merge, and `git push origin {BRANCH}`. **Never force-push or rebase.** Change nothing else. If a conflict needs a choice the ticket doesn't settle, stop with `needs-info` as above.
 
 ### Mode `fix` (#24)
 
 Pull request #{PR} on `{BRANCH}` was sent back by `Agent review`, or a required check on it is red, or the Project Manager restarted it after `needs-human` (Q3). What to fix is in this file: the latest `Agent review` above, and, on a restart, the Project Manager's latest comment on the ticket.
 
-1. `git checkout {BRANCH}`. If `git merge-base --is-ancestor origin/main HEAD` fails and the fix needs `main`'s newer work, `git merge origin/main` (never rebase).
+1. `git checkout {BRANCH}`, then always `git merge origin/main` first (never rebase), before anything else (#221): a branch behind `main` can fail a check for work it didn't do. Resolve any conflict keeping both sides' intent; if one needs a choice the ticket doesn't settle, stop with `needs-info` as in mode `build`.
 2. Fix every `blocking` finding, or the red check (a failing test, a broken redirect, a content schema error, AI attribution, a missing `Requester:` line). A `note` is optional. A red check that only waits for the Project Manager's approval is never yours to fix.
 3. If a finding asks for something the ticket doesn't settle, or you think it's wrong, don't guess: **stop** with `needs-info` as in mode `build`, quoting the finding.
 4. Run `npm run check`, `npm run check:toolkit` and the Playwright tests the change touches. Update the pull request's register rows, sources, screenshots and `## Handoff` if the fix changed them (`gh pr edit {PR} --body-file <file>`).
