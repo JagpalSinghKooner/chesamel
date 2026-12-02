@@ -232,6 +232,11 @@ test.describe('status.yml (#77)', () => {
     }
   });
 
+  test('concurrency is on the job, so a skipped event never replaces a pending run', () => {
+    expect(yml).not.toMatch(/^concurrency:/m);
+    expect(yml).toMatch(/^    concurrency:\n      group: status-issue\n      cancel-in-progress: false/m);
+  });
+
   test('posts as chesamel-bot from main only, with Issues write and nothing else', () => {
     expect(yml).toContain('environment: agents');
     expect(yml).toContain('ref: main');
