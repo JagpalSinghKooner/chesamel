@@ -13,8 +13,6 @@ Managing Capex and Opex in today’s economic climate isn’t easy, that’s for
 
 Let’s start with the basic essentials.
 
-## ![](https://lh3.googleusercontent.com/wb-7dL9SDArTubq9vXhzMgRr1r9QOxpvC3YCTgWLESLj6krb8ub7f96BpEnkeDP_BxTaZre10DHCSrB4JiJL1cp5o8A8ytjuvoMhOEKaEEvLKiO1hvSGDIROvQm2WFA2HuOjvAJ84j-1NkdX0k4tDDA)
-
 ## Understanding Capex and Opex
 
 Capex refers to the expenses incurred to purchase and maintain fixed assets such as property, equipment, and vehicles. Examples of Capex in people-focused businesses include office furniture, computer hardware, and in the case of a consultancy , clients - as most agencies and consultancies charge for a service, not a person. On the other hand, Opex represents the expenses incurred to operate the business, including rent, utilities, salaries, and wages. In people-focused businesses, the importance of these expenses cannot be overstated, as they enable the company to maintain its people-centred functionality effectively. Effective management of Capex and Opex can have a significant impact on a business's growth and profitability.
