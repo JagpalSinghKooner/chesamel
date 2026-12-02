@@ -67,6 +67,35 @@ jobs:
       - run: npm run check:toolkit
         if: steps.docs.outputs.only != 'true' && matrix.shard == 1
 
+      # #164 Q5: Ubuntu's mirror has served Chromium's font packages at 43 kB/s
+      # (6 minutes), so the browser and the .deb files apt downloads are cached,
+      # keyed on the Playwright version and runner image. A hit installs with no
+      # download; a miss installs as before and saves the cache.
+      # The runner image's name and weekly version, so a new image starts afresh.
+      - name: Playwright version and runner image
+        id: pw
+        if: steps.docs.outputs.only != 'true'
+        run: |
+          echo "version=$(npx playwright --version | awk '{print $2}')" >> "$GITHUB_OUTPUT"
+          echo "image=$ImageOS-$ImageVersion" >> "$GITHUB_OUTPUT"
+
+      - name: Restore the browser cache
+        id: browser-cache
+        if: steps.docs.outputs.only != 'true'
+        uses: actions/cache/restore@v6
+        with:
+          path: |
+            ~/.cache/ms-playwright
+            ~/.cache/playwright-debs
+          key: playwright-${{ runner.os }}-${{ runner.arch }}-${{ steps.pw.outputs.image }}-${{ steps.pw.outputs.version }}
+
+      - name: Hand apt the cached packages
+        if: steps.docs.outputs.only != 'true'
+        run: |
+          echo 'APT::Keep-Downloaded-Packages "true";' | sudo tee /etc/apt/apt.conf.d/99keep-debs > /dev/null
+          sudo rm -f /etc/apt/apt.conf.d/docker-clean
+          if compgen -G ~/.cache/playwright-debs/'*.deb' > /dev/null; then sudo cp ~/.cache/playwright-debs/*.deb /var/cache/apt/archives/; fi
+
       # #132 Q4: Ubuntu's package servers sometimes time out (#25), so up to 3 tries.
       - name: Install Chromium (up to 3 tries)
         if: steps.docs.outputs.only != 'true'
@@ -76,6 +105,23 @@ jobs:
             [ "$try" = 3 ] || { echo "::warning::Playwright install failed (try $try of 3); retrying in 30s"; sleep 30; }
           done
           exit 1
+
+      - name: Keep the downloaded packages
+        if: steps.docs.outputs.only != 'true' && steps.browser-cache.outputs.cache-hit != 'true'
+        run: |
+          mkdir -p ~/.cache/playwright-debs
+          if compgen -G '/var/cache/apt/archives/*.deb' > /dev/null; then cp /var/cache/apt/archives/*.deb ~/.cache/playwright-debs/; fi
+          ls ~/.cache/playwright-debs
+
+      # Three shards may miss at once; the later saves only warn that it exists.
+      - name: Save the browser cache
+        if: steps.docs.outputs.only != 'true' && steps.browser-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v6
+        with:
+          path: |
+            ~/.cache/ms-playwright
+            ~/.cache/playwright-debs
+          key: ${{ steps.browser-cache.outputs.cache-primary-key }}
 
       # Builds the site, serves dist/, then runs this shard's third of the
       # smoke, axe and URL parity tests, with 2 workers (#145). The third is
