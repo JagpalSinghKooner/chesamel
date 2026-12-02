@@ -403,5 +403,23 @@
     "expect": "redirect",
     "to": "/consumer-driven-sustainability-how-marketing-can-lead-the-change/",
     "why": "Duplicate of the original post, with the same title, on live. Project Manager decision on #54."
+  },
+  {
+    "path": "/augmented-reality-bridging-imagination-with-the-everyday/",
+    "expect": "redirect",
+    "to": "/news/augmented-reality-bridging-imagination-with-the-everyday/",
+    "why": "Live serves this news item twice, at the root and under /news/. Project Manager decision on #71 (29 Nov), built by #90."
+  },
+  {
+    "path": "/how-do-we-close-the-skills-gap-in-the-workplace-stemsteamday/",
+    "expect": "redirect",
+    "to": "/news/closing-the-steam-skills-gap-in-the-workplace/",
+    "why": "Live serves this news item twice, at the root and under /news/. Project Manager decision on #71 (29 Nov), built by #90."
+  },
+  {
+    "path": "/mental-health-in-the-workplace/",
+    "expect": "redirect",
+    "to": "/news/mental-health-in-the-workplace/",
+    "why": "Live serves this news item twice, at the root and under /news/. Project Manager decision on #71 (29 Nov), built by #90."
   }
 ]

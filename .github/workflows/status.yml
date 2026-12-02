@@ -22,7 +22,7 @@ on:
   # forwarder and Diary relay finish on almost every event, so they count
   # only when they fail (the Harness line, Q117).
   workflow_run:
-    workflows: [CI, Policy, Agent review, Site Agents dispatcher, Developer, Content Writer, SEO Specialist, Designer, Coordinator, Consolidation, Diary, Site Agents forwarder, Diary relay]
+    workflows: [CI, Policy, Agent review, Site Agents dispatcher, Developer, Content Writer, SEO Specialist, Designer, Coordinator, Consolidation, Diary, Site Agents forwarder, Diary relay, Production check]
     types: [completed]
   # `Cloudflare Pages` is another App's check, so no workflow_run covers it.
   check_run:
@@ -39,7 +39,7 @@ jobs:
     if: >-
       (github.event_name != 'issues' || !contains(github.event.issue.labels.*.name, 'status')) &&
       (github.event_name != 'issues' || github.event.action == 'opened' || github.event.action == 'closed' || github.event.action == 'reopened' ||
-        contains(fromJSON('["ready-for-agent","in-progress","needs-info","needs-human"]'), github.event.label.name)) &&
+        contains(fromJSON('["ready-for-agent","in-progress","needs-info","needs-human","production-red"]'), github.event.label.name)) &&
       (github.event_name != 'pull_request_target' || (github.event.action != 'labeled' && github.event.action != 'unlabeled') ||
         contains(fromJSON('["needs-info","needs-human"]'), github.event.label.name)) &&
       (github.event_name != 'check_run' || github.event.check_run.name == 'Cloudflare Pages') &&

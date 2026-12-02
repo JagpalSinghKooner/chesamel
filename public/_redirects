@@ -174,3 +174,17 @@
 /our-work/ /insights/our-work/ 301
 /product/chesamel-digital-transformation-report/ /reports/digital-transformation-report/ 301
 /work/ /insights/our-work/ 301
+
+# The root-address copies of 3 news items go to their News versions; live
+# serves each twice (Project Manager, #71, built by #90).
+/augmented-reality-bridging-imagination-with-the-everyday/ /news/augmented-reality-bridging-imagination-with-the-everyday/ 301
+/how-do-we-close-the-skills-gap-in-the-workplace-stemsteamday/ /news/closing-the-steam-skills-gap-in-the-workplace/ 301
+/mental-health-in-the-workplace/ /news/mental-health-in-the-workplace/ 301
+
+# Live's sitemap address goes to the one Astro builds (#71, #90).
+/sitemap_index.xml /sitemap-index.xml 301
+
+# Team Member pages were empty shells on live; every one goes to Our Team
+# (#71, #90). A wildcard (splat) line, so it stays last: Cloudflare applies
+# the first line that matches.
+/team-members/* /who-we-are/our-team/ 301

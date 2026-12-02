@@ -23,11 +23,21 @@ export function parseRedirects(text: string): Redirect[] {
     .filter((line) => line && !line.startsWith('#'))
     .map((line) => {
       const [from, to, status = '302'] = line.split(/\s+/);
-      // Cloudflare also supports * and :placeholder rules; this server doesn't,
-      // so such a rule would pass on a Preview but fail locally.
-      if (/[*:]/.test(from)) throw new Error(`Only exact addresses are supported in _redirects: ${line}`);
+      // Cloudflare also supports :placeholder rules; this server doesn't, so
+      // such a rule would pass on a Preview but fail locally. A * (splat) is
+      // supported (#90).
+      if (from.includes(':')) throw new Error(`Only exact addresses and * are supported in _redirects: ${line}`);
       return { from: decodeURI(from), to, status: Number(status) };
     });
+}
+
+// What a line's address matched: the text its * stood for ('' for an exact
+// line), or null. Cloudflare's * greedily matches any characters, / included.
+function matchRedirect(from: string, path: string): string | null {
+  if (!from.includes('*')) return from === path ? '' : null;
+  const escaped = from.split('*').map((part) => part.replace(/[.+?^${}()|[\]\\]/g, '\\$&'));
+  const match = new RegExp(`^${escaped.join('(.*)')}$`).exec(path);
+  return match ? (match[1] ?? '') : null;
 }
 
 export function route(
@@ -36,8 +46,11 @@ export function route(
   search = '',
 ): Answer {
   const path = decodeURI(pathname);
-  const redirect = site.redirects.find((r) => r.from === path);
-  if (redirect) return { status: redirect.status, location: redirect.to };
+  // Cloudflare applies the first line that matches.
+  for (const redirect of site.redirects) {
+    const splat = matchRedirect(redirect.from, path);
+    if (splat !== null) return { status: redirect.status, location: redirect.to.replace(':splat', splat) };
+  }
   const file = path.slice(1);
   if (path.endsWith('/') && site.exists(`${file}index.html`)) return { status: 200, file: `${file}index.html` };
   if (path.endsWith('.html') && site.exists(file)) {

@@ -21,8 +21,6 @@ But fear not, we’ve broken down how to demonstrate competence in your ESG repo
 
 Now, let’s delve a little deeper.
 
-### ![](https://lh6.googleusercontent.com/iNx3L-0LWMNdxHOxHsxxRuYT3AopvKzygCYxV_-fknvhvlQTsUm5B67V-8pt3_L01YmsC1RwXfNO87S3ZrtgYmupncALv6pAeNUoK2FCTH_rb5VBc08JQ-Lr8W6xREYdHZJ9EVfzxJsKbVrrrq9x2KQ)
-
 ### Step 1: Establish Clear ESG Goals & Targets
 
 Just like any successful report, whether it’s marketing, financial or ESG, it all starts with your goals and targets. But you can’t just promise “our office is going to start recycling more”; your goals need to be clear, achievable, and in line with the FCA’s new rules. To do this effectively, it's important to follow a process, which might include:

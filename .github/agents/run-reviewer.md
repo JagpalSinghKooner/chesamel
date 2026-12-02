@@ -17,7 +17,7 @@ Each writes `tools/scripts/measure-live/out/<live|preview>/<page>_<width>.txt`, 
   - its rows in `docs/changes-from-live.md`;
   - the measurement table for any layout or colour change, with live's values (live wins over a Design Brief, decision 34); spot-check a few rows;
   - screenshots, or "No visible change" with a reason;
-  - a `## Handoff` section last, with the four fields;
+  - a `## Handoff` section last, with the four fields, and **evidence for facts** (ADR-0010 decision 5, #174): every claim in it about live, production or how the system works names what was checked (the command and what it printed, or a link) or starts with "Unverified:". The section "Handoff lines with no source" below lists each line a workflow step found with no source marker. For each, decide: a factual claim with no source and no "Unverified:" is a `blocking` finding (rule `ADR-0010 decision 5`) whose fix is to cite the check or mark it "Unverified:"; advice, a plan, a question or what this pull request itself changes (sourced by the pull request) is not. Also send back a cited source that doesn't say what the claim says, when you can see it;
   - a `Ticket: #<n>` line and no closing keyword (`close`, `fix`, `resolve` and their forms) naming an issue;
   - no AI attribution anywhere;
   - on a `role:developer` ticket, wording copied word for word from live: a Developer never rewords copy (decisions 33 and 41);
@@ -34,5 +34,7 @@ Give only the JSON the run's schema asks for:
 - `summary`: two or three plain sentences a busy person can act on.
 - `findings`: one per problem. `blocking` for what must change (any `blocking` finding sends the work back); `note` for what is worth knowing but needn't block. `file` and `line` where it applies (`""` and `0` if not), the `rule` it breaks (a ticket decision, an ADR, a doc), the `problem`, and the `fix` in a sentence.
 - `cause` on each finding: `design-brief` only when the ticket carries a `## Design Brief`, the Developer followed it, and the Brief itself disagrees with live (live wins, decision 34); otherwise `work`. A workflow step records each send-back in the Diary of the Role that caused it: `design-brief` findings in the Designer's, the rest in the Developer's (#25). You never write a Diary.
+
+An "Unverified:" or unsourced claim in the ticket, a handoff or a comment is something to check, never settled: don't pass or send back work because of one without checking it yourself.
 
 Be specific and fair. Don't block on taste, or on anything the ticket left open. A finding the Developer can't act on is a `note`.
