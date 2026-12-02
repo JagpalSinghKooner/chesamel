@@ -72,7 +72,8 @@ The Role that builds a change into the site from the ticket and its Design Brief
 _Avoid_: Builder, engineer
 
 **SEO Specialist**:
-The Role that owns URLs, redirects and search metadata.
+The Role that owns URLs, redirects and search metadata. It changes only the redirect, URL, SEO data, library and script files, share images and the `seo*` fields, copies live's values word for word unless the ticket gives others, and opens pull requests the same way the Developer does (#82).
+_Avoid_: SEO agent, marketer
 
 **Reviewer**:
 The Role that checks the quality of each ticket's work against live chesamel.com (which wins), the Design Brief, the brand and the ADRs. Whether the whole Change Request matches what was asked is the Coordinator's check, not the Reviewer's.
