@@ -40,7 +40,7 @@ export const buttonFills: Record<ButtonTone, string> = {
   outline: 'border-button-outline-border bg-transparent text-inverse hover:bg-button-outline-hover hover:text-button-outline-hover-foreground',
   // The fill is the Pillar's, from the Button's data-accent (theme.css).
   partner: 'border-0 bg-partner text-inverse hover:bg-button-dark hover:text-button-dark-foreground',
-  accent: 'border-0 bg-pillar-fill text-inverse hover:bg-button-dark hover:text-button-dark-foreground',
+  accent: 'border-0 bg-pillar-fill text-on-pillar-fill hover:bg-button-dark hover:text-button-dark-foreground',
 };
 
 // The focus outline's colour for each tone, on the background it is made for.
@@ -64,10 +64,19 @@ export const buttonTones = Object.fromEntries(
 // The cookie banner's buttons, the Our Team filter and the Pillar tag.
 export const compactControl = 'px-5 py-3 text-base leading-none';
 
+// A button's size, as on live: md is the usual 16px text with 16px by 20px
+// padding; lg live's 20px text (18.15px on phones), 56px tall: the buttons
+// under an Insight and Culture's "Connect". Live pads lg 18px by 19px, or
+// 17px by 18px inside a 1px border (the `light` and `outline` tones).
+export type ButtonSize = 'md' | 'lg';
+export const buttonSize = (size: ButtonSize, tone: ButtonTone) =>
+  size === 'md' ? 'px-5 py-4 text-base' : ['h-14 text-meta-phone lg:text-xl leading-none', tone === 'light' || tone === 'outline' ? 'px-4.5 py-4.25' : 'px-4.75 py-4.5'];
+
 export interface ButtonAction {
   label: string;
   href: string;
   tone: Exclude<ButtonTone, 'accent'>;
+  size?: ButtonSize;
 }
 
 // A content Section's links as buttons. A link may name its own tone, as

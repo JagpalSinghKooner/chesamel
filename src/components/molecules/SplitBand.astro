@@ -16,6 +16,9 @@
 //   startTone, endTone   each half's background (Band tones; light by default)
 //   space                the content halves' vertical padding (a layout.ts step)
 //   image, imageSide     a photo in place of one half's content ('start' by default)
+//   photoWidth           the photo's width from 1024px: half (default), or
+//                        live's wide 44.03% (a Pillar's capabilities) or
+//                        narrow 42.01% ("Start with an Exploratory Assessment")
 //   align                center (default) or start: the halves' vertical alignment
 // Other attributes (data-*) reach the <section>.
 import type { HTMLAttributes } from 'astro/types';
@@ -28,16 +31,22 @@ type Props = Omit<HTMLAttributes<'section'>, 'aria-labelledby' | 'aria-label'> &
   space?: Spacing;
   image?: { src: string; alt: string };
   imageSide?: 'start' | 'end';
+  photoWidth?: 'half' | 'wide' | 'narrow';
   align?: 'center' | 'start';
 } & ({ labelledby: string; label?: never } | { label: string; labelledby?: never });
 
-const { startTone = 'light', endTone = 'light', space = '72/112', image, imageSide = 'start', align = 'center', labelledby, label, ...rest } = Astro.props;
+const { startTone = 'light', endTone = 'light', space = '70/110', image, imageSide = 'start', photoWidth = 'half', align = 'center', labelledby, label, ...rest } = Astro.props;
+// A photo narrower than half: the content half takes the rest of the row.
+const photoWidths = { half: '', wide: 'lg:w-split-photo', narrow: 'lg:w-split-photo-narrow' };
+const narrowPhoto = image && photoWidth !== 'half';
 const name = labelledby ? { labelledby } : { label: label! };
 
 // Content keeps to its half of the 1280px column: 640px wide at most, set
 // against the centre line on wide screens and against the gutter below.
+// Beside a photo narrower than half, the start half is wider than 640px, so
+// its content starts at the page column's edge instead (live's).
 const half = {
-  start: ['lg:ms-auto lg:max-w-160 lg:pe-12', gutters],
+  start: [narrowPhoto ? 'lg:ps-page-edge lg:pe-12' : 'lg:ms-auto lg:max-w-160 lg:pe-12', gutters],
   end: ['lg:me-auto lg:max-w-160 lg:ps-6', gutters],
 };
 const content = (side: 'start' | 'end') => [
@@ -48,17 +57,18 @@ const [startBox, startInner] = content('start');
 const [endBox, endInner] = content('end');
 ---
 
-<Band {...name} space="0" class="grid lg:grid-cols-2" {...rest}>
+<Band {...name} space="0" class:list={narrowPhoto ? 'flex flex-col lg:flex-row' : 'grid lg:grid-cols-2'} {...rest}>
   {
     image ? (
       <>
         {/* The content half first, so it is read first; the photo moves to its side from 1024px. */}
-        <div class:list={imageSide === 'start' ? endBox : startBox}>
+        <div class:list={[imageSide === 'start' ? endBox : startBox, narrowPhoto && 'lg:flex-1']}>
           <div class:list={imageSide === 'start' ? endInner : startInner}>
             <slot />
           </div>
         </div>
-        <div class:list={['relative min-h-80 lg:min-h-full', imageSide === 'start' && 'lg:order-first']}>
+        {/* On phones live's photo is 466px tall under the content. */}
+        <div class:list={['relative min-h-116.5 lg:min-h-full', photoWidths[photoWidth], narrowPhoto && 'lg:shrink-0', imageSide === 'start' && 'lg:order-first']}>
           <img src={image.src} alt={image.alt} loading="lazy" class="absolute inset-0 size-full object-cover" />
         </div>
       </>

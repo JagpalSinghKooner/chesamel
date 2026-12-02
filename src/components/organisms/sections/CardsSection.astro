@@ -24,18 +24,19 @@ const { id, section, panel = false } = Astro.props;
 const { heading, eyebrow, text, image, tone, layout, items, links } = section;
 // The heading and the cards take the band's colours (a surface band is light).
 const onTone = onBand(tone);
-const actions = linkTones(links, tone);
+// Beside rows of cards (Culture's Work Benefits) live's buttons are its larger 20px ones.
+const actions = linkTones(links, tone).map((a) => (layout === 'rows' ? { ...a, size: 'lg' as const } : a));
 const beside = !panel && (layout === 'beside' || layout === 'rows');
 ---
 
 {
   image ? (
-    <SplitBand labelledby={id} image={image} endTone={bandToneOf[tone]} space={section.space ?? '60/128'} data-component="section-cards">
+    <SplitBand labelledby={id} image={image} photoWidth="wide" endTone={bandToneOf[tone]} space={section.space ?? '60/130'} data-component="section-cards">
       <SectionHeading id={id} heading={heading} eyebrow={eyebrow} text={text} tone={onTone} />
       <ul class="mt-10 grid gap-10 lg:mt-14">
         {items.map((item) => (
           <li>
-            <SectionCard item={item} tone={onTone} variant="plain" />
+            <SectionCard item={item} tone={onTone} variant="capability" />
           </li>
         ))}
       </ul>
@@ -48,7 +49,7 @@ const beside = !panel && (layout === 'beside' || layout === 'rows');
     </Fragment>
   ) : (
     <Band labelledby={id} tone={bandToneOf[tone]} space={section.space} data-component="section-cards" data-layout={layout}>
-      <Container class:list={[beside && 'grid gap-12 lg:items-center', layout === 'beside' && 'lg:grid-cols-[3fr_7fr] lg:gap-22', layout === 'rows' && 'lg:grid-cols-[2fr_3fr] lg:gap-36']}>
+      <Container class:list={[beside && 'grid gap-12 lg:items-center', layout === 'beside' && 'lg:grid-cols-cards-heading lg:gap-22', layout === 'rows' && 'lg:grid-cols-cards-heading-wide lg:gap-36']}>
         <div>
           <SectionHeading id={id} heading={heading} eyebrow={eyebrow} text={text} tone={onTone} />
           {actions.length > 0 && <ButtonRow actions={actions} class="mt-8 lg:mt-14" />}

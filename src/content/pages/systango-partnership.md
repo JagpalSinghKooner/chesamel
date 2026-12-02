@@ -21,7 +21,7 @@ sections:
     heading: How Our Partnership Benefits You
     tone: dark
     layout: boxes
-    space: 80/152
+    space: 80/150
     items:
       - { heading: "*Accelerated* Delivery", text: "Move from idea to implementation faster with our integrated delivery model that combines Systango's engineering expertise with Chesamel's go-to-market execution." }
       - { heading: "Insight-Driven *Adoption*", text: "Technology is only valuable when it's used. We leverage strategic insights to ensure your digital solutions are fully adopted, embedded, and delivering measurable outcomes." }
@@ -38,7 +38,7 @@ sections:
   - type: intro
     heading: About Systango
     layout: centred
-    space: { top: 72/112, bottom: "60" }
+    space: { top: 70/110, bottom: "60" }
     paragraphs:
       - A digital engineering consultancy that has helped over 450 companies rapidly build and scale secure, enterprise-grade software solutions.
     links:

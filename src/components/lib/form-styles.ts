@@ -21,5 +21,7 @@ export const formTones: Record<FormTone, { input: string; error: string; consent
   },
 };
 
-// The forms' small print: errors, consent text and notes.
+// The forms' small print: consent text and notes.
 export const smallText = 'text-xs font-medium';
+// An error message: live's 10px.
+export const errorText = 'text-form-error font-medium';

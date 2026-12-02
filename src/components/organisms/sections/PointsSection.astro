@@ -29,7 +29,7 @@ const mark = accent ? 'text-pillar' : 'text-emphasis';
 
 {
   image ? (
-    <SplitBand labelledby={id} image={image} space={section.space ?? '60/128'} data-component="section-points">
+    <SplitBand labelledby={id} image={image} space={section.space ?? '60/130'} data-component="section-points">
       <SectionHeading id={id} heading={heading} eyebrow={eyebrow} />
       {paragraphs.map((p) => <p class="mt-6 lg:mt-10">{p}</p>)}
       {listLabel && <p data-accent="digital" class="mt-8 font-subheading text-pillar-text lg:mt-10">{listLabel}</p>}
@@ -39,8 +39,8 @@ const mark = accent ? 'text-pillar' : 'text-emphasis';
       {link && <ButtonRow actions={[{ ...link, tone: link.tone ?? 'light' }]} class="mt-10 lg:mt-18" />}
     </SplitBand>
   ) : (
-    <Band labelledby={id} tone="dark" space={section.space ?? '80/152'} data-accent={accent} data-component="section-points">
-      <Container class="grid gap-12 lg:grid-cols-[11fr_9fr] lg:gap-22">
+    <Band labelledby={id} tone="dark" space={section.space ?? '80/150'} data-accent={accent} data-component="section-points">
+      <Container class="grid gap-12 lg:grid-cols-points lg:gap-22">
         <div>
           <Heading level={2} look="heading-2" id={id} class="text-inverse">{heading}</Heading>
           {paragraphs.map((p) => <p class="mt-6 text-muted-on-dark">{p}</p>)}

@@ -8,7 +8,7 @@ hero:
 sections:
   - type: intro
     heading: We have a wide array of Global Clients
-    space: { top: 72/112, bottom: "60" }
+    space: { top: 70/110, bottom: "60" }
     paragraphs:
       - Our client base stretches across many continents and industries, from fast-growing startups to established multinationals. The Chesamel group work with organisations in technology, retail, finance, healthcare, and education. Adapting to the special challenges and goals of each sector.
       - By partnering closely with our clients, we deliver solutions that inspire them to grow and lead in their markets.

@@ -21,7 +21,7 @@ const { office, headingLevel = 3 } = Astro.props;
 ---
 
 <Card as="article" class:list={[brandCard, 'h-full bg-panel']} data-office={office.data.country} data-component="office-card">
-  {office.data.image && <img src={office.data.image.src} alt={office.data.image.alt} loading="lazy" class="aspect-[21/10] w-full object-cover" />}
+  {office.data.image && <img src={office.data.image.src} alt={office.data.image.alt} loading="lazy" class="aspect-21/10 w-full object-cover" />}
   <CardContent class:list={[brandCardContent, 'flex-1 gap-4 p-6 lg:px-10 lg:py-8']}>
     <Heading level={headingLevel} class={heading3Large}>{office.data.name}</Heading>
     <div class="flex gap-3 text-base">

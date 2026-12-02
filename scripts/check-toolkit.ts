@@ -72,17 +72,11 @@ const ARBITRARY_SIZE = /-\[-?\d*\.?\d+(?:px|rem|em)\]|(?<![\w-])(?:min|max)-\[/;
 // ([&>li]:, [--x:1], [mask:none]). TypeScript's list[0] and string[] have no
 // dash before the bracket, so they don't match.
 const ARBITRARY = /(?<![\w\]])(?:([\w-]+-)\[([^\]\s'"`]+)\]|\[([&-][^\]\s'"`]*|[a-z-]+:[^\]\s'"`]+)\])/g;
-// The only arbitrary values and variants allowed, each because no Tailwind
-// class expresses it. Add one here only with a reason.
+// The only arbitrary variants allowed: attribute and state variants, which
+// no class expresses. Every size, ratio, column track and transition is a
+// named theme token in src/styles/global.css instead (ADR-0008, #65).
 export const ARBITRARY_ALLOWED: { utility: RegExp; value: RegExp; why: string }[] = [
   { utility: /^(?:group-|peer-)?(?:not-)?(?:data|aria)-$/, value: /^[\w-]+(?:=[\w-]+)?$/, why: 'state variants on an attribute: data-[state=on]:, aria-[current=page]:' },
-  { utility: /^text-$/, value: /^length:inherit$/, why: 'keeps the size of what holds it, against a Fulldev default' },
-  { utility: /^transition-$/, value: /^[a-z-]+(?:,[a-z-]+)*$/, why: 'transitions named properties only' },
-  { utility: /^grid-cols-$/, value: /^(?:auto|\d+fr)(?:_(?:auto|\d+fr))+$/, why: "columns in live's proportions" },
-  { utility: /^aspect-$/, value: /^\d+\/\d+$/, why: "an image's measured ratio" },
-  { utility: /^basis-$/, value: /^85%$/, why: 'a slide that shows the next one peeking in' },
-  { utility: /^max-h-$/, value: /^calc\(100vh-5rem\)$/, why: 'the phone menu, the screen less the header' },
-  { utility: /^min-h-$/, value: /^min\(56rem,100svh\)$/, why: "the homepage hero, live's height or the screen's" },
 ];
 
 const arbitraryAllowed = (utility: string, value: string) => ARBITRARY_ALLOWED.some((a) => a.utility.test(utility) && a.value.test(value));
@@ -107,6 +101,13 @@ export function themeRoles(css: string): Set<string> {
 // `bg-black/10` overlays only (ADR-0005), so our code may not use it.
 const VENDOR_ONLY = ['black'];
 const ROLES = new Set([...themeRoles(readFileSync(join(ROOT, THEME), 'utf8'))].filter((r) => !VENDOR_ONLY.includes(r)));
+
+// The type sizes global.css names (ADR-0008, R4): `--text-quote` gives
+// text-quote, a size, not a colour. Their `--line-height` partners aren't sizes.
+export function themeTextSizes(css: string): Set<string> {
+  return new Set([...css.matchAll(/--text-([\w-]+)\s*:/g)].map((m) => m[1]).filter((name) => !name.includes('--')));
+}
+const TEXT_SIZES = themeTextSizes(readFileSync(join(ROOT, 'src/styles/global.css'), 'utf8'));
 
 const rawRules: { rule: Violation['rule']; pattern: RegExp }[] = [
   // Not an HTML entity (&#8217;) and not a longer word (#main, #faded).
@@ -187,6 +188,7 @@ export function colourClassProblem(token: string, roles: Set<string> = ROLES): V
   if (alpha) value = alpha[1];
   if (roles.has(value) || ALWAYS.has(value)) return alpha ? 'colour-opacity' : undefined;
   if (NON_COLOUR[kind]?.includes(value) || NON_COLOUR_PREFIX[kind]?.some((p) => value.startsWith(p))) return undefined;
+  if (kind === 'text' && TEXT_SIZES.has(value)) return undefined;
   // Widths, sizes and stops: border-2, ring-offset-2, from-10%, decoration-4.
   if (/^\d/.test(value)) return undefined;
   // Arbitrary values: only non-colours, such as text-[length:inherit].

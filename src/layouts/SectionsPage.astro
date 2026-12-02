@@ -31,7 +31,7 @@ const lightHero = entry.collection !== 'pages' || entry.id === 'contact';
 const accent = entry.collection === 'pages' ? undefined : labelAccents[entry.id.split('/')[0] as PillarSlug];
 // The hero's padding, as live: a Service's is deeper (live's 239/130px) than
 // a Pillar's (200/64px); a Page names its own where it differs.
-const heroSpace = hero.space ?? (entry.collection === 'services' ? { top: '168/136', bottom: '60/128' } : undefined);
+const heroSpace = hero.space ?? (entry.collection === 'services' ? { top: '166/136', bottom: '60/130' } : undefined);
 const meta = entryMeta(entry);
 const trail = [...parents, { label: title }];
 

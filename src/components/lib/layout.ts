@@ -6,10 +6,10 @@ import type { Space } from '../../lib/space-steps';
 export type { Space };
 
 // The classes of each vertical padding step (named in src/lib/space-steps.ts):
-// its size in px on phones, then from 1024px ("72/112"), or one size for both
-// ("60"). Live chesamel.com's section paddings, snapped to Tailwind's 4px
-// scale (#43); the comment says where live uses each one. Written out in full
-// so Tailwind sees the classes: [top, bottom].
+// its size in px on phones, then from 1024px ("70/110"), or one size for both
+// ("60"). Live chesamel.com's section paddings, copied exactly (ADR-0008, R4:
+// any quarter step is a whole px); the comment says where live uses each one.
+// Written out in full so Tailwind sees the classes: [top, bottom].
 const steps = {
   '0': ['', ''],
   // The client logo strip under the homepage hero.
@@ -20,45 +20,48 @@ const steps = {
   '56': ['pt-14', 'pb-14'],
   // Live's 60px: under the Network intro and Our Team's Insights.
   '60': ['pt-15', 'pb-15'],
-  // Live's 19.5/48px: under Culture's values and What We Do's "Why Us".
+  // Live's 19.5/48px: under Culture's values and What We Do's "Why Us". On
+  // phones live's 19.5px is its side gutter (5vw); ours is Tailwind's 20px,
+  // as the site's gutters are (the Project Manager on #85).
   '20/48': ['pt-5 lg:pt-12', 'pb-5 lg:pb-12'],
   // Live's 19.5/64px: a page hero's foot, Contact's other locations.
   '20/64': ['pt-5 lg:pt-16', 'pb-5 lg:pb-16'],
   // Live's 31.2/104px: the foot of Contact's hero, under its form.
   '32/104': ['pt-8 lg:pt-26', 'pb-8 lg:pb-26'],
   // Live's 42/85px: above What We Do's intro.
-  '44/84': ['pt-11 lg:pt-21', 'pb-11 lg:pb-21'],
+  '42/85': ['pt-10.5 lg:pt-21.25', 'pb-10.5 lg:pb-21.25'],
   // Live's 46/105px: under What We Do's intro.
-  '48/104': ['pt-12 lg:pt-26', 'pb-12 lg:pb-26'],
+  '46/105': ['pt-11.5 lg:pt-26.25', 'pb-11.5 lg:pb-26.25'],
   // Live's 50.7/168px: Who We Are's intro, above Our Network's partners.
   '52/168': ['pt-13 lg:pt-42', 'pb-13 lg:pb-42'],
   // Live's 55/70px: an Indigo band (newsletter, "Discover our approach").
-  '56/72': ['pt-14 lg:pt-18', 'pb-14 lg:pb-18'],
+  '55/70': ['pt-13.75 lg:pt-17.5', 'pb-13.75 lg:pb-17.5'],
   // Live's 60/117px: above What We Do's tabs.
-  '60/116': ['pt-15 lg:pt-29', 'pb-15 lg:pb-29'],
+  '60/117': ['pt-15 lg:pt-29.25', 'pb-15 lg:pb-29.25'],
   // Live's 60/130px: Culture's vision, a legal page's text, What We Do's delivery.
-  '60/128': ['pt-15 lg:pt-32', 'pb-15 lg:pb-32'],
+  '60/130': ['pt-15 lg:pt-32.5', 'pb-15 lg:pb-32.5'],
   // Listings and an Insight's own page.
   '64/80': ['pt-16 lg:pt-20', 'pb-16 lg:pb-20'],
+  // Live's 126px: the Pillar cards' "How we add value" (the homepage, Our Work).
+  '126': ['pt-31.5', 'pb-31.5'],
   // Live's 128px: the foot of an Insight's hero with no meta row (#44).
   '128': ['pt-32', 'pb-32'],
   // Live's 70/110px: most content Sections. The default.
-  '72/112': ['pt-18 lg:pt-28', 'pb-18 lg:pb-28'],
-  // An Insight's hero.
-  '80/128': ['pt-20 lg:pt-32', 'pb-20 lg:pb-32'],
+  '70/110': ['pt-17.5 lg:pt-27.5', 'pb-17.5 lg:pb-27.5'],
   // Live's 80/150px: a Pillar's "How we work", Insights and Case Studies.
-  '80/152': ['pt-20 lg:pt-38', 'pb-20 lg:pb-38'],
+  '80/150': ['pt-20 lg:pt-37.5', 'pb-20 lg:pb-37.5'],
   // The top of an Insight's own hero under the header: live's 159/276px title
   // less its header (73/103px), #44.
-  '88/172': ['pt-22 lg:pt-43', 'pb-22 lg:pb-43'],
+  '86/173': ['pt-21.5 lg:pt-43.25', 'pb-21.5 lg:pb-43.25'],
   // Live's 85/160px: the closing call to action.
-  '84/160': ['pt-21 lg:pt-40', 'pb-21 lg:pb-40'],
+  '85/160': ['pt-21.25 lg:pt-40', 'pb-21.25 lg:pb-40'],
   // Live's 90/160px: What We Do's "Why Us".
-  '88/160': ['pt-22 lg:pt-40', 'pb-22 lg:pb-40'],
+  '90/160': ['pt-22.5 lg:pt-40', 'pb-22.5 lg:pb-40'],
   // The top of a page hero under the header: live's 200px less its header (73/103px).
-  '128/96': ['pt-32 lg:pt-24', 'pb-32 lg:pb-24'],
-  // The same for live's 239/240px heroes.
-  '168/136': ['pt-42 lg:pt-34', 'pb-42 lg:pb-34'],
+  '127/97': ['pt-31.75 lg:pt-24.25', 'pb-31.75 lg:pb-24.25'],
+  // The same for live's 239px heroes (a listing's, Culture's, a Service's,
+  // Contact's). A listing's and Culture's foot is 60/130.
+  '166/136': ['pt-41.5 lg:pt-34', 'pb-41.5 lg:pb-34'],
 } as const satisfies Record<Space, readonly [string, string]>;
 
 // A Band's padding: one step for top and bottom, or a step for each.
