@@ -46,8 +46,6 @@ const steps = {
   '128': ['pt-32', 'pb-32'],
   // Live's 70/110px: most content Sections. The default.
   '70/110': ['pt-17.5 lg:pt-27.5', 'pb-17.5 lg:pb-27.5'],
-  // An Insight's hero.
-  '80/128': ['pt-20 lg:pt-32', 'pb-20 lg:pb-32'],
   // Live's 80/150px: a Pillar's "How we work", Insights and Case Studies.
   '80/150': ['pt-20 lg:pt-37.5', 'pb-20 lg:pb-37.5'],
   // The top of an Insight's own hero under the header: live's 159/276px title
@@ -59,7 +57,8 @@ const steps = {
   '90/160': ['pt-22.5 lg:pt-40', 'pb-22.5 lg:pb-40'],
   // The top of a page hero under the header: live's 200px less its header (73/103px).
   '127/97': ['pt-31.75 lg:pt-24.25', 'pb-31.75 lg:pb-24.25'],
-  // The same for live's 239px heroes (a listing's, Culture's).
+  // The same for live's 239px heroes (a listing's, Culture's, a Service's,
+  // Contact's). A listing's and Culture's foot is 60/130.
   '166/136': ['pt-41.5 lg:pt-34', 'pb-41.5 lg:pb-34'],
 } as const satisfies Record<Space, readonly [string, string]>;
 

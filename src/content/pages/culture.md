@@ -3,6 +3,7 @@
 title: Our Culture
 hero:
   title: Our Culture
+  space: { top: 166/136, bottom: 60/130 }
   subtitle: Take a look at what makes us who we are
 sections:
   - type: pair
