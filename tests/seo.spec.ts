@@ -22,6 +22,7 @@ const REQUIRED: Record<string, string[]> = {
   WebPage: ['url', 'name', 'description', 'isPartOf', 'primaryImageOfPage'],
   BreadcrumbList: ['itemListElement'],
   BlogPosting: ['headline', 'description', 'image', 'datePublished', 'dateModified', 'publisher'],
+  NewsArticle: ['headline', 'description', 'image', 'datePublished', 'dateModified', 'publisher'],
   Article: ['headline', 'description', 'image', 'datePublished', 'dateModified', 'publisher'],
   JobPosting: ['title', 'description', 'datePosted', 'hiringOrganization', 'employmentType'],
   PodcastEpisode: ['name', 'url', 'datePublished', 'partOfSeries'],
@@ -32,7 +33,8 @@ const REQUIRED: Record<string, string[]> = {
 
 // The JSON-LD type a page must hold, beyond the ones every page has.
 function mainType(path: string): string | undefined {
-  if (blogAddresses.includes(path)) return 'BlogPosting';
+  // News Posts are news articles (#71); other Blog Posts stay blog posts.
+  if (blogAddresses.includes(path)) return path.startsWith('/news/') ? 'NewsArticle' : 'BlogPosting';
   if (/^\/(case-studies|reports)\/[^/]+\/$/.test(path)) return 'Article';
   if (/^\/careers\/[^/]+\/$/.test(path)) return 'JobPosting';
   if (/^\/podcasts\/[^/]+\/$/.test(path)) return 'PodcastEpisode';
@@ -42,7 +44,7 @@ function mainType(path: string): string | undefined {
 }
 
 // Insights are the pages whose main node is a story.
-const INSIGHT_TYPES = ['BlogPosting', 'Article', 'PodcastEpisode', 'VideoObject'];
+const INSIGHT_TYPES = ['BlogPosting', 'NewsArticle', 'Article', 'PodcastEpisode', 'VideoObject'];
 const isInsight = (path: string) => INSIGHT_TYPES.includes(mainType(path) ?? '');
 
 // Present and, for text or a list, not empty.
