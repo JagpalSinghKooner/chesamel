@@ -19,13 +19,7 @@ import fs from 'node:fs';
 import { cli } from './args.mjs';
 
 // Base, tag and pages from args.mjs (#153); --select and --shots are this script's own (#149).
-const { base, tag, paths, options: given } = cli();
-for (const name of Object.keys(given)) {
-  if (name !== 'select' && name !== 'shots') {
-    console.error(`Unknown option --${name}: use --select=<css> or --shots.`);
-    process.exit(1);
-  }
-}
+const { base, tag, paths, options: given } = cli(['select', 'shots']);
 if (given.shots !== undefined && given.shots !== true) {
   console.error('--shots takes no value.');
   process.exit(1);

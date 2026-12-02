@@ -78,7 +78,9 @@ test('args.mjs: flags, options, and only our own sites', () => {
   expect(cli(['--base=https://0123abcd.chesamel.pages.dev/', '--tag=preview', '/'], {})).toMatchObject({ base: 'https://0123abcd.chesamel.pages.dev', tag: 'preview' });
   expect(cli(['/'], { BASE: 'http://localhost:4321', TAG: 'ours' })).toMatchObject({ base: 'http://localhost:4321', tag: 'ours' });
   // A script's own options (#149's --select, --shots) pass through.
-  expect(cli(['--select=.card a', '--shots', '/'], {}).options).toEqual({ select: '.card a', shots: true });
+  expect(cli(['--select=.card a', '--shots', '/'], {}, ['select', 'shots']).options).toEqual({ select: '.card a', shots: true });
+  // A typo never quietly measures live.
+  expect(() => cli(['--our', '/'], {})).toThrow(/Unknown option --our/);
   for (const base of ['https://chesamel.com', 'https://www.chesamel.com', 'http://localhost:4321', 'https://chesamel.pages.dev', 'https://0123abcd.chesamel.pages.dev']) {
     expect(allowedBase(base), base).toBe(true);
   }

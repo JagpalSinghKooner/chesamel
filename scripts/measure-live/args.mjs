@@ -30,10 +30,10 @@ export function allowedBase(base) {
 
 /**
  * base, tag and the page paths from the arguments, falling back to BASE and
- * TAG. Any other `--name` or `--name=value` is a script's own option, returned
- * in `options` (`true` when it has no value).
+ * TAG. A `--name` or `--name=value` the script lists in `known` is its own
+ * option, returned in `options` (`true` when it has no value); any other is refused.
  */
-export function parse(argv = process.argv.slice(2), env = process.env) {
+export function parse(argv = process.argv.slice(2), env = process.env, known = []) {
   let base = env.BASE ?? LIVE;
   let tag = env.TAG;
   const paths = [];
@@ -46,6 +46,8 @@ export function parse(argv = process.argv.slice(2), env = process.env) {
     else if (a.startsWith('--tag=')) tag = a.slice('--tag='.length);
     else if (a.startsWith('--')) {
       const [name, ...value] = a.slice(2).split('=');
+      // A typo such as --our must never quietly measure live.
+      if (!known.includes(name)) throw new Error(`Unknown option --${name}${known.length ? `: use ${known.map((k) => `--${k}`).join(' or ')}` : ''}.`);
       options[name] = value.length ? value.join('=') : true;
     }
     else paths.push(a);
@@ -68,9 +70,9 @@ export function parse(argv = process.argv.slice(2), env = process.env) {
 }
 
 /** parse(), for a script: a bad argument prints its reason and exits 1. */
-export function cli(argv = process.argv.slice(2), env = process.env) {
+export function cli(known = [], argv = process.argv.slice(2), env = process.env) {
   try {
-    return parse(argv, env);
+    return parse(argv, env, known);
   } catch (e) {
     console.error(e.message);
     process.exit(1);
