@@ -9,7 +9,7 @@
 //   DRY_RUN=1 GITHUB_TOKEN=… GITHUB_REPOSITORY=owner/repo node .github/agents/status.ts
 
 import { appendFileSync } from 'node:fs';
-import { BOT, IN_PROGRESS, NEEDS_HUMAN, NEEDS_INFO, PROJECT_MANAGER, READY, isTrusted, ticketOf } from './engine.ts';
+import { IN_PROGRESS, NEEDS_HUMAN, NEEDS_INFO, PROJECT_MANAGER, READY, isTrusted, ticketOf } from './engine.ts';
 import { AGENT_REVIEW, BOT_APP, REBASE, roundsUsed, type Head } from './review-rules.ts';
 import { findLastRun, type RunInfo } from './consolidation-rules.ts';
 import {
@@ -19,6 +19,7 @@ import {
   awaitsApproval,
   isAgentWorkflow,
   nextBody,
+  pickIssue,
   type CheckRun,
   type Flight,
   type ReadyTicket,
@@ -141,13 +142,35 @@ async function pin(n: number) {
     { owner, name, n },
   );
   if (repository.issue.isPinned) return;
-  await graphql('mutation($id:ID!){pinIssue(input:{issueId:$id}){issue{number}}}', { id: repository.issue.id });
-  console.log(`Pinned #${n}`);
+  // GitHub allows 3 pinned issues: a full list warns instead of failing every run.
+  await graphql('mutation($id:ID!){pinIssue(input:{issueId:$id}){issue{number}}}', { id: repository.issue.id })
+    .then(() => console.log(`Pinned #${n}`))
+    .catch((e: Error) => console.log(`::warning::Couldn't pin #${n}: ${e.message}`));
+}
+
+/**
+ * The open status issue, through GraphQL: the REST issue list lags minutes
+ * behind a new issue, so a run just after creating it found nothing and made
+ * another, whose `opened` event started the next run (#77, after merge).
+ * Pinned issues are checked too, in case the label search lags as well.
+ */
+async function findIssue(): Promise<{ number: number; body: string } | null> {
+  const [owner, name] = repo.split('/');
+  type Node = { number: number; body: string; author: { login: string } | null; labels?: { nodes: { name: string }[] } };
+  const { repository } = await graphql<{ repository: { issues: { nodes: Node[] }; pinnedIssues: { nodes: { issue: Node & { state: string } }[] } } }>(
+    `query($owner:String!,$name:String!,$label:String!){repository(owner:$owner,name:$name){
+      issues(first:20,states:OPEN,labels:[$label],orderBy:{field:CREATED_AT,direction:ASC}){nodes{number body author{login}}}
+      pinnedIssues(first:3){nodes{issue{number body state author{login} labels(first:20){nodes{name}}}}}}}`,
+    { owner, name, label: LABEL },
+  );
+  const pinned = repository.pinnedIssues.nodes.map((n) => n.issue).filter((i) => i.state === 'OPEN' && i.labels?.nodes.some((l) => l.name === LABEL));
+  const found = pickIssue([...repository.issues.nodes, ...pinned].map((i) => ({ number: i.number, body: i.body, author: i.author?.login ?? '' })));
+  return found ? { number: found.number, body: found.body } : null;
 }
 
 async function main() {
   const input = await gather();
-  const issue = (await all<Issue>(`/issues?state=open&labels=${LABEL}`, 100)).find((i) => !i.pull_request && i.user?.login === BOT);
+  const issue = await findIssue();
   const next = nextBody(issue?.body, input);
   if (process.env.GITHUB_STEP_SUMMARY) appendFileSync(process.env.GITHUB_STEP_SUMMARY, `## Status issue\n\n${next ? 'Rewritten.' : 'Unchanged: no edit.'}\n\n${next ?? ''}\n`);
   if (dryRun) return console.log(next ?? `Unchanged (#${issue?.number})`);

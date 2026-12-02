@@ -12,7 +12,7 @@
 // leaves it unchanged and status.ts makes no edit. "Last updated" is when the
 // body last changed.
 
-import { IN_PROGRESS, READY, notFrontier, roleOf, roleTitle, type Ticket } from './engine.ts';
+import { BOT, IN_PROGRESS, READY, notFrontier, roleOf, roleTitle, type Ticket } from './engine.ts';
 import { APPROVAL_ONLY_MARKER, MAX_ROUNDS, quiet } from './review-rules.ts';
 
 export const LABEL = 'status';
@@ -230,6 +230,16 @@ export function sectionsOf(old: string | null | undefined): string | null {
   const text = (old ?? '').replace(/\r\n/g, '\n');
   const at = text.indexOf(MARKER);
   return at < 0 ? null : text.slice(at + MARKER.length).trim();
+}
+
+/**
+ * The status issue among open issues labelled `status`: the oldest written by
+ * chesamel-bot (GraphQL names it `chesamel-bot`, REST `chesamel-bot[bot]`).
+ * Anyone else's is ignored.
+ */
+export function pickIssue<T extends { number: number; author: string }>(issues: T[]): T | null {
+  const ours = issues.filter((i) => i.author === BOT || `${i.author}[bot]` === BOT);
+  return ours.sort((a, b) => a.number - b.number)[0] ?? null;
 }
 
 /** The new body, or null when nothing changed and the issue is left as it is (Q116). */
