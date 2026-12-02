@@ -6,10 +6,19 @@ on:
     branches: [main]
 
 jobs:
-  test:
-    name: Build and test
+  # #164: the Playwright run is split across 3 parallel shards, each building
+  # and serving the site itself (playwright.config.ts's webServer), so the
+  # slowest finishes well under its cap. `Build and test` below is the one
+  # result the ruleset requires; the shards are never required by name.
+  shard:
+    name: Test shard ${{ matrix.shard }} of 3
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    strategy:
+      # Let every shard finish, so each failing one uploads its report (Q3).
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3]
     permissions:
       contents: read
       pull-requests: read # the changed files, for "Docs only?"
@@ -49,13 +58,43 @@ jobs:
       - run: npm ci
         if: steps.docs.outputs.only != 'true'
 
+      # Whole-repo checks take seconds, so they run once, in shard 1.
       - run: npm run check
-        if: steps.docs.outputs.only != 'true'
+        if: steps.docs.outputs.only != 'true' && matrix.shard == 1
 
       # ADR-0005's Toolkit rules: no inline svg, hex, stray @keyframes or
       # arbitrary sizes in our Components and layouts. Prints file and line.
       - run: npm run check:toolkit
+        if: steps.docs.outputs.only != 'true' && matrix.shard == 1
+
+      # #164 Q5: Ubuntu's mirror has served Chromium's font packages at 43 kB/s
+      # (6 minutes), so the browser and the .deb files apt downloads are cached,
+      # keyed on the Playwright version and runner image. A hit installs with no
+      # download; a miss installs as before and saves the cache.
+      # The runner image's name and weekly version, so a new image starts afresh.
+      - name: Playwright version and runner image
+        id: pw
         if: steps.docs.outputs.only != 'true'
+        run: |
+          echo "version=$(npx playwright --version | awk '{print $2}')" >> "$GITHUB_OUTPUT"
+          echo "image=$ImageOS-$ImageVersion" >> "$GITHUB_OUTPUT"
+
+      - name: Restore the browser cache
+        id: browser-cache
+        if: steps.docs.outputs.only != 'true'
+        uses: actions/cache/restore@v6
+        with:
+          path: |
+            ~/.cache/ms-playwright
+            ~/.cache/playwright-debs
+          key: playwright-${{ runner.os }}-${{ runner.arch }}-${{ steps.pw.outputs.image }}-${{ steps.pw.outputs.version }}
+
+      - name: Hand apt the cached packages
+        if: steps.docs.outputs.only != 'true'
+        run: |
+          echo 'APT::Keep-Downloaded-Packages "true";' | sudo tee /etc/apt/apt.conf.d/99keep-debs > /dev/null
+          sudo rm -f /etc/apt/apt.conf.d/docker-clean
+          if compgen -G ~/.cache/playwright-debs/'*.deb' > /dev/null; then sudo cp ~/.cache/playwright-debs/*.deb /var/cache/apt/archives/; fi
 
       # #132 Q4: Ubuntu's package servers sometimes time out (#25), so up to 3 tries.
       - name: Install Chromium (up to 3 tries)
@@ -67,9 +106,39 @@ jobs:
           done
           exit 1
 
-      # Builds the site, serves dist/, then runs the smoke, axe and URL parity tests.
-      - run: npm test
+      - name: Keep the downloaded packages
+        if: steps.docs.outputs.only != 'true' && steps.browser-cache.outputs.cache-hit != 'true'
+        run: |
+          mkdir -p ~/.cache/playwright-debs
+          if compgen -G '/var/cache/apt/archives/*.deb' > /dev/null; then cp /var/cache/apt/archives/*.deb ~/.cache/playwright-debs/; fi
+          ls ~/.cache/playwright-debs
+
+      # Three shards may miss at once; the later saves only warn that it exists.
+      - name: Save the browser cache
+        if: steps.docs.outputs.only != 'true' && steps.browser-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v6
+        with:
+          path: |
+            ~/.cache/ms-playwright
+            ~/.cache/playwright-debs
+          key: ${{ steps.browser-cache.outputs.cache-primary-key }}
+
+      # Builds the site, serves dist/, then runs this shard's third of the
+      # smoke, axe and URL parity tests, with 2 workers (#145). The third is
+      # every third test (#164 Q4: --shard's contiguous slices ran 10.3, 6.1
+      # and 1.6 minutes); if that list can't be made, --shard instead.
+      - name: Run this shard's tests
         if: steps.docs.outputs.only != 'true'
+        env:
+          SHARD: ${{ matrix.shard }}
+        run: |
+          list="$RUNNER_TEMP/shard-tests.txt"
+          if node scripts/test-shard.ts "$SHARD" 3 "$list"; then
+            npm test -- --test-list="$list"
+          else
+            echo "::warning::No round-robin list, so this shard runs --shard=$SHARD/3"
+            npm test -- --shard="$SHARD/3"
+          fi
 
       - name: Docs only, so nothing to build or test
         if: steps.docs.outputs.only == 'true'
@@ -78,9 +147,26 @@ jobs:
       - uses: actions/upload-artifact@v7
         if: failure()
         with:
-          name: playwright-report
+          name: playwright-report-shard-${{ matrix.shard }}-of-3
           path: playwright-report/
           retention-days: 14
+
+  # The required check (#164). always(): without it a failed shard would leave
+  # this job skipped, and the ruleset counts a skipped required check as passed.
+  test:
+    name: Build and test
+    needs: shard
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions: {}
+    steps:
+      - name: Every shard passed
+        env:
+          SHARDS: ${{ needs.shard.result }}
+        run: |
+          echo "Test shards: $SHARDS"
+          [ "$SHARDS" = success ] || { echo "::error::A test shard ended $SHARDS, so Build and test fails. Its report is the run's playwright-report-shard-<n>-of-3 artifact."; exit 1; }
 
   preview-parity:
     name: URL parity on Preview

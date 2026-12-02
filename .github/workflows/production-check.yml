@@ -1,0 +1,232 @@
+name: Production check
+
+# The production safety net (#175, ADR-0010 decision 6). After every merge to
+# main, once main's `Cloudflare Pages` deploy is green, every page in
+# tests/pages.ts is loaded on production through tests/production.spec.ts:
+# status 200, a visible h1, no console error. Nothing visual, so a flaky test rarely
+# rolls back a good deploy.
+#
+# - check: no secret. Failing pages are retried once, 60 seconds later. If
+#   they fail again the job fails and hands its report to rollback.
+# - rollback: the `agents` environment. Rolls production back to the newest
+#   main commit whose check passed, through Cloudflare's Pages API (the only
+#   step holding the Cloudflare token), then opens a `production-red` issue as
+#   chesamel-bot with `needs-human` and an @mention. Opening it wakes
+#   production-hold.yml, which holds every pull request but the Project
+#   Manager's; the dispatcher reads the same label and starts no ticket.
+# - green: a passing check comments on an open production-red issue. Only the
+#   Project Manager closes it, which lifts the hold.
+#
+# A run's own conclusion is the record: the last good deploy is the newest
+# successful push run of this workflow (production-rules.ts, lastGood).
+#
+# A manual run checks production now, or with `url` another deploy (a
+# rehearsal), which only reports: no rollback, no issue.
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      url:
+        description: 'Check this deploy instead of production (https://<id>.chesamel.pages.dev). It only reports: no rollback, no issue.'
+        required: false
+        default: ''
+
+permissions: {}
+
+# One at a time, never cancelled, so a rollback is never cut off. GitHub keeps
+# one pending run, the newest merge, which is what production serves next.
+concurrency:
+  group: production-check
+  cancel-in-progress: false
+
+jobs:
+  check:
+    name: Load every page on production
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    permissions:
+      contents: read
+      checks: read
+      issues: read
+    outputs:
+      red: ${{ steps.pages.outputs.red }}
+      url: ${{ steps.url.outputs.url }}
+      open: ${{ steps.open.outputs.issue }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .node-version
+          cache: npm
+
+      - name: Which deploy
+        id: url
+        env:
+          INPUT_URL: ${{ inputs.url }}
+        run: |
+          url="${INPUT_URL:-$(node --input-type=module -e "import('./.github/agents/production-rules.ts').then((m) => console.log(m.PRODUCTION_URL))")}"
+          if ! [[ "$url" =~ ^https://([0-9a-z-]+\.)?chesamel\.pages\.dev$ || "$url" =~ ^https://chesamel\.com$ ]]; then
+            echo "::error::Not a chesamel deploy: $url"; exit 1
+          fi
+          echo "Checking $url"
+          echo "url=$url" >> "$GITHUB_OUTPUT"
+
+      - name: Open production-red issue
+        id: open
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          n=$(gh api "repos/$GITHUB_REPOSITORY/issues?state=open&labels=production-red" --jq '[.[] | select(.pull_request | not) | .number] | min // ""')
+          echo "issue=$n" >> "$GITHUB_OUTPUT"
+
+      # Cloudflare deploys main through its Git integration and reports it only
+      # as the "Cloudflare Pages" check run on the commit.
+      - name: Wait for main's Cloudflare Pages deploy
+        if: github.event_name == 'push'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          for i in $(seq 1 40); do
+            c=$(gh api "repos/$GITHUB_REPOSITORY/commits/$GITHUB_SHA/check-runs?check_name=Cloudflare%20Pages" --jq '[.check_runs[] | select(.status == "completed")][0].conclusion // ""')
+            if [ "$c" = success ]; then echo "Cloudflare Pages is green on $GITHUB_SHA"; exit 0; fi
+            if [ -n "$c" ]; then echo "::error::Cloudflare Pages ended $c on $GITHUB_SHA, so production still serves the deploy before it. Nothing was checked or rolled back."; exit 1; fi
+            sleep 30
+          done
+          echo "::error::Cloudflare Pages wasn't green on $GITHUB_SHA within 20 minutes"
+          exit 1
+
+      - run: npm ci
+
+      # Ubuntu's package servers sometimes time out (#25), so up to 3 tries.
+      - name: Install Chromium (up to 3 tries)
+        run: |
+          for try in 1 2 3; do
+            npx playwright install --with-deps chromium && exit 0
+            [ "$try" = 3 ] || { echo "::warning::Playwright install failed (try $try of 3); retrying in 30s"; sleep 30; }
+          done
+          exit 1
+
+      # tests/production.spec.ts: smoke.spec.ts's checks, but a slow `load`
+      # doesn't fail a page (a timeout would roll back a good deploy). One
+      # browser at a time, to go easy on production.
+      - name: Load every page, retrying failures once
+        id: pages
+        env:
+          BASE_URL: ${{ steps.url.outputs.url }}
+          PLAYWRIGHT_JSON_OUTPUT_NAME: failures.json
+        run: |
+          if npx playwright test tests/production.spec.ts --workers=1 --reporter=list,json; then
+            echo "red=false" >> "$GITHUB_OUTPUT"; exit 0
+          fi
+          echo "::warning::Some pages failed on $BASE_URL; retrying them once in 60 seconds"
+          sleep 60
+          if npx playwright test tests/production.spec.ts --last-failed --workers=1 --reporter=list,json; then
+            echo "Passed on the retry" >> "$GITHUB_STEP_SUMMARY"
+            echo "red=false" >> "$GITHUB_OUTPUT"; exit 0
+          fi
+          echo "red=true" >> "$GITHUB_OUTPUT"
+          echo "::error::Pages failed twice on $BASE_URL"
+          exit 1
+
+      - uses: actions/upload-artifact@v7
+        if: failure() && steps.pages.outputs.red == 'true'
+        with:
+          name: production-failures
+          path: failures.json
+          retention-days: 30
+
+  rollback:
+    name: Roll back and open production-red
+    needs: check
+    if: always() && needs.check.outputs.red == 'true' && !inputs.url
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    environment: agents
+    permissions:
+      actions: read # this workflow's past runs, for the last good deploy
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+          sparse-checkout: |
+            .github/agents
+            tests/pages.ts
+          sparse-checkout-cone-mode: false
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .node-version
+
+      - uses: actions/download-artifact@v7
+        with:
+          name: production-failures
+
+      - name: Roll back to the last good deploy
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          SHA: ${{ github.sha }}
+          ROLLBACK_FILE: rollback.json
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID || vars.CLOUDFLARE_ACCOUNT_ID }}
+          CLOUDFLARE_PAGES_PROJECT: ${{ secrets.CLOUDFLARE_PAGES_PROJECT || vars.CLOUDFLARE_PAGES_PROJECT }}
+        run: node .github/agents/production-rollback.ts
+
+      - id: token
+        if: always()
+        uses: actions/create-github-app-token@v3
+        with:
+          app-id: ${{ secrets.CHESAMEL_BOT_APP_ID }}
+          private-key: ${{ secrets.CHESAMEL_BOT_PRIVATE_KEY }}
+          permission-contents: read # the merged pull request behind the commit
+          permission-issues: write
+          permission-pull-requests: read
+
+      # Runs even if the rollback step broke: the Project Manager must hear either way.
+      - name: Open or update the production-red issue
+        if: always() && steps.token.outcome == 'success'
+        env:
+          GITHUB_TOKEN: ${{ steps.token.outputs.token }}
+          MODE: red
+          SHA: ${{ github.sha }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+          CHECK_URL: ${{ needs.check.outputs.url }}
+          FAILURES_FILE: failures.json
+          ROLLBACK_FILE: rollback.json
+        run: node .github/agents/production-red.ts
+
+  green:
+    name: Tell the open production-red issue
+    needs: check
+    if: needs.check.result == 'success' && needs.check.outputs.open != '' && !inputs.url
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    environment: agents
+    permissions: {}
+    steps:
+      - id: token
+        uses: actions/create-github-app-token@v3
+        with:
+          app-id: ${{ secrets.CHESAMEL_BOT_APP_ID }}
+          private-key: ${{ secrets.CHESAMEL_BOT_PRIVATE_KEY }}
+          permission-issues: write
+
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+          sparse-checkout: .github/agents
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .node-version
+
+      - run: node .github/agents/production-red.ts
+        env:
+          GITHUB_TOKEN: ${{ steps.token.outputs.token }}
+          MODE: green
+          SHA: ${{ github.sha }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}

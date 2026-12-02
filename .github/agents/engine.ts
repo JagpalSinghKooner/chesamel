@@ -31,6 +31,14 @@ export const NEEDS_HUMAN = 'needs-human';
 export const AGENT_PR = 'agent-pr';
 /** Marks a request the Project Manager wrote for the Coordinator (decision 27, #79). */
 export const CHANGE_REQUEST = 'change-request';
+/**
+ * An open issue with this label means production failed its check and was
+ * rolled back (#175, ADR-0010 decisions 6 and 7). While one is open the
+ * dispatcher starts no frontier ticket. The `Policy check` reads the same
+ * label (.github/policy/policy.ts) and the production check opens the issue
+ * (production-rules.ts).
+ */
+export const PRODUCTION_RED = 'production-red';
 const STOPS = [NEEDS_INFO, NEEDS_HUMAN];
 
 export const isTrusted = (login: string | undefined | null) => !!login && (TRUSTED as readonly string[]).includes(login);
@@ -199,14 +207,20 @@ export interface Plan {
   /** Frontier tickets whose Role has no workflow yet (Q10): left alone, no slot used. */
   skipped: { ticket: number; reason: string }[];
   inFlight: number[];
+  /** Why nothing started at all: production is red (#175). */
+  held?: string;
 }
 
 /**
  * Fills free slots up to 3 from the frontier, lowest issue number first
  * (Q2). `preferred` (a manual run naming a ticket) goes first if it qualifies.
  */
-export function plan(tickets: Ticket[], workflows: Set<string>, preferred?: number | null): Plan {
+export function plan(tickets: Ticket[], workflows: Set<string>, preferred?: number | null, productionRed?: number | null): Plan {
   const inFlight = tickets.filter((t) => t.open && t.labels.includes(IN_PROGRESS)).map((t) => t.number);
+  // #175, Q2: while production is red only frontier starts are held. Fix
+  // rounds, rebases and Coordinator runs carry on, since the Policy check
+  // already keeps their pull requests from merging.
+  if (productionRed) return { start: [], skipped: [], inFlight, held: `production is red (#${productionRed}), so no ticket starts until it is closed (ADR-0010 decision 7)` };
   const frontier = tickets.filter((t) => notFrontier(t) === null).sort((a, b) => a.number - b.number);
   if (preferred) frontier.sort((a, b) => Number(b.number === preferred) - Number(a.number === preferred));
   const start: Plan['start'] = [];
