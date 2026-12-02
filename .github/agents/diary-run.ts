@@ -3,7 +3,8 @@
 // entry per piece of Feedback:
 //
 // - issue_comment: the Project Manager's comment on a ticket with one `role:`
-//   label, or on that ticket's pull request (Q3).
+//   label, or on that ticket's pull request (Q3), except an answer posted
+//   while the ticket carried `needs-info` (2 Dec 2026, #81).
 // - issues (opened): a Coordinator send-back, a ticket chesamel-bot opened
 //   with one `Sent back: #<n>` line (Q2). The entry goes to ticket #<n>'s Role.
 // - workflow_run of "Diary relay": the Project Manager reviewed a pull
@@ -16,7 +17,7 @@
 import { readFileSync } from 'node:fs';
 import { ticketOf } from './engine.ts';
 import { all, api, labels, type Issue } from './github.ts';
-import { diaryRole, pmFeedback, sentBackFeedback, sentBackOf, type Entry } from './diary-rules.ts';
+import { answersQuestion, diaryRole, pmFeedback, sentBackFeedback, sentBackOf, type Entry } from './diary-rules.ts';
 import { prOfTicket, writeEntry } from './diary.ts';
 
 const eventName = process.env.GITHUB_EVENT_NAME ?? '';
@@ -41,7 +42,9 @@ async function fromComment() {
   const c = event.comment as { id: number; user: { login: string }; body: string; html_url: string; created_at: string };
   const feedback = pmFeedback(event.sender?.login === c.user?.login ? c.user?.login : null, c.body);
   if (!feedback) return console.log('Not a non-empty comment from the Project Manager’s own account');
-  const issue = event.issue as { number: number; pull_request?: unknown };
+  const issue = event.issue as { number: number; pull_request?: unknown; labels?: { name: string }[] };
+  // The labels GitHub sent are the ones the ticket carried when the comment was posted.
+  if (!issue.pull_request && answersQuestion((issue.labels ?? []).map((l) => l.name))) return console.log(`#${issue.number} carried needs-info: an answer to a question, not Feedback`);
   let ticket: number | null = issue.number;
   let pr: number | null;
   if (issue.pull_request) {
