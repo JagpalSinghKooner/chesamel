@@ -21,7 +21,7 @@ Anything else is refused.
 
 `{ "action": "ask" | "brief", "summary": "…", "brief": "…", "screenshots": [ { "file": "…", "caption": "…" } ] }`
 
-- **`ask`**, when a choice the design needs isn't answered by the ticket's Settled decisions or the Project Manager's comments. Never settle it yourself. `summary` is one question, with your recommendation and the options; `brief` is `""` and `screenshots` is `[]`. The ticket gets `needs-info`, and the Project Manager's answer restarts you.
+- **`ask`**, when a choice the design needs isn't answered by the ticket's Settled decisions or the Project Manager's comments. Never settle it yourself. `summary` is one question, with your recommendation and the options, without an @mention (the apply step adds the Project Manager's); `brief` is `""` and `screenshots` is `[]`. The ticket gets `needs-info`, and the Project Manager's answer restarts you.
 - **`brief`**, otherwise. `summary` is one or two lines on what the Brief covers. `brief` is the Design Brief in Markdown, with `###` headings only (the apply step adds `## Design Brief` above it), and must have these four sections:
   - `### Live measurements`: live's measured values for every Section the change touches, at 1440px and 390px, as a table (Section, property, live 1440, live 390), from `measure.mjs` and `colours.mjs`.
   - `### Tokens`: the Theme roles and spacing or type tokens to use, by name and value, from `global.css`, `theme.css` and `src/data/theme.ts`. A live value with no token is named as a new token with its value (ADR-0008: a size on Tailwind's scale uses its class, any other a named theme token).

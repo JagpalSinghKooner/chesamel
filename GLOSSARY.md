@@ -72,7 +72,8 @@ The Role that builds a change into the site from the ticket and its Design Brief
 _Avoid_: Builder, engineer
 
 **SEO Specialist**:
-The Role that owns URLs, redirects and search metadata.
+The Role that owns URLs, redirects and search metadata. It changes only the redirect, URL, SEO data, library and script files, share images and the `seo*` fields, copies live's values word for word unless the ticket gives others, and opens pull requests the same way the Developer does (#82).
+_Avoid_: SEO agent, marketer
 
 **Reviewer**:
 The Role that checks the quality of each ticket's work against live chesamel.com (which wins), the Design Brief, the brand and the ADRs. Whether the whole Change Request matches what was asked is the Coordinator's check, not the Reviewer's.
@@ -120,7 +121,7 @@ _Avoid_: Queue, backlog
 What every Site Agent knows regardless of Role: `AGENTS.md`, this glossary, the ADRs and `docs/agents/handoff.md`, plus its own Role's `role.md` and `lessons.md` and the brand guidelines when a ticket names them. Listed in `site-agents/company-knowledge.md` (#23).
 
 **Diary**:
-A Role's record of the Feedback its work received: one file per entry under `site-agents/<role>/diary/` on the `diaries` branch, which Consolidation's weekly pull request merges (#26). A workflow step writes each entry as `chesamel-bot`, never the agent itself (#25, ADR-0009 decision 28). Every entry has one shape, linking the ticket and the pull request. It records three kinds of Feedback: a Reviewer send-back with its findings, a comment or review typed from the Project Manager's own account on the Role's ticket or its pull request, and a Coordinator send-back (a ticket with one `Sent back: #<n>` line). Each lands in the Diary of the Role that did the work, the ticket's one `role:` label, except that a finding the Reviewer marks as caused by the Design Brief lands in the Designer's Diary (#25, Q1 to Q3). A Diary entry is never treated as truth on its own, and no Role loads it.
+A Role's record of the Feedback its work received: one file per entry under `site-agents/<role>/diary/` on the `diaries` branch, which Consolidation's weekly pull request merges (#26). A workflow step writes each entry as `chesamel-bot`, never the agent itself (#25, ADR-0009 decision 28). Every entry has one shape, linking the ticket and the pull request. It records three kinds of Feedback: a Reviewer send-back with its findings, a comment or review typed from the Project Manager's own account on the Role's ticket or its pull request, and a Coordinator send-back (a ticket with one `Sent back: #<n>` line). Each lands in the Diary of the Role that did the work, the ticket's one `role:` label, except that a finding the Reviewer marks as caused by the Design Brief lands in the Designer's Diary (#25, Q1 to Q3). An answer the Project Manager types while a ticket carries `needs-info` is a decision, not Feedback, and gets no entry (2 Dec 2026, #81). A Diary entry is never treated as truth on its own, and no Role loads it.
 _Avoid_: Log, memory
 
 **Feedback**:

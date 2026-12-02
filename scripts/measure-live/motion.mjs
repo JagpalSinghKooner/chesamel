@@ -14,19 +14,36 @@
 // hovered elements that change, an element screenshot at rest and hovered:
 // out/shots/<TAG>/<page>-hover-<k>_<width>_0.png (rest) and _1.png (hovered).
 // MAX=40 limits how many elements are hovered per width.
+//
+// --click=<css> (#159) then clicks each element matching it (up to MAX), for
+// what live loads only on a click (a Founder's bio): what appeared and
+// disappeared on the page (box, first 200 characters of text, transition), the
+// transitions that ran and the wait (duration + delay, at most 3000ms after
+// what the click fetched has arrived). Then it presses Escape, or clicks
+// again, and prints the closing the same way. A link to another page is
+// skipped and named, never followed. With --shots, the first 3 clicks that
+// open something also save the opened area at rest and open:
+// out/shots/<TAG>/<page>-click-<k>_<width>_0.png (rest) and _1.png (open).
+//
+//   node scripts/measure-live/motion.mjs --click='.read-bio' --shots /who-we-are/our-team/
 import { chromium } from '@playwright/test';
 import fs from 'node:fs';
 import { cli } from './args.mjs';
+import { actAndWait, clickLabel, guardPage, offPageLink, pageChanges, reload, stayOnPage, visibleNow } from './click.mjs';
 
-// Base, tag and pages from args.mjs (#153); --select and --shots are this script's own (#149).
-const { base, tag, paths, options: given } = cli(['select', 'shots']);
+// Base, tag and pages from args.mjs (#153); --select, --shots (#149) and --click (#159) are this script's own.
+const { base, tag, paths, options: given } = cli(['select', 'shots', 'click']);
 if (given.shots !== undefined && given.shots !== true) {
   console.error('--shots takes no value.');
   process.exit(1);
 }
-const options = { select: given.select ?? 'a, button, summary, [role="button"]', shots: given.shots === true };
+const options = { select: given.select ?? 'a, button, summary, [role="button"]', shots: given.shots === true, click: given.click };
 if (typeof options.select !== 'string' || !options.select.trim()) {
   console.error('--select needs a CSS selector.');
+  process.exit(1);
+}
+if (options.click !== undefined && (typeof options.click !== 'string' || !options.click.trim())) {
+  console.error('--click needs a CSS selector.');
   process.exit(1);
 }
 
@@ -86,18 +103,134 @@ function describe(nodes, index) {
 
 const pageName = (path) => path.replace(/\//g, '_').replace(/^_|_$/g, '') || 'home';
 
+// Live's scripts wait for the first mouse move or scroll; then the mouse
+// goes off every element, so the first one hovered is read at rest.
+async function wake(page) {
+  await page.mouse.move(100, 100);
+  await page.mouse.wheel(0, 50);
+  await page.mouse.move(0, 0);
+  await page.waitForTimeout(2500);
+  await page.evaluate(() => scrollTo(0, 0));
+}
+
+const CLICK_LIMIT = 15;
+const printChanges = (lines, changes, indent) => {
+  for (const kind of ['appeared', 'disappeared']) {
+    for (const c of changes[kind]) {
+      lines.push(`${indent}${kind}: ${c.label} box ${c.box}`);
+      if (c.text) lines.push(`${indent}  text: ${JSON.stringify(c.text)}`);
+      if (c.transition) lines.push(`${indent}  transition: ${c.transition}`);
+    }
+    if (changes.more[kind]) lines.push(`${indent}(and ${changes.more[kind]} more ${kind})`);
+  }
+  if (!changes.appeared.length && !changes.disappeared.length) lines.push(`${indent}nothing appeared or disappeared`);
+};
+const printRuns = (lines, runs, indent) => {
+  for (const r of runs.slice(0, CLICK_LIMIT)) lines.push(`${indent}ran: ${r.count > 1 ? `${r.count}x ` : ''}${r.text}`);
+  if (runs.length > CLICK_LIMIT) lines.push(`${indent}(and ${runs.length - CLICK_LIMIT} more transitions)`);
+};
+
+// Clicks each element matching --click and prints what opens and closes (#159).
+async function clicks(page, path, width, lines) {
+  lines.push('', `## Click: ${options.click}`);
+  const state = await guardPage(page);
+  let n = 0;
+  let shots = 0;
+  const count = await page.locator(options.click).count();
+  for (let i = 0; i < count && n < max; i++) {
+    // Found again each time: a reload after a click that won't close replaces the elements.
+    const h = await page.locator(options.click).nth(i).elementHandle({ timeout: 2000 }).catch(() => null);
+    if (!h) continue;
+    const label = await h.evaluate(clickLabel);
+    const away = await h.evaluate(offPageLink);
+    if (away) {
+      lines.push(`${label}: skipped, a link to another page (${away})`);
+      continue;
+    }
+    if (!(await h.isVisible())) continue;
+    n++;
+
+    await h.scrollIntoViewIfNeeded({ timeout: 2000 }).catch(() => {});
+    const before = await page.evaluate(visibleNow);
+    let clicked = true;
+    const blocked = state.blocked.length;
+    const open = await actAndWait(page, state, () => h.click({ timeout: 2000 }).catch(() => (clicked = false)));
+    const stopped = state.blocked.slice(blocked).map((u) => `  stopped a navigation to ${u}`);
+    const left = await stayOnPage(page, state);
+    if (left) {
+      lines.push(`${label}: the click went to ${left}; went back`);
+      await wake(page);
+      continue;
+    }
+    if (!clicked) {
+      lines.push(`${label}: could not be clicked (covered or moving)`);
+      continue;
+    }
+    const opened = await page.evaluate(visibleNow);
+    const changes = await page.evaluate(pageChanges, { before, after: opened, limit: CLICK_LIMIT });
+    lines.push(`${label}:`);
+    lines.push(...stopped, `  wait ${open.wait}ms after click`);
+    printRuns(lines, open.runs, '  ');
+    printChanges(lines, changes, '  ');
+
+    if (!changes.appeared.length && !changes.disappeared.length) {
+      await h.dispose();
+      continue;
+    }
+
+    const wantShot = options.shots && shots < MAX_SHOTS && changes.clip;
+    const openShot = wantShot ? await page.screenshot({ clip: changes.clip, timeout: 5000 }).catch(() => null) : null;
+    const scrollY = await page.evaluate(() => scrollY);
+
+    // Closing: Escape first, then a second click on the same element.
+    let how = 'Escape';
+    let close = await actAndWait(page, state, () => page.keyboard.press('Escape'));
+    const stillOpen = async () => {
+      const now = new Set(await page.evaluate(visibleNow));
+      return changes.appearedIds.some((id) => now.has(id));
+    };
+    if (changes.appearedIds.length && (await stillOpen())) {
+      how = 'clicking again';
+      close = await actAndWait(page, state, () => h.click({ timeout: 2000 }).catch(() => {}));
+      await stayOnPage(page, state);
+    }
+    let closed = !changes.appearedIds.length || !(await stillOpen());
+    if (closed) {
+      const after = await page.evaluate(visibleNow);
+      const closing = await page.evaluate(pageChanges, { before: opened, after, limit: CLICK_LIMIT });
+      lines.push(`  closed by ${how}: wait ${close.wait}ms after close`);
+      printRuns(lines, close.runs, '    ');
+      printChanges(lines, closing, '    ');
+    } else {
+      lines.push('  still open after Escape and a second click: reloaded the page');
+      await reload(page, state);
+      await wake(page);
+    }
+
+    if (openShot) {
+      await page.evaluate((y) => scrollTo(0, y), scrollY);
+      await page.mouse.move(0, 0);
+      await page.waitForTimeout(100);
+      const restShot = await page.screenshot({ clip: changes.clip, timeout: 5000 }).catch(() => null);
+      if (restShot) {
+        shots++;
+        const file = `${pageName(path)}-click-${shots}_${width}`;
+        fs.writeFileSync(new URL(`${file}_0.png`, shotsDir), restShot);
+        fs.writeFileSync(new URL(`${file}_1.png`, shotsDir), openShot);
+        lines.push(`  screenshots: out/shots/${tag}/${file}_0.png (rest), ${file}_1.png (open)`);
+      }
+    }
+    await h.dispose();
+  }
+  lines.push(`(${n} clicked)`);
+}
+
 const browser = await chromium.launch();
 for (const path of paths) {
   for (const width of widths) {
     const page = await browser.newPage({ viewport: { width, height: 900 } });
     await page.goto(base + path, { waitUntil: 'networkidle', timeout: 60000 }).catch(() => {});
-    // Live's scripts wait for the first mouse move or scroll.
-    await page.mouse.move(100, 100);
-    await page.mouse.wheel(0, 50);
-    // Then off every element, so the first one hovered is read at rest.
-    await page.mouse.move(0, 0);
-    await page.waitForTimeout(2500);
-    await page.evaluate(() => scrollTo(0, 0));
+    await wake(page);
 
     const lines = [`${path} @ ${width}px`, '', '## Transitions and animations'];
     const moving = await page.evaluate(() => {
@@ -187,6 +320,7 @@ for (const path of paths) {
       }
     }
     lines.push(`(${n} hovered)`);
+    if (options.click) await clicks(page, path, width, lines);
 
     const name = pageName(path) + '_' + width + '_motion';
     fs.writeFileSync(new URL(name + '.txt', out), lines.join('\n') + '\n');

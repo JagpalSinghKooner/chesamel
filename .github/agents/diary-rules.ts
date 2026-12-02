@@ -95,6 +95,14 @@ export function pmFeedback(author: string | null | undefined, body: string | nul
 }
 
 /**
+ * A comment typed on a ticket that carried `needs-info` when it was posted is
+ * the Project Manager's answer to a Role's question, a decision rather than
+ * Feedback on its work, so it gets no Diary entry (decided 2 Dec 2026 on #81's
+ * report). Lessons are drawn only from Feedback (#26, ADR-0003).
+ */
+export const answersQuestion = (labelsAtComment: string[]) => labelsAtComment.includes('needs-info');
+
+/**
  * The child ticket a Coordinator send-back names (Q2): exactly one
  * `Sent back: #<n>` line in a ticket chesamel-bot opened, else null.
  */
