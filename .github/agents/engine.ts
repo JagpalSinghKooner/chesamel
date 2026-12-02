@@ -10,7 +10,8 @@
 //   report.ts      .github/workflows/role-developer.yml  caps, stops and freed slots
 //   mark-rebase.ts .github/workflows/role-developer.yml  the neutral `Rebase` check
 //
-// role-content-writer.yml (#80) runs the same four scripts with ROLE=content-writer.
+// role-content-writer.yml (#80) and role-seo-specialist.yml (#82) run the same
+// four scripts with ROLE=content-writer and ROLE=seo-specialist.
 //
 // The Reviewer's rules (#24) are in review-rules.ts, the Coordinator's (#79)
 // in coordinator-rules.ts.
@@ -155,19 +156,24 @@ export const roleOf = (labels: string[]): string | null => {
 /** A Role's workflow file (Q10). */
 export const roleWorkflow = (role: string) => `role-${role}.yml`;
 
-/** A Role's name in prose and run names: `content-writer` -> `Content Writer`. */
+/**
+ * A Role's name in prose and run names: `content-writer` -> `Content Writer`,
+ * `seo-specialist` -> `SEO Specialist`. It must match each workflow's
+ * `run-name`, since fix-run de-duplication looks runs up by it (#82).
+ */
+const ACRONYMS: Record<string, string> = { seo: 'SEO' };
 export const roleTitle = (role: string) =>
   role
     .split('-')
-    .map((w) => w.charAt(0).toUpperCase() + w.slice(1))
+    .map((w) => ACRONYMS[w] ?? w.charAt(0).toUpperCase() + w.slice(1))
     .join(' ');
 
 /**
  * The Roles that open pull requests (`agent-pr`), so their tickets get fix
  * rounds, restarts on an open pull request and rebases, each worked by the
- * ticket's own Role (#80 Q67). The SEO Specialist joins with #82.
+ * ticket's own Role (#80 Q67).
  */
-export const PR_ROLES = ['developer', 'content-writer'] as const;
+export const PR_ROLES = ['developer', 'content-writer', 'seo-specialist'] as const;
 
 /** The ticket's Role when it is one that opens pull requests, else null. */
 export const prRole = (labels: string[]): string | null => {
@@ -344,9 +350,24 @@ export function contentWriterTools(ticket: number) {
   return { allowed, banned };
 }
 
+/**
+ * The SEO Specialist's tools (#82 Q85): the Developer's, plus WebFetch on
+ * live chesamel.com only, as the Content Writer's. Exact titles, descriptions,
+ * share images and addresses come from `npm run seo:live` and
+ * `npm run inventory`, which `npm run` already allows. No image copier: share
+ * images are fetched by seo:live.
+ */
+export function seoSpecialistTools(ticket: number) {
+  const dev = developerTools(ticket);
+  const allowed = [...dev.allowed, 'WebFetch(domain:chesamel.com)', 'WebFetch(domain:www.chesamel.com)'];
+  const banned = dev.banned.filter((b) => b !== 'WebFetch');
+  return { allowed, banned };
+}
+
 /** The allowed and banned tools for a Role that opens pull requests. */
 export function roleTools(role: string, ticket: number) {
   if (role === 'developer') return developerTools(ticket);
   if (role === 'content-writer') return contentWriterTools(ticket);
+  if (role === 'seo-specialist') return seoSpecialistTools(ticket);
   throw new Error(`No tool list for the ${role} Role`);
 }
