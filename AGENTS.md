@@ -36,6 +36,8 @@ Tickets are run by Site Agents on GitHub Actions (`anthropics/claude-code-action
 
 **Workflow files** are pushed only by `chesamel-maintainer`, never `chesamel-bot`: `export GH_TOKEN=$(node scripts/bot-token.mjs --maintainer)`, which the Mac's Keychain asks the Project Manager to allow each time. Secrets live only in the `agents` environment, usable from `main` alone.
 
+**Allowed bots** (#217): every workflow that runs claude-code-action lists `allowed_bots: chesamel-bot,chesamel-maintainer,github-actions`, so a pull request whose latest push is by `chesamel-maintainer` still gets its `Agent review`. `tests/site-agents-allowed-bots.spec.ts` checks every such workflow, so a new Role's can't miss it. Who may start a Role is unchanged.
+
 **Role folders:** each Role reads its own folder and nothing from another's (#23). The Developer: `site-agents/developer/` (`role.md`, `lessons.md`). The Reviewer: `site-agents/reviewer/`. The Coordinator: `site-agents/coordinator/`. The Content Writer: `site-agents/content-writer/`. The SEO Specialist: `site-agents/seo-specialist/`. Every Role first loads `site-agents/company-knowledge.md`. Only the Project Manager changes them (`.github/CODEOWNERS`).
 
 **The engine** (#17, #24, #79): five workflows, with their rules in `.github/agents/engine.ts`, `.github/agents/review-rules.ts` and `.github/agents/coordinator-rules.ts`, and tests in `tests/site-agents-engine.spec.ts`, `tests/site-agents-review.spec.ts` and `tests/site-agents-coordinator.spec.ts`.

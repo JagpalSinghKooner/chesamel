@@ -227,10 +227,11 @@ jobs:
         with:
           claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
           github_token: ${{ steps.token.outputs.token }}
-          # The CI run's actor is the Project Manager or chesamel-bot; a manual
-          # run's is the Project Manager, and a swept run's github-actions
-          # (#219). The gate already refused anyone else.
-          allowed_bots: chesamel-bot,github-actions
+          # The CI run's actor is whoever pushed last: the Project Manager,
+          # chesamel-bot or, on a bootstrap pull request, chesamel-maintainer
+          # (#217); a manual run's is the Project Manager, and a swept run's
+          # github-actions (#219). The gate already refused anyone else.
+          allowed_bots: chesamel-bot,chesamel-maintainer,github-actions
           settings: ${{ steps.tools.outputs.settings }}
           claude_args: ${{ steps.tools.outputs.args }}
           prompt: |

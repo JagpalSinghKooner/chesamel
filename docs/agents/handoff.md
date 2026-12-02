@@ -6,6 +6,8 @@ Tickets are run by Site Agents on GitHub Actions, posting as `chesamel-bot`, not
 
 **A local window or Deciding chat posts as `chesamel-bot`**, never with the Project Manager's login: run `export GH_TOKEN=$(node scripts/bot-token.mjs)` first (#23; it mints a one-hour App token from the key in the Mac's Keychain) and commit as `chesamel-bot[bot]`. To push files under `.github/workflows/`, use `node scripts/bot-token.mjs --maintainer` instead and commit as `chesamel-maintainer[bot]`; the Keychain asks the Project Manager each time, and `chesamel-bot` can never push a workflow. A window posts only as an App. The repo is public: nothing confidential goes in a ticket, comment or commit.
 
+**After a maintainer push** (#217), no `chesamel-bot` commit is needed on top: `review.yml`'s Reviewer lists `chesamel-maintainer` in `allowed_bots`, so a CI run started by that push still gets its `Agent review`.
+
 **Using `scripts/bot-token.mjs`** (#23). It needs only Node, and reads the App ID and private key from the Keychain entries #74 made. The token lasts one hour and covers this repo only, with downscoped rights: Contents, Issues and Pull requests write for `chesamel-bot`; Contents, Pull requests and Workflows write for `--maintainer`. Neither can ever post a check run. Set the git author to match the token:
 
 - `chesamel-bot`: `git config user.name 'chesamel-bot[bot]'` and `git config user.email '362847753+chesamel-bot[bot]@users.noreply.github.com'`.
