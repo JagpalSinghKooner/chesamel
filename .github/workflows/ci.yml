@@ -6,10 +6,19 @@ on:
     branches: [main]
 
 jobs:
-  test:
-    name: Build and test
+  # #164: the Playwright run is split across 3 parallel shards, each building
+  # and serving the site itself (playwright.config.ts's webServer), so the
+  # slowest finishes well under its cap. `Build and test` below is the one
+  # result the ruleset requires; the shards are never required by name.
+  shard:
+    name: Test shard ${{ matrix.shard }} of 3
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    strategy:
+      # Let every shard finish, so each failing one uploads its report (Q3).
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3]
     permissions:
       contents: read
       pull-requests: read # the changed files, for "Docs only?"
@@ -49,13 +58,14 @@ jobs:
       - run: npm ci
         if: steps.docs.outputs.only != 'true'
 
+      # Whole-repo checks take seconds, so they run once, in shard 1.
       - run: npm run check
-        if: steps.docs.outputs.only != 'true'
+        if: steps.docs.outputs.only != 'true' && matrix.shard == 1
 
       # ADR-0005's Toolkit rules: no inline svg, hex, stray @keyframes or
       # arbitrary sizes in our Components and layouts. Prints file and line.
       - run: npm run check:toolkit
-        if: steps.docs.outputs.only != 'true'
+        if: steps.docs.outputs.only != 'true' && matrix.shard == 1
 
       # #132 Q4: Ubuntu's package servers sometimes time out (#25), so up to 3 tries.
       - name: Install Chromium (up to 3 tries)
@@ -67,8 +77,9 @@ jobs:
           done
           exit 1
 
-      # Builds the site, serves dist/, then runs the smoke, axe and URL parity tests.
-      - run: npm test
+      # Builds the site, serves dist/, then runs this shard's third of the
+      # smoke, axe and URL parity tests, with 2 workers (#145).
+      - run: npm test -- --shard=${{ matrix.shard }}/3
         if: steps.docs.outputs.only != 'true'
 
       - name: Docs only, so nothing to build or test
@@ -78,9 +89,26 @@ jobs:
       - uses: actions/upload-artifact@v7
         if: failure()
         with:
-          name: playwright-report
+          name: playwright-report-shard-${{ matrix.shard }}-of-3
           path: playwright-report/
           retention-days: 14
+
+  # The required check (#164). always(): without it a failed shard would leave
+  # this job skipped, and the ruleset counts a skipped required check as passed.
+  test:
+    name: Build and test
+    needs: shard
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions: {}
+    steps:
+      - name: Every shard passed
+        env:
+          SHARDS: ${{ needs.shard.result }}
+        run: |
+          echo "Test shards: $SHARDS"
+          [ "$SHARDS" = success ] || { echo "::error::A test shard ended $SHARDS, so Build and test fails. Its report is the run's playwright-report-shard-<n>-of-3 artifact."; exit 1; }
 
   preview-parity:
     name: URL parity on Preview
