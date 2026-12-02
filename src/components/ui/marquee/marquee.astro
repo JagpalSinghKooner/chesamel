@@ -86,7 +86,11 @@ const {
         "[data-marquee-viewport]"
       ).map((viewport) => ({
         viewport,
-        ownTabIndex: !viewport.hasAttribute("tabindex"),
+        // Chesamel patch (ADR-0005): the markup gives a row the marquee owns
+        // a tab stop marked `data-marquee-tabindex` (see marquee-content).
+        ownTabIndex:
+          viewport.hasAttribute("data-marquee-tabindex") ||
+          !viewport.hasAttribute("tabindex"),
       }))
       // Moving content needs a way to pause it, so a marquee without an
       // enabled toggle stays static. Focus, dragging and the toggle pause it until the toggle
