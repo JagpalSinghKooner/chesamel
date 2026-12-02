@@ -12,11 +12,14 @@
 //   dispatcher starts the next frontier ticket (Q76).
 //
 // A cap hit, a failed run or output that doesn't validate adds `needs-human`
-// and frees the slot.
+// and frees the slot. So does a Required step (`## Required steps` in
+// run-designer.md) whose command was refused and never ran afterwards, even
+// when the answer is a Brief (#171 Q2): no Brief is posted from such a run.
 
 import { existsSync, readFileSync, statSync } from 'node:fs';
 import { BOT, IN_PROGRESS, NEEDS_HUMAN, NEEDS_INFO, PROJECT_MANAGER, parentDone, whichCap } from './engine.ts';
 import { decode, render } from './run-summary.ts';
+import { blockedReason } from './required-steps.ts';
 import { quietMentions } from './coordinator-rules.ts';
 import {
   DESIGNER_TIMEOUT_MINUTES,
@@ -49,6 +52,8 @@ async function freeSlot(why: string) {
 
 // #156: why the run ended, quoted in a stop comment.
 const summary = render(decode(process.env.SUMMARY));
+// #171 Q2: Required steps the run was refused and never did.
+const blocked = decode(process.env.SUMMARY)?.blocked ?? [];
 
 async function stop(why: string) {
   await post(`/issues/${ticket}/labels`, { labels: [NEEDS_HUMAN] });
@@ -120,6 +125,7 @@ async function main() {
   const capHit = whichCap(env('CAP'), env('RESULT'), Number(env('MINUTES') || 0), DESIGNER_TIMEOUT_MINUTES);
   if (capHit) return stop(capHit === 'turns' ? 'it hit the turn cap (80, Q75).' : `it hit the time cap (${DESIGNER_TIMEOUT_MINUTES} minutes, Q75).`);
   if (env('RESULT') !== 'success') return stop('it failed before it answered.');
+  if (blocked.length) return stop(blockedReason(blocked));
   const file = env('OUTPUT_FILE');
   if (!file || !existsSync(file)) return stop('it gave no answer.');
 

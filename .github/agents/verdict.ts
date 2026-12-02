@@ -8,6 +8,11 @@
 //   (repository_dispatch, kind `fix`) or, at the cap or a failed run, adds
 //   `needs-human` to the ticket and the pull request and @mentions the
 //   Project Manager (Q2 to Q8);
+// - #171 Q3: a `blocked` verdict (the Reviewer couldn't do a Required step),
+//   or Q2's backstop (the review job's run summary shows a Required command
+//   refused and never run afterwards): `Agent review` red as `Blocked`, never
+//   a pass and never a fix round; on an `agent-pr` pull request `needs-human`
+//   on the ticket and the pull request;
 // - on a send-back whose ticket has one `role:` label, writes the Diary entry
 //   (#25): `design-brief` findings to the Designer's Diary when a Designer
 //   ticket blocks the ticket, the rest to the ticket's Role (Q1, decision 34).
@@ -20,6 +25,8 @@ import { existsSync, readFileSync } from 'node:fs';
 import { BOT, EVENT_TYPE, IN_PROGRESS, NEEDS_HUMAN, prRole, whichCap, type Payload } from './engine.ts';
 import { all, api, labels, post, removeLabel, repo, type Issue } from './github.ts';
 import { diaryRole, reviewFeedback, routeFindings } from './diary-rules.ts';
+import { decode, renderBlocked } from './run-summary.ts';
+import { blockedReason } from './required-steps.ts';
 import { writeEntry } from './diary.ts';
 import {
   AGENT_REVIEW,
@@ -82,6 +89,9 @@ function judge(): { outcome: Outcome; verdict?: Verdict; reasons?: string[]; pro
   if (cap === 'turns') return { outcome: 'run-failed', problem: 'it hit the turn cap (`--max-turns 80`)' };
   if (cap === 'time') return { outcome: 'run-failed', problem: `it hit the time cap (\`timeout-minutes: ${REVIEW_TIMEOUT_MINUTES}\`)` };
   if (env('RESULT') !== 'success') return { outcome: 'run-failed', problem: `the review job ended as ${env('RESULT') || 'unknown'}` };
+  // #171 Q2: a Required command refused and never run afterwards blocks, whatever the verdict says.
+  const blocked = decode(env('SUMMARY'))?.blocked ?? [];
+  if (blocked.length) return { outcome: 'blocked', problem: `${blockedReason(blocked)}\n\n${renderBlocked(blocked)}` };
   const file = env('VERDICT_FILE');
   const raw = file && existsSync(file) ? readFileSync(file, 'utf8') : '';
   const schema = JSON.parse(readFileSync('.github/agents/review-verdict.schema.json', 'utf8')) as Schema;
@@ -116,7 +126,16 @@ async function main() {
     await dispatch({ kind: 'fix', ticket: ticket!, actor: BOT, message: String(number) });
   }
   if (action.do === 'escalate') {
-    const reason = j.outcome === 'run-failed' ? j.problem! : j.outcome === 'red-check' ? j.reasons!.join('; ') : j.verdict!.summary;
+    const reason =
+      j.outcome === 'run-failed'
+        ? j.problem!
+        : j.outcome === 'red-check'
+          ? j.reasons!.join('; ')
+          : j.outcome === 'blocked'
+            ? j.verdict?.blocked
+              ? `"${j.verdict.blocked.step}": ${j.verdict.blocked.error}` // #171 Q3
+              : j.problem!
+            : j.verdict!.summary;
     await post(`/issues/${ticket}/labels`, { labels: [NEEDS_HUMAN] });
     await post(`/issues/${number}/labels`, { labels: [NEEDS_HUMAN] });
     await post(`/issues/${ticket}/comments`, { body: escalation({ ticket: ticket!, pr: number, why: action.why, reason: quiet(reason), run }) });

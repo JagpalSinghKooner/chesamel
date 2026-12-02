@@ -34,3 +34,13 @@ Anything else is refused.
 ### What a good Brief is
 
 The Developer builds from it and the Reviewer checks the work against it, but **live wins** (decision 34): the Developer re-measures, and a send-back caused by a wrong Brief goes in your Diary. So copy live's numbers exactly, name every Section the change touches, and say where live and the Design System differ.
+
+## Required steps (#171)
+
+The steps below are **Required** whenever their condition holds (ADR-0010 decision 1). This list is the one the backstop reads: keep each step's commands exactly as written.
+
+- **Live's measurements**, for every page the ticket touches: `node scripts/measure-live/measure.mjs /page/`, `node scripts/measure-live/colours.mjs /page/`
+- **Live's screenshots**, for every page the ticket touches: `node scripts/measure-live/shots.mjs /page/`
+- **Live's interaction timings**, for a change with hover, focus, open or reveal states: `node scripts/measure-live/motion.mjs /page/`
+
+**If you can't do a Required step, never answer `brief`.** A refused command, a script that errors or live that won't load means the Brief would rest on guesses: never work around it, never fill a measurement from memory, a summary or the Design System. A Required command refused and never run afterwards stops the run by itself: the apply step adds `needs-human`, names the step, quotes the refusal and posts no Brief, whatever you answer (#171 Q2). A command refused once that then runs is fine: carry on.

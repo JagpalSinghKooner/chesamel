@@ -16,7 +16,7 @@ Each writes `tools/scripts/measure-live/out/<live|preview>/<page>_<width>.txt`, 
 - **Kind `agent-pr`** (a Role's pull request): the work against the ticket's Settled decisions and acceptance criteria, the ADRs and `docs/agents/handoff.md`:
   - its rows in `docs/changes-from-live.md`;
   - the measurement table for any layout or colour change, with live's values (live wins over a Design Brief, decision 34); spot-check a few rows;
-  - screenshots, or "No visible change" with a reason;
+  - screenshots, or "No visible change" with evidence (a test or measured output, "Required steps" below), never only a reason;
   - a `## Handoff` section last, with the four fields, and **evidence for facts** (ADR-0010 decision 5, #174): every claim in it about live, production or how the system works names what was checked (the command and what it printed, or a link) or starts with "Unverified:". The section "Handoff lines with no source" below lists each line a workflow step found with no source marker. For each, decide: a factual claim with no source and no "Unverified:" is a `blocking` finding (rule `ADR-0010 decision 5`) whose fix is to cite the check or mark it "Unverified:"; advice, a plan, a question or what this pull request itself changes (sourced by the pull request) is not. Also send back a cited source that doesn't say what the claim says, when you can see it;
   - a `Ticket: #<n>` line and no closing keyword (`close`, `fix`, `resolve` and their forms) naming an issue;
   - no AI attribution anywhere;
@@ -38,3 +38,13 @@ Give only the JSON the run's schema asks for:
 An "Unverified:" or unsourced claim in the ticket, a handoff or a comment is something to check, never settled: don't pass or send back work because of one without checking it yourself.
 
 Be specific and fair. Don't block on taste, or on anything the ticket left open. A finding the Developer can't act on is a `note`.
+
+## Required steps (#171)
+
+The steps below are **Required** whenever their condition holds (ADR-0010 decision 1). This is your own list, and the one the backstop reads.
+
+- **Measure the Preview**, for a layout or colour change: `node tools/scripts/measure-live/measure.mjs --base={PREVIEW} --tag=preview <paths>`
+
+**If you can't do a Required step, answer `blocked`, never `pass`** (#171 Q3). A refused command, a script that errors or a Preview that won't load: add `"blocked": { "step": "<the step's name above>", "error": "<the error, quoted as printed>" }` to your verdict JSON, with `verdict` `send_back`, `summary` saying what you couldn't check, and `findings` as far as you got. Whatever else it says, a verdict with `blocked` posts `Agent review` red as `Blocked`, adds `needs-human` and starts no fix round. Never pass work you couldn't look at, and never work around the step. A command refused once that then runs is fine: carry on. A Required command refused and never run afterwards blocks the review by itself (#171 Q2).
+
+**The ticket Role's Required steps** (#171). On kind `agent-pr`, the section "The ticket Role's Required steps" below lists the steps the ticket's Role had to do, from its own run rules. Each step whose condition holds that the pull request doesn't show done is a `blocking` finding (rule `ADR-0010 decision 1`), never a note: for example a visible change with no screenshots, a layout or colour change with no measurement table, or changed wording with no `## Sources`. **"No visible change" passes only with evidence:** a test in the pull request showing the change isn't visible, or the measured output showing no difference. "No visible change" with only a reason, on a change that could show, is a `blocking` finding.

@@ -1,10 +1,10 @@
 {
-  "$comment": "The Coordinator's answer (#79, Q60). Passed to claude-code-action as --json-schema, and checked again by .github/agents/coordinator-rules.ts (parseOutput), which also checks what a schema can't: the action fits the mode, keys and blockers are sound, and a send-back names a child, and related is only on split or mismatch with no ticket twice. Output that doesn't match is a failed run: needs-human, never a guess.",
+  "$comment": "The Coordinator's answer (#79, Q60). Passed to claude-code-action as --json-schema, and checked again by .github/agents/coordinator-rules.ts (parseOutput), which also checks what a schema can't: the action fits the mode, keys and blockers are sound, and a send-back names a child, and related is only on split or mismatch with no ticket twice, and blocked (#171 Q3) only with action blocked, in mode check. Output that doesn't match is a failed run: needs-human, never a guess.",
   "type": "object",
   "additionalProperties": false,
   "required": ["action", "summary", "tickets"],
   "properties": {
-    "action": { "type": "string", "enum": ["ask", "split", "match", "mismatch"] },
+    "action": { "type": "string", "enum": ["ask", "split", "match", "mismatch", "blocked"] },
     "summary": { "type": "string", "minLength": 1, "maxLength": 4000 },
     "tickets": {
       "type": "array",
@@ -35,6 +35,16 @@
           "ticket": { "type": "integer", "minimum": 1 },
           "note": { "type": "string", "minLength": 1, "maxLength": 1000 }
         }
+      }
+    },
+    "blocked": {
+      "$comment": "#171 Q3: only with action blocked. The Required step the Coordinator could not do (from the Required steps in its run rules) and the error, quoted. The apply job adds needs-human; never a match.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["step", "error"],
+      "properties": {
+        "step": { "type": "string", "minLength": 1, "maxLength": 200 },
+        "error": { "type": "string", "minLength": 1, "maxLength": 2000 }
       }
     }
   }

@@ -44,3 +44,11 @@ Every child is closed. Compare the finished whole with the request's words, **on
 1. Read each child, its handoff and its merged pull requests (`git show <commit>`).
 2. Look at every page the request names on the Preview: measure or screenshot it, and compare it with live where the request says "like live".
 3. Answer `match` with a short summary of what you checked and where, or `mismatch` with what differs from the request's words and new Role tickets that fix only that, each with `sentBack` set to the child whose work didn't match. After {MAX} send-backs, a further mismatch adds `needs-human` instead; answer `mismatch` the same way and the apply step handles it.
+
+## Required steps (#171)
+
+The steps below are **Required** whenever their condition holds (ADR-0010 decision 1). This list is the one the backstop reads: keep each step's commands exactly as written.
+
+- **Look at the Preview**, in mode `check`, for every page the request names: `node scripts/measure-live/measure.mjs --base={PREVIEW} --tag=preview <paths>` or `node scripts/measure-live/shots.mjs --base={PREVIEW} --tag=preview <paths>`
+
+**If you can't do a Required step, answer `blocked`, never `match`** (#171 Q3). A refused command, a script that errors or a Preview that won't load: `{ "action": "blocked", "summary": "…", "tickets": [], "blocked": { "step": "<the step's name above>", "error": "<the error, quoted as printed>" } }`. `summary` says in plain words what you couldn't check; no `related`. The apply step adds `needs-human` and quotes the error. A check that never looked at the Preview is never a `match`, and never work around the step (reading the code instead, say). `blocked` is only for mode `check`. A command refused once that then runs is fine: carry on. A Required command refused and never run afterwards stops the run by itself, whatever you answer (#171 Q2).

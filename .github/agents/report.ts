@@ -4,7 +4,11 @@
 // - a cap hit or a failed run: `needs-human` and a comment naming the cap or the run;
 // - a `needs-info` or `needs-human` stop: the slot is freed;
 // - a build that opened its pull request: `agent-pr` is made sure of;
-// - a build that ended with neither: `needs-human`.
+// - a build that ended with neither: `needs-human`;
+// - #171 Q2: a Required step whose command was refused and never ran
+//   afterwards (the run summary's `blocked`): `needs-human` on the ticket and
+//   each of its open pull requests, naming the step and quoting the refusal,
+//   even when a pull request opened.
 //
 // Freeing a slot removes `in-progress` and fires `freed`, so the dispatcher
 // starts the next frontier ticket. It never checks out the pull request.
@@ -12,6 +16,7 @@
 import { AGENT_PR, BOT, IN_PROGRESS, NEEDS_HUMAN, NEEDS_INFO, PROJECT_MANAGER, whichCap } from './engine.ts';
 import { all, api, dispatch, labels, post, removeLabel, type Issue } from './github.ts';
 import { decode, render } from './run-summary.ts';
+import { blockedReason } from './required-steps.ts';
 
 const ticket = Number(process.env.TICKET);
 const mode = process.env.MODE ?? 'build';
@@ -22,6 +27,8 @@ const skipped = process.env.SKIPPED ?? '';
 const run = process.env.RUN_URL ?? '';
 // #156: why the run ended, quoted in a stop comment.
 const summary = render(decode(process.env.SUMMARY));
+// #171 Q2: Required steps the run was refused and never did.
+const blocked = decode(process.env.SUMMARY)?.blocked ?? [];
 if (!ticket) throw new Error('TICKET is required');
 
 const CAPS = { turns: 'the turn cap (`--max-turns 300`)', time: 'the time cap (`timeout-minutes: 120`)' } as const;
@@ -33,6 +40,8 @@ async function freeSlot(why: string) {
 
 async function stop(text: string) {
   await post(`/issues/${ticket}/labels`, { labels: [NEEDS_HUMAN] });
+  // #171 Q2: a skipped Required step holds the pull request too, so it can't merge as if done.
+  if (blocked.length) for (const p of await ownPulls()) await post(`/issues/${p.number}/labels`, { labels: [NEEDS_HUMAN] });
   await post(`/issues/${ticket}/comments`, { body: `@${PROJECT_MANAGER}, ${text}\n\n${summary ? `${summary}\n\n` : ''}Run: ${run}\n\nTake \`${NEEDS_HUMAN}\` off, or comment here, to restart it from the latest \`main\` (Q14).` });
   await freeSlot(`#${ticket} stopped: needs-human`);
 }
@@ -54,6 +63,8 @@ async function main() {
     if ((await ownPulls()).length) return console.log(`#${ticket}: ${skipped}; its pull request is open`);
     return stop(`#${ticket} wasn't started: ${skipped}, but no pull request is open for it. Delete the leftover branch, then restart.`);
   }
+
+  if (blocked.length) return stop(`the ${mode} run on #${ticket} stopped: ${blockedReason(blocked)}`);
 
   if (labels(issue).some((l) => l === NEEDS_INFO || l === NEEDS_HUMAN)) return freeSlot(`#${ticket} stopped to ask`);
   if (mode !== 'build') return console.log(`#${ticket}: ${mode} run finished`);
