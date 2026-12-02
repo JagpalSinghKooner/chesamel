@@ -26,9 +26,11 @@ export type HeadingLook = keyof typeof looks;
 // Heading's `class`, with no `look`.
 
 // The title of a Page, Pillar or Service hero and a listing's hero.
-export const heroTitle = 'type-heading-1 text-5xl sm:text-6xl lg:text-7xl';
-// The title of an Insight's own page: a Blog Post, Podcast, Webinar, Report or Case Study.
-export const insightTitle = 'type-heading-1 text-4xl font-semibold sm:text-5xl';
+// Live's 82px, 48.25px on phones: type-heading-1's own sizes.
+export const heroTitle = 'type-heading-1';
+// The title of an Insight's own page: a Blog Post, Podcast, Webinar, Report or
+// Case Study. Live's 51.84px, 33.45px on phones.
+export const insightTitle = 'type-heading-1 text-insight-title-phone lg:text-insight-title';
 // Heading 3 at 20px: the heading of a card or a step.
 export const heading3Small = 'type-heading-3 text-xl';
 // Heading 3 at 24px: the heading of a panel, a tab or a Podcast episode.

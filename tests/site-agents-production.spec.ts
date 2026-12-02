@@ -4,6 +4,8 @@ import { PRODUCTION_RED as ENGINE_RED, plan } from '../.github/agents/engine';
 import { ticket } from '../.github/agents/fixtures';
 import {
   PRODUCTION_URL,
+  checkRunId,
+  checkUrl,
   failedPages,
   greenComment,
   lastGood,
@@ -95,10 +97,13 @@ test('policy: held next to a risky path still only waits, next to attribution it
   expect(report(tagged).summary).not.toContain(APPROVAL_ONLY_MARKER);
 });
 
-test('policy: run.ts reads the open production-red issue for every pull request', () => {
+test('policy: run.ts reads the production hold for every pull request', () => {
   const src = readFileSync('.github/policy/run.ts', 'utf8');
-  expect(src).toContain('input.productionRed = await productionRed()');
-  expect(src).toMatch(/issues\?state=open&labels=\$\{PRODUCTION_RED\}/);
+  expect(src).toContain('const hold = await productionRed()');
+  expect(src).toContain('input.productionRed = hold?.issue ?? null');
+  expect(src).toContain('readHold(');
+  // #218: the hold's rule reads every production-red issue, open or closed.
+  expect(readFileSync('.github/policy/hold.ts', 'utf8')).toMatch(/issues\?state=all&labels=\$\{PRODUCTION_RED\}/);
 });
 
 // The check's report
@@ -129,6 +134,39 @@ test('check: a run that broke before any test still names a failure', () => {
   expect(failedPages({ suites: [], errors: [{ message: 'net::ERR_NAME_NOT_RESOLVED\nat …' }] })).toEqual([
     { page: '(the whole run)', error: 'net::ERR_NAME_NOT_RESOLVED' },
   ]);
+});
+
+// The cache-busting query (#216): Cloudflare Pages answers a page missing from
+// the current deploy from its edge cache of an earlier deploy, so every load
+// carries `?check=<run id>`.
+
+test('check: every page URL carries the check query with the run id', () => {
+  expect(checkUrl('/', '123456')).toBe('/?check=123456');
+  expect(checkUrl('/contact/', 987)).toBe('/contact/?check=987');
+  expect(checkUrl('/404', '1')).toBe('/404?check=1');
+  expect(checkUrl('/insights/blog/page/2/', '42')).toBe('/insights/blog/page/2/?check=42');
+  // A path that already has a query keeps it.
+  expect(checkUrl('/search/?q=a', '7')).toBe('/search/?q=a&check=7');
+  // On the production host the URL is the deploy plus the path and query.
+  expect(new URL(checkUrl('/contact/', '55'), PRODUCTION_URL).href).toBe('https://chesamel.pages.dev/contact/?check=55');
+});
+
+test("check: the run id is the workflow run's id and attempt, or a timestamp for a local run", () => {
+  expect(checkRunId({ GITHUB_RUN_ID: '19876543210', GITHUB_RUN_ATTEMPT: '2' })).toBe('19876543210-2');
+  expect(checkRunId({ GITHUB_RUN_ID: '19876543210' })).toBe('19876543210-1');
+  const before = Date.now();
+  const local = Number(checkRunId({}));
+  expect(local).toBeGreaterThanOrEqual(before);
+  expect(local).toBeLessThanOrEqual(Date.now());
+});
+
+test('check: production.spec.ts loads every page through checkUrl, never a bare path', () => {
+  const spec = readFileSync('tests/production.spec.ts', 'utf8');
+  const gotos = spec.match(/page\.goto\([^)]*\)/g) ?? [];
+  expect(gotos.length).toBeGreaterThan(0);
+  for (const g of gotos) expect(g).toMatch(/^page\.goto\(checkUrl\(path, runId\)/);
+  expect(spec).toContain('const runId = checkRunId();');
+  expect(spec).not.toMatch(/\.(request|fetch|get)\(/);
 });
 
 // The rollback's choices
@@ -251,6 +289,9 @@ test('production-hold.yml: a production-red change re-runs every Policy check, a
   expect(w).toContain("contains(github.event.issue.labels.*.name, 'production-red')");
   expect(w).toContain('PR_NUMBER=$n node .github/policy/run.ts');
   expect(w).toMatch(/ref: main\n/);
-  expect(w).not.toMatch(/secrets\.|environment:|npm (ci|install)|npx /);
+  expect(w).not.toMatch(/npm (ci|install)|npx /);
   expect(w).toContain('kind: "manual"');
+  // #218: only the comment job, as chesamel-bot, holds a secret.
+  const before = w.slice(0, w.indexOf('  comment:'));
+  expect(before).not.toMatch(/secrets\.|environment:/);
 });

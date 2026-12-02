@@ -27,8 +27,10 @@ interface Props {
   options?: EmblaOptionsType;
   // Classes for the row of slides, such as a grid where the slider is off.
   rowClass?: string;
-  // vertical: the slides move up and down in a window 460px high (live's
-  // Culture "Why Us?" list); the arrows turn to point up and down.
+  // vertical: from 1024px the slides move up and down in a window 460px high
+  // (live's Culture "Why Us?" list), the arrows pointing up and down. Below
+  // 1024px, as on live, the window grows to show every slide, one under
+  // another, so there is nothing to move and the controls stay hidden.
   orientation?: 'horizontal' | 'vertical';
   class?: string;
 }
@@ -41,7 +43,7 @@ const dark = tone === 'dark';
 const control = [
   brandButton,
   focusOutline,
-  'static my-0 size-11 shrink justify-center rounded-md bg-transparent text-[length:inherit] font-normal shadow-none transition-colors duration-300 disabled:cursor-default disabled:opacity-40',
+  'static my-0 size-11 shrink justify-center rounded-md bg-transparent text-size-inherit font-normal shadow-none transition-colors duration-300 disabled:cursor-default disabled:opacity-40',
   dark
     ? 'border-control-border-on-dark text-inverse hover:border-inverse hover:bg-panel hover:text-heading focus-visible:outline-inverse'
     : 'border-border-strong text-heading hover:border-heading hover:bg-band-dark hover:text-inverse focus-visible:outline-heading',
@@ -53,7 +55,7 @@ const control = [
     class:list={['pb-4 group-data-[orientation=horizontal]/carousel:-ms-6', rowClass]}
     viewportProps={{
       tabindex: 0,
-      class: 'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus group-data-[orientation=vertical]/carousel:h-115',
+      class: 'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus lg:group-data-[orientation=vertical]/carousel:h-115',
       'data-native-scroll': '',
     }}
   >
@@ -61,7 +63,7 @@ const control = [
   </CarouselContent>
   <div class="mt-6 flex items-center justify-end gap-4" data-controls hidden>
     <div aria-hidden="true" class:list={['h-0.5 w-full max-w-xs', dark ? 'bg-track-on-dark' : 'bg-border']}>
-      <div class:list={['h-full transition-[width] duration-300', dark ? 'bg-inverse' : 'bg-primary']} data-progress></div>
+      <div class:list={['h-full transition-width duration-300', dark ? 'bg-inverse' : 'bg-primary']} data-progress></div>
     </div>
     <CarouselPrevious aria-label="Previous" class:list={control}><span aria-hidden="true" class="inline-block rtl:-scale-x-100 group-data-[orientation=vertical]/carousel:rotate-90" data-arrow>←</span></CarouselPrevious>
     <p class:list={['min-w-12 text-center text-sm font-semibold tabular-nums', dark ? 'text-inverse' : 'text-heading']} data-slide-count></p>

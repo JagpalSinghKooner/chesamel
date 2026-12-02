@@ -28,7 +28,7 @@ const { items, layout, tone = 'light', labelledby, perPage = 9, pagerLabel = 'Pa
 const sliderTone = tone === 'light' ? 'light' : 'dark';
 const lastPage = Math.ceil(items.length / perPage);
 // How each layout draws its cards (SectionCard's variants).
-const variants = { grid: 'ruled', slider: 'row', beside: 'plain', rows: 'row', vertical: 'plain', boxes: 'box', paged: 'ruled' } as const;
+const variants = { grid: 'ruled', slider: 'row', beside: 'plain', rows: 'benefit', vertical: 'plain', boxes: 'box', paged: 'ruled' } as const;
 const variant = variants[layout];
 ---
 

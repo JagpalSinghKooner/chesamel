@@ -35,8 +35,8 @@ interface Props {
 const { headingLevel = 2, id = 'how-we-add-value' } = Astro.props;
 ---
 
-<Band labelledby={id} tone="muted" data-component="pillar-cards">
-  <Container class="grid gap-12 lg:grid-cols-[3fr_2fr] lg:items-center">
+<Band labelledby={id} tone="muted" space="126" data-component="pillar-cards">
+  <Container class="grid gap-12 lg:grid-cols-pillars lg:items-center">
     <div>
       <Heading level={headingLevel} look="heading-2" id={id}>How we add value</Heading>
       <p class="mt-6 max-w-md">
@@ -60,7 +60,7 @@ const { headingLevel = 2, id = 'how-we-add-value' } = Astro.props;
                   brandCard,
                   focusOutline,
                   'group h-full flex-row items-center gap-5 border border-border-soft px-4 py-4.5 text-heading transition-colors duration-300 focus-visible:outline-focus md:aspect-square md:flex-col md:justify-center md:text-center',
-                  'hover:border-pillar-fill hover:bg-pillar-fill hover:text-inverse focus-visible:border-pillar-fill focus-visible:bg-pillar-fill focus-visible:text-inverse',
+                  'hover:border-pillar-fill hover:bg-pillar-fill hover:text-on-pillar-fill focus-visible:border-pillar-fill focus-visible:bg-pillar-fill focus-visible:text-on-pillar-fill',
                 ]}
                 data-component="pillar-card"
                 data-accent={p.accent}

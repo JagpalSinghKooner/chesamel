@@ -14,7 +14,8 @@
 //   GITHUB_TOKEN=… GITHUB_REPOSITORY=owner/repo PR_NUMBER=123 node .github/policy/run.ts
 //   DRY_RUN=1 prints the result instead of posting it.
 
-import { COMMENT_MARKER, PRODUCTION_RED, PROJECT_MANAGER, evaluate, report, type ChangedFile, type PolicyInput, type Review } from './policy.ts';
+import { COMMENT_MARKER, PROJECT_MANAGER, evaluate, report, type ChangedFile, type PolicyInput, type Review } from './policy.ts';
+import { readHold, type Hold } from './hold.ts';
 import { isContentFile, ticketOf, type ScopeInput, type Scopes } from './scope.ts';
 
 const token = process.env.GITHUB_TOKEN ?? '';
@@ -112,12 +113,9 @@ async function roleScope(pr: Pull, files: ChangedFile[], mergeBase: () => Promis
   return input;
 }
 
-/** #175: the open `production-red` issue's number, if any. */
-async function productionRed(): Promise<number | null> {
-  const open = (await all<{ number: number; pull_request?: unknown }>(`/repos/${repo}/issues?state=open&labels=${PRODUCTION_RED}`, 100)).filter(
-    (i) => !i.pull_request,
-  );
-  return open.length ? Math.min(...open.map((i) => i.number)) : null;
+/** #175, #218: what holds production (hold.ts), the same rule the dispatcher and the status issue read. */
+async function productionRed(): Promise<Hold | null> {
+  return readHold((path) => api(`/repos/${repo}${path}`));
 }
 
 async function main() {
@@ -155,7 +153,9 @@ async function main() {
       input.globalCss = { base: await rawStrict(path, await mergeBase()), head: await rawStrict(path, headSha) };
     }
     input.scope = await roleScope(pr, files, mergeBase);
-    input.productionRed = await productionRed();
+    const hold = await productionRed();
+    input.productionRed = hold?.issue ?? null;
+    input.productionWaitsFor = hold && !hold.open ? hold.sha : null;
 
     const result = evaluate(input);
     const output = report(result);

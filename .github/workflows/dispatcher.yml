@@ -64,6 +64,7 @@ jobs:
     timeout-minutes: 10
     permissions:
       actions: write
+      contents: read # main's head, for the production hold
       issues: write
       pull-requests: read
     steps:
@@ -71,7 +72,10 @@ jobs:
         with:
           ref: main
           persist-credentials: false
-          sparse-checkout: .github/agents
+          # dispatch.ts reads the production hold from .github/policy/hold.ts (#218).
+          sparse-checkout: |
+            .github/agents
+            .github/policy
 
       - uses: actions/setup-node@v7
         with:
@@ -93,13 +97,17 @@ jobs:
       cancel-in-progress: false
     permissions:
       actions: write
+      contents: read # main's head, for the production hold
       issues: write
     steps:
       - uses: actions/checkout@v7
         with:
           ref: main
           persist-credentials: false
-          sparse-checkout: .github/agents
+          # dispatch.ts reads the production hold from .github/policy/hold.ts (#218).
+          sparse-checkout: |
+            .github/agents
+            .github/policy
 
       - uses: actions/setup-node@v7
         with:

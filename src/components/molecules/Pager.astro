@@ -11,7 +11,7 @@
 // clicks.
 //
 // First and previous are left out on page 1, next and last on the last page,
-// and the current page carries aria-current="page". Square 44px controls with
+// and the current page carries aria-current="page". Square 42px controls (live's) with
 // a 60% Medium Grey border; the current page is Indigo.
 import Icon from '../atoms/Icon.astro';
 import { focusOutline } from '../lib/button';
@@ -36,7 +36,7 @@ const dark = tone === 'dark';
 
 const control = [
   focusOutline,
-  'grid size-11 place-items-center border text-base font-semibold transition-colors duration-300',
+  'grid size-10.5 place-items-center border text-base font-semibold transition-colors duration-300',
   'aria-[current=page]:border-primary aria-[current=page]:bg-primary aria-[current=page]:text-inverse',
   dark
     ? 'border-control-border-on-dark text-inverse hover:border-inverse focus-visible:outline-inverse'

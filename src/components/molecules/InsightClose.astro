@@ -25,6 +25,6 @@ const { share, title, back } = Astro.props;
 
 <ShareBar label={share} title={title} />
 <ButtonRow>
-  <Button href={back.href} tone="light" back>{back.label}</Button>
-  <Button href="/contact/" tone="dark">Let’s talk</Button>
+  <Button href={back.href} tone="light" size="lg" back>{back.label}</Button>
+  <Button href="/contact/" tone="dark" size="lg">Let’s talk</Button>
 </ButtonRow>

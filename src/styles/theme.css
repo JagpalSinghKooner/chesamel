@@ -104,11 +104,14 @@
   --accent-marketing-text: rgb(201 58 99);
   --accent-investment-text: rgb(20 128 92);
   --accent-hybrid-text: rgb(169 92 56);
-  /* AA: live fills tiles and tags with the accent under white text, 2.3 to 3.2:1. */
-  --accent-digital-fill: rgb(26 126 172);
-  --accent-marketing-fill: rgb(211 61 104);
-  --accent-investment-fill: rgb(21 134 97);
-  --accent-hybrid-fill: rgb(178 97 59);
+  /* Live fills tiles and tags with the accent itself (ADR-0008). */
+  --accent-digital-fill: rgb(36 173 235);
+  --accent-marketing-fill: rgb(255 74 125);
+  --accent-investment-fill: rgb(28 178 128);
+  --accent-hybrid-fill: rgb(255 138 84);
+  /* AA: live's text on a Pillar fill is white, 2.3 to 3.2:1. rgb(20 31 38) is
+     the one text colour that passes on all four, 5.2 to 7.2:1 (ADR-0008). */
+  --on-pillar-fill: rgb(20 31 38);
 
   /* Home: the hero's sliding words, on a marker in the brand palette only. */
   --hero-word: rgb(115 66 255);
@@ -315,6 +318,7 @@
   --accent-marketing-fill: #141e25;
   --accent-investment-fill: #141e25;
   --accent-hybrid-fill: #141e25;
+  --on-pillar-fill: #ffffff;
 
   --hero-word: #ffffff;
   --hero-word-digital: #ffffff;
@@ -397,8 +401,8 @@
 
 /*
   A Pillar's accent, for whatever sits inside data-accent="...": its mark
-  (`pillar`), its text (`pillar-text`) and its fill under white text
-  (`pillar-fill`). Each points at the palette's roles above, so both palettes
+  (`pillar`), its text (`pillar-text`) and its fill (`pillar-fill`), under
+  `on-pillar-fill` text. Each points at the palette's roles above, so both palettes
   fill it. `accent` in src/data/pillars.ts names the value.
 */
 [data-accent="digital"] {
@@ -513,6 +517,7 @@
   --color-accent-marketing-fill: var(--accent-marketing-fill);
   --color-accent-investment-fill: var(--accent-investment-fill);
   --color-accent-hybrid-fill: var(--accent-hybrid-fill);
+  --color-on-pillar-fill: var(--on-pillar-fill);
 
   --color-hero-word: var(--hero-word);
   --color-hero-word-digital: var(--hero-word-digital);

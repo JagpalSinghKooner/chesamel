@@ -1,0 +1,99 @@
+// The sweep job of .github/workflows/review.yml (#219). No secret: it uses the
+// workflow's own GITHUB_TOKEN, and never checks out a pull request.
+//
+// GitHub sometimes drops `workflow_run` events (about 1.5 hours on 2 Dec:
+// #200 and #201 never got a review). Every 15 minutes this finds open pull
+// requests whose head commit has CI finished but no `Agent review`, and for
+// each one `sweepAction` (review-rules.ts) picks what the gate would do:
+//
+// - retry: a red first CI attempt, re-run once (Q7), as the gate does. The
+//   retry finishing wakes the gate, or the next sweep.
+// - review: starts review.yml by `workflow_dispatch` with `pr` and
+//   `sweep: true`, the same path as a review by hand. The gate then checks
+//   everything again on that run.
+//
+// It never starts a second review: a head with `Agent review`, or a review run
+// for the pull request queued or running (read from the runs' titles), is skipped.
+//
+//   DRY_RUN=1 GITHUB_TOKEN=… GITHUB_REPOSITORY=owner/repo node .github/agents/review-sweep.ts
+
+import { appendFileSync } from 'node:fs';
+import { all, api, post } from './github.ts';
+import { AGENT_REVIEW, BOT_APP, reviewRunPull, sweepAction, type CheckRun, type SweepPull } from './review-rules.ts';
+
+const CI = 'ci.yml';
+const REVIEW = 'review.yml';
+const IN_FLIGHT = ['queued', 'in_progress', 'waiting', 'requested', 'pending'];
+
+interface Pull {
+  number: number;
+  user: { login: string } | null;
+  head: { sha: string; repo: { full_name: string } | null };
+}
+interface Run {
+  id: number;
+  status: string;
+  conclusion: string | null;
+  run_attempt: number;
+  display_title: string;
+}
+type Check = { name: string; status: string; conclusion: string | null; output?: { summary?: string | null }; app?: { slug: string } | null };
+
+const dryRun = !!process.env.DRY_RUN;
+const say = (line: string) => {
+  console.log(line);
+  if (process.env.GITHUB_STEP_SUMMARY) appendFileSync(process.env.GITHUB_STEP_SUMMARY, `- ${line}\n`);
+};
+
+/** Pull requests with a review run queued or running, from the runs' titles. */
+async function inFlight(): Promise<Set<number>> {
+  const pulls = new Set<number>();
+  for (const status of IN_FLIGHT) {
+    const { workflow_runs } = await api<{ workflow_runs: Run[] }>(`/actions/workflows/${REVIEW}/runs?status=${status}&per_page=100`);
+    for (const r of workflow_runs) {
+      const n = reviewRunPull(r.display_title);
+      if (n) pulls.add(n);
+    }
+  }
+  return pulls;
+}
+
+async function look(pr: Pull, running: Set<number>): Promise<SweepPull> {
+  const sha = pr.head.sha;
+  const { workflow_runs } = await api<{ workflow_runs: Run[] }>(`/actions/workflows/${CI}/runs?head_sha=${sha}&event=pull_request&per_page=1`);
+  const ci = workflow_runs[0];
+  const { check_runs } = await api<{ check_runs: Check[] }>(`/commits/${sha}/check-runs?filter=latest&per_page=100`);
+  const checks: CheckRun[] = check_runs.map((c) => ({ name: c.name, status: c.status, conclusion: c.conclusion, summary: c.output?.summary ?? '' }));
+  return {
+    number: pr.number,
+    author: pr.user?.login ?? '',
+    fork: pr.head.repo?.full_name !== process.env.GITHUB_REPOSITORY,
+    ci: ci ? { id: ci.id, status: ci.status, conclusion: ci.conclusion, attempt: ci.run_attempt } : null,
+    reviewed: check_runs.some((c) => c.name === AGENT_REVIEW && c.app?.slug === BOT_APP),
+    running: running.has(pr.number),
+    checks,
+  };
+}
+
+async function main() {
+  const pulls = await all<Pull>('/pulls?state=open', 300);
+  const running = await inFlight();
+  let started = 0;
+  for (const pr of pulls) {
+    const at = `#${pr.number} at ${pr.head.sha.slice(0, 7)}`;
+    const action = sweepAction(await look(pr, running));
+    if (action.do === 'skip') {
+      console.log(`${at}: skip, ${action.why}`);
+    } else if (action.do === 'retry') {
+      if (!dryRun) await post(`/actions/runs/${action.run}/rerun-failed-jobs`, {});
+      say(`${at}: ${dryRun ? '(dry run) would re-run' : 're-ran'} the red first CI attempt's failed jobs once (Q7)`);
+    } else {
+      if (!dryRun) await post(`/actions/workflows/${REVIEW}/dispatches`, { ref: 'main', inputs: { pr: String(pr.number), sweep: 'true' } });
+      say(`${at}: ${dryRun ? '(dry run) would start' : 'started'} the review its \`workflow_run\` missed`);
+      started++;
+    }
+  }
+  say(`Swept ${pulls.length} open pull request${pulls.length === 1 ? '' : 's'}; started ${started} review${started === 1 ? '' : 's'}`);
+}
+
+await main();

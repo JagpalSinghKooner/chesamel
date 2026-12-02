@@ -6,8 +6,11 @@
 // by default) and
 // `variant`, as live draws them:
 //   ruled  a rule above (the default)
-//   plain  none: a Pillar's capabilities, What We Do's Why Us
-//   row    the icon in a column of its own beside the text: benefits
+//   plain  none: What We Do's Why Us
+//   capability  plain, with live's 22px title (20.15px on phones): a Pillar's capabilities
+//   row    the icon in a column of its own beside the text: a slider's steps
+//   benefit  a row with live's 22px title and 16px text (20.15px and 14.61px
+//          on phones): Culture's Work Benefits
 //   box    a bordered box with the brandmark rings in its corner: values
 import BrandmarkRings from '../atoms/BrandmarkRings.astro';
 import Heading from '../atoms/Heading.astro';
@@ -21,9 +24,11 @@ interface Props {
   item: Extract<Section, { type: 'cards' }>['items'][number];
   tone?: OnBand;
   headingLevel?: HeadingLevel;
-  variant?: 'ruled' | 'plain' | 'row' | 'box';
+  variant?: 'ruled' | 'plain' | 'capability' | 'row' | 'benefit' | 'box';
 }
 const { item, tone = 'light', headingLevel = 3, variant = 'ruled' } = Astro.props;
+const benefit = variant === 'benefit';
+const row = variant === 'row' || benefit;
 const dark = tone !== 'light';
 // Words marked *so* in a heading: live's Indigo on light and dark bands (30px,
 // so 3.15:1 on Black passes for large text), the Indigo band's label colour on Indigo.
@@ -33,12 +38,16 @@ const box = variant === 'box';
 const shapes = {
   ruled: ['flex-col gap-3 border-t pt-5', dark ? 'border-divider-on-dark' : 'border-border'],
   plain: 'flex-col gap-2',
+  capability: 'flex-col gap-2',
   row: 'flex-row items-start gap-6 lg:gap-10',
+  benefit: 'flex-row items-start gap-6 lg:gap-10',
   box: 'relative isolate flex-col gap-5 overflow-hidden border border-border-on-dark p-8 lg:p-11',
 };
-const iconSize = variant === 'row' ? 'size-16 lg:size-22' : 'h-14 w-auto';
+const iconSize = row ? 'size-16 lg:size-22' : 'h-14 w-auto';
 // The space between the heading and its text.
-const gaps = { ruled: 'gap-3', plain: 'gap-2', row: 'gap-2', box: 'gap-5' };
+const gaps = { ruled: 'gap-3', plain: 'gap-2', capability: 'gap-2', row: 'gap-2', benefit: 'gap-2', box: 'gap-5' };
+const headingSize = box ? 'type-heading-3' : benefit || variant === 'capability' ?'type-heading-3 text-card-title-phone lg:text-card-title' : heading3Small;
+const textSize = benefit ? 'text-small-phone lg:text-base' : variant === 'row' && 'text-base';
 ---
 
 <article class:list={['flex h-full', shapes[variant]]}>
@@ -46,7 +55,7 @@ const gaps = { ruled: 'gap-3', plain: 'gap-2', row: 'gap-2', box: 'gap-5' };
   {item.image && <img src={item.image.src} alt={item.image.alt} loading="lazy" class:list={[iconSize, 'shrink-0 self-start object-contain']} />}
   {item.icon && <Icon name={item.icon} class:list={[iconSize, 'shrink-0', dark ? 'text-inverse' : 'text-heading']} stroke-width={1.25} />}
   <div class:list={['flex flex-col', gaps[variant]]}>
-    <Heading level={headingLevel} class:list={[box ? 'type-heading-3' : heading3Small, dark && 'text-inverse']}>
+    <Heading level={headingLevel} class:list={[headingSize, dark && 'text-inverse']}>
       {
         item.href ? (
           <a href={item.href} class={textLink} {...(external(item.href) && { rel: 'noopener', target: '_blank' })}>
@@ -58,6 +67,6 @@ const gaps = { ruled: 'gap-3', plain: 'gap-2', row: 'gap-2', box: 'gap-5' };
         )
       }
     </Heading>
-    {item.text && <p class:list={[box ? 'text-inverse' : textOn[tone], variant === 'row' && 'text-base']}>{item.text}</p>}
+    {item.text && <p class:list={[box ? 'text-inverse' : textOn[tone], textSize]}>{item.text}</p>}
   </div>
 </article>
