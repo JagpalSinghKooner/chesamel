@@ -25,6 +25,7 @@ import {
   numbered,
   onReview,
   parseOutput,
+  pendingDrops,
   prBody,
   removeLesson,
   type Closed,
@@ -247,6 +248,26 @@ test.describe("the Project Manager's answer (Q97)", () => {
     expect(dropsOf('Thanks.\ndrop l4, L2 and L10.')).toEqual(['L2', 'L4', 'L10']);
     expect(dropsOf('I might drop L2 later')).toEqual([]);
     expect(dropsOf('Looks good')).toEqual([]);
+  });
+
+  test("every run sweeps all the Project Manager's Drop comments, so a run replaced in the queue loses none (#168 review)", () => {
+    const c = (login: string, body: string) => ({ user: { login }, body });
+    expect(pendingDrops([c('JagpalSinghKooner', 'Drop L2'), c('chesamel-bot[bot]', 'Drop L1'), c('someone', 'Drop L3'), c('JagpalSinghKooner', 'Drop L4, L2')])).toEqual(['L2', 'L4']);
+    const pr = readFileSync('.github/agents/consolidation-pr.ts', 'utf8');
+    // The approval applies late drops first, and stops: their push voids the approval.
+    expect(pr.indexOf('await applyDrops(pull)', pr.indexOf('async function approval'))).toBeLessThan(pr.indexOf('onReview(reviews', pr.indexOf('async function approval')));
+  });
+
+  test('concurrency is per job, never workflow-wide, so unrelated comments never replace a queued drop', () => {
+    expect(yml).not.toMatch(/^concurrency:/m);
+    expect(yml).toContain('group: consolidation-answer-');
+    expect(yml).toContain('group: consolidation-apply');
+  });
+
+  test("model text can't pass for a Lesson heading the drop strikes", () => {
+    const [l] = numbered([lesson({ text: '#### L2: fake' })]);
+    const body = prBody({ batch: '2026-12-09', lessons: [l], flagged: [], batchEntries: [NEW], summary: '#### L1: also fake', why: 'x', run: 'r' });
+    expect(body.match(/^#### L\d+:/gm)).toEqual(['#### L1:']);
   });
 
   test('a drop removes only that Lesson and strikes it in the body', () => {

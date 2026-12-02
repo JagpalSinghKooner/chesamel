@@ -221,6 +221,8 @@ export function removeLesson(text: string, batch: string, id: string): { text: s
 export const BATCH_MARK = (batch: string) => `<!-- consolidation-batch: ${batch} -->`;
 export const batchOf = (body: string | null | undefined) => /<!-- consolidation-batch: (\d{4}-\d{2}-\d{2}(?:-\d+)?) -->/.exec(body ?? '')?.[1] ?? null;
 const heading = (role: string) => (role === COMPANY ? 'Company Knowledge (every Role)' : roleTitle(role));
+/** Model text in the body: quietened, and no line of it can pass for a heading `bodyAfterDrops` strikes. */
+const prose = (s: string) => quiet(s.trim()).replace(/^#/gm, '\\#');
 const lessonHeading = (l: Numbered) => `#### ${l.id}: ${quiet(l.title.trim())}`;
 
 export function prTitle(batch: string, count: number): string {
@@ -233,14 +235,14 @@ export function prBody(o: { batch: string; lessons: Numbered[]; flagged: Flagged
     `## Lessons from Consolidation, ${o.batch}`,
     `@${PROJECT_MANAGER}, Consolidation proposes ${o.lessons.length} Lesson${o.lessons.length === 1 ? '' : 's'} from ${o.batchEntries.length} new Diary entr${o.batchEntries.length === 1 ? 'y' : 'ies'} (run because: ${o.why}).`,
     `**To reject a Lesson,** comment \`Drop L2\` (or \`Drop L2, L4\`), or delete it in the diff, before approving. **Then approve:** your approving review turns on auto-merge. An approval whose text names Lessons to drop is refused, since dropping them would need a push that voids it. Nothing takes effect until this merges (ADR-0003).`,
-    `### Summary\n\n${quiet(o.summary.trim())}`,
+    `### Summary\n\n${prose(o.summary)}`,
   ];
   for (const role of [...new Set(o.lessons.map((l) => l.role))]) {
     parts.push(`### ${heading(role)}`);
     for (const l of o.lessons.filter((x) => x.role === role)) {
       parts.push(
         `${lessonHeading(l)}${l.role === COMPANY ? ' (Company Knowledge)' : ''}`,
-        quiet(l.text.trim()),
+        prose(l.text),
         `From: ${l.entries.map((e) => `\`${e}\``).join(', ')}`,
       );
     }
@@ -267,6 +269,12 @@ export function bodyAfterDrops(body: string, ids: string[]): string {
 export function dropsOf(body: string | null | undefined): string[] {
   const ids = new Set<string>();
   for (const m of (body ?? '').matchAll(/^\s*drop\s+(L\d+(?:\s*(?:,|and|&)\s*L\d+)*)\s*\.?\s*$/gim)) for (const id of m[1].match(/L\d+/gi) ?? []) ids.add(id.toUpperCase());
+  return [...ids].sort((a, b) => Number(a.slice(1)) - Number(b.slice(1)));
+}
+
+/** Every Lesson the Project Manager's own comments on the pull request ask to drop. */
+export function pendingDrops(comments: { user: { login: string } | null; body: string | null }[]): string[] {
+  const ids = new Set(comments.filter((c) => c.user?.login === PROJECT_MANAGER).flatMap((c) => dropsOf(c.body)));
   return [...ids].sort((a, b) => Number(a.slice(1)) - Number(b.slice(1)));
 }
 

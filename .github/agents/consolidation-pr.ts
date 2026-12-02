@@ -3,7 +3,8 @@
 //
 // - issue_comment: a comment from JagpalSinghKooner's own account with a line
 //   `Drop L2` (or `Drop L2, L4`) removes those Lessons from the files, pushes
-//   as chesamel-bot, strikes them through in the body and says so.
+//   as chesamel-bot, strikes them through in the body and says so. Each run
+//   sweeps every such comment, so a run replaced in the queue loses nothing.
 // - workflow_run of "Diary relay": the Project Manager reviewed it. If their
 //   latest review approves the head, auto-merge (squash) is turned on; if
 //   that approval names Lessons to drop, it is refused with a comment, since
@@ -14,7 +15,7 @@
 
 import { readFileSync, writeFileSync, existsSync } from 'node:fs';
 import { PROJECT_MANAGER } from './engine.ts';
-import { batchOf, bodyAfterDrops, dropsOf, isLessonPr, lessonFile, onReview, removeLesson, COMPANY, type Pull, type Review } from './consolidation-rules.ts';
+import { batchOf, bodyAfterDrops, dropsOf, isLessonPr, lessonFile, onReview, pendingDrops, removeLesson, COMPANY, type Pull, type Review } from './consolidation-rules.ts';
 import { git } from './consolidation-git.ts';
 import { all, api, post, repo } from './github.ts';
 
@@ -32,13 +33,16 @@ async function lessonPr(n: number): Promise<(Pull & { node_id: string; auto_merg
   return pull;
 }
 
-async function drops() {
-  const c = event.comment as { user: { login: string }; body: string };
-  if (c.user?.login !== PROJECT_MANAGER || event.sender?.login !== PROJECT_MANAGER) return console.log('Not the Project Manager’s own comment');
-  const ids = dropsOf(c.body);
-  if (!ids.length) return console.log('The comment names no Lesson to drop');
-  const pull = await lessonPr(event.issue.number);
-  if (!pull) return;
+/**
+ * Applies every drop the Project Manager has asked for in any comment on the
+ * pull request, not only the newest: a queued run can be replaced by a later
+ * one (GitHub keeps one pending run per concurrency group), so each run sweeps
+ * them all and none is lost. A Lesson already gone is skipped. Returns what it
+ * dropped now.
+ */
+async function applyDrops(pull: Pull): Promise<string[]> {
+  const asked = pendingDrops(await all<{ user: { login: string } | null; body: string }>(`/issues/${pull.number}/comments`, 1000));
+  if (!asked.length) return [];
   const batch = batchOf(pull.body);
   if (!batch) throw new Error(`#${pull.number}'s body has no batch mark`);
 
@@ -49,7 +53,7 @@ async function drops() {
   const dropped: string[] = [];
   for (const path of lessonFiles) {
     let text = readFileSync(path, 'utf8');
-    for (const id of ids) {
+    for (const id of asked) {
       const r = removeLesson(text, batch, id);
       if (r.found) {
         text = r.text;
@@ -59,17 +63,28 @@ async function drops() {
     writeFileSync(path, text);
     git('add', path);
   }
+  if (!dropped.length) return [];
+  dropped.sort((a, b) => Number(a.slice(1)) - Number(b.slice(1)));
+  git('commit', '-m', `Consolidation ${batch}: drop ${dropped.join(', ')} (the Project Manager's comment)`);
+  git('push', `https://x-access-token:${token}@github.com/${repo}.git`, `HEAD:refs/heads/${pull.head.ref}`);
+  await post(`/pulls/${pull.number}`, { body: bodyAfterDrops(pull.body ?? '', dropped) }, 'PATCH');
+  return dropped;
+}
+
+async function drops() {
+  const c = event.comment as { user: { login: string }; body: string };
+  if (c.user?.login !== PROJECT_MANAGER || event.sender?.login !== PROJECT_MANAGER) return console.log('Not the Project Manager’s own comment');
+  const ids = dropsOf(c.body);
+  if (!ids.length) return console.log('The comment names no Lesson to drop');
+  const pull = await lessonPr(event.issue.number);
+  if (!pull) return;
+  const dropped = await applyDrops(pull);
   const missing = ids.filter((id) => !dropped.includes(id));
-  if (dropped.length) {
-    git('commit', '-m', `Consolidation ${batch}: drop ${dropped.join(', ')} (the Project Manager's comment)`);
-    git('push', `https://x-access-token:${token}@github.com/${repo}.git`, `HEAD:refs/heads/${pull.head.ref}`);
-    await post(`/pulls/${pull.number}`, { body: bodyAfterDrops(pull.body ?? '', dropped) }, 'PATCH');
-  }
   await comment(
     pull.number,
     [
       dropped.length ? `Dropped ${dropped.join(', ')}. Approve when the rest is right; your approval turns on auto-merge.` : '',
-      missing.length ? `Not found, so nothing was dropped for: ${missing.join(', ')} (already dropped, or deleted in the diff).` : '',
+      missing.length ? `Already gone, so nothing to drop for: ${missing.join(', ')} (dropped by an earlier comment, deleted in the diff, or no such Lesson).` : '',
     ]
       .filter(Boolean)
       .join('\n\n'),
@@ -81,6 +96,12 @@ async function approval() {
   if (!number) return console.log('The relay run names no pull request');
   const pull = await lessonPr(number);
   if (!pull) return;
+  // A drop whose run was replaced in the queue is applied first; its push voids the approval.
+  const late = await applyDrops(pull);
+  if (late.length) {
+    await comment(number, `@${PROJECT_MANAGER}, dropped ${late.join(', ')} from your comments before turning on auto-merge. That push voids your approval, so approve again.`);
+    return console.log(`Applied late drops ${late.join(', ')}; approval voided`);
+  }
   const reviews = await all<Review>(`/pulls/${number}/reviews`, 500);
   const { action, review } = onReview(reviews, pull.head.sha);
   if (action === 'nothing') return console.log(`No approval of ${pull.head.sha.slice(0, 7)} from the Project Manager to act on`);

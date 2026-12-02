@@ -15,7 +15,7 @@
 // that posts nothing, so the next daily check tries again (Q99).
 
 import { appendFileSync, readFileSync, writeFileSync, existsSync } from 'node:fs';
-import { whichCap } from './engine.ts';
+import { BOT, whichCap } from './engine.ts';
 import {
   BRANCH_PREFIX,
   COMPANY,
@@ -30,7 +30,7 @@ import {
   prTitle,
 } from './consolidation-rules.ts';
 import { batchAndHistory, git, rolesOnMain } from './consolidation-git.ts';
-import { HttpError, api, post, repo } from './github.ts';
+import { HttpError, all, api, post, repo } from './github.ts';
 
 const env = (k: string) => process.env[k] ?? '';
 const name = env('BATCH');
@@ -62,6 +62,15 @@ const { output } = parsed;
 if (!output.lessons.length) {
   summary(`Nothing new to learn from ${batch.length} new Diary entries, so no pull request.\n\n${output.summary}`);
   for (const f of output.flagged) summary(`Flagged, not proposed: **${f.title}** (${f.role}): ${f.text}\nClashes with: ${f.clash}`);
+  process.exit(0);
+}
+
+// Q95 again, since a manual and a scheduled run can overlap (their Apply jobs queue one after the other).
+const open = (await all<{ number: number; user: { login: string } | null; labels: { name: string }[] }>('/pulls?state=open', 300)).find(
+  (p) => p.user?.login === BOT && p.labels.some((l) => l.name === LABEL),
+);
+if (open) {
+  summary(`Lesson pull request #${open.number} opened meanwhile, so this run opens none (Q95).`);
   process.exit(0);
 }
 
