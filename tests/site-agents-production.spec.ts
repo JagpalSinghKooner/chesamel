@@ -278,8 +278,13 @@ test('production-check.yml: the Cloudflare token is used only by the rollback st
 
 test('production-check.yml: a manual run with a url only reports', () => {
   const w = yml('production-check.yml');
-  const ifs = w.match(/^ {4}if: .*$/gm) ?? [];
-  expect(ifs.filter((l) => l.includes('!inputs.url'))).toHaveLength(2);
+  // #287: the rollback and green jobs act only on push, which already excludes
+  // every manual run, with or without a url.
+  for (const job of ['rollback', 'green']) {
+    const jobIf = w.slice(w.indexOf(`\n  ${job}:\n`)).match(/^ {4}if: .*$/m)?.[0] ?? '';
+    expect(jobIf).toContain("github.event_name == 'push'");
+    expect(jobIf).not.toContain('inputs.url');
+  }
 });
 
 test('production-hold.yml: a production-red change re-runs every Policy check, and closing it wakes the dispatcher', () => {
