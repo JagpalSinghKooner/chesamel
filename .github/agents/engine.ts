@@ -54,9 +54,10 @@ export const isTrusted = (login: string | undefined | null) => !!login && (TRUST
  * - `request`: a `change-request` the Project Manager wrote was labelled (#79); the Coordinator splits it.
  * - `request-done`: a split parent closed with its last child (Q11); `ticket` is the parent.
  * - `fix`: `Agent review` sent the ticket's pull request back or found a red check (#24); `message` is the pull request's number.
+ * - `rebase`: `Agent review` found the pull request only behind `main`'s redirects (#221); `message` is the pull request's number.
  */
-export type Kind = 'ready' | 'restart' | 'merged' | 'manual' | 'freed' | 'request' | 'request-done' | 'fix';
-export const KINDS: readonly Kind[] = ['ready', 'restart', 'merged', 'manual', 'freed', 'request', 'request-done', 'fix'];
+export type Kind = 'ready' | 'restart' | 'merged' | 'manual' | 'freed' | 'request' | 'request-done' | 'fix' | 'rebase';
+export const KINDS: readonly Kind[] = ['ready', 'restart', 'merged', 'manual', 'freed', 'request', 'request-done', 'fix', 'rebase'];
 
 export interface Payload {
   kind: Kind;
@@ -143,7 +144,7 @@ export function payloadProblem(p: Partial<Payload> | null | undefined): string |
   if (!isTrusted(p.actor)) return `actor ${JSON.stringify(p.actor)} is not the Project Manager or ${BOT}`;
   if (p.kind === 'restart' && p.actor !== PROJECT_MANAGER) return `only ${PROJECT_MANAGER} restarts a ticket`;
   if (p.ticket != null && !(Number.isInteger(p.ticket) && p.ticket > 0)) return `bad ticket ${JSON.stringify(p.ticket)}`;
-  if ((p.kind === 'restart' || p.kind === 'request' || p.kind === 'request-done' || p.kind === 'fix') && !p.ticket) return `${p.kind} needs a ticket`;
+  if ((p.kind === 'restart' || p.kind === 'request' || p.kind === 'request-done' || p.kind === 'fix' || p.kind === 'rebase') && !p.ticket) return `${p.kind} needs a ticket`;
   return null;
 }
 
