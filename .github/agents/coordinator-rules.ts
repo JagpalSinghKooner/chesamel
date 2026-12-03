@@ -14,6 +14,7 @@
 
 import { CHANGE_REQUEST, PROJECT_MANAGER } from './engine.ts';
 import { blockedAnswerProblems } from './required-steps.ts';
+import { isAudience, type Audience } from './audience.ts';
 
 export { CHANGE_REQUEST };
 export const COORDINATOR_MAX_TURNS = 80; // Q62
@@ -61,6 +62,8 @@ export interface Output {
   related?: Related[];
   /** #171 Q3: only with action `blocked`: the Required step and its error. */
   blocked?: { step: string; error: string };
+  /** #176: only on `ask`, who the question is for. Left out, it is the Project Manager. */
+  audience?: Audience;
 }
 
 /** #158: at most this many related tickets, each note at most this long. */
@@ -93,10 +96,12 @@ export function parseOutput(raw: string, mode: Mode, children: number[]): { ok: 
   const problems: string[] = [];
   const o = data as Partial<Output> | null;
   if (!o || typeof o !== 'object' || Array.isArray(o)) return { ok: false, problems: ['not an object'] };
-  const extra = Object.keys(o).filter((k) => !['action', 'summary', 'tickets', 'related', 'blocked'].includes(k));
+  const extra = Object.keys(o).filter((k) => !['action', 'summary', 'tickets', 'related', 'blocked', 'audience'].includes(k));
   if (extra.length) problems.push(`unknown fields: ${extra.join(', ')}`);
   if (!ACTIONS[mode].includes(o.action as Action)) problems.push(`action ${JSON.stringify(o.action)} isn't one of ${ACTIONS[mode].join(', ')} in mode ${mode}`);
   if (typeof o.summary !== 'string' || !o.summary.trim() || o.summary.length > 4000) problems.push('summary must be 1 to 4000 characters');
+  if (o.audience !== undefined && !isAudience(o.audience)) problems.push(`audience ${JSON.stringify(o.audience)} isn't requester or project-manager`);
+  else if (o.audience !== undefined && o.action !== 'ask') problems.push('only ask takes an audience');
   if (!Array.isArray(o.tickets)) return { ok: false, problems: [...problems, 'tickets must be a list'] };
 
   const wantsTickets = o.action === 'split' || o.action === 'mismatch';

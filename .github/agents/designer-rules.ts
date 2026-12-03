@@ -19,6 +19,8 @@
 
 import { blockedAnswerProblems } from './required-steps.ts';
 
+import { isAudience, type Audience } from './audience.ts';
+
 export const DESIGNER_MAX_TURNS = 80; // Q75
 export const DESIGNER_TIMEOUT_MINUTES = 30; // Q75
 /** Where the apply job keeps live's screenshots (decision 41). */
@@ -46,6 +48,8 @@ export interface Output {
   screenshots: Screenshot[];
   /** #171 Q5: the Required step the Designer couldn't do, and its error. Present means blocked, whatever `action` says. */
   blocked?: { step: string; error: string };
+  /** #176: only on `ask`, who the question is for. Left out, it is the Project Manager. */
+  audience?: Audience;
 }
 
 /** shots.mjs's names: `<page>_<width>_<segment>.png`. */
@@ -62,7 +66,7 @@ export function parseOutput(raw: string): { ok: true; output: Output } | { ok: f
   const o = data as Partial<Output> | null;
   if (!o || typeof o !== 'object' || Array.isArray(o)) return { ok: false, problems: ['not an object'] };
   const problems: string[] = [];
-  const extra = Object.keys(o).filter((k) => !['action', 'summary', 'brief', 'screenshots', 'blocked'].includes(k));
+  const extra = Object.keys(o).filter((k) => !['action', 'summary', 'brief', 'screenshots', 'blocked', 'audience'].includes(k));
   if (extra.length) problems.push(`unknown fields: ${extra.join(', ')}`);
   if (o.action !== 'ask' && o.action !== 'brief') problems.push(`action ${JSON.stringify(o.action)} isn't ask or brief`);
   if (typeof o.summary !== 'string' || !o.summary.trim() || o.summary.length > 4000) problems.push('summary must be 1 to 4000 characters');
@@ -74,6 +78,8 @@ export function parseOutput(raw: string): { ok: true; output: Output } | { ok: f
     return problems.length ? { ok: false, problems } : { ok: true, output: o as Output };
   }
 
+  if (o.audience !== undefined && !isAudience(o.audience)) problems.push(`audience ${JSON.stringify(o.audience)} isn't requester or project-manager`);
+  else if (o.audience !== undefined && o.action !== 'ask') problems.push('only ask takes an audience');
   if (o.action === 'ask') {
     if (typeof o.brief === 'string' && o.brief.trim()) problems.push('ask takes no brief');
     if (o.screenshots.length) problems.push('ask takes no screenshots');

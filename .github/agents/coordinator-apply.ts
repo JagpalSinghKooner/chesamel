@@ -3,7 +3,8 @@
 // reads it as data, validates it (coordinator-rules.ts), and then:
 //
 // - ask: `needs-info` on the request and the question, @mentioning the
-//   Project Manager, whose answer restarts it;
+//   Project Manager, whose answer restarts it. The comment opens with its
+//   audience (#176, audience.ts);
 // - split: one issue per Role ticket, each a sub-issue of the request with its
 //   blockers (and the request's own open blockers, decision 40), then
 //   `ready-for-agent` on every child last, so none starts before its
@@ -46,6 +47,7 @@ import {
   type NewTicket,
   type Related,
 } from './coordinator-rules.ts';
+import { askHead } from './audience-github.ts';
 import { HttpError, all, api, labels, post, type Issue } from './github.ts';
 
 const env = (k: string) => process.env[k] ?? '';
@@ -140,7 +142,7 @@ async function main() {
   const children = await all<Full>(`/issues/${ticket}/sub_issues`, 100);
   const parsed = parseOutput(readFileSync(file, 'utf8'), mode, children.map((c) => c.number));
   if (!parsed.ok) return stop(`its answer didn't validate:\n\n${parsed.problems.map((p) => `- ${p}`).join('\n')}`);
-  const { action, summary, tickets, related } = parsed.output;
+  const { action, summary, tickets, related, audience } = parsed.output;
   const text = quietMentions(summary.trim());
 
   // #171 Q3: never a match without having looked.
@@ -149,8 +151,10 @@ async function main() {
   if (action === 'blocked') return stop(`${safe(blockedAnswerText(parsed.output.blocked!))}\n\n${safe(summary.trim())}`);
 
   if (action === 'ask') {
+    // #176: the comment opens with its audience; until Slack (#18) the Project Manager answers both.
+    const { head } = await askHead(ticket, audience, summary.trim());
     await post(`/issues/${ticket}/labels`, { labels: [NEEDS_INFO] });
-    await comment(ticket, `${MARK.ask}\n@${PROJECT_MANAGER}, a question before this request is split:\n\n${text}\n\nAnswer here from your own account; that restarts the Coordinator.`);
+    await comment(ticket, `${MARK.ask}\n${head}\n\n@${PROJECT_MANAGER}, a question before this request is split:\n\n${text}\n\nAnswer here from your own account; that restarts the Coordinator.`);
     return console.log(`#${ticket}: asked`);
   }
 
