@@ -31,7 +31,7 @@ test('policy: an approval-only failure is marked in the check output, and no oth
 test('policy: the workflow never checks out or runs the pull request, and holds no secret', () => {
   const yml = readFileSync('.github/workflows/policy.yml', 'utf8');
   expect(yml).toMatch(/pull_request_target:\n\s+types: \[opened, synchronize\]\n/);
-  expect(yml).toMatch(/pull_request_review:\n\s+types: \[submitted, dismissed\]/);
+  expect(yml).toMatch(/pull_request_review:\n\s+types: \[submitted\]\n/);
   expect(yml).not.toMatch(/^\s+pull_request:/m);
   expect(yml).toMatch(/ref: main\n/);
   expect(yml).not.toMatch(/head\.(sha|ref)|github\.head_ref|merge_commit/);
