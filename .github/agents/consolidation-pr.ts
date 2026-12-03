@@ -126,8 +126,11 @@ async function approval() {
           variables: { id: pull.node_id },
         })
       ).errors ?? [],
-    // Already clean (#186): re-read that the Project Manager's latest review still approves the current head.
-    reread: async () => ({ head: (await api<Pull>(`/pulls/${number}`)).head.sha, reviews: await all<Review>(`/pulls/${number}/reviews`, 500) }),
+    // Already clean (#186): re-read that the pull request is still open (#242) and the Project Manager's latest review still approves the current head.
+    reread: async () => {
+      const now = await api<Pull & { merged?: boolean }>(`/pulls/${number}`);
+      return { head: now.head.sha, state: now.state, merged: now.merged, reviews: await all<Review>(`/pulls/${number}/reviews`, 500) };
+    },
     squash: async (head) => {
       await post(`/pulls/${number}/merge`, { merge_method: 'squash', sha: head }, 'PUT');
     },
@@ -138,6 +141,8 @@ async function approval() {
     await comment(number, `@${PROJECT_MANAGER}, approved, but auto-merge couldn't be turned on (${result.why}). Merge it by hand (squash) once every required check is green.`);
     return;
   }
+  // Merged by hand or closed in the gap (#242): nothing to do, and no comment.
+  if (result.outcome === 'not-open') return console.log(`#${number} is already ${result.state}: nothing to merge`);
   if (result.outcome === 'not-approved') return console.log(`Already clean, but the Project Manager's latest review no longer approves ${result.head.slice(0, 7)}: not merged`);
   if (result.outcome === 'merged') {
     await comment(number, 'Approved by the Project Manager with every required check already green, so it is merged (squash). The Lessons take effect from the next ticket each Role works.');
