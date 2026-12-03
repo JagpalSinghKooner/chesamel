@@ -2,8 +2,10 @@
 // the model's output: it reads it as data, validates it
 // (consolidation-rules.ts), and then:
 //
-// - no new Diary entries: the model didn't run, so nothing is posted (no
-//   ticket either). The entries stay on `diaries` for the next batch.
+// - the model didn't start (START isn't true: no new Diary entries and no
+//   new hiccups, #246): nothing is posted, no ticket either.
+// - new hiccups alone (#246): the model ran with an empty batch, so it
+//   proposes no Lesson, but its repeats can still open hiccup tickets.
 // - repeated hiccups (#177, Q4 to Q7): each group of two or more open
 //   hiccups with one cause that holds a hiccup no earlier Consolidation
 //   ticket's marker cites becomes one ticket labelled `needs-triage` only,
@@ -30,7 +32,6 @@ import {
   TIMEOUT_MINUTES,
   addLessons,
   hiccupTicket,
-  hiccupsOf,
   lessonBlock,
   lessonFile,
   numbered,
@@ -41,6 +42,7 @@ import {
   ticketsToOpen,
 } from './consolidation-rules.ts';
 import { batchAndHistory, git, rolesOnMain, runHiccups } from './consolidation-git.ts';
+import { earlierCited } from './consolidation-earlier.ts';
 import { HttpError, all, api, post, repo } from './github.ts';
 
 const env = (k: string) => process.env[k] ?? '';
@@ -57,8 +59,9 @@ const summary = (text: string) => {
 };
 
 const { batch, history } = batchAndHistory(diaries);
-if (env('ENTRIES') === '0' || !batch.length) {
-  summary('No new Diary entries since the last run: nothing to learn, so no pull request and no hiccup ticket.');
+// START is the daily check's startsModel (#246): new Diary entries, or new hiccups alone.
+if (env('START') !== 'true') {
+  summary('No new Diary entries and no new hiccups since the last run: nothing to learn, so no pull request and no hiccup ticket.');
   process.exit(0);
 }
 // main's checkout here: a hiccup closed since the model read it makes the answer fail, and the next check tries again (Q99).
@@ -84,10 +87,7 @@ if (open) {
 
 // #177: the hiccup tickets, before the pull request so it can list them. Earlier
 // Consolidation tickets are chesamel-bot's issues (open or closed) with a marker.
-const earlier = (await all<{ body: string | null; user: { login: string } | null; pull_request?: unknown }>(`/issues?state=all&creator=${encodeURIComponent(BOT)}`, 3000))
-  .filter((i) => !i.pull_request && i.user?.login === BOT)
-  .map((i) => hiccupsOf(i.body))
-  .filter((ids) => ids.length);
+const earlier = await earlierCited();
 const pick = ticketsToOpen(output.repeats ?? [], earlier);
 const opened: { number: number; title: string }[] = [];
 for (const r of pick.open) {

@@ -23,7 +23,7 @@ What was done instead.
 
 **Approval** (ADR-0010 decision 3, #173). Adding a new hiccup file doesn't make a pull request wait for the Project Manager: it is in every pull-request-opening Role's scope (`addOnly` in `site-agents/scopes.json`) and outside the rule paths (`NEW_FILE_PATHS` in `.github/policy/policy.ts`, no owner in `.github/CODEOWNERS`). Only a new `.md` file directly in `hiccups/` counts. Changing, renaming or deleting an existing one still waits, and so does this file. No agent loads hiccups as instructions.
 
-**Repeats become tickets** (#177, ADR-0010 decision 4). Consolidation (`.github/workflows/consolidation.yml`) reads every open hiccup (a file's `followUp`, or this table's Follow-up column) and opens one `needs-triage` ticket for two or more with one cause. Only a follow-up that names a ticket (`#123`) or says "Fixed in" takes a hiccup out of it; one that only suggests work ("A ticket: …", "For a Deciding chat: …") leaves it open.
+**Repeats become tickets** (#177, ADR-0010 decision 4). Consolidation (`.github/workflows/consolidation.yml`) reads every open hiccup (a file's `followUp`, or this table's Follow-up column) and opens one `needs-triage` ticket for two or more with one cause. Only a follow-up that names a ticket (`#123`) or says "Fixed in" takes a hiccup out of it; one that only suggests work ("A ticket: …", "For a Deciding chat: …") leaves it open. A due run starts the model for new hiccups alone, with no new Diary entries, so these tickets open even when there are no Lessons (#246).
 
 When a follow-up lands, update that file's `followUp` to say so; that change waits for the Project Manager's approval. The repo is public: nothing confidential goes here.
 
