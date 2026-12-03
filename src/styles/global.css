@@ -131,6 +131,13 @@
 
   /* #94: "read full bio" and its chevron darken on hover on live's CSS `ease`. */
   --ease-read-more: ease;
+
+  /* #69: the Careers "Sorting" control, measured on live 2 Dec 2026, the same
+     at 1440 and 390px: "Sorting: New" 18px/21.6px, and its options 16px/17.6px. */
+  --text-sort: 1.125rem;
+  --text-sort--line-height: 1.2;
+  --text-sort-option: 1rem;
+  --text-sort-option--line-height: 1.1;
 }
 
 /*

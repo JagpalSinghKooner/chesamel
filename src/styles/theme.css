@@ -160,6 +160,12 @@
   --chip-border-hover: rgb(255 255 255 / 0.6);
   /* The dot pattern on a hovered or focused card. */
   --card-dots: rgb(255 255 255 / 0.15);
+  /* The Careers "Sorting" control, hovered, and its open list (#69). */
+  --sort-fill: rgb(217 219 222);
+  /* An option in that list, hovered. */
+  --sort-option-hover: rgb(181 186 191 / 0.5);
+  /* The control's arrow box, hovered. */
+  --arrow-box-hover: rgb(217 219 222 / 0.4);
   /* The Team Member card's icon buttons. */
   --icon-button: rgb(115 66 255 / 0.2);
   /* Rules between rows on dark: header menu, cookie bar, hero panel. */
@@ -357,6 +363,9 @@
   --chip: color-mix(in srgb, #7342ff 10%, transparent);
   --chip-border-hover: color-mix(in srgb, #ffffff 60%, transparent);
   --card-dots: color-mix(in srgb, #ffffff 15%, transparent);
+  --sort-fill: #d9dbde;
+  --sort-option-hover: color-mix(in srgb, #b5bbbe 50%, transparent);
+  --arrow-box-hover: color-mix(in srgb, #d9dbde 40%, transparent);
   --icon-button: color-mix(in srgb, #7342ff 20%, transparent);
   --rule-on-dark: color-mix(in srgb, #ffffff 10%, transparent);
   --divider-on-dark: color-mix(in srgb, #ffffff 20%, transparent);
@@ -558,6 +567,9 @@
   --color-chip: var(--chip);
   --color-chip-border-hover: var(--chip-border-hover);
   --color-card-dots: var(--card-dots);
+  --color-sort-fill: var(--sort-fill);
+  --color-sort-option-hover: var(--sort-option-hover);
+  --color-arrow-box-hover: var(--arrow-box-hover);
   --color-icon-button: var(--icon-button);
   --color-rule-on-dark: var(--rule-on-dark);
   --color-divider-on-dark: var(--divider-on-dark);

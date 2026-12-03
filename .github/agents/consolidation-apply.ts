@@ -5,7 +5,8 @@
 // - the model didn't start (START isn't true: no new Diary entries and no
 //   new hiccups, #246): nothing is posted, no ticket either.
 // - new hiccups alone (#246): the model ran with an empty batch, so it
-//   proposes no Lesson, but its repeats can still open hiccup tickets.
+//   proposes no Lesson, but its repeats can still open hiccup tickets. Its
+//   summary says it started for hiccups alone (#285).
 // - repeated hiccups (#177, Q4 to Q7): each group of two or more open
 //   hiccups with one cause that holds a hiccup no earlier Consolidation
 //   ticket's marker cites becomes one ticket labelled `needs-triage` only,
@@ -28,6 +29,7 @@ import { BOT, whichCap } from './engine.ts';
 import {
   BRANCH_PREFIX,
   COMPANY,
+  HICCUPS_ONLY_SUMMARY,
   LABEL,
   TIMEOUT_MINUTES,
   addLessons,
@@ -98,6 +100,8 @@ for (const s of pick.skipped) summary(`Repeat not ticketed, ${s.why}: **${s.repe
 const tickets = { opened, unopened: pick.unopened };
 
 if (!output.lessons.length) {
+  // #285: a run with no new Diary entries started for new hiccups alone; the daily check's summary names them.
+  if (!batch.length) summary(HICCUPS_ONLY_SUMMARY);
   summary(`Nothing new to learn from ${batch.length} new Diary entries, so no pull request.\n\n${output.summary}`);
   for (const f of output.flagged) summary(`Flagged, not proposed: **${f.title}** (${f.role}): ${f.text}\nClashes with: ${f.clash}`);
   summary(ticketsSection(opened, pick.unopened));
