@@ -55,13 +55,13 @@ async function parentOf(gh: Client, n: number): Promise<Issue | null> {
 /**
  * #253: a ticket `POST /issues` opened whose sub-issue link then failed isn't
  * among the parent's sub-issues, so a re-run also looks through the open
- * issues carrying the ticket's Role label for its marker.
+ * issues carrying the ticket's Role label for its marker. When that listing
+ * fails the run stops instead of opening a second copy (#272).
  */
 async function findOrphan(gh: Client, label: string, mark: string): Promise<Issue | null> {
-  // A safety net: when the listing itself fails, carry on as before #253 rather than hold the follow-ups up.
+  // #272: when the listing itself fails the run stops rather than open blind (a second copy of an orphan); a re-run tries again.
   const open = await gh.all<Issue & { pull_request?: unknown }>(`/issues?state=open&labels=${encodeURIComponent(label)}`, 1000).catch((e: Error) => {
-    console.warn(`Couldn't list open ${label} issues to look for ${mark}: ${e.message.slice(0, 200)}`);
-    return [];
+    throw new Error(`Couldn't list the open ${label} issues to look for ${mark}, so nothing was opened; re-run to try again: ${e.message.slice(0, 200)}`);
   });
   return open.find((i) => !i.pull_request && (i.body ?? '').includes(mark)) ?? null;
 }

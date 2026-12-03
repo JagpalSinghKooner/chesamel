@@ -10,8 +10,9 @@ import { briefMark, briefTicketMark, hasBrief } from '../.github/agents/designer
 
 // #272: follow-ups hardening, round 2 (from #253's pull request #270). A
 // re-run repairs a blocker an earlier run failed to add, a Brief's flagged list
-// opens one needs-human issue across a failed link and its re-run, and a
-// restarted Designer apply posts its Brief once.
+// opens one needs-human issue across a failed link and its re-run, a failed
+// orphan listing stops the run instead of opening blind, and a restarted
+// Designer apply posts its Brief once.
 
 const src = (f: string) => readFileSync(f, 'utf8');
 const line = (o: Record<string, string>) =>
@@ -204,6 +205,39 @@ test.describe('#272 item 2: a flagged Brief list opens one needs-human issue acr
     const other = summaryMark({ ...brief, ticket: 83 }).replace('-->', 'flagged -->');
     const g = fakeGitHub({ issues: [{ number: 65, body: parentBody }, { number: 84 }, { number: 90, body: other, labels: [{ name: NEEDS_HUMAN }] }], parents: { 84: 65 } });
     expect(await flagBriefFollowUps(g.gh, brief, 'cap', ['- six'])).toBe(91);
+  });
+});
+
+test.describe('#272 item 3: a failed orphan listing stops the run instead of opening blind', () => {
+  test('a follow-up: the run stops naming the listing, opens nothing, and the re-run opens it once', async () => {
+    const g = fakeGitHub({ issues: [{ number: 65, body: parentBody }, { number: 85 }], parents: { 85: 65 } });
+    const body = prBody(line(copyLive));
+    g.fail.listOpen = 1;
+    await expect(openFollowUps(g.gh, origin, body, 2)).rejects.toThrow(/Couldn't list the open role:developer issues.*re-run/);
+    expect(g.opened()).toHaveLength(0);
+    expect(g.calls).toHaveLength(0);
+
+    const [n] = (await openFollowUps(g.gh, origin, body, 2))!;
+    expect(g.opened().map((i) => i.number)).toEqual([n]);
+    expect(g.parents.get(n)).toBe(65);
+  });
+
+  test("a flagged Brief list: the run stops before opening the needs-human issue, and the re-run opens one", async () => {
+    const brief: Origin = { kind: 'brief', ticket: 84, runId: '1', url: 'https://github.com/o/r/actions/runs/1' };
+    const g = fakeGitHub({ issues: [{ number: 65, body: parentBody }, { number: 84 }], parents: { 84: 65 } });
+    g.fail.listOpen = 1;
+    await expect(flagBriefFollowUps(g.gh, brief, 'cap', ['- six'])).rejects.toThrow(`Couldn't list the open ${NEEDS_HUMAN} issues`);
+    expect(g.opened()).toHaveLength(0);
+
+    const n = await flagBriefFollowUps(g.gh, { ...brief, runId: '2' }, 'cap', ['- six']);
+    expect(g.opened().map((i) => i.number)).toEqual([n]);
+    expect(g.parents.get(n)).toBe(65);
+  });
+
+  test('follow-ups-github.ts no longer carries on when the listing fails', () => {
+    const fn = src('.github/agents/follow-ups-github.ts').split('async function findOrphan')[1].split('\n}\n')[0];
+    expect(fn).toContain('throw new Error');
+    expect(fn).not.toContain('return [];');
   });
 });
 
