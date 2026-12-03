@@ -15,7 +15,7 @@
 //   GITHUB_TOKEN=… GITHUB_REPOSITORY=owner/repo MODE=decide EVENT=issues ACTION=closed ISSUE=212 node .github/policy/hold-run.ts
 
 import { appendFileSync } from 'node:fs';
-import { HOLD_MARKER, closedEarlyComment, liftedBy, productionHold, readHoldInput } from './hold.ts';
+import { HOLD_MARKER, closedEarlyComment, liftedBy, productionHold, readCheckedHoldInput } from './hold.ts';
 
 const token = process.env.GITHUB_TOKEN ?? '';
 const repo = process.env.GITHUB_REPOSITORY ?? '';
@@ -38,7 +38,7 @@ function output(values: Record<string, string>) {
 }
 
 async function decide() {
-  const input = await readHoldInput(get);
+  const input = await readCheckedHoldInput(get);
   const hold = productionHold(input);
   if (process.env.EVENT === 'workflow_run') {
     const lift = liftedBy(input, Number(process.env.RUN_ID));
@@ -56,7 +56,7 @@ async function decide() {
 
 async function comment() {
   const issue = Number(process.env.ISSUE);
-  const hold = productionHold(await readHoldInput(get));
+  const hold = productionHold(await readCheckedHoldInput(get));
   // The check may have passed between the two jobs.
   if (!hold || hold.open || hold.issue !== issue) return console.log('No longer waiting: no comment');
   const comments = await api<{ body: string }[]>(`/issues/${issue}/comments?per_page=100`);

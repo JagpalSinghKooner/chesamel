@@ -4,6 +4,7 @@
 //
 //   production-rollback.ts  .github/workflows/production-check.yml  finds the last good deploy, rolls back
 //   production-red.ts       .github/workflows/production-check.yml  opens or updates the production-red issue
+//   production-superseded.ts .github/workflows/production-check.yml  decides a run whose deploy never went green (#292)
 //
 // The page check itself is tests/production.spec.ts, run against production:
 // smoke.spec.ts's checks (status 200, a visible h1, no console error), except
@@ -85,22 +86,113 @@ export function failedPages(report: JsonReport): PageFailure[] {
 }
 
 export interface Run {
+  /** The run's id, to read its jobs (#292). */
+  id?: number;
   head_sha: string;
   conclusion: string | null;
   event: string;
   created_at: string;
+  /**
+   * Whether the run loaded the pages (pagesChecked() on its jobs, #292).
+   * false for a superseded run, which ends `success` with its page step
+   * skipped; unknown (not read yet) counts as checked.
+   */
+  checked?: boolean;
+}
+
+/** The runs that may be the last good deploy, newest first: successful push runs, other than the commit that failed, not known to be unchecked. */
+function goodRuns<R extends Run>(runs: R[], failedSha: string): R[] {
+  return runs
+    .filter((r) => r.event === 'push' && r.conclusion === 'success' && r.head_sha !== failedSha && r.checked !== false)
+    .sort((a, b) => b.created_at.localeCompare(a.created_at));
 }
 
 /**
  * The last deploy whose check passed: the newest successful run of the
  * production check after a merge (a push to main), other than the commit that
- * just failed. A manual run may check another URL, so it is never evidence.
+ * just failed. A manual run may check another URL, so it is never evidence;
+ * nor is a run marked `checked: false` (superseded, #292).
  */
 export function lastGood(runs: Run[], failedSha: string): string | null {
-  const good = runs
-    .filter((r) => r.event === 'push' && r.conclusion === 'success' && r.head_sha !== failedSha)
-    .sort((a, b) => b.created_at.localeCompare(a.created_at));
-  return good[0]?.head_sha ?? null;
+  return goodRuns(runs, failedSha)[0]?.head_sha ?? null;
+}
+
+/**
+ * lastGood(), reading each candidate's jobs as it goes (#292): the newest
+ * successful push run whose page step ran and passed. A superseded run ends
+ * `success` though it loaded no page, so `isChecked` (pagesChecked() on the
+ * run's jobs) skips it. It stops at the first checked run, so it usually reads
+ * one run's jobs. Used by the rollback (production-rollback.ts) and the
+ * status issue's last good line (status.ts).
+ */
+export async function findLastGood<R extends Run>(runs: R[], failedSha: string, isChecked: (run: R) => Promise<boolean>): Promise<R | null> {
+  for (const run of goodRuns(runs, failedSha)) if (await isChecked(run)) return run;
+  return null;
+}
+
+/**
+ * The check job and its page step, as GitHub's jobs API names them (#292).
+ * The same names as CHECK_JOB and PAGES_STEP in .github/policy/hold.ts, which
+ * this folder can't import everywhere (the rollback job checks out
+ * .github/agents alone). Renaming either in production-check.yml would make
+ * every run look unchecked, so a test pins both.
+ */
+export const CHECK_JOB = 'Load every page on production';
+export const PAGES_STEP = 'Load every page, retrying failures once';
+
+export interface Job {
+  name: string;
+  conclusion: string | null;
+  steps?: { name: string; conclusion: string | null }[];
+}
+
+/** The jobs API path for a run's latest attempt. */
+export const jobsPath = (runId: number | undefined) => `/actions/runs/${runId}/jobs?filter=latest&per_page=100`;
+
+/**
+ * Whether a production check run loaded every page and they passed (#292):
+ * its check job's page step concluded `success`. A superseded run skips that
+ * step, so it is false though the run is green.
+ */
+export function pagesChecked(jobs: Job[]): boolean {
+  return jobs.some((j) => j.name === CHECK_JOB && (j.steps ?? []).some((s) => s.name === PAGES_STEP && s.conclusion === 'success'));
+}
+
+export interface DeployWait {
+  /** The run's commit (GITHUB_SHA). */
+  sha: string;
+  /** main's head now, or '' if it couldn't be read. */
+  head: string;
+  /** The compare API's `status` for `<sha>...<head>`: `ahead` when head contains sha. '' if unread. */
+  compare: string;
+  /** Why the deploy isn't green: the 20-minute timeout or the conclusion it ended with. */
+  why: string;
+}
+
+export type DeployVerdict = { superseded: true; head: string; notice: string; summary: string } | { superseded: false; error: string };
+
+/**
+ * What the production check does when main's Cloudflare Pages deploy never
+ * goes green on its commit (#292, the Project Manager's answer of 3 Dec
+ * 2026): when main has moved past the commit (main's head is another commit
+ * that contains it), the run is superseded and skips its page check, since
+ * the newer commit's own run checks production. Otherwise it stays red, as
+ * before. GitHub can't mark a started job skipped, so a superseded run is
+ * green with its page steps skipped, and pagesChecked() keeps it from ever
+ * counting as a checked deploy.
+ */
+export function deployVerdict(w: DeployWait): DeployVerdict {
+  if (!w.head || w.head === w.sha || w.compare !== 'ahead') return { superseded: false, error: w.why };
+  const notice = `Skipped: superseded by ${short(w.head)}`;
+  const summary = [
+    '## Production check skipped',
+    '',
+    `**${notice}.** ${w.why}, and main has moved past commit ${short(w.sha)} to ${short(w.head)}, whose own production check loads every page (#292).`,
+    '',
+    'No page was loaded, nothing was rolled back and no `production-red` issue was opened or commented on. This run never counts as the last good deploy or as a passing check that lifts the hold.',
+    '',
+  ].join('\n');
+  return { superseded: true, head: w.head, notice, summary };
 }
 
 export interface Deployment {
