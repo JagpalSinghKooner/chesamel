@@ -549,6 +549,39 @@ export const newHiccups = (hiccups: Hiccup[], earlier: string[][]): Hiccup[] => 
  */
 export const startsModel = (o: { entries: number; newHiccups: number }): boolean => o.entries > 0 || o.newHiccups > 0;
 
+/** A commit's changed files, as GitHub's `GET /commits/<sha>` lists them. */
+export interface CommitFiles {
+  files?: { filename: string; status: string }[];
+}
+
+/**
+ * The hiccup files these commits added (#285): each file with status `added`
+ * directly in docs/agents/hiccups/. The old table gets no new rows, so none
+ * of its rows is ever added; a renamed or changed file isn't either.
+ */
+export const hiccupFilesAdded = (commits: CommitFiles[]): string[] =>
+  [...new Set(commits.flatMap((c) => (c.files ?? []).filter((f) => f.status === 'added' && isHiccupFile(f.filename)).map((f) => f.filename)))].sort();
+
+/**
+ * #285: only hiccups added to main since the last applied run count toward
+ * starting the model, so one uncited hiccup that repeats nothing doesn't
+ * start it on every due run. `added` is null when there is no last run: then
+ * every one counts (the first run reads them all, like Q7).
+ */
+export const addedSince = (hiccups: Hiccup[], added: string[] | null): Hiccup[] => (added === null ? hiccups : hiccups.filter((h) => added.includes(h.id)));
+
+/** The apply job's summary line on a run with no new Diary entries (#285): the daily check's names the hiccups. */
+export const HICCUPS_ONLY_SUMMARY = 'Started for hiccups alone: no new Diary entries since the last run, only open hiccups added since it that no earlier Consolidation ticket cites (the "Is it due" job\'s summary names them).';
+
+/**
+ * Why a run with no new Diary entries started the model (#285): the line
+ * its summary carries, naming the hiccups that started it.
+ */
+export function hiccupsOnlyWhy(ids: string[], lastRun: string | null): string {
+  const since = lastRun ? `added since the last run (${lastRun})` : 'on main (no run yet)';
+  return `Started for hiccups alone: no new Diary entries, and ${ids.length} open hiccup${ids.length === 1 ? '' : 's'} ${since} that no earlier Consolidation ticket cites:\n${ids.map((id) => `- ${id}`).join('\n')}`;
+}
+
 /**
  * Which repeats open a ticket (Q4, Q7): one holding a hiccup that is new,
  * which also means no earlier ticket cites all of it. At most MAX_TICKETS,
