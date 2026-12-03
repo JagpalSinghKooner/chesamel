@@ -11,6 +11,10 @@ name: Consolidation
 #     decide: no secret; is it due, and how many new Diary entries? It pins
 #             the `diaries` commit, so the model and the pull request see
 #             the same batch.
+#             `start` (#246): whether the model starts, on new Diary entries
+#             or on new logged problems alone, so their tickets open even with
+#             no Lessons (#177's Q4). The rule is startsModel in
+#             consolidation-rules.ts.
 #     work:   the model with a read-only token, answering JSON matching
 #             .github/agents/consolidation-output.schema.json. Saved as an
 #             artifact; it writes nothing (like the Coordinator, Q60).
@@ -60,6 +64,7 @@ jobs:
       batch: ${{ steps.due.outputs.batch }}
       entries: ${{ steps.due.outputs.entries }}
       diaries: ${{ steps.due.outputs.diaries }}
+      start: ${{ steps.due.outputs.start }}
     steps:
       - uses: actions/checkout@v7
         with:
@@ -83,7 +88,7 @@ jobs:
   work:
     name: Consolidate
     needs: decide
-    if: needs.decide.outputs.due == 'true' && needs.decide.outputs.entries != '0'
+    if: needs.decide.outputs.due == 'true' && (needs.decide.outputs.entries != '0' || needs.decide.outputs.start == 'true')
     runs-on: ubuntu-latest
     timeout-minutes: 30 # Q99; hitting it is a red run (apply job)
     environment: agents
@@ -222,6 +227,7 @@ jobs:
           BATCH: ${{ needs.decide.outputs.batch }}
           WHY: ${{ needs.decide.outputs.why }}
           ENTRIES: ${{ needs.decide.outputs.entries }}
+          START: ${{ needs.decide.outputs.start }}
           DIARIES: ${{ needs.decide.outputs.diaries }}
           RESULT: ${{ needs.work.result }}
           CAP: ${{ needs.work.outputs.cap }}

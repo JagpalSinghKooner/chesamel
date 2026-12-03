@@ -15,7 +15,7 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { NEEDS_HUMAN } from './engine.ts';
 import { all, api, post, type Issue } from './github.ts';
-import { PRODUCTION_RED, RED_MARKER, failedPages, greenComment, redReport, type JsonReport, type Rollback } from './production-rules.ts';
+import { PRODUCTION_RED, RED_MARKER, actsOnProduction, failedPages, greenComment, redReport, type JsonReport, type Rollback } from './production-rules.ts';
 
 const mode = process.env.MODE;
 const sha = process.env.SHA ?? '';
@@ -37,6 +37,8 @@ async function commentOnce(n: number, body: string) {
 }
 
 async function main() {
+  // #256: a manual run only reports. production-check.yml never runs this then; this is the second guard.
+  if (!actsOnProduction(process.env.GITHUB_EVENT_NAME)) return console.log(`A ${process.env.GITHUB_EVENT_NAME} run only reports: no production-red issue or comment`);
   const open = await openRed();
   if (mode === 'green') {
     if (!open) return console.log('Production is green and no production-red issue is open');

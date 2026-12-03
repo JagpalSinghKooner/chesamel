@@ -55,6 +55,7 @@ import Spotify from './icons/spotify.svg';
 import X from './icons/x.svg';
 import YouTube from './icons/youtube.svg';
 import CardDots from './icons/card-dots.svg';
+import BioChevron from './icons/bio-chevron.svg';
 
 export interface IconEntry {
   // An Astro component that draws an <svg>: a Lucide icon or an imported file.
@@ -122,8 +123,11 @@ export const brandIcons = {
 // card-dots: live's dot grid on a hovered job card (ticket 151), copied from live's
 // inline SVG: 17 x 16 dots of radius 1, 30 apart from (-40, -39), in live's
 // 400 x 373 viewBox. Live fills them white at 15%; here currentColor does.
+// bio-chevron: the 8 x 5 chevron after live's "read full bio" (ticket 94),
+// copied from live's inline SVG, stroked in currentColor.
 export const patternIcons = {
   'card-dots': solid(CardDots),
+  'bio-chevron': outline(BioChevron),
 };
 
 export type IconName = keyof typeof interfaceIcons | keyof typeof brandIcons | keyof typeof patternIcons;
