@@ -1,11 +1,12 @@
 {
-  "$comment": "The Coordinator's answer (#79, Q60). Passed to claude-code-action as --json-schema, and checked again by .github/agents/coordinator-rules.ts (parseOutput), which also checks what a schema can't: the action fits the mode, keys and blockers are sound, and a send-back names a child, and related is only on split or mismatch with no ticket twice. Output that doesn't match is a failed run: needs-human, never a guess.",
+  "$comment": "The Coordinator's answer (#79, Q60). Passed to claude-code-action as --json-schema, and checked again by .github/agents/coordinator-rules.ts (parseOutput), which also checks what a schema can't: the action fits the mode, keys and blockers are sound, and a send-back names a child, and related is only on split or mismatch with no ticket twice. Output that doesn't match is a failed run: needs-human, never a guess. An ask names its audience (#176): a requester question that fails the plain-words check, or on a ticket with no Change Request, is sent to the Project Manager by the apply step (.github/agents/audience.ts).",
   "type": "object",
   "additionalProperties": false,
   "required": ["action", "summary", "tickets"],
   "properties": {
     "action": { "type": "string", "enum": ["ask", "split", "match", "mismatch"] },
     "summary": { "type": "string", "minLength": 1, "maxLength": 4000 },
+    "audience": { "description": "#176: only on ask, who the question is for. Left out, it is the Project Manager.", "type": "string", "enum": ["requester", "project-manager"] },
     "tickets": {
       "type": "array",
       "maxItems": 10,

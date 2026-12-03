@@ -3,7 +3,8 @@
 // it reads it as data, validates it (designer-rules.ts), and then:
 //
 // - ask: `needs-info` on the ticket and the question, @mentioning the
-//   Project Manager, whose answer restarts it; the slot is freed;
+//   Project Manager, whose answer restarts it; the slot is freed. The comment
+//   opens with its audience (#176, audience.ts);
 // - brief: pushes live's screenshots to the `screenshots` branch in one
 //   commit, posts the `## Design Brief` as the handoff on the Designer's
 //   ticket and each open ticket it blocks, removes `in-progress`, closes the
@@ -30,6 +31,7 @@ import {
   shotPath,
   shotUrl,
 } from './designer-rules.ts';
+import { askHead } from './audience-github.ts';
 import { HttpError, all, api, dispatch, post, removeLabel, repo, type Issue } from './github.ts';
 
 const env = (k: string) => process.env[k] ?? '';
@@ -125,11 +127,13 @@ async function main() {
 
   const parsed = parseOutput(readFileSync(file, 'utf8'));
   if (!parsed.ok) return stop(`its answer didn't validate:\n\n${parsed.problems.map((p) => `- ${p}`).join('\n')}`);
-  const { action, summary, brief, screenshots } = parsed.output;
+  const { action, summary, brief, screenshots, audience } = parsed.output;
 
   if (action === 'ask') {
+    // #176: the comment opens with its audience; until Slack (#18) the Project Manager answers both.
+    const { head } = await askHead(ticket, audience, summary.trim());
     await post(`/issues/${ticket}/labels`, { labels: [NEEDS_INFO] });
-    await comment(ticket, `@${PROJECT_MANAGER}, a question before the Design Brief:\n\n${quietMentions(summary.trim())}\n\nAnswer here from your own account; that restarts the Designer.`);
+    await comment(ticket, `${head}\n\n@${PROJECT_MANAGER}, a question before the Design Brief:\n\n${quietMentions(summary.trim())}\n\nAnswer here from your own account; that restarts the Designer.`);
     await freeSlot(`#${ticket} asked: needs-info`);
     return console.log(`#${ticket}: asked`);
   }
