@@ -74,7 +74,7 @@ test('the plain-words check: a plain question with choices, a web address and a 
   expect(plainWordsProblems('For the button, "Get in touch" or "Contact us"? I suggest "Get in touch", e.g. as on the home page and/or the footer.')).toEqual([]);
 });
 
-test('only a ticket under a Change Request has a Requester; the request itself does not', () => {
+test('a ticket under a Change Request has a Requester (the request itself too: site-agents-audience-tidy.spec.ts); any other parent gives none', () => {
   expect(hasRequester(['change-request'])).toBe(true);
   expect(hasRequester(null)).toBe(false);
   expect(hasRequester(['role:developer'])).toBe(false);
