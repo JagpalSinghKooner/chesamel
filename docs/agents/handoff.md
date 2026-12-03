@@ -129,6 +129,8 @@ A choice the ticket doesn't settle stops the work: `needs-info`, a comment with 
 
 Several local windows may work tickets at once. These rules keep them from colliding:
 
+A window running settled tickets overnight with the saved Workflow, and the protocol between windows (claims, the engine queue, the shared Chrome, approvals, merges, handoffs), are in `docs/agents/overnight.md` (#280).
+
 - **Start in a worktree,** never the main checkout: `git worktree add .worktrees/<n>-<slug> -b <n>-<slug> origin/main`. Two windows in one checkout move each other's uncommitted edits between branches.
 - **Name the session after the ticket** (for example "#26 Lessons"), so other windows can find it.
 - **Log hiccups as files** in `docs/agents/hiccups/`, never as rows in a shared table (above).

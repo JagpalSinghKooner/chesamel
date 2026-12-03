@@ -141,6 +141,9 @@
   /* #68: the space between an Our Approach drawing and its text on phones,
      live's 7.8px at 390px (24px from lg is gap-6). */
   --spacing-card-icon-phone: 0.4875rem;
+
+  /* #94: "read full bio" and its chevron darken on hover on live's CSS `ease`. */
+  --ease-read-more: ease;
 }
 
 /*
@@ -262,6 +265,27 @@
    only uses the gradient's opacity, so black here is not a colour on screen. */
 @utility mask-fade-x {
   mask-image: linear-gradient(to right, transparent, black 8%, black 92%, transparent);
+}
+
+/* A <details> whose content opens and closes by animating its height, as
+   live's "read full bio" (#94: max-height, 300ms ease). A browser without
+   ::details-content opens it at once. The sitewide reduced-motion rule
+   doesn't reach this pseudo-element, so it turns the transition off itself. */
+@utility details-expand {
+  interpolate-size: allow-keywords;
+  &::details-content {
+    block-size: 0;
+    overflow: hidden;
+    transition: block-size 300ms ease, content-visibility 300ms ease allow-discrete;
+  }
+  &[open]::details-content {
+    block-size: auto;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    &::details-content {
+      transition: none;
+    }
+  }
 }
 
 /* A <summary> drawing its own marker: `list-none` hides the triangle in most
