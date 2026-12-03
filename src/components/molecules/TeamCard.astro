@@ -3,7 +3,9 @@
 // frame with LinkedIn and email icon buttons over its bottom-left corner,
 // then the name and "/ role". With `bio`, a "read full bio" expander opens
 // the bio below. Built on Fulldev's Card (ADR-0005); the expander is a native
-// <details>, so it works without JavaScript.
+// <details>, so it works without JavaScript and by keyboard. As live (#94):
+// the bio's height animates open and shut over 300ms, the label and its
+// 8 x 5 chevron darken on hover over 300ms, and the chevron doesn't turn.
 //
 // Props: `member`, `headingLevel` for the name (3 by default) and `bio` to
 // add the expander.
@@ -54,12 +56,12 @@ const iconButton = [focusOutline, 'grid size-14 place-items-center bg-icon-butto
     <p class="mt-1 text-xl font-medium text-emphasis">/ {role}</p>
     {
       hasBio && (
-        <details class="group/bio mt-5">
-          <summary class="flex cursor-pointer list-none items-center gap-4 text-base leading-none font-medium">
+        <details class="details-expand mt-5">
+          <summary class:list={[focusOutline, 'group/summary flex w-fit cursor-pointer list-none items-center gap-3.75 text-base leading-none font-medium transition-colors duration-300 ease-read-more hover:text-button-light-hover-foreground focus-visible:outline-focus']}>
             read full bio<span class="sr-only"> of {name}</span>
-            <Icon name="chevron-down" class="size-4 transition-transform duration-300 group-open/bio:rotate-180 motion-reduce:transition-none" />
+            <Icon name="bio-chevron" class="h-1.25 w-2 text-subtle transition-colors duration-300 ease-read-more group-hover/summary:text-button-light-hover-foreground" />
           </summary>
-          <Prose class="mt-4 text-sm"><Content /></Prose>
+          <Prose class="pt-4"><Content /></Prose>
         </details>
       )
     }

@@ -1,8 +1,12 @@
 // The daily check of .github/workflows/consolidation.yml (#26, Q95, Q98): is
 // Consolidation due? Uses only GITHUB_TOKEN (Actions, Issues and Pull
-// requests read). Writes due=, why=, batch=, entries= and diaries= (the `diaries`
+// requests read). Writes due=, why=, batch=, entries=, diaries= (the `diaries`
 // commit this run reads, so the model and the pull request see the same
-// batch) to $GITHUB_OUTPUT.
+// batch) and start= to $GITHUB_OUTPUT.
+//
+// start (#246) is whether a due run starts the model: new Diary entries, or
+// new hiccups alone (open hiccups on main no earlier Consolidation ticket
+// cites, Q7), so hiccup tickets open even with no Lessons (#177's Q4).
 //
 // The last run is the newest run of this workflow whose `Apply` job
 // succeeded: a run that opened a pull request, or found nothing to learn. A
@@ -12,8 +16,9 @@
 
 import { appendFileSync } from 'node:fs';
 import { BOT } from './engine.ts';
-import { LABEL, due, findLastRun, finishedSince, type Closed, type RunInfo } from './consolidation-rules.ts';
-import { batchAndHistory, diariesHead } from './consolidation-git.ts';
+import { LABEL, due, findLastRun, finishedSince, newHiccups, startsModel, type Closed, type RunInfo } from './consolidation-rules.ts';
+import { batchAndHistory, diariesHead, runHiccups } from './consolidation-git.ts';
+import { earlierCited } from './consolidation-earlier.ts';
 import { all, api } from './github.ts';
 
 const WORKFLOW = 'consolidation.yml';
@@ -39,7 +44,11 @@ const verdict = due({ now, lastRun: last, finished: finished.length, openPr: ope
 const diaries = diariesHead();
 const { batch } = batchAndHistory(diaries);
 const name = now.slice(0, 10);
+// Only a due run with no new Diary entries needs the count, so only it asks for the earlier tickets.
+const fresh = verdict.due && !batch.length ? newHiccups(runHiccups(), await earlierCited()).length : 0;
+const start = verdict.due && startsModel({ entries: batch.length, newHiccups: fresh });
 
-console.log(`Last run: ${last ?? 'none'}. Finished since: ${finished.map((n) => `#${n}`).join(', ') || 'none'}. New Diary entries: ${batch.length}.`);
+console.log(`Last run: ${last ?? 'none'}. Finished since: ${finished.map((n) => `#${n}`).join(', ') || 'none'}. New Diary entries: ${batch.length}.${verdict.due && !batch.length ? ` New hiccups: ${fresh}.` : ''}`);
 console.log(`${verdict.due ? 'Due' : 'Not due'}: ${verdict.why}`);
-if (process.env.GITHUB_OUTPUT) appendFileSync(process.env.GITHUB_OUTPUT, `due=${verdict.due}\nwhy=${verdict.why.replace(/\n/g, ' ')}\nbatch=${name}\nentries=${batch.length}\ndiaries=${diaries}\n`);
+if (verdict.due) console.log(start ? 'The model starts.' : 'Nothing new to read, so the model does not start.');
+if (process.env.GITHUB_OUTPUT) appendFileSync(process.env.GITHUB_OUTPUT, `due=${verdict.due}\nwhy=${verdict.why.replace(/\n/g, ' ')}\nbatch=${name}\nentries=${batch.length}\ndiaries=${diaries}\nstart=${start}\n`);

@@ -11,7 +11,7 @@
 import { writeFileSync } from 'node:fs';
 import { pages } from '../../tests/pages.ts';
 import { api } from './github.ts';
-import { CHECK_WORKFLOW, PRODUCTION_URL, lastGood, pickDeployment, type Deployment, type Rollback, type Run } from './production-rules.ts';
+import { CHECK_WORKFLOW, PRODUCTION_URL, actsOnProduction, lastGood, pickDeployment, type Deployment, type Rollback, type Run } from './production-rules.ts';
 
 const sha = process.env.SHA ?? '';
 const out = process.env.ROLLBACK_FILE ?? '';
@@ -45,6 +45,8 @@ async function notAnswering(): Promise<string[]> {
 }
 
 async function rollback(): Promise<Rollback> {
+  // #256: a manual run only reports. production-check.yml never runs this then; this is the second guard.
+  if (!actsOnProduction(process.env.GITHUB_EVENT_NAME)) return { rolledBack: false, reason: `a ${process.env.GITHUB_EVENT_NAME} run only reports, so nothing was rolled back` };
   if (!cfToken || !account || !project) return { rolledBack: false, reason: 'the Cloudflare secrets are missing from the `agents` environment' };
 
   const runs = await api<{ workflow_runs: Run[] }>(`/actions/workflows/${CHECK_WORKFLOW}/runs?branch=main&event=push&status=success&per_page=50`);
