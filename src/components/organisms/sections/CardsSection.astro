@@ -4,17 +4,21 @@
 // With `beside` or `rows` the heading, text and buttons sit beside the cards
 // from 1024px (What We Do's Why Us, Careers' Our Culture); otherwise above.
 // With an image, the photo fills one half of the band and the cards run down
-// the other, one under another: a Pillar's capabilities.
+// the other, one under another: a Pillar's capabilities. `paged` (Our
+// Network's partners, #67) puts the heading on a Black band of its own, its
+// text beside it from 768px, with the Logo Tiles on the Section's own band
+// under it.
 //
 // `panel` draws the content alone, for one half of a Pair Section.
 import Band from '../../atoms/Band.astro';
 import Container from '../../atoms/Container.astro';
+import Heading from '../../atoms/Heading.astro';
 import ButtonRow from '../../molecules/ButtonRow.astro';
 import CardList from '../../molecules/CardList.astro';
 import SectionHeading from '../../molecules/SectionHeading.astro';
 import SectionCard from '../../molecules/SectionCard.astro';
 import SplitBand from '../../molecules/SplitBand.astro';
-import { bandToneOf } from '../../lib/layout';
+import { bandToneOf, tones } from '../../lib/layout';
 import { linkTones } from '../../lib/button';
 import { onBand } from '../../lib/tone';
 import type { Section } from '../../../content/page-schemas';
@@ -30,7 +34,25 @@ const beside = !panel && (layout === 'beside' || layout === 'rows');
 ---
 
 {
-  image ? (
+  layout === 'paged' && !panel ? (
+    <Band labelledby={id} tone={bandToneOf[tone]} space="0" data-component="section-cards" data-layout={layout}>
+      {/* Live's partners: the heading, text and buttons on a Black band of their own above the tiles (#67). */}
+      <div class={tones.dark}>
+        {/* From 768px, as live, the heading and its buttons take 48% and the text the other 52%, centred on each other. */}
+        <Container space="70/110" class="grid md:grid-cols-partners-heading md:items-center">
+          <div class="md:pe-12">
+            {eyebrow && <p class="mb-3 font-subheading text-muted-on-dark">{eyebrow}</p>}
+            <Heading level={2} look="heading-2" id={id} class="text-inverse">{heading}</Heading>
+            {actions.length > 0 && <ButtonRow actions={linkTones(links, 'dark')} class="mt-5" />}
+          </div>
+          {text && <p class="mt-5 text-muted-on-dark md:mt-0">{text}</p>}
+        </Container>
+      </div>
+      <Container space={section.space}>
+        <CardList items={items} layout={layout} tone={onTone} labelledby={id} pagerLabel={`${heading} pages`} />
+      </Container>
+    </Band>
+  ) : image ? (
     <SplitBand labelledby={id} image={image} photoWidth="wide" endTone={bandToneOf[tone]} space={section.space ?? '60/130'} data-component="section-cards">
       <SectionHeading id={id} heading={heading} eyebrow={eyebrow} text={text} tone={onTone} />
       <ul class="mt-10 grid gap-10 lg:mt-14">

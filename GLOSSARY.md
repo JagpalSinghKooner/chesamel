@@ -111,6 +111,10 @@ The label a ticket carries from the moment the dispatcher starts it until its pu
 **agent-pr**:
 The label on a pull request the Developer job opened, as against one from the Project Manager or a local window. After it merges, the dispatcher copies its `## Handoff` to the ticket and closes it (#17).
 
+**Follow-up**:
+Work a ticket found but didn't do, listed in its pull request's `## Follow-ups` section (or a Design Brief's `### Follow-ups`) and opened after merge as a sub-issue of the same parent, titled "<what> (follow-up from #<n>)". A `copy-live` one starts by itself; a `decide` one waits for the Project Manager's answer (#230, `docs/agents/handoff.md`).
+_Avoid_: For the next ticket (as the only record), note
+
 **Frontier**:
 The tickets that could start now: open, `ready-for-agent`, exactly one `role:` label, every blocker closed, not `in-progress`, `needs-info` or `needs-human`, and written by the Project Manager or `chesamel-bot`. The dispatcher starts them lowest number first (#17).
 _Avoid_: Queue, backlog

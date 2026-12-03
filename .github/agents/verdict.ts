@@ -8,6 +8,15 @@
 //   (repository_dispatch, kind `fix`) or, at the cap or a failed run, adds
 //   `needs-human` to the ticket and the pull request and @mentions the
 //   Project Manager (Q2 to Q8);
+// - #171 Q3: a `blocked` verdict (the Reviewer couldn't do a Required step),
+//   or Q2's backstop (the review job's run summary shows a Required command
+//   refused and never run afterwards): `Agent review` red as `Blocked`, never
+//   a pass and never a fix round; on an `agent-pr` pull request `needs-human`
+//   on the ticket and the pull request;
+// - when only `URL parity on Preview` is red and the branch is missing a
+//   commit on `main` that touched `public/_redirects` or `urls/**`, posts
+//   `Behind main` instead and starts the ticket's Role in mode `rebase`
+//   (repository_dispatch, kind `rebase`), which is never a fix round (#221);
 // - on a send-back whose ticket has one `role:` label, writes the Diary entry
 //   (#25): `design-brief` findings to the Designer's Diary when a Designer
 //   ticket blocks the ticket, the rest to the ticket's Role (Q1, decision 34).
@@ -20,19 +29,25 @@ import { existsSync, readFileSync } from 'node:fs';
 import { BOT, EVENT_TYPE, IN_PROGRESS, NEEDS_HUMAN, prRole, whichCap, type Payload } from './engine.ts';
 import { all, api, labels, post, removeLabel, repo, type Issue } from './github.ts';
 import { diaryRole, reviewFeedback, routeFindings } from './diary-rules.ts';
+import { decode, renderBlocked } from './run-summary.ts';
+import { blockedReason } from './required-steps.ts';
 import { writeEntry } from './diary.ts';
 import {
   AGENT_REVIEW,
   BOT_APP,
   REBASE,
   REVIEW_TIMEOUT_MINUTES,
+  behindMain,
   escalation,
   nextAction,
   parseVerdict,
   posted,
   quiet,
+  onlyUrlParityRed,
   roundsUsed,
+  urlCommitsMissing,
   type Head,
+  type MainCommit,
   type Outcome,
   type Schema,
   type Verdict,
@@ -75,6 +90,26 @@ async function history(): Promise<Head[]> {
   return heads;
 }
 
+/**
+ * #221 Q16: the commits on `main` the head is missing that touched
+ * `public/_redirects` or `urls/**`. A lookup that fails is logged and treated
+ * as none, so the red counts as it did before.
+ */
+async function urlCommitsBehind(): Promise<string[]> {
+  try {
+    const cmp = await api<{ commits: { sha: string }[] }>(`/compare/${sha}...main`);
+    const missing: MainCommit[] = [];
+    for (const c of cmp.commits) {
+      const commit = await api<{ files?: { filename: string }[] }>(`/commits/${c.sha}`);
+      missing.push({ sha: c.sha, files: (commit.files ?? []).map((f) => f.filename) });
+    }
+    return urlCommitsMissing(missing);
+  } catch (e) {
+    console.log(`::warning::Couldn't compare ${sha.slice(0, 7)} with main, so the red counts as normal: ${(e as Error).message}`);
+    return [];
+  }
+}
+
 /** What happened: from the gate (red), the review job's result and caps (Q4), and the validated output (Q1, Q6). */
 function judge(): { outcome: Outcome; verdict?: Verdict; reasons?: string[]; problem?: string } {
   if (go === 'red') return { outcome: 'red-check', reasons: JSON.parse(env('REASONS') || '[]') };
@@ -82,6 +117,9 @@ function judge(): { outcome: Outcome; verdict?: Verdict; reasons?: string[]; pro
   if (cap === 'turns') return { outcome: 'run-failed', problem: 'it hit the turn cap (`--max-turns 80`)' };
   if (cap === 'time') return { outcome: 'run-failed', problem: `it hit the time cap (\`timeout-minutes: ${REVIEW_TIMEOUT_MINUTES}\`)` };
   if (env('RESULT') !== 'success') return { outcome: 'run-failed', problem: `the review job ended as ${env('RESULT') || 'unknown'}` };
+  // #171 Q2: a Required command refused and never run afterwards blocks, whatever the verdict says.
+  const blocked = decode(env('SUMMARY'))?.blocked ?? [];
+  if (blocked.length) return { outcome: 'blocked', problem: `${blockedReason(blocked)}\n\n${renderBlocked(blocked)}` };
   const file = env('VERDICT_FILE');
   const raw = file && existsSync(file) ? readFileSync(file, 'utf8') : '';
   const schema = JSON.parse(readFileSync('.github/agents/review-verdict.schema.json', 'utf8')) as Schema;
@@ -94,13 +132,20 @@ async function main() {
   const pr = await api<{ state: string; head: { sha: string } }>(`/pulls/${number}`);
   if (pr.state !== 'open' || pr.head.sha !== sha) return console.log(`#${number} is ${pr.state} at ${pr.head.sha.slice(0, 7)}, not ${sha.slice(0, 7)}: nothing posted`);
 
-  const j = judge();
+  let j = judge();
   const heads = await history();
+  // #221: a red URL parity on a branch behind main's redirects is no fix round.
+  let urlCommits: string[] = [];
+  if (j.outcome === 'red-check' && agentPr && ticket && onlyUrlParityRed(j.reasons!)) {
+    urlCommits = await urlCommitsBehind();
+    const reviewsOnHead = heads.find((h) => h.sha === sha)?.reviews ?? [];
+    if (behindMain({ outcome: j.outcome, reasons: j.reasons!, agentPr, urlCommits, reviewsOnHead })) j = { ...j, outcome: 'behind' };
+  }
   const rebaseHead = heads.find((h) => h.sha === sha)?.rebase ?? false;
   const roundsBefore = roundsUsed(heads, sha);
   const action = nextAction({ outcome: j.outcome, agentPr: agentPr && !!ticket, rebaseHead, roundsBefore });
-  const role = action.do === 'wake' && ticket ? prRole(labels(await api<Issue>(`/issues/${ticket}`))) : null;
-  const p = posted({ ...j, action, run, role });
+  const role = (action.do === 'wake' || action.do === 'rebase') && ticket ? prRole(labels(await api<Issue>(`/issues/${ticket}`))) : null;
+  const p = posted({ ...j, urlCommits, action, run, role });
   console.log(`#${number} ${sha.slice(0, 7)}: ${p.title}; rounds before ${roundsBefore}; rebase head ${rebaseHead}; next ${JSON.stringify(action)}`);
 
   await post('/check-runs', {
@@ -115,8 +160,20 @@ async function main() {
   if (action.do === 'wake') {
     await dispatch({ kind: 'fix', ticket: ticket!, actor: BOT, message: String(number) });
   }
+  if (action.do === 'rebase') {
+    await dispatch({ kind: 'rebase', ticket: ticket!, actor: BOT, message: String(number) });
+  }
   if (action.do === 'escalate') {
-    const reason = j.outcome === 'run-failed' ? j.problem! : j.outcome === 'red-check' ? j.reasons!.join('; ') : j.verdict!.summary;
+    const reason =
+      j.outcome === 'run-failed'
+        ? j.problem!
+        : j.outcome === 'red-check'
+          ? j.reasons!.join('; ')
+          : j.outcome === 'blocked'
+            ? j.verdict?.blocked
+              ? `"${j.verdict.blocked.step}": ${j.verdict.blocked.error}` // #171 Q3
+              : j.problem!
+            : j.verdict!.summary;
     await post(`/issues/${ticket}/labels`, { labels: [NEEDS_HUMAN] });
     await post(`/issues/${number}/labels`, { labels: [NEEDS_HUMAN] });
     await post(`/issues/${ticket}/comments`, { body: escalation({ ticket: ticket!, pr: number, why: action.why, reason: quiet(reason), run }) });

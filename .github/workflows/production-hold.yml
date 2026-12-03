@@ -1,39 +1,103 @@
 name: Production hold
 
-# What holds while production is red (#175, ADR-0010 decision 7). When a
-# `production-red` issue opens, closes, reopens or gains or loses the label,
-# every open pull request's `Policy check` is run again from main's rules, so
-# it reads the new state at once: held (failing, approval only, never a fix
-# round) while the issue is open, back to its own result once it is closed.
-# The Project Manager's own pull requests are never held.
+# What holds while production is red (#175, #218, ADR-0010 decision 7). The
+# rule is .github/policy/hold.ts: held while a `production-red` issue is
+# open, and after it closes until a production check passes on main's head.
 #
-# Closing it (or taking the label off) also sends the dispatcher a `manual`
-# payload, so the frontier tickets held meanwhile start. The dispatcher
-# drops it unless whoever closed it is the Project Manager or chesamel-bot.
+# - When a `production-red` issue opens, closes, reopens or gains or loses
+#   the label, every open pull request's `Policy check` is run again from
+#   main's rules, so it reads the new state at once: held (failing, approval
+#   only, never a fix round) or back to its own result. The Project Manager's
+#   own pull requests are never held.
+# - Closing it (or taking the label off) with nothing left holding sends the
+#   dispatcher a `manual` payload, so the frontier tickets held meanwhile
+#   start. The dispatcher drops it unless whoever closed it is the Project
+#   Manager or chesamel-bot.
+# - Closed before a production check passed on main's head, the hold stays,
+#   and chesamel-bot comments on the closed issue that it waits for a green
+#   check on that commit (the only job holding a secret, through the `agents`
+#   environment, with Issues write alone).
+# - A successful production check run on main that ends a hold re-runs every
+#   Policy check and sends the dispatcher its `manual` payload, as closing
+#   does. Any other passing check changes nothing.
 #
-# Only GITHUB_TOKEN, never the agents environment; it checks out main only
-# and reads each pull request through the API, as policy.yml does.
+# The rest uses GITHUB_TOKEN only; it checks out main only and reads each
+# pull request through the API, as policy.yml does.
 
 on:
   issues:
     types: [opened, reopened, closed, labeled, unlabeled]
+  workflow_run:
+    workflows: [Production check]
+    types: [completed]
 
 permissions: {}
 
-concurrency:
-  group: production-hold
-  cancel-in-progress: false
+# Concurrency is set on jobs, never the whole workflow: a run joins a group
+# only once a job's `if` passes, so a filtered event (any other issue's label,
+# a failed or manual check) can't replace a pending run that matters. GitHub
+# keeps one pending job per group, so each group holds jobs that lose nothing
+# when a newer one replaces them, because each reads GitHub's state afresh:
+# - `decide` has none: it only reads, and a dropped one would drop its lift.
+# - `policy` re-runs every Policy check; the newest re-run covers all.
+# - `lift` wakes the dispatcher, which reads the frontier afresh; a `lift`
+#   whose `policy` was replaced still runs.
+# - `comment` is one group per issue, so it posts once per commit.
 
 jobs:
+  decide:
+    name: Decide the hold
+    if: >-
+      (github.event_name == 'issues' &&
+       (((github.event.action == 'labeled' || github.event.action == 'unlabeled') && github.event.label.name == 'production-red') ||
+        ((github.event.action == 'opened' || github.event.action == 'reopened' || github.event.action == 'closed') &&
+         contains(github.event.issue.labels.*.name, 'production-red')))) ||
+      (github.event_name == 'workflow_run' && github.event.workflow_run.conclusion == 'success' &&
+       github.event.workflow_run.event == 'push' && github.event.workflow_run.head_branch == 'main')
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      actions: read # the production check's runs
+      contents: read
+      issues: read
+    outputs:
+      rerun: ${{ steps.decide.outputs.rerun }}
+      lift: ${{ steps.decide.outputs.lift }}
+      comment: ${{ steps.decide.outputs.comment }}
+      sha: ${{ steps.decide.outputs.sha }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: main
+          persist-credentials: false
+          sparse-checkout: .github/policy
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .node-version
+
+      - id: decide
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          MODE: decide
+          EVENT: ${{ github.event_name }}
+          ACTION: ${{ github.event.action }}
+          ISSUE: ${{ github.event.issue.number }}
+          ISSUE_STATE: ${{ github.event.issue.state }}
+          RUN_ID: ${{ github.event.workflow_run.id }}
+        run: node .github/policy/hold-run.ts
+
   policy:
     name: Re-run every Policy check
-    if: >-
-      ((github.event.action == 'labeled' || github.event.action == 'unlabeled') && github.event.label.name == 'production-red') ||
-      ((github.event.action == 'opened' || github.event.action == 'reopened' || github.event.action == 'closed') &&
-       contains(github.event.issue.labels.*.name, 'production-red'))
+    needs: decide
+    if: needs.decide.outputs.rerun == 'true'
+    concurrency:
+      group: production-hold-policy
+      cancel-in-progress: false
     runs-on: ubuntu-latest
     timeout-minutes: 20
     permissions:
+      actions: read # the production check's runs, for the hold
       contents: read
       checks: write
       issues: read
@@ -64,20 +128,61 @@ jobs:
 
   lift:
     name: Start the held tickets
-    needs: policy
-    if: >-
-      always() && needs.policy.result != 'skipped' &&
-      (github.event.action == 'closed' || (github.event.action == 'unlabeled' && github.event.issue.state == 'open'))
+    needs: [decide, policy]
+    if: always() && needs.policy.result != 'skipped' && needs.decide.outputs.lift == 'true'
+    concurrency:
+      group: production-hold-lift
+      cancel-in-progress: false
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
       contents: write # repository_dispatch
     steps:
+      # A passing check's actor is whoever started that run: the merge's
+      # author or whoever re-ran it.
       - env:
           GH_TOKEN: ${{ github.token }}
-          ACTOR: ${{ github.event.sender.login }}
+          ACTOR: ${{ github.event_name == 'workflow_run' && github.event.workflow_run.triggering_actor.login || github.event.sender.login }}
+          SHA: ${{ github.event.workflow_run.head_sha }}
           ISSUE: ${{ github.event.issue.number }}
         run: |
-          jq -n --arg actor "$ACTOR" --arg msg "production-red #$ISSUE lifted: start the held tickets" \
+          if [ -n "$SHA" ]; then MESSAGE="production check passed on $SHA: start the held tickets"
+          else MESSAGE="production-red #$ISSUE lifted: start the held tickets"; fi
+          jq -n --arg actor "$ACTOR" --arg msg "$MESSAGE" \
             '{event_type: "site-agents", client_payload: {kind: "manual", ticket: null, actor: $actor, message: $msg}}' |
             gh api "repos/$GITHUB_REPOSITORY/dispatches" --input -
+
+  comment:
+    name: Say the closed issue still holds
+    needs: decide
+    if: needs.decide.outputs.comment == 'true'
+    concurrency:
+      group: production-hold-comment-${{ github.event.issue.number }}
+      cancel-in-progress: false
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    environment: agents
+    permissions: {}
+    steps:
+      - id: token
+        uses: actions/create-github-app-token@v3
+        with:
+          app-id: ${{ secrets.CHESAMEL_BOT_APP_ID }}
+          private-key: ${{ secrets.CHESAMEL_BOT_PRIVATE_KEY }}
+          permission-issues: write
+
+      - uses: actions/checkout@v7
+        with:
+          ref: main
+          persist-credentials: false
+          sparse-checkout: .github/policy
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .node-version
+
+      - run: node .github/policy/hold-run.ts
+        env:
+          GITHUB_TOKEN: ${{ steps.token.outputs.token }}
+          MODE: comment
+          ISSUE: ${{ github.event.issue.number }}

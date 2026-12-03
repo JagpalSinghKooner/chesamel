@@ -7,9 +7,11 @@
 
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname } from 'node:path';
-import { BOT, PROJECT_MANAGER, isTrusted } from './engine.ts';
-import { HttpError, all, api, type Issue } from './github.ts';
+import { BOT, PROJECT_MANAGER, isTrusted, roleOf } from './engine.ts';
+import { HttpError, all, api, post, type Issue } from './github.ts';
 import { unsourcedSection } from './review-rules.ts';
+import { requiredStepsSection } from './required-steps.ts';
+import { reviewFollowUps } from './follow-ups-github.ts';
 
 const number = Number(process.env.PR_NUMBER);
 const sha = process.env.SHA ?? '';
@@ -34,10 +36,13 @@ const files = await all<{ filename: string; status: string; additions: number; d
 const truncated = diff.length > DIFF_LIMIT || !diff;
 if (diff.length > DIFF_LIMIT) diff = diff.slice(0, DIFF_LIMIT);
 
+// #171: the ticket's Role, whose Required steps the Reviewer checks.
+let ticketRole: string | null = null;
 let ticketPart = `No ticket is linked (no \`Ticket: #<n>\` line and no \`<n>-\` branch).`;
 if (ticket) {
   const issue = await api<Issue>(`/issues/${ticket}`);
   const author = issue.user?.login ?? '';
+  if (isTrusted(author)) ticketRole = roleOf(issue.labels.map((l) => l.name));
   const comments = (await all<{ user: { login: string } | null; created_at: string; body: string }>(`/issues/${ticket}/comments`, 1000)).filter((c) => isTrusted(c.user?.login));
   ticketPart = isTrusted(author)
     ? [
@@ -74,6 +79,10 @@ const parts = [
   `### Body\n\n${(pr.body ?? '').trim() || '(empty)'}`,
   // #174: the handoff lines with no source, for the Reviewer to judge.
   ...(agentPr ? [unsourcedSection(pr.body)] : []),
+  // #171: the same Required steps list the ticket's Role followed, from main's run rules.
+  ...(agentPr ? [requiredStepsSection(ticketRole)] : []),
+  // #230: the follow-ups list and the found work to match against it.
+  ...(agentPr ? [await reviewFollowUps({ api, post, all }, { body: pr.body, sha, ticket, diff })] : []),
   `### Files changed (${files.length})\n\n${files.map((f) => `- \`${f.filename}\` ${f.status} +${f.additions} -${f.deletions}`).join('\n')}`,
   `### Diff${truncated ? ` (cut short: read the rest with \`git -C pr diff ${base}...HEAD -- <file>\`)` : ''}\n\n\`\`\`\`diff\n${diff}\n\`\`\`\``,
   ticketPart,

@@ -1,0 +1,34 @@
+---
+// LogoTile: one partner brand as live's Our Network shows it (#67): a
+// bordered 210px tile with the brand's logo centred at the logo file's own
+// size. On hover the Black panel fades in over it, with the brand's name at
+// live's 42px (32.73px on phones) and its line. The same panel shows when the
+// tile has keyboard focus (R2), so the tile takes focus.
+// Props: `name`, `text`, `logo` ({ src, alt }), `headingLevel` (3 by default).
+import Heading from '../atoms/Heading.astro';
+import { focusOutline } from '../lib/button';
+import type { HeadingLevel } from '../lib/heading';
+
+interface Props {
+  name: string;
+  text?: string;
+  logo?: { src: string; alt: string };
+  headingLevel?: HeadingLevel;
+}
+const { name, text, logo, headingLevel = 3 } = Astro.props;
+---
+
+<article
+  tabindex="0"
+  class:list={[
+    focusOutline,
+    'group relative grid h-52.5 place-items-center overflow-hidden border border-border transition-colors duration-300 ease-logo-tile hover:border-inverse focus-visible:border-inverse focus-visible:outline-focus',
+  ]}
+  data-component="logo-tile"
+>
+  {logo && <img src={logo.src} alt={logo.alt} loading="lazy" class="max-w-full" />}
+  <div class="absolute inset-0 bg-band-dark px-5 pt-9.75 opacity-0 transition-opacity duration-300 ease-logo-tile group-hover:opacity-100 group-focus-visible:opacity-100" data-logo-tile-panel>
+    <Heading level={headingLevel} class="type-heading-3 text-quote-phone text-inverse lg:text-quote">{name}</Heading>
+    {text && <p class="mt-4 text-muted-on-dark">{text}</p>}
+  </div>
+</article>

@@ -1,5 +1,6 @@
 import { test, expect } from '@playwright/test';
 import { pages } from './pages';
+import { checkRunId, checkUrl } from '../.github/agents/production-rules';
 
 // The production check (#175, ADR-0010 decision 6), run only by
 // .github/workflows/production-check.yml with BASE_URL set to production.
@@ -8,6 +9,12 @@ import { pages } from './pages';
 // video and full-size images over a real network, and on a slow line some
 // pages took over a minute to fire `load` while every check passed (#175's
 // hiccup file). A timeout there would roll back a healthy site.
+//
+// Every page carries `?check=<run id>` (#216): without it, Cloudflare Pages
+// answers a page missing from the current deploy from its edge cache of an
+// earlier deploy for up to 7 days, so a deploy that drops pages passed.
+
+const runId = checkRunId();
 
 test.skip(!process.env.BASE_URL, 'Runs against a deployed site only (BASE_URL)');
 // Room for a slow page plus the 30 seconds given to `load` below.
@@ -22,7 +29,7 @@ for (const path of pages) {
     });
 
     // The page's HTML and its scripts, which run before DOMContentLoaded.
-    const response = await page.goto(path, { waitUntil: 'domcontentloaded' });
+    const response = await page.goto(checkUrl(path, runId), { waitUntil: 'domcontentloaded' });
 
     expect(response?.status()).toBe(200);
     await expect(page).toHaveTitle(/Chesamel/);

@@ -160,7 +160,7 @@ jobs:
           # github-actions[bot], which the action refuses unless listed. Safe:
           # only workflow_dispatch reaches this job, and its first step refuses
           # any actor but the dispatcher, the Project Manager or chesamel-bot.
-          allowed_bots: chesamel-bot,github-actions
+          allowed_bots: chesamel-bot,chesamel-maintainer,github-actions
           bot_name: chesamel-bot[bot]
           bot_id: '362847753'
           settings: ${{ steps.tools.outputs.settings }}

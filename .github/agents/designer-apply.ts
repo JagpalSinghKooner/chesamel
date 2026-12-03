@@ -3,7 +3,8 @@
 // it reads it as data, validates it (designer-rules.ts), and then:
 //
 // - ask: `needs-info` on the ticket and the question, @mentioning the
-//   Project Manager, whose answer restarts it; the slot is freed;
+//   Project Manager, whose answer restarts it; the slot is freed. The comment
+//   opens with its audience (#176, audience.ts);
 // - brief: pushes live's screenshots to the `screenshots` branch in one
 //   commit, posts the `## Design Brief` as the handoff on the Designer's
 //   ticket and each open ticket it blocks, removes `in-progress`, closes the
@@ -11,13 +12,25 @@
 //   as after-merge.ts does for a pull request), and fires `freed` so the
 //   dispatcher starts the next frontier ticket (Q76).
 //
+// #230: the Brief's `### Follow-ups` are opened as sub-issues before the Brief
+// is posted and the ticket closes (follow-ups-github.ts), so a parent never
+// closes before they exist. A missing section counts as none; a list that
+// doesn't read, or opens more than 5 tickets, doesn't hold the Brief up: it
+// goes on a `needs-human` sub-issue instead (decided 3 Dec 2026).
+//
 // A cap hit, a failed run or output that doesn't validate adds `needs-human`
-// and frees the slot.
+// and frees the slot. So does a Required step (`## Required steps` in
+// run-designer.md) whose command was refused and never ran afterwards, even
+// when the answer is a Brief (#171 Q2): no Brief is posted from such a run.
+// And so does a `blocked` answer (#171 Q5), the Designer saying it couldn't do
+// a Required step (a script error, live that won't load): no Brief, no
+// screenshots, the error quoted with markers and @mentions neutralised.
 
 import { existsSync, readFileSync, statSync } from 'node:fs';
 import { BOT, IN_PROGRESS, NEEDS_HUMAN, NEEDS_INFO, PROJECT_MANAGER, parentDone, whichCap } from './engine.ts';
 import { decode, render } from './run-summary.ts';
-import { quietMentions } from './coordinator-rules.ts';
+import { blockedAnswerText, blockedReason } from './required-steps.ts';
+import { quietAllMentions, quietMentions } from './coordinator-rules.ts';
 import {
   DESIGNER_TIMEOUT_MINUTES,
   MAX_SCREENSHOT_BYTES,
@@ -30,6 +43,8 @@ import {
   shotPath,
   shotUrl,
 } from './designer-rules.ts';
+import { askHead } from './audience-github.ts';
+import { checkFollowUps, flagBriefFollowUps, openItems } from './follow-ups-github.ts';
 import { HttpError, all, api, dispatch, post, removeLabel, repo, type Issue } from './github.ts';
 
 const env = (k: string) => process.env[k] ?? '';
@@ -49,6 +64,8 @@ async function freeSlot(why: string) {
 
 // #156: why the run ended, quoted in a stop comment.
 const summary = render(decode(process.env.SUMMARY));
+// #171 Q2: Required steps the run was refused and never did.
+const blocked = decode(process.env.SUMMARY)?.blocked ?? [];
 
 async function stop(why: string) {
   await post(`/issues/${ticket}/labels`, { labels: [NEEDS_HUMAN] });
@@ -120,19 +137,30 @@ async function main() {
   const capHit = whichCap(env('CAP'), env('RESULT'), Number(env('MINUTES') || 0), DESIGNER_TIMEOUT_MINUTES);
   if (capHit) return stop(capHit === 'turns' ? 'it hit the turn cap (80, Q75).' : `it hit the time cap (${DESIGNER_TIMEOUT_MINUTES} minutes, Q75).`);
   if (env('RESULT') !== 'success') return stop('it failed before it answered.');
+  if (blocked.length) return stop(blockedReason(blocked));
   const file = env('OUTPUT_FILE');
   if (!file || !existsSync(file)) return stop('it gave no answer.');
 
   const parsed = parseOutput(readFileSync(file, 'utf8'));
   if (!parsed.ok) return stop(`its answer didn't validate:\n\n${parsed.problems.map((p) => `- ${p}`).join('\n')}`);
-  const { action, summary, brief, screenshots } = parsed.output;
+  const { action, summary, brief, screenshots, audience } = parsed.output;
+
+  // #171 Q5: never a Brief resting on a step that couldn't run.
+  // The model's words can't forge a marker (a posted Brief) or @mention anyone.
+  const safe = (t: string) => quietAllMentions(t).replace(/<!--/g, '&lt;!--');
+  if (parsed.output.blocked) return stop(`${safe(blockedAnswerText(parsed.output.blocked))}\n\n${safe(summary.trim())}`);
 
   if (action === 'ask') {
+    // #176: the comment opens with its audience; until Slack (#18) the Project Manager answers both.
+    const { head } = await askHead(ticket, audience, summary.trim());
     await post(`/issues/${ticket}/labels`, { labels: [NEEDS_INFO] });
-    await comment(ticket, `@${PROJECT_MANAGER}, a question before the Design Brief:\n\n${quietMentions(summary.trim())}\n\nAnswer here from your own account; that restarts the Designer.`);
+    await comment(ticket, `${head}\n\n@${PROJECT_MANAGER}, a question before the Design Brief:\n\n${quietMentions(summary.trim())}\n\nAnswer here from your own account; that restarts the Designer.`);
     await freeSlot(`#${ticket} asked: needs-info`);
     return console.log(`#${ticket}: asked`);
   }
+
+  // #230: a missing list counts as none; a broken or over-cap list doesn't hold the Brief up (PM, 3 Dec 2026).
+  const followUps = checkFollowUps(brief, 3);
 
   // Every screenshot the answer names must be a PNG shots.mjs wrote in this run.
   const files: { path: string; bytes: Buffer }[] = [];
@@ -145,6 +173,11 @@ async function main() {
     files.push({ path: shotPath(ticket, runId, s.file), bytes });
   }
   await pushShots(files);
+
+  // #230: follow-ups first, then the Brief, then the close and the parent-close check.
+  const origin = { kind: 'brief' as const, ticket, runId, url: run };
+  if (followUps.ok) await openItems({ api, post, all }, origin, followUps.items);
+  else await flagBriefFollowUps({ api, post, all }, origin, followUps.why, followUps.detail);
 
   const issue = await api<Issue>(`/issues/${ticket}`);
   const body = briefComment({
