@@ -45,6 +45,8 @@ export interface Verdict {
   verdict: 'pass' | 'send_back';
   summary: string;
   findings: Finding[];
+  /** #171 Q3: the Required step the Reviewer couldn't do, and its error. Present means `blocked`, whatever `verdict` says. */
+  blocked?: { step: string; error: string };
 }
 
 /** The subset of JSON Schema that review-verdict.schema.json uses. */
@@ -99,7 +101,7 @@ export function schemaProblems(value: unknown, schema: Schema, at = '$'): string
   return out;
 }
 
-export type ParsedVerdict = { ok: true; verdict: Verdict; outcome: 'pass' | 'send-back' } | { ok: false; problem: string };
+export type ParsedVerdict = { ok: true; verdict: Verdict; outcome: 'pass' | 'send-back' | 'blocked' } | { ok: false; problem: string };
 
 /**
  * Reads the Reviewer's output. Anything that isn't JSON matching the schema is
@@ -117,6 +119,8 @@ export function parseVerdict(raw: string | null | undefined, schema: Schema): Pa
   const problems = schemaProblems(value, schema);
   if (problems.length) return { ok: false, problem: `the Reviewer’s output doesn't match the schema: ${problems.slice(0, 5).join('; ')}` };
   const verdict = value as Verdict;
+  // #171 Q3: a Reviewer that couldn't do a Required step never passes.
+  if (verdict.blocked) return { ok: true, verdict, outcome: 'blocked' };
   const blocking = verdict.findings.some((f) => f.severity === 'blocking');
   return { ok: true, verdict, outcome: verdict.verdict === 'send_back' || blocking ? 'send-back' : 'pass' };
 }
@@ -217,12 +221,14 @@ export function sweepAction(p: SweepPull): SweepAction {
  * What an `Agent review` check run says, read from its title, which only
  * verdict.ts writes (the model's words go in the summary and text, never the title).
  */
-export type Outcome = 'pass' | 'send-back' | 'red-check' | 'run-failed' | 'behind';
+export type Outcome = 'pass' | 'send-back' | 'red-check' | 'run-failed' | 'blocked' | 'behind';
 export const TITLES: Record<Outcome, string> = {
   pass: 'Passed',
   'send-back': 'Sent back',
   'red-check': 'Red check',
   'run-failed': 'The review run failed',
+  /** #171 Q3: the Reviewer couldn't do a Required step. Red, never a fix round. */
+  blocked: 'Blocked',
   /** #221: only `URL parity on Preview` is red, and the branch lacks a redirect or URL inventory commit on `main`. */
   behind: 'Behind main',
 };
@@ -293,7 +299,7 @@ export type Action =
   | { do: 'wake'; round: number | null }
   /** Start the ticket's Role in mode `rebase` to merge `main` in; never a fix round (#221). */
   | { do: 'rebase' }
-  | { do: 'escalate'; why: 'rounds' | 'run' };
+  | { do: 'escalate'; why: 'rounds' | 'run' | 'blocked' };
 
 /**
  * What follows a verdict. Only an `agent-pr` pull request wakes its Role
@@ -305,6 +311,7 @@ export function nextAction(o: { outcome: Outcome; agentPr: boolean; rebaseHead: 
   if (o.outcome === 'pass') return { do: 'none' };
   if (!o.agentPr) return { do: 'comment' };
   if (o.outcome === 'run-failed') return { do: 'escalate', why: 'run' }; // Q4, Q6
+  if (o.outcome === 'blocked') return { do: 'escalate', why: 'blocked' }; // #171 Q3: never a fix round
   if (o.outcome === 'behind') return { do: 'rebase' }; // #221 Q4
   if (o.rebaseHead) return { do: 'wake', round: null }; // Q5
   const round = o.roundsBefore + 1;
@@ -367,10 +374,12 @@ export function posted(o: {
             : '';
   let body: string;
   if (o.outcome === 'red-check') body = `A required check is red, so the Reviewer didn't run:\n\n${(o.reasons ?? []).map((r) => `- ${r}`).join('\n')}`;
+  else if (o.outcome === 'run-failed') body = `The Reviewer's run didn't give a usable verdict: ${o.problem ?? 'no reason given'}. This is never a pass and never counts as a fix round.`;
+  else if (o.outcome === 'blocked') body = blockedBody(o.verdict?.blocked, o.problem);
   else if (o.outcome === 'behind') {
     const commits = (o.urlCommits ?? []).map((s) => `\`${s.slice(0, 7)}\``).join(', ');
     body = `Only \`${URL_PARITY}\` is red, and this branch is missing ${commits || 'a commit'} on \`main\`, which changed \`public/_redirects\` or \`urls/**\`. URL parity compares the Preview, built from this branch, with \`main\`'s URL inventory (#221 Q6), so this red isn't this pull request's work and doesn't count as a fix round. If it is still red on this head, it counts as normal (Q16).`;
-  } else if (o.outcome === 'run-failed') body = `The Reviewer's run didn't give a usable verdict: ${o.problem ?? 'no reason given'}. This is never a pass and never counts as a fix round.`;
+  }
   else body = `${quiet(o.verdict!.summary)}\n\n${findingsList(o.verdict!.findings)}`;
   const text = [body, next, `Run: ${o.run}`].filter(Boolean).join('\n\n');
   return {
@@ -381,12 +390,25 @@ export function posted(o: {
   };
 }
 
+/**
+ * #171 Q3: what a blocked review says. From the model's `blocked` answer, or
+ * (`problem`) from the run summary's Required steps refused and never run (Q2).
+ */
+export function blockedBody(blocked: { step: string; error: string } | undefined, problem?: string): string {
+  const what = blocked
+    ? `The Reviewer couldn't do the Required step "${quiet(blocked.step.trim())}", so it stopped instead of passing:\n\n${blocked.error.trim().split('\n').map((l) => `> ${quiet(l)}`).join('\n')}`
+    : `The Reviewer couldn't do a Required step: ${problem ?? 'no reason given'}`;
+  return `${what}\n\nA review that couldn't look is never a pass, and this is never a fix round (#171).`;
+}
+
 /** The plain-words comment that @mentions the Project Manager (Q2, Q3, Q4, Q6). */
-export function escalation(o: { ticket: number; pr: number; why: 'rounds' | 'run'; reason: string; run: string }): string {
+export function escalation(o: { ticket: number; pr: number; why: 'rounds' | 'run' | 'blocked'; reason: string; run: string }): string {
   const what =
     o.why === 'rounds'
       ? `pull request #${o.pr} still fails review after ${MAX_ROUNDS} fix rounds: ${o.reason}`
-      : `the Reviewer couldn't finish on pull request #${o.pr}: ${o.reason}`;
+      : o.why === 'blocked'
+        ? `the Reviewer couldn't do a Required step on pull request #${o.pr} (#171): ${o.reason}`
+        : `the Reviewer couldn't finish on pull request #${o.pr}: ${o.reason}`;
   const options =
     o.why === 'rounds'
       ? `You can fix it and merge by hand, or comment guidance here and take \`needs-human\` off: that starts one more fix round with your comment as input (Q3).`

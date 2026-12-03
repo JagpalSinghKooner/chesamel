@@ -135,6 +135,7 @@ jobs:
     permissions: {}
     outputs:
       cap: ${{ steps.cap.outputs.cap }}
+      summary: ${{ steps.summary.outputs.summary }}
     steps:
       - name: The model is set
         env:
@@ -247,6 +248,19 @@ jobs:
             echo "cap=turns" >> "$GITHUB_OUTPUT"
           fi
 
+      # #156, #171 Q2: why the run ended, and each Required step (run-reviewer.md)
+      # whose command was refused and never ran afterwards, never the
+      # transcript. The working directory is already main's checkout, so this
+      # is main's script. It never fails the job.
+      - name: Run summary
+        id: summary
+        if: always() && steps.claude.outputs.execution_file != ''
+        continue-on-error: true
+        env:
+          EXECUTION_FILE: ${{ steps.claude.outputs.execution_file }}
+          ROLE: reviewer
+        run: node .github/agents/run-summary-step.ts
+
       # Saved as data for the verdict job, which validates it; never run.
       - name: Save the verdict
         if: always() && steps.claude.outcome == 'success'
@@ -324,6 +338,7 @@ jobs:
           REASONS: ${{ needs.gate.outputs.reasons }}
           RESULT: ${{ needs.review.result }}
           CAP: ${{ needs.review.outputs.cap }}
+          SUMMARY: ${{ needs.review.outputs.summary }}
           MINUTES: ${{ steps.time.outputs.minutes }}
           VERDICT_FILE: verdict/verdict.json
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}

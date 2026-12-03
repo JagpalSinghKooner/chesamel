@@ -12,6 +12,12 @@
 // job pushes live's screenshots to the `screenshots` branch, posts the
 // `## Design Brief` as the handoff on the Designer's ticket and each ticket it
 // blocks, closes the ticket and frees its slot (Q76).
+//
+// #171 Q5: an optional `blocked` ({ step, error }) means the Designer couldn't
+// do a Required step (a script error, live that won't load): whatever
+// `action` says, the apply job adds `needs-human` and posts no Brief.
+
+import { blockedAnswerProblems } from './required-steps.ts';
 
 import { isAudience, type Audience } from './audience.ts';
 
@@ -40,6 +46,8 @@ export interface Output {
   summary: string;
   brief: string;
   screenshots: Screenshot[];
+  /** #171 Q5: the Required step the Designer couldn't do, and its error. Present means blocked, whatever `action` says. */
+  blocked?: { step: string; error: string };
   /** #176: only on `ask`, who the question is for. Left out, it is the Project Manager. */
   audience?: Audience;
 }
@@ -58,12 +66,17 @@ export function parseOutput(raw: string): { ok: true; output: Output } | { ok: f
   const o = data as Partial<Output> | null;
   if (!o || typeof o !== 'object' || Array.isArray(o)) return { ok: false, problems: ['not an object'] };
   const problems: string[] = [];
-  const extra = Object.keys(o).filter((k) => !['action', 'summary', 'brief', 'screenshots', 'audience'].includes(k));
+  const extra = Object.keys(o).filter((k) => !['action', 'summary', 'brief', 'screenshots', 'blocked', 'audience'].includes(k));
   if (extra.length) problems.push(`unknown fields: ${extra.join(', ')}`);
   if (o.action !== 'ask' && o.action !== 'brief') problems.push(`action ${JSON.stringify(o.action)} isn't ask or brief`);
   if (typeof o.summary !== 'string' || !o.summary.trim() || o.summary.length > 4000) problems.push('summary must be 1 to 4000 characters');
   if (typeof o.brief !== 'string' || o.brief.length > 40000) problems.push('brief must be text of at most 40000 characters');
   if (!Array.isArray(o.screenshots)) return { ok: false, problems: [...problems, 'screenshots must be a list'] };
+  // #171 Q5: a blocked answer is checked for its step and error only; the Brief and screenshots are never used.
+  if (o.blocked !== undefined) {
+    problems.push(...blockedAnswerProblems(o.blocked));
+    return problems.length ? { ok: false, problems } : { ok: true, output: o as Output };
+  }
 
   if (o.audience !== undefined && !isAudience(o.audience)) problems.push(`audience ${JSON.stringify(o.audience)} isn't requester or project-manager`);
   else if (o.audience !== undefined && o.action !== 'ask') problems.push('only ask takes an audience');
