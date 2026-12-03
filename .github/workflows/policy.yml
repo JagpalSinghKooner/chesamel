@@ -21,11 +21,19 @@ name: Policy
 # body, a reopen) makes that suite stale, which hides the check from the merge
 # box and blocks the merge (#17, PR #110). A body change is re-checked by the
 # next push or review.
+#
+# Only a submitted review, never `dismissed` (#310): a push dismisses the
+# approval in the same second as its own runs start, and the dismissal's run
+# could take the oldest suite. The merge box ignores a check filed in a
+# `pull_request_review` run's suite, so the Policy check stayed "Expected".
+# The push's synchronize run re-checks anyway; a hand dismissal without a
+# push is re-checked by the next push or review. No workflow may listen to
+# `dismissed`: even a skipped run creates a suite.
 on:
   pull_request_target:
     types: [opened, synchronize]
   pull_request_review:
-    types: [submitted, dismissed]
+    types: [submitted]
 
 permissions: {}
 
