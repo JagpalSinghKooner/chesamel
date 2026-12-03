@@ -5,13 +5,19 @@ import { BOT, NEEDS_INFO } from './engine.ts';
 import { decideAudience, hasRequester, questionHead, relabelStopComment, stopComment, type Audience, type Decision } from './audience.ts';
 import { HttpError, all, api, labels, post, type Issue } from './github.ts';
 
-/** Whether ticket `n` has a Requester to ask: its parent is a Change Request. */
+/**
+ * Whether ticket `n` has a Requester to ask: it is a Change Request itself
+ * (#249), or its parent is one. REST's `/issues/{n}/parent` answers 404 only
+ * when there is no parent (checked on #85 under #65 and #150 under #148, #249).
+ */
 export async function ticketHasRequester(n: number): Promise<boolean> {
+  const own = labels(await api<Issue>(`/issues/${n}`));
+  if (hasRequester(null, own)) return true;
   const parent = await api<Issue>(`/issues/${n}/parent`).catch((e: HttpError) => {
     if (e.status === 404) return null;
     throw e;
   });
-  return hasRequester(parent ? labels(parent) : null);
+  return hasRequester(parent ? labels(parent) : null, own);
 }
 
 /** The Designer's and the Coordinator's `ask`: the audience it is sent to, and the comment's head (top line and any relabel note). */

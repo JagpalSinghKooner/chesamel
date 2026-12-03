@@ -1,5 +1,5 @@
 {
-  "$comment": "The Designer's answer (#81, decision 41). Passed to claude-code-action as --json-schema, and checked again by .github/agents/designer-rules.ts (parseOutput), which also checks what a schema can't: a brief carries its sections and screenshots, and an ask carries neither. Output that doesn't match is a failed run: needs-human, never a guess. An ask names its audience (#176): a requester question that fails the plain-words check, or on a ticket with no Change Request, is sent to the Project Manager by the apply step (.github/agents/audience.ts).",
+  "$comment": "The Designer's answer (#81, decision 41). Passed to claude-code-action as --json-schema, and checked again by .github/agents/designer-rules.ts (parseOutput), which also checks what a schema can't: a brief carries its sections and screenshots, and an ask carries neither. #171 Q5: blocked, when present, is the Required step the Designer couldn't do and its error; whatever action says, the apply job adds needs-human and posts no Brief. Output that doesn't match is a failed run: needs-human, never a guess. An ask names its audience (#176): a requester question that fails the plain-words check, or on a ticket with no Change Request, is sent to the Project Manager by the apply step (.github/agents/audience.ts).",
   "type": "object",
   "additionalProperties": false,
   "required": ["action", "summary", "brief", "screenshots"],
@@ -19,6 +19,15 @@
           "file": { "type": "string", "pattern": "^[a-z0-9_-]{1,80}_(1440|390)_[0-9]{1,2}[.]png$" },
           "caption": { "type": "string", "minLength": 1, "maxLength": 200 }
         }
+      }
+    },
+    "blocked": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["step", "error"],
+      "properties": {
+        "step": { "type": "string", "minLength": 1, "maxLength": 200 },
+        "error": { "type": "string", "minLength": 1, "maxLength": 2000 }
       }
     }
   }

@@ -340,6 +340,7 @@ export type ApprovalOutcome =
   | { outcome: 'auto-merge' }
   | { outcome: 'merged'; head: string }
   | { outcome: 'not-approved'; head: string }
+  | { outcome: 'not-open'; state: 'merged' | 'closed' }
   | { outcome: 'refused'; why: string };
 
 /**
@@ -349,14 +350,20 @@ export type ApprovalOutcome =
  * only while the Project Manager's latest review still approves the current
  * head, squash-merge it directly as chesamel-bot (#186): the same outcome
  * approval always meant. Any other refusal, or a failed merge, is `refused`:
- * a notice and a comment, never a red run. Network calls are passed in, so
- * tests run it on fixtures.
+ * a notice and a comment, never a red run. If the re-read finds the pull
+ * request no longer open (merged by hand in the gap, or closed), it is
+ * `not-open`: a log line, no comment and no merge (#242). Network calls are
+ * passed in, so tests run it on fixtures.
  */
 export async function mergeOnApproval(o: {
   /** The GraphQL enablePullRequestAutoMerge call: its error messages, none on success. */
   enableAutoMerge: () => Promise<{ message: string }[]>;
-  /** The pull request's head and reviews, read again now. */
-  reread: () => Promise<{ head: string; reviews: Review[] }>;
+  /**
+   * The pull request's head, reviews and state, read again now. `state` and
+   * `merged` are GitHub's REST fields; left out, the pull request counts as
+   * open (#242).
+   */
+  reread: () => Promise<{ head: string; reviews: Review[]; state?: string; merged?: boolean }>;
   /** A squash merge pinned to this head (the merge fails if the head moved). */
   squash: (head: string) => Promise<void>;
 }): Promise<ApprovalOutcome> {
@@ -364,7 +371,9 @@ export async function mergeOnApproval(o: {
   if (!errors.length) return { outcome: 'auto-merge' };
   const why = errors.map((e) => e.message).join('; ');
   if (!refusedAsClean(errors)) return { outcome: 'refused', why };
-  const { head, reviews } = await o.reread();
+  const { head, reviews, state, merged } = await o.reread();
+  if (merged) return { outcome: 'not-open', state: 'merged' };
+  if (state !== undefined && state !== 'open') return { outcome: 'not-open', state: 'closed' };
   if (onReview(reviews, head).action !== 'merge') return { outcome: 'not-approved', head };
   try {
     await o.squash(head);
