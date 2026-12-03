@@ -103,7 +103,10 @@ const sectionTypes = [
   z.object({ ...space, type: z.literal('deliveryModels'), ...heading, text: text.optional(), items: z.array(z.object({ heading: text, text, image: image.optional() })).optional() }),
   // The Group brands: a heading band (`tone`; its text and buttons beside the
   // heading), then a card per brand across the page.
-  z.object({ ...space, type: z.literal('brands'), ...heading, text: text.optional(), links: z.array(link).default([]), tone: bandTone.default('dark') }),
+  // `layout`: row (default) puts the heading band's text and buttons beside
+  // the heading from 1024px; stack keeps the text under it, as What We Do's
+  // "Our Group Brands" on live (#89).
+  z.object({ ...space, type: z.literal('brands'), ...heading, text: text.optional(), links: z.array(link).default([]), tone: bandTone.default('dark'), layout: z.enum(['row', 'stack']).default('row') }),
   // Chosen Team Members, by file name.
   z.object({ ...space, type: z.literal('team'), heading: text.optional(), members: z.array(text).min(1) }),
   // Every Team Member, filtered by team.

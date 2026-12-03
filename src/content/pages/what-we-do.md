@@ -101,6 +101,7 @@ sections:
       - { label: See all, href: /insights/our-work/, tone: light }
       - { label: Get in touch, href: /contact/, tone: primary }
   - type: brands
+    layout: stack
     heading: Our Group Brands
     text: Discover the brands that strengthen our network.
   - type: cta

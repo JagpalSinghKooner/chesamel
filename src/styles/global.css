@@ -120,6 +120,10 @@
   --grid-template-columns-partners-heading: 48% 52%;
   /* #67: the Logo Tile's hover panel fades in on live's CSS `ease`. */
   --ease-logo-tile: ease;
+  /* #89: live's CSS `ease` on the delivery tiles, the dark Blog Post card's
+     insides and the Podcast card, and the episode description's height. */
+  --ease-card: ease;
+  --transition-property-max-height: max-height;
 }
 
 /*
