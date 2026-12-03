@@ -52,6 +52,20 @@ async function parentOf(gh: Client, n: number): Promise<Issue | null> {
   });
 }
 
+/**
+ * #253: a ticket `POST /issues` opened whose sub-issue link then failed isn't
+ * among the parent's sub-issues, so a re-run also looks through the open
+ * issues carrying the ticket's Role label for its marker.
+ */
+async function findOrphan(gh: Client, label: string, mark: string): Promise<Issue | null> {
+  // A safety net: when the listing itself fails, carry on as before #253 rather than hold the follow-ups up.
+  const open = await gh.all<Issue & { pull_request?: unknown }>(`/issues?state=open&labels=${encodeURIComponent(label)}`, 1000).catch((e: Error) => {
+    console.warn(`Couldn't list open ${label} issues to look for ${mark}: ${e.message.slice(0, 200)}`);
+    return [];
+  });
+  return open.find((i) => !i.pull_request && (i.body ?? '').includes(mark)) ?? null;
+}
+
 async function commentOnce(gh: Client, n: number, body: string, mark: string) {
   const comments = await gh.all<{ body: string }>(`/issues/${n}/comments`, 1000);
   if (comments.some((c) => c.body.includes(mark))) return false;
@@ -145,12 +159,15 @@ export async function openItems(gh: Client, origin: Origin, items: FollowUp[]): 
   for (const t of plan.tickets) {
     let issue = children.find((c) => (c.body ?? '').includes(t.mark)) ?? null;
     if (!issue) {
-      issue = await gh.post<Issue>('/issues', { title: t.title, body: t.body(opened), labels: t.labels });
+      // #253: an earlier run may have opened it and failed to link it; finish that one instead of opening a second.
+      const orphan = await findOrphan(gh, t.labels[0], t.mark);
+      issue = orphan ?? (await gh.post<Issue>('/issues', { title: t.title, body: t.body(opened), labels: t.labels }));
       await gh.post(`/issues/${parent.number}/sub_issues`, { sub_issue_id: issue.id });
       for (const b of t.blockedBy) await gh.post(`/issues/${issue.number}/dependencies/blocked_by`, { issue_id: ids[b] });
-      if (t.question) await gh.post(`/issues/${issue.number}/comments`, { body: `${t.question}\n\n${t.mark.replace('-->', 'question -->')}` });
+      const qMark = t.mark.replace('-->', 'question -->');
+      if (t.question) await commentOnce(gh, issue.number, `${t.question}\n\n${qMark}`, qMark);
       fresh.push(issue.number);
-      console.log(`Opened #${issue.number} (${t.labels.join(', ')}) under #${parent.number}`);
+      console.log(orphan ? `Linked #${issue.number}, opened by an earlier run, under #${parent.number}` : `Opened #${issue.number} (${t.labels.join(', ')}) under #${parent.number}`);
     } else console.log(`#${issue.number} was already opened for ${t.key}`);
     opened[t.key] = issue.number;
     ids[t.key] = issue.id;

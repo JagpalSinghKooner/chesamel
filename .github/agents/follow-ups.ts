@@ -140,7 +140,9 @@ export const itemLine = (f: FollowUp) =>
 export type Origin = { kind: 'pr'; ticket: number; pr: number; url: string } | { kind: 'brief'; ticket: number; runId: string; url: string };
 
 const originName = (o: Origin) => (o.kind === 'pr' ? `pull request #${o.pr}` : `the Design Brief (run ${o.runId})`);
-const originKey = (o: Origin) => (o.kind === 'pr' ? `#${o.ticket} via #${o.pr}` : `#${o.ticket} via run ${o.runId}`);
+// #253: a Brief's markers are keyed on the Designer ticket, never the run, so a
+// restarted run (a new run ID) finds what an earlier apply opened.
+const originKey = (o: Origin) => (o.kind === 'pr' ? `#${o.ticket} via #${o.pr}` : `#${o.ticket} via its Design Brief`);
 
 /** Marks one opened ticket (or `existing` comment), so a re-run never opens it twice. */
 export const followUpMark = (o: Origin, index: number, designer = false) => `<!-- follow-up: ${originKey(o)} item ${index + 1}${designer ? ' brief' : ''} -->`;

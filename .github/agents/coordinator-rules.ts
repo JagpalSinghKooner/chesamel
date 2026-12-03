@@ -13,6 +13,7 @@
 // Slack (#18, #19) later changes only the apply step.
 
 import { CHANGE_REQUEST, PROJECT_MANAGER } from './engine.ts';
+import { blockedAnswerProblems } from './required-steps.ts';
 import { isAudience, type Audience } from './audience.ts';
 
 export { CHANGE_REQUEST };
@@ -29,7 +30,8 @@ export const REQUIRED_HEADINGS = ['## What to build', '## Settled decisions', '#
 
 /** `split` a request (from `request` or a restart), or `check` a closed split parent (`request-done`). */
 export type Mode = 'split' | 'check';
-export type Action = 'ask' | 'split' | 'match' | 'mismatch';
+/** `blocked` (#171 Q3): a Required step of mode `check` couldn't run, so the check never passes. */
+export type Action = 'ask' | 'split' | 'match' | 'mismatch' | 'blocked';
 
 export interface NewTicket {
   key: string;
@@ -58,6 +60,8 @@ export interface Output {
   tickets: NewTicket[];
   /** #158: optional, only on `split` or `mismatch`. */
   related?: Related[];
+  /** #171 Q3: only with action `blocked`: the Required step and its error. */
+  blocked?: { step: string; error: string };
   /** #176: only on `ask`, who the question is for. Left out, it is the Project Manager. */
   audience?: Audience;
 }
@@ -66,7 +70,7 @@ export interface Output {
 export const MAX_RELATED = 10;
 export const MAX_RELATED_NOTE = 1000;
 
-const ACTIONS: Record<Mode, Action[]> = { split: ['ask', 'split'], check: ['match', 'mismatch'] };
+const ACTIONS: Record<Mode, Action[]> = { split: ['ask', 'split'], check: ['match', 'mismatch', 'blocked'] };
 const KEY = /^[a-z0-9-]{1,20}$/;
 
 /**
@@ -92,7 +96,7 @@ export function parseOutput(raw: string, mode: Mode, children: number[]): { ok: 
   const problems: string[] = [];
   const o = data as Partial<Output> | null;
   if (!o || typeof o !== 'object' || Array.isArray(o)) return { ok: false, problems: ['not an object'] };
-  const extra = Object.keys(o).filter((k) => !['action', 'summary', 'tickets', 'related', 'audience'].includes(k));
+  const extra = Object.keys(o).filter((k) => !['action', 'summary', 'tickets', 'related', 'blocked', 'audience'].includes(k));
   if (extra.length) problems.push(`unknown fields: ${extra.join(', ')}`);
   if (!ACTIONS[mode].includes(o.action as Action)) problems.push(`action ${JSON.stringify(o.action)} isn't one of ${ACTIONS[mode].join(', ')} in mode ${mode}`);
   if (typeof o.summary !== 'string' || !o.summary.trim() || o.summary.length > 4000) problems.push('summary must be 1 to 4000 characters');
@@ -131,6 +135,9 @@ export function parseOutput(raw: string, mode: Mode, children: number[]): { ok: 
     else if (o.action === 'mismatch' && !children.includes(t.sentBack)) problems.push(`${at}: sentBack #${t.sentBack} isn't one of this request's children`);
   }
   problems.push(...relatedProblems(o.related, o.action));
+  // #171 Q3: a blocked answer names its step and error; no other answer carries one.
+  if (o.action === 'blocked') problems.push(...blockedAnswerProblems(o.blocked));
+  else if (o.blocked !== undefined) problems.push(`${o.action} takes no blocked`);
   if (problems.length) return { ok: false, problems };
 
   for (const t of o.tickets) {
