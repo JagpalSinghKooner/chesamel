@@ -5,7 +5,7 @@
 //
 // - STEP=event: what this one payload asks for (a restart's label, a
 //   `request` or `request-done` for the Coordinator (#79), a `fix` round
-//   (#24), conflicted agent pull requests after a merge). Outside the
+//   (#24), a `rebase` run for a branch behind main's redirects (#221), conflicted agent pull requests after a merge). Outside the
 //   concurrency group, since GitHub keeps only one pending run per group and
 //   would drop an event.
 // - STEP=fill: fills free slots from the frontier. In the `dispatcher` group,
@@ -116,6 +116,15 @@ async function fix(n: number, workflows: Set<string>) {
   const file = roleWorkflow(role);
   if (!workflows.has(file)) return say(`No ${file}: #${n}'s fix round can't start`);
   await startJob(file, { ticket: String(n), mode: 'fix' });
+}
+
+/** #221: `Agent review` found the pull request only behind `main`'s redirects. The ticket's own Role merges `main` in (mode `rebase`), never a fix round. */
+async function rebase(n: number, workflows: Set<string>) {
+  const role = await ticketRole(n);
+  if (!role) return say(`#${n} has no role: label for a Role that opens pull requests: its rebase run can't start`);
+  const file = roleWorkflow(role);
+  if (!workflows.has(file)) return say(`No ${file}: #${n}'s rebase run can't start`);
+  await startJob(file, { ticket: String(n), mode: 'rebase' });
 }
 
 /** What the Coordinator should do on this issue now (#79), from its sub-issues. */
@@ -232,6 +241,7 @@ async function main() {
   if (process.env.STEP === 'event') {
     if (p.kind === 'restart') await restart(p.ticket!, workflows);
     if (p.kind === 'fix') await fix(p.ticket!, workflows);
+    if (p.kind === 'rebase') await rebase(p.ticket!, workflows);
     if (p.kind === 'request') await request(p.ticket!, workflows);
     if (p.kind === 'request-done') await requestDone(p.ticket!, workflows);
     if (p.kind === 'merged') await conflicts(workflows);
