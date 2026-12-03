@@ -126,7 +126,7 @@ test.describe('when it runs (Q98, Q95)', () => {
   });
 
   test('the workflow: a daily check, a manual run, the drop comment and the approval', () => {
-    expect(yml).toContain("cron: '0 6 * * *'");
+    expect(yml).toContain("cron: '7 6 * * *'");
     expect(yml).toMatch(/workflow_dispatch:/);
     expect(yml).toMatch(/issue_comment:\s*\n\s*types: \[created\]/);
     expect(yml).toMatch(/workflows: \[Diary relay\]/);
