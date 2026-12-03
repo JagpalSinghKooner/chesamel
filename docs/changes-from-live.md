@@ -330,6 +330,7 @@ These change how the site is built and run, not what visitors see.
 | The automatic check now also blocks any arbitrary Tailwind value or variant (such as `gap-[8%]` or `[&>li]:`), in pages too, except a named allow-list with reasons | #44 (`scripts/check-toolkit.ts`, ADR-0005) |
 | Colours come from one theme file, with `live` and `brand` palettes | ADR-0006, PR #56 |
 | A Reviewer agent checks every pull request by the Project Manager or `chesamel-bot` and posts the `Agent review` check; a Developer pull request it sends back, or whose checks are red, gets up to 2 fix rounds before `needs-human` | #24 (`.github/workflows/review.yml`, ADR-0009) |
+| An agent pull request that gets `needs-human` after its auto-merge was turned on (for example a Reviewer escalation, or the Project Manager adding the label by hand) has its auto-merge turned off again, so it waits for the Project Manager instead of merging by itself | #286 (`.github/agents/auto-merge-off-rules.ts`) |
 | When GitHub drops the event that should start a review after CI, a sweep every 15 minutes finds the pull request that has no `Agent review` yet and starts its review, never a second one on the same commit | #219 (`.github/workflows/review.yml`, `.github/agents/review-sweep.ts`) |
 | Copy live 1:1 before any redesign; sizes are theme variables, not rounded; the parity work comes before Arabic and the CMS | ADR-0008, PR #64 |
 | Building blocks are organised from smallest to largest, and any pattern used twice becomes a shared piece | ADR-0007, PR #57 |
