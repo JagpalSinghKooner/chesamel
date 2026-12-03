@@ -87,11 +87,11 @@ No agent writes a Diary, and no Role loads one: only Lessons approved through #2
 
 **Production (#175).** After every merge, `.github/workflows/production-check.yml` waits for `main`'s `Cloudflare Pages` deploy, then loads every page on production with `tests/production.spec.ts` (200, a visible h1, no console error; a slow `load` doesn't fail a page), retrying failures once. Each page is loaded with `?check=<run id>-<attempt>` (`checkUrl()` in `.github/agents/production-rules.ts`, #216), so a page missing from the deploy answers 404 instead of Cloudflare's cached copy from an earlier deploy. Failing twice, it rolls production back to the newest `main` commit whose check passed and opens a `production-red` issue (`needs-human`, @mentioning the Project Manager, with the failing pages, the merge and the rollback). While it is open:
 
-**Only a push acts (#287).** The rollback and green jobs in `production-check.yml` ask only `github.event_name == 'push'`, with no separate `!inputs.url`: every manual run, with or without a `url`, is `workflow_dispatch`, so the event check already keeps both jobs from running on it. `tests/site-agents-production.spec.ts` checks each job's `if:`.
-
 - the dispatcher's fill step starts no ticket; fix rounds, rebases and Coordinator runs carry on;
 - the `Policy check` fails every pull request but the Project Manager's as `production-red`, marked approval only, so it is never a fix round and no approval clears it;
 - a later green run comments on the issue but never closes it.
+
+**Only a push acts (#287).** The rollback and green jobs in `production-check.yml` ask only `github.event_name == 'push'`, with no separate `!inputs.url`: every manual run, with or without a `url`, is `workflow_dispatch`, so the event check already keeps both jobs from running on it. `tests/site-agents-production.spec.ts` checks each job's `if:`.
 
 Closing it is the Project Manager's call, but closing alone doesn't lift the hold (#218). The hold lifts only when no `production-red` issue is open **and** a production check (a `push` run of `production-check.yml`; a re-run keeps `push`, a manual run never counts) has passed on `main`'s head since the newest one closed: on the head at the close or any commit merged after it. One function, `productionHold()` in `.github/policy/hold.ts`, decides it for the dispatcher, the `Policy check` and the status issue. With no red issue ever opened nothing changes, and once a check has passed after the close a later merge isn't held while its own check runs. `.github/workflows/production-hold.yml`:
 
