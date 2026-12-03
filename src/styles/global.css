@@ -325,6 +325,16 @@
   .blog-body [data-look="h4"] {
     font-size: 1.125rem;
   }
+  /*
+    An open role's description (RolePage): its headings are live's
+    h2, 52px and 44.58px on phones, with 30px above and below.
+  */
+  .blog-body.role-body :is(h2:not([data-look]), [data-look="h2"]) {
+    @apply type-heading-2 mt-7.5;
+  }
+  .blog-body.role-body :is(h2:not([data-look]), [data-look="h2"]) + * {
+    @apply mt-7.5;
+  }
   .blog-body a {
     color: var(--emphasis);
     text-decoration: underline;

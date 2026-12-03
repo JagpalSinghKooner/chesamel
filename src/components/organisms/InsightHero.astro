@@ -14,7 +14,10 @@
 //   chips  facts shown as Chips at the start of the meta row: an open
 //          role's "Hybrid", "Full-Time"
 //   rings  pillar (default): in the Pillar's accent, none without one;
-//          role: solid Indigo, as live's open-role hero
+//          role: solid Indigo, as live's open-role hero, which also takes
+//          live's open-role title (52px, 44.58px on phones, black) and meta
+//          row (16px, 14.61px on phones, Indigo icons, 40px under the
+//          title)
 //   headingLevel  1 on a page; lower where the hero is shown as a sample
 //   id     keeps the heading's id unique when shown as a sample
 // The default slot follows the Pillar line (a Case Study's excerpt). Site
@@ -33,7 +36,7 @@ import Icon from '../atoms/Icon.astro';
 import PillarLabel from '../atoms/PillarLabel.astro';
 import Chip from '../atoms/Chip.astro';
 import Breadcrumb from '../molecules/Breadcrumb.astro';
-import { insightTitle, type HeadingLevel } from '../lib/heading';
+import { insightTitle, openRoleTitle, type HeadingLevel } from '../lib/heading';
 import { insightRings } from '../lib/rings';
 import type { Trail } from '../lib/trails';
 import type { IconName } from '../../design-system/icons';
@@ -59,6 +62,7 @@ interface Props {
 
 const { title, pillar, trail, meta = [], chips = [], rings = 'pillar', headingLevel = 1, id = 'insight-hero' } = Astro.props;
 const hasMeta = meta.length > 0 || chips.length > 0;
+const openRole = rings === 'role';
 const headingId = `${id}-heading`;
 ---
 
@@ -70,19 +74,26 @@ const headingId = `${id}-heading`;
   class="flex min-h-112 flex-col lg:min-h-104"
   data-component="insight-hero"
 >
-  {rings === 'role' ? <BrandmarkRings on="role" class={insightRings} /> : pillar && <BrandmarkRings accent={labelAccents[pillar]} class={insightRings} />}
+  {openRole ? <BrandmarkRings on="role" class={insightRings} /> : pillar && <BrandmarkRings accent={labelAccents[pillar]} class={insightRings} />}
   {/* Full width: a flex item with auto margins would shrink to its text. */}
   <Container class="w-full">
     {/* The text keeps clear of the rings, so none of it sits on them (AA): on
         phones it stops 112px short of the edge, where the rings begin; from
         1024px its column ends where live's rings begin at 1440px. */}
     <div class="pe-28 lg:max-w-insight-text lg:pe-0" data-hero-text>
-      <Heading level={headingLevel} id={headingId} class={insightTitle}>{title}</Heading>
+      <Heading level={headingLevel} id={headingId} class={openRole ? openRoleTitle : insightTitle}>{title}</Heading>
       {pillar && <PillarLabel pillar={pillar} class="mt-4" />}
       <slot />
       {
         hasMeta && (
-          <ul data-pagefind-ignore class="mt-5 flex flex-col gap-x-12 gap-y-3 text-meta-phone leading-none font-medium sm:flex-row sm:flex-wrap sm:items-center lg:mt-16 lg:text-xl" data-meta>
+          <ul
+            data-pagefind-ignore
+            class:list={[
+              'flex flex-col gap-x-12 gap-y-3 font-medium sm:flex-row sm:flex-wrap sm:items-center',
+              openRole ? 'mt-10 text-small-phone text-heading lg:text-base' : 'mt-5 text-meta-phone leading-none lg:mt-16 lg:text-xl',
+            ]}
+            data-meta
+          >
             {chips.length > 0 && (
               <li>
                 <ul class="flex flex-wrap gap-3">
@@ -93,8 +104,8 @@ const headingId = `${id}-heading`;
               </li>
             )}
             {meta.map((item) => (
-              <li class="flex items-center gap-2.5">
-                <Icon name={item.icon} class="size-5 shrink-0 text-subtle" />
+              <li class:list={['flex items-center', openRole ? 'gap-2' : 'gap-2.5']}>
+                <Icon name={item.icon} class:list={['size-5 shrink-0', openRole ? 'text-emphasis' : 'text-subtle']} />
                 {item.datetime ? <time datetime={item.datetime}>{item.text}</time> : item.text}
               </li>
             ))}
