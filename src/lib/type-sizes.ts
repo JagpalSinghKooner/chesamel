@@ -19,4 +19,6 @@ export const typeSizes = [
   'small-phone',
   'form-error',
   'size-inherit',
+  'mega-feature',
+  'control-phone',
 ] as const;

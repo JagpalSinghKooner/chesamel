@@ -10,6 +10,7 @@
 // From 16.38.1, except two Simple Icons removed: LinkedIn from 13.21.0 and
 // Amazon Music from 14.15.0. Simple Icons has no Podchaser, so Podchaser
 // shows Lucide's podcast icon (issue #41).
+import ArrowDown from '@lucide/astro/icons/arrow-down';
 import ArrowRight from '@lucide/astro/icons/arrow-right';
 import ArrowUpRight from '@lucide/astro/icons/arrow-up-right';
 import AudioLines from '@lucide/astro/icons/audio-lines';
@@ -67,6 +68,8 @@ const outline = (svg: IconEntry['svg']): IconEntry => ({ svg, solid: false });
 const solid = (svg: IconEntry['svg']): IconEntry => ({ svg, solid: true });
 
 export const interfaceIcons = {
+  // Opens a section of the phone menu (#87).
+  'arrow-down': outline(ArrowDown),
   'arrow-right': outline(ArrowRight),
   'arrow-up-right': outline(ArrowUpRight),
   'audio-lines': outline(AudioLines),
