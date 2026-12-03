@@ -96,6 +96,8 @@ No agent writes a Diary, and no Role loads one: only Lessons approved through #2
 - the `Policy check` fails every pull request but the Project Manager's as `production-red`, marked approval only, so it is never a fix round and no approval clears it;
 - a later green run comments on the issue but never closes it.
 
+**Only a push acts (#287).** The rollback and green jobs in `production-check.yml` ask only `github.event_name == 'push'`, with no separate `!inputs.url`: every manual run, with or without a `url`, is `workflow_dispatch`, so the event check already keeps both jobs from running on it. `tests/site-agents-production.spec.ts` checks each job's `if:`.
+
 Closing it is the Project Manager's call, but closing alone doesn't lift the hold (#218). The hold lifts only when no `production-red` issue is open **and** a production check (a `push` run of `production-check.yml`; a re-run keeps `push`, a manual run never counts) has passed on `main`'s head since the newest one closed: on the head at the close or any commit merged after it. One function, `productionHold()` in `.github/policy/hold.ts`, decides it for the dispatcher, the `Policy check` and the status issue. With no red issue ever opened nothing changes, and once a check has passed after the close a later merge isn't held while its own check runs. `.github/workflows/production-hold.yml`:
 
 - on any `production-red` change, re-runs every open pull request's `Policy check`;

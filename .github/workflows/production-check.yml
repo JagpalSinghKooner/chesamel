@@ -186,7 +186,7 @@ jobs:
   rollback:
     name: Roll back and open production-red
     needs: check
-    if: always() && needs.check.outputs.red == 'true' && github.event_name == 'push' && !inputs.url
+    if: always() && needs.check.outputs.red == 'true' && github.event_name == 'push'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     environment: agents
@@ -248,7 +248,7 @@ jobs:
   green:
     name: Tell the open production-red issue
     needs: check
-    if: needs.check.result == 'success' && needs.check.outputs.open != '' && github.event_name == 'push' && !inputs.url
+    if: needs.check.result == 'success' && needs.check.outputs.open != '' && github.event_name == 'push'
     runs-on: ubuntu-latest
     timeout-minutes: 5
     environment: agents
