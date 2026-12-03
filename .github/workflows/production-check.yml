@@ -25,7 +25,14 @@ name: Production check
 # successful push run of this workflow (production-rules.ts, lastGood).
 #
 # A manual run checks production now, or with `url` another deploy (a
-# rehearsal), which only reports: no rollback, no issue.
+# rehearsal). Either way it only reports, in its run summary
+# (production-summary.ts): no rollback, no production-red issue or comment
+# (#256). Production may serve something other than main's head (a hand
+# rollback in Cloudflare, or a check after an automatic rollback), so a
+# manual run blaming main's head rolled back past a good merge (#244). Only
+# the check after a merge (`push`; a re-run keeps `push`) acts: the rollback
+# and green jobs ask for it, and production-rollback.ts and production-red.ts
+# check it again (actsOnProduction() in production-rules.ts).
 
 on:
   push:
@@ -33,7 +40,7 @@ on:
   workflow_dispatch:
     inputs:
       url:
-        description: 'Check this deploy instead of production (https://<id>.chesamel.pages.dev). It only reports: no rollback, no issue.'
+        description: 'Check this deploy instead of production (https://<id>.chesamel.pages.dev). A manual run, with or without it, only reports: no rollback, no issue.'
         required: false
         default: ''
 
@@ -139,6 +146,16 @@ jobs:
           echo "::error::Pages failed twice on $BASE_URL"
           exit 1
 
+      # #256: a manual run only reports, here.
+      - name: Report a manual run
+        if: always() && github.event_name == 'workflow_dispatch' && steps.url.outcome == 'success'
+        env:
+          CHECK_URL: ${{ steps.url.outputs.url }}
+          PAGES_OUTCOME: ${{ steps.pages.outcome }}
+          RED: ${{ steps.pages.outputs.red }}
+          FAILURES_FILE: failures.json
+        run: node .github/agents/production-summary.ts
+
       - uses: actions/upload-artifact@v7
         if: failure() && steps.pages.outputs.red == 'true'
         with:
@@ -149,7 +166,7 @@ jobs:
   rollback:
     name: Roll back and open production-red
     needs: check
-    if: always() && needs.check.outputs.red == 'true' && !inputs.url
+    if: always() && needs.check.outputs.red == 'true' && github.event_name == 'push' && !inputs.url
     runs-on: ubuntu-latest
     timeout-minutes: 15
     environment: agents
@@ -211,7 +228,7 @@ jobs:
   green:
     name: Tell the open production-red issue
     needs: check
-    if: needs.check.result == 'success' && needs.check.outputs.open != '' && !inputs.url
+    if: needs.check.result == 'success' && needs.check.outputs.open != '' && github.event_name == 'push' && !inputs.url
     runs-on: ubuntu-latest
     timeout-minutes: 5
     environment: agents
