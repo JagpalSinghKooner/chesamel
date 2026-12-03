@@ -1,0 +1,97 @@
+---
+// SortMenu: live's "Sorting: New" control on Careers (#69). A button showing
+// the label and the chosen option, with live's arrow box beside it, opens a
+// list of the options. Each option is a link to the same page with
+// `?<param>=<value>`, so choosing one loads the page again, as on live; the
+// page then orders its items by it (RolesSection).
+//
+// Live's control is a <span> that takes no keyboard focus, so here it is a
+// real button (aria-expanded) and its options links, in live's look (R2):
+// Tab reaches them, Escape closes the list and returns to the button, and
+// leaving the control, by Tab or a click elsewhere, closes it too.
+//
+// Live's look: the label 18px semibold in a soft outline, 56px tall, padded
+// 16/30/16/20px, beside a 56px arrow box 8px away; hovered, the outline fills
+// grey and the arrow box darkens, over 0.3s. The open list sits 8px below,
+// grey, padded 10px, as wide as the control; an option hovered greys further.
+// Full width below 768px (md), as live. Live's grey label text fails AA, so
+// it takes the body colour (R2).
+//
+// Props: `id` (the list's), `label` ("Sorting:"), `options` in live's order,
+// `current` (the chosen value; one not in `options` shows no option, as on
+// live), `param` (the address parameter, "sort") and `class`.
+import Icon from '../atoms/Icon.astro';
+import { focusOutline } from '../lib/button';
+
+interface Props {
+  id: string;
+  label: string;
+  options: { value: string; label: string }[];
+  current?: string;
+  param?: string;
+  class?: string;
+}
+
+const { id, label, options, current = options[0]?.value, param = 'sort', class: className } = Astro.props;
+const chosen = options.find((o) => o.value === current);
+---
+
+<div class:list={['relative flex w-full md:w-fit', className]} data-sort-menu data-param={param}>
+  <button
+    type="button"
+    aria-expanded="false"
+    aria-controls={id}
+    class:list={[focusOutline, 'peer group flex w-full cursor-pointer items-center gap-2 outline-focus md:w-fit']}
+    data-sort-toggle
+  >
+    <span
+      class="flex h-14 grow items-center justify-center gap-1 border border-border-soft py-4 pr-7.5 pl-5 text-sort font-semibold text-body transition-all duration-300 group-hover:border-sort-fill group-hover:bg-sort-fill md:grow-0"
+    >
+      {label}
+      <span class="text-heading" data-sort-term>{chosen?.label}</span>
+    </span>
+    <span class="flex size-14 shrink-0 items-center justify-center bg-arrow-box transition-all duration-300 group-hover:bg-arrow-box-hover">
+      <Icon name="sort-arrow" class="h-1.25 w-2 text-heading transition-transform duration-300 group-aria-expanded:rotate-180" />
+    </span>
+  </button>
+  <ul
+    id={id}
+    class="invisible absolute top-16 left-0 z-10 w-full bg-sort-fill p-2.5 opacity-0 transition-all duration-300 peer-aria-expanded:visible peer-aria-expanded:opacity-100"
+  >
+    {
+      options.map((o) => (
+        <li>
+          <a
+            href={`?${param}=${o.value}`}
+            aria-current={o.value === chosen?.value ? 'true' : undefined}
+            class:list={[focusOutline, 'block p-2.5 text-sort-option font-semibold text-heading outline-focus transition-colors duration-300 hover:bg-sort-option-hover']}
+            data-sort-option={o.value}
+          >
+            {o.label}
+          </a>
+        </li>
+      ))
+    }
+  </ul>
+</div>
+
+<script>
+  for (const menu of document.querySelectorAll<HTMLElement>('[data-sort-menu]')) {
+    const toggle = menu.querySelector<HTMLButtonElement>('[data-sort-toggle]')!;
+    const isOpen = () => toggle.getAttribute('aria-expanded') === 'true';
+    const setOpen = (open: boolean) => toggle.setAttribute('aria-expanded', String(open));
+    toggle.addEventListener('click', () => setOpen(!isOpen()));
+    document.addEventListener('click', (event) => {
+      if (isOpen() && !menu.contains(event.target as Node)) setOpen(false);
+    });
+    menu.addEventListener('focusout', (event) => {
+      if (isOpen() && !menu.contains(event.relatedTarget as Node | null)) setOpen(false);
+    });
+    menu.addEventListener('keydown', (event) => {
+      if (event.key === 'Escape' && isOpen()) {
+        setOpen(false);
+        toggle.focus();
+      }
+    });
+  }
+</script>
