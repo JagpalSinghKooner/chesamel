@@ -11,7 +11,7 @@
 import { writeFileSync } from 'node:fs';
 import { pages } from '../../tests/pages.ts';
 import { api } from './github.ts';
-import { CHECK_WORKFLOW, PRODUCTION_URL, actsOnProduction, lastGood, pickDeployment, type Deployment, type Rollback, type Run } from './production-rules.ts';
+import { CHECK_WORKFLOW, PRODUCTION_URL, actsOnProduction, findLastGood, jobsPath, pagesChecked, pickDeployment, type Deployment, type Job, type Rollback, type Run } from './production-rules.ts';
 
 const sha = process.env.SHA ?? '';
 const out = process.env.ROLLBACK_FILE ?? '';
@@ -50,7 +50,9 @@ async function rollback(): Promise<Rollback> {
   if (!cfToken || !account || !project) return { rolledBack: false, reason: 'the Cloudflare secrets are missing from the `agents` environment' };
 
   const runs = await api<{ workflow_runs: Run[] }>(`/actions/workflows/${CHECK_WORKFLOW}/runs?branch=main&event=push&status=success&per_page=50`);
-  const goodSha = lastGood(runs.workflow_runs, sha);
+  // #292: a run superseded by a newer merge is green but loaded no page, so only a run whose page step passed counts.
+  const good = await findLastGood(runs.workflow_runs, sha, async (r) => pagesChecked((await api<{ jobs: Job[] }>(jobsPath(r.id))).jobs));
+  const goodSha = good?.head_sha ?? null;
   if (!goodSha) return { rolledBack: false, reason: 'no earlier deploy has passed the production check yet, so there is nothing known to be good' };
 
   const deployments: Deployment[] = [];
