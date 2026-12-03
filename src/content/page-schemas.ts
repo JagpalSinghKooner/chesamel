@@ -54,7 +54,8 @@ const intro = z.object({
 //   rows      icon rows, beside the heading or under it in a pair (benefits)
 //   vertical  a Slider that moves up and down (Culture's Why Us?)
 //   boxes     bordered boxes on a dark band, the brandmark in a corner (values)
-//   paged     a grid three across, nine to a page with a Pager (partners)
+//   paged     Logo Tiles under a Black heading band, four to a page on phones
+//             and nine (three across) from 768px, with a Pager (partners, #67)
 // With an image, the photo fills one half of the band and the cards run down
 // the other. CardsSection.astro shows each.
 const cards = z.object({

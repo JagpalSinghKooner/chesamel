@@ -68,7 +68,10 @@ jobs:
         with:
           ref: main
           persist-credentials: false
-          sparse-checkout: .github/agents
+          # status.ts reads the production hold from .github/policy/hold.ts (#218).
+          sparse-checkout: |
+            .github/agents
+            .github/policy
 
       - uses: actions/setup-node@v7
         with:

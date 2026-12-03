@@ -41,6 +41,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
+      actions: read # the production check's runs, for the hold (#218)
       contents: read
       checks: write
       issues: read

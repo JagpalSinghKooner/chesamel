@@ -53,6 +53,7 @@ After the DNS switch (#21), live chesamel.com is gone and this repo is the websi
 7. **What holds while production is broken (Q110, #175).**
    - While a `production-red` issue is open, the dispatcher starts no tickets, and the `Policy check` holds every pull request that isn't the Project Manager's own, so green pull requests don't auto-merge onto a broken site.
    - Closing the issue lifts the hold, and a step re-runs the held checks.
+   - **Changed by #218 (the Project Manager, 2 Dec 2026):** closing the issue is no longer enough. The hold lifts only once no `production-red` issue is open **and** a production check has passed on `main`'s head since the newest one closed. Closed too early, the hold stays and `chesamel-bot` says so on the issue; the next green check lifts it by itself.
 8. **After parity, the Requester's words and production are the reference (Q108, #178).**
    - When the last parity ticket closes, ADR-0008's "copy live" (R1) ends. Its R2 to R5 exceptions and the "no hardcoded colour or size" rule stand.
    - From then on, the Requester's words say what should change, and production before and after shows that nothing else did.

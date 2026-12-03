@@ -38,16 +38,16 @@ sections:
     space: { top: 52/168, bottom: 20/64 }
     text: Want to navigate the complex world of business within a dynamic partnership which fosters new opportunities for expansion and growth? We work with incredible forward-thinking brands because together we challenge accepted ways of thinking to deliver transformative business outcomes.
     items:
-      - { heading: Google Cloud, text: Leading cloud technology to help businesses scale., image: { src: /wp-content/uploads/2024/10/Google-Cloud.svg, alt: "" } }
-      - { heading: Neuronlabs, text: "AI-powered solutions transforming industries with data-driven insights.", image: { src: /wp-content/uploads/2024/10/Neurons-Lab.svg, alt: "" } }
-      - { heading: Kloud9, text: Innovative cloud solutions that empower digital transformation., image: { src: /wp-content/uploads/2024/10/Kloud9.svg, alt: "" } }
-      - { heading: Systango, text: Solving business and technical challenges through innovative digital experiences., image: { src: /wp-content/uploads/2025/07/light-logo.png, alt: "" } }
-      - { heading: BSI, text: Global standards authority ensuring businesses meet best practices and compliance., image: { src: /wp-content/uploads/2024/10/BSI.svg, alt: "" } }
-      - { heading: HubSpot, text: "A trusted CRM platform for marketing, sales, and customer service automation.", image: { src: /wp-content/uploads/2024/10/Hubspot.svg, alt: "" } }
-      - { heading: APSCo UK, text: The leading association for professional staffing companies in the UK., image: { src: /wp-content/uploads/2024/10/APS.svg, alt: "" } }
-      - { heading: British American Business, text: Fostering transatlantic trade and investment between the UK and the US., image: { src: /wp-content/uploads/2024/10/BAB.svg, alt: "" } }
-      - { heading: Wezom, text: Driving business success through cutting-edge IT and digital solutions., image: { src: /wp-content/uploads/2024/10/WEZOM.svg, alt: "" } }
-      - { heading: Made in Britain, text: Championing UK manufacturing excellence with a trusted certification mark., image: { src: /wp-content/uploads/2024/10/Made-in-Britain.svg, alt: "" } }
+      - { heading: Google Cloud, text: Leading cloud technology to help businesses scale., image: { src: /images/partners/google-cloud.svg, alt: "" } }
+      - { heading: Neuronlabs, text: "AI-powered solutions transforming industries with data-driven insights.", image: { src: /images/partners/neurons-lab.svg, alt: "" } }
+      - { heading: Kloud9, text: Innovative cloud solutions that empower digital transformation., image: { src: /images/partners/kloud9.svg, alt: "" } }
+      - { heading: Systango, text: Solving business and technical challenges through innovative digital experiences., image: { src: /images/partners/systango.png, alt: "" } }
+      - { heading: BSI, text: Global standards authority ensuring businesses meet best practices and compliance., image: { src: /images/partners/bsi.svg, alt: "" } }
+      - { heading: HubSpot, text: "A trusted CRM platform for marketing, sales, and customer service automation.", image: { src: /images/partners/hubspot.svg, alt: "" } }
+      - { heading: APSCo UK, text: The leading association for professional staffing companies in the UK., image: { src: /images/partners/apsco.svg, alt: "" } }
+      - { heading: British American Business, text: Fostering transatlantic trade and investment between the UK and the US., image: { src: /images/partners/british-american-business.svg, alt: "" } }
+      - { heading: Wezom, text: Driving business success through cutting-edge IT and digital solutions., image: { src: /images/partners/wezom.svg, alt: "" } }
+      - { heading: Made in Britain, text: Championing UK manufacturing excellence with a trusted certification mark., image: { src: /images/partners/made-in-britain.svg, alt: "" } }
   - type: cta
     heading: Want to transform your business?
     text: It all starts with a single step, or in this case, just one click.

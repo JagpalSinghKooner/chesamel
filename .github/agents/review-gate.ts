@@ -7,6 +7,9 @@
 // - A red CI run's first attempt is re-run once, and nothing else happens
 //   until the retry finishes (Q7).
 // - Otherwise it says `review` (the three CI checks green) or `red` (Q2, Q8).
+// - A run the sweep started (#219, input `sweep`) skips a head that got
+//   `Agent review` since the sweep looked (a late `workflow_run`, say). A
+//   review by hand always runs.
 //
 // - docs_only: true when only Markdown docs changed (#132), so the review job
 //   skips its browser install. Any doubt says false.
@@ -17,7 +20,7 @@ import { appendFileSync, readFileSync } from 'node:fs';
 import { AGENT_PR, ticketOf } from './engine.ts';
 import { isDocsOnly, type ChangedFile } from './docs-only.ts';
 import { all, api, post } from './github.ts';
-import { REVIEWED_AUTHORS, ciGreen, redReasons, shouldRetry, type CheckRun } from './review-rules.ts';
+import { AGENT_REVIEW, BOT_APP, REVIEWED_AUTHORS, ciGreen, redReasons, shouldRetry, type CheckRun } from './review-rules.ts';
 
 interface Pull {
   number: number;
@@ -61,6 +64,11 @@ async function main() {
   if (pr.head.repo?.full_name !== process.env.GITHUB_REPOSITORY) return say(`#${number} comes from a fork`);
   if (!(REVIEWED_AUTHORS as readonly string[]).includes(author)) return say(`#${number} was opened by ${author}: not reviewed (Q1)`);
   if (pr.head.sha !== sha) return say(`#${number} has moved on from ${sha.slice(0, 7)}; the newer head gets its own review`);
+
+  if (manual && String(event.inputs?.sweep) === 'true') {
+    const done = await api<{ check_runs: { app?: { slug: string } | null }[] }>(`/commits/${sha}/check-runs?check_name=${encodeURIComponent(AGENT_REVIEW)}&filter=all&per_page=100`);
+    if (done.check_runs.some((c) => c.app?.slug === BOT_APP)) return say(`#${number} at ${sha.slice(0, 7)} already has \`${AGENT_REVIEW}\`: the sweep starts no second review (#219)`);
+  }
 
   // Q7: one retry of a red first attempt, before anything counts.
   const run = event.workflow_run;

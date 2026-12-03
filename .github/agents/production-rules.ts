@@ -9,8 +9,10 @@
 // smoke.spec.ts's checks (status 200, a visible h1, no console error), except
 // that a slow `load` doesn't fail a page, and every page carries a
 // cache-busting `check` query (checkUrl(), #216).
-// While a `production-red` issue is open, plan() in engine.ts starts no
-// ticket and policy.ts holds every pull request but the Project Manager's.
+// While production is held (.github/policy/hold.ts: a `production-red` issue
+// is open, or closed before a production check passed on main's head, #218),
+// plan() in engine.ts starts no ticket and policy.ts holds every pull request
+// but the Project Manager's.
 
 import { PRODUCTION_RED, PROJECT_MANAGER } from './engine.ts';
 
@@ -21,6 +23,7 @@ export { PRODUCTION_RED };
  * Pages project's production alias; #21 changes it to https://chesamel.com.
  */
 export const PRODUCTION_URL = 'https://chesamel.pages.dev';
+/** The same file as CHECK_WORKFLOW in .github/policy/hold.ts, which this folder can't import everywhere. */
 export const CHECK_WORKFLOW = 'production-check.yml';
 
 /**
@@ -167,7 +170,7 @@ export function redReport(input: RedInput): { title: string; body: string } {
     `**Failing pages** (status 200, a visible h1, no console error):`,
     pages,
     '',
-    "**While this issue is open,** the dispatcher starts no ticket and the `Policy check` holds every pull request but yours, so your fix can merge. Closing it lifts both and re-runs the held checks (ADR-0010 decision 7).",
+    "**While this issue is open,** the dispatcher starts no ticket and the `Policy check` holds every pull request but yours, so your fix can merge. Closing it lifts both and re-runs the held checks once a production check has passed on main's newest commit; closed before that, the hold stays until one does (ADR-0010 decision 7, #218).",
     '',
     `**Run:** ${input.runUrl}`,
   ].join('\n');
@@ -180,11 +183,17 @@ export function greenComment(sha: string, runUrl: string): string {
 }
 
 /**
- * The Production section for the status issue (#77, Q1 on #175): red while a
- * production-red issue is open, else green, with the last good deploy.
+ * The Production section for the status issue (#77, Q1 on #175): red while
+ * production is held (an open production-red issue, or a closed one still
+ * waiting for a passing check on main's head, #218), else green, with the
+ * last good deploy.
  */
-export function productionSection(state: { redIssue: number | null; lastGoodSha: string | null; lastGoodAt?: string | null }): string {
+export function productionSection(state: { redIssue: number | null; waitsFor?: string | null; lastGoodSha: string | null; lastGoodAt?: string | null }): string {
   const good = state.lastGoodSha ? `commit ${short(state.lastGoodSha)}${state.lastGoodAt ? `, checked ${state.lastGoodAt}` : ''}` : 'none yet';
-  const status = state.redIssue ? `**Red:** #${state.redIssue}. No ticket starts and pull requests are held until it is closed.` : '**Green.**';
+  const status = !state.redIssue
+    ? '**Green.**'
+    : state.waitsFor
+      ? `**Red:** #${state.redIssue} is closed, but no production check has passed on main's head (commit ${short(state.waitsFor)}) yet. No ticket starts and pull requests are held until one does.`
+      : `**Red:** #${state.redIssue}. No ticket starts and pull requests are held until it is closed and a production check passes on main's head.`;
   return `## Production\n\n${status}\nLast good deploy: ${good}.`;
 }
