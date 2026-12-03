@@ -11,9 +11,11 @@
 //   - it changes a file, or a field inside a content file, outside its
 //     ticket's Role scope (#95, site-agents/scopes.json, scope.ts), unless
 //     the Project Manager approved the head commit or opened it (Q58);
-//   - production is red: a `production-red` issue is open, and the pull
-//     request isn't the Project Manager's own (#175, ADR-0010 decision 7).
-//     No approval clears it; closing the issue re-runs this check.
+//   - production is red: a `production-red` issue is open, or one closed
+//     before a production check passed on main's head (#218, hold.ts), and
+//     the pull request isn't the Project Manager's own (#175, ADR-0010
+//     decision 7). No approval clears it; production-hold.yml re-runs this
+//     check when the hold lifts.
 // A risky path and Role scope wait for an approval, and production-red waits
 // for the issue to close, so a failure that is nothing but those is marked
 // `approvalOnly` (nothing to fix), and #24 never wakes the Developer for it.
@@ -52,8 +54,10 @@ export interface PolicyInput {
   globalCss?: { base: string; head: string };
   /** Role scope (#95). run.ts always sets it; the #16 fixtures leave it out to test the other rules alone. */
   scope?: ScopeInput;
-  /** The open `production-red` issue's number, if any (#175). */
+  /** The `production-red` issue that holds production, if any (#175, hold.ts). */
   productionRed?: number | null;
+  /** Set when that issue is closed but no production check has passed on main's head (this sha) yet (#218). */
+  productionWaitsFor?: string | null;
 }
 
 export interface Failure {
@@ -265,12 +269,15 @@ export function evaluate(input: PolicyInput): PolicyResult {
   }
 
   // #175: held while production is red, so a green pull request doesn't
-  // auto-merge onto a broken site. The Project Manager's own pass, so their
+  // auto-merge onto a broken site. #218: also after the issue closes, until
+  // a production check passes on main's head. The Project Manager's own pass, so their
   // fix can merge.
   if (input.productionRed && input.author !== PROJECT_MANAGER) {
     failures.push({
       rule: 'production-red',
-      message: `Production is red (#${input.productionRed}), so every pull request but the Project Manager's own is held until that issue is closed. Nothing here needs fixing; closing it re-runs this check.`,
+      message: input.productionWaitsFor
+        ? `Production-red #${input.productionRed} is closed, but no production check has passed on main's head (${input.productionWaitsFor.slice(0, 7)}) yet, so every pull request but the Project Manager's own is held until one does. Nothing here needs fixing; a passing check re-runs this check.`
+        : `Production is red (#${input.productionRed}), so every pull request but the Project Manager's own is held until that issue is closed and a production check passes on main's head. Nothing here needs fixing; this check re-runs when the hold lifts.`,
     });
   }
 

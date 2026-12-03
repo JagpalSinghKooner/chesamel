@@ -113,7 +113,7 @@ jobs:
           github_token: ${{ steps.token.outputs.token }}
           # Started by the dispatcher's GITHUB_TOKEN, so the actor is
           # github-actions[bot]; the first step refuses anyone else.
-          allowed_bots: chesamel-bot,github-actions
+          allowed_bots: chesamel-bot,chesamel-maintainer,github-actions
           settings: ${{ steps.tools.outputs.settings }}
           claude_args: ${{ steps.tools.outputs.args }}
           prompt: |

@@ -20,7 +20,9 @@ on:
   # A check or `Agent review` finishes: the CI checks, `Policy check`, the
   # Reviewer, and the Role runs and engine (a ticket starts or stops). The
   # forwarder and Diary relay finish on almost every event, so they count
-  # only when they fail (the Harness line, Q117).
+  # only when they fail (the Harness line, Q117). So does `Agent review`'s
+  # 15-minute sweep (#219, its `schedule` runs): a sweep that starts a review
+  # updates the status when that review's own run finishes (#222, Q19).
   workflow_run:
     workflows: [CI, Policy, Agent review, Site Agents dispatcher, Developer, Content Writer, SEO Specialist, Designer, Coordinator, Consolidation, Diary, Site Agents forwarder, Diary relay, Production check]
     types: [completed]
@@ -44,7 +46,9 @@ jobs:
         contains(fromJSON('["needs-info","needs-human"]'), github.event.label.name)) &&
       (github.event_name != 'check_run' || github.event.check_run.name == 'Cloudflare Pages') &&
       (github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'failure' ||
-        !contains(fromJSON('["Site Agents forwarder","Diary relay"]'), github.event.workflow_run.name))
+        !contains(fromJSON('["Site Agents forwarder","Diary relay"]'), github.event.workflow_run.name)) &&
+      (github.event_name != 'workflow_run' || github.event.workflow_run.name != 'Agent review' ||
+        github.event.workflow_run.event != 'schedule' || github.event.workflow_run.conclusion == 'failure')
     # One run at a time, set on the job, never the whole workflow: a job its
     # `if` skips never joins the group, so a filtered event can't replace a
     # pending real run (#193's review). GitHub keeps one pending run, which
@@ -68,7 +72,10 @@ jobs:
         with:
           ref: main
           persist-credentials: false
-          sparse-checkout: .github/agents
+          # status.ts reads the production hold from .github/policy/hold.ts (#218).
+          sparse-checkout: |
+            .github/agents
+            .github/policy
 
       - uses: actions/setup-node@v7
         with:

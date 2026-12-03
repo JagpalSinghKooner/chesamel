@@ -1,10 +1,10 @@
-// Reads which Diary entries exist on `diaries` and on main (#26), from the
-// checkout's git, so no API call lists them. The workflow fetches
-// origin/diaries (and origin/main) first.
+// Reads which Diary entries exist on `diaries` and on main (#26), and the
+// hiccups on main's checkout (#177), from the checkout's git, so no API call
+// lists them. The workflow fetches origin/diaries (and origin/main) first.
 
 import { execFileSync } from 'node:child_process';
 import { readdirSync, existsSync } from 'node:fs';
-import { isEntry, newEntries } from './consolidation-rules.ts';
+import { HICCUP_TABLE, hiccupFromFile, hiccupsFromTable, isHiccupFile, isEntry, newEntries, openHiccups, type Hiccup } from './consolidation-rules.ts';
 
 export const git = (...args: string[]) => execFileSync('git', args, { encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 });
 
@@ -42,3 +42,26 @@ export function rolesOnMain(): string[] {
     .map((d) => d.name)
     .sort();
 }
+
+const hiccupPaths = (ref: string) => {
+  try {
+    return git('ls-tree', '-r', '--name-only', ref, '--', 'docs/agents/hiccups').split('\n').filter(isHiccupFile).sort();
+  } catch {
+    return [];
+  }
+};
+const tableOn = (ref: string) => {
+  try {
+    return hiccupsFromTable(git('show', `${ref}:${HICCUP_TABLE}`));
+  } catch {
+    return []; // no table on this commit
+  }
+};
+
+/** Every hiccup on a commit: each file under docs/agents/hiccups/ and each row of the old table (#177). */
+export function hiccupsOn(ref: string): Hiccup[] {
+  return [...hiccupPaths(ref).map((p) => hiccupFromFile(p, git('show', `${ref}:${p}`))), ...tableOn(ref)];
+}
+
+/** This run's open hiccups (Q6) on main's checkout. */
+export const runHiccups = (ref = 'HEAD'): Hiccup[] => openHiccups(hiccupsOn(ref));

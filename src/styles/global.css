@@ -115,6 +115,12 @@
   --transition-property-header: background-color, padding;
   --transition-property-width: width;
 
+  /* #67: Our Partner Brands' heading band from 768px, the heading in live's
+     48% and its text in the other 52%. */
+  --grid-template-columns-partners-heading: 48% 52%;
+  /* #67: the Logo Tile's hover panel fades in on live's CSS `ease`. */
+  --ease-logo-tile: ease;
+
   /* #68: the space between an Our Approach drawing and its text on phones,
      live's 7.8px at 390px (24px from lg is gap-6). */
   --spacing-card-icon-phone: 0.4875rem;

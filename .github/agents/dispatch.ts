@@ -5,7 +5,7 @@
 //
 // - STEP=event: what this one payload asks for (a restart's label, a
 //   `request` or `request-done` for the Coordinator (#79), a `fix` round
-//   (#24), conflicted agent pull requests after a merge). Outside the
+//   (#24), a `rebase` run for a branch behind main's redirects (#221), conflicted agent pull requests after a merge). Outside the
 //   concurrency group, since GitHub keeps only one pending run per group and
 //   would drop an event.
 // - STEP=fill: fills free slots from the frontier. In the `dispatcher` group,
@@ -20,7 +20,6 @@ import {
   IN_PROGRESS,
   NEEDS_HUMAN,
   NEEDS_INFO,
-  PRODUCTION_RED,
   READY,
   notFrontier,
   payloadProblem,
@@ -34,6 +33,8 @@ import {
 } from './engine.ts';
 import { coordinatorMode, type Mode } from './coordinator-rules.ts';
 import { all, api, labels, openBlockers, post, removeLabel, type Issue } from './github.ts';
+// The one hold rule (#218), shared with the Policy check: dispatcher.yml checks out .github/policy too.
+import { readHold, type Hold } from '../policy/hold.ts';
 
 const dryRun = !!process.env.DRY_RUN;
 const event = JSON.parse(readFileSync(process.env.GITHUB_EVENT_PATH ?? '', 'utf8')) as { client_payload?: Payload };
@@ -117,6 +118,15 @@ async function fix(n: number, workflows: Set<string>) {
   await startJob(file, { ticket: String(n), mode: 'fix' });
 }
 
+/** #221: `Agent review` found the pull request only behind `main`'s redirects. The ticket's own Role merges `main` in (mode `rebase`), never a fix round. */
+async function rebase(n: number, workflows: Set<string>) {
+  const role = await ticketRole(n);
+  if (!role) return say(`#${n} has no role: label for a Role that opens pull requests: its rebase run can't start`);
+  const file = roleWorkflow(role);
+  if (!workflows.has(file)) return say(`No ${file}: #${n}'s rebase run can't start`);
+  await startJob(file, { ticket: String(n), mode: 'rebase' });
+}
+
 /** What the Coordinator should do on this issue now (#79), from its sub-issues. */
 async function coordinatorFor(issue: Issue): Promise<Mode | null> {
   const children = await all<Issue>(`/issues/${issue.number}/sub_issues`, 100);
@@ -179,16 +189,19 @@ async function conflicts(workflows: Set<string>) {
   }
 }
 
-/** The open `production-red` issue, if any (#175): its number, else null. */
-async function productionRed(): Promise<number | null> {
-  const open = (await all<Issue>(`/issues?state=open&labels=${PRODUCTION_RED}`, 100)).filter((i) => !i.pull_request);
-  return open.length ? Math.min(...open.map((i) => i.number)) : null;
+/**
+ * Whether production holds the frontier (#175, #218): an open `production-red`
+ * issue, or a closed one whose fix hasn't passed the production check on
+ * main's head yet. The same rule as the Policy check and the status issue.
+ */
+async function productionRed(): Promise<Hold | null> {
+  return readHold((path) => api(path));
 }
 
 async function fill(workflows: Set<string>, preferred: number | null) {
   const red = await productionRed();
   if (red) {
-    const p = plan([], workflows, preferred, red);
+    const p = plan([], workflows, preferred, red.issue, red.open ? null : red.sha);
     return say(`Held: ${p.held}`);
   }
   const ready = (await all<Issue>(`/issues?state=open&labels=${READY}`, 500)).filter((i) => !i.pull_request);
@@ -228,6 +241,7 @@ async function main() {
   if (process.env.STEP === 'event') {
     if (p.kind === 'restart') await restart(p.ticket!, workflows);
     if (p.kind === 'fix') await fix(p.ticket!, workflows);
+    if (p.kind === 'rebase') await rebase(p.ticket!, workflows);
     if (p.kind === 'request') await request(p.ticket!, workflows);
     if (p.kind === 'request-done') await requestDone(p.ticket!, workflows);
     if (p.kind === 'merged') await conflicts(workflows);

@@ -4,6 +4,7 @@
 //
 //   node scripts/measure-live/measure.mjs /what-we-do/ /culture/
 //   node scripts/measure-live/measure.mjs --ours /   (ours)
+//   node scripts/measure-live/measure.mjs --widths=600,768,1000 /   (other widths, #67)
 //   SHOT=1 also saves a full-page screenshot next to each text file.
 //
 // Live's scripts wait for the first mouse move or scroll, so it does both
@@ -12,11 +13,17 @@ import { chromium } from '@playwright/test';
 import fs from 'node:fs';
 import { cli } from './args.mjs';
 
-const { base, tag, paths } = cli();
+// --widths is a flag as well as WIDTHS, since a Site Agent can't put WIDTHS=… in front (#67).
+const { base, tag, paths, options } = cli(['widths']);
 
 const out = new URL(`./out/${tag}/`, import.meta.url);
 fs.mkdirSync(out, { recursive: true });
-const widths = (process.env.WIDTHS ?? '1440,390').split(',').map(Number);
+const widthList = typeof options.widths === 'string' ? options.widths : (process.env.WIDTHS ?? '1440,390');
+const widths = widthList.split(',').map(Number);
+if (widths.some((w) => !Number.isInteger(w) || w < 200 || w > 3000)) {
+  console.error(`Bad widths ${JSON.stringify(widthList)}: whole pixels from 200 to 3000, comma-separated.`);
+  process.exit(1);
+}
 
 const measure = () => {
   const vis = (e) => {
