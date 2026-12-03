@@ -530,6 +530,16 @@ export interface Pick5 {
  */
 export const isNewHiccup = (id: string, earlier: string[][]) => !earlier.some((cited) => cited.includes(id));
 
+/** This run's new hiccups (Q7): the open ones no earlier Consolidation ticket's marker cites. */
+export const newHiccups = (hiccups: Hiccup[], earlier: string[][]): Hiccup[] => hiccups.filter((h) => isNewHiccup(h.id, earlier));
+
+/**
+ * Whether a due run starts the model (#246): new Diary entries, or new
+ * hiccups alone, so hiccup tickets open even with no Lessons (#177's Q4).
+ * With neither, the run reads nothing and posts nothing.
+ */
+export const startsModel = (o: { entries: number; newHiccups: number }): boolean => o.entries > 0 || o.newHiccups > 0;
+
 /**
  * Which repeats open a ticket (Q4, Q7): one holding a hiccup that is new,
  * which also means no earlier ticket cites all of it. At most MAX_TICKETS,
