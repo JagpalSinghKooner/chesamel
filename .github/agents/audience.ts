@@ -10,9 +10,9 @@
 // - The Developer, Content Writer and SEO Specialist start every question with
 //   a first line `Audience: Requester` or `Audience: Project Manager`; the
 //   Designer and the Coordinator carry `audience` in their `ask` answer.
-// - Only a ticket under a `change-request` parent may ask its Requester. Every
-//   other question goes to the Project Manager, including the Coordinator's
-//   `ask` on the Change Request itself, which is not under one.
+// - Only a ticket under a `change-request` parent, or the Change Request
+//   itself (the Coordinator's `ask`, #249), may ask its Requester. Every other
+//   question goes to the Project Manager.
 // - A Requester question fails the plain-words check if it has backticks, a
 //   file path, a label name, "ADR", "PR" or "pull request", a `#` and a number,
 //   or more than one question mark. A failure is relabelled, never rejected.
@@ -68,10 +68,12 @@ export function plainWordsProblems(question: string): string[] {
 
 /**
  * Only a ticket under a `change-request` parent may ask its Requester (the
- * grilling's answer). The Change Request itself is not under one, so its own
- * labels never count.
+ * grilling's answer), and so may the Change Request itself, whose author is its
+ * Requester: its own `change-request` label counts too (#249, the Project
+ * Manager's answer of 3 Dec 2026).
  */
-export const hasRequester = (parentLabels: string[] | null) => (parentLabels ?? []).includes(CHANGE_REQUEST);
+export const hasRequester = (parentLabels: string[] | null, ownLabels: string[] = []) =>
+  (parentLabels ?? []).includes(CHANGE_REQUEST) || ownLabels.includes(CHANGE_REQUEST);
 
 export interface Decision {
   audience: Audience;
@@ -82,7 +84,7 @@ export interface Decision {
 /** The audience a question is sent to: what it asked for, unless a rule above sends it to the Project Manager. */
 export function decideAudience(asked: Audience | null | undefined, question: string, requester: boolean): Decision {
   if (asked !== 'requester') return { audience: 'project-manager', why: asked ? null : 'it named no audience' };
-  if (!requester) return { audience: 'project-manager', why: 'only a ticket under a Change Request has a Requester to ask' };
+  if (!requester) return { audience: 'project-manager', why: 'only a Change Request, or a ticket under one, has a Requester to ask' };
   const problems = plainWordsProblems(question);
   if (problems.length) return { audience: 'project-manager', why: `it isn't in plain words for the Requester: ${problems.join(', ')}` };
   return { audience: 'requester', why: null };
