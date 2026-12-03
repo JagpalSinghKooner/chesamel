@@ -197,3 +197,44 @@ export function productionSection(state: { redIssue: number | null; waitsFor?: s
       : `**Red:** #${state.redIssue}. No ticket starts and pull requests are held until it is closed and a production check passes on main's head.`;
   return `## Production\n\n${status}\nLast good deploy: ${good}.`;
 }
+
+/**
+ * Whether a production check run may act on production: roll it back, open or
+ * comment on a `production-red` issue (#256, the Project Manager's option B).
+ * Only the check after a merge (`push`; a re-run keeps `push`) acts. A manual
+ * run (`workflow_dispatch`), with or without `url`, only reports in its run
+ * summary: production may serve something other than main's head (a hand
+ * rollback in Cloudflare, or a manual check after an automatic rollback), so
+ * blaming main's head would roll back past a good merge, as #244 did. With no
+ * event (a local run of the scripts) it acts, as before.
+ */
+export function actsOnProduction(event: string | undefined): boolean {
+  return !event || event === 'push';
+}
+
+export interface ManualReport {
+  url: string;
+  /** The page step's outcome: success, failure, cancelled or skipped. */
+  outcome: string;
+  /** The page step's `red` output: 'true' when pages failed twice. */
+  red: string;
+  failures: PageFailure[];
+}
+
+/** The run summary a manual production check writes (#256): what it found, and that it changed nothing. */
+export function manualSummary(r: ManualReport): string {
+  const status =
+    r.red === 'true'
+      ? `**Red:** pages failed twice on ${r.url}:\n\n${r.failures.map((f) => `- \`${f.page}\`: ${f.error}`).join('\n') || '- (no page named: see the log)'}`
+      : r.outcome === 'success'
+        ? `**Green:** every page passed on ${r.url}.`
+        : `**Not finished:** the page check ended \`${r.outcome || 'skipped'}\` before it could report on ${r.url}. See the log.`;
+  return [
+    '## Manual production check',
+    '',
+    status,
+    '',
+    'A manual run only reports (#256): it rolled nothing back, opened or commented on no `production-red` issue, and never counts as the last good deploy or lifts the hold. Only the check after a merge does those.',
+    '',
+  ].join('\n');
+}
