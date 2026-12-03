@@ -12,6 +12,12 @@
 //   as after-merge.ts does for a pull request), and fires `freed` so the
 //   dispatcher starts the next frontier ticket (Q76).
 //
+// #230: the Brief's `### Follow-ups` are opened as sub-issues before the Brief
+// is posted and the ticket closes (follow-ups-github.ts), so a parent never
+// closes before they exist. A missing section counts as none; a list that
+// doesn't read, or opens more than 5 tickets, doesn't hold the Brief up: it
+// goes on a `needs-human` sub-issue instead (decided 3 Dec 2026).
+//
 // A cap hit, a failed run or output that doesn't validate adds `needs-human`
 // and frees the slot. So does a Required step (`## Required steps` in
 // run-designer.md) whose command was refused and never ran afterwards, even
@@ -38,6 +44,7 @@ import {
   shotUrl,
 } from './designer-rules.ts';
 import { askHead } from './audience-github.ts';
+import { checkFollowUps, flagBriefFollowUps, openItems } from './follow-ups-github.ts';
 import { HttpError, all, api, dispatch, post, removeLabel, repo, type Issue } from './github.ts';
 
 const env = (k: string) => process.env[k] ?? '';
@@ -152,6 +159,9 @@ async function main() {
     return console.log(`#${ticket}: asked`);
   }
 
+  // #230: a missing list counts as none; a broken or over-cap list doesn't hold the Brief up (PM, 3 Dec 2026).
+  const followUps = checkFollowUps(brief, 3);
+
   // Every screenshot the answer names must be a PNG shots.mjs wrote in this run.
   const files: { path: string; bytes: Buffer }[] = [];
   for (const s of screenshots) {
@@ -163,6 +173,11 @@ async function main() {
     files.push({ path: shotPath(ticket, runId, s.file), bytes });
   }
   await pushShots(files);
+
+  // #230: follow-ups first, then the Brief, then the close and the parent-close check.
+  const origin = { kind: 'brief' as const, ticket, runId, url: run };
+  if (followUps.ok) await openItems({ api, post, all }, origin, followUps.items);
+  else await flagBriefFollowUps({ api, post, all }, origin, followUps.why, followUps.detail);
 
   const issue = await api<Issue>(`/issues/${ticket}`);
   const body = briefComment({

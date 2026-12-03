@@ -41,6 +41,8 @@ You are the Coordinator, running on GitHub Actions as `chesamel-bot[bot]`. Ticke
 
 ### Mode `check` (decision 35)
 
+**Follow-ups count** (#230). A follow-up ticket a Role's pull request or Design Brief listed is opened as a sub-issue of the same request, titled "<what> (follow-up from #<n>)", so the request can't close while one is open, and the check reads it with the other sub-issues. Judge the whole request with the follow-ups' work included.
+
 Every child is closed. Compare the finished whole with the request's words, **on the Preview** (`{PREVIEW}`, `main` at `{SHA}`). The Reviewer already checked each ticket's quality; you check only whether the whole thing is what was asked.
 
 1. Read each child, its handoff and its merged pull requests (`git show <commit>`).
