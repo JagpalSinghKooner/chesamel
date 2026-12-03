@@ -1,13 +1,23 @@
 ---
 // Delivery Models Section: how Chesamel can work with a client, in a Slider,
 // as on live:
-//   - a Pillar with its own models: a light band of bordered tiles, each its
-//     icon and name centred over its line of text
+//   - a Pillar with its own models: a light band of grey tiles, each its
+//     icon over its name (from 768px a centred square; on phones a row with
+//     an arrow box). Hovered or keyboard-focused, as live (#89): the tile
+//     turns Indigo under live's dot pattern, the name white, the icon swaps
+//     to its reverse copy (the upload beside it, "reverse" for
+//     "full-colour") and the line of text shows, two lines on phones. At
+//     rest the text is visually hidden but read out. The tile takes focus so
+//     keyboard users see the same (R2). Everything fades on live's 0.3s ease.
 //   - otherwise the shared three on a dark band, each with its model (in the
 //     call-to-action colour, as live) and detail
 // Each is a Fulldev Card (ADR-0005).
+import fs from 'node:fs';
 import { Card } from '@/components/ui/card';
+import ArrowBox from '../../atoms/ArrowBox.astro';
 import Heading from '../../atoms/Heading.astro';
+import Icon from '../../atoms/Icon.astro';
+import { focusOutline } from '../../lib/button';
 import Slider from '../../molecules/Slider.astro';
 import SliderItem from '../../molecules/SliderItem.astro';
 import SectionBand from '../../molecules/SectionBand.astro';
@@ -20,6 +30,12 @@ type Props = { id: string; section: Extract<Section, { type: 'deliveryModels' }>
 const { id, section } = Astro.props;
 const { heading, eyebrow, text, items } = section;
 const own = !!items;
+// A full-colour icon's reverse copy, drawn for the Indigo fill, when there is
+// one: Ideas_icon_full-colour.svg → Ideas_icon_reverse.svg (Full → Reverse).
+function reverseIcon(src: string): string | undefined {
+  const reverse = src.replace(/([Ff])ull-colour(\.svg)$/, (_, f: string, ext: string) => `${f === 'F' ? 'R' : 'r'}everse${ext}`);
+  return reverse !== src && fs.existsSync(`public${reverse}`) ? reverse : undefined;
+}
 ---
 
 <SectionBand
@@ -34,15 +50,64 @@ const own = !!items;
   <Slider labelledby={id} tone={own ? 'light' : 'dark'} class="mt-10 lg:mt-24">
     {
       own
-        ? items.map((item) => (
-            <SliderItem class="md:basis-1/2 lg:basis-1/3">
-              <Card as="article" class:list={[brandCard, 'h-full items-center justify-center gap-5 border border-border px-4 py-12 text-center lg:aspect-square']}>
-                {item.image && <img src={item.image.src} alt={item.image.alt} loading="lazy" class="size-19" />}
-                <Heading level={3} class="text-lg font-semibold text-heading">{item.heading}</Heading>
-                <p class="max-w-sm text-sm">{item.text}</p>
-              </Card>
-            </SliderItem>
-          ))
+        ? items.map((item) => {
+            const reverse = item.image && reverseIcon(item.image.src);
+            return (
+              <SliderItem class="md:basis-1/2 lg:basis-1/3">
+                <Card
+                  as="article"
+                  tabindex="0"
+                  class:list={[
+                    brandCard,
+                    focusOutline,
+                    'group relative isolate h-full flex-row items-center gap-5 bg-surface px-4 py-4.5 text-heading transition-colors duration-300 ease-card focus-visible:outline-focus md:aspect-square md:flex-col md:justify-center md:text-center',
+                    'hover:bg-band-indigo focus-visible:bg-band-indigo',
+                  ]}
+                  data-component="delivery-model-tile"
+                >
+                  {/* Live's dot pattern over the Indigo, under the content, as the job card's. */}
+                  <Icon
+                    name="card-dots"
+                    class="pointer-events-none invisible absolute inset-0 -z-10 size-full text-card-dots group-hover:visible group-focus-visible:visible"
+                    data-tile-dots
+                  />
+                  {item.image && (
+                    <span class="relative grid h-17.5 w-17.5 shrink-0 place-items-center md:size-auto">
+                      <img
+                        src={item.image.src}
+                        alt={item.image.alt}
+                        loading="lazy"
+                        class:list={['size-12.5 md:size-18.75', reverse && 'transition-opacity duration-300 ease-card group-hover:opacity-0 group-focus-visible:opacity-0']}
+                      />
+                      {reverse && (
+                        <img
+                          src={reverse}
+                          alt=""
+                          loading="lazy"
+                          class="absolute size-12.5 opacity-0 transition-opacity duration-300 ease-card group-hover:opacity-100 group-focus-visible:opacity-100 md:size-18.75"
+                          data-icon-reverse
+                        />
+                      )}
+                    </span>
+                  )}
+                  <div class="grow md:mt-3.25 md:grow-0">
+                    <Heading level={3} class="text-lg font-semibold transition-colors duration-300 ease-card group-hover:text-inverse group-focus-visible:text-inverse">
+                      {item.heading}
+                    </Heading>
+                    {/* Visually hidden at rest but read out; shown hovered or focused, two lines on phones, as live. */}
+                    <p class="sr-only text-sm font-normal text-inverse group-hover:not-sr-only group-hover:mt-2.5 group-hover:line-clamp-2 group-focus-visible:not-sr-only group-focus-visible:mt-2.5 group-focus-visible:line-clamp-2 md:group-hover:line-clamp-none md:group-focus-visible:line-clamp-none" data-tile-text>
+                      {item.text}
+                    </p>
+                  </div>
+                  <ArrowBox
+                    tone="strong"
+                    show="phone"
+                    class="transition-colors duration-300 ease-card group-hover:bg-panel group-hover:text-emphasis group-focus-visible:bg-panel group-focus-visible:text-emphasis"
+                  />
+                </Card>
+              </SliderItem>
+            );
+          })
         : deliveryModels.map((model, i) => (
             <SliderItem class="md:basis-1/2 lg:basis-1/3">
               <Card as="article" class:list={[brandCard, 'relative h-full gap-3 border border-border-on-dark p-9']}>

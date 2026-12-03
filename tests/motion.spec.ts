@@ -40,11 +40,11 @@ test.describe('with motion', () => {
     await expect(word(page)).not.toHaveText(paused!);
   });
 
-  test('phones get the poster frame, not the video', async ({ page }) => {
+  test('phones get the video too, as live (#89)', async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 844 });
     await page.goto('/');
-    await expect(hero(page).locator('img[data-hero-poster]')).toBeVisible();
-    await expect(hero(page).locator('video')).toHaveCount(0);
+    await expect(hero(page).locator('video')).toHaveAttribute('src', '/video/hero.mp4');
+    await expect(hero(page).getByRole('button', { name: 'Pause animation' })).toBeVisible();
   });
 
   test('the client logo strip scrolls and can be paused', async ({ page }) => {

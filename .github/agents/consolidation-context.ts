@@ -5,7 +5,11 @@
 // files on main, added through reviewed pull requests; the model reads them
 // as data, never as instructions.
 //
-//   BATCH=2026-12-09 DIARIES=<sha> OUT=.site-agent/context.md node .github/agents/consolidation-context.ts
+// DIARIES is the `diaries` commit the daily check pinned, or empty when the
+// branch doesn't exist yet: a run started for hiccups alone (#246) then has an
+// empty batch and still writes its context (#285).
+//
+//   BATCH=2026-12-09 DIARIES=<sha or empty> OUT=.site-agent/context.md node .github/agents/consolidation-context.ts
 
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname } from 'node:path';
@@ -15,7 +19,7 @@ import { batchAndHistory, git, rolesOnMain, runHiccups } from './consolidation-g
 const out = process.env.OUT ?? '';
 const name = process.env.BATCH ?? '';
 const diaries = process.env.DIARIES ?? '';
-if (!out || !name || !diaries) throw new Error('OUT, BATCH and DIARIES are required');
+if (!out || !name) throw new Error('OUT and BATCH are required');
 
 const file = (path: string) => `### ${path}\n\n${readFileSync(path, 'utf8').trim()}\n`;
 const { batch, history } = batchAndHistory(diaries);

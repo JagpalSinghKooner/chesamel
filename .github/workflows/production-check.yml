@@ -22,7 +22,9 @@ name: Production check
 #   Project Manager closes it, which lifts the hold.
 #
 # A run's own conclusion is the record: the last good deploy is the newest
-# successful push run of this workflow (production-rules.ts, lastGood).
+# successful push run of this workflow (production-rules.ts, lastGood) whose
+# page step ran and passed (pagesChecked(), #292): a run superseded by a newer
+# merge is green but loaded no page, so it never counts.
 #
 # A manual run checks production now, or with `url` another deploy (a
 # rehearsal). Either way it only reports, in its run summary
@@ -65,6 +67,7 @@ jobs:
       red: ${{ steps.pages.outputs.red }}
       url: ${{ steps.url.outputs.url }}
       open: ${{ steps.open.outputs.issue }}
+      superseded: ${{ steps.deploy.outputs.superseded }}
     steps:
       - uses: actions/checkout@v7
         with:
@@ -97,24 +100,40 @@ jobs:
 
       # Cloudflare deploys main through its Git integration and reports it only
       # as the "Cloudflare Pages" check run on the commit.
+      # #292: when the deploy never goes green (the 20 minutes run out, or it
+      # ends other than success) and main has moved past this commit (main's
+      # head contains it), the run is superseded: production-superseded.ts
+      # sets `superseded=true`, writes "Skipped: superseded by <sha>" to a
+      # notice and the run summary, and the page steps below are skipped, so
+      # the run is not red. GitHub can't mark a started job skipped, so the
+      # job is green with its page steps skipped; pagesChecked() in
+      # production-rules.ts and hold.ts reads that step through the jobs API,
+      # so the run never counts as a checked deploy. Otherwise it fails, as before.
       - name: Wait for main's Cloudflare Pages deploy
+        id: deploy
         if: github.event_name == 'push'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
+          why=""
           for i in $(seq 1 40); do
             c=$(gh api "repos/$GITHUB_REPOSITORY/commits/$GITHUB_SHA/check-runs?check_name=Cloudflare%20Pages" --jq '[.check_runs[] | select(.status == "completed")][0].conclusion // ""')
             if [ "$c" = success ]; then echo "Cloudflare Pages is green on $GITHUB_SHA"; exit 0; fi
-            if [ -n "$c" ]; then echo "::error::Cloudflare Pages ended $c on $GITHUB_SHA, so production still serves the deploy before it. Nothing was checked or rolled back."; exit 1; fi
+            if [ -n "$c" ]; then why="Cloudflare Pages ended $c on $GITHUB_SHA, so production still serves the deploy before it. Nothing was checked or rolled back."; break; fi
             sleep 30
           done
-          echo "::error::Cloudflare Pages wasn't green on $GITHUB_SHA within 20 minutes"
-          exit 1
+          why="${why:-Cloudflare Pages wasn't green on $GITHUB_SHA within 20 minutes}"
+          head=$(gh api "repos/$GITHUB_REPOSITORY/commits/main" --jq .sha) || head=""
+          compare=""
+          if [ -n "$head" ]; then compare=$(gh api "repos/$GITHUB_REPOSITORY/compare/$GITHUB_SHA...$head" --jq .status) || compare=""; fi
+          SHA="$GITHUB_SHA" MAIN_HEAD="$head" COMPARE="$compare" WHY="$why" node .github/agents/production-superseded.ts
 
-      - run: npm ci
+      - if: steps.deploy.outputs.superseded != 'true'
+        run: npm ci
 
       # Ubuntu's package servers sometimes time out (#25), so up to 3 tries.
       - name: Install Chromium (up to 3 tries)
+        if: steps.deploy.outputs.superseded != 'true'
         run: |
           for try in 1 2 3; do
             npx playwright install --with-deps chromium && exit 0
@@ -129,6 +148,7 @@ jobs:
       # 60-second retry; a manual re-run is a new attempt, so new URLs.
       - name: Load every page, retrying failures once
         id: pages
+        if: steps.deploy.outputs.superseded != 'true'
         env:
           BASE_URL: ${{ steps.url.outputs.url }}
           PLAYWRIGHT_JSON_OUTPUT_NAME: failures.json
@@ -256,3 +276,5 @@ jobs:
           MODE: green
           SHA: ${{ github.sha }}
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+          # #292: a superseded run loaded no page, so it tells the issue nothing.
+          SUPERSEDED: ${{ needs.check.outputs.superseded }}

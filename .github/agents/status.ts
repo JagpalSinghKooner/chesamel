@@ -28,7 +28,7 @@ import {
   type Waiting,
 } from './status-rules.ts';
 import { all, api, labels, openBlockers, post, repo, type Issue } from './github.ts';
-import { CHECK_WORKFLOW } from './production-rules.ts';
+import { CHECK_WORKFLOW, findLastGood, jobsPath, pagesChecked, type Job } from './production-rules.ts';
 // The one hold rule (#218), shared with the Policy check: status.yml checks out .github/policy too.
 import { readHold } from '../policy/hold.ts';
 
@@ -128,11 +128,18 @@ async function gather(): Promise<StatusInput> {
   // Production (#175, Q115): red while the hold holds (#218, hold.ts: an open
   // production-red issue, or a closed one whose fix hasn't passed the check on
   // main's head yet); the last good deploy is the newest successful push run
-  // of the production check.
+  // of the production check whose page step passed (#292: a run superseded by
+  // a newer merge is green but loaded no page).
   const hold = await readHold((path) => api(path));
-  const good = (
-    await api<{ workflow_runs: { head_sha: string; updated_at: string }[] }>(`/actions/workflows/${CHECK_WORKFLOW}/runs?branch=main&event=push&status=success&per_page=1`)
-  ).workflow_runs[0];
+  const good = await findLastGood(
+    (
+      await api<{ workflow_runs: { id: number; head_sha: string; conclusion: string | null; event: string; created_at: string; updated_at: string }[] }>(
+        `/actions/workflows/${CHECK_WORKFLOW}/runs?branch=main&event=push&status=success&per_page=20`,
+      )
+    ).workflow_runs,
+    '',
+    async (r) => pagesChecked((await api<{ jobs: Job[] }>(jobsPath(r.id))).jobs),
+  );
   const production = {
     redIssue: hold?.issue ?? null,
     waitsFor: hold && !hold.open ? hold.sha : null,

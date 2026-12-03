@@ -94,7 +94,7 @@ test.describe('review run titles', () => {
 
 test.describe('the sweep in review.yml', () => {
   test('runs on a 15-minute schedule, as SWEEP_CRON says', () => {
-    expect(SWEEP_CRON).toBe('*/15 * * * *');
+    expect(SWEEP_CRON).toBe('7,22,37,52 * * * *');
     expect(yml).toMatch(new RegExp(`schedule:\\n\\s+- cron: '${SWEEP_CRON.replace(/\*/g, '\\*')}'`));
   });
 

@@ -120,6 +120,10 @@
   --grid-template-columns-partners-heading: 48% 52%;
   /* #67: the Logo Tile's hover panel fades in on live's CSS `ease`. */
   --ease-logo-tile: ease;
+  /* #89: live's CSS `ease` on the delivery tiles, the dark Blog Post card's
+     insides and the Podcast card, and the episode description's height. */
+  --ease-card: ease;
+  --transition-property-max-height: max-height;
 
   /* #68: the space between an Our Approach drawing and its text on phones,
      live's 7.8px at 390px (24px from lg is gap-6). */
@@ -127,6 +131,13 @@
 
   /* #94: "read full bio" and its chevron darken on hover on live's CSS `ease`. */
   --ease-read-more: ease;
+
+  /* #69: the Careers "Sorting" control, measured on live 2 Dec 2026, the same
+     at 1440 and 390px: "Sorting: New" 18px/21.6px, and its options 16px/17.6px. */
+  --text-sort: 1.125rem;
+  --text-sort--line-height: 1.2;
+  --text-sort-option: 1rem;
+  --text-sort-option--line-height: 1.1;
 
   /* Ticket 229: an open role's title, live's 52px from lg (44.58px on phones
      is Heading 2's phone size): Heading 2's size at an h1's weight. */

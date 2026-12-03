@@ -164,7 +164,7 @@ export const shouldRetry = (ciConclusion: string, attempt: number, manual: boole
 // The sweep (#219)
 
 /** How often the sweep runs; kept in step with review.yml's `cron`. */
-export const SWEEP_CRON = '*/15 * * * *';
+export const SWEEP_CRON = '7,22,37,52 * * * *';
 
 /**
  * Every review run's title names its pull request (review.yml's `run-name`):

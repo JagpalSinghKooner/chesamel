@@ -20,4 +20,6 @@ export const typeSizes = [
   'small-phone',
   'form-error',
   'size-inherit',
+  'sort',
+  'sort-option',
 ] as const;
