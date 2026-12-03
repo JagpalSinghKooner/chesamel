@@ -87,6 +87,8 @@ No agent writes a Diary, and no Role loads one: only Lessons approved through #2
 
 **Production (#175).** After every merge, `.github/workflows/production-check.yml` waits for `main`'s `Cloudflare Pages` deploy, then loads every page on production with `tests/production.spec.ts` (200, a visible h1, no console error; a slow `load` doesn't fail a page), retrying failures once. Each page is loaded with `?check=<run id>-<attempt>` (`checkUrl()` in `.github/agents/production-rules.ts`, #216), so a page missing from the deploy answers 404 instead of Cloudflare's cached copy from an earlier deploy. Failing twice, it rolls production back to the newest `main` commit whose check passed and opens a `production-red` issue (`needs-human`, @mentioning the Project Manager, with the failing pages, the merge and the rollback). While it is open:
 
+**Only a push acts (#287).** The rollback and green jobs in `production-check.yml` ask only `github.event_name == 'push'`, with no separate `!inputs.url`: every manual run, with or without a `url`, is `workflow_dispatch`, so the event check already keeps both jobs from running on it. `tests/site-agents-production.spec.ts` checks each job's `if:`.
+
 - the dispatcher's fill step starts no ticket; fix rounds, rebases and Coordinator runs carry on;
 - the `Policy check` fails every pull request but the Project Manager's as `production-red`, marked approval only, so it is never a fix round and no approval clears it;
 - a later green run comments on the issue but never closes it.
@@ -99,8 +101,6 @@ Closing it is the Project Manager's call, but closing alone doesn't lift the hol
 - after a successful production check on `main` that ends a hold, re-runs every `Policy check` and sends the `manual` payload, as a close does. Any other green check does nothing.
 
 There is no manual override: to lift it by hand, re-run the production check's run on `main`. A manual run of the check with a `url` checks another deploy and only reports. A manual run without one checks production and only reports too (#256): it rolls nothing back, opens or comments on no `production-red` issue and writes what it found to its run summary, because production may serve something other than `main`'s head (a hand rollback, or a check after an automatic rollback). Only the check after a merge acts (`actsOnProduction()` in `.github/agents/production-rules.ts`). The Production section for the status issue (#77) is `productionSection()` in `.github/agents/production-rules.ts`: red while the hold holds, naming the commit it waits on after a close.
-
-**Only a push acts (#287).** The rollback and green jobs in `production-check.yml` ask only `github.event_name == 'push'`, with no separate `!inputs.url`: every manual run, with or without a `url`, is `workflow_dispatch`, so the event check already keeps both jobs from running on it. `tests/site-agents-production.spec.ts` checks each job's `if:`.
 
 **Every fix round merges `main` first (#221).** Mode `fix` step 1 in each Role's run rules runs `git merge origin/main` (never rebase) before anything else, so a fix never lands on a stale branch.
 
