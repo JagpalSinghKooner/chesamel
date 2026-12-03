@@ -535,8 +535,8 @@ const brand = paletteValues(themeCss, 'brand');
     <StyleGuideSample title="Office card and contact details" text="An Office on Contact's Our Other Locations band, and the email, phones and social tiles under Contact's title." contained>
       <div class="grid gap-6 md:grid-cols-2"><div class="bg-band-dark p-6"><OfficeCard office={(await getOffices())[1]!} headingLevel={4} /></div><ContactDetails /></div>
     </StyleGuideSample>
-    <StyleGuideSample title="Team Member card" contained>
-      <div class="max-w-xs"><TeamCard member={(await getTeamMembers()).find((m) => m.id === 'john-cofie')!} headingLevel={4} /></div>
+    <StyleGuideSample title="Team Member card" text="With a bio, as on Our Team: read full bio opens it in place, by mouse or keyboard, and closes it again." contained>
+      <div class="max-w-xs"><TeamCard member={(await getTeamMembers()).find((m) => m.id === 'john-cofie')!} headingLevel={4} bio /></div>
     </StyleGuideSample>
     <StyleGuideSample
       title="Sections"
