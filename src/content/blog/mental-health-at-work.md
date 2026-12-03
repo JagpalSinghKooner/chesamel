@@ -33,6 +33,6 @@ As team builders and people managers, Chesamel are very aware of the role the or
 
 [NHS](https://www.nhs.uk/every-mind-matters/mental-wellbeing-tips/your-mind-plan-quiz/?WT.tsrc=Search&WT.mc_id=Brand&gclid=EAIaIQobChMIo6PyqaO_8wIV1hoGAB1fzgLbEAAYASAAEgICX_D_BwE&gclsrc=aw.ds) 
 
-[Mental Health in the Workplace](/mental-health-in-the-workplace/) 
+[Mental Health in the Workplace](/news/mental-health-in-the-workplace/) 
 
 [Finding Your Work-Life Balance](https://discoverwork.io/stories/finding-your-work-life-balance)

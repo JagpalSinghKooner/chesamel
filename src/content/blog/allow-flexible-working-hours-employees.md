@@ -18,7 +18,7 @@ By 2025, 75% of the global workforce would consist of millennials. This means th
 
 ##### **Better Health**
 
-[Research](http://onlinelibrary.wiley.com/doi/10.1002/14651858.CD008009.pub2/abstract) shows that employees who are allowed to work flexibly have better [mental and physical health](/mental-health-in-the-workplace/). To be able to choose hours for sleeping, eating, working out and other personal activities clearly have a positive impact on employees' wellness. The focus should be on a results-driven work environment instead of one that is centred on a work schedule.
+[Research](http://onlinelibrary.wiley.com/doi/10.1002/14651858.CD008009.pub2/abstract) shows that employees who are allowed to work flexibly have better [mental and physical health](/news/mental-health-in-the-workplace/). To be able to choose hours for sleeping, eating, working out and other personal activities clearly have a positive impact on employees' wellness. The focus should be on a results-driven work environment instead of one that is centred on a work schedule.
 
 ##### **Better Quality Talent**
 
