@@ -1,0 +1,37 @@
+[
+  {
+    "name": "Allow pull_request_target: forwarder (#264)",
+    "enforcement": "active",
+    "conditions": { "workflow_path": { "include": [".github/workflows/forwarder.yml"], "exclude": [] } },
+    "rules": [
+      {
+        "type": "restrict_action_events",
+        "parameters": { "allowed_events": ["pull_request_target", "issues", "issue_comment", "workflow_dispatch"] }
+      }
+    ]
+  },
+  {
+    "name": "Allow pull_request_target: policy (#264)",
+    "enforcement": "active",
+    "conditions": { "workflow_path": { "include": [".github/workflows/policy.yml"], "exclude": [] } },
+    "rules": [
+      {
+        "type": "restrict_action_events",
+        "parameters": { "allowed_events": ["pull_request_target", "pull_request_review"] }
+      }
+    ]
+  },
+  {
+    "name": "Allow pull_request_target: status (#264)",
+    "enforcement": "active",
+    "conditions": { "workflow_path": { "include": [".github/workflows/status.yml"], "exclude": [] } },
+    "rules": [
+      {
+        "type": "restrict_action_events",
+        "parameters": {
+          "allowed_events": ["pull_request_target", "issues", "workflow_run", "check_run", "workflow_dispatch"]
+        }
+      }
+    ]
+  }
+]
