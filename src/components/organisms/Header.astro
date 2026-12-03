@@ -70,13 +70,19 @@ const featured = (first: boolean) => [
   data-variant={variant}
   data-tone={variant === 'white' ? 'light' : 'dark'}
 >
-  <Container class:list={[headerRow, 'flex items-center justify-between gap-4']}>
-    <a href="/" aria-label="Chesamel home" class="-ml-2 flex shrink-0 rounded-md focus-visible:outline-2 focus-visible:outline-inverse group-data-[tone=light]/header:focus-visible:outline-heading">
-      <span class="flex group-data-[tone=light]/header:hidden"><Logo variant="lockup" tone="on-dark" height={32} /></span>
-      <span class="hidden group-data-[tone=light]/header:flex"><Logo variant="lockup" tone="on-light" height={32} /></span>
-    </a>
+  <Container class:list={[headerRow, 'flex items-center justify-between gap-4 lg:justify-start lg:gap-0']}>
+    {/* From lg the logo sits in a column as wide as the mega panel's featured
+        column, and the nav starts the panel's 7% gap after it, so the nav lines
+        up with the panel's link grid at x 362, as live's (#87). */}
+    <div class="flex shrink-0 lg:w-48">
+      <a href="/" aria-label="Chesamel home" class="-ml-2 flex shrink-0 rounded-md focus-visible:outline-2 focus-visible:outline-inverse group-data-[tone=light]/header:focus-visible:outline-heading">
+        <span class="flex group-data-[tone=light]/header:hidden"><Logo variant="lockup" tone="on-dark" height={32} /></span>
+        <span class="hidden group-data-[tone=light]/header:flex"><Logo variant="lockup" tone="on-light" height={32} /></span>
+      </a>
+    </div>
 
-    <Button class:list={[...headerControl, headerTint, 'lg:hidden']} aria-expanded="false" aria-controls={menuId} data-menu-toggle>
+    {/* 17px each side makes it live's 94px wide (measure.mjs / at 390: `widths 120,94`). */}
+    <Button class:list={[...headerControl, headerTint, 'px-4.25 lg:hidden']} aria-expanded="false" aria-controls={menuId} data-menu-toggle>
       <Icon name="menu" class="size-4" stroke-width={3} />
       Menu
     </Button>
@@ -86,7 +92,7 @@ const featured = (first: boolean) => [
       class="absolute inset-x-0 top-full mt-px hidden h-phone-menu-open flex-col justify-between gap-10 overflow-y-auto bg-surface px-5 pt-10 pb-9 data-open:flex sm:px-6 lg:contents"
       data-menu
     >
-      <nav aria-label="Main" class="lg:self-stretch">
+      <nav aria-label="Main" class="lg:ml-mega-menu lg:self-stretch">
         <ul class="flex flex-col gap-5 pr-6 lg:h-full lg:flex-row lg:gap-0 lg:pr-0">
           {
             mainNav.map((section, i) => {
@@ -171,7 +177,7 @@ const featured = (first: boolean) => [
             ))
           }
         </div>
-        <div class="flex items-center justify-end gap-5 lg:gap-3">
+        <div class="flex items-center justify-end gap-5 lg:ml-auto lg:gap-3">
           <Button as="a" href={qatarLink.href} class:list={[...headerControl, headerMenuTint, 'gap-5 px-4.75 font-semibold']}>
             {qatarLink.label}
             <Icon name="arrow-up-right" class="size-3 shrink-0" stroke-width={3} />

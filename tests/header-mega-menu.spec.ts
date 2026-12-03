@@ -72,6 +72,17 @@ test.describe('from 1024px', () => {
     await expect(nav.getByRole('link', { name: 'Our Teams' })).toBeHidden();
   });
 
+  test('the top-level nav starts at x 362, in line with the panel’s link grid, as live’s', async ({ page }) => {
+    await page.goto('/what-we-do/');
+    const nav = page.getByRole('navigation', { name: 'Main' });
+    // Live's: `all-menu-items … lefts 362,505,649,761` (measure.mjs /what-we-do/ at 1440).
+    const lefts = await nav.locator('[data-nav-item]').evaluateAll((lis) => lis.map((li) => Math.round(li.getBoundingClientRect().left)));
+    expect(lefts).toEqual([362, 505, 649, 761]);
+    // The controls still end at the column's right edge, x 1360, as live's (1075 + 285).
+    const talk = (await page.getByRole('banner').getByRole('link', { name: 'Let’s Talk' }).boundingBox())!;
+    expect(Math.round(talk.x + talk.width)).toBe(1360);
+  });
+
   test('the controls are 48px tall, 12px apart, with 16px text', async ({ page }) => {
     await page.goto('/what-we-do/');
     const header = page.getByRole('banner');
@@ -130,6 +141,8 @@ test.describe('on a phone', () => {
 
   test('the open menu fills the screen under the header, with live’s buttons and the controls at its foot', async ({ page }) => {
     await page.goto('/what-we-do/');
+    // Live's Menu button: 94 by 48 (measure.mjs / at 390: `widths 120,94`).
+    expect(await page.getByRole('button', { name: 'Menu' }).boundingBox()).toMatchObject({ width: 94, height: 48 });
     await page.getByRole('button', { name: 'Menu' }).click();
     const menu = page.locator('#site-menu');
     expect(await menu.boundingBox()).toMatchObject({ x: 0, y: 73, width: 390, height: 844 - 73 });
