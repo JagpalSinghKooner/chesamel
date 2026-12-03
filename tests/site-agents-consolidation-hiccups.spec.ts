@@ -233,8 +233,10 @@ test.describe('the Lesson pull request lists the tickets', () => {
 });
 
 test.describe('the workflow (Q5, Q95)', () => {
-  test('Q5: consolidation.yml is unchanged: no new issues: write, tickets opened with the App token', () => {
-    expect(yml).not.toContain('hiccup');
+  test("Q5: consolidation.yml adds no issues: write and opens tickets with the App token; it names the hiccups only in the daily check's sparse checkout (#285)", () => {
+    // #285 lets the daily check check out docs/agents/hiccups, so the word appears there (and in its comment) and nowhere else.
+    expect(yml.split('\n').filter((l) => l.includes('hiccup')).map((l) => l.trim())).toEqual(['# docs/agents/hiccups (#285): the check reads the open hiccups on main.', 'docs/agents/hiccups']);
+    expect(yml).toMatch(/name: Is it due[\s\S]*?sparse-checkout: \|\n\s+\.github\/agents\n\s+docs\/agents\/hiccups\n/);
     expect(yml).toMatch(/name: Apply[\s\S]*?permissions:\n\s*actions: read[^\n]*\n\s*steps:/);
     expect(yml).toMatch(/name: Apply[\s\S]*?permission-issues: write/);
     expect(yml).toMatch(/name: Consolidate[\s\S]*?permission-contents: read\n/);

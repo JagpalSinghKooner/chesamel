@@ -3,12 +3,20 @@
 // /careers/), newest first, three across from 1024px, as on live (#42), with
 // the Section's buttons beside the heading (Culture's "View all Vacancies").
 // With `layout: slider` they sit in a Slider instead, as Culture's do on live.
+//
+// The grid (Careers) has live's "Sorting" control and "Query Found" count
+// above it (#69). Each option loads the page again with ?sort=<value>, as on
+// live, and the script straight after the grid orders the cards before the
+// page is first drawn: New (newest first, the order built here), Old (its
+// reverse), A-Z and Z-A (by title). An unknown value keeps New's order and
+// shows no option, as live does. The Slider (Culture) has neither on live.
 import CareerCard from '../../molecules/CareerCard.astro';
 import ButtonRow from '../../molecules/ButtonRow.astro';
 import CardGrid from '../../molecules/CardGrid.astro';
 import SectionBand from '../../molecules/SectionBand.astro';
 import Slider from '../../molecules/Slider.astro';
 import SliderItem from '../../molecules/SliderItem.astro';
+import SortMenu from '../../molecules/SortMenu.astro';
 import { linkTones } from '../../lib/button';
 import { getRoles, pageAddress } from '../../../content/pages';
 import type { Section } from '../../../content/page-schemas';
@@ -17,28 +25,73 @@ type Props = { id: string; section: Extract<Section, { type: 'roles' }> };
 const { id, section } = Astro.props;
 const roles = await getRoles();
 const actions = linkTones(section.links);
+
+// Live's options, in live's order, with live's values in the address.
+const sortOptions = [
+  { value: 'new', label: 'New' },
+  { value: 'old', label: 'Old' },
+  { value: 'title-az', label: 'A-Z' },
+  { value: 'title-za', label: 'Z-A' },
+];
+const sortId = `${id}-sort`;
+const gridId = `${id}-grid`;
 ---
 
 <SectionBand id={id} heading={section.heading} space={section.space}>
   {actions.length > 0 && <ButtonRow slot="actions" actions={actions} />}
-  <p class="type-caption mt-4">{roles.length} {roles.length === 1 ? 'role' : 'roles'}</p>
   {
     section.layout === 'slider' ? (
-      <Slider labelledby={id} class="mt-8">
-        {roles.map((role) => (
-          <SliderItem class="md:basis-1/2 lg:basis-1/3">
-            <CareerCard href={pageAddress(role)} title={role.data.title} details={role.data.hero.details} employer={role.data.employer} posted={role.data.posted} />
-          </SliderItem>
-        ))}
-      </Slider>
+      <>
+        <p class="type-caption mt-4">
+          {roles.length} {roles.length === 1 ? 'role' : 'roles'}
+        </p>
+        <Slider labelledby={id} class="mt-8">
+          {roles.map((role) => (
+            <SliderItem class="md:basis-1/2 lg:basis-1/3">
+              <CareerCard href={pageAddress(role)} title={role.data.title} details={role.data.hero.details} employer={role.data.employer} posted={role.data.posted} />
+            </SliderItem>
+          ))}
+        </Slider>
+      </>
     ) : (
-      <CardGrid columns="three-from-md" class="mt-8">
-        {roles.map((role) => (
-          <li>
-            <CareerCard href={pageAddress(role)} title={role.data.title} details={role.data.hero.details} employer={role.data.employer} posted={role.data.posted} />
-          </li>
-        ))}
-      </CardGrid>
+      <>
+        <div class="mt-5 flex flex-col items-center gap-5 md:flex-row md:justify-between lg:mt-16" data-roles-toolbar>
+          <SortMenu id={sortId} label="Sorting:" options={sortOptions} />
+          <p aria-live="polite" class="w-full text-lg leading-none font-medium whitespace-nowrap text-body md:w-fit" data-roles-count>
+            Query Found: <span class="text-emphasis">{roles.length} results</span>
+          </p>
+        </div>
+        <CardGrid columns="three-from-md" class="mt-15" id={gridId} data-roles-grid>
+          {roles.map((role) => (
+            <li data-title={role.data.title}>
+              <CareerCard href={pageAddress(role)} title={role.data.title} details={role.data.hero.details} employer={role.data.employer} posted={role.data.posted} />
+            </li>
+          ))}
+        </CardGrid>
+        <script is:inline define:vars={{ gridId, sortId }}>
+          (() => {
+            const sort = new URLSearchParams(location.search).get('sort');
+            if (!sort || sort === 'new') return;
+            const grid = document.getElementById(gridId);
+            const menu = document.getElementById(sortId);
+            const items = [...grid.children];
+            const byTitle = (a, b) => a.dataset.title.localeCompare(b.dataset.title, 'en');
+            const orders = {
+              old: () => items.reverse(),
+              'title-az': () => items.sort(byTitle),
+              'title-za': () => items.sort(byTitle).reverse(),
+            };
+            if (orders[sort]) grid.append(...orders[sort]());
+            const term = menu.parentElement.querySelector('[data-sort-term]');
+            const chosen = menu.querySelector(`[data-sort-option="${sort}"]`);
+            term.textContent = chosen ? chosen.textContent.trim() : '';
+            for (const link of menu.querySelectorAll('[data-sort-option]')) {
+              if (link === chosen) link.setAttribute('aria-current', 'true');
+              else link.removeAttribute('aria-current');
+            }
+          })();
+        </script>
+      </>
     )
   }
 </SectionBand>

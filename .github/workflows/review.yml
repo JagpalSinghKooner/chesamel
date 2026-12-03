@@ -37,7 +37,7 @@ on:
     workflows: [CI]
     types: [completed]
   schedule:
-    - cron: '*/15 * * * *' # SWEEP_CRON in review-rules.ts
+    - cron: '7,22,37,52 * * * *' # SWEEP_CRON in review-rules.ts
   workflow_dispatch:
     inputs:
       pr:

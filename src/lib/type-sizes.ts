@@ -21,4 +21,6 @@ export const typeSizes = [
   'size-inherit',
   'mega-feature',
   'control-phone',
+  'sort',
+  'sort-option',
 ] as const;

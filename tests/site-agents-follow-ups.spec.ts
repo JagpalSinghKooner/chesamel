@@ -147,6 +147,12 @@ function fakeGitHub(seed: { issues: Partial<FakeIssue>[]; parents?: Record<numbe
 
   const get = (path: string): unknown => {
     let m: RegExpMatchArray | null;
+    // #272: the open-issues listing by label that findOrphan reads, pull requests left out as GitHub can't here.
+    if ((m = path.match(/^\/issues\?state=open&labels=([^&]+)/))) {
+      const label = decodeURIComponent(m[1]);
+      return [...issues.values()].filter((i) => i.state === 'open' && i.labels.some((l) => l.name === label));
+    }
+    if ((m = path.match(/^\/issues\/(\d+)\/dependencies\/blocked_by/))) return (blockedBy.get(Number(m[1])) ?? []).map((n) => issues.get(n));
     if ((m = path.match(/^\/issues\/(\d+)$/))) return issues.get(Number(m[1])) ?? Promise.reject(notFound());
     if ((m = path.match(/^\/issues\/(\d+)\/parent$/))) {
       const p = parents.get(Number(m[1]));
@@ -159,7 +165,7 @@ function fakeGitHub(seed: { issues: Partial<FakeIssue>[]; parents?: Record<numbe
   };
   const gh: Client = {
     api: async <T>(path: string) => (await get(path)) as T,
-    all: async <T>(path: string) => (await get(path.replace(/\?.*$/, ''))) as T[],
+    all: async <T>(path: string) => (await get(path.startsWith('/issues?') ? path : path.replace(/\?.*$/, ''))) as T[],
     post: async <T>(path: string, body: any, method = 'POST') => {
       calls.push(`${method} ${path}${body?.labels ? ` ${body.labels.join(',')}` : ''}`);
       let m: RegExpMatchArray | null;
@@ -406,4 +412,27 @@ test('planFollowUps opens Designer tickets before the tickets they block', () =>
   expect(plan.tickets[0].question).toContain('this ticket is the Design Brief for');
   expect(plan.tickets[1].question).toBeNull();
   expect(plan.tickets[1].body({ 'item-1-brief': 300 })).toContain('answers once, on the Design Brief ticket #300');
+});
+
+test.describe('#272: the fake GitHub lists open issues, so the orphan search runs here too', () => {
+  test('a follow-up an earlier run opened but never linked is found by its marker and linked, not opened again', async () => {
+    const g = fakeGitHub({ issues: [{ number: 65, body: parentBody }, { number: 85 }], parents: { 85: 65 } });
+    const body = prBody(line(copyLive));
+    const [n] = (await openFollowUps(g.gh, origin, body, 2))!;
+    g.parents.delete(n); // as if its sub-issue link had failed
+    expect(await openFollowUps(g.gh, origin, body, 2)).toEqual([n]);
+    expect(g.issues.size).toBe(3);
+    expect(g.parents.get(n)).toBe(65);
+    expect(g.calls.filter((c) => c.startsWith('POST /issues ') || c === 'POST /issues')).toHaveLength(1);
+  });
+
+  test("a Brief's flagged issue whose link failed is found among the open needs-human issues", async () => {
+    const g = fakeGitHub({ issues: [{ number: 65, body: parentBody }, { number: 84 }], parents: { 84: 65 } });
+    const brief: Origin = { kind: 'brief', ticket: 84, runId: '1', url: 'https://github.com/o/r/actions/runs/1' };
+    const flagged = await flagBriefFollowUps(g.gh, brief, 'invalid', ['- x']);
+    g.parents.delete(flagged);
+    expect(await flagBriefFollowUps(g.gh, { ...brief, runId: '2' }, 'invalid', ['- x'])).toBe(flagged);
+    expect(g.issues.size).toBe(3);
+    expect(g.parents.get(flagged)).toBe(65);
+  });
 });

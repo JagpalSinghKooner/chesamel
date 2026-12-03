@@ -10,8 +10,12 @@
 // time use `body`, since live's grey fails WCAG AA at that size.
 //
 // `tone="dark"` is the card on a Black band, as in "Our Related Blog Posts"
-// (#44): a dark outline, white title, the tag's text in the accent itself
-// (it passes AA on Black) and a raised fill on hover.
+// (#44): a dark outline, white title and the tag's text in the accent itself
+// (it passes AA on Black). Hovered or focused it turns white as on live
+// (#89): the title dark, the tag filled, the arrow box from 10% to 30% with
+// a dark arrow, and the image grows. The card's fill takes live's 0.15s, its
+// insides 0.3s `ease`. Live's date line stays grey and its icons white on
+// the white fill; here they take `body` and `subtle`, which pass AA (R2).
 //
 // Props: `post` (a Blog Post summary), `headingLevel` for its title (3 by
 // default) and `tone`. An <article> around one link.
@@ -39,6 +43,14 @@ const { post, headingLevel = 3, tone = 'light' } = Astro.props;
 const dark = tone === 'dark';
 const label = primaryPillar(post);
 const accent = labelAccents[label];
+// The dark card's hovered or keyboard-focused classes, from the same list
+// (Tailwind finds each class written out below).
+const hoveredOnDark: Record<string, string> = {
+  'bg-arrow-box text-heading': 'group-hover:bg-arrow-box group-hover:text-heading group-focus-visible:bg-arrow-box group-focus-visible:text-heading',
+  'text-heading': 'group-hover:text-heading group-focus-visible:text-heading',
+  'text-subtle': 'group-hover:text-subtle group-focus-visible:text-subtle',
+};
+const darkHovered = (classes: string) => hoveredOnDark[classes];
 ---
 
 <article class="h-full">
@@ -48,27 +60,38 @@ const accent = labelAccents[label];
     class:list={[
       brandCard,
       focusOutline,
-      'group h-full border bg-transparent transition-colors duration-300',
+      'group h-full border bg-transparent transition-colors',
       dark
-        ? 'border-border-on-dark text-muted-on-dark hover:bg-band-dark-raised focus-visible:bg-band-dark-raised focus-visible:outline-inverse'
-        : 'border-border text-body hover:bg-panel focus-visible:bg-panel focus-visible:outline-focus',
+        ? 'border-border-on-dark text-muted-on-dark duration-150 hover:bg-panel hover:text-body focus-visible:bg-panel focus-visible:text-body focus-visible:outline-inverse'
+        : 'border-border text-body duration-300 hover:bg-panel focus-visible:bg-panel focus-visible:outline-focus',
     ]}
     data-component="blog-post-card"
     data-accent={accent}
   >
     <div class="flex grow flex-col px-7 pt-7 pb-4">
       <div class="flex items-start justify-between gap-5">
-        <Tag fillOnHover onDark={dark} data-tag>{pillarLabels[label]}</Tag>
-        <ArrowBox accentOnHover class={dark ? 'text-inverse' : undefined} />
+        <Tag fillOnHover onDark={dark} class={dark ? 'ease-card' : undefined} data-tag>{pillarLabels[label]}</Tag>
+        {
+          dark ? (
+            <ArrowBox tone="on-dark" class:list={['text-inverse transition-colors duration-300 ease-card', darkHovered('bg-arrow-box text-heading')]} />
+          ) : (
+            <ArrowBox accentOnHover />
+          )
+        }
       </div>
-      <Heading level={headingLevel} class:list={[cardTitleSemibold, 'mt-7', dark && 'text-inverse']}>{post.title}</Heading>
+      <Heading
+        level={headingLevel}
+        class:list={[cardTitleSemibold, 'mt-7', dark && ['text-inverse transition-colors duration-300 ease-card', darkHovered('text-heading')]]}
+      >
+        {post.title}
+      </Heading>
       <p class="mt-auto flex justify-between gap-4 pt-12 text-sm leading-none font-semibold">
         <span class="flex items-center gap-1.5">
-          <Icon name="calendar" class:list={['size-4.5', dark ? 'text-inverse' : 'text-subtle']} />
+          <Icon name="calendar" class:list={['size-4.5', dark ? ['text-inverse', darkHovered('text-subtle')] : 'text-subtle']} />
           <time datetime={isoDate(post.date)}>{formatDate(post.date)}</time>
         </span>
         <span class="flex items-center gap-1.5">
-          <Icon name="clock" class:list={['size-4.5', dark ? 'text-inverse' : 'text-subtle']} />
+          <Icon name="clock" class:list={['size-4.5', dark ? ['text-inverse', darkHovered('text-subtle')] : 'text-subtle']} />
           {post.minutes} min
         </span>
       </p>

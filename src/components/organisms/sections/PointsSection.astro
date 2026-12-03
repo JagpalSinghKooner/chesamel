@@ -3,7 +3,8 @@
 //   - without an image, a Pillar's or Service's "How we work": a dark band
 //     with the heading and a numbered list on the left, and the closing note
 //     as a pull-quote on the right, its quote mark and the list's numbers in
-//     the Pillar's accent, and the note's button under it
+//     the Pillar's accent, and the note's button under it (on phones between
+//     the quote mark and the quote, as live, #89)
 //   - with an image, What We Do's "Start with an Exploratory Assessment": the
 //     photo fills one half of a light band, and the heading, text and list
 //     (two across, under its "/ label", in Digital Transformation's colour as
@@ -51,8 +52,22 @@ const mark = accent ? 'text-pillar' : 'text-emphasis';
         {
           note && (
             <div class="lg:mt-10">
-              <QuoteLine size="pull" markClass={mark} class="text-inverse">{note}</QuoteLine>
-              {link && <ButtonRow actions={[{ ...link, tone: link.tone ?? 'outline' }]} class="mt-5 lg:mt-8 lg:ps-27" />}
+              {/* The button is written twice, each shown at its own widths, so reading and
+                  Tab order follow what's seen: between the mark and the quote on phones,
+                  under the quote from 1024px, as live (#89). */}
+              <QuoteLine size="pull" markClass={mark} class="text-inverse">
+                {link && (
+                  <div slot="lead" class="pt-2 lg:hidden">
+                    <ButtonRow actions={[{ ...link, tone: link.tone ?? 'outline' }]} />
+                  </div>
+                )}
+                {note}
+              </QuoteLine>
+              {link && (
+                <div class="hidden lg:block">
+                  <ButtonRow actions={[{ ...link, tone: link.tone ?? 'outline' }]} class="mt-8 ps-27" />
+                </div>
+              )}
             </div>
           )
         }

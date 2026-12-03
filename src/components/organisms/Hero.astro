@@ -8,9 +8,10 @@
 // brand palette sets the words white on an Indigo marker instead.
 //
 // The video: the live file is 7.5 MB (1920x1080). This one is re-encoded to
-// 1280x720 without sound, 1.5 MB, and is only fetched on screens 1024px and
-// wider, when the visitor hasn't asked for less motion or to save data.
-// Everyone else, and anyone without JavaScript, sees the poster frame.
+// 1280x720 without sound, 1.5 MB, and is fetched at every width, phones
+// included as on live (#89), when the visitor hasn't asked for less motion or
+// to save data. Everyone else, and anyone without JavaScript, sees the
+// poster frame.
 //
 // Moving content needs a pause (WCAG 2.2.2): one button pauses both the video
 // and the word slider. Screen readers always hear the first word, so the
@@ -155,7 +156,7 @@ const headingId = `${id}-heading`;
     let video: HTMLVideoElement | undefined;
     const template = hero.querySelector<HTMLTemplateElement>('[data-hero-video]');
     const saveData = (navigator as Navigator & { connection?: { saveData?: boolean } }).connection?.saveData;
-    if (template && !saveData && matchMedia('(min-width: 1024px)').matches) {
+    if (template && !saveData) {
       video = template.content.firstElementChild!.cloneNode() as HTMLVideoElement;
       video.poster = hero.querySelector<HTMLImageElement>('[data-hero-poster]')!.currentSrc;
       template.replaceWith(video);

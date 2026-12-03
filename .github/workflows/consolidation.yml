@@ -5,7 +5,7 @@ name: Consolidation
 # pull request the Project Manager approves. The rules are in
 # .github/agents/consolidation-rules.ts.
 #
-# - schedule (daily, 06:00 UTC) and workflow_dispatch: the check (Q98). It
+# - schedule (daily, 06:07 UTC) and workflow_dispatch: the check (Q98). It
 #   runs 7 days after the last run, or once 10 tickets have finished since
 #   it, and skips while a Lesson pull request is open (Q95).
 #     decide: no secret; is it due, and how many new Diary entries? It pins
@@ -32,7 +32,7 @@ name: Consolidation
 
 on:
   schedule:
-    - cron: '0 6 * * *'
+    - cron: '7 6 * * *'
   workflow_dispatch:
   issue_comment:
     types: [created]
@@ -66,11 +66,16 @@ jobs:
       diaries: ${{ steps.due.outputs.diaries }}
       start: ${{ steps.due.outputs.start }}
     steps:
+      # docs/agents/hiccups (#285): the check reads the open hiccups on main.
+      # Cone mode also brings the files directly in docs/agents/ (the old
+      # table) and at the root (.node-version).
       - uses: actions/checkout@v7
         with:
           ref: main
           persist-credentials: false
-          sparse-checkout: .github/agents
+          sparse-checkout: |
+            .github/agents
+            docs/agents/hiccups
 
       - uses: actions/setup-node@v7
         with:
@@ -124,8 +129,10 @@ jobs:
           BATCH: ${{ needs.decide.outputs.batch }}
           DIARIES: ${{ needs.decide.outputs.diaries }}
           OUT: .site-agent/context.md
+        # No `diaries` branch yet (#285): DIARIES is empty, the batch is empty
+        # and a run started for logged problems alone still writes its context.
         run: |
-          git fetch --no-tags origin diaries
+          if [ -n "$DIARIES" ]; then git fetch --no-tags origin diaries; fi
           echo .site-agent/ >> .git/info/exclude
           node .github/agents/consolidation-context.ts
 

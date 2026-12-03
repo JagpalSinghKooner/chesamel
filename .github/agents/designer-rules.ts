@@ -118,8 +118,27 @@ export const shotPath = (ticket: number, runId: string, file: string) => `design
 /** The image URL a comment embeds. `blob/…?raw=true` keeps working if the repo goes private (decision 42). */
 export const shotUrl = (server: string, repo: string, path: string) => `${server}/${repo}/blob/${SCREENSHOTS_BRANCH}/${path}?raw=true`;
 
-/** Marks the Brief's comment, so a re-run of the apply job never posts it twice on one ticket. */
+/** The Brief's marker before #272, keyed on the run. No longer posted; hasBrief still finds it, so an old Brief isn't reposted. */
 export const briefMark = (ticket: number, runId: string) => `<!-- design-brief: #${ticket} run ${runId} -->`;
+
+/**
+ * #272: marks the Brief's comment, keyed on the Designer ticket and never the
+ * run, so neither a re-run of the apply job nor a restarted run (a new run ID)
+ * posts it twice on one ticket.
+ */
+export const briefTicketMark = (ticket: number) => `<!-- design-brief: #${ticket} -->`;
+
+/**
+ * Whether one of these comments is the Brief of Designer ticket `ticket`: a
+ * comment by `chesamel-bot` that opens with its marker, the ticket-keyed one or
+ * the run-keyed one posted before #272. Only the bot's own comments, and only
+ * the opening line, count, so no one else's comment and no marker quoted
+ * inside a Brief stops a Brief being posted.
+ */
+export function hasBrief(comments: { body: string; user?: { login: string } | null }[], ticket: number, bot: string): boolean {
+  const opening = new RegExp(`^<!-- design-brief: #${ticket}(?: run \\d+)? -->(?:\\n|$)`);
+  return comments.some((c) => c.user?.login === bot && opening.test(c.body ?? ''));
+}
 
 /**
  * The comment posted on the Designer's ticket and on each ticket it blocks: the

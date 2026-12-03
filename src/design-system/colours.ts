@@ -146,6 +146,8 @@ export const roleGroups: RoleGroup[] = [
       { swatch: 'bg-platform-podcast-addict-on-light', use: 'Podcast Addict’s tile, as Spotify’s' },
       { swatch: 'bg-platform-hover', use: 'A platform tile or icon, hovered: a faint grey square' },
       { swatch: 'bg-play-on-dark', use: 'An episode’s play button on the dark episode list' },
+      { swatch: 'bg-card-hover-on-dark', use: 'A Podcast card on the dark episode list, hovered (#89)' },
+      { swatch: 'bg-arrow-box-on-dark', use: 'The arrow box on a dark Blog Post card at rest (#89)' },
     ],
   },
   {
@@ -163,6 +165,9 @@ export const roleGroups: RoleGroup[] = [
       { swatch: 'bg-chip', use: 'The Careers card’s fact chips.' },
       { swatch: 'bg-chip-border-hover', use: 'Their outline on a hovered card.' },
       { swatch: 'bg-card-dots', use: 'The dot pattern on a hovered or focused card.' },
+      { swatch: 'bg-sort-fill', use: 'The Careers “Sorting” control, hovered, and its open list.' },
+      { swatch: 'bg-sort-option-hover', use: 'An option in that list, hovered.' },
+      { swatch: 'bg-arrow-box-hover', use: 'The Sorting control’s arrow box, hovered.' },
       { swatch: 'bg-icon-button', use: 'The Team Member card’s icon buttons.' },
       { swatch: 'bg-rule-on-dark', use: 'Rules between rows on dark: header menu, cookie bar, hero panel.' },
       { swatch: 'bg-divider-on-dark', use: 'Rules above list items and cards on a dark band.' },

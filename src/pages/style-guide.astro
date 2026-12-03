@@ -51,6 +51,7 @@ import Pager from '../components/molecules/Pager.astro';
 import ReportCard from '../components/molecules/ReportCard.astro';
 import ReportCover from '../components/molecules/ReportCover.astro';
 import CareerCard from '../components/molecules/CareerCard.astro';
+import SortMenu from '../components/molecules/SortMenu.astro';
 import { getNewest, addressOf } from '../content/insight-items';
 import { primaryPillar } from '../content/shared';
 import Sections from '../components/organisms/Sections.astro';
@@ -379,6 +380,13 @@ const brand = paletteValues(themeCss, 'brand');
     >
       <div class="max-w-sm"><BlogPostCard post={newestPosts[0]} headingLevel={4} /></div>
     </StyleGuideSample>
+    <StyleGuideSample
+      title="Blog Post card on a dark band"
+      text="As in Our Related Blog Posts. Hover or focus it: it turns white, the title dark, the tag fills, the arrow box brightens and the image grows."
+      contained
+    >
+      <div class="max-w-sm bg-band-dark p-6"><BlogPostCard post={newestPosts[0]} headingLevel={4} tone="dark" /></div>
+    </StyleGuideSample>
     <StyleGuideSample title="Blog Post listing" text="Pillar and Industry filters over Blog Post cards, as on News. Shown here with the six newest posts." contained>
       <BlogPostListing posts={newestPosts} headingLevel={4} />
     </StyleGuideSample>
@@ -407,6 +415,24 @@ const brand = paletteValues(themeCss, 'brand');
           employer={sampleRole.data.employer}
           posted={sampleRole.data.posted}
           headingLevel={4}
+        />
+      </div>
+    </StyleGuideSample>
+    <StyleGuideSample
+      title="Sorting control"
+      text="Above the Careers job cards, with the “Query Found” count beside it. Opens a list of live’s options; each loads the page again with ?sort=… Full width below 768px."
+      contained
+    >
+      <div class="pb-48">
+        <SortMenu
+          id="style-guide-sort"
+          label="Sorting:"
+          options={[
+            { value: 'new', label: 'New' },
+            { value: 'old', label: 'Old' },
+            { value: 'title-az', label: 'A-Z' },
+            { value: 'title-za', label: 'Z-A' },
+          ]}
         />
       </div>
     </StyleGuideSample>
@@ -564,7 +590,18 @@ const brand = paletteValues(themeCss, 'brand');
           { type: 'points', heading: 'How we work', paragraphs: [], items: ['We help organisations find the right focus.', 'We connect research and strategy.'], note: 'Need clarity fast? A pull-quote, its mark in the Pillar’s accent.', link: { label: 'Book an assessment', href: '/contact/' } },
           { type: 'points', heading: 'Points beside a photo', paragraphs: ['As What We Do’s Exploratory Assessment.'], listLabel: '/ services & sub services', items: ['Marketing Audit', 'Workforce Audit'], image: { src: '/wp-content/uploads/2024/10/pexels-cookiecutter-19353800-scaled.jpg', alt: '' } },
           { type: 'deliveryModels', heading: 'Our Delivery Models' },
-          { type: 'brands', heading: 'Our Group Brands', text: 'Its text and buttons beside the heading.', links: [{ label: 'Our Network', href: '/who-we-are/network/' }], tone: 'dark' },
+          {
+            type: 'deliveryModels',
+            heading: 'A Pillar’s own delivery models',
+            text: 'Hover or focus a tile: it turns Indigo, its icon swaps to the reverse copy and its line shows.',
+            items: [
+              { heading: 'Fractional Marketing', text: 'Senior marketing expertise for strategy, leadership and advisory support without full-time commitment.', image: { src: '/wp-content/uploads/2024/10/Marketing-Experience_Icon_Full-colour.svg', alt: '' } },
+              { heading: 'Embedded Marketing', text: 'Specialists embedded into your team to accelerate delivery and strengthen internal capability.', image: { src: '/wp-content/uploads/2024/10/Ideas_icon_full-colour.svg', alt: '' } },
+              { heading: 'Agency Model', text: 'End-to-end campaign, creative, content and media delivery with accountability for outcomes.', image: { src: '/wp-content/uploads/2024/10/13_Icon_full-colour.svg', alt: '' } },
+            ],
+          },
+          { type: 'brands', heading: 'Our Group Brands', text: 'Its text and buttons beside the heading.', links: [{ label: 'Our Network', href: '/who-we-are/network/' }], tone: 'dark', layout: 'row' },
+          { type: 'brands', heading: 'Group Brands, text under the heading', text: 'With layout: stack, as What We Do’s.', links: [], tone: 'dark', layout: 'stack' },
           {
             type: 'tabs',
             heading: 'Providing expertise',
