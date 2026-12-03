@@ -1,6 +1,7 @@
 ---
 // Group Brands Section, as on live: a heading band (its text and buttons
-// beside the heading from 1024px), then the brands of the Chesamel Group
+// beside the heading from 1024px, or with `layout: stack` the text under it,
+// as What We Do's, #89), then the brands of the Chesamel Group
 // across the page, a bordered column each: the brand's banner (from 768px),
 // its logo, "/ click to visit website" and a line about it. Each card is an
 // <article> named by a visually hidden heading; its "visit website" link goes
@@ -25,7 +26,7 @@ const actions = linkTones(links, tone);
 
 <Band labelledby={id} tone={bandToneOf[tone]} space="0" data-component="section-brands">
   <Container space={section.space ?? '70/110'}>
-    <SectionHeading id={id} heading={heading} eyebrow={eyebrow} text={text} tone={onBand(tone)} layout="row">
+    <SectionHeading id={id} heading={heading} eyebrow={eyebrow} text={text} tone={onBand(tone)} layout={section.layout} textGap={section.layout === 'stack' ? 'wide' : 'normal'}>
       {actions.length > 0 && <ButtonRow slot="actions" actions={actions} />}
     </SectionHeading>
   </Container>

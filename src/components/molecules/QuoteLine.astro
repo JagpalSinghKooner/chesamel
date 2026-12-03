@@ -6,6 +6,8 @@
 //            1024px (a Pillar's "How we work"), as a <blockquote>
 // Props: `size`, and `markClass` for the mark's colour (a Pillar's accent).
 // The slot is the text; classes passed (spacing, colour) go on the whole.
+// The `lead` slot sits between the mark and the text, in reading order: a
+// Pillar's "How we work" button on phones, as live (#89).
 import Icon from '../atoms/Icon.astro';
 
 interface Props {
@@ -20,5 +22,6 @@ const Text = pull ? 'blockquote' : 'p';
 
 <div class:list={['flex', pull ? 'flex-col gap-5 lg:relative lg:block lg:ps-26.75' : 'items-start gap-6', className]} data-component="quote-line">
   <Icon name="quote" class:list={['h-12 w-20 shrink-0', pull && 'lg:absolute lg:start-0 lg:top-0', markClass]} />
+  <slot name="lead" />
   <Text class:list={[pull ? 'text-quote-phone leading-none font-medium lg:text-quote' : 'pt-1 font-subheading text-xl leading-tight lg:text-2xl']}><slot /></Text>
 </div>

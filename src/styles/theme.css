@@ -232,6 +232,10 @@
   /* An episode's play button: live's Indigo at 30%, between the chip's 10%
      and the icon button's 20%; hovered it takes `primary`. */
   --play-on-dark: rgb(115 66 255 / 0.3);
+  /* #89: a Podcast card on the dark episode list, hovered (live's fill). */
+  --card-hover-on-dark: rgb(24 37 46);
+  /* #89: the arrow box on a dark Blog Post card at rest; hovered it takes `arrow-box`. */
+  --arrow-box-on-dark: rgb(217 219 222 / 0.1);
 
   /* Fonts. Live sets everything in Figtree. */
   --font-heading: "Figtree Variable", var(--font-arabic), Helvetica, Arial, sans-serif;
@@ -391,6 +395,8 @@
   /* The guidelines set text on Black in white, not Indigo. */
   --emphasis-on-dark: var(--inverse);
   --play-on-dark: color-mix(in srgb, var(--primary) 30%, transparent);
+  --card-hover-on-dark: color-mix(in srgb, #ffffff 3%, #141e25);
+  --arrow-box-on-dark: color-mix(in srgb, #d9dbde 10%, transparent);
 
   /* The guidelines: Figtree, with DM Sans for subheadings. */
   --font-heading: "Figtree Variable", var(--font-arabic), Helvetica, Arial, sans-serif;
@@ -614,4 +620,6 @@
   --color-platform-hover: var(--platform-hover);
   --color-emphasis-on-dark: var(--emphasis-on-dark);
   --color-play-on-dark: var(--play-on-dark);
+  --color-card-hover-on-dark: var(--card-hover-on-dark);
+  --color-arrow-box-on-dark: var(--arrow-box-on-dark);
 }
