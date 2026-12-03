@@ -1,7 +1,7 @@
 ---
-// Site header Component: logo, main navigation with one disclosure menu per
-// section, the Qatar link and "Let’s Talk". One nav serves every width: below
-// lg it collapses behind a Menu button.
+// Site header Component: logo, main navigation with one mega menu per
+// section, the Qatar link, search and "Let’s Talk". One nav serves every
+// width: below lg it collapses behind a Menu button.
 //
 // `variant` is one of live's three looks (src/data/header.ts picks it):
 //   home   lies over the homepage's full-height hero, see-through dark with a
@@ -11,7 +11,17 @@
 // The header stays at the top of the window as the page scrolls. With its
 // rule it is live's height: 73px, 103px from 1024px (Base.astro keeps focused
 // elements clear of it with scroll padding). Its look is `data-tone` (dark or
-// light), which the classes below follow.
+// light), which the classes below follow, changing over live's 0.3s.
+//
+// From lg each section opens live's mega menu (#87): a white panel the width
+// of the window under the header, the section's featured links as buttons
+// beside a three-column grid of the rest. It opens on pointer hover, as
+// live's, fading in over 0.7s and out over 0.1s, and on a click, Enter or
+// Space on the section's button, which keeps it open until clicked again,
+// Escape or a click outside (R2: live's opens on hover only). Below lg the
+// open menu fills the screen under the header, as live's: each section's
+// label links to its page and an arrow box opens its links, with live's two
+// buttons and the header's controls at the foot.
 //
 // `idPrefix` keeps ids unique when the header is shown twice on a page (the
 // style-guide page).
@@ -19,18 +29,18 @@
 // The search button, between the Qatar link and "Let’s Talk", opens the
 // site search panel (SiteSearch, #13).
 //
-// The Menu button, the Qatar link and "Let’s Talk" are Fulldev Buttons. The
-// menus stay our own disclosures rather than Fulldev's Navigation Menu, which
-// opens on hover and animates one shared panel, and covers wide screens only
-// (ADR-0005).
+// The Menu button, the Qatar link, "Let’s Talk" and the featured links are
+// Fulldev Buttons. The menus stay our own disclosures rather than Fulldev's
+// Navigation Menu, which animates one shared panel and covers wide screens
+// only (ADR-0005).
 import { Button } from '@/components/ui/button';
-import { headerControl, headerTint } from '../lib/button';
+import { brandButton, focusOutline, headerControl, headerMenuTint, headerTint } from '../lib/button';
 import { headerRow } from '../lib/header';
 import Container from '../atoms/Container.astro';
 import Logo from '../atoms/Logo.astro';
 import Icon from '../atoms/Icon.astro';
 import SiteSearch from './SiteSearch.astro';
-import { mainNav, contactLink, qatarLink } from '../../data/site';
+import { mainNav, contactLink, phoneMenuLinks, qatarLink } from '../../data/site';
 import type { HeaderVariant } from '../../data/header';
 
 interface Props {
@@ -41,66 +51,114 @@ interface Props {
 const { idPrefix = 'site', variant = 'dark' } = Astro.props;
 const menuId = `${idPrefix}-menu`;
 
+// A featured link: live's first is Lime, a second outlined; both bordered on
+// the white panel, 15px bold. In the phone menu, live's two buttons.
+const featured = (first: boolean) => [
+  brandButton,
+  focusOutline,
+  'h-auto w-full justify-center gap-5 leading-none text-heading focus-visible:outline-heading',
+  first ? 'bg-cta hover:bg-cta-hover hover:text-cta-hover-foreground' : 'bg-transparent hover:bg-control-on-light',
+];
 ---
 
 <header
   class:list={[
-    'group/header top-0 z-20 border-b border-header-rule text-inverse data-[tone=light]:bg-panel data-[tone=light]:text-heading',
+    'group/header top-0 z-20 border-b data-menu-open:z-50 border-header-rule text-inverse transition-all duration-300 ease-header data-[tone=light]:bg-panel data-[tone=light]:text-heading',
     variant === 'home' ? 'fixed inset-x-0 bg-header-overlay backdrop-blur-xl' : 'sticky bg-band-dark',
   ]}
   data-header
   data-variant={variant}
   data-tone={variant === 'white' ? 'light' : 'dark'}
 >
-  <Container class:list={[headerRow, 'flex items-center justify-between gap-4']}>
-    <a href="/" aria-label="Chesamel home" class="-ml-2 flex shrink-0 rounded-md focus-visible:outline-2 focus-visible:outline-inverse group-data-[tone=light]/header:focus-visible:outline-heading">
-      <span class="flex group-data-[tone=light]/header:hidden"><Logo variant="lockup" tone="on-dark" height={32} /></span>
-      <span class="hidden group-data-[tone=light]/header:flex"><Logo variant="lockup" tone="on-light" height={32} /></span>
-    </a>
+  <Container class:list={[headerRow, 'flex items-center justify-between gap-4 lg:justify-start lg:gap-0']}>
+    {/* From lg the logo sits in a column as wide as the mega panel's featured
+        column, and the nav starts the panel's 7% gap after it, so the nav lines
+        up with the panel's link grid at x 362, as live's (#87). */}
+    <div class="flex shrink-0 lg:w-48">
+      <a href="/" aria-label="Chesamel home" class="-ml-2 flex shrink-0 rounded-md focus-visible:outline-2 focus-visible:outline-inverse group-data-[tone=light]/header:focus-visible:outline-heading">
+        <span class="flex group-data-[tone=light]/header:hidden"><Logo variant="lockup" tone="on-dark" height={32} /></span>
+        <span class="hidden group-data-[tone=light]/header:flex"><Logo variant="lockup" tone="on-light" height={32} /></span>
+      </a>
+    </div>
 
-    <Button class:list={[...headerControl, headerTint, 'lg:hidden']} aria-expanded="false" aria-controls={menuId} data-menu-toggle>
+    {/* 17px each side makes it live's 94px wide (measure.mjs / at 390: `widths 120,94`). */}
+    <Button class:list={[...headerControl, headerTint, 'px-4.25 lg:hidden']} aria-expanded="false" aria-controls={menuId} data-menu-toggle>
       <Icon name="menu" class="size-4" stroke-width={3} />
       Menu
     </Button>
 
     <div
       id={menuId}
-      class="absolute inset-x-0 top-full hidden max-h-phone-menu overflow-y-auto bg-band-dark px-5 pb-6 group-data-[tone=light]/header:bg-panel sm:px-6 lg:static lg:flex lg:max-h-none lg:flex-1 lg:items-center lg:justify-between lg:overflow-visible lg:bg-transparent lg:p-0 lg:group-data-[tone=light]/header:bg-transparent"
+      class="absolute inset-x-0 top-full mt-px hidden h-phone-menu-open flex-col justify-between gap-10 overflow-y-auto bg-surface px-5 pt-10 pb-9 data-open:flex sm:px-6 lg:contents"
       data-menu
     >
-      <nav aria-label="Main" class="lg:mx-auto">
-        <ul class="flex flex-col lg:flex-row lg:gap-2">
+      <nav aria-label="Main" class="lg:ml-mega-menu lg:self-stretch">
+        <ul class="flex flex-col gap-5 pr-6 lg:h-full lg:flex-row lg:gap-0 lg:pr-0">
           {
             mainNav.map((section, i) => {
               const panelId = `${idPrefix}-nav-${i}`;
               return (
-                <li class="relative border-b border-rule-on-dark group-data-[tone=light]/header:border-border lg:border-0">
+                <li class="lg:flex" data-nav-item>
+                  <div class="flex items-center justify-between gap-5 lg:hidden">
+                    <a href={section.href} class:list={[focusOutline, 'text-xl leading-7 font-semibold text-heading focus-visible:outline-heading']}>
+                      {section.label}
+                    </a>
+                    <button
+                      type="button"
+                      class:list={[focusOutline, 'flex size-7.5 shrink-0 cursor-pointer items-center justify-center border border-border text-emphasis focus-visible:outline-heading']}
+                      aria-label={section.label}
+                      aria-expanded="false"
+                      aria-controls={panelId}
+                      data-nav-toggle
+                    >
+                      <Icon name="arrow-down" class="size-3" stroke-width={3.5} />
+                    </button>
+                  </div>
                   <button
                     type="button"
-                    class="group flex w-full items-center justify-between gap-1 py-4 text-base font-semibold lg:w-auto lg:px-3 lg:text-sm xl:text-base"
+                    class:list={[
+                      focusOutline,
+                      'group hidden cursor-pointer items-center gap-1.25 border-b-2 border-transparent px-5 text-base leading-6 font-bold transition-all duration-300 ease-header focus-visible:-outline-offset-2 focus-visible:outline-inverse group-data-[tone=light]/header:focus-visible:outline-heading lg:flex',
+                      'hover:border-primary hover:text-primary aria-expanded:border-primary aria-expanded:text-primary',
+                    ]}
                     aria-expanded="false"
                     aria-controls={panelId}
                     data-nav-toggle
                   >
-                    <span class="underline decoration-transparent decoration-2 underline-offset-8 transition-colors duration-300 group-hover:decoration-current group-focus-visible:decoration-current group-aria-expanded:decoration-current">{section.label}</span>
-                    <Icon name="triangle" class="size-2.5 rotate-180 transition-transform duration-300 group-aria-expanded:rotate-0" />
+                    {section.label}
+                    <Icon name="chevron-down" class="size-2.5" stroke-width={4.8} />
                   </button>
-                  <ul
+                  <div
                     id={panelId}
-                    hidden
-                    class="pb-4 lg:absolute lg:left-0 lg:top-full lg:min-w-64 lg:rounded-lg lg:bg-panel lg:p-3 lg:shadow-xl"
+                    class="hidden data-open:block lg:invisible lg:absolute lg:inset-x-0 lg:top-full lg:block lg:bg-panel lg:opacity-0 lg:transition-all lg:duration-100 lg:ease-header lg:data-open:visible lg:data-open:opacity-100 lg:data-open:duration-700"
+                    data-nav-panel
                   >
-                    {section.links.map((link) => (
-                      <li>
-                        <a
-                          href={link.href}
-                          class="block rounded-md px-3 py-2 text-base text-body-on-dark transition-header duration-300 hover:bg-control-on-dark hover:ps-4 focus-visible:bg-control-on-dark focus-visible:ps-4 group-data-[tone=light]/header:text-body group-data-[tone=light]/header:hover:bg-surface group-data-[tone=light]/header:focus-visible:bg-surface lg:text-sm lg:text-body lg:hover:bg-surface lg:focus-visible:bg-surface"
-                        >
-                          {link.label}
-                        </a>
-                      </li>
-                    ))}
-                  </ul>
+                    <div class="lg:mx-auto lg:flex lg:max-w-7xl lg:gap-mega-menu lg:px-6 lg:py-10">
+                      <div class="hidden lg:flex lg:w-48 lg:shrink-0 lg:flex-col lg:gap-2.5">
+                        {section.featured.map((link, k) => (
+                          <Button as="a" href={link.href} class:list={[...featured(k === 0), 'border border-border px-6 py-4 text-mega-feature font-bold']}>
+                            {link.label}
+                            <Icon name="arrow-up-right" class="size-3 shrink-0" stroke-width={3} />
+                          </Button>
+                        ))}
+                      </div>
+                      <ul class="flex flex-col gap-2 pt-5 lg:grid lg:flex-1 lg:grid-cols-3 lg:pt-mega-links">
+                        {section.links.map((link) => (
+                          <li>
+                            <a
+                              href={link.href}
+                              class:list={[
+                                focusOutline,
+                                'flex min-h-7.5 items-center text-base leading-none font-semibold text-heading transition-colors duration-300 hover:text-primary focus-visible:outline-heading lg:text-xl',
+                              ]}
+                            >
+                              {link.label}
+                            </a>
+                          </li>
+                        ))}
+                      </ul>
+                    </div>
+                  </div>
                 </li>
               );
             })
@@ -108,67 +166,107 @@ const menuId = `${idPrefix}-menu`;
         </ul>
       </nav>
 
-      <div class="mt-6 flex items-center gap-3 lg:mt-0">
-        <Button as="a" href={qatarLink.href} hreflang="ar" class:list={[...headerControl, headerTint]}>
-          {qatarLink.label}
-          <span aria-hidden="true">↗</span>
-        </Button>
-        <SiteSearch />
-        <Button
-          as="a"
-          href={contactLink.href}
-          class:list={[
-            ...headerControl,
-            'block rounded-md border-0 bg-primary px-4 py-2.5 text-inverse hover:bg-panel hover:text-heading focus-visible:bg-panel focus-visible:text-heading focus-visible:outline-inverse',
-            'group-data-[tone=light]/header:hover:bg-primary-hover group-data-[tone=light]/header:hover:text-inverse group-data-[tone=light]/header:focus-visible:bg-primary-hover group-data-[tone=light]/header:focus-visible:text-inverse group-data-[tone=light]/header:focus-visible:outline-focus',
-          ]}
-        >
-          {contactLink.label}
-        </Button>
+      <div class="flex flex-col gap-2.5 lg:contents">
+        <div class="flex flex-col gap-2.5 lg:hidden">
+          {
+            phoneMenuLinks.map((link, k) => (
+              <Button as="a" href={link.href} class:list={[...featured(k === 1), 'p-4', k === 0 ? 'border border-border text-small-phone' : 'border-0 text-control-phone', 'font-semibold']}>
+                {link.label}
+                <Icon name="arrow-up-right" class:list={['h-5 w-3 shrink-0', k === 0 && 'text-emphasis']} stroke-width={3} />
+              </Button>
+            ))
+          }
+        </div>
+        <div class="flex items-center justify-end gap-5 lg:ml-auto lg:gap-3">
+          <Button as="a" href={qatarLink.href} class:list={[...headerControl, headerMenuTint, 'gap-5 px-4.75 font-semibold']}>
+            {qatarLink.label}
+            <Icon name="arrow-up-right" class="size-3 shrink-0" stroke-width={3} />
+          </Button>
+          <SiteSearch />
+          <Button
+            as="a"
+            href={contactLink.href}
+            class:list={[
+              ...headerControl,
+              'rounded-md border-0 bg-primary px-4.75 font-semibold text-inverse hover:bg-transparent hover:text-heading focus-visible:bg-transparent focus-visible:text-heading focus-visible:outline-focus',
+              'lg:group-data-[tone=dark]/header:hover:bg-panel lg:group-data-[tone=dark]/header:focus-visible:bg-panel lg:group-data-[tone=dark]/header:focus-visible:outline-inverse',
+            ]}
+          >
+            {contactLink.label}
+          </Button>
+        </div>
       </div>
     </div>
   </Container>
 </header>
 
 <script>
-  // Disclosure menus: a button toggles the panel named by aria-controls.
-  // Opening one section closes the others. Escape or a click outside closes
-  // them all.
+  // Mega menus: each section's buttons (one below lg, one from lg) open the
+  // panel named by aria-controls. One section opens at a time. From lg a
+  // mouse pointer over a section opens it while it stays there; a click,
+  // Enter or Space keeps it open until clicked again. Escape or a click
+  // outside closes it.
+  const wide = matchMedia('(min-width: 1024px)');
+
   for (const header of document.querySelectorAll<HTMLElement>('[data-header]')) {
     const menuToggle = header.querySelector<HTMLButtonElement>('[data-menu-toggle]')!;
     const menu = header.querySelector<HTMLElement>('[data-menu]')!;
     const navToggles = [...header.querySelectorAll<HTMLButtonElement>('[data-nav-toggle]')];
+    const panels = [...header.querySelectorAll<HTMLElement>('[data-nav-panel]')];
+    // The panel a click, Enter or Space opened, which a pointer leaving doesn't close.
+    let pinned: HTMLElement | null = null;
 
-    const setOpen = (button: HTMLButtonElement, open: boolean) => {
-      button.setAttribute('aria-expanded', String(open));
-      document.getElementById(button.getAttribute('aria-controls')!)!.hidden = !open;
+    const isOpen = (panel: HTMLElement) => panel.hasAttribute('data-open');
+    const setOpen = (panel: HTMLElement, open: boolean) => {
+      panel.toggleAttribute('data-open', open);
+      for (const b of navToggles) if (b.getAttribute('aria-controls') === panel.id) b.setAttribute('aria-expanded', String(open));
+      if (!open && pinned === panel) pinned = null;
     };
-
-    const closeSections = (except?: HTMLButtonElement) => {
-      for (const b of navToggles) if (b !== except) setOpen(b, false);
+    const closeSections = (except?: HTMLElement) => {
+      for (const p of panels) if (p !== except && isOpen(p)) setOpen(p, false);
     };
+    const panelOf = (button: HTMLButtonElement) => document.getElementById(button.getAttribute('aria-controls')!)!;
 
-    menuToggle.addEventListener('click', () => {
-      const open = menuToggle.getAttribute('aria-expanded') !== 'true';
+    const setMenu = (open: boolean) => {
       menuToggle.setAttribute('aria-expanded', String(open));
-      menu.classList.toggle('hidden', !open);
+      menu.toggleAttribute('data-open', open);
+      // The open phone menu covers the cookie banner, as the screen is the menu's.
+      header.toggleAttribute('data-menu-open', open);
       if (!open) closeSections();
-    });
+    };
+    menuToggle.addEventListener('click', () => setMenu(menuToggle.getAttribute('aria-expanded') !== 'true'));
+    // Crossing 1024px closes everything, so neither layout inherits the other's state.
+    wide.addEventListener('change', () => setMenu(false));
 
     for (const button of navToggles) {
       button.addEventListener('click', () => {
-        closeSections(button);
-        setOpen(button, button.getAttribute('aria-expanded') !== 'true');
+        const panel = panelOf(button);
+        if (isOpen(panel) && pinned === panel) return setOpen(panel, false);
+        closeSections(panel);
+        setOpen(panel, true);
+        pinned = panel;
+      });
+    }
+
+    for (const item of header.querySelectorAll<HTMLElement>('[data-nav-item]')) {
+      const panel = item.querySelector<HTMLElement>('[data-nav-panel]')!;
+      item.addEventListener('pointerenter', (event) => {
+        if (!wide.matches || event.pointerType !== 'mouse' || isOpen(panel)) return;
+        closeSections();
+        setOpen(panel, true);
+      });
+      item.addEventListener('pointerleave', (event) => {
+        if (!wide.matches || event.pointerType !== 'mouse' || pinned === panel) return;
+        setOpen(panel, false);
       });
     }
 
     header.addEventListener('keydown', (event) => {
       if (event.key !== 'Escape') return;
-      const open = navToggles.find((b) => b.getAttribute('aria-expanded') === 'true');
-      if (open) {
-        setOpen(open, false);
-        open.focus();
-      }
+      const open = panels.find(isOpen);
+      if (!open) return;
+      setOpen(open, false);
+      navToggles.find((b) => b.getAttribute('aria-controls') === open.id && b.offsetParent !== null)?.focus();
     });
 
     document.addEventListener('click', (event) => {
@@ -197,7 +295,8 @@ const menuId = `${idPrefix}-menu`;
     // Home: white while the pointer or keyboard focus is on the header.
     if (header.dataset.variant === 'home') {
       const update = () => setTone(header.matches(':hover') || header.contains(document.activeElement) ? 'light' : 'dark');
-      for (const type of ['pointerenter', 'pointerleave', 'focusin', 'focusout']) header.addEventListener(type, () => requestAnimationFrame(update));
+      // pointerover too: a pointer already over the header when the page loads never enters it.
+      for (const type of ['pointerenter', 'pointerover', 'pointerleave', 'focusin', 'focusout']) header.addEventListener(type, () => requestAnimationFrame(update));
     }
 
     // Dark: white once the breadcrumb's top reaches the header's foot, as
