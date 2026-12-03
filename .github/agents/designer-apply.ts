@@ -18,6 +18,9 @@
 // doesn't read, or opens more than 5 tickets, doesn't hold the Brief up: it
 // goes on a `needs-human` sub-issue instead (decided 3 Dec 2026).
 //
+// #272: the Brief's comment marker names the ticket, never the run, so a
+// restarted apply finds the Brief it posted (either marker) and posts it once.
+//
 // A cap hit, a failed run or output that doesn't validate adds `needs-human`
 // and frees the slot. So does a Required step (`## Required steps` in
 // run-designer.md) whose command was refused and never ran afterwards, even
@@ -37,7 +40,8 @@ import {
   SCREENSHOTS_BRANCH,
   SKIP_PAGES,
   briefComment,
-  briefMark,
+  briefTicketMark,
+  hasBrief,
   isPng,
   parseOutput,
   shotPath,
@@ -112,10 +116,11 @@ async function pushShots(files: { path: string; bytes: Buffer }[]) {
   }
 }
 
-async function commentOnce(n: number, body: string, mark: string) {
-  const comments = await all<{ body: string }>(`/issues/${n}/comments`, 1000);
-  if (comments.some((c) => c.body.includes(mark))) return console.log(`#${n} already has the Brief`);
-  await comment(n, `${mark}\n${body}`);
+/** #272: keyed on the Designer ticket, so a restarted run (a new run ID) never posts the Brief twice; one posted with the old run-keyed marker counts too. */
+async function postBriefOnce(n: number, body: string) {
+  const comments = await all<{ body: string; user: { login: string } | null }>(`/issues/${n}/comments`, 1000);
+  if (hasBrief(comments, ticket, BOT)) return console.log(`#${n} already has the Brief`);
+  await comment(n, `${briefTicketMark(ticket)}\n${body}`);
   console.log(`Posted the Brief on #${n}`);
 }
 
@@ -189,7 +194,7 @@ async function main() {
     shots: screenshots.map((s, i) => ({ caption: s.caption, url: shotUrl(server, repo, files[i].path) })),
   });
   const blocks = (await all<Issue>(`/issues/${ticket}/dependencies/blocking`, 200)).filter((b) => b.state === 'open');
-  for (const n of [ticket, ...blocks.map((b) => b.number)]) await commentOnce(n, body, briefMark(ticket, runId));
+  for (const n of [ticket, ...blocks.map((b) => b.number)]) await postBriefOnce(n, body);
 
   await removeLabel(ticket, IN_PROGRESS);
   if (issue.state === 'open') await post(`/issues/${ticket}`, { state: 'closed', state_reason: 'completed' }, 'PATCH');

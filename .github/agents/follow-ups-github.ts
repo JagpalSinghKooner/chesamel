@@ -66,6 +66,32 @@ async function findOrphan(gh: Client, label: string, mark: string): Promise<Issu
   return open.find((i) => !i.pull_request && (i.body ?? '').includes(mark)) ?? null;
 }
 
+/**
+ * #272: links each blocker `n` is missing. A ticket this run just opened has
+ * none, so each is added; otherwise the ticket's blockers are listed first and
+ * only the missing ones added. When that listing fails, each is added anyway:
+ * a link already there is refused by GitHub, which fails the run, and a
+ * re-run tries again, so a ticket is never left unblocked.
+ */
+async function addBlockers(gh: Client, n: number, blockers: { number: number; id: number }[], created: boolean) {
+  if (!blockers.length) return;
+  let have: number[] | null = created ? [] : null;
+  if (!have) {
+    have = await gh.all<Issue>(`/issues/${n}/dependencies/blocked_by`, 100).then(
+      (list) => list.map((i) => i.number),
+      (e: Error) => {
+        console.warn(`Couldn't list #${n}'s blockers: ${e.message.slice(0, 200)}; adding each`);
+        return [];
+      },
+    );
+  }
+  for (const b of blockers) {
+    if (have.includes(b.number)) continue;
+    await gh.post(`/issues/${n}/dependencies/blocked_by`, { issue_id: b.id });
+    if (!created) console.log(`Added the missing blocker #${b.number} to #${n}`);
+  }
+}
+
 async function commentOnce(gh: Client, n: number, body: string, mark: string) {
   const comments = await gh.all<{ body: string }>(`/issues/${n}/comments`, 1000);
   if (comments.some((c) => c.body.includes(mark))) return false;
@@ -97,7 +123,8 @@ export async function stopFollowUps(gh: Client, origin: Origin, why: 'cap' | 'in
  * #230): the Brief is still posted, so the ticket it blocks isn't held up, and
  * the list goes on a `needs-human` sub-issue of the parent (or of the Designer
  * ticket), opened before the Brief closes the ticket, so the parent can't
- * close first. A re-run finds it by its marker.
+ * close first. A re-run finds it by its marker, among the parent's sub-issues
+ * or, when its sub-issue link failed, among the open `needs-human` issues (#272).
  */
 export async function flagBriefFollowUps(gh: Client, origin: Origin, why: 'cap' | 'invalid', detail: string[]): Promise<number> {
   const mark = `${summaryMark(origin).replace('-->', 'flagged -->')}`;
@@ -105,6 +132,13 @@ export async function flagBriefFollowUps(gh: Client, origin: Origin, why: 'cap' 
   const children = await gh.all<Issue>(`/issues/${parent.number}/sub_issues`, 100);
   const found = children.find((c) => (c.body ?? '').includes(mark));
   if (found) return found.number;
+  // #272: an earlier run may have opened it and failed to link it; link that one instead of opening a second.
+  const orphan = await findOrphan(gh, NEEDS_HUMAN, mark);
+  if (orphan) {
+    await gh.post(`/issues/${parent.number}/sub_issues`, { sub_issue_id: orphan.id });
+    console.log(`#${origin.ticket}: Brief follow-ups not opened (${why}); linked #${orphan.number}, opened by an earlier run, under #${parent.number}`);
+    return orphan.number;
+  }
   const issue = await gh.post<Issue>('/issues', {
     title: `Follow-ups from #${origin.ticket}'s Design Brief couldn't be opened`,
     body: `${mark}
@@ -158,17 +192,22 @@ export async function openItems(gh: Client, origin: Origin, items: FollowUp[]): 
   const lines: string[] = [];
   for (const t of plan.tickets) {
     let issue = children.find((c) => (c.body ?? '').includes(t.mark)) ?? null;
+    // #272: only a ticket this run opened is known to carry no blocker yet; one an earlier run opened may be missing one.
+    let created = false;
     if (!issue) {
       // #253: an earlier run may have opened it and failed to link it; finish that one instead of opening a second.
       const orphan = await findOrphan(gh, t.labels[0], t.mark);
+      created = !orphan;
       issue = orphan ?? (await gh.post<Issue>('/issues', { title: t.title, body: t.body(opened), labels: t.labels }));
       await gh.post(`/issues/${parent.number}/sub_issues`, { sub_issue_id: issue.id });
-      for (const b of t.blockedBy) await gh.post(`/issues/${issue.number}/dependencies/blocked_by`, { issue_id: ids[b] });
-      const qMark = t.mark.replace('-->', 'question -->');
-      if (t.question) await commentOnce(gh, issue.number, `${t.question}\n\n${qMark}`, qMark);
       fresh.push(issue.number);
       console.log(orphan ? `Linked #${issue.number}, opened by an earlier run, under #${parent.number}` : `Opened #${issue.number} (${t.labels.join(', ')}) under #${parent.number}`);
     } else console.log(`#${issue.number} was already opened for ${t.key}`);
+    // #272: an earlier run may have linked the ticket and then failed on its blocker or its question, so both are checked
+    // on every run, before `ready-for-agent` below: a work ticket never starts before its Designer ticket blocks it.
+    await addBlockers(gh, issue.number, t.blockedBy.map((b) => ({ number: opened[b], id: ids[b] })), created);
+    const qMark = t.mark.replace('-->', 'question -->');
+    if (t.question) await commentOnce(gh, issue.number, `${t.question}\n\n${qMark}`, qMark);
     opened[t.key] = issue.number;
     ids[t.key] = issue.id;
     const by = t.blockedBy.map((b) => `#${opened[b]}`);
