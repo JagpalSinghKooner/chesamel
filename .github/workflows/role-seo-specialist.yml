@@ -263,6 +263,9 @@ jobs:
 
       # #24 item 6: a workflow step, never the agent. Until #76 turns on
       # "Allow auto-merge" the command fails; that is logged, not a failure.
+      # #247: never on a blocked run. report.ts (and #171's backstop) mark one
+      # with needs-human on the ticket or its pull request, so either label,
+      # or labels that can't be read, keeps auto-merge off.
       - name: Turn on auto-merge
         if: inputs.mode == 'build' && needs.work.result == 'success' && needs.work.outputs.skipped == ''
         env:
@@ -271,6 +274,14 @@ jobs:
         run: |
           pr=$(gh pr list --repo "$GITHUB_REPOSITORY" --state open --label agent-pr --limit 200 --json number,headRefName --jq "[.[] | select(.headRefName | startswith(\"${TICKET}-\"))][0].number // empty")
           if [ -z "$pr" ]; then echo "No agent-pr pull request for #$TICKET"; exit 0; fi
+          if ! pr_labels=$(gh pr view "$pr" --repo "$GITHUB_REPOSITORY" --json labels --jq '.labels[].name') || ! ticket_labels=$(gh issue view "$TICKET" --repo "$GITHUB_REPOSITORY" --json labels --jq '.labels[].name'); then
+            echo "::warning::Auto-merge stays off for #$pr: the labels of #$pr or #$TICKET couldn't be read"
+            exit 0
+          fi
+          if printf '%s\n%s\n' "$pr_labels" "$ticket_labels" | grep -Fxq needs-human; then
+            echo "::notice::Auto-merge stays off for #$pr: the run is blocked (needs-human on #$TICKET or #$pr)"
+            exit 0
+          fi
           if gh pr merge "$pr" --repo "$GITHUB_REPOSITORY" --auto --squash; then
             echo "Auto-merge on for #$pr"
           else

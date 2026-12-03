@@ -124,6 +124,10 @@
      insides and the Podcast card, and the episode description's height. */
   --ease-card: ease;
   --transition-property-max-height: max-height;
+
+  /* #68: the space between an Our Approach drawing and its text on phones,
+     live's 7.8px at 390px (24px from lg is gap-6). */
+  --spacing-card-icon-phone: 0.4875rem;
 }
 
 /*

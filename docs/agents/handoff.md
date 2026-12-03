@@ -98,7 +98,7 @@ Closing it is the Project Manager's call, but closing alone doesn't lift the hol
 - on a close before the head's check passed, keeps the hold and comments on the closed issue, as `chesamel-bot`, that it waits for a green production check on `<sha>`;
 - after a successful production check on `main` that ends a hold, re-runs every `Policy check` and sends the `manual` payload, as a close does. Any other green check does nothing.
 
-There is no manual override: to lift it by hand, re-run the production check's run on `main`. A manual run of the check with a `url` checks another deploy and only reports. The Production section for the status issue (#77) is `productionSection()` in `.github/agents/production-rules.ts`: red while the hold holds, naming the commit it waits on after a close.
+There is no manual override: to lift it by hand, re-run the production check's run on `main`. A manual run of the check with a `url` checks another deploy and only reports. A manual run without one checks production and only reports too (#256): it rolls nothing back, opens or comments on no `production-red` issue and writes what it found to its run summary, because production may serve something other than `main`'s head (a hand rollback, or a check after an automatic rollback). Only the check after a merge acts (`actsOnProduction()` in `.github/agents/production-rules.ts`). The Production section for the status issue (#77) is `productionSection()` in `.github/agents/production-rules.ts`: red while the hold holds, naming the commit it waits on after a close.
 
 **Every fix round merges `main` first (#221).** Mode `fix` step 1 in each Role's run rules runs `git merge origin/main` (never rebase) before anything else, so a fix never lands on a stale branch.
 
