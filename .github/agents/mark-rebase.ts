@@ -1,4 +1,5 @@
-// Marks a pull request's new head after a conflict run with a neutral
+// Marks a pull request's new head after a rebase run (a conflict, or #221's
+// red URL parity behind main's redirects) with a neutral
 // `Rebase` check (#17 item 4, Q7, Q9), so #24 never counts it as a fix round
 // (decision 17). A script, never the agent: its job alone mints a token with
 // Checks write, and it never checks out the pull request.
@@ -20,8 +21,8 @@ await post('/check-runs', {
   status: 'completed',
   conclusion: 'neutral',
   output: {
-    title: 'main merged in after a conflict (not a fix round)',
-    summary: `<!-- site-agents: rebase -->\nThe ${role} merged \`main\` into #${pr.number} to clear a conflict (Q9). Decision 17: this head is not a fix round.`,
+    title: 'main merged in (not a fix round)',
+    summary: `<!-- site-agents: rebase -->\nThe ${role} merged \`main\` into #${pr.number} to clear a conflict (Q9) or catch up with \`main\`'s redirects (#221). Decision 17: this head is not a fix round.`,
   },
 });
 console.log(`Marked ${pr.head.sha} on #${pr.number}`);
