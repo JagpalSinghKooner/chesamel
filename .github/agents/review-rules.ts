@@ -22,6 +22,8 @@ export const REVIEW_MAX_TURNS = 80;
 export const REVIEW_TIMEOUT_MINUTES = 30;
 /** The checks that must be green before the model runs (Q1). */
 export const CI_CHECKS = ['Build and test', 'URL parity on Preview', 'Cloudflare Pages'] as const;
+/** The one check a branch behind `main` can fail for work it didn't do (#221 Q10). */
+export const URL_PARITY = 'URL parity on Preview';
 export const POLICY_CHECK = 'Policy check';
 /** Marks a `Policy check` failure that only the Project Manager's approval clears (#16). Kept in step with .github/policy/policy.ts. */
 export const APPROVAL_ONLY_MARKER = '<!-- policy-check: approval-only -->';
@@ -215,12 +217,14 @@ export function sweepAction(p: SweepPull): SweepAction {
  * What an `Agent review` check run says, read from its title, which only
  * verdict.ts writes (the model's words go in the summary and text, never the title).
  */
-export type Outcome = 'pass' | 'send-back' | 'red-check' | 'run-failed';
+export type Outcome = 'pass' | 'send-back' | 'red-check' | 'run-failed' | 'behind';
 export const TITLES: Record<Outcome, string> = {
   pass: 'Passed',
   'send-back': 'Sent back',
   'red-check': 'Red check',
   'run-failed': 'The review run failed',
+  /** #221: only `URL parity on Preview` is red, and the branch lacks a redirect or URL inventory commit on `main`. */
+  behind: 'Behind main',
 };
 export function outcomeOf(title: string | null | undefined): Outcome | null {
   for (const [outcome, prefix] of Object.entries(TITLES) as [Outcome, string][]) if ((title ?? '').startsWith(prefix)) return outcome;
@@ -236,11 +240,46 @@ export interface Head {
   rebase: boolean;
 }
 
+// ---------------------------------------------------------------------------
+// A branch behind main's redirects (#221, Q4, Q6, Q10, Q16)
+//
+// `URL parity on Preview` reads main's URL inventory but requests a Preview
+// built from the branch, so a branch missing a commit on main that changed
+// `public/_redirects` or `urls/**` fails it for work it didn't do. That red is
+// no fix round: the ticket's Role merges main in (mode `rebase`) instead.
+
+/** A file whose change on `main` URL parity checks a branch against (Q16). */
+export const touchesUrls = (file: string) => file === 'public/_redirects' || file.startsWith('urls/');
+
+/** One commit on `main` that the pull request's head doesn't have, with the files it changed. */
+export interface MainCommit {
+  sha: string;
+  files: string[];
+}
+
+/** The commits on `main`, missing from the branch, that touched `public/_redirects` or `urls/**` (Q16: not any commit). */
+export const urlCommitsMissing = (missing: MainCommit[]) => missing.filter((c) => c.files.some(touchesUrls)).map((c) => c.sha);
+
+/** Whether `URL parity on Preview` is the only red check (Q10: every other red check keeps counting). */
+export const onlyUrlParityRed = (reasons: string[]) => reasons.length > 0 && reasons.every((r) => r.startsWith(`\`${URL_PARITY}\` `));
+
+/**
+ * Whether a red head is only behind `main` (#221): an agent pull request whose
+ * one red check is URL parity, on a branch missing a commit on `main` that
+ * touched redirects or the URL inventory. The guard fires once per head
+ * (Q16): if this head already had `Behind main`, its red counts as normal.
+ */
+export function behindMain(o: { outcome: Outcome; reasons: string[]; agentPr: boolean; urlCommits: string[]; reviewsOnHead: string[] }): boolean {
+  if (o.outcome !== 'red-check' || !o.agentPr) return false;
+  if (!onlyUrlParityRed(o.reasons) || !o.urlCommits.length) return false;
+  return !o.reviewsOnHead.some((t) => outcomeOf(t) === 'behind');
+}
+
 /**
  * Fix rounds used so far, from the `Agent review` history (never labels,
  * which the bot can edit): head commits with a send-back or a red check. A
  * rebase head never counts (decision 17, Q5), nor does a failed review run
- * (Q6). A head counts once however often it was reviewed.
+ * (Q6) or a head only behind `main`'s redirects (#221). A head counts once however often it was reviewed.
  */
 export function roundsUsed(heads: Head[], except?: string): number {
   return heads.filter((h) => h.sha !== except && !h.rebase && h.reviews.some((t) => ['send-back', 'red-check'].includes(outcomeOf(t) ?? ''))).length;
@@ -252,6 +291,8 @@ export type Action =
   | { do: 'comment' }
   /** Start the ticket's Role's fix run (#80 Q67). `round` is null when it isn't counted (a rebase head). */
   | { do: 'wake'; round: number | null }
+  /** Start the ticket's Role in mode `rebase` to merge `main` in; never a fix round (#221). */
+  | { do: 'rebase' }
   | { do: 'escalate'; why: 'rounds' | 'run' };
 
 /**
@@ -264,6 +305,7 @@ export function nextAction(o: { outcome: Outcome; agentPr: boolean; rebaseHead: 
   if (o.outcome === 'pass') return { do: 'none' };
   if (!o.agentPr) return { do: 'comment' };
   if (o.outcome === 'run-failed') return { do: 'escalate', why: 'run' }; // Q4, Q6
+  if (o.outcome === 'behind') return { do: 'rebase' }; // #221 Q4
   if (o.rebaseHead) return { do: 'wake', round: null }; // Q5
   const round = o.roundsBefore + 1;
   return round <= MAX_ROUNDS ? { do: 'wake', round } : { do: 'escalate', why: 'rounds' };
@@ -297,7 +339,17 @@ export interface Posted {
 }
 
 /** The `Agent review` check run and the one review comment, for each outcome. */
-export function posted(o: { outcome: Outcome; verdict?: Verdict; reasons?: string[]; problem?: string; action: Action; run: string; role?: string | null }): Posted {
+export function posted(o: {
+  outcome: Outcome;
+  verdict?: Verdict;
+  reasons?: string[];
+  problem?: string;
+  /** For `behind`: the commits on `main` the branch is missing that touched redirects or `urls/**` (#221). */
+  urlCommits?: string[];
+  action: Action;
+  run: string;
+  role?: string | null;
+}): Posted {
   const title = TITLES[o.outcome];
   // #80 Q67: the ticket's own Role works the fix round.
   const who = `The ${roleTitle(o.role || 'developer')}`;
@@ -306,14 +358,19 @@ export function posted(o: { outcome: Outcome; verdict?: Verdict; reasons?: strin
       ? o.action.round
         ? `${who} is starting fix round ${o.action.round} of ${MAX_ROUNDS}.`
         : `${who} is starting a fix run; this head came from merging \`main\` in, so it isn’t one of the fix rounds (decision 17).`
-      : o.action.do === 'escalate'
+      : o.action.do === 'rebase'
+        ? `${who} is starting a rebase run to merge \`main\` in (never a rebase or force-push). This isn’t one of the fix rounds (#221).`
+        : o.action.do === 'escalate'
         ? `Labelled \`needs-human\`: the Project Manager decides what happens next.`
-        : o.action.do === 'comment' && o.outcome !== 'pass'
-          ? 'Nothing is started: only an agent’s pull request (`agent-pr`) gets fix rounds (decision 16).'
-          : '';
+          : o.action.do === 'comment' && o.outcome !== 'pass'
+            ? 'Nothing is started: only an agent’s pull request (`agent-pr`) gets fix rounds (decision 16).'
+            : '';
   let body: string;
   if (o.outcome === 'red-check') body = `A required check is red, so the Reviewer didn't run:\n\n${(o.reasons ?? []).map((r) => `- ${r}`).join('\n')}`;
-  else if (o.outcome === 'run-failed') body = `The Reviewer's run didn't give a usable verdict: ${o.problem ?? 'no reason given'}. This is never a pass and never counts as a fix round.`;
+  else if (o.outcome === 'behind') {
+    const commits = (o.urlCommits ?? []).map((s) => `\`${s.slice(0, 7)}\``).join(', ');
+    body = `Only \`${URL_PARITY}\` is red, and this branch is missing ${commits || 'a commit'} on \`main\`, which changed \`public/_redirects\` or \`urls/**\`. URL parity compares the Preview, built from this branch, with \`main\`'s URL inventory (#221 Q6), so this red isn't this pull request's work and doesn't count as a fix round. If it is still red on this head, it counts as normal (Q16).`;
+  } else if (o.outcome === 'run-failed') body = `The Reviewer's run didn't give a usable verdict: ${o.problem ?? 'no reason given'}. This is never a pass and never counts as a fix round.`;
   else body = `${quiet(o.verdict!.summary)}\n\n${findingsList(o.verdict!.findings)}`;
   const text = [body, next, `Run: ${o.run}`].filter(Boolean).join('\n\n');
   return {

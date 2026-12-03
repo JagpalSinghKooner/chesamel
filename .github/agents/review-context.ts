@@ -8,8 +8,9 @@
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname } from 'node:path';
 import { BOT, PROJECT_MANAGER, isTrusted } from './engine.ts';
-import { HttpError, all, api, type Issue } from './github.ts';
+import { HttpError, all, api, post, type Issue } from './github.ts';
 import { unsourcedSection } from './review-rules.ts';
+import { reviewFollowUps } from './follow-ups-github.ts';
 
 const number = Number(process.env.PR_NUMBER);
 const sha = process.env.SHA ?? '';
@@ -74,6 +75,8 @@ const parts = [
   `### Body\n\n${(pr.body ?? '').trim() || '(empty)'}`,
   // #174: the handoff lines with no source, for the Reviewer to judge.
   ...(agentPr ? [unsourcedSection(pr.body)] : []),
+  // #230: the follow-ups list and the found work to match against it.
+  ...(agentPr ? [await reviewFollowUps({ api, post, all }, { body: pr.body, sha, ticket, diff })] : []),
   `### Files changed (${files.length})\n\n${files.map((f) => `- \`${f.filename}\` ${f.status} +${f.additions} -${f.deletions}`).join('\n')}`,
   `### Diff${truncated ? ` (cut short: read the rest with \`git -C pr diff ${base}...HEAD -- <file>\`)` : ''}\n\n\`\`\`\`diff\n${diff}\n\`\`\`\``,
   ticketPart,

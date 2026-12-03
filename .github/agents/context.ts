@@ -30,7 +30,7 @@ const comments = (await all<{ user: { login: string } | null; created_at: string
 
 const job =
   mode === 'rebase'
-    ? `Bring pull request #${pr} (branch \`${branch}\`) up to date: merge \`origin/main\` into it, fix the conflicts, run the checks, and push. Never force-push (Q9). Don't change anything else.`
+    ? `Bring pull request #${pr} (branch \`${branch}\`) up to date: merge \`origin/main\` into it, fix any conflicts, run the checks, and push. Never force-push (Q9). Don't change anything else.`
     : mode === 'fix'
       ? `Fix pull request #${pr} (branch \`${branch}\`) from its \`Agent review\` below, or from the Project Manager's latest comment on the ticket when they restarted it (#24).`
       : `Build ticket #${ticket} from the latest \`main\` and open its pull request.`;

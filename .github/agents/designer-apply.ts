@@ -3,13 +3,20 @@
 // it reads it as data, validates it (designer-rules.ts), and then:
 //
 // - ask: `needs-info` on the ticket and the question, @mentioning the
-//   Project Manager, whose answer restarts it; the slot is freed;
+//   Project Manager, whose answer restarts it; the slot is freed. The comment
+//   opens with its audience (#176, audience.ts);
 // - brief: pushes live's screenshots to the `screenshots` branch in one
 //   commit, posts the `## Design Brief` as the handoff on the Designer's
 //   ticket and each open ticket it blocks, removes `in-progress`, closes the
 //   ticket (and a split parent with its last child, firing `request-done`,
 //   as after-merge.ts does for a pull request), and fires `freed` so the
 //   dispatcher starts the next frontier ticket (Q76).
+//
+// #230: the Brief's `### Follow-ups` are opened as sub-issues before the Brief
+// is posted and the ticket closes (follow-ups-github.ts), so a parent never
+// closes before they exist. A missing section counts as none; a list that
+// doesn't read, or opens more than 5 tickets, doesn't hold the Brief up: it
+// goes on a `needs-human` sub-issue instead (decided 3 Dec 2026).
 //
 // A cap hit, a failed run or output that doesn't validate adds `needs-human`
 // and frees the slot.
@@ -30,6 +37,8 @@ import {
   shotPath,
   shotUrl,
 } from './designer-rules.ts';
+import { askHead } from './audience-github.ts';
+import { checkFollowUps, flagBriefFollowUps, openItems } from './follow-ups-github.ts';
 import { HttpError, all, api, dispatch, post, removeLabel, repo, type Issue } from './github.ts';
 
 const env = (k: string) => process.env[k] ?? '';
@@ -125,14 +134,19 @@ async function main() {
 
   const parsed = parseOutput(readFileSync(file, 'utf8'));
   if (!parsed.ok) return stop(`its answer didn't validate:\n\n${parsed.problems.map((p) => `- ${p}`).join('\n')}`);
-  const { action, summary, brief, screenshots } = parsed.output;
+  const { action, summary, brief, screenshots, audience } = parsed.output;
 
   if (action === 'ask') {
+    // #176: the comment opens with its audience; until Slack (#18) the Project Manager answers both.
+    const { head } = await askHead(ticket, audience, summary.trim());
     await post(`/issues/${ticket}/labels`, { labels: [NEEDS_INFO] });
-    await comment(ticket, `@${PROJECT_MANAGER}, a question before the Design Brief:\n\n${quietMentions(summary.trim())}\n\nAnswer here from your own account; that restarts the Designer.`);
+    await comment(ticket, `${head}\n\n@${PROJECT_MANAGER}, a question before the Design Brief:\n\n${quietMentions(summary.trim())}\n\nAnswer here from your own account; that restarts the Designer.`);
     await freeSlot(`#${ticket} asked: needs-info`);
     return console.log(`#${ticket}: asked`);
   }
+
+  // #230: a missing list counts as none; a broken or over-cap list doesn't hold the Brief up (PM, 3 Dec 2026).
+  const followUps = checkFollowUps(brief, 3);
 
   // Every screenshot the answer names must be a PNG shots.mjs wrote in this run.
   const files: { path: string; bytes: Buffer }[] = [];
@@ -145,6 +159,11 @@ async function main() {
     files.push({ path: shotPath(ticket, runId, s.file), bytes });
   }
   await pushShots(files);
+
+  // #230: follow-ups first, then the Brief, then the close and the parent-close check.
+  const origin = { kind: 'brief' as const, ticket, runId, url: run };
+  if (followUps.ok) await openItems({ api, post, all }, origin, followUps.items);
+  else await flagBriefFollowUps({ api, post, all }, origin, followUps.why, followUps.detail);
 
   const issue = await api<Issue>(`/issues/${ticket}`);
   const body = briefComment({
