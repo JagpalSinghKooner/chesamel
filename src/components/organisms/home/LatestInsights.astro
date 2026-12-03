@@ -9,7 +9,7 @@ import Heading from '../../atoms/Heading.astro';
 import BlogPostCard from '../../molecules/BlogPostCard.astro';
 import Slider from '../../molecules/Slider.astro';
 import SliderItem from '../../molecules/SliderItem.astro';
-import { brandButton } from '../../lib/button';
+import { brandButton, buttonSize } from '../../lib/button';
 import { getBlogPosts, summarisePost } from '../../../content/blog';
 
 // The live site also links /insights/news/, which returns 404 there; News is
@@ -29,7 +29,8 @@ const insights = (await getBlogPosts()).slice(0, 3).map(summarisePost);
     <div class="flex flex-col gap-6 lg:flex-row lg:items-center lg:justify-between">
       <Heading level={2} look="heading-2" id="latest-insights">Latest Insights</Heading>
       <ul class="flex flex-wrap gap-2">
-        {filters.map((f) => <li><FulldevButton as="a" href={f.href} class:list={[brandButton, 'block border-border bg-transparent px-3 py-2 text-inherit transition-none hover:border-border-on-dark hover:bg-transparent hover:text-inherit']}>{f.label}</FulldevButton></li>)}
+        {/* Live's filter links take its bordered button's size (ticket 229). */}
+        {filters.map((f) => <li><FulldevButton as="a" href={f.href} class:list={[brandButton, buttonSize('lg', 'light'), 'flex items-center border-border bg-transparent text-inherit transition-none hover:border-border-on-dark hover:bg-transparent hover:text-inherit']}>{f.label}</FulldevButton></li>)}
         <li><Button href="/insights/" tone="light">All Insights</Button></li>
       </ul>
     </div>

@@ -25,6 +25,7 @@ import CtaBlock from '../components/organisms/CtaBlock.astro';
 import Form from '../components/organisms/Form.astro';
 import ConnectWithUs from '../components/organisms/home/ConnectWithUs.astro';
 import BlogPostCard from '../components/molecules/BlogPostCard.astro';
+import LinkButton from '../components/atoms/Button.astro';
 import BlogPostListing from '../components/organisms/BlogPostListing.astro';
 import { getBlogPosts, summarisePost } from '../content/blog';
 import CaseStudyCard from '../components/molecules/CaseStudyCard.astro';
@@ -105,6 +106,7 @@ const typeTokens = [
   { cls: 'text-hero', spec: 'A page hero’s title: 82px, leading 110% (type-heading-1 from 1024px)' },
   { cls: 'text-hero-phone', spec: 'A page hero’s title on phones: 48.25px, leading 110%' },
   { cls: 'text-heading-2-phone', spec: 'Heading 2 on phones: 44.58px, leading 110%' },
+  { cls: 'text-heading-2', spec: 'An open role’s title: 52px, leading 110% (Heading 2’s size at an h1’s weight)' },
   { cls: 'text-quote', spec: 'Pull quotes, stat figures, What We Do’s tab titles, the newsletter heading: 42px' },
   { cls: 'text-quote-phone', spec: 'The same on phones: 32.73px' },
   { cls: 'text-insight-title', spec: 'An Insight’s title: 51.84px, leading 110%' },
@@ -317,6 +319,23 @@ const brand = paletteValues(themeCss, 'brand');
     <StyleGuideSample title="Heading" text="Every heading. The level (h1 to h6) follows the page's heading order; the look is a type style, set apart. Here an h4 wearing Heading 2, then an h4 wearing Heading 3." contained>
       <Heading level={4} look="heading-2">Believe it’s possible</Heading>
       <Heading level={4} look="heading-3" class="mt-4">Believe it’s possible</Heading>
+    </StyleGuideSample>
+    <StyleGuideSample
+      title="Button"
+      text="A link as live's square button with its ↗ arrow, 56px tall, as live’s. Every content button is lg: 20px text, 18.15px on phones, on light bands dark, primary and bordered light; on dark bands cta and bordered outline. An open role's “Apply for this role” is lg-compact: the same box with 16px text, 14.61px on phones."
+      contained
+    >
+      <div class="flex flex-wrap gap-3" data-style-guide="buttons">
+        <LinkButton href="/what-we-do/" tone="dark">Find out more</LinkButton>
+        <LinkButton href="/contact/" tone="primary">Get in touch</LinkButton>
+        <LinkButton href="/insights/our-work/" tone="light">Our Work</LinkButton>
+        <LinkButton href="/insights/blog/" tone="light" back>Back to Blog Posts</LinkButton>
+        <LinkButton href="/careers/" tone="primary" size="lg-compact">Apply for this role</LinkButton>
+      </div>
+      <div class="mt-6 flex flex-wrap gap-3 bg-band-dark p-6">
+        <LinkButton href="/what-we-do/" tone="cta">What We Do</LinkButton>
+        <LinkButton href="/contact/" tone="outline">Let’s Chat</LinkButton>
+      </div>
     </StyleGuideSample>
     <StyleGuideSample title="Tag" text="The Pillar tag on every card: outlined, filled, the “New” badge, and small." contained>
       <p class="flex flex-wrap items-start gap-3" data-style-guide="tags">

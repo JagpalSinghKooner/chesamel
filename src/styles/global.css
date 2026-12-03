@@ -127,6 +127,13 @@
 
   /* #94: "read full bio" and its chevron darken on hover on live's CSS `ease`. */
   --ease-read-more: ease;
+
+  /* Ticket 229: an open role's title, live's 52px from lg (44.58px on phones
+     is Heading 2's phone size): Heading 2's size at an h1's weight. */
+  --text-heading-2: 3.25rem;
+  --text-heading-2--line-height: 1.1;
+  /* Ticket 229: every button's colours change on live's CSS `ease-in-out`. */
+  --ease-button: ease-in-out;
 }
 
 /*
@@ -320,6 +327,19 @@
   .blog-body h4:not([data-look]),
   .blog-body [data-look="h4"] {
     font-size: 1.125rem;
+  }
+  /*
+    Ticket 229: an open role's description headings are live's Heading 2 (52px,
+    44.58px on phones) with 30px above and below. Blog Posts keep theirs.
+  */
+  .role-body h2:not([data-look]),
+  .role-body [data-look="h2"] {
+    margin-block: 1.875rem;
+    font-size: var(--text-heading-2-phone);
+    line-height: 1.1;
+    @media (width >= 64rem) {
+      font-size: var(--text-heading-2);
+    }
   }
   .blog-body a {
     color: var(--emphasis);

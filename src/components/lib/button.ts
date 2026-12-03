@@ -64,13 +64,18 @@ export const buttonTones = Object.fromEntries(
 // The cookie banner's buttons, the Our Team filter and the Pillar tag.
 export const compactControl = 'px-5 py-3 text-base leading-none';
 
-// A button's size, as on live: md is the usual 16px text with 16px by 20px
-// padding; lg live's 20px text (18.15px on phones), 56px tall: the buttons
-// under an Insight and Culture's "Connect". Live pads lg 18px by 19px, or
-// 17px by 18px inside a 1px border (the `light` and `outline` tones).
-export type ButtonSize = 'md' | 'lg';
-export const buttonSize = (size: ButtonSize, tone: ButtonTone) =>
-  size === 'md' ? 'px-5 py-4 text-base' : ['h-14 text-meta-phone lg:text-xl leading-none', tone === 'light' || tone === 'outline' ? 'px-4.5 py-4.25' : 'px-4.75 py-4.5'];
+// A button's size, as on live (ticket 229). Both are 56px tall, padded 18px by
+// 19px, or 17px by 18px inside a 1px border (the `light` and `outline`
+// tones). lg, every content button: 20px text, 18.15px on phones.
+// lg-compact, an open role's "Apply for this role": 16px text, 14.61px on
+// phones.
+export type ButtonSize = 'lg' | 'lg-compact';
+// leading-none follows the sizes: `cn` drops a leading class a size follows.
+export const buttonSize = (size: ButtonSize, tone: ButtonTone) => [
+  'h-14',
+  size === 'lg' ? 'text-meta-phone lg:text-xl leading-none' : 'text-small-phone lg:text-base leading-none',
+  tone === 'light' || tone === 'outline' ? 'px-4.5 py-4.25' : 'px-4.75 py-4.5',
+];
 
 export interface ButtonAction {
   label: string;
