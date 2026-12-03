@@ -84,3 +84,38 @@ jobs:
       - run: node .github/agents/status.ts
         env:
           GITHUB_TOKEN: ${{ steps.token.outputs.token }}
+
+  # #286: `needs-human` added to an `agent-pr` pull request turns its
+  # auto-merge off again, whoever adds it (a Reviewer escalation, a Role's
+  # Report job, #171's backstop, or the Project Manager by hand). It rides the
+  # `pull_request_target` labeled event this file already runs on, so no new
+  # Actions policy (#264). Every site adds the label with chesamel-bot's App
+  # token or by hand, which fires the event; a github.token label wouldn't.
+  # The rules are in .github/agents/auto-merge-off-rules.ts. Auto-merge not on
+  # is a notice, never a failure. It never checks out the pull request, and
+  # uses the job's github.token, not chesamel-bot's.
+  auto-merge-off:
+    name: Turn auto-merge off on needs-human
+    if: >-
+      github.event_name == 'pull_request_target' && github.event.action == 'labeled' &&
+      github.event.label.name == 'needs-human' &&
+      contains(github.event.pull_request.labels.*.name, 'agent-pr')
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      pull-requests: write # disablePullRequestAutoMerge only
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: main
+          persist-credentials: false
+          sparse-checkout: .github/agents
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .node-version
+
+      - run: node .github/agents/auto-merge-off.ts
+        env:
+          GITHUB_TOKEN: ${{ github.token }}

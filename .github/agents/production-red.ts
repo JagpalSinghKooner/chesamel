@@ -6,7 +6,8 @@
 //   it. With one already open, it comments there instead (once per commit).
 //   Opening it wakes production-hold.yml, which re-runs every Policy check.
 // - MODE=green: comments on an open production-red issue that production
-//   passed again. It never closes it: closing lifts the hold, so that is the
+//   passed again (not from a run superseded by a newer merge, SUPERSEDED=true,
+//   #292). It never closes it: closing lifts the hold, so that is the
 //   Project Manager's call.
 //
 //   GITHUB_TOKEN=… GITHUB_REPOSITORY=owner/repo MODE=red SHA=… RUN_URL=… CHECK_URL=…
@@ -39,6 +40,8 @@ async function commentOnce(n: number, body: string) {
 async function main() {
   // #256: a manual run only reports. production-check.yml never runs this then; this is the second guard.
   if (!actsOnProduction(process.env.GITHUB_EVENT_NAME)) return console.log(`A ${process.env.GITHUB_EVENT_NAME} run only reports: no production-red issue or comment`);
+  // #292: a superseded run loaded no page, so it never tells an issue production passed.
+  if (mode === 'green' && process.env.SUPERSEDED === 'true') return console.log('This run was superseded by a newer merge and loaded no page: no comment');
   const open = await openRed();
   if (mode === 'green') {
     if (!open) return console.log('Production is green and no production-red issue is open');

@@ -5,7 +5,7 @@ name: Consolidation
 # pull request the Project Manager approves. The rules are in
 # .github/agents/consolidation-rules.ts.
 #
-# - schedule (daily, 06:00 UTC) and workflow_dispatch: the check (Q98). It
+# - schedule (daily, 06:07 UTC) and workflow_dispatch: the check (Q98). It
 #   runs 7 days after the last run, or once 10 tickets have finished since
 #   it, and skips while a Lesson pull request is open (Q95).
 #     decide: no secret; is it due, and how many new Diary entries? It pins
@@ -32,7 +32,7 @@ name: Consolidation
 
 on:
   schedule:
-    - cron: '0 6 * * *'
+    - cron: '7 6 * * *'
   workflow_dispatch:
   issue_comment:
     types: [created]

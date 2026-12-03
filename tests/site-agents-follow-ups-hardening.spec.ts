@@ -129,12 +129,12 @@ test.describe('#253 item 1: a failed sub-issue link opens no duplicate', () => {
     expect((g.comments.get(n) ?? []).filter((c) => c.includes('question -->'))).toHaveLength(1);
   });
 
-  test('a listing that fails is only a missed safety net: the follow-up still opens once', async () => {
+  test('a listing that fails stops the run (#272): nothing is opened blind, and a re-run tries again', async () => {
     const g = fakeGitHub({ issues: [{ number: 65, body: parentBody }, { number: 85 }], parents: { 85: 65 } });
     const all = g.gh.all;
     g.gh.all = async <T>(path: string, cap?: number) => (path.startsWith('/issues?') ? Promise.reject(new Error('500')) : all<T>(path, cap));
-    expect(await openFollowUps(g.gh, origin, prBody(line(copyLive)), 2)).toHaveLength(1);
-    expect(g.opened()).toHaveLength(1);
+    await expect(openFollowUps(g.gh, origin, prBody(line(copyLive)), 2)).rejects.toThrow("Couldn't list the open");
+    expect(g.opened()).toHaveLength(0);
   });
 
   test('an open issue with the same marker but another Role label, or a closed one, is not taken', async () => {
