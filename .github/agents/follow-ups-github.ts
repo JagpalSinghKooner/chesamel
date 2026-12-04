@@ -67,13 +67,26 @@ async function findOrphan(gh: Client, label: string, mark: string): Promise<Issu
 }
 
 /**
+ * #306: whether a failed `POST /issues/<n>/dependencies/blocked_by` means the
+ * link is already there. GitHub answers a duplicate with HTTP 422 and
+ * "Validation failed: Target issue has already been taken" (tested on #175,
+ * 4 Dec 2026). Only that counts; any other error is a real failure.
+ */
+export function alreadyBlocks(e: unknown): boolean {
+  if (!e || typeof e !== 'object') return false;
+  const { status: code, message } = e as { status?: unknown; message?: unknown };
+  return code === 422 && typeof message === 'string' && message.includes('already been taken');
+}
+
+/**
  * #272: links each blocker `n` is missing. A ticket this run just opened has
  * none, so each is added; otherwise the ticket's blockers are listed first and
- * only the missing ones added. When that listing fails, each is added anyway:
- * a link already there is refused by GitHub, which fails the run, and a
- * re-run tries again, so a ticket is never left unblocked.
+ * only the missing ones added. When that listing fails, each is added anyway,
+ * so a ticket is never left unblocked. GitHub refuses a link already there
+ * with a 422 "already been taken" (#306), which counts as linked; any other
+ * refusal fails the run, and a re-run tries again.
  */
-async function addBlockers(gh: Client, n: number, blockers: { number: number; id: number }[], created: boolean) {
+export async function addBlockers(gh: Client, n: number, blockers: { number: number; id: number }[], created: boolean) {
   if (!blockers.length) return;
   let have: number[] | null = created ? [] : null;
   if (!have) {
@@ -87,8 +100,15 @@ async function addBlockers(gh: Client, n: number, blockers: { number: number; id
   }
   for (const b of blockers) {
     if (have.includes(b.number)) continue;
-    await gh.post(`/issues/${n}/dependencies/blocked_by`, { issue_id: b.id });
-    if (!created) console.log(`Added the missing blocker #${b.number} to #${n}`);
+    const added = await gh.post(`/issues/${n}/dependencies/blocked_by`, { issue_id: b.id }).then(
+      () => true,
+      (e: unknown) => {
+        if (!alreadyBlocks(e)) throw e;
+        console.log(`::notice::#${b.number} already blocks #${n}`);
+        return false;
+      },
+    );
+    if (added && !created) console.log(`Added the missing blocker #${b.number} to #${n}`);
   }
 }
 
