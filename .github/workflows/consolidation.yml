@@ -20,7 +20,12 @@ name: Consolidation
 #             artifact; it writes nothing (like the Coordinator, Q60).
 #     apply:  validates the answer and opens the pull request as
 #             chesamel-bot. Its success marks a run; a red run (cap, failed
-#             run, bad answer) posts nothing and the next check tries again (Q99).
+#             run, broken answer) posts nothing and the next check tries
+#             again (Q99). A repeat's citation that isn't open in this run
+#             is dropped, never failing it (#323's Q2).
+#     alert:  a failed run opens one `consolidation-failed` + `needs-human`
+#             issue, or comments on the open one; a successful Apply comments
+#             on it (#323's Q3). It holds nothing and retries nothing.
 # - issue_comment: the Project Manager's `Drop L2` on a Lesson pull request (Q97).
 # - workflow_run of "Diary relay": the Project Manager reviewed a pull
 #   request; an approval of a Lesson pull request turns on auto-merge (Q97).
@@ -136,10 +141,12 @@ jobs:
           echo .site-agent/ >> .git/info/exclude
           node .github/agents/consolidation-context.ts
 
+      # The schema's enums (#323) read the same batch as the context file.
       - name: Allowed commands and arguments
         id: tools
         env:
           MODEL: ${{ vars.AGENT_MODEL }}
+          DIARIES: ${{ needs.decide.outputs.diaries }}
         run: node .github/agents/consolidation-tools.ts
 
       - name: Consolidation
@@ -191,6 +198,8 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     environment: agents
+    outputs:
+      error: ${{ steps.error.outputs.text }}
     permissions:
       actions: read # the work job's run time (the time cap) and its artifact
     steps:
@@ -229,6 +238,7 @@ jobs:
           path: answer
 
       - name: Open the Lesson pull request
+        id: lesson
         env:
           GITHUB_TOKEN: ${{ steps.token.outputs.token }}
           BATCH: ${{ needs.decide.outputs.batch }}
@@ -245,7 +255,57 @@ jobs:
           git config user.name 'chesamel-bot[bot]'
           git config user.email '362847753+chesamel-bot[bot]@users.noreply.github.com'
           git fetch --no-tags origin diaries || true
-          node .github/agents/consolidation-apply.ts
+          log="$RUNNER_TEMP/apply-error.log"
+          if ! node .github/agents/consolidation-apply.ts 2> "$log"; then cat "$log" >&2; exit 1; fi
+          cat "$log" >&2
+
+      # Its stderr, for the alert job, which quotes the thrown error (#323). A
+      # random delimiter, since the error can quote the model's answer.
+      - name: The error
+        id: error
+        if: failure() && steps.lesson.outcome == 'failure'
+        run: |
+          d="ERROR_$(openssl rand -hex 16)"
+          { echo "text<<$d"; tail -c 20000 "$RUNNER_TEMP/apply-error.log"; echo; echo "$d"; } >> "$GITHUB_OUTPUT"
+
+  alert:
+    name: Alert
+    needs: [decide, work, apply]
+    # A run that wasn't due skips Apply and alerts nothing.
+    if: always() && (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && (needs.decide.result == 'failure' || needs.decide.result == 'cancelled' || needs.apply.result != 'skipped')
+    concurrency:
+      group: consolidation-alert
+      cancel-in-progress: false
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    environment: agents
+    permissions: {}
+    steps:
+      - id: token
+        uses: actions/create-github-app-token@v3
+        with:
+          app-id: ${{ secrets.CHESAMEL_BOT_APP_ID }}
+          private-key: ${{ secrets.CHESAMEL_BOT_PRIVATE_KEY }}
+          permission-issues: write # the alert issue, its label and comments
+
+      - uses: actions/checkout@v7
+        with:
+          ref: main
+          persist-credentials: false
+          sparse-checkout: .github/agents
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .node-version
+
+      - name: Alert on a failed run
+        env:
+          GITHUB_TOKEN: ${{ steps.token.outputs.token }}
+          DECIDE: ${{ needs.decide.result }}
+          APPLY: ${{ needs.apply.result }}
+          ERROR: ${{ needs.apply.outputs.error }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: node .github/agents/consolidation-alert.ts
 
   answer:
     name: Drop or merge

@@ -2,23 +2,26 @@
 // allowed and banned tools as permission rules, and `--model`, `--max-turns`
 // and `--json-schema`. Read only, like the Coordinator's.
 //
-//   MODEL=… node .github/agents/consolidation-tools.ts   (appends settings= and args= to $GITHUB_OUTPUT when set)
+// The schema carries this run's ids as enums (#323): the open hiccups on
+// main's checkout, the batch on the pinned `diaries` commit plus the older
+// entries on main, and the Roles on main plus Company Knowledge, so Claude
+// Code sends a miscopied id back to the model before it ends.
+//
+//   MODEL=… DIARIES=<sha or empty> node .github/agents/consolidation-tools.ts   (appends settings= and args= to $GITHUB_OUTPUT when set)
 
 import { appendFileSync, readFileSync } from 'node:fs';
-import { MAX_TURNS, consolidationTools } from './consolidation-rules.ts';
+import { claudeArgs, consolidationTools, runSchema } from './consolidation-rules.ts';
+import { batchAndHistory, rolesOnMain, runHiccups } from './consolidation-git.ts';
 
 const model = process.env.MODEL ?? '';
-if (!/^[a-z0-9.-]+$/.test(model)) throw new Error('MODEL (the AGENT_MODEL variable) is required');
 
 const { allowed, banned } = consolidationTools();
 const settings = JSON.stringify({ permissions: { allow: allowed, deny: banned } });
 
-// claude_args is split like a shell line, so the schema goes in single quotes
-// and must hold none itself; `$comment` is only for people reading the file.
-const { $comment: _, ...schema } = JSON.parse(readFileSync('.github/agents/consolidation-output.schema.json', 'utf8'));
-const json = JSON.stringify(schema);
-if (json.includes("'")) throw new Error('The output schema must not contain a single quote');
-const args = `--model ${model} --max-turns ${MAX_TURNS} --json-schema '${json}'`;
+const { batch, history } = batchAndHistory(process.env.DIARIES ?? '');
+const base = JSON.parse(readFileSync('.github/agents/consolidation-output.schema.json', 'utf8'));
+const schema = runSchema(base, { roles: rolesOnMain(), entries: [...batch, ...history], hiccups: runHiccups().map((h) => h.id) });
+const args = claudeArgs(model, schema);
 
 if (process.env.GITHUB_OUTPUT) appendFileSync(process.env.GITHUB_OUTPUT, `settings=${settings}\nargs=${args}\n`);
 console.log(settings);

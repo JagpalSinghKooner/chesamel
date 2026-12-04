@@ -103,9 +103,9 @@ test.describe('the model groups repeats; a step checks them', () => {
   const ctx = { roles: ['developer'], batch: [], history: [], hiccups: open };
   const answer = (repeats: unknown) => JSON.stringify({ outcome: 'nothing', summary: 'Hiccups only.', lessons: [], flagged: [], repeats });
 
-  test('two hiccups with one cause pass; each must be open in this run', () => {
+  test('two hiccups with one cause pass; one not open in this run is dropped (#323)', () => {
     expect(parseOutput(answer([repeat()]), ctx).ok).toBe(true);
-    expect(parseOutput(answer([repeat({ hiccups: [A, FIXED] })]), ctx)).toMatchObject({ ok: false, problems: [expect.stringContaining("isn't an open hiccup in this run")] });
+    expect(parseOutput(answer([repeat({ hiccups: [A, FIXED] })]), ctx)).toMatchObject({ ok: true, output: { repeats: [] }, drops: [{ repeat: 1, dropped: [FIXED], kept: [A], repeatDropped: true }] });
     expect(parseOutput(answer([repeat({ hiccups: [A] })]), ctx).ok).toBe(false);
     expect(parseOutput(answer([repeat({ hiccups: [A, A] })]), ctx).ok).toBe(false);
   });
