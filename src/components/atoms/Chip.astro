@@ -4,11 +4,17 @@
 // text stays dark grey: live's Indigo on the fill is 4.2:1, under AA
 // (ADR-0006). Classes passed set the border (the card's turns white on
 // hover, the hero's is soft grey). Renders an <li>; put it in a list.
+//
+// `kind`: `card` (default) is a Careers card's chip, 16px semibold at every
+// width; `hero` is an open role's hero chip, as live's (ticket 340): medium (500),
+// 14.61px on phones and 16px from 1024px.
 interface Props {
+  kind?: 'card' | 'hero';
   class?: string;
 }
 
-const { class: className } = Astro.props;
+const { kind = 'card', class: className } = Astro.props;
+const text = kind === 'hero' ? 'text-small-phone font-medium lg:text-base' : 'text-base font-semibold';
 ---
 
-<li class:list={['border bg-chip px-5.5 py-4 text-base leading-none font-semibold', className]}><slot /></li>
+<li class:list={['border bg-chip px-5.5 py-4 leading-none', text, className]} data-chip={kind}><slot /></li>
