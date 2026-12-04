@@ -24,7 +24,10 @@
 // search (#13) indexes the title, not the breadcrumb, Pillar or meta row.
 //
 // Below 768px the meta row stacks, one item a line; from 768px it is one
-// row that never wraps, as live's (ticket 229). As on live, the
+// row that never wraps, as live's (ticket 229). On an open role's phone
+// row each icon sits centred 8px above its text, as live's (ticket 341),
+// but the row keeps our 20px page margin where live's starts at the screen's
+// edge (an approved deviation, R5). As on live, the
 // hero is at least 520px tall with live's header (416px
 // below ours from 1024px, 448px on phones) and grows with its content. Its
 // title starts where live's does, 173px under the header (86px on phones,
@@ -110,7 +113,12 @@ const iconColour = role ? 'text-emphasis' : 'text-subtle';
               </li>
             )}
             {meta.map((item) => (
-              <li class:list={['flex items-center', role ? 'gap-2' : 'gap-2.5']}>
+              <li
+                class:list={[
+                  'flex items-center',
+                  role ? 'flex-col gap-2 self-start md:flex-row md:self-auto' : 'gap-2.5',
+                ]}
+              >
                 <Icon name={item.icon} class:list={['size-5 shrink-0', iconColour]} />
                 {item.datetime ? <time datetime={item.datetime}>{item.text}</time> : item.text}
               </li>
