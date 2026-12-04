@@ -8,11 +8,16 @@
 // on an unapproved risky path or Role scope change comments once,
 // @mentioning the Project Manager.
 //
+// The check run alone is posted with CHECK_TOKEN, chesamel-bot's App token
+// (#377): with GITHUB_TOKEN GitHub filed it into the commit's oldest Actions
+// check suite, and a skipped or cancelled suite hid it from the merge box.
+// Everything else, the comment included, uses GITHUB_TOKEN.
+//
 // Role scope (#95) reads site-agents/scopes.json from the base branch, never
 // the pull request's copy, and the changed content files' text as data.
 //
-//   GITHUB_TOKEN=… GITHUB_REPOSITORY=owner/repo PR_NUMBER=123 node .github/policy/run.ts
-//   DRY_RUN=1 prints the result instead of posting it.
+//   GITHUB_TOKEN=… CHECK_TOKEN=… GITHUB_REPOSITORY=owner/repo PR_NUMBER=123 node .github/policy/run.ts
+//   DRY_RUN=1 prints the result instead of posting it (no CHECK_TOKEN needed).
 
 import { COMMENT_MARKER, PROJECT_MANAGER, evaluate, report, type ChangedFile, type PolicyInput, type Review } from './policy.ts';
 import { readHold, type Hold } from './hold.ts';
@@ -22,7 +27,10 @@ const token = process.env.GITHUB_TOKEN ?? '';
 const repo = process.env.GITHUB_REPOSITORY ?? '';
 const number = Number(process.env.PR_NUMBER);
 const dryRun = !!process.env.DRY_RUN;
+/** chesamel-bot's App token, used only to post the check run (#377). */
+const checkToken = process.env.CHECK_TOKEN ?? '';
 if (!token || !repo || !number) throw new Error('GITHUB_TOKEN, GITHUB_REPOSITORY and PR_NUMBER are required');
+if (!dryRun && !checkToken) throw new Error("CHECK_TOKEN (chesamel-bot's App token) is required to post the Policy check (#377)");
 
 const API = 'https://api.github.com';
 const headers = { authorization: `Bearer ${token}`, accept: 'application/vnd.github+json', 'x-github-api-version': '2022-11-28' };
@@ -173,9 +181,11 @@ async function main() {
   }
 }
 
+/** Posted as chesamel-bot, into its own check suite, which no workflow run can cancel or make stale (#377). */
 function postCheck(sha: string, conclusion: string, output: { title: string; summary: string }) {
   return api(`/repos/${repo}/check-runs`, {
     method: 'POST',
+    headers: { authorization: `Bearer ${checkToken}` },
     body: JSON.stringify({ name: 'Policy check', head_sha: sha, status: 'completed', conclusion, output }),
   });
 }

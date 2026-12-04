@@ -27,9 +27,16 @@ import TaglineLockup from '../../design-system/logos/tagline-lockup.svg';
 // `tone` names where the logo sits: on-dark (white, on Indigo or a dark band),
 // on-light (dark, on a light surface) or, for the brandmark only, brand
 // (Indigo, on a light surface).
+//
+// Size it with `height` (px, clear space built in), or with `size`: Tailwind
+// width classes, responsive ones included, the height following the logo's
+// own proportions. A `size` logo has no built-in clear space: the caller keeps
+// the space around it clear, as the header's row does (ticket 271: live's
+// header logo is sized by width, with nothing around it).
+type Size = { height: number; size?: never } | { size: string; height?: never };
 type Props =
-  | { variant: 'wordmark' | 'lockup' | 'tagline-lockup'; tone: 'on-dark' | 'on-light'; height: number }
-  | { variant: 'brandmark'; tone: 'on-dark' | 'on-light' | 'brand'; height: number };
+  | ({ variant: 'wordmark' | 'lockup' | 'tagline-lockup'; tone: 'on-dark' | 'on-light' } & Size)
+  | ({ variant: 'brandmark'; tone: 'on-dark' | 'on-light' | 'brand' } & Size);
 
 const variants = {
   wordmark: { Svg: Wordmark, clearSpace: 13.276 / 17.933 },
@@ -41,18 +48,24 @@ const variants = {
 // Theme roles (ADR-0006).
 const colours = { 'on-dark': 'text-logo-on-dark', 'on-light': 'text-logo-on-light', brand: 'text-logo-brand' };
 
-const { variant, tone, height } = Astro.props;
+const { variant, tone, height, size } = Astro.props;
 const { Svg, clearSpace } = variants[variant];
-const padding = Math.round(clearSpace * height);
+const padding = height === undefined ? 0 : Math.round(clearSpace * height);
 ---
 
 <span
   class:list={['inline-block leading-none', colours[tone]]}
-  style={`padding: ${padding}px`}
+  style={padding ? `padding: ${padding}px` : undefined}
   data-logo={variant}
   data-logo-tone={tone}
   data-clear-space={padding}
 >
   {/* Decorative: wherever the logo links home, the link carries the name. */}
-  <Svg aria-hidden="true" class="block" style={`height: ${height}px`} />
+  {
+    size === undefined ? (
+      <Svg aria-hidden="true" class="block" style={`height: ${height}px`} />
+    ) : (
+      <Svg aria-hidden="true" class={`block h-auto ${size}`} />
+    )
+  }
 </span>

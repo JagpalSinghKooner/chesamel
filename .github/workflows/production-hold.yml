@@ -21,8 +21,9 @@ name: Production hold
 #   Policy check and sends the dispatcher its `manual` payload, as closing
 #   does. Any other passing check changes nothing.
 #
-# The rest uses GITHUB_TOKEN only; it checks out main only and reads each
-# pull request through the API, as policy.yml does.
+# The rest uses GITHUB_TOKEN only and checks out main only. The re-run
+# starts policy.yml on main once per open pull request (workflow_dispatch),
+# which posts each `Policy check` as chesamel-bot (#377).
 
 on:
   issues:
@@ -39,7 +40,7 @@ permissions: {}
 # keeps one pending job per group, so each group holds jobs that lose nothing
 # when a newer one replaces them, because each reads GitHub's state afresh:
 # - `decide` has none: it only reads, and a dropped one would drop its lift.
-# - `policy` re-runs every Policy check; the newest re-run covers all.
+# - `policy` starts every Policy check again; the newest start covers all.
 # - `lift` wakes the dispatcher, which reads the frontier afresh; a `lift`
 #   whose `policy` was replaced still runs.
 # - `comment` is one group per issue, so it posts once per commit.
@@ -95,34 +96,22 @@ jobs:
       group: production-hold-policy
       cancel-in-progress: false
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 10
     permissions:
-      actions: read # the production check's runs, for the hold
-      contents: read
-      checks: write
-      issues: read
-      pull-requests: write
+      actions: write # workflow_dispatch of policy.yml on main
+      pull-requests: read
     steps:
-      - uses: actions/checkout@v7
-        with:
-          ref: main
-          persist-credentials: false
-          sparse-checkout: .github/policy
-
-      - uses: actions/setup-node@v7
-        with:
-          node-version-file: .node-version
-
+      # policy.yml on main posts each check as chesamel-bot (#377), so this
+      # job holds no secret: it starts one policy run per open pull request,
+      # each reading the hold afresh.
       - name: Each open pull request
         env:
-          GITHUB_TOKEN: ${{ github.token }}
           GH_TOKEN: ${{ github.token }}
         run: |
           failed=0
           for n in $(gh api --paginate "repos/$GITHUB_REPOSITORY/pulls?state=open&per_page=100" --jq '.[].number'); do
-            echo "::group::#$n"
-            PR_NUMBER=$n node .github/policy/run.ts || { echo "::warning::The Policy check couldn't run on #$n"; failed=1; }
-            echo "::endgroup::"
+            gh workflow run policy.yml --repo "$GITHUB_REPOSITORY" --ref main -f pr="$n" && echo "Started the Policy check on #$n" ||
+              { echo "::warning::Couldn't start the Policy check on #$n"; failed=1; }
           done
           exit $failed
 

@@ -20,7 +20,7 @@ import { appendFileSync, readFileSync } from 'node:fs';
 import { AGENT_PR, ticketOf } from './engine.ts';
 import { isDocsOnly, type ChangedFile } from './docs-only.ts';
 import { all, api, post } from './github.ts';
-import { AGENT_REVIEW, BOT_APP, REVIEWED_AUTHORS, ciGreen, redReasons, shouldRetry, type CheckRun } from './review-rules.ts';
+import { AGENT_REVIEW, BOT_APP, REVIEWED_AUTHORS, ciGreen, fromPolicySource, redReasons, shouldRetry, type CheckRun } from './review-rules.ts';
 
 interface Pull {
   number: number;
@@ -80,7 +80,7 @@ async function main() {
   const runs = await api<{ check_runs: (CheckRun & { output?: { summary?: string | null }; app?: { slug: string } })[] }>(
     `/commits/${sha}/check-runs?filter=latest&per_page=100`,
   );
-  const checks: CheckRun[] = runs.check_runs.map((c) => ({ name: c.name, status: c.status, conclusion: c.conclusion, summary: c.output?.summary ?? '' }));
+  const checks: CheckRun[] = runs.check_runs.filter(fromPolicySource).map((c) => ({ name: c.name, status: c.status, conclusion: c.conclusion, summary: c.output?.summary ?? '' }));
   const reasons = redReasons(checks);
   const cf = runs.check_runs.find((c) => c.name === 'Cloudflare Pages');
   const preview = (cf?.output?.summary ?? '').match(/https:\/\/[0-9a-f]{8}\.chesamel\.pages\.dev/)?.[0] ?? '';
