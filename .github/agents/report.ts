@@ -11,6 +11,9 @@
 //   afterwards (the run summary's `blocked`): `needs-human` on the ticket and
 //   each of its open pull requests, naming the step and quoting the refusal,
 //   even when a pull request opened.
+// - #337: a fix run that lost a `## Follow-ups` item from its pull request's
+//   body (BODY_BEFORE, from the context step): `needs-human` on the ticket and
+//   the pull request, naming each lost item (follow-ups-kept.ts).
 //
 // Freeing a slot removes `in-progress` and fires `freed`, so the dispatcher
 // starts the next frontier ticket. It never checks out the pull request.
@@ -20,6 +23,7 @@ import { labelStopQuestion } from './audience-github.ts';
 import { all, api, dispatch, labels, post, removeLabel, type Issue } from './github.ts';
 import { decode, render } from './run-summary.ts';
 import { blockedReason } from './required-steps.ts';
+import { lostComment, lostFollowUps } from './follow-ups-kept.ts';
 
 const ticket = Number(process.env.TICKET);
 const mode = process.env.MODE ?? 'build';
@@ -32,6 +36,8 @@ const run = process.env.RUN_URL ?? '';
 const summary = render(decode(process.env.SUMMARY));
 // #171 Q2: Required steps the run was refused and never did.
 const blocked = decode(process.env.SUMMARY)?.blocked ?? [];
+// #337: the body a fix run started from, base64, empty on any other run.
+const bodyBefore = process.env.BODY_BEFORE ? Buffer.from(process.env.BODY_BEFORE, 'base64').toString('utf8') : '';
 if (!ticket) throw new Error('TICKET is required');
 
 const CAPS = { turns: 'the turn cap (`--max-turns 300`)', time: 'the time cap (`timeout-minutes: 120`)' } as const;
@@ -68,6 +74,15 @@ async function main() {
   }
 
   if (blocked.length) return stop(`the ${mode} run on #${ticket} stopped: ${blockedReason(blocked)}`);
+
+  if (mode === 'fix' && bodyBefore) {
+    for (const p of await ownPulls()) {
+      const lost = lostFollowUps(bodyBefore, (await api<{ body: string | null }>(`/pulls/${p.number}`)).body);
+      if (!lost.length) continue;
+      await post(`/issues/${p.number}/labels`, { labels: [NEEDS_HUMAN] });
+      return stop(lostComment(p.number, lost));
+    }
+  }
 
   if (labels(issue).some((l) => l === NEEDS_INFO || l === NEEDS_HUMAN)) {
     if (labels(issue).includes(NEEDS_INFO)) await labelStopQuestion(ticket);
