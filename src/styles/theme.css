@@ -190,8 +190,10 @@
   --checkbox: rgb(115 66 255);
   /* Checkboxes on Indigo. */
   --checkbox-on-indigo: rgb(20 31 38);
-  /* The header over the homepage hero. */
-  --header-overlay: rgb(61 69 77 / 0.6);
+  /* The header over the homepage hero.
+     AA: live's is rgb(61 69 77 / 0.6); over its light bands white text on it is 3.4:1, and
+     4.0:1 on the Qatar link's tint at 0.75 (#87). */
+  --header-overlay: rgb(61 69 77 / 0.85);
   /* The hero's "/ solutions" panel, and its links hovered. */
   --overlay-on-image: rgb(20 31 38 / 0.6);
   /* The hero's pause button. */
@@ -213,6 +215,8 @@
 
   /* The Qatar link on the white header. */
   --control-on-light: rgb(14 14 14 / 0.1);
+  /* The Qatar link and the search button on the white header, hovered (#87). */
+  --header-control-on-light-hover: rgb(14 14 14 / 0.2);
 
   /* The search panel under the header (#13), and its close button hovered. */
   --search-panel: rgb(245 245 245 / 0.95);
@@ -390,6 +394,7 @@
   --band-deep: #141e25;
   --header-rule: color-mix(in srgb, #3c464d 20%, transparent);
   --control-on-light: color-mix(in srgb, #141e25 10%, transparent);
+  --header-control-on-light-hover: color-mix(in srgb, #141e25 20%, transparent);
   --search-panel: color-mix(in srgb, #ffffff 95%, transparent);
   --control-on-light-hover: color-mix(in srgb, #7f848c 10%, transparent);
 
@@ -623,6 +628,7 @@
   --color-band-deep: var(--band-deep);
   --color-header-rule: var(--header-rule);
   --color-control-on-light: var(--control-on-light);
+  --color-header-control-on-light-hover: var(--header-control-on-light-hover);
   --color-search-panel: var(--search-panel);
   --color-control-on-light-hover: var(--control-on-light-hover);
   --color-partner: var(--partner);
