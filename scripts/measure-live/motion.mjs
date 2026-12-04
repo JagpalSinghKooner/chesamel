@@ -26,23 +26,43 @@
 // out/shots/<TAG>/<page>-click-<k>_<width>_0.png (rest) and _1.png (open).
 //
 //   node scripts/measure-live/motion.mjs --click='.read-bio' --shots /who-we-are/our-team/
+//
+// --click given more than once (#311) is a chain instead: it clicks, in
+// order, the first visible element matching each selector (waiting up to
+// 3000ms for it to show), without closing anything between, so it can open a
+// control and then pick an option. After each click it prints the address and
+// what changed, and the text shown once that moved (cards in a new order). A
+// click that takes this page to another query is followed (live's Careers
+// "Sorting" goes to ?sort=old without a load; ours loads it), and after a load
+// it prints the text that appeared, disappeared or moved, in reading order,
+// since a load replaces every element. Any other navigation is
+// stopped and named, and a link to another path, or a selector nothing visible
+// matches, stops the chain. --shots doesn't apply to a chain.
+//
+//   node scripts/measure-live/motion.mjs --select=h1 --click='span.sort-term' --click='li.dropdown-item:has-text("Old")' /careers/
 import { chromium } from '@playwright/test';
 import fs from 'node:fs';
 import { cli } from './args.mjs';
-import { actAndWait, clickLabel, guardPage, offPageLink, pageChanges, reload, stayOnPage, visibleNow } from './click.mjs';
+import { actAndWait, clickLabel, guardPage, offPageLink, offPathLink, pageChanges, readingOrder, reload, stayOnPage, visibleNow } from './click.mjs';
 
-// Base, tag and pages from args.mjs (#153); --select, --shots (#149) and --click (#159) are this script's own.
-const { base, tag, paths, options: given } = cli(['select', 'shots', 'click']);
+// Base, tag and pages from args.mjs (#153); --select, --shots (#149) and --click (#159, repeatable since #311) are this script's own.
+const { base, tag, paths, options: given } = cli(['select', 'shots', 'click+']);
 if (given.shots !== undefined && given.shots !== true) {
   console.error('--shots takes no value.');
   process.exit(1);
 }
-const options = { select: given.select ?? 'a, button, summary, [role="button"]', shots: given.shots === true, click: given.click };
+const clickList = given.click === undefined ? [] : [given.click].flat();
+const options = {
+  select: given.select ?? 'a, button, summary, [role="button"]',
+  shots: given.shots === true,
+  click: clickList.length === 1 ? clickList[0] : undefined,
+  chain: clickList.length > 1 ? clickList : null,
+};
 if (typeof options.select !== 'string' || !options.select.trim()) {
   console.error('--select needs a CSS selector.');
   process.exit(1);
 }
-if (options.click !== undefined && (typeof options.click !== 'string' || !options.click.trim())) {
+if (clickList.some((c) => typeof c !== 'string' || !c.trim())) {
   console.error('--click needs a CSS selector.');
   process.exit(1);
 }
@@ -225,6 +245,115 @@ async function clicks(page, path, width, lines) {
   lines.push(`(${n} clicked)`);
 }
 
+// The first element matching `selector` that is visible, waiting up to 3000ms
+// for one to show (a dropdown's options are hidden until it opens), or null.
+async function firstVisible(page, selector) {
+  const end = Date.now() + MAX_WAIT;
+  for (;;) {
+    for (const h of await page.$$(selector).catch(() => [])) {
+      if (await h.isVisible().catch(() => false)) return h;
+    }
+    if (Date.now() >= end) return null;
+    await page.waitForTimeout(100);
+  }
+}
+
+// What a load at a new address changed in the text, in reading order (#311):
+// what appeared, what disappeared, and, for the text shown once on both,
+// where the order first differs and the new order from there. `orderOnly` skips the first two,
+// when pageChanges has already listed them.
+function printTextChanges(lines, before, after, indent, orderOnly = false) {
+  const was = new Set(before);
+  const is = new Set(after);
+  const added = [...new Set(after.filter((t) => !was.has(t)))];
+  const gone = [...new Set(before.filter((t) => !is.has(t)))];
+  if (!orderOnly) {
+    for (const [kind, list] of [['text appeared', added], ['text disappeared', gone]]) {
+      for (const t of list.slice(0, CLICK_LIMIT)) lines.push(`${indent}${kind}: ${JSON.stringify(t)}`);
+      if (list.length > CLICK_LIMIT) lines.push(`${indent}(and ${list.length - CLICK_LIMIT} more ${kind})`);
+    }
+  }
+  // Only text shown exactly once both times (a card's title, not "Apply Now"),
+  // so an opened list repeating a label doesn't read as a new order.
+  const once = (list) => {
+    const n = new Map();
+    for (const t of list) n.set(t, (n.get(t) ?? 0) + 1);
+    return (t) => n.get(t) === 1;
+  };
+  const onceBefore = once(before);
+  const onceAfter = once(after);
+  const keptBefore = before.filter((t) => onceBefore(t) && onceAfter(t));
+  const keptAfter = after.filter((t) => onceBefore(t) && onceAfter(t));
+  const first = keptAfter.findIndex((t, i) => t !== keptBefore[i]);
+  if (first >= 0) {
+    lines.push(`${indent}text in a new order, from ${JSON.stringify(keptBefore[first] ?? keptAfter[first])}; now:`);
+    for (const t of keptAfter.slice(first, first + CLICK_LIMIT)) lines.push(`${indent}  ${JSON.stringify(t)}`);
+    if (keptAfter.length - first > CLICK_LIMIT) lines.push(`${indent}  (and ${keptAfter.length - first - CLICK_LIMIT} more)`);
+  } else if (!orderOnly && !added.length && !gone.length) lines.push(`${indent}no text changed`);
+}
+
+// Clicks --click's selectors in order, one element each, and prints the
+// address and what changed after each click (#311).
+async function chain(page, lines) {
+  lines.push('', `## Click chain: ${options.chain.map((s) => JSON.stringify(s)).join(' then ')}`);
+  const state = await guardPage(page, { samePath: true });
+  const startPath = new URL(page.url()).pathname;
+  lines.push(`address before: ${page.url()}`);
+  let steps = 0;
+  for (const [k, selector] of options.chain.entries()) {
+    const step = `${k + 1}. ${selector}`;
+    const h = await firstVisible(page, selector);
+    if (!h) {
+      lines.push(`${step}: nothing visible matches it; the chain stopped`);
+      break;
+    }
+    const label = await h.evaluate(clickLabel);
+    const away = await h.evaluate(offPathLink);
+    if (away) {
+      lines.push(`${step} ${label}: a link to another page (${away}), not followed; the chain stopped`);
+      break;
+    }
+    await h.scrollIntoViewIfNeeded({ timeout: 2000 }).catch(() => {});
+    const before = await page.evaluate(visibleNow);
+    const textBefore = await page.evaluate(readingOrder);
+    // Gone after the click when the page loaded again.
+    await page.evaluate(() => (window.__measureChain = true));
+    let clicked = true;
+    const blocked = state.blocked.length;
+    // A load at the new address replaces the page mid-wait: its transitions aren't the click's.
+    const done = await actAndWait(page, state, () => h.click({ timeout: 2000 }).catch(() => (clicked = false))).catch(() => ({ wait: 0, runs: [] }));
+    await page.waitForLoadState('networkidle', { timeout: 10000 }).catch(() => {});
+    await h.dispose().catch(() => {});
+    if (!clicked) {
+      lines.push(`${step} ${label}: could not be clicked (covered or moving); the chain stopped`);
+      break;
+    }
+    steps++;
+    lines.push(`${step} ${label}:`);
+    lines.push(...state.blocked.slice(blocked).map((u) => `  stopped a navigation to ${u}`));
+    lines.push(`  address: ${page.url()}`);
+    if (new URL(page.url()).pathname !== startPath) {
+      lines.push('  left the page; the chain stopped');
+      break;
+    }
+    const sameDocument = await page.evaluate(() => window.__measureChain === true).catch(() => false);
+    if (sameDocument) {
+      const after = await page.evaluate(visibleNow);
+      const changes = await page.evaluate(pageChanges, { before, after, limit: CLICK_LIMIT });
+      lines.push(`  wait ${done.wait}ms after click`);
+      printRuns(lines, done.runs, '  ');
+      printChanges(lines, changes, '  ');
+      printTextChanges(lines, textBefore, await page.evaluate(readingOrder), '  ', true);
+    } else {
+      lines.push('  the page loaded again at this address');
+      // Live's scripts wait for a mouse move again on the new page.
+      await wake(page);
+      printTextChanges(lines, textBefore, await page.evaluate(readingOrder), '  ');
+    }
+  }
+  lines.push(`(${steps} of ${options.chain.length} clicked)`);
+}
+
 const browser = await chromium.launch();
 for (const path of paths) {
   for (const width of widths) {
@@ -321,6 +450,7 @@ for (const path of paths) {
     }
     lines.push(`(${n} hovered)`);
     if (options.click) await clicks(page, path, width, lines);
+    if (options.chain) await chain(page, lines);
 
     const name = pageName(path) + '_' + width + '_motion';
     fs.writeFileSync(new URL(name + '.txt', out), lines.join('\n') + '\n');
