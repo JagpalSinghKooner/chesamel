@@ -135,7 +135,9 @@ export interface RetryState {
 /** Decision 4: start the same run again only if nothing moved during the wait. */
 export function retryDecision(p: WaitPayload, s: RetryState): { retry: true } | { retry: false; why: string } {
   const what = p.workflow === 'review.yml' ? `pull request #${p.subject}` : `#${p.subject}`;
-  if (!s.open) return { retry: false, why: `${what} is closed` };
+  // A Coordinator `check` always runs on a closed request (request-done), so closed is no move there.
+  const closedIsNormal = p.workflow === 'role-coordinator.yml' && p.mode === 'check';
+  if (!s.open && !closedIsNormal) return { retry: false, why: `${what} is closed` };
   const stop = s.labels.find((l) => l === NEEDS_HUMAN || l === NEEDS_INFO);
   if (stop) return { retry: false, why: `${what} carries \`${stop}\`` };
   const newer = s.newerRuns.find((r) => r.id > p.run_id && namesSubject(r.title, p.subject));
@@ -157,6 +159,12 @@ export function retryInputs(p: WaitPayload): Record<string, string> {
 export function waitComment(o: { who: string; until: Date; resets: string; wait: number; run: string }): string {
   const at = o.until.toISOString().replace(/:\d{2}\.\d{3}Z$/, ' UTC').replace('T', ' ');
   return `${WAIT_MARK}\n${o.who} hit the Claude usage limit (resets ${o.resets}), so it waits and runs again at ${at}: wait ${o.wait} of ${MAX_WAITS} (#322). Nothing to do; a restart by hand in the meantime replaces the retry.\n\nRun: ${o.run}`;
+}
+
+/** The wait workflow failed: the run never started again, so the subject stops for the Project Manager (ADR-0010 decision 1). */
+export function waitFailedComment(o: { pm: string; p: WaitPayload; run: string }): string {
+  const what = o.p.workflow === 'review.yml' ? `The \`Agent review\` of pull request #${o.p.subject}` : `The ${o.p.mode} run on #${o.p.subject}`;
+  return `${WAIT_MARK}\n@${o.pm}, ${what.charAt(0).toLowerCase() + what.slice(1)} waited for the Claude usage limit, but the wait failed, so it didn't run again (#322). Start it by hand, or take \`needs-human\` off to restart it.\n\nRun: ${o.run}`;
 }
 
 /** The base64 job output a close-out step writes for the workflow's wait job. */

@@ -10,6 +10,7 @@ import {
   retryInputs,
   sleepSeconds,
   waitComment,
+  waitFailedComment,
   waitPayloadProblem,
   waitRunPull,
   type WaitPayload,
@@ -125,6 +126,14 @@ test.describe('retryDecision (decision 4)', () => {
     expect(retryDecision(review, { ...calm, head: review.head, reviewed: false })).toEqual({ retry: true });
   });
 
+  test("a Coordinator check runs on a closed request, so closed is no move there (Agent review of 2120b5d)", () => {
+    const check: WaitPayload = { ...role, workflow: 'role-coordinator.yml', mode: 'check' };
+    expect(retryDecision(check, { ...calm, open: false })).toEqual({ retry: true });
+    expect(retryDecision(check, { ...calm, open: false, labels: ['needs-human'] })).toMatchObject({ retry: false });
+    expect(retryDecision(check, { ...calm, open: false, newerRuns: [{ id: 1001, title: 'Coordinator: check #229' }] })).toMatchObject({ retry: false });
+    expect(retryDecision({ ...check, mode: 'split' }, { ...calm, open: false })).toMatchObject({ retry: false });
+  });
+
   test('closed, needs-human or needs-info: no retry', () => {
     expect(retryDecision(role, { ...calm, open: false })).toMatchObject({ retry: false });
     expect(retryDecision(role, { ...calm, labels: ['needs-human'] })).toMatchObject({ retry: false });
@@ -173,7 +182,18 @@ test.describe('the wiring', () => {
     expect(s).toContain('["github-actions[bot]","JagpalSinghKooner","chesamel-bot[bot]"]');
     expect(s).toContain('timeout-minutes: 360');
     expect(s).toContain('actions: write');
-    expect(s).not.toContain('secrets.');
+    // Only the failed job holds a secret; the waiting job never does.
+    const waitJob = s.slice(s.indexOf('\n  wait:\n'), s.indexOf('\n  failed:\n'));
+    expect(waitJob).not.toContain('secrets.');
+  });
+
+  test('a failed wait stops for the Project Manager, only on a trusted start (ADR-0010 decision 1)', () => {
+    const s = yml('usage-limit-wait.yml');
+    expect(s).toContain("if: failure() && contains(fromJSON('[\"github-actions[bot]\",\"JagpalSinghKooner\",\"chesamel-bot[bot]\"]'), github.actor)");
+    expect(s).toContain('STEP: failed');
+    const c = waitFailedComment({ pm: 'JagpalSinghKooner', p: role, run: 'https://x' });
+    expect(c).toContain('@JagpalSinghKooner, the fix run on #229');
+    expect(c).toContain('needs-human');
   });
 
   test('the sweep reads a waiting review as in flight', () => {

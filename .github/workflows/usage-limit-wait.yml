@@ -10,8 +10,9 @@ name: Usage limit wait
 #
 # Its own workflow, not a job in the Role's: a Role's `ticket-<n>` concurrency
 # group (and review.yml's) would hold a restart by hand behind the wait for
-# hours. No secret and no model: the workflow's own GITHUB_TOKEN, which may
-# start workflows by `workflow_dispatch`. Only GitHub Actions, the Project
+# hours. No model, and the waiting job holds no secret: the workflow's own
+# GITHUB_TOKEN, which may start workflows by `workflow_dispatch`. Only the
+# `failed` job uses chesamel-bot's token. Only GitHub Actions, the Project
 # Manager or chesamel-bot may start it, and the script checks the payload.
 #
 # The run's title names the subject, so the review sweep counts a waiting
@@ -75,3 +76,41 @@ jobs:
           STEP: retry
           PAYLOAD: ${{ inputs.payload }}
         run: node .github/agents/usage-limit-retry.ts
+
+  # ADR-0010 decision 1: a wait that fails (an API error, the 360-minute cap)
+  # must not leave the run silently never starting again. Only for a trusted
+  # start, so an untrusted payload never labels anything.
+  failed:
+    name: Stop for the Project Manager
+    needs: wait
+    if: failure() && contains(fromJSON('["github-actions[bot]","JagpalSinghKooner","chesamel-bot[bot]"]'), github.actor)
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    environment: agents
+    permissions: {}
+    steps:
+      - id: token
+        uses: actions/create-github-app-token@v3
+        with:
+          app-id: ${{ secrets.CHESAMEL_BOT_APP_ID }}
+          private-key: ${{ secrets.CHESAMEL_BOT_PRIVATE_KEY }}
+          permission-contents: write # repository_dispatch to free the slot
+          permission-issues: write
+          permission-pull-requests: write
+
+      - uses: actions/checkout@v7
+        with:
+          ref: main
+          persist-credentials: false
+          sparse-checkout: .github/agents
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .node-version
+
+      - run: node .github/agents/usage-limit-retry.ts
+        env:
+          GITHUB_TOKEN: ${{ steps.token.outputs.token }}
+          STEP: failed
+          PAYLOAD: ${{ inputs.payload }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}

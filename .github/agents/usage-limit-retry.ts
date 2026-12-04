@@ -7,15 +7,19 @@
 // - STEP=retry: after the sleep, reads the state afresh and, if nothing moved
 //   (retryDecision), starts the same workflow again by `workflow_dispatch`
 //   with `waits` set, so a 4th limit hit escalates. Otherwise a notice.
+// - STEP=failed: the wait job failed, so the run never starts again. With
+//   chesamel-bot's token, `needs-human` and a comment on the subject, and a
+//   Role ticket's slot freed, as a Report-job stop does (ADR-0010 decision 1).
 //
 // Rules in usage-limit.ts.
 //
 //   STEP=check|retry PAYLOAD='{…}' GITHUB_TOKEN=… GITHUB_REPOSITORY=owner/repo node .github/agents/usage-limit-retry.ts
 
 import { appendFileSync } from 'node:fs';
-import { api, labels, post, type Issue } from './github.ts';
+import { api, dispatch, labels, post, removeLabel, type Issue } from './github.ts';
+import { BOT, IN_PROGRESS, NEEDS_HUMAN, PROJECT_MANAGER } from './engine.ts';
 import { AGENT_REVIEW, BOT_APP } from './review-rules.ts';
-import { retryDecision, retryInputs, sleepSeconds, waitPayloadProblem, type RetryState, type WaitPayload } from './usage-limit.ts';
+import { retryDecision, retryInputs, sleepSeconds, waitFailedComment, waitPayloadProblem, type RetryState, type WaitPayload } from './usage-limit.ts';
 
 const step = process.env.STEP ?? '';
 const payload = JSON.parse(process.env.PAYLOAD || 'null') as WaitPayload;
@@ -52,4 +56,13 @@ if (step === 'check') {
     await post(`/actions/workflows/${p.workflow}/dispatches`, { ref: 'main', inputs });
     console.log(`Started ${p.workflow} ${JSON.stringify(inputs)}`);
   }
-} else throw new Error('STEP must be check or retry');
+} else if (step === 'failed') {
+  await post(`/issues/${p.subject}/labels`, { labels: [NEEDS_HUMAN] });
+  await post(`/issues/${p.subject}/comments`, { body: waitFailedComment({ pm: PROJECT_MANAGER, p, run: process.env.RUN_URL ?? '' }) });
+  // A builder or the Designer kept its slot through the wait (decision 3): give it back.
+  if (p.workflow !== 'review.yml' && p.workflow !== 'role-coordinator.yml') {
+    await removeLabel(p.subject, IN_PROGRESS);
+    await dispatch({ kind: 'freed', ticket: p.subject, actor: BOT, message: `#${p.subject} stopped: needs-human (usage limit wait failed)` });
+  }
+  console.log(`#${p.subject}: the wait failed; needs-human added`);
+} else throw new Error('STEP must be check, retry or failed');

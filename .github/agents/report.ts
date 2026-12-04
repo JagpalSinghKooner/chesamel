@@ -21,7 +21,7 @@
 // Freeing a slot removes `in-progress` and fires `freed`, so the dispatcher
 // starts the next frontier ticket. It never checks out the pull request.
 
-import { AGENT_PR, BOT, IN_PROGRESS, NEEDS_HUMAN, NEEDS_INFO, PROJECT_MANAGER, whichCap } from './engine.ts';
+import { AGENT_PR, BOT, IN_PROGRESS, NEEDS_HUMAN, NEEDS_INFO, PROJECT_MANAGER, roleTitle, whichCap } from './engine.ts';
 import { labelStopQuestion } from './audience-github.ts';
 import { all, api, dispatch, labels, post, removeLabel, type Issue } from './github.ts';
 import { decode, render } from './run-summary.ts';
@@ -67,7 +67,7 @@ async function ownPulls() {
 async function main() {
   const issue = await api<Issue>(`/issues/${ticket}`);
   // #322: the usage limit first, whatever else the run's result says.
-  const role = workflowFile().replace(/^role-|\.yml$/g, '').replace(/-/g, ' ');
+  const role = roleTitle(workflowFile().replace(/^role-|\.yml$/g, ''));
   const limit = await waitForLimit({ finalMessage: decode(process.env.SUMMARY)?.finalMessage, waits: waitsSoFar(process.env.WAITS), workflow: workflowFile(), subject: ticket, mode, who: `The ${role}'s ${mode} run on #${ticket}`, commentOn: [ticket], run });
   if (limit.do === 'wait') return;
   if (limit.do === 'escalate') return stop(`the ${mode} run on #${ticket} stopped: ${limit.why}`);
