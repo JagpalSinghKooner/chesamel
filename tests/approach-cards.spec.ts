@@ -9,6 +9,11 @@ import { test, expect } from '@playwright/test';
 //           drawing 139px under the heading's bottom
 //   390px:  title 24.44px/26.88px, text 14.44px/21.66px, the same 16px,
 //           one slide at a time, 20px between, first drawing 78px under it.
+//   768px and 1023px (`--widths=600,768,1023,1024`): one and a half slides,
+//           60px between (441px wide at 768px, 594px at 1023px); 600px is
+//           one slide 20px apart and 1024px two slides 90px apart. Between
+//           390px and 1024px live's type and offset grow with the screen; ours
+//           keep the phone values below lg, as answered on #85.
 // Live's slides at 390px are 351px wide inside its 19.5px gutter; ours are
 // 350px inside the 20px gutter approved on #85, so the width follows the
 // column here rather than a fixed number.
@@ -65,3 +70,19 @@ for (const m of widths) {
     expect(second.x - (first.x + first.width)).toBeCloseTo(m.between, 0);
   });
 }
+
+test('Who We Are at 768px: Our Approach shows one and a half slides, 60px apart, as live', async ({ page }) => {
+  await page.setViewportSize({ width: 768, height: 900 });
+  await page.goto('/who-we-are/');
+  const section = page.locator('[data-component="section-cards"]', { hasText: 'Our Approach' });
+  await section.scrollIntoViewIfNeeded();
+  await expect(section.locator('[data-slider]')).toHaveAttribute('data-ready', '');
+  const { column, slides } = await section.evaluate((s) => ({
+    column: s.querySelector('[data-slider]')!.getBoundingClientRect().width,
+    slides: [...s.querySelectorAll('[data-slide] article')].map((a) => a.getBoundingClientRect()),
+  }));
+  const [first, second] = slides;
+  // Two thirds of the column plus one gap, less the gap: 1.5 slides to the view.
+  expect(first.width).toBeCloseTo(((column + 60) * 2) / 3 - 60, 0);
+  expect(second.x - (first.x + first.width)).toBeCloseTo(60, 0);
+});
