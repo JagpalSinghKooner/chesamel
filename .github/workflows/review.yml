@@ -49,6 +49,11 @@ on:
         required: false
         default: false
         type: boolean
+      waits:
+        description: Waits for the Claude usage limit before this run (#322, set by usage-limit-wait.yml)
+        required: false
+        type: number
+        default: 0
 
 permissions: {}
 
@@ -283,6 +288,8 @@ jobs:
     needs: [gate, review]
     if: always() && (needs.gate.outputs.go == 'review' || needs.gate.outputs.go == 'red')
     runs-on: ubuntu-latest
+    outputs:
+      wait: ${{ steps.closeout.outputs.wait }} # #322: a WaitPayload, base64
     timeout-minutes: 5
     environment: agents
     permissions:
@@ -326,8 +333,10 @@ jobs:
           name: verdict
           path: verdict
 
-      - run: node .github/agents/verdict.ts
+      - id: closeout
+        run: node .github/agents/verdict.ts
         env:
+          WAITS: ${{ inputs.waits }} # #322
           GITHUB_TOKEN: ${{ steps.token.outputs.token }}
           DISPATCH_TOKEN: ${{ github.token }}
           GO: ${{ needs.gate.outputs.go }}
@@ -342,3 +351,21 @@ jobs:
           MINUTES: ${{ steps.time.outputs.minutes }}
           VERDICT_FILE: verdict/verdict.json
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+
+  # #322: a run that ended on the Claude usage limit waits for the reset in
+  # usage-limit-wait.yml. No secret: this job's own token, which may only
+  # start workflows (never Contents write, so the Coordinator's rule holds).
+  usage-limit:
+    name: Wait for the usage limit
+    needs: verdict
+    if: always() && needs.verdict.outputs.wait != ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      actions: write # start usage-limit-wait.yml only
+    steps:
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          WAIT: ${{ needs.verdict.outputs.wait }}
+        run: |
+          gh workflow run usage-limit-wait.yml --repo "$GITHUB_REPOSITORY" --ref main -f payload="$(printf '%s' "$WAIT" | base64 -d)"

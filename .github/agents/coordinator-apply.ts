@@ -17,6 +17,8 @@
 //   issue saying what the request covers, never a label, edit or blocker;
 //   a closed or missing one is named in the request's comment instead.
 //
+// #322: a run that ended on the Claude usage limit waits for the reset and
+// runs again (usage-limit-github.ts) instead of `needs-human`.
 // A cap hit, a failed run or output that doesn't validate adds `needs-human`.
 // So does (#171) a `blocked` answer, the Coordinator saying it couldn't do a
 // Required step of mode `check` (Q3), and a Required step's command the run
@@ -48,6 +50,7 @@ import {
   type Related,
 } from './coordinator-rules.ts';
 import { askHead } from './audience-github.ts';
+import { waitForLimit, waitsSoFar } from './usage-limit-github.ts';
 import { HttpError, all, api, labels, post, type Issue } from './github.ts';
 
 const env = (k: string) => process.env[k] ?? '';
@@ -133,6 +136,10 @@ async function main() {
   const parent = await api<Full>(`/issues/${ticket}`);
   const capHit = whichCap(env('CAP'), env('RESULT'), Number(env('MINUTES') || 0), COORDINATOR_TIMEOUT_MINUTES);
   if (env('WAIT') === 'failure') return stop("`main`'s `Cloudflare Pages` deploy wasn't green in time, so the Preview couldn't be checked.");
+  // #322: the usage limit next, whatever else the run's result says.
+  const limit = await waitForLimit({ finalMessage: decode(process.env.SUMMARY)?.finalMessage, waits: waitsSoFar(env('WAITS')), workflow: 'role-coordinator.yml', subject: ticket, mode, who: `The Coordinator's ${mode} run on #${ticket}`, commentOn: [ticket], run });
+  if (limit.do === 'wait') return;
+  if (limit.do === 'escalate') return stop(limit.why);
   if (capHit) return stop(capHit === 'turns' ? 'it hit the turn cap (80, Q62).' : `it hit the time cap (${COORDINATOR_TIMEOUT_MINUTES} minutes, Q62).`);
   if (env('RESULT') !== 'success') return stop('it failed before it answered.');
   if (blocked.length) return stop(blockedReason(blocked));

@@ -1,0 +1,170 @@
+// A run that ends on the Claude usage limit waits for the reset and runs
+// again, instead of escalating (#322). Pure functions with no network, so
+// tests/site-agents-usage-limit.spec.ts can run them; the network half is
+// usage-limit-github.ts (the close-out jobs) and usage-limit-retry.ts (the
+// wait workflow, .github/workflows/usage-limit-wait.yml).
+//
+// Settled on #322:
+// 1. A run whose final message says `You've hit your … limit · resets <time>`
+//    adds no `needs-human`: a job waits until MARGIN_MINUTES after the reset,
+//    then starts the same run again. A reset further away than a GitHub job
+//    can wait, or one that can't be read, escalates as before. Each wait posts
+//    one comment naming the reset time and "wait n of 3".
+// 2. At most MAX_WAITS waits: the 4th limit hit of the same run escalates.
+// 3. A waiting Role ticket keeps its `in-progress` slot.
+// 4. The retry is skipped if anything moved during the wait (retryDecision).
+// 5. Every Role and `Agent review`; Consolidation is unchanged.
+
+import { NEEDS_HUMAN, NEEDS_INFO } from './engine.ts';
+
+export const MAX_WAITS = 3;
+export const MARGIN_MINUTES = 5;
+/** A GitHub-hosted job runs at most 360 minutes; the wait job needs a few for itself. */
+export const MAX_WAIT_MINUTES = 345;
+export const WAIT_MARK = '<!-- usage-limit-wait -->';
+
+/** The workflows that wait (decision 5), with the modes each may be started in. */
+export const WAITING_WORKFLOWS: Record<string, readonly string[]> = {
+  'role-developer.yml': ['build', 'fix', 'rebase'],
+  'role-content-writer.yml': ['build', 'fix', 'rebase'],
+  'role-seo-specialist.yml': ['build', 'fix', 'rebase'],
+  'role-designer.yml': ['build'],
+  'role-coordinator.yml': ['split', 'check'],
+  'review.yml': ['review'],
+};
+
+const LIMIT = /(?:You've\s+)?hit your ([^\n·]*?)\s*limit\s*·\s*resets\s+([^\n]+)/i;
+const MONTHS = ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec'];
+
+/** The limit line in a run's final message, or null when the run didn't end on the limit. */
+export function limitHit(finalMessage: string | null | undefined): { line: string; resets: string } | null {
+  const m = (finalMessage ?? '').match(LIMIT);
+  return m ? { line: m[0].trim(), resets: m[2].trim() } : null;
+}
+
+/**
+ * When the limit resets, from the text after `resets`: `10:40pm (UTC)`,
+ * `11pm (UTC)`, `Dec 9, 3pm (UTC)` or `Dec 9 at 3:30pm (UTC)`. The runner's
+ * clock is UTC, so no zone reads as UTC; any other zone is not read. A time
+ * alone is its next occurrence after `now`.
+ */
+export function resetTime(resets: string, now: Date): Date | null {
+  const m = resets.trim().match(/^(?:([a-z]{3})[a-z]*\.?\s+(\d{1,2}),?\s+(?:at\s+)?)?(\d{1,2})(?::(\d{2}))?\s*(am|pm)\s*(?:\(([^)]*)\))?\.?$/i);
+  if (!m) return null;
+  const [, mon, day, h, min = '0', ampm, zone] = m;
+  if (zone && !/^(utc|gmt|etc\/utc)$/i.test(zone.trim())) return null;
+  let hour = Number(h);
+  if (hour < 1 || hour > 12 || Number(min) > 59) return null;
+  hour = (hour % 12) + (ampm.toLowerCase() === 'pm' ? 12 : 0);
+  if (mon) {
+    const month = MONTHS.indexOf(mon.toLowerCase());
+    if (month < 0) return null;
+    let at = new Date(Date.UTC(now.getUTCFullYear(), month, Number(day), hour, Number(min)));
+    // A date more than a month back is next year's (a reset is never long past).
+    if (at.getTime() < now.getTime() - 31 * 86_400_000) at = new Date(Date.UTC(now.getUTCFullYear() + 1, month, Number(day), hour, Number(min)));
+    return at;
+  }
+  const at = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate(), hour, Number(min)));
+  return at.getTime() <= now.getTime() ? new Date(at.getTime() + 86_400_000) : at;
+}
+
+export type LimitPlan =
+  | { do: 'none' }
+  | { do: 'wait'; until: Date; wait: number; line: string; resets: string }
+  | { do: 'escalate'; why: string };
+
+/** What a close-out job does with a run's final message, given how many waits this run already had. */
+export function limitPlan(finalMessage: string | null | undefined, now: Date, waitsSoFar: number): LimitPlan {
+  const hit = limitHit(finalMessage);
+  if (!hit) return { do: 'none' };
+  if (waitsSoFar >= MAX_WAITS) return { do: 'escalate', why: `it hit the usage limit again after ${MAX_WAITS} waits (#322): ${hit.line}` };
+  const reset = resetTime(hit.resets, now);
+  if (!reset) return { do: 'escalate', why: `it hit the usage limit and the reset time couldn't be read (#322): ${hit.line}` };
+  const until = new Date(reset.getTime() + MARGIN_MINUTES * 60_000);
+  if (until.getTime() - now.getTime() > MAX_WAIT_MINUTES * 60_000)
+    return { do: 'escalate', why: `it hit the usage limit and the reset is more than ${MAX_WAIT_MINUTES} minutes away, longer than a job can wait (#322): ${hit.line}` };
+  return { do: 'wait', until, wait: waitsSoFar + 1, line: hit.line, resets: hit.resets };
+}
+
+/** What the wait workflow needs to start the same run again. */
+export interface WaitPayload {
+  workflow: string;
+  /** The ticket for a Role run; the pull request for a review. */
+  subject: number;
+  mode: string;
+  /** A review's head commit: the retry is skipped once it moves. */
+  head?: string;
+  waits: number;
+  until: string;
+  /** The run that hit the limit: a newer run of the same subject skips the retry. */
+  run_id: number;
+}
+
+/** Why a payload can't be used, or null. The wait workflow trusts nothing it didn't check. */
+export function waitPayloadProblem(p: Partial<WaitPayload> | null | undefined): string | null {
+  if (!p || typeof p !== 'object') return 'no payload';
+  const modes = typeof p.workflow === 'string' ? WAITING_WORKFLOWS[p.workflow] : undefined;
+  if (!modes) return `workflow ${JSON.stringify(p.workflow)} doesn't wait for the usage limit`;
+  if (!Number.isInteger(p.subject) || p.subject! < 1) return 'subject must be a positive whole number';
+  if (typeof p.mode !== 'string' || !modes.includes(p.mode)) return `mode ${JSON.stringify(p.mode)} isn't one of ${modes.join(', ')}`;
+  if (p.workflow === 'review.yml' && !/^[0-9a-f]{40}$/.test(p.head ?? '')) return 'a review needs its 40-character head commit';
+  if (!Number.isInteger(p.waits) || p.waits! < 1 || p.waits! > MAX_WAITS) return `waits must be 1 to ${MAX_WAITS}`;
+  if (typeof p.until !== 'string' || Number.isNaN(Date.parse(p.until))) return 'until must be a date';
+  if (!Number.isInteger(p.run_id) || p.run_id! < 1) return 'run_id must be a positive whole number';
+  return null;
+}
+
+/** Seconds to sleep until `until`, never below 0 nor above the job's limit. */
+export function sleepSeconds(until: string, now: Date): number {
+  return Math.max(0, Math.min(MAX_WAIT_MINUTES * 60, Math.ceil((Date.parse(until) - now.getTime()) / 1000)));
+}
+
+/** A run's title names its subject as `#<n>` (run-name in every Role workflow and review.yml). */
+export const namesSubject = (title: string, n: number) => new RegExp(`#${n}(?!\\d)`).test(title);
+
+export interface RetryState {
+  open: boolean;
+  labels: string[];
+  /** Runs of the same workflow started after the one that hit the limit. */
+  newerRuns: { id: number; title: string }[];
+  /** A review only: the pull request's head now, and whether chesamel-bot's `Agent review` is on it. */
+  head?: string;
+  reviewed?: boolean;
+}
+
+/** Decision 4: start the same run again only if nothing moved during the wait. */
+export function retryDecision(p: WaitPayload, s: RetryState): { retry: true } | { retry: false; why: string } {
+  const what = p.workflow === 'review.yml' ? `pull request #${p.subject}` : `#${p.subject}`;
+  if (!s.open) return { retry: false, why: `${what} is closed` };
+  const stop = s.labels.find((l) => l === NEEDS_HUMAN || l === NEEDS_INFO);
+  if (stop) return { retry: false, why: `${what} carries \`${stop}\`` };
+  const newer = s.newerRuns.find((r) => r.id > p.run_id && namesSubject(r.title, p.subject));
+  if (newer) return { retry: false, why: `a newer run of ${what} started (${newer.id})` };
+  if (p.workflow === 'review.yml') {
+    if (s.head !== p.head) return { retry: false, why: `${what}'s head moved from ${p.head!.slice(0, 7)} to ${(s.head ?? 'none').slice(0, 7)}` };
+    if (s.reviewed) return { retry: false, why: `${what} already has an \`Agent review\` on ${p.head!.slice(0, 7)}` };
+  }
+  return { retry: true };
+}
+
+/** The workflow_dispatch inputs that start the same run again. */
+export function retryInputs(p: WaitPayload): Record<string, string> {
+  if (p.workflow === 'review.yml') return { pr: String(p.subject), sweep: 'true', waits: String(p.waits) };
+  return { ticket: String(p.subject), mode: p.mode, waits: String(p.waits) };
+}
+
+/** The one comment a wait posts (decision 1). */
+export function waitComment(o: { who: string; until: Date; resets: string; wait: number; run: string }): string {
+  const at = o.until.toISOString().replace(/:\d{2}\.\d{3}Z$/, ' UTC').replace('T', ' ');
+  return `${WAIT_MARK}\n${o.who} hit the Claude usage limit (resets ${o.resets}), so it waits and runs again at ${at}: wait ${o.wait} of ${MAX_WAITS} (#322). Nothing to do; a restart by hand in the meantime replaces the retry.\n\nRun: ${o.run}`;
+}
+
+/** The base64 job output a close-out step writes for the workflow's wait job. */
+export const encodeWait = (p: WaitPayload) => Buffer.from(JSON.stringify(p)).toString('base64');
+
+/** The wait workflow's run-name: `Usage limit wait: <what> #<n>`, so a waiting review reads as in flight to the sweep. */
+export const WAIT_WORKFLOW = 'usage-limit-wait.yml';
+export function waitRunPull(title: string | null | undefined): number | null {
+  const m = (title ?? '').match(/^Usage limit wait: Agent review #(\d+)$/);
+  return m ? Number(m[1]) : null;
+}

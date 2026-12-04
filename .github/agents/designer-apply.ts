@@ -21,6 +21,8 @@
 // #272: the Brief's comment marker names the ticket, never the run, so a
 // restarted apply finds the Brief it posted (either marker) and posts it once.
 //
+// #322: a run that ended on the Claude usage limit waits for the reset and
+// runs again (usage-limit-github.ts): no `needs-human`, the slot kept.
 // A cap hit, a failed run or output that doesn't validate adds `needs-human`
 // and frees the slot. So does a Required step (`## Required steps` in
 // run-designer.md) whose command was refused and never ran afterwards, even
@@ -30,6 +32,7 @@
 // screenshots, the error quoted with markers and @mentions neutralised.
 
 import { existsSync, readFileSync, statSync } from 'node:fs';
+import { waitForLimit, waitsSoFar } from './usage-limit-github.ts';
 import { BOT, IN_PROGRESS, NEEDS_HUMAN, NEEDS_INFO, PROJECT_MANAGER, parentDone, whichCap } from './engine.ts';
 import { decode, render } from './run-summary.ts';
 import { blockedAnswerText, blockedReason } from './required-steps.ts';
@@ -139,6 +142,10 @@ async function closeParent() {
 }
 
 async function main() {
+  // #322: the usage limit first, whatever else the run's result says.
+  const limit = await waitForLimit({ finalMessage: decode(process.env.SUMMARY)?.finalMessage, waits: waitsSoFar(env('WAITS')), workflow: 'role-designer.yml', subject: ticket, mode: 'build', who: `The Designer's run on #${ticket}`, commentOn: [ticket], run });
+  if (limit.do === 'wait') return;
+  if (limit.do === 'escalate') return stop(limit.why);
   const capHit = whichCap(env('CAP'), env('RESULT'), Number(env('MINUTES') || 0), DESIGNER_TIMEOUT_MINUTES);
   if (capHit) return stop(capHit === 'turns' ? 'it hit the turn cap (80, Q75).' : `it hit the time cap (${DESIGNER_TIMEOUT_MINUTES} minutes, Q75).`);
   if (env('RESULT') !== 'success') return stop('it failed before it answered.');

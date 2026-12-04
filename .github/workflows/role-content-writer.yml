@@ -36,6 +36,11 @@ on:
         type: choice
         options: [build, rebase, fix]
         default: build
+      waits:
+        description: Waits for the Claude usage limit before this run (#322, set by usage-limit-wait.yml)
+        required: false
+        type: number
+        default: 0
 
 permissions: {}
 
@@ -214,6 +219,8 @@ jobs:
     needs: work
     if: always()
     runs-on: ubuntu-latest
+    outputs:
+      wait: ${{ steps.closeout.outputs.wait }} # #322: a WaitPayload, base64
     timeout-minutes: 5
     environment: agents
     permissions:
@@ -248,8 +255,10 @@ jobs:
         with:
           node-version-file: .node-version
 
-      - run: node .github/agents/report.ts
+      - id: closeout
+        run: node .github/agents/report.ts
         env:
+          WAITS: ${{ inputs.waits }} # #322
           GITHUB_TOKEN: ${{ steps.token.outputs.token }}
           TICKET: ${{ inputs.ticket }}
           MODE: ${{ inputs.mode }}
@@ -321,3 +330,21 @@ jobs:
           GITHUB_TOKEN: ${{ steps.token.outputs.token }}
           TICKET: ${{ inputs.ticket }}
           ROLE: content-writer
+
+  # #322: a run that ended on the Claude usage limit waits for the reset in
+  # usage-limit-wait.yml. No secret: this job's own token, which may only
+  # start workflows (never Contents write, so the Coordinator's rule holds).
+  usage-limit:
+    name: Wait for the usage limit
+    needs: report
+    if: always() && needs.report.outputs.wait != ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      actions: write # start usage-limit-wait.yml only
+    steps:
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          WAIT: ${{ needs.report.outputs.wait }}
+        run: |
+          gh workflow run usage-limit-wait.yml --repo "$GITHUB_REPOSITORY" --ref main -f payload="$(printf '%s' "$WAIT" | base64 -d)"
