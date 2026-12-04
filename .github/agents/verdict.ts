@@ -21,6 +21,10 @@
 //   (#25): `design-brief` findings to the Designer's Diary when a Designer
 //   ticket blocks the ticket, the rest to the ticket's Role (Q1, decision 34).
 //
+// - #322: a review that ended on the Claude usage limit posts no `Agent review`
+//   and no label: it comments on the pull request and waits for the reset,
+//   then reviews the same head again (usage-limit-github.ts).
+//
 // GITHUB_TOKEN is chesamel-bot's token for this job (Checks, Pull requests and
 // Issues write); DISPATCH_TOKEN is the job's own GITHUB_TOKEN (contents: write),
 // used only for repository_dispatch.
@@ -32,6 +36,7 @@ import { diaryRole, reviewFeedback, routeFindings } from './diary-rules.ts';
 import { decode, renderBlocked } from './run-summary.ts';
 import { blockedReason } from './required-steps.ts';
 import { writeEntry } from './diary.ts';
+import { waitForLimit, waitsSoFar } from './usage-limit-github.ts';
 import {
   AGENT_REVIEW,
   BOT_APP,
@@ -110,12 +115,16 @@ async function urlCommitsBehind(): Promise<string[]> {
   }
 }
 
+// #322: set when the review hit the usage limit and may not wait again.
+let limitWhy = '';
+
 /** What happened: from the gate (red), the review job's result and caps (Q4), and the validated output (Q1, Q6). */
 function judge(): { outcome: Outcome; verdict?: Verdict; reasons?: string[]; problem?: string } {
   if (go === 'red') return { outcome: 'red-check', reasons: JSON.parse(env('REASONS') || '[]') };
   const cap = whichCap(env('CAP'), env('RESULT'), Number(env('MINUTES') || 0), REVIEW_TIMEOUT_MINUTES);
   if (cap === 'turns') return { outcome: 'run-failed', problem: 'it hit the turn cap (`--max-turns 80`)' };
   if (cap === 'time') return { outcome: 'run-failed', problem: `it hit the time cap (\`timeout-minutes: ${REVIEW_TIMEOUT_MINUTES}\`)` };
+  if (limitWhy) return { outcome: 'run-failed', problem: limitWhy };
   if (env('RESULT') !== 'success') return { outcome: 'run-failed', problem: `the review job ended as ${env('RESULT') || 'unknown'}` };
   // #171 Q2: a Required command refused and never run afterwards blocks, whatever the verdict says.
   const blocked = decode(env('SUMMARY'))?.blocked ?? [];
@@ -132,6 +141,12 @@ async function main() {
   const pr = await api<{ state: string; head: { sha: string } }>(`/pulls/${number}`);
   if (pr.state !== 'open' || pr.head.sha !== sha) return console.log(`#${number} is ${pr.state} at ${pr.head.sha.slice(0, 7)}, not ${sha.slice(0, 7)}: nothing posted`);
 
+  // #322: a review that ended on the usage limit waits for the reset instead.
+  if (go === 'review') {
+    const limit = await waitForLimit({ finalMessage: decode(env('SUMMARY'))?.finalMessage, waits: waitsSoFar(env('WAITS')), workflow: 'review.yml', subject: number, mode: 'review', head: sha, who: `The \`Agent review\` of ${sha.slice(0, 7)}`, commentOn: [number], run });
+    if (limit.do === 'wait') return;
+    if (limit.do === 'escalate') limitWhy = limit.why;
+  }
   let j = judge();
   const heads = await history();
   // #221: a red URL parity on a branch behind main's redirects is no fix round.

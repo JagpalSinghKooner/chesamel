@@ -15,15 +15,19 @@
 //   body (BODY_BEFORE, from the context step): `needs-human` on the ticket and
 //   the pull request, naming each lost item (follow-ups-kept.ts).
 //
+// - #322: a run that ended on the Claude usage limit waits for the reset and
+//   runs again (usage-limit-github.ts): no `needs-human`, the slot kept.
+//
 // Freeing a slot removes `in-progress` and fires `freed`, so the dispatcher
 // starts the next frontier ticket. It never checks out the pull request.
 
-import { AGENT_PR, BOT, IN_PROGRESS, NEEDS_HUMAN, NEEDS_INFO, PROJECT_MANAGER, whichCap } from './engine.ts';
+import { AGENT_PR, BOT, IN_PROGRESS, NEEDS_HUMAN, NEEDS_INFO, PROJECT_MANAGER, roleTitle, whichCap } from './engine.ts';
 import { labelStopQuestion } from './audience-github.ts';
 import { all, api, dispatch, labels, post, removeLabel, type Issue } from './github.ts';
 import { decode, render } from './run-summary.ts';
 import { blockedReason } from './required-steps.ts';
 import { lostComment, lostFollowUps } from './follow-ups-kept.ts';
+import { waitForLimit, waitsSoFar, workflowFile } from './usage-limit-github.ts';
 
 const ticket = Number(process.env.TICKET);
 const mode = process.env.MODE ?? 'build';
@@ -62,6 +66,12 @@ async function ownPulls() {
 
 async function main() {
   const issue = await api<Issue>(`/issues/${ticket}`);
+  // #322: the usage limit first, whatever else the run's result says.
+  const role = roleTitle(workflowFile().replace(/^role-|\.yml$/g, ''));
+  const limit = await waitForLimit({ finalMessage: decode(process.env.SUMMARY)?.finalMessage, waits: waitsSoFar(process.env.WAITS), workflow: workflowFile(), subject: ticket, mode, who: `The ${role}'s ${mode} run on #${ticket}`, commentOn: [ticket], run });
+  if (limit.do === 'wait') return;
+  if (limit.do === 'escalate') return stop(`the ${mode} run on #${ticket} stopped: ${limit.why}`);
+
   const capHit = whichCap(cap, result, minutes);
 
   if (capHit) return stop(`the ${mode} run on #${ticket} stopped at ${CAPS[capHit]} (Q5).`);

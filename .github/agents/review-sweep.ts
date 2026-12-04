@@ -15,13 +15,16 @@
 //
 // It never starts a second review: a head with `Agent review`, or a review run
 // for the pull request queued or running (read from the runs' titles), is skipped,
-// and so is a head whose CI finished under SWEEP_GRACE_MINUTES ago.
+// and so is a head whose CI finished under SWEEP_GRACE_MINUTES ago. A review
+// waiting for the Claude usage limit to reset (usage-limit-wait.yml, #322)
+// counts as in flight, so the sweep never starts a second one into the limit.
 //
 //   DRY_RUN=1 GITHUB_TOKEN=… GITHUB_REPOSITORY=owner/repo node .github/agents/review-sweep.ts
 
 import { appendFileSync } from 'node:fs';
 import { all, api, post } from './github.ts';
 import { AGENT_REVIEW, BOT_APP, reviewRunPull, sweepAction, type CheckRun, type SweepPull } from './review-rules.ts';
+import { WAIT_WORKFLOW, waitRunPull } from './usage-limit.ts';
 
 const CI = 'ci.yml';
 const REVIEW = 'review.yml';
@@ -56,6 +59,18 @@ async function inFlight(): Promise<Set<number>> {
     for (const r of workflow_runs) {
       const n = reviewRunPull(r.display_title);
       if (n) pulls.add(n);
+    }
+  }
+  // #322: a review waiting for the usage limit's reset is in flight too.
+  for (const status of IN_FLIGHT) {
+    try {
+      const { workflow_runs } = await api<{ workflow_runs: Run[] }>(`/actions/workflows/${WAIT_WORKFLOW}/runs?status=${status}&per_page=100`);
+      for (const r of workflow_runs) {
+        const n = waitRunPull(r.display_title);
+        if (n) pulls.add(n);
+      }
+    } catch (e) {
+      console.log(`::warning::Couldn't read ${WAIT_WORKFLOW}'s runs: ${(e as Error).message}`);
     }
   }
   return pulls;

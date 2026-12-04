@@ -1,0 +1,116 @@
+name: Usage limit wait
+
+# #322: a Role run or an `Agent review` that ended on the Claude usage limit
+# waits here for the reset, then runs again. The run's close-out job (Report,
+# apply or verdict) posts the wait comment and its "Wait for the usage limit"
+# job starts this workflow by `workflow_dispatch` with a WaitPayload (JSON). This
+# workflow sleeps until 5 minutes after the reset, reads the state afresh and,
+# if nothing moved, starts the same workflow by `workflow_dispatch` with
+# `waits` set (usage-limit-retry.ts, rules in usage-limit.ts).
+#
+# Its own workflow, not a job in the Role's: a Role's `ticket-<n>` concurrency
+# group (and review.yml's) would hold a restart by hand behind the wait for
+# hours. No model, and the waiting job holds no secret: the workflow's own
+# GITHUB_TOKEN, which may start workflows by `workflow_dispatch`. Only the
+# `failed` job uses chesamel-bot's token. Only GitHub Actions, the Project
+# Manager or chesamel-bot may start it, and the script checks the payload.
+#
+# The run's title names the subject, so the review sweep counts a waiting
+# review as in flight (waitRunPull) and never starts a second one.
+
+run-name: "Usage limit wait: ${{ fromJSON(inputs.payload).workflow == 'review.yml' && 'Agent review' || fromJSON(inputs.payload).workflow }} #${{ fromJSON(inputs.payload).subject }}"
+
+on:
+  workflow_dispatch:
+    inputs:
+      payload:
+        description: A WaitPayload as JSON (usage-limit.ts), from a close-out job
+        required: true
+        type: string
+
+permissions: {}
+
+jobs:
+  wait:
+    name: Wait for the reset, then run again
+    runs-on: ubuntu-latest
+    timeout-minutes: 360 # a GitHub-hosted job's longest; MAX_WAIT_MINUTES (345) leaves room
+    permissions:
+      actions: write # start the same workflow again, and read its runs
+      issues: read
+      pull-requests: read
+      checks: read
+    steps:
+      - name: Only GitHub Actions, the Project Manager or chesamel-bot starts a wait
+        if: ${{ !contains(fromJSON('["github-actions[bot]","JagpalSinghKooner","chesamel-bot[bot]"]'), github.actor) }}
+        run: |
+          echo "::error::Started by $GITHUB_ACTOR"
+          exit 1
+
+      - uses: actions/checkout@v7
+        with:
+          ref: main
+          persist-credentials: false
+          sparse-checkout: .github/agents
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .node-version
+
+      - name: Check the payload
+        id: check
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          STEP: check
+          PAYLOAD: ${{ inputs.payload }}
+        run: node .github/agents/usage-limit-retry.ts
+
+      - name: Wait for the reset
+        env:
+          SECONDS_TO_WAIT: ${{ steps.check.outputs.seconds }}
+        run: sleep "$SECONDS_TO_WAIT"
+
+      - name: Run again if nothing moved
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          STEP: retry
+          PAYLOAD: ${{ inputs.payload }}
+        run: node .github/agents/usage-limit-retry.ts
+
+  # ADR-0010 decision 1: a wait that fails (an API error, the 360-minute cap)
+  # must not leave the run silently never starting again. Only for a trusted
+  # start, so an untrusted payload never labels anything.
+  failed:
+    name: Stop for the Project Manager
+    needs: wait
+    if: failure() && contains(fromJSON('["github-actions[bot]","JagpalSinghKooner","chesamel-bot[bot]"]'), github.actor)
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    environment: agents
+    permissions: {}
+    steps:
+      - id: token
+        uses: actions/create-github-app-token@v3
+        with:
+          app-id: ${{ secrets.CHESAMEL_BOT_APP_ID }}
+          private-key: ${{ secrets.CHESAMEL_BOT_PRIVATE_KEY }}
+          permission-contents: write # repository_dispatch to free the slot
+          permission-issues: write
+          permission-pull-requests: write
+
+      - uses: actions/checkout@v7
+        with:
+          ref: main
+          persist-credentials: false
+          sparse-checkout: .github/agents
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .node-version
+
+      - run: node .github/agents/usage-limit-retry.ts
+        env:
+          GITHUB_TOKEN: ${{ steps.token.outputs.token }}
+          STEP: failed
+          PAYLOAD: ${{ inputs.payload }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
