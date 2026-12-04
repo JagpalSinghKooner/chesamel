@@ -10,7 +10,8 @@
 //   plain  none: What We Do's Why Us
 //   capability  plain, with live's 22px title (20.15px on phones): a Pillar's capabilities
 //   row    live's 125px drawing over the text on phones, beside it from 600px:
-//          a slider's steps (Who We Are's Our Approach)
+//          a slider's steps (Who We Are's Our Approach), with live's 30px
+//          title (24.44px on phones) 16px over body-size text
 //   benefit  a row with live's 22px title and 16px text (20.15px and 14.61px
 //          on phones): Culture's Work Benefits
 //   box    a bordered box with the brandmark rings in its corner: values
@@ -51,9 +52,18 @@ const iconSize = variant === 'row' ? 'size-31.25' : benefit ? 'size-16 lg:size-2
 const illustration = item.icon && isCardIllustration(item.icon) ? cardIllustrations[item.icon] : undefined;
 const iconName = item.icon && !isCardIllustration(item.icon) ? item.icon : undefined;
 // The space between the heading and its text.
-const gaps = { ruled: 'gap-3', plain: 'gap-2', capability: 'gap-2', row: 'gap-2', benefit: 'gap-2', box: 'gap-5' };
-const headingSize = box ? 'type-heading-3' : benefit || variant === 'capability' ?'type-heading-3 text-card-title-phone lg:text-card-title' : heading3Small;
-const textSize = benefit ? 'text-small-phone lg:text-base' : variant === 'row' && 'text-base';
+// A step's title sits 16px over its text, as live's h4 margin (ticket 274).
+const gaps = { ruled: 'gap-3', plain: 'gap-2', capability: 'gap-2', row: 'gap-4', benefit: 'gap-2', box: 'gap-5' };
+// A step's title is live's 30px/33px (24.44px/26.88px on phones), its text the
+// body's 20px/30px (14.44px on phones), so it adds no size of its own (ticket 274).
+const headingSize = box
+  ? 'type-heading-3'
+  : variant === 'row'
+    ? 'type-heading-3 max-lg:text-heading-3-phone'
+    : benefit || variant === 'capability'
+      ? 'type-heading-3 text-card-title-phone lg:text-card-title'
+      : heading3Small;
+const textSize = benefit && 'text-small-phone lg:text-base';
 ---
 
 <article class:list={['flex h-full', shapes[variant]]}>

@@ -168,6 +168,10 @@
   --text-sidebar-copy-phone--line-height: 1.6;
   --text-sidebar-copy: 1rem;
   --text-sidebar-copy--line-height: 1.6;
+  /* Ticket 274: an Our Approach step's title on phones, live's 24.44px/26.88px
+     at 390px (30px/33px from lg is Heading 3's own size). */
+  --text-heading-3-phone: 1.52734375rem;
+  --text-heading-3-phone--line-height: 1.1;
   /* Ticket 289: the Team Member photo's hover fades on live's CSS `ease`, and
      its rings sit 8% in and 16% down the photo at 144% of its size, live's
      24px, 48px and 432px of 300px at 1440 (28, 56 and 503 of 349 at 390). */
