@@ -20,9 +20,11 @@ const { trail, band = false, class: className } = Astro.props;
 const last = trail.length - 1;
 ---
 
-<Breadcrumb aria-label="Breadcrumb" class:list={['type-caption lg:text-base', band && 'border-b border-border bg-panel', className]} data-breadcrumb data-pagefind-ignore>
+{/* Live's strip: 18px/28px semibold text at every width, 68px tall (20px
+    above the text, 19px below it plus our 1px rule), ticket 357. */}
+<Breadcrumb aria-label="Breadcrumb" class:list={['text-lg font-semibold text-body', band && 'border-b border-border bg-panel', className]} data-breadcrumb data-pagefind-ignore>
   {/* Text keeps the colour of whatever holds it (white on a dark hero). */}
-  <BreadcrumbList class:list={['gap-2 text-size-inherit text-inherit sm:gap-2', band && [contained(), 'py-5']]}>
+  <BreadcrumbList class:list={['gap-2 text-size-inherit text-inherit sm:gap-2', band && [contained(), 'pt-5 pb-4.75']]}>
     {
       trail.map((step, i) => (
         <>
@@ -32,7 +34,7 @@ const last = trail.length - 1;
                 {step.label}
               </BreadcrumbLink>
             ) : i === last ? (
-              <BreadcrumbPage class="text-inherit">{step.label}</BreadcrumbPage>
+              <BreadcrumbPage class="font-semibold text-inherit">{step.label}</BreadcrumbPage>
             ) : (
               step.label
             )}
