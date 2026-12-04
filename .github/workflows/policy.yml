@@ -1,60 +1,98 @@
 name: Policy
+run-name: "Policy: #${{ github.event.pull_request.number || inputs.pr }}${{ github.event_name == 'pull_request_review' && ' approval relay' || '' }}"
 
 # The `Policy check` (#16, ADR-0009). Risky paths wait for the Project
 # Manager's approval on the head commit; AI attribution and a Change Request
 # without its Requester fail. The rules are in .github/policy/policy.ts.
 #
-# It never runs the pull request's code. pull_request_target runs main's copy
-# of this workflow; pull_request_review (so an approval re-runs it) runs the
-# pull request's copy, which is safe because no Site Agent token can push a
-# workflow (#74) and .github/** is itself a risky path. Either way the job
-# checks out main only and reads the pull request through the API.
+# Posted by chesamel-bot (#377). The script posts `Policy check` as a check run
+# on the pull request's head commit (a pull_request_target run's own check
+# lands on main's commit). Posted with the job's GITHUB_TOKEN, GitHub filed
+# that check into the commit's oldest GitHub Actions check suite, whichever
+# workflow owned it, and the merge box ignores a check in a suite that ended
+# skipped, cancelled or stale: a second pull_request_target run (#110), a
+# `dismissed` review run (#310) and status.yml's double run on opening (#364,
+# #375, #377) each left a green `Policy check` "Expected". Any workflow on
+# pull request events could bring it back. So the check run is now posted
+# with chesamel-bot's App token, as `Agent review` is: a non-Actions App gets
+# its own check suite per commit that no workflow run can cancel or make
+# stale, and the ruleset requires `Policy check` from chesamel-bot
+# (integration 5983779). Everything else (the reads, the one comment, shown
+# as github-actions[bot], #16 Q5) still uses GITHUB_TOKEN.
 #
-# It uses only GITHUB_TOKEN, never the agents environment (decision 26), and
-# posts `Policy check` itself on the pull request's head commit, since a
-# pull_request_target run's own check lands on main's commit. Its comment
-# shows as github-actions[bot] (#16, Q5).
-
-# Only opened and synchronize: one pull_request_target run per head commit.
-# The script posts `Policy check` into the commit's oldest Actions check
-# suite, and a second pull_request_target run on the same commit (an `edited`
-# body, a reopen) makes that suite stale, which hides the check from the merge
-# box and blocks the merge (#17, PR #110). A body change is re-checked by the
-# next push or review.
+# Secrets only on main: the App key lives in the `agents` environment, which
+# only main can use. So the `policy` job, the only one holding it, runs on
+# - pull_request_target (opened, synchronize): main's copy of this file;
+# - workflow_dispatch on main, with the pull request's number: an approval's
+#   re-check and production-hold.yml's re-run of every Policy check.
+# A `pull_request_review` (submitted) run uses the pull request's merge
+# commit's copy of this file, so it holds no secret and no environment: its
+# `relay` job only starts this workflow on main with the pull request's
+# number (GITHUB_TOKEN, Actions write; a workflow_dispatch from GITHUB_TOKEN
+# does start a run). The `agents` environment refuses any other ref, so a
+# pull request can't make its own copy take the key.
 #
-# Only a submitted review, never `dismissed` (#310): a push dismisses the
-# approval in the same second as its own runs start, and the dismissal's run
-# could take the oldest suite. The merge box ignores a check filed in a
-# `pull_request_review` run's suite, so the Policy check stayed "Expected".
-# The push's synchronize run re-checks anyway; a hand dismissal without a
-# push is re-checked by the next push or review. No workflow may listen to
-# `dismissed`: even a skipped run creates a suite.
+# It never runs the pull request's code: the job checks out main only and
+# reads the pull request through the API.
+#
+# Only opened and synchronize: one pull_request_target run per head commit;
+# a body change is re-checked by the next push or review. Only a submitted
+# review, never `dismissed` (#310): a push's synchronize run re-checks anyway,
+# and no workflow may listen to `dismissed`.
 on:
   pull_request_target:
     types: [opened, synchronize]
   pull_request_review:
     types: [submitted]
+  workflow_dispatch:
+    inputs:
+      pr:
+        description: The pull request to check (its number)
+        required: true
+        type: number
 
 permissions: {}
 
-concurrency:
-  group: policy-${{ github.event.pull_request.number }}
-  cancel-in-progress: true
-
 jobs:
+  relay:
+    # An approval (or any submitted review) re-checks through main: no secret here.
+    name: Re-check on main
+    if: github.event_name == 'pull_request_review'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      actions: write # workflow_dispatch of policy.yml on main
+    steps:
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          PR: ${{ github.event.pull_request.number }}
+        run: gh workflow run policy.yml --repo "$GITHUB_REPOSITORY" --ref main -f pr="$PR"
+
   policy:
     # Not named "Policy check": that name belongs to the check run the script
     # posts on the head commit, which is the one the ruleset requires.
     name: Run the policy
+    if: github.event_name == 'pull_request_target' || github.event_name == 'workflow_dispatch'
+    concurrency:
+      group: policy-${{ github.event.pull_request.number || inputs.pr }}
+      cancel-in-progress: true
     runs-on: ubuntu-latest
     timeout-minutes: 5
+    environment: agents
     permissions:
       actions: read # the production check's runs, for the hold (#218)
       contents: read
-      checks: write
       issues: read
-      pull-requests: write
+      pull-requests: write # the one comment
     steps:
+      # Checks write only: it posts `Policy check` and nothing else (#377).
+      - id: token
+        uses: actions/create-github-app-token@v3
+        with:
+          app-id: ${{ secrets.CHESAMEL_BOT_APP_ID }}
+          private-key: ${{ secrets.CHESAMEL_BOT_PRIVATE_KEY }}
+          permission-checks: write
+
       - uses: actions/checkout@v7
         with:
           ref: main
@@ -68,4 +106,5 @@ jobs:
       - run: node .github/policy/run.ts
         env:
           GITHUB_TOKEN: ${{ github.token }}
-          PR_NUMBER: ${{ github.event.pull_request.number }}
+          CHECK_TOKEN: ${{ steps.token.outputs.token }}
+          PR_NUMBER: ${{ github.event.pull_request.number || inputs.pr }}

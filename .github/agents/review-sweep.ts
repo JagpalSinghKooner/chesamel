@@ -23,7 +23,7 @@
 
 import { appendFileSync } from 'node:fs';
 import { all, api, post } from './github.ts';
-import { AGENT_REVIEW, BOT_APP, reviewRunPull, sweepAction, type CheckRun, type SweepPull } from './review-rules.ts';
+import { AGENT_REVIEW, BOT_APP, fromPolicySource, reviewRunPull, sweepAction, type CheckRun, type SweepPull } from './review-rules.ts';
 import { WAIT_WORKFLOW, waitRunPull } from './usage-limit.ts';
 
 const CI = 'ci.yml';
@@ -81,7 +81,7 @@ async function look(pr: Pull, running: Set<number>): Promise<SweepPull> {
   const { workflow_runs } = await api<{ workflow_runs: Run[] }>(`/actions/workflows/${CI}/runs?head_sha=${sha}&event=pull_request&per_page=1`);
   const ci = workflow_runs[0];
   const { check_runs } = await api<{ check_runs: Check[] }>(`/commits/${sha}/check-runs?filter=latest&per_page=100`);
-  const checks: CheckRun[] = check_runs.map((c) => ({ name: c.name, status: c.status, conclusion: c.conclusion, summary: c.output?.summary ?? '' }));
+  const checks: CheckRun[] = check_runs.filter(fromPolicySource).map((c) => ({ name: c.name, status: c.status, conclusion: c.conclusion, summary: c.output?.summary ?? '' }));
   return {
     number: pr.number,
     author: pr.user?.login ?? '',
