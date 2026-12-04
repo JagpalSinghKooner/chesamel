@@ -32,8 +32,13 @@ export function allowedBase(base) {
  * base, tag and the page paths from the arguments, falling back to BASE and
  * TAG. A `--name` or `--name=value` the script lists in `known` is its own
  * option, returned in `options` (`true` when it has no value); any other is refused.
+ * An option listed as `name+` may be given more than once (#311): given twice
+ * or more, its values come back as an array, in order. Any other option given
+ * twice is refused, so a repeat never quietly drops a value.
  */
 export function parse(argv = process.argv.slice(2), env = process.env, known = []) {
+  const repeatable = known.filter((k) => k.endsWith('+')).map((k) => k.slice(0, -1));
+  const names = known.map((k) => k.replace(/\+$/, ''));
   let base = env.BASE ?? LIVE;
   let tag = env.TAG;
   const paths = [];
@@ -47,8 +52,11 @@ export function parse(argv = process.argv.slice(2), env = process.env, known = [
     else if (a.startsWith('--')) {
       const [name, ...value] = a.slice(2).split('=');
       // A typo such as --our must never quietly measure live.
-      if (!known.includes(name)) throw new Error(`Unknown option --${name}${known.length ? `: use ${known.map((k) => `--${k}`).join(' or ')}` : ''}.`);
-      options[name] = value.length ? value.join('=') : true;
+      if (!names.includes(name)) throw new Error(`Unknown option --${name}${names.length ? `: use ${names.map((k) => `--${k}`).join(' or ')}` : ''}.`);
+      const v = value.length ? value.join('=') : true;
+      if (!(name in options)) options[name] = v;
+      else if (repeatable.includes(name)) options[name] = [options[name]].flat().concat(v);
+      else throw new Error(`--${name} given twice: give it once.`);
     }
     else paths.push(a);
   }

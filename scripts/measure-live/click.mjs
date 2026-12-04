@@ -14,9 +14,21 @@ const QUIET = 300;
 /**
  * Before the clicks: aborts the page's own navigations, closes any new tab or
  * window, and counts requests in flight, so a click can wait for what it fetches.
+ * With `samePath` (motion.mjs's click chain, #311), a navigation to this
+ * page's own path with another query (live's Careers sorting loads
+ * `?sort=old`) goes through; any other is still stopped.
  */
-export async function guardPage(page) {
+export async function guardPage(page, { samePath = false } = {}) {
   const state = { inflight: 0, lastChange: Date.now(), blocked: [], url: page.url(), allow: false };
+  const path = (u) => {
+    try {
+      const url = new URL(u);
+      return url.origin + url.pathname;
+    } catch {
+      return null;
+    }
+  };
+  const own = path(state.url);
   page.on('request', () => {
     state.inflight++;
     state.lastChange = Date.now();
@@ -30,7 +42,8 @@ export async function guardPage(page) {
   page.context().on('page', (p) => p.close().catch(() => {}));
   await page.route('**/*', (route) => {
     const r = route.request();
-    if (!state.allow && r.isNavigationRequest() && r.frame() === page.mainFrame()) {
+    const sameDocument = samePath && own !== null && path(r.url()) === own;
+    if (!state.allow && !sameDocument && r.isNavigationRequest() && r.frame() === page.mainFrame()) {
       state.blocked.push(r.url());
       // 204 No Content keeps the browser on this page; an abort would show an error page.
       return route.fulfill({ status: 204 });
@@ -79,6 +92,45 @@ export function offPageLink(e) {
   if (url.protocol === 'javascript:') return null;
   if (!['http:', 'https:', 'file:'].includes(url.protocol)) return href;
   return url.origin + url.pathname + url.search === location.origin + location.pathname + location.search ? null : href;
+}
+
+/**
+ * The address an element leads to on another path (it is, or sits in, such a
+ * link), or null: as offPageLink, but a link to this path with another query
+ * (`?sort=old`) counts as this page, for motion.mjs's click chain (#311).
+ */
+export function offPathLink(e) {
+  const a = e.closest('a[href], area[href]');
+  if (!a) return null;
+  const href = a.getAttribute('href');
+  let url;
+  try {
+    url = new URL(href, location.href);
+  } catch {
+    return null;
+  }
+  if (url.protocol === 'javascript:') return null;
+  if (!['http:', 'https:', 'file:'].includes(url.protocol)) return href;
+  return url.origin + url.pathname === location.origin + location.pathname ? null : href;
+}
+
+/**
+ * In the page: the text shown now, in reading order, one entry per element
+ * with text of its own (first 80 characters), for what a click chain changed
+ * when the page loaded again (#311): ids from visibleNow don't survive a load.
+ */
+export function readingOrder() {
+  const texts = [];
+  for (const e of document.body.querySelectorAll('*')) {
+    if (/^(SCRIPT|STYLE|NOSCRIPT|TEMPLATE)$/.test(e.tagName)) continue;
+    const own = [...e.childNodes].filter((n) => n.nodeType === 3).map((n) => n.textContent).join(' ').trim().replace(/\s+/g, ' ');
+    if (!own) continue;
+    const r = e.getBoundingClientRect();
+    if (!r.width || !r.height) continue;
+    if (e.checkVisibility && !e.checkVisibility({ checkOpacity: true, checkVisibilityCSS: true })) continue;
+    texts.push(own.length > 80 ? `${own.slice(0, 80)}…` : own);
+  }
+  return texts;
 }
 
 /** An element's short label: tag, id, first classes and text. */
