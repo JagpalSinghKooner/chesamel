@@ -1,0 +1,53 @@
+name: Review sweep
+
+# The review sweep on events (#325). GitHub's `schedule` drops most runs here
+# (review.yml's 15-minute sweep fired once in about 90 slots on 3 to 4 Dec,
+# #265), so the same sweep (#219) also runs on every finished CI run and every
+# label change. Each is a later event than the one a dropped review missed, so
+# a drop of that event doesn't drop the sweep with it. review.yml's schedule
+# stays as a backup.
+#
+# No secret. The sweep starts review.yml by `workflow_dispatch` with
+# `sweep: true` (the same path as a review by hand) or re-runs a red first CI
+# attempt once. It skips a head whose CI finished under SWEEP_GRACE_MINUTES ago,
+# so it never races the review that CI run's own event is starting. Rules in
+# sweepAction (review-rules.ts), tests in
+# tests/site-agents-review-sweep-events.spec.ts.
+
+on:
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
+  issues:
+    types: [labeled]
+
+permissions: {}
+
+concurrency:
+  group: review-sweep
+  cancel-in-progress: false
+
+jobs:
+  sweep:
+    name: Sweep
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      actions: write # Q7's one CI re-run, and starting review.yml for a missed review
+      checks: read
+      contents: read
+      pull-requests: read
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: main
+          persist-credentials: false
+          sparse-checkout: .github/agents
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .node-version
+
+      - run: node .github/agents/review-sweep.ts
+        env:
+          GITHUB_TOKEN: ${{ github.token }}

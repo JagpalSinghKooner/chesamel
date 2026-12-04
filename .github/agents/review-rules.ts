@@ -167,6 +167,13 @@ export const shouldRetry = (ciConclusion: string, attempt: number, manual: boole
 export const SWEEP_CRON = '7,22,37,52 * * * *';
 
 /**
+ * Minutes after CI finishes before the sweep acts on it (#325). The sweep also
+ * runs on every finished CI run, so without this it would race the review that
+ * same event is starting, and start a second one.
+ */
+export const SWEEP_GRACE_MINUTES = 10;
+
+/**
  * Every review run's title names its pull request (review.yml's `run-name`):
  * `Agent review: #12`, `Agent review: #12 by hand`, `Agent review: #12 swept`.
  * The sweep's own runs are `Agent review: sweep`. Returns the number, or null.
@@ -182,7 +189,7 @@ export interface SweepPull {
   author: string;
   fork: boolean;
   /** The latest CI run for the head commit, or null when CI hasn't run on it. */
-  ci: { id: number; status: string; conclusion: string | null; attempt: number } | null;
+  ci: { id: number; status: string; conclusion: string | null; attempt: number; finishedAt?: string } | null;
   /** chesamel-bot has posted `Agent review` on the head commit. */
   reviewed: boolean;
   /** A review run for this pull request is queued or running. */
@@ -202,13 +209,15 @@ export type SweepAction = { do: 'review' } | { do: 'retry'; run: number } | { do
  * say `review` or `red`, so a head still waiting on a check is left for the
  * next sweep instead of starting a run that only skips.
  */
-export function sweepAction(p: SweepPull): SweepAction {
+export function sweepAction(p: SweepPull, now = Date.now()): SweepAction {
   if (!(REVIEWED_AUTHORS as readonly string[]).includes(p.author)) return { do: 'skip', why: `opened by ${p.author}: not reviewed (Q1)` };
   if (p.fork) return { do: 'skip', why: 'comes from a fork' };
   if (p.reviewed) return { do: 'skip', why: 'already has `Agent review` on its head' };
   if (p.running) return { do: 'skip', why: 'a review run is already queued or running' };
   if (!p.ci) return { do: 'skip', why: 'CI has not run on its head' };
   if (p.ci.status !== 'completed') return { do: 'skip', why: `CI is ${p.ci.status}` };
+  if (p.ci.finishedAt && now - Date.parse(p.ci.finishedAt) < SWEEP_GRACE_MINUTES * 60_000)
+    return { do: 'skip', why: `CI finished under ${SWEEP_GRACE_MINUTES} minutes ago: its own review may still be starting` };
   if (shouldRetry(p.ci.conclusion ?? '', p.ci.attempt, false)) return { do: 'retry', run: p.ci.id };
   if (redReasons(p.checks).length || ciGreen(p.checks)) return { do: 'review' };
   return { do: 'skip', why: "the CI checks aren't all finished yet" };
