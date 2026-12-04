@@ -28,8 +28,7 @@ const { id, section, panel = false } = Astro.props;
 const { heading, eyebrow, text, image, tone, layout, items, links } = section;
 // The heading and the cards take the band's colours (a surface band is light).
 const onTone = onBand(tone);
-// Beside rows of cards (Culture's Work Benefits) live's buttons are its larger 20px ones.
-const actions = linkTones(links, tone).map((a) => (layout === 'rows' ? { ...a, size: 'lg' as const } : a));
+const actions = linkTones(links, tone);
 const beside = !panel && (layout === 'beside' || layout === 'rows');
 ---
 

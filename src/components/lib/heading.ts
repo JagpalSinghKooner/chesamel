@@ -31,9 +31,6 @@ export const heroTitle = 'type-heading-1';
 // The title of an Insight's own page: a Blog Post, Podcast, Webinar, Report or
 // Case Study. Live's 51.84px, 33.45px on phones.
 export const insightTitle = 'type-heading-1 text-insight-title-phone lg:text-insight-title';
-// The title of an open role's page, as live's: 52px, 44.58px on phones
-// (type-heading-2's own sizes), semibold and black.
-export const openRoleTitle = 'type-heading-2 font-semibold text-open-role-title';
 // Heading 3 at 20px: the heading of a card or a step.
 export const heading3Small = 'type-heading-3 text-xl';
 // Heading 3 at 24px: the heading of a panel, a tab or a Podcast episode.

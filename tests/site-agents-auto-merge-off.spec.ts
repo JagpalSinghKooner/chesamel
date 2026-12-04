@@ -63,21 +63,25 @@ test.describe("status.yml's auto-merge-off job (#286)", () => {
     expect(job.if).toContain("contains(github.event.pull_request.labels.*.name, 'agent-pr')");
   });
 
-  test("runs main's script with github.token and Pull requests write, never the pull request's code", () => {
-    expect(job.permissions).toEqual({ contents: 'read', 'pull-requests': 'write' });
-    expect(job.environment).toBeUndefined();
+  test("runs main's script with chesamel-bot's App token (Contents and Pull requests write), never the pull request's code", () => {
+    // #308/#321: github.token was refused (run 47205435687), so the job mints chesamel-bot's token.
+    expect(job.permissions).toEqual({});
+    expect(job.environment).toBe('agents');
+    const mint = job.steps.find((s: { uses?: string }) => s.uses?.startsWith('actions/create-github-app-token'));
+    expect(Object.keys(mint.with).filter((k) => k.startsWith('permission-')).sort()).toEqual(['permission-contents', 'permission-pull-requests']);
     const checkout = job.steps.find((s: { uses?: string }) => s.uses?.startsWith('actions/checkout'));
     expect(checkout.with.ref).toBe('main');
     expect(checkout.with['persist-credentials']).toBe(false);
     const run = job.steps.find((s: { run?: string }) => s.run);
     expect(run.run).toBe('node .github/agents/auto-merge-off.ts');
-    expect(run.env.GITHUB_TOKEN).toBe('${{ github.token }}');
+    expect(run.env.GITHUB_TOKEN).toBe('${{ steps.token.outputs.token }}');
     expect(text).not.toMatch(/github\.event\.pull_request\.head/);
   });
 
   test("the status job is unchanged: its own token still writes Issues only", () => {
     expect(workflow.jobs.status.permissions).toEqual({});
-    expect(text).not.toMatch(/permission-(contents|pull-requests|actions|checks):/);
+    const mint = workflow.jobs.status.steps.find((s: { uses?: string }) => s.uses?.startsWith('actions/create-github-app-token'));
+    expect(Object.keys(mint.with).filter((k) => k.startsWith('permission-'))).toEqual(['permission-issues']);
   });
 });
 

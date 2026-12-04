@@ -8,6 +8,7 @@ export const typeSizes = [
   'hero-home',
   'hero',
   'hero-phone',
+  'heading-2',
   'heading-2-phone',
   'quote',
   'quote-phone',

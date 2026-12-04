@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test';
-import { HOLD_MARKER, closedEarlyComment, liftedBy, productionHold, readHoldInput, type CheckRun, type HoldInput, type RedIssue } from '../.github/policy/hold';
+import { HOLD_MARKER, closedEarlyComment, liftedBy, productionHold, readUncheckedHoldInput, type CheckRun, type HoldInput, type RedIssue } from '../.github/policy/hold';
 
 // #255: a production-check pass lifts the hold only if its run started after
 // the newest red issue opened (`run_started_at`, so a re-run counts). The
@@ -78,14 +78,14 @@ test('the newest red issue to open sets the bar, not an older one', () => {
   expect(productionHold({ issues: [older, red()], runs, head: HEAD })).toEqual({ issue: 244, open: false, sha: HEAD });
 });
 
-test("readHoldInput passes GitHub's created_at and run_started_at through to the rule", async () => {
+test("readUncheckedHoldInput passes GitHub's created_at and run_started_at through to the rule", async () => {
   const answers: Record<string, unknown> = {
     '/issues': [red()],
     '/commits/main': { sha: HEAD },
     '/actions/': { workflow_runs: [run(HEAD, PUSH_PASS)] },
   };
   const get = (async (path: string) => answers[Object.keys(answers).find((k) => path.startsWith(k))!]) as <T>(path: string) => Promise<T>;
-  const input = await readHoldInput(get);
+  const input = await readUncheckedHoldInput(get);
   expect(input.issues[0].created_at).toBe(OPENED);
   expect(input.runs[0].run_started_at).toBe(PUSH_PASS);
   expect(productionHold(input)).toEqual({ issue: 244, open: false, sha: HEAD });

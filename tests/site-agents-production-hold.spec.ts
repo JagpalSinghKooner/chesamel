@@ -9,7 +9,7 @@ import {
   closedEarlyComment,
   liftedBy,
   productionHold,
-  readHoldInput,
+  readUncheckedHoldInput,
   type CheckRun,
   type HoldInput,
   type RedIssue,
@@ -100,7 +100,7 @@ test('a pull request labelled production-red is not an issue', () => {
 
 // Reading it from GitHub
 
-test('readHoldInput reads only the issues when none closed or one is open, else main and the check runs', async () => {
+test('readUncheckedHoldInput reads only the issues when none closed or one is open, else main and the check runs', async () => {
   const calls: string[] = [];
   const get = (answers: Record<string, unknown>) =>
     (async (path: string) => {
@@ -108,11 +108,11 @@ test('readHoldInput reads only the issues when none closed or one is open, else 
       const key = Object.keys(answers).find((k) => path.startsWith(k))!;
       return answers[key];
     }) as <T>(path: string) => Promise<T>;
-  await readHoldInput(get({ '/issues': [] }));
-  await readHoldInput(get({ '/issues': [issue(1, { state: 'open', closed_at: null })] }));
+  await readUncheckedHoldInput(get({ '/issues': [] }));
+  await readUncheckedHoldInput(get({ '/issues': [issue(1, { state: 'open', closed_at: null })] }));
   expect(calls).toEqual(['/issues?state=all&labels=production-red&per_page=100', '/issues?state=all&labels=production-red&per_page=100']);
   calls.length = 0;
-  const input = await readHoldInput(get({ '/issues': [issue(210)], '/commits/main': { sha: 'head' }, '/actions/': { workflow_runs: [run('head', '2026-12-02T21:00:00Z')] } }));
+  const input = await readUncheckedHoldInput(get({ '/issues': [issue(210)], '/commits/main': { sha: 'head' }, '/actions/': { workflow_runs: [run('head', '2026-12-02T21:00:00Z')] } }));
   expect(calls.slice(1)).toEqual(['/commits/main', '/actions/workflows/production-check.yml/runs?branch=main&event=push&per_page=100']);
   expect(input.head).toBe('head');
   expect(CHECK_WORKFLOW).toBe(AGENTS_CHECK_WORKFLOW);

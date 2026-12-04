@@ -91,21 +91,38 @@ jobs:
   # `pull_request_target` labeled event this file already runs on, so no new
   # Actions policy (#264). Every site adds the label with chesamel-bot's App
   # token or by hand, which fires the event; a github.token label wouldn't.
-  # The rules are in .github/agents/auto-merge-off-rules.ts. Auto-merge not on
-  # is a notice, never a failure. It never checks out the pull request, and
-  # uses the job's github.token, not chesamel-bot's.
+  # #308: `needs-human` added to a ticket (the `issues` labeled event, also
+  # already here) does the same for the ticket's open `agent-pr` pull requests
+  # (head branch `<n>-…`), since a fix-round stop labels the ticket only.
+  # The rules are in .github/agents/auto-merge-off-rules.ts. Auto-merge not on,
+  # or no open agent-pr pull request, is a notice, never a failure. It never
+  # checks out a pull request. #321: it runs with chesamel-bot's App token,
+  # minted here as the status job does: the job's github.token was refused by
+  # disablePullRequestAutoMerge ("Resource not accessible by integration", run
+  # 47205435687). So the job's own github.token needs no permissions.
   auto-merge-off:
     name: Turn auto-merge off on needs-human
     if: >-
-      github.event_name == 'pull_request_target' && github.event.action == 'labeled' &&
-      github.event.label.name == 'needs-human' &&
-      contains(github.event.pull_request.labels.*.name, 'agent-pr')
+      (github.event_name == 'pull_request_target' && github.event.action == 'labeled' &&
+        github.event.label.name == 'needs-human' &&
+        contains(github.event.pull_request.labels.*.name, 'agent-pr')) ||
+      (github.event_name == 'issues' && github.event.action == 'labeled' &&
+        github.event.label.name == 'needs-human')
     runs-on: ubuntu-latest
     timeout-minutes: 5
-    permissions:
-      contents: read
-      pull-requests: write # disablePullRequestAutoMerge only
+    environment: agents
+    permissions: {}
     steps:
+      - id: token
+        uses: actions/create-github-app-token@v3
+        with:
+          app-id: ${{ secrets.CHESAMEL_BOT_APP_ID }}
+          private-key: ${{ secrets.CHESAMEL_BOT_PRIVATE_KEY }}
+          # disablePullRequestAutoMerge: the Role workflows' Report jobs turn
+          # auto-merge on with these two (`gh pr merge --auto`).
+          permission-contents: write
+          permission-pull-requests: write
+
       - uses: actions/checkout@v7
         with:
           ref: main
@@ -118,4 +135,4 @@ jobs:
 
       - run: node .github/agents/auto-merge-off.ts
         env:
-          GITHUB_TOKEN: ${{ github.token }}
+          GITHUB_TOKEN: ${{ steps.token.outputs.token }}

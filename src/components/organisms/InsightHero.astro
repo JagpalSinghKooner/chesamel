@@ -23,7 +23,8 @@
 // The default slot follows the Pillar line (a Case Study's excerpt). Site
 // search (#13) indexes the title, not the breadcrumb, Pillar or meta row.
 //
-// On phones the meta row stacks, one item a line, as live's. As on live, the
+// Below 768px the meta row stacks, one item a line; from 768px it is one
+// row that never wraps, as live's (ticket 229). As on live, the
 // hero is at least 520px tall with live's header (416px
 // below ours from 1024px, 448px on phones) and grows with its content. Its
 // title starts where live's does, 173px under the header (86px on phones,
@@ -36,7 +37,7 @@ import Icon from '../atoms/Icon.astro';
 import PillarLabel from '../atoms/PillarLabel.astro';
 import Chip from '../atoms/Chip.astro';
 import Breadcrumb from '../molecules/Breadcrumb.astro';
-import { insightTitle, openRoleTitle, type HeadingLevel } from '../lib/heading';
+import { insightTitle, type HeadingLevel } from '../lib/heading';
 import { insightRings } from '../lib/rings';
 import type { Trail } from '../lib/trails';
 import type { IconName } from '../../design-system/icons';
@@ -62,8 +63,15 @@ interface Props {
 
 const { title, pillar, trail, meta = [], chips = [], rings = 'pillar', headingLevel = 1, id = 'insight-hero' } = Astro.props;
 const hasMeta = meta.length > 0 || chips.length > 0;
-const openRole = rings === 'role';
 const headingId = `${id}-heading`;
+// An open role's hero, as live's (ticket 229): a black 52px title (44.58px on
+// phones), and a 16px meta row (14.61px on phones) in the heading grey with
+// Indigo icons. An Insight's: its own title size and a 20px row (18.15px on
+// phones) with grey icons.
+const role = rings === 'role';
+const titleClass = role ? 'type-heading-1 text-heading-2-phone lg:text-heading-2 text-role-title' : insightTitle;
+const metaText = role ? 'text-small-phone text-heading lg:text-base' : 'text-meta-phone leading-none lg:text-xl';
+const iconColour = role ? 'text-emphasis' : 'text-subtle';
 ---
 
 <Band
@@ -74,24 +82,21 @@ const headingId = `${id}-heading`;
   class="flex min-h-112 flex-col lg:min-h-104"
   data-component="insight-hero"
 >
-  {openRole ? <BrandmarkRings on="role" class={insightRings} /> : pillar && <BrandmarkRings accent={labelAccents[pillar]} class={insightRings} />}
+  {role ? <BrandmarkRings on="role" class={insightRings} /> : pillar && <BrandmarkRings accent={labelAccents[pillar]} class={insightRings} />}
   {/* Full width: a flex item with auto margins would shrink to its text. */}
   <Container class="w-full">
     {/* The text keeps clear of the rings, so none of it sits on them (AA): on
         phones it stops 112px short of the edge, where the rings begin; from
         1024px its column ends where live's rings begin at 1440px. */}
     <div class="pe-28 lg:max-w-insight-text lg:pe-0" data-hero-text>
-      <Heading level={headingLevel} id={headingId} class={openRole ? openRoleTitle : insightTitle}>{title}</Heading>
+      <Heading level={headingLevel} id={headingId} class={titleClass}>{title}</Heading>
       {pillar && <PillarLabel pillar={pillar} class="mt-4" />}
       <slot />
       {
         hasMeta && (
           <ul
             data-pagefind-ignore
-            class:list={[
-              'flex flex-col gap-x-12 gap-y-3 font-medium sm:flex-row sm:flex-wrap sm:items-center',
-              openRole ? 'mt-10 text-small-phone text-heading lg:text-base' : 'mt-5 text-meta-phone leading-none lg:mt-16 lg:text-xl',
-            ]}
+            class:list={['flex flex-col gap-x-12 gap-y-3 font-medium md:flex-row md:flex-nowrap md:items-center', role ? 'mt-10' : 'mt-5 lg:mt-16', metaText]}
             data-meta
           >
             {chips.length > 0 && (
@@ -104,8 +109,8 @@ const headingId = `${id}-heading`;
               </li>
             )}
             {meta.map((item) => (
-              <li class:list={['flex items-center', openRole ? 'gap-2' : 'gap-2.5']}>
-                <Icon name={item.icon} class:list={['size-5 shrink-0', openRole ? 'text-emphasis' : 'text-subtle']} />
+              <li class:list={['flex items-center', role ? 'gap-2' : 'gap-2.5']}>
+                <Icon name={item.icon} class:list={['size-5 shrink-0', iconColour]} />
                 {item.datetime ? <time datetime={item.datetime}>{item.text}</time> : item.text}
               </li>
             ))}
