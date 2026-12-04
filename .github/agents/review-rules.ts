@@ -2,7 +2,7 @@
 // tests/site-agents-review.spec.ts can run them on fixtures. The scripts that
 // call them, all from .github/workflows/review.yml:
 //
-//   review-sweep.ts    sweep job    every 15 minutes, starts reviews workflow_run missed (#219)
+//   review-sweep.ts    sweep job    on CI finishes, labels (#325) and a 15-minute schedule, starts reviews workflow_run missed (#219)
 //   review-gate.ts     gate job     which pull request, red checks, the one CI retry (Q7)
 //   review-context.ts  review job   the Reviewer's pre-filtered prompt file
 //   verdict.ts         verdict job  validates the output, posts `Agent review`, wakes or escalates
