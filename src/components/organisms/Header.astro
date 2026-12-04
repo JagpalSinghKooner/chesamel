@@ -75,9 +75,12 @@ const featured = (first: boolean) => [
         column, and the nav starts the panel's 7% gap after it, so the nav lines
         up with the panel's link grid at x 362, as live's (#87). */}
     <div class="flex shrink-0 lg:w-48">
-      <a href="/" aria-label="Chesamel home" class="-ml-2 flex shrink-0 rounded-md focus-visible:outline-2 focus-visible:outline-inverse group-data-[tone=light]/header:focus-visible:outline-heading">
-        <span class="flex group-data-[tone=light]/header:hidden"><Logo variant="lockup" tone="on-dark" height={32} /></span>
-        <span class="hidden group-data-[tone=light]/header:flex"><Logo variant="lockup" tone="on-light" height={32} /></span>
+      {/* Live's logo: 160px wide (46px tall), 120px (about 35px) below lg,
+          flush with the row's left edge and nothing around it (ticket 271,
+          measure.mjs /what-we-do/: `img 80,28 160x46` and `img 20,19 120x35`). */}
+      <a href="/" aria-label="Chesamel home" class="flex shrink-0 rounded-sm focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-inverse group-data-[tone=light]/header:focus-visible:outline-heading">
+        <span class="flex group-data-[tone=light]/header:hidden"><Logo variant="lockup" tone="on-dark" size="w-30 lg:w-40" /></span>
+        <span class="hidden group-data-[tone=light]/header:flex"><Logo variant="lockup" tone="on-light" size="w-30 lg:w-40" /></span>
       </a>
     </div>
 
