@@ -125,6 +125,23 @@
   --ease-card: ease;
   --transition-property-max-height: max-height;
 
+  /* #87: the header's mega menu, as live's. Its featured buttons' 15px text
+     (from lg), the header controls' 14.15px text in the phone menu, the 7%
+     gap between the featured buttons and the link grid, and the grid's 7.5px
+     top padding. */
+  --text-mega-feature: 0.9375rem;
+  --text-mega-feature--line-height: 1;
+  --text-control-phone: 0.8841rem;
+  --text-control-phone--line-height: 1;
+  --spacing-mega-menu: 7%;
+  --spacing-mega-links: 0.46875rem;
+  /* The open phone menu: the screen under the 73px header. */
+  --spacing-phone-menu-open: calc(100dvh - 4.5625rem);
+  /* The header's items, controls and look change on live's CSS `ease` and
+     `ease-in-out`. */
+  --ease-header: ease;
+  --ease-header-control: ease-in-out;
+
   /* #68: the space between an Our Approach drawing and its text on phones,
      live's 7.8px at 390px (24px from lg is gap-6). */
   --spacing-card-icon-phone: 0.4875rem;

@@ -10,24 +10,32 @@ export interface Link {
   href: string;
 }
 
+// A header section, as live's mega menu has it (#87): its label links to the
+// section's own page, and its panel shows the featured links as buttons (the
+// first filled Lime, a second outlined) beside a grid of the rest. The phone
+// menu lists only `links` under each label. Wording copied from live.
 export interface NavSection {
   label: string;
+  href: string;
+  featured: Link[];
   links: Link[];
 }
 
 export const mainNav: NavSection[] = [
   {
     label: 'Who we are',
+    href: '/who-we-are/',
+    featured: [{ label: 'Who We Are', href: '/who-we-are/' }],
     links: [
-      { label: 'Who We Are', href: '/who-we-are/' },
       { label: 'Our Teams', href: '/who-we-are/our-team/' },
       { label: 'Our Network', href: '/who-we-are/network/' },
     ],
   },
   {
     label: 'What we do',
+    href: '/what-we-do/',
+    featured: [{ label: 'What We Do', href: '/what-we-do/' }],
     links: [
-      { label: 'What We Do', href: '/what-we-do/' },
       { label: 'Digital Transformation', href: '/services/digital-transformation/' },
       { label: 'Investments & Impact Transformation', href: '/services/investment-impact-transformation/' },
       { label: 'Hybrid Workforce', href: '/services/hybrid-workforce/' },
@@ -36,9 +44,12 @@ export const mainNav: NavSection[] = [
   },
   {
     label: 'Insights',
-    links: [
+    href: '/insights/',
+    featured: [
       { label: 'All our Insights', href: '/insights/' },
       { label: 'View Industries', href: '/industries/' },
+    ],
+    links: [
       { label: 'News', href: '/insights/blog/' },
       { label: 'Webinars', href: '/insights/webinars/' },
       { label: 'Podcast', href: '/insights/podcasts/' },
@@ -47,11 +58,20 @@ export const mainNav: NavSection[] = [
   },
   {
     label: 'Culture & Careers',
+    href: '/culture/',
+    featured: [{ label: 'Our Values', href: '/culture/' }],
     links: [
-      { label: 'Our Values', href: '/culture/' },
+      { label: 'Culture', href: '/culture/' },
       { label: 'Careers', href: '/careers/' },
     ],
   },
+];
+
+// The two buttons at the foot of live's phone menu, above its controls: the
+// first outlined, the second filled Lime.
+export const phoneMenuLinks: Link[] = [
+  { label: 'View Industries', href: '/industries/' },
+  { label: 'All our Services', href: '/what-we-do/' },
 ];
 
 export const contactLink: Link = { label: 'Let’s Talk', href: '/contact/' };

@@ -16,12 +16,12 @@
 // exist only in a build, not under `astro dev`.
 //
 // The button is the header's tinted control, square, and as tall as the Qatar
-// link beside it (40px; live's controls are 48px). It stays tinted darker
-// while the panel is open, as live's does.
+// link beside it: 48px, as live's (#87). It stays tinted darker while the
+// panel is open, as live's does.
 import { Dialog, DialogClose, DialogDescription, DialogOverlay, DialogPortal, DialogTrigger } from '@/components/ui/dialog';
 import Container from '../atoms/Container.astro';
 import Icon from '../atoms/Icon.astro';
-import { focusOutline, headerControl, headerTint, textLink } from '../lib/button';
+import { focusOutline, headerControl, headerMenuTint, textLink } from '../lib/button';
 import { underHeader } from '../lib/header';
 ---
 
@@ -29,8 +29,8 @@ import { underHeader } from '../lib/header';
   <DialogTrigger
     class:list={[
       ...headerControl,
-      headerTint,
-      'size-10 justify-center p-0 aria-expanded:bg-control-on-dark-hover group-data-[tone=light]/header:aria-expanded:bg-border',
+      headerMenuTint,
+      'size-12 justify-center p-0 aria-expanded:bg-header-control-on-light-hover lg:group-data-[tone=dark]/header:aria-expanded:bg-control-on-dark-hover',
     ]}
     aria-label="Search"
   >

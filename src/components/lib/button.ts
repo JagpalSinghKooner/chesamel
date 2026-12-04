@@ -10,14 +10,20 @@ export const brandButton = 'h-auto justify-start whitespace-normal font-semibold
 // Fulldev's `outline-none` clears the outline style, so this sets it again.
 export const focusOutline = 'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-solid';
 
-// The header's controls (Header, SiteSearch). They change colour at once on
-// hover, with no transition.
-export const headerControl = [brandButton, focusOutline, 'text-sm transition-none'];
+// The header's controls (Header, SiteSearch), as live's (#87): 48px tall,
+// 16px text from lg (14.15px in the phone menu), changing over 0.3s
+// ease-in-out.
+export const headerControl = [brandButton, focusOutline, 'h-12 text-control-phone lg:text-base transition-all duration-300 ease-header-control'];
 
-// The tinted ones: the Menu button, the Qatar link and the search button.
-// Translucent on the dark header, grey on the white one (its `data-tone`).
+// The Menu button: translucent on the dark header, grey on the white one
+// (its `data-tone`). Live's "Menu" is 14.44px bold.
 export const headerTint =
-  'gap-2 rounded-md border-0 bg-control-on-dark px-4 py-2.5 text-inverse hover:bg-control-on-dark-hover focus-visible:outline-inverse group-data-[tone=light]/header:bg-control-on-light group-data-[tone=light]/header:text-heading group-data-[tone=light]/header:hover:bg-border group-data-[tone=light]/header:focus-visible:outline-heading';
+  'gap-2 rounded-md border-0 bg-control-on-dark px-4 text-copy-phone font-bold text-inverse hover:bg-control-on-dark-hover focus-visible:outline-inverse group-data-[tone=light]/header:bg-control-on-light group-data-[tone=light]/header:text-heading group-data-[tone=light]/header:hover:bg-header-control-on-light-hover group-data-[tone=light]/header:focus-visible:outline-heading';
+
+// The Qatar link and the search button: grey in the phone menu (always
+// light) and on the white header, translucent on the dark header from lg.
+export const headerMenuTint =
+  'gap-2 rounded-md border-0 bg-control-on-light px-4 text-heading hover:bg-header-control-on-light-hover focus-visible:outline-heading lg:group-data-[tone=dark]/header:bg-control-on-dark lg:group-data-[tone=dark]/header:text-inverse lg:group-data-[tone=dark]/header:hover:bg-control-on-dark-hover lg:group-data-[tone=dark]/header:focus-visible:outline-inverse';
 
 // cta: the call to action (live's Lime), on dark bands
 // primary: Indigo, on any background
