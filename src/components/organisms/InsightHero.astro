@@ -14,7 +14,10 @@
 //   chips  facts shown as Chips at the start of the meta row: an open
 //          role's "Hybrid", "Full-Time"
 //   rings  pillar (default): in the Pillar's accent, none without one;
-//          role: solid Indigo, as live's open-role hero
+//          role: solid Indigo, as live's open-role hero, which also takes
+//          live's open-role title (52px, 44.58px on phones, black) and meta
+//          row (16px, 14.61px on phones, Indigo icons, 40px under the
+//          title)
 //   headingLevel  1 on a page; lower where the hero is shown as a sample
 //   id     keeps the heading's id unique when shown as a sample
 // The default slot follows the Pillar line (a Case Study's excerpt). Site
@@ -79,7 +82,7 @@ const iconColour = role ? 'text-emphasis' : 'text-subtle';
   class="flex min-h-112 flex-col lg:min-h-104"
   data-component="insight-hero"
 >
-  {rings === 'role' ? <BrandmarkRings on="role" class={insightRings} /> : pillar && <BrandmarkRings accent={labelAccents[pillar]} class={insightRings} />}
+  {role ? <BrandmarkRings on="role" class={insightRings} /> : pillar && <BrandmarkRings accent={labelAccents[pillar]} class={insightRings} />}
   {/* Full width: a flex item with auto margins would shrink to its text. */}
   <Container class="w-full">
     {/* The text keeps clear of the rings, so none of it sits on them (AA): on
@@ -91,7 +94,11 @@ const iconColour = role ? 'text-emphasis' : 'text-subtle';
       <slot />
       {
         hasMeta && (
-          <ul data-pagefind-ignore class:list={['mt-5 flex flex-col gap-x-12 gap-y-3 font-medium md:flex-row md:flex-nowrap md:items-center lg:mt-16', metaText]} data-meta>
+          <ul
+            data-pagefind-ignore
+            class:list={['flex flex-col gap-x-12 gap-y-3 font-medium md:flex-row md:flex-nowrap md:items-center', role ? 'mt-10' : 'mt-5 lg:mt-16', metaText]}
+            data-meta
+          >
             {chips.length > 0 && (
               <li>
                 <ul class="flex flex-wrap gap-3">
@@ -102,7 +109,7 @@ const iconColour = role ? 'text-emphasis' : 'text-subtle';
               </li>
             )}
             {meta.map((item) => (
-              <li class="flex items-center gap-2.5">
+              <li class:list={['flex items-center', role ? 'gap-2' : 'gap-2.5']}>
                 <Icon name={item.icon} class:list={['size-5 shrink-0', iconColour]} />
                 {item.datetime ? <time datetime={item.datetime}>{item.text}</time> : item.text}
               </li>
