@@ -2,7 +2,7 @@
 date: 2026-12-04
 ticket: 369
 cost: three local test runs in the rebase run (a few minutes); may cost a red `Build and test` attempt on CI
-followUp: none
+followUp: Fixed in pull request #397 (reduced motion in the test)
 ---
 
 ## What happened
@@ -11,4 +11,4 @@ In the rebase run on pull request #397, `npx playwright test tests/breadcrumb-co
 
 ## Workaround
 
-None in this run: mode `rebase` changes nothing but the merge. A fix would wait for the strip's `data-in-view` (or turn motion off) before running axe in `tests/breadcrumb-colours.spec.ts`.
+Mode `rebase` changed nothing but the merge. Fixed in pull request #397's next fix run: `tests/breadcrumb-colours.spec.ts` calls `page.emulateMedia({ reducedMotion: 'reduce' })` before loading the page, so `Base.astro` adds no `motion` class, the scroll reveal's opacity never applies, and axe samples the strip at full opacity. The test also checks `html` has no `motion` class before it measures. With it, `npx playwright test tests/breadcrumb-colours.spec.ts --repeat-each 4` passed 16 of 16.
