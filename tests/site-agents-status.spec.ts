@@ -248,7 +248,8 @@ test.describe('status.yml (#77)', () => {
     expect(yml).toContain('environment: agents');
     expect(yml).toContain('ref: main');
     expect(yml).toContain('permission-issues: write');
-    expect(yml).not.toMatch(/permission-(contents|pull-requests|actions|checks):/);
+    // #308: only the auto-merge-off job, after it, asks for Contents and Pull requests write.
+    expect(yml.split(/^  auto-merge-off:/m)[0]).not.toMatch(/permission-(contents|pull-requests|actions|checks):/);
     expect(yml).not.toMatch(/github\.event\.pull_request\.head/);
   });
 
