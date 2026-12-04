@@ -53,6 +53,9 @@ const steps = {
   // The top of an Insight's own hero under the header: live's 159/276px title
   // less its header (73/103px), #44.
   '86/173': ['pt-21.5 lg:pt-43.25', 'pb-21.5 lg:pb-43.25'],
+  // The top of an open role's hero under the header: live's 172/284px title
+  // less its header (73/103px), ticket 342.
+  '99/181': ['pt-24.75 lg:pt-45.25', 'pb-24.75 lg:pb-45.25'],
   // Live's 85/160px: the closing call to action.
   '85/160': ['pt-21.25 lg:pt-40', 'pb-21.25 lg:pb-40'],
   // Live's 90/160px: What We Do's "Why Us".

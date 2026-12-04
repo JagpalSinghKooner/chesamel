@@ -28,7 +28,8 @@
 // hero is at least 520px tall with live's header (416px
 // below ours from 1024px, 448px on phones) and grows with its content. Its
 // title starts where live's does, 173px under the header (86px on phones,
-// #65), with at least 40px under a meta row, 128px without one.
+// #65; an open role's 181px, 99px on phones, ticket 342), with at least 40px under
+// a meta row, 128px without one.
 import Band from '../atoms/Band.astro';
 import BrandmarkRings from '../atoms/BrandmarkRings.astro';
 import Container from '../atoms/Container.astro';
@@ -77,7 +78,7 @@ const iconColour = role ? 'text-emphasis' : 'text-subtle';
 <Band
   labelledby={headingId}
   tone="muted"
-  space={{ top: '86/173', bottom: hasMeta ? '40' : '128' }}
+  space={{ top: role ? '99/181' : '86/173', bottom: hasMeta ? '40' : '128' }}
   layered
   class="flex min-h-112 flex-col lg:min-h-104"
   data-component="insight-hero"
