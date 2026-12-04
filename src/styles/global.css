@@ -162,6 +162,12 @@
   --text-heading-2--line-height: 1.1;
   /* Ticket 229: every button's colours change on live's CSS `ease-in-out`. */
   --ease-button: ease-in-out;
+  /* Ticket 358: an open role's side column opening ("/ about the job"), live's
+     14.61px/23.37px on phones and 16px/25.6px from lg. */
+  --text-sidebar-copy-phone: 0.91286875rem;
+  --text-sidebar-copy-phone--line-height: 1.6;
+  --text-sidebar-copy: 1rem;
+  --text-sidebar-copy--line-height: 1.6;
 }
 
 /*
