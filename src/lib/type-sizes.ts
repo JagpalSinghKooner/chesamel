@@ -26,4 +26,5 @@ export const typeSizes = [
   'sort-option',
   'sidebar-copy',
   'sidebar-copy-phone',
+  'heading-3-phone',
 ] as const;
