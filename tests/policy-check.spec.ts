@@ -28,14 +28,17 @@ test('policy: an approval-only failure is marked in the check output, and no oth
   expect(mixed.summary).toContain('**ai-attribution:**');
 });
 
-test('policy: the workflow never checks out or runs the pull request, and holds no secret', () => {
+test('policy: the workflow never checks out or runs the pull request, and holds a secret only in its main-only job', () => {
   const yml = readFileSync('.github/workflows/policy.yml', 'utf8');
   expect(yml).toMatch(/pull_request_target:\n\s+types: \[opened, synchronize\]\n/);
   expect(yml).toMatch(/pull_request_review:\n\s+types: \[submitted\]\n/);
   expect(yml).not.toMatch(/^\s+pull_request:/m);
   expect(yml).toMatch(/ref: main\n/);
   expect(yml).not.toMatch(/head\.(sha|ref)|github\.head_ref|merge_commit/);
-  expect(yml).not.toMatch(/secrets\.|environment:/);
+  // #377: only the posting job holds chesamel-bot's key, through the main-only
+  // `agents` environment; tests/site-agents-policy-as-bot.spec.ts checks it job by job.
+  expect(yml.match(/^\s+environment:/gm)).toHaveLength(1);
+  expect(yml).toMatch(/environment: agents\n/);
   expect(yml).toMatch(/^permissions: \{\}$/m);
   expect(yml).not.toMatch(/npm (ci|install)|npx /);
 });

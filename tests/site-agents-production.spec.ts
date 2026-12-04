@@ -292,7 +292,8 @@ test('production-hold.yml: a production-red change re-runs every Policy check, a
   expect(w).toMatch(/issues:\n\s+types: \[opened, reopened, closed, labeled, unlabeled\]/);
   expect(w).toContain("github.event.label.name == 'production-red'");
   expect(w).toContain("contains(github.event.issue.labels.*.name, 'production-red')");
-  expect(w).toContain('PR_NUMBER=$n node .github/policy/run.ts');
+  // #377: one policy.yml run on main per open pull request, which posts as chesamel-bot.
+  expect(w).toContain('gh workflow run policy.yml --repo "$GITHUB_REPOSITORY" --ref main -f pr="$n"');
   expect(w).toMatch(/ref: main\n/);
   expect(w).not.toMatch(/npm (ci|install)|npx /);
   expect(w).toContain('kind: "manual"');

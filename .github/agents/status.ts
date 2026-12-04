@@ -10,7 +10,7 @@
 
 import { appendFileSync } from 'node:fs';
 import { IN_PROGRESS, NEEDS_HUMAN, NEEDS_INFO, PROJECT_MANAGER, READY, isTrusted, ticketOf } from './engine.ts';
-import { AGENT_REVIEW, BOT_APP, REBASE, roundsUsed, type Head } from './review-rules.ts';
+import { AGENT_REVIEW, BOT_APP, REBASE, fromPolicySource, roundsUsed, type Head } from './review-rules.ts';
 import { findLastRun, type RunInfo } from './consolidation-rules.ts';
 import {
   FAILED_WINDOW_HOURS,
@@ -47,7 +47,8 @@ type Check = CheckRun & { started_at: string; completed_at: string | null; app: 
 
 const checksCache = new Map<string, Check[]>();
 async function checks(sha: string): Promise<Check[]> {
-  if (!checksCache.has(sha)) checksCache.set(sha, (await api<{ check_runs: Check[] }>(`/commits/${sha}/check-runs?filter=all&per_page=100`)).check_runs);
+  // #377: `Policy check` only from chesamel-bot.
+  if (!checksCache.has(sha)) checksCache.set(sha, (await api<{ check_runs: Check[] }>(`/commits/${sha}/check-runs?filter=all&per_page=100`)).check_runs.filter(fromPolicySource));
   return checksCache.get(sha)!;
 }
 

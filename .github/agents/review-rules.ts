@@ -25,6 +25,12 @@ export const CI_CHECKS = ['Build and test', 'URL parity on Preview', 'Cloudflare
 /** The one check a branch behind `main` can fail for work it didn't do (#221 Q10). */
 export const URL_PARITY = 'URL parity on Preview';
 export const POLICY_CHECK = 'Policy check';
+/**
+ * #377: `Policy check` counts only from chesamel-bot, the App the ruleset
+ * requires it from. One posted with GITHUB_TOKEN before #377 (GitHub
+ * Actions) is ignored, so a stale one never hides or overrides the new one.
+ */
+export const fromPolicySource = (c: { name: string; app?: { slug: string } | null }) => c.name !== POLICY_CHECK || c.app?.slug === BOT_APP;
 /** Marks a `Policy check` failure that only the Project Manager's approval clears (#16). Kept in step with .github/policy/policy.ts. */
 export const APPROVAL_ONLY_MARKER = '<!-- policy-check: approval-only -->';
 
