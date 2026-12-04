@@ -6,8 +6,16 @@ import { test, expect, type Locator, type Page } from '@playwright/test';
 const bg = (l: Locator) => l.evaluate((e) => getComputedStyle(e).backgroundColor);
 const colour = (l: Locator) => l.evaluate((e) => getComputedStyle(e).color);
 const box = async (l: Locator) => (await l.boundingBox())!;
-// Waits out live's 0.3s fades before reading a hovered value.
-const settle = (page: Page) => page.waitForTimeout(400);
+// Waits out live's 0.3s fades before reading a hovered value: until no
+// transition or animation that has an end is running (#338; a fixed 400ms
+// read the tile one step short of Indigo on a slow runner). Endless ones,
+// such as the logo marquee, are ignored.
+const settle = (page: Page) =>
+  page.waitForFunction(
+    () => !document.getAnimations().some((a) => a.playState === 'running' && Number.isFinite(a.effect?.getComputedTiming().endTime)),
+    undefined,
+    { timeout: 5000 },
+  );
 
 test.describe('delivery model tiles (Pillar pages)', () => {
   const tiles = (page: Page) => page.locator('[data-component="delivery-model-tile"]');
