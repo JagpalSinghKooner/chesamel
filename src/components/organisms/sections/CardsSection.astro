@@ -76,7 +76,8 @@ const beside = !panel && (layout === 'beside' || layout === 'rows');
           {actions.length > 0 && <ButtonRow actions={actions} class="mt-8 lg:mt-14" />}
         </div>
         {/* min-w-0: a Slider inside a grid column must not widen it. */}
-        <div class:list={['min-w-0', !beside && 'mt-10 lg:mt-14']}>
+        {/* Live's Our Approach steps (`slider`) start 78px under the heading on phones and 139px from 1024px (ticket 274). */}
+        <div class:list={['min-w-0', !beside && (layout === 'slider' ? 'mt-19.5 lg:mt-34.75' : 'mt-10 lg:mt-14')]}>
           <CardList items={items} layout={layout} tone={onTone} labelledby={id} pagerLabel={`${heading} pages`} />
         </div>
       </Container>

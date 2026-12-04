@@ -35,13 +35,19 @@ const lastPage = Math.ceil(items.length / Math.min(perPage, perPagePhone));
 // How each layout draws its cards (SectionCard's variants).
 const variants = { grid: 'ruled', slider: 'row', beside: 'plain', rows: 'benefit', vertical: 'plain', boxes: 'box', paged: 'ruled' } as const;
 const variant = variants[layout];
+// Live's Our Approach steps (`slider`) are 20px apart on phones and 90px from
+// 1024px, so two 595px steps fill its 1280px column (ticket 274). The row is pulled
+// back by the same space the slides are pushed in by; `cn` replaces the
+// Slider's own 24px.
+const stepRow = 'group-data-[orientation=horizontal]/carousel:-ms-5 lg:group-data-[orientation=horizontal]/carousel:-ms-22.5';
+const stepSlide = 'md:basis-1/2 group-data-[orientation=horizontal]/carousel:ps-5 lg:group-data-[orientation=horizontal]/carousel:ps-22.5';
 ---
 
 {
   layout === 'slider' || layout === 'beside' ? (
-    <Slider labelledby={labelledby} tone={sliderTone}>
+    <Slider labelledby={labelledby} tone={sliderTone} rowClass={layout === 'slider' ? stepRow : undefined}>
       {items.map((item) => (
-        <SliderItem class:list={layout === 'beside' ? 'md:basis-1/2 lg:basis-1/3' : 'md:basis-1/2'}>
+        <SliderItem class:list={layout === 'beside' ? 'md:basis-1/2 lg:basis-1/3' : stepSlide}>
           <SectionCard item={item} tone={tone} variant={variant} />
         </SliderItem>
       ))}
