@@ -58,6 +58,7 @@ import YouTube from './icons/youtube.svg';
 import CardDots from './icons/card-dots.svg';
 import SortArrow from './icons/sort-arrow.svg';
 import BioChevron from './icons/bio-chevron.svg';
+import BreadcrumbSlash from './icons/breadcrumb-slash.svg';
 
 export interface IconEntry {
   // An Astro component that draws an <svg>: a Lucide icon or an imported file.
@@ -132,9 +133,13 @@ export const brandIcons = {
 // 400 x 373 viewBox. Live fills them white at 15%; here currentColor does.
 // bio-chevron: the 8 x 5 chevron after live's "read full bio" (ticket 94),
 // copied from live's inline SVG, stroked in currentColor.
+// breadcrumb-slash: the 8 x 16 slash between live's breadcrumb steps (ticket
+// 368), copied from live's inline SVG, stroked 1.75 in currentColor (live
+// strokes it grey at half opacity). Size it w-2 h-4.
 export const patternIcons = {
   'card-dots': solid(CardDots),
   'bio-chevron': outline(BioChevron),
+  'breadcrumb-slash': outline(BreadcrumbSlash),
 };
 
 export type IconName = keyof typeof interfaceIcons | keyof typeof brandIcons | keyof typeof patternIcons;
