@@ -116,7 +116,8 @@ test.describe('when it runs (Q98, Q95)', () => {
 
   test('the model and the pull request read the same pinned diaries commit', () => {
     expect(yml).toContain('diaries: ${{ steps.due.outputs.diaries }}');
-    expect(yml.match(/DIARIES: \$\{\{ needs\.decide\.outputs\.diaries \}\}/g)).toHaveLength(2);
+    // The context file, the schema's enums (#323) and the apply job.
+    expect(yml.match(/DIARIES: \$\{\{ needs\.decide\.outputs\.diaries \}\}/g)).toHaveLength(3);
     expect(yml).toContain('ENTRIES: ${{ needs.decide.outputs.entries }}');
     expect(readFileSync('.github/agents/consolidation-apply.ts', 'utf8')).not.toContain('origin/diaries');
   });

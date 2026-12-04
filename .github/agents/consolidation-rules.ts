@@ -121,9 +121,14 @@ export interface Output {
 /**
  * Checks the answer against what a schema can't: each Role has a folder, each
  * cited entry exists, each Lesson cites at least one entry from this batch,
- * and the outcome fits. Problems mean a red run that posts nothing (Q99).
+ * and the outcome fits. Problems mean a red run that posts nothing (Q99, as
+ * amended by #323: a broken answer only). A repeat's hiccup id that isn't open
+ * in this run is no problem: it is dropped (`drops`, #323's Q2).
  */
-export function parseOutput(raw: string | null | undefined, o: { roles: string[]; batch: string[]; history: string[]; hiccups?: { id: string }[] }): { ok: true; output: Output } | { ok: false; problems: string[] } {
+export function parseOutput(
+  raw: string | null | undefined,
+  o: { roles: string[]; batch: string[]; history: string[]; hiccups?: { id: string }[] },
+): { ok: true; output: Output; drops: HiccupDrop[] } | { ok: false; problems: string[] } {
   let data: unknown;
   try {
     data = JSON.parse(raw ?? '');
@@ -160,8 +165,12 @@ export function parseOutput(raw: string | null | undefined, o: { roles: string[]
   };
   out.lessons.forEach((l, i) => check(l, `lesson ${i + 1}`, false));
   out.flagged.forEach((l, i) => check(l, `flagged ${i + 1}`, true));
-  problems.push(...repeatProblems(out.repeats, o.hiccups ?? []));
-  return problems.length ? { ok: false, problems } : { ok: true, output: out as Output };
+  problems.push(...repeatProblems(out.repeats));
+  if (problems.length) return { ok: false, problems };
+  const output = out as Output;
+  if (!output.repeats) return { ok: true, output, drops: [] };
+  const { repeats, drops } = dropUnknownHiccups(output.repeats, o.hiccups ?? []);
+  return { ok: true, output: { ...output, repeats }, drops };
 }
 
 // ---------------------------------------------------------------- the files
@@ -242,6 +251,8 @@ export function prBody(o: {
   run: string;
   /** #177: the hiccup tickets this run opened, and those over the cap. */
   tickets?: { opened: { number: number; title: string }[]; unopened: Repeat[] };
+  /** #323: hiccup citations dropped from the repeats. */
+  drops?: HiccupDrop[];
 }): string {
   const parts = [
     BATCH_MARK(o.batch),
@@ -266,6 +277,7 @@ export function prBody(o: {
     for (const f of o.flagged) parts.push(`- **${quiet(f.title.trim())}** (${heading(f.role)}): ${prose(f.text)}\n  Clashes with: ${prose(f.clash)}\n  From: ${f.entries.map((e) => `\`${e}\``).join(', ')}`);
   }
   if (o.tickets && (o.tickets.opened.length || o.tickets.unopened.length)) parts.push(ticketsSection(o.tickets.opened, o.tickets.unopened));
+  if (o.drops?.length) parts.push(dropsSection(o.drops));
   parts.push(
     '### Diary entries merged with this pull request',
     'The `diaries` branch is merged in, so every entry above stays searchable on `main` (decision 28).',
@@ -488,13 +500,16 @@ export interface Repeat {
   body: string;
 }
 
-/** Checks the model's repeats against this run's open hiccups; problems, or none. */
-export function repeatProblems(repeats: unknown, open: { id: string }[]): string[] {
+/**
+ * Checks the shape of the model's repeats; problems, or none. Whether each
+ * cited hiccup is open in this run isn't checked here: dropUnknownHiccups
+ * drops one that isn't (#323).
+ */
+export function repeatProblems(repeats: unknown): string[] {
   if (repeats === undefined) return [];
   if (!Array.isArray(repeats)) return ['repeats must be a list'];
   const problems: string[] = [];
   if (repeats.length > MAX_LESSONS) problems.push(`at most ${MAX_LESSONS} repeats`);
-  const known = new Set(open.map((h) => h.id));
   repeats.forEach((r: Partial<Repeat>, i) => {
     const at = `repeat ${i + 1}`;
     if (!r || typeof r !== 'object' || Array.isArray(r)) return problems.push(`${at} isn't an object`);
@@ -509,9 +524,51 @@ export function repeatProblems(repeats: unknown, open: { id: string }[]): string
     }
     if (!Array.isArray(r.hiccups) || r.hiccups.length < 2 || r.hiccups.length > 20) return problems.push(`${at}: hiccups must list 2 to 20 hiccups with one cause`);
     if (new Set(r.hiccups).size !== r.hiccups.length) problems.push(`${at}: a hiccup is cited twice`);
-    for (const h of r.hiccups) if (typeof h !== 'string' || !known.has(h)) problems.push(`${at}: ${JSON.stringify(h)} isn't an open hiccup in this run`);
+    if (r.hiccups.some((h) => typeof h !== 'string')) problems.push(`${at}: each hiccup must be its id, a string`);
   });
   return problems;
+}
+
+/** A hiccup id dropped from a repeat (#323's Q2), and whether the whole repeat went with it. */
+export interface HiccupDrop {
+  /** The repeat's place in the model's answer, from 1. */
+  repeat: number;
+  title: string;
+  /** The ids that aren't open hiccups in this run: miscopied, or closed on main since the model read them. */
+  dropped: string[];
+  /** The ids left; under 2, the repeat itself is dropped. */
+  kept: string[];
+  repeatDropped: boolean;
+}
+
+/**
+ * #323's Q2: a repeat's hiccup id that isn't open in this run is dropped from
+ * it, never failing the answer; a repeat left with fewer than 2 ids is dropped
+ * whole. Every drop is returned, for the run summary and the Lesson pull request.
+ */
+export function dropUnknownHiccups(repeats: Repeat[], open: { id: string }[]): { repeats: Repeat[]; drops: HiccupDrop[] } {
+  const known = new Set(open.map((h) => h.id));
+  const kept: Repeat[] = [];
+  const drops: HiccupDrop[] = [];
+  repeats.forEach((r, i) => {
+    const valid = r.hiccups.filter((h) => known.has(h));
+    const dropped = r.hiccups.filter((h) => !known.has(h));
+    const repeatDropped = valid.length < 2;
+    if (dropped.length) drops.push({ repeat: i + 1, title: r.title, dropped, kept: valid, repeatDropped });
+    if (!repeatDropped) kept.push(dropped.length ? { ...r, hiccups: valid } : r);
+  });
+  return { repeats: kept, drops };
+}
+
+/** The drops (#323), for the run summary and the Lesson pull request; '' when there are none. */
+export function dropsSection(drops: HiccupDrop[]): string {
+  if (!drops.length) return '';
+  const lines = drops.map((d) => {
+    const ids = d.dropped.map((h) => `\`${quiet(h).replace(/`/g, '')}\``).join(', ');
+    const what = d.repeatDropped ? `the whole repeat was dropped (${d.kept.length} valid left, under 2)` : `${d.kept.length} valid kept`;
+    return `- Repeat ${d.repeat}, **${quiet(d.title.trim())}**: dropped ${ids}; ${what}.`;
+  });
+  return ['### Hiccup citations dropped', "Not an open hiccup in this run (miscopied, or closed on `main` since the model read it), so dropped rather than failing the run (#323):", lines.join('\n')].join('\n\n');
 }
 
 /** The hidden marker in a hiccup ticket's body, listing the hiccups it cites. */
@@ -621,4 +678,121 @@ export function ticketsSection(opened: { number: number; title: string }[], unop
   if (unopened.length)
     parts.push(`Over the cap of ${MAX_TICKETS} a run, so not opened:\n\n${unopened.map((r) => `- **${quiet(r.title.trim())}**: ${r.hiccups.map((h) => `\`${h}\``).join(', ')}`).join('\n')}`);
   return parts.join('\n\n');
+}
+
+// ---------------------------------------------------------------- the schema the model gets (#323)
+
+/**
+ * The output schema with this run's ids as enums (#323's Q1 and Q5), so
+ * Claude Code refuses a miscopied id and the model answers again before it
+ * ends (checked with Claude Code 2.1.235: "Output does not match required
+ * schema: …: must be equal to one of the allowed values"). Lessons and
+ * flagged ones get the Roles on main plus Company Knowledge, and the batch
+ * plus the older entries on main; repeats get this run's open hiccups. An
+ * empty list can't be an enum, so it caps that list at 0 items instead. The
+ * apply job still checks everything, since main can change in between.
+ */
+export function runSchema(base: Record<string, unknown>, o: { roles: string[]; entries: string[]; hiccups: string[] }): Record<string, unknown> {
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const s = structuredClone(base) as any;
+  delete s.$comment;
+  const roles = [...new Set([...o.roles, COMPANY])];
+  const entries = [...new Set(o.entries)];
+  const hiccups = [...new Set(o.hiccups)];
+  for (const list of ['lessons', 'flagged']) {
+    const at = s.properties[list];
+    at.items.properties.role = { type: 'string', enum: roles };
+    if (entries.length) at.items.properties.entries.items = { type: 'string', enum: entries };
+    else at.maxItems = 0;
+  }
+  if (hiccups.length) s.properties.repeats.items.properties.hiccups.items = { type: 'string', enum: hiccups };
+  else s.properties.repeats.maxItems = 0;
+  return s;
+}
+
+/**
+ * Claude Code's arguments. claude_args is split like a shell line, so the
+ * schema goes in single quotes and must hold none itself.
+ */
+export function claudeArgs(model: string, schema: Record<string, unknown>): string {
+  if (!/^[a-z0-9.-]+$/.test(model)) throw new Error('MODEL (the AGENT_MODEL variable) is required');
+  const json = JSON.stringify(schema);
+  if (json.includes("'")) throw new Error('The output schema must not contain a single quote');
+  return `--model ${model} --max-turns ${MAX_TURNS} --json-schema '${json}'`;
+}
+
+// ---------------------------------------------------------------- a failed run's alert (#323's Q3)
+
+/** The label on the one open alert issue; it never holds the dispatcher or the Policy check. */
+export const ALERT_LABEL = 'consolidation-failed';
+export const ALERT_LABELS = [ALERT_LABEL, 'needs-human'];
+const MAX_ERROR = 4000;
+
+/** The thrown error in a Node script's stderr: from `Error: …` up to its stack; else the last lines. */
+export function failureText(stderr: string): string {
+  const lines = stderr.replace(/\r/g, '').split('\n');
+  const start = lines.findIndex((l) => /^[A-Za-z]*Error(?: \[[A-Z_]+\])?: /.test(l));
+  let text: string;
+  if (start >= 0) {
+    const end = lines.findIndex((l, i) => i > start && /^\s+at /.test(l));
+    text = lines.slice(start, end < 0 ? undefined : end).join('\n');
+  } else text = lines.filter((l) => l.trim()).slice(-30).join('\n');
+  text = text.trim();
+  return text.length > MAX_ERROR ? `${text.slice(0, MAX_ERROR)}\n… (cut; the run has the rest)` : text;
+}
+
+/**
+ * What a scheduled or manual run's alert job does: a failed `Is it due` or
+ * `Apply` job (a cap, a failed Consolidate job, an answer that doesn't
+ * validate, a GitHub error) alerts; a successful Apply (a run that counts,
+ * consolidation-due.ts) comments on an open alert; anything else, nothing.
+ */
+export function alertAction(o: { decide: string; apply: string; error: string }): { kind: 'failed'; error: string } | { kind: 'succeeded' } | { kind: 'none' } {
+  const bad = (r: string) => r === 'failure' || r === 'cancelled';
+  if (bad(o.decide)) return { kind: 'failed', error: o.error.trim() || `The "Is it due" job ended ${o.decide}.` };
+  if (bad(o.apply)) return { kind: 'failed', error: o.error.trim() || `The Apply job ended ${o.apply} before it said why.` };
+  if (o.apply === 'success') return { kind: 'succeeded' };
+  return { kind: 'none' };
+}
+
+/** The error quoted as a code block: no mention or marker in it acts, and no fence closes it early. */
+const quoted = (error: string) => `\`\`\`text\n${quiet(error).replace(/`{3,}/g, (m) => "'".repeat(m.length))}\n\`\`\``;
+
+export const isAlertIssue = (i: { user: { login: string } | null; labels: { name: string }[]; pull_request?: unknown }) =>
+  !i.pull_request && i.user?.login === BOT && i.labels.some((l) => l.name === ALERT_LABEL);
+
+export function alertIssue(error: string, run: string): { title: string; body: string; labels: string[] } {
+  const body = [
+    `@${PROJECT_MANAGER}, a Consolidation run failed, so it posted nothing (#26's Q99, #323).`,
+    quoted(error),
+    `Run: ${run}`,
+    'Nothing retries by itself: the next due check is the retry, or start one now from the Consolidation workflow (Run workflow). The next successful run comments here; close this when you are done. It holds nothing else.',
+  ].join('\n\n');
+  return { title: 'Consolidation run failed', body: `${body}\n`, labels: ALERT_LABELS };
+}
+
+export function alertComment(error: string, run: string): string {
+  return `@${PROJECT_MANAGER}, Consolidation failed again, so it posted nothing.\n\n${quoted(error)}\n\nRun: ${run}\n`;
+}
+
+export function successComment(run: string): string {
+  return `A later Consolidation run succeeded: ${run}\n\nClose this issue when you are done with it.\n`;
+}
+
+type AlertCandidate = { number: number; user: { login: string } | null; labels: { name: string }[]; pull_request?: unknown };
+
+/**
+ * What the alert job posts, given its action and the open issues labelled
+ * `consolidation-failed`: one alert at a time (Q3), so a failure comments on
+ * the oldest open one, and a success comments only when one is open.
+ */
+export function alertPlan(
+  action: ReturnType<typeof alertAction>,
+  openIssues: AlertCandidate[],
+  run: string,
+): { kind: 'nothing' } | { kind: 'open'; issue: ReturnType<typeof alertIssue> } | { kind: 'comment'; number: number; body: string } {
+  if (action.kind === 'none') return { kind: 'nothing' };
+  const open = openIssues.filter(isAlertIssue).sort((a, b) => a.number - b.number)[0];
+  if (action.kind === 'succeeded') return open ? { kind: 'comment', number: open.number, body: successComment(run) } : { kind: 'nothing' };
+  return open ? { kind: 'comment', number: open.number, body: alertComment(action.error, run) } : { kind: 'open', issue: alertIssue(action.error, run) };
 }
