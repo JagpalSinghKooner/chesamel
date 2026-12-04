@@ -11,4 +11,6 @@ followUp: none
 
 ## Workaround
 
-The row keeps #357's other follow-ups for the colours, marked "Unverified", as #368 did, and no new follow-up item was added. A context file that listed a ticket's sibling follow-ups (the parent's open sub-issues) would settle it.
+The first run kept #357's other follow-ups for the colours, marked "Unverified", as #368 did, with no follow-up item, and `Agent review` sent it back. The fix round added a follow-up item for the colours without `existing: #n`, so it may open a duplicate of a ticket the run couldn't see. A context file that listed a ticket's sibling follow-ups (the parent's open sub-issues) would settle it.
+
+The same run's backstop also stopped it for "The measurement table" because a refused `python3` heredoc editing the register only mentioned `measure.mjs` (run 47447437508); `Agent review` called it a false positive.
