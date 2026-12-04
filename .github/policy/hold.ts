@@ -165,17 +165,25 @@ export async function readHold(get: Get): Promise<Hold | null> {
 export const jobsPath = (runId: number) => `/actions/runs/${runId}/jobs?filter=latest&per_page=100`;
 
 /**
- * readHoldInput(), with each run that could lift the hold (liftCandidates())
+ * readUncheckedHoldInput(), with each run that could lift the hold (liftCandidates())
  * marked `checked` from its jobs (#292), so a run superseded by a newer merge,
  * green but with its page step skipped, never lifts it.
  */
 export async function readCheckedHoldInput(get: Get): Promise<HoldInput> {
-  const input = await readHoldInput(get);
+  const input = await readUncheckedHoldInput(get);
   for (const run of liftCandidates(input)) run.checked = pagesChecked((await get<{ jobs?: Job[] }>(jobsPath(run.id))).jobs ?? []);
   return input;
 }
 
-export async function readHoldInput(get: Get): Promise<HoldInput> {
+/**
+ * The hold's input as GitHub sends it, with no run marked `checked` (#309).
+ * A superseded run (green, page step skipped, #292) passes through it
+ * unmarked, and an unmarked run counts as passing, so on its own it would let
+ * a superseded run lift the hold. Callers use readHold() or
+ * readCheckedHoldInput(), never this: tests/site-agents-hold-unchecked-reader.spec.ts
+ * fails if any file outside this one and tests/ names it.
+ */
+export async function readUncheckedHoldInput(get: Get): Promise<HoldInput> {
   const issues = (await get<RedIssue[]>(`/issues?state=all&labels=${PRODUCTION_RED}&per_page=100`)).filter((i) => !i.pull_request);
   if (!issues.length || issues.some((i) => i.state === 'open')) return { issues, runs: [], head: '' };
   const head = (await get<{ sha: string }>('/commits/main')).sha;

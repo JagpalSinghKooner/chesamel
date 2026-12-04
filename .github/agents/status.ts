@@ -129,12 +129,13 @@ async function gather(): Promise<StatusInput> {
   // production-red issue, or a closed one whose fix hasn't passed the check on
   // main's head yet); the last good deploy is the newest successful push run
   // of the production check whose page step passed (#292: a run superseded by
-  // a newer merge is green but loaded no page).
+  // a newer merge is green but loaded no page). It reads 50 runs, as the
+  // rollback does (#309), so a long row of superseded runs still finds one.
   const hold = await readHold((path) => api(path));
   const good = await findLastGood(
     (
       await api<{ workflow_runs: { id: number; head_sha: string; conclusion: string | null; event: string; created_at: string; updated_at: string }[] }>(
-        `/actions/workflows/${CHECK_WORKFLOW}/runs?branch=main&event=push&status=success&per_page=20`,
+        `/actions/workflows/${CHECK_WORKFLOW}/runs?branch=main&event=push&status=success&per_page=50`,
       )
     ).workflow_runs,
     '',
