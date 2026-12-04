@@ -49,7 +49,7 @@ export function route(
   // Cloudflare applies the first line that matches.
   for (const redirect of site.redirects) {
     const splat = matchRedirect(redirect.from, path);
-    if (splat !== null) return { status: redirect.status, location: redirect.to.replace(':splat', splat) };
+    if (splat !== null) return { status: redirect.status, location: redirect.to.replaceAll(':splat', () => splat) };
   }
   const file = path.slice(1);
   if (path.endsWith('/') && site.exists(`${file}index.html`)) return { status: 200, file: `${file}index.html` };

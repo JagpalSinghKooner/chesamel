@@ -21,8 +21,11 @@
 //   labelled `consolidation` that @mentions the Project Manager. It never
 //   auto-merges: the Project Manager's approval does that (Q97).
 //
-// A cap, a failed run or an answer that doesn't validate throws: a red run
-// that posts nothing, so the next daily check tries again (Q99).
+// A cap, a failed run or a broken answer throws: a red run that posts
+// nothing, so the next daily check tries again (Q99), and the alert job opens
+// or comments on a `consolidation-failed` issue (#323). A repeat's hiccup id
+// that isn't open in this run is dropped, never failing the run (#323's Q2):
+// each drop is listed in the summary and the Lesson pull request.
 
 import { appendFileSync, readFileSync, writeFileSync, existsSync } from 'node:fs';
 import { BOT, whichCap } from './engine.ts';
@@ -33,6 +36,7 @@ import {
   LABEL,
   TIMEOUT_MINUTES,
   addLessons,
+  dropsSection,
   hiccupTicket,
   lessonBlock,
   lessonFile,
@@ -66,7 +70,7 @@ if (env('START') !== 'true') {
   summary('No new Diary entries and no new hiccups since the last run: nothing to learn, so no pull request and no hiccup ticket.');
   process.exit(0);
 }
-// main's checkout here: a hiccup closed since the model read it makes the answer fail, and the next check tries again (Q99).
+// main's checkout here: a hiccup closed since the model read it is dropped from its repeat (#323's Q2).
 const hiccups = runHiccups();
 
 const cap = whichCap(env('CAP'), env('RESULT'), Number(env('MINUTES') || 0), TIMEOUT_MINUTES);
@@ -75,7 +79,9 @@ if (env('RESULT') !== 'success') throw new Error(`The Consolidate job ended ${en
 const raw = existsSync(env('OUTPUT_FILE')) ? readFileSync(env('OUTPUT_FILE'), 'utf8') : '';
 const parsed = parseOutput(raw, { roles: rolesOnMain(), batch, history, hiccups });
 if (!parsed.ok) throw new Error(`Consolidation's answer doesn't validate; nothing was posted (Q99):\n- ${parsed.problems.join('\n- ')}`);
-const { output } = parsed;
+const { output, drops } = parsed;
+// #323: listed even when the run later opens nothing.
+if (drops.length) summary(dropsSection(drops));
 
 // Q95 again, since a manual and a scheduled run can overlap (their Apply jobs queue one after the other).
 // The run that opened it read the same hiccups, so this one opens no ticket either.
@@ -144,7 +150,7 @@ const pr = await post<{ number: number; html_url: string }>('/pulls', {
   title: prTitle(batchName, lessons.length),
   head: branch,
   base: 'main',
-  body: prBody({ batch: batchName, lessons, flagged: output.flagged, batchEntries: batch, summary: output.summary, why, run, tickets }),
+  body: prBody({ batch: batchName, lessons, flagged: output.flagged, batchEntries: batch, summary: output.summary, why, run, tickets, drops }),
 });
 await post(`/issues/${pr.number}/labels`, { labels: [LABEL] });
 summary(`Opened ${pr.html_url} with ${lessons.length} Lesson${lessons.length === 1 ? '' : 's'} from ${batch.length} new Diary entries.`);

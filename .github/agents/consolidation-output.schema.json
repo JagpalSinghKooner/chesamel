@@ -1,5 +1,5 @@
 {
-  "$comment": "Consolidation's answer (#26). Passed to claude-code-action as --json-schema, and checked again by .github/agents/consolidation-rules.ts (parseOutput), which also checks what a schema can't: each role has a folder, each cited Diary entry exists, and each Lesson cites at least one entry from this batch; and, for repeats (#177), that each cited hiccup is open in this run and the body is in the ticket template. An answer that doesn't match is a red run that posts nothing (Q99).",
+  "$comment": "Consolidation's answer (#26). Passed to claude-code-action as --json-schema, and checked again by .github/agents/consolidation-rules.ts (parseOutput), which also checks what a schema can't: each role has a folder, each cited Diary entry exists, and each Lesson cites at least one entry from this batch; and, for repeats (#177), that each cited hiccup is open in this run and the body is in the ticket template. At run time consolidation-tools.ts replaces each role, Diary entry and hiccup id with an enum of this run's (#323). A broken answer is a red run that posts nothing (Q99); a hiccup id that isn't open in this run is dropped from its repeat instead (#323).",
   "type": "object",
   "additionalProperties": false,
   "required": ["outcome", "summary", "lessons", "flagged"],
