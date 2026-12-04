@@ -23,7 +23,6 @@ import { Card } from '@/components/ui/card';
 import ArrowBox from '../atoms/ArrowBox.astro';
 import Heading from '../atoms/Heading.astro';
 import Icon from '../atoms/Icon.astro';
-import ImagePlaceholder from '../atoms/ImagePlaceholder.astro';
 import Tag from '../atoms/Tag.astro';
 import { focusOutline } from '../lib/button';
 import { brandCard, zoomImage } from '../lib/card';
@@ -96,14 +95,9 @@ const darkHovered = (classes: string) => hoveredOnDark[classes];
         </span>
       </p>
     </div>
-    <div class="aspect-80/37 overflow-hidden">
-      {
-        post.image ? (
-          <img src={post.image.src} alt="" loading="lazy" class={zoomImage} />
-        ) : (
-          <ImagePlaceholder />
-        )
-      }
+    {/* A post with no picture keeps the picture's space, empty, as live's card (ticket 229). */}
+    <div class="aspect-80/37 w-full overflow-hidden" data-card-image>
+      {post.image && <img src={post.image.src} alt="" loading="lazy" class={zoomImage} />}
     </div>
   </Card>
 </article>

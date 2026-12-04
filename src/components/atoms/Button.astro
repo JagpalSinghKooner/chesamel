@@ -8,7 +8,9 @@
 // Colours are theme roles (ADR-0006), so the brand palette turns the call to
 // action Indigo.
 //
-// Sizes follow the live site: 16px semibold text and 16px by 20px padding.
+// Sizes follow the live site (ticket 229): 56px tall, semibold 20px text (18.15px
+// on phones), or `size="lg-compact"`'s 16px (14.61px on phones), as an open
+// role's "Apply for this role". Colours change over live's 300ms ease-in-out.
 // On hover the arrow nudges up and right, as on the live site; a keyboard
 // focus gets the same nudge plus a visible outline.
 //
@@ -20,13 +22,13 @@ import { Button } from '@/components/ui/button';
 import { brandButton, buttonSize, buttonTones, focusOutline, type ButtonSize, type ButtonTone } from '../lib/button';
 import type { PillarAccent } from '../../data/pillars';
 
-// The `accent` tone needs its Pillar; no other tone takes one. `size` is md
-// (default) or live's larger lg (button.ts).
+// The `accent` tone needs its Pillar; no other tone takes one. `size` is lg
+// (default) or lg-compact (button.ts).
 type Props = { href: string; back?: boolean; size?: ButtonSize } & ({ tone?: Exclude<ButtonTone, 'accent'>; accent?: never } | { tone: 'accent'; accent: PillarAccent });
 
-const { href, tone = 'dark', accent, back = false, size = 'md' } = Astro.props;
+const { href, tone = 'dark', accent, back = false, size = 'lg' } = Astro.props;
 // A label too long for the width wraps rather than pushing the page sideways.
-const brand = ['max-w-full gap-4 leading-none duration-300', buttonSize(size, tone)];
+const brand = ['max-w-full gap-4 duration-300 ease-button', buttonSize(size, tone)];
 // The arrow's colour: live's Lime on the dark and Indigo buttons (the Indigo one's since #44, as live's "Apply for this role" and "Get in Touch"), until hovered.
 const arrows = {
   cta: 'text-cta-arrow group-hover/button:text-current',
