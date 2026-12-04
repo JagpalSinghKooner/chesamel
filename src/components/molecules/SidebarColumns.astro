@@ -6,18 +6,26 @@
 // in the page's order too, as on live, so its headings lead into the body's.
 //
 // The side column is an <aside> named by `label` ("Blog Post details"). The
-// `sidebar` slot fills it, its groups 64px apart; the default slot is the
-// content. Classes passed go on the row.
+// `sidebar` slot fills it; the default slot is the content. Classes passed go
+// on the row. `spacing`: insight (default) puts the side column's groups 64px
+// apart, and 64px above the content on phones, as live's Blog Post; role
+// copies live's open role (ticket 342): its groups 60px apart, 40px on phones, and
+// 60px above the content on phones.
 interface Props {
   label: string;
+  spacing?: 'insight' | 'role';
   class?: string;
 }
 
-const { label, class: className } = Astro.props;
+const { label, spacing = 'insight', class: className } = Astro.props;
+const gaps = {
+  insight: { row: 'gap-16', aside: 'gap-16' },
+  role: { row: 'gap-15', aside: 'gap-10 lg:gap-15' },
+}[spacing];
 ---
 
-<div class:list={['flex flex-col gap-16 lg:flex-row lg:items-start lg:gap-0', className]} data-component="sidebar-columns">
-  <aside aria-label={label} class="flex flex-col gap-16 lg:w-107 lg:shrink-0 lg:border-e lg:border-border lg:pe-11" data-sidebar>
+<div class:list={['flex flex-col lg:flex-row lg:items-start lg:gap-0', gaps.row, className]} data-component="sidebar-columns">
+  <aside aria-label={label} class:list={['flex flex-col lg:w-107 lg:shrink-0 lg:border-e lg:border-border lg:pe-11', gaps.aside]} data-sidebar>
     <slot name="sidebar" />
   </aside>
   <div class="min-w-0 lg:flex-1 lg:ps-14"><slot /></div>
