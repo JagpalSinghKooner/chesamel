@@ -1,8 +1,8 @@
 ---
 date: 2026-12-04
 ticket: 308
-cost: three existing tests fail on the pull request until the Project Manager allows changing them
-followUp: a question in the pull request's open questions (#308)
+cost: one more question to the Project Manager after the build
+followUp: fixed in #308 (the Project Manager allowed changing the three assertions, 4 Dec 2026)
 ---
 
 ## What happened
@@ -11,4 +11,4 @@ followUp: a question in the pull request's open questions (#308)
 
 ## Workaround
 
-Built the change with a new spec (`tests/site-agents-auto-merge-off-ticket.spec.ts`) that pins the new shape, including that the status job's own token still writes Issues only, and left the three old tests failing for the Project Manager to allow changing them. Before settling a workflow change, search `tests/` for assertions on that file's whole text.
+Built the change with a new spec (`tests/site-agents-auto-merge-off-ticket.spec.ts`) that pins the new shape, including that the status job's own token still writes Issues only, and asked the Project Manager, who allowed changing only those three assertions (recorded in #308's Settled decisions). Before settling a workflow change, search `tests/` for assertions on that file's whole text.
