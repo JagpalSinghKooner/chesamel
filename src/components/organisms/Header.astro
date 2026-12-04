@@ -78,9 +78,23 @@ const featured = (first: boolean) => [
       {/* Live's logo: 160px wide (46px tall), 120px (about 35px) below lg,
           flush with the row's left edge and nothing around it (ticket 271,
           measure.mjs /what-we-do/: `img 80,28 160x46` and `img 20,19 120x35`). */}
+      {/* Live has one white logo that turns black when its header turns white,
+          over the header's 0.3s ease (ticket 291, ticket 290's Brief: `filter:
+          brightness(0)`). The home and dark looks follow `data-tone`, so the
+          logo fades with the header's hover, keyboard focus and breadcrumb
+          flip; the always-white look keeps its dark logo. */}
       <a href="/" aria-label="Chesamel home" class="flex shrink-0 rounded-sm focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-inverse group-data-[tone=light]/header:focus-visible:outline-heading">
-        <span class="flex group-data-[tone=light]/header:hidden"><Logo variant="lockup" tone="on-dark" size="w-30 lg:w-40" /></span>
-        <span class="hidden group-data-[tone=light]/header:flex"><Logo variant="lockup" tone="on-light" size="w-30 lg:w-40" /></span>
+        {
+          variant === 'white' ? (
+            <span class="flex">
+              <Logo variant="lockup" tone="on-light" size="w-30 lg:w-40" />
+            </span>
+          ) : (
+            <span class="flex transition-all duration-300 ease-header group-data-[tone=light]/header:brightness-0" data-header-logo>
+              <Logo variant="lockup" tone="on-dark" size="w-30 lg:w-40" />
+            </span>
+          )
+        }
       </a>
     </div>
 
