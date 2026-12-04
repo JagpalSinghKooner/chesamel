@@ -172,6 +172,12 @@
      at 390px (30px/33px from lg is Heading 3's own size). */
   --text-heading-3-phone: 1.52734375rem;
   --text-heading-3-phone--line-height: 1.1;
+  /* Ticket 383: a detail page's side column heading ("/ about the job"),
+     live's 18.15px/27.22px on phones and 20px/30px from lg. */
+  --text-sidebar-title-phone: 1.1341rem;
+  --text-sidebar-title-phone--line-height: 1.5;
+  --text-sidebar-title: 1.25rem;
+  --text-sidebar-title--line-height: 1.5;
 }
 
 /*
