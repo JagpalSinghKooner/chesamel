@@ -60,6 +60,7 @@ jobs:
       skipped: ${{ steps.guard.outputs.skipped }}
       cap: ${{ steps.cap.outputs.cap }}
       summary: ${{ steps.summary.outputs.summary }}
+      body_before: ${{ steps.context.outputs.body_before }} # #337: a fix run's starting body, base64
     steps:
       - name: Only the dispatcher or the Project Manager starts a run
         if: ${{ !contains(fromJSON('["github-actions[bot]","JagpalSinghKooner","chesamel-bot[bot]"]'), github.actor) }}
@@ -133,6 +134,7 @@ jobs:
       # Decision 5: the body only if the Project Manager or chesamel-bot wrote
       # it, and only their comments. The model is told to read nothing else.
       - name: Write the context file
+        id: context
         if: steps.guard.outputs.skipped == ''
         env:
           GITHUB_TOKEN: ${{ steps.token.outputs.token }}
@@ -268,6 +270,7 @@ jobs:
           SUMMARY: ${{ needs.work.outputs.summary }}
           MINUTES: ${{ steps.time.outputs.minutes }}
           SKIPPED: ${{ needs.work.outputs.skipped }}
+          BODY_BEFORE: ${{ needs.work.outputs.body_before }}
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
 
       # #24 item 6: a workflow step, never the agent. Until #76 turns on

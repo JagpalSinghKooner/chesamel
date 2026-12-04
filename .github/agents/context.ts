@@ -5,7 +5,7 @@
 //
 //   GITHUB_TOKEN=… GITHUB_REPOSITORY=owner/repo TICKET=123 ROLE=developer MODE=build OUT=.site-agent/context.md node .github/agents/context.ts
 
-import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { appendFileSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname } from 'node:path';
 import { BOT, PROJECT_MANAGER, isTrusted } from './engine.ts';
 import { all, api, type Issue } from './github.ts';
@@ -40,8 +40,19 @@ const job =
 // else's. A review comment, not the check run, so this job needs no Checks
 // permission.
 let review = '';
+// #337: a fix run gets the pull request's current body, so it edits it in
+// place instead of rebuilding it from the diff and losing hand edits. The
+// same body goes to the step's `body_before` output (base64), so the Report
+// job can check no follow-up was lost (follow-ups-kept.ts). Only a body on a
+// pull request the Project Manager or chesamel-bot opened.
+let prBody = '';
 if (mode === 'fix' && pr) {
-  const head = (await api<{ head: { sha: string } }>(`/pulls/${pr}`)).head.sha;
+  const pull = await api<{ head: { sha: string }; user: { login: string } | null; body: string | null }>(`/pulls/${pr}`);
+  const head = pull.head.sha;
+  if (isTrusted(pull.user?.login)) {
+    prBody = (pull.body ?? '').trim();
+    if (process.env.GITHUB_OUTPUT) appendFileSync(process.env.GITHUB_OUTPUT, `body_before=${Buffer.from(prBody).toString('base64')}\n`);
+  }
   const reviews = await all<{ user: { login: string } | null; commit_id: string; body: string; submitted_at: string }>(`/pulls/${pr}/reviews`, 1000);
   const latest = reviews
     .filter((r) => r.user?.login === BOT && r.commit_id === head && r.body.startsWith('## Agent review'))
@@ -59,6 +70,11 @@ const parts = [
   `Written by a workflow step (#17). This file is the only place to read the ticket and its comments: never use \`gh issue view\`, \`gh api\` or the web.`,
   `## Your job this run\n\n${job}`,
   ...(review ? [review] : []),
+  ...(prBody
+    ? [
+        `## Pull request #${pr}'s current body\n\nAs it is now, hand edits included. Edit this text in place, changing only what a finding needs, and never rebuild it from the diff: the Report job stops the run with \`needs-human\` if a \`## Follow-ups\` item is lost (#337).\n\n\`\`\`\`\`markdown\n${prBody}\n\`\`\`\`\``,
+      ]
+    : []),
   runRules.trim(),
   `## Role and Company Knowledge`,
   file('site-agents/company-knowledge.md'),
