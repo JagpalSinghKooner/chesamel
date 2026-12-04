@@ -36,6 +36,8 @@
   --hero-title: rgb(20 31 38);
   /* The title of an open role's hero (#229). */
   --role-title: rgb(0 0 0);
+  /* The current page at the end of the breadcrumb strip (#369). */
+  --breadcrumb-current: rgb(20 31 38);
   /* AA: live's body text is rgb(127 132 140), 3.5:1 on its off-white. */
   --body: rgb(60 70 77);
   /* Large text (24px, or 18.7px bold, and up), icons and quiet lines. */
@@ -272,6 +274,7 @@
   --heading: #141e25;
   --hero-title: #141e25;
   --role-title: #141e25;
+  --breadcrumb-current: #141e25;
   /* AA: the guidelines' Grey #7f848c fails at body size (ADR-0002). */
   --body: #3c464d;
   --subtle: #7f848c;
@@ -482,6 +485,7 @@
   --color-heading: var(--heading);
   --color-hero-title: var(--hero-title);
   --color-role-title: var(--role-title);
+  --color-breadcrumb-current: var(--breadcrumb-current);
   --color-body: var(--body);
   --color-subtle: var(--subtle);
   --color-emphasis: var(--emphasis);
