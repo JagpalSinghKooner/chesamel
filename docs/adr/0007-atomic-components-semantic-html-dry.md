@@ -6,7 +6,7 @@ Decided by the Project Manager on 26 and 28 Nov 2026 (#53). The site must stay e
 
 `src/components/` has five folders:
 
-- **`atoms/`**: the smallest pieces, built from `ui/`, `lib/` and the theme. Button, Icon, Logo, Tag, PillarLabel, ArrowBox, Heading, Band, Container, Prose, Figure, BrandmarkRings, ImagePlaceholder, Chip and SidebarHeading.
+- **`atoms/`**: the smallest pieces, built from `ui/`, `lib/` and the theme. Button, Icon, Logo, Tag, PillarLabel, ArrowBox, Heading, Band, Container, Prose, Figure, BrandmarkRings, Chip and SidebarHeading.
 - **`molecules/`**: built from atoms. These are the cards (Blog Post, Case Study, Careers, Industry, Webinar, Office, Report, Podcast, Team Member, Section card), Pager, Breadcrumb, LabelLinks, PlatformLinks, ReportFace, ReportCover, Slider, SliderItem, SliderBand, SectionHeading, SectionBand, SplitBand, SidebarColumns, ShareBar, InsightClose, CardGrid, CardList, LinkCard, ContactDetails, ButtonRow and the form's fields (FormField, LinkedText).
 - **`organisms/`**: whole page parts. These are Header, Footer, the heroes (InsightHero among them), CtaBlock, CookieBanner, Form, the listings, CaseStudySlider, RelatedBlogPosts, OfficeList, PillarCards, VideoPlayer, Sections, Seo (the `<head>` tags, #54) and StyleGuideSample, and in subfolders the homepage parts (`home/`) and the content Sections (`sections/`).
 - **`ui/`**: Fulldev's copies, kept as delivered (ADR-0005).
