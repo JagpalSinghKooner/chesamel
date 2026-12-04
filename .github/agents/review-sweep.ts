@@ -2,7 +2,8 @@
 // workflow's own GITHUB_TOKEN, and never checks out a pull request.
 //
 // GitHub sometimes drops `workflow_run` events (about 1.5 hours on 2 Dec:
-// #200 and #201 never got a review). Every 15 minutes this finds open pull
+// #200 and #201 never got a review). On review.yml's schedule, and on every
+// finished CI run and label change (review-sweep.yml, #325), this finds open pull
 // requests whose head commit has CI finished but no `Agent review`, and for
 // each one `sweepAction` (review-rules.ts) picks what the gate would do:
 //
@@ -13,7 +14,8 @@
 //   everything again on that run.
 //
 // It never starts a second review: a head with `Agent review`, or a review run
-// for the pull request queued or running (read from the runs' titles), is skipped.
+// for the pull request queued or running (read from the runs' titles), is skipped,
+// and so is a head whose CI finished under SWEEP_GRACE_MINUTES ago.
 //
 //   DRY_RUN=1 GITHUB_TOKEN=… GITHUB_REPOSITORY=owner/repo node .github/agents/review-sweep.ts
 
@@ -36,6 +38,7 @@ interface Run {
   conclusion: string | null;
   run_attempt: number;
   display_title: string;
+  updated_at: string;
 }
 type Check = { name: string; status: string; conclusion: string | null; output?: { summary?: string | null }; app?: { slug: string } | null };
 
@@ -68,7 +71,7 @@ async function look(pr: Pull, running: Set<number>): Promise<SweepPull> {
     number: pr.number,
     author: pr.user?.login ?? '',
     fork: pr.head.repo?.full_name !== process.env.GITHUB_REPOSITORY,
-    ci: ci ? { id: ci.id, status: ci.status, conclusion: ci.conclusion, attempt: ci.run_attempt } : null,
+    ci: ci ? { id: ci.id, status: ci.status, conclusion: ci.conclusion, attempt: ci.run_attempt, finishedAt: ci.updated_at } : null,
     reviewed: check_runs.some((c) => c.name === AGENT_REVIEW && c.app?.slug === BOT_APP),
     running: running.has(pr.number),
     checks,
