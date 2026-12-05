@@ -9,7 +9,8 @@
 //   white  white
 //   dark   Black, turning white once the page's breadcrumb reaches it
 // The header stays at the top of the window as the page scrolls. With its
-// rule it is live's height: 73px, 103px from 1024px (Base.astro keeps focused
+// rule it is live's height: 73px, 107px from 1024px, 103px from 1280px
+// (ticket 381; live's 107px runs to 1247px, its 1248px change at xl, R4) (Base.astro keeps focused
 // elements clear of it with scroll padding). Its look is `data-tone` (dark or
 // light), which the classes below follow, changing over live's 0.3s.
 //
@@ -77,7 +78,9 @@ const featured = (first: boolean) => [
     <div class="flex shrink-0 lg:w-48">
       {/* Live's logo: 160px wide (46px tall), 120px (about 35px) below lg,
           flush with the row's left edge and nothing around it (ticket 271,
-          measure.mjs /what-we-do/: `img 80,28 160x46` and `img 20,19 120x35`). */}
+          measure.mjs /what-we-do/: `img 80,28 160x46` and `img 20,19 120x35`).
+          From lg it grows with the window, as live's, reaching 160px at
+          1408px (ticket 381, the header-logo tokens in global.css). */}
       {/* Live has one white logo that turns black when its header turns white,
           over the header's 0.3s ease (ticket 291, ticket 290's Brief: `filter:
           brightness(0)`). The home and dark looks follow `data-tone`, so the
@@ -87,11 +90,11 @@ const featured = (first: boolean) => [
         {
           variant === 'white' ? (
             <span class="flex">
-              <Logo variant="lockup" tone="on-light" size="w-30 lg:w-40" />
+              <Logo variant="lockup" tone="on-light" size="w-30 lg:w-header-logo xl:w-header-logo-wide" />
             </span>
           ) : (
             <span class="flex transition-all duration-300 ease-header group-data-[tone=light]/header:brightness-0" data-header-logo>
-              <Logo variant="lockup" tone="on-dark" size="w-30 lg:w-40" />
+              <Logo variant="lockup" tone="on-dark" size="w-30 lg:w-header-logo xl:w-header-logo-wide" />
             </span>
           )
         }
