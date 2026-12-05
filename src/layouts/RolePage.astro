@@ -2,7 +2,7 @@
 // An open role's page under /careers/, as on live (#44 answer 3): the light
 // hero with solid Indigo rings, the role's facts as chips, its location and
 // the day it was posted; then the description beside the side column ("/
-// about the job", its opening, and "/ get started now" with the Apply
+// about the job", its opening (its first 55 words, as live's, ticket 385), and "/ get started now" with the Apply
 // button: its row 16px under the heading, as live's heading margin, and the
 // button as far down it as live's, a gap that grows with the window:
 // `--spacing-role-apply`, ticket 384); then the client logos and "Our Related Blog Posts". Live's
@@ -16,7 +16,7 @@ import SidebarHeading from '../components/atoms/SidebarHeading.astro';
 import ButtonRow from '../components/molecules/ButtonRow.astro';
 import type { Trail } from '../components/lib/trails';
 import { latestBlogPosts } from '../content/blog';
-import { excerpt } from '../content/insight-items';
+import { excerptWords } from '../content/insight-items';
 import { getOffices, roleFacts, type Page } from '../content/pages';
 import { formatShortDate, isoDate } from '../content/shared';
 import { entryMeta } from '../lib/seo';
@@ -50,7 +50,7 @@ const seo = {
   <Prose class="role-body"><Content /></Prose>
   <section slot="sidebar" aria-labelledby="about-the-job" data-pagefind-ignore>
     <SidebarHeading id="about-the-job">about the job</SidebarHeading>
-    <p class="mt-4 text-sidebar-copy-phone lg:text-sidebar-copy">{excerpt(page.body ?? '', 380)}</p>
+    <p class="mt-4 text-sidebar-copy-phone lg:text-sidebar-copy">{excerptWords(page.body ?? '')}</p>
   </section>
   {
     hero.links.length > 0 && (
