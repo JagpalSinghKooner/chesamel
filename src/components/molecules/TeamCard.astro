@@ -6,11 +6,16 @@
 // <details>, so it works without JavaScript and by keyboard. As live (#94):
 // the bio's height animates open and shut over 300ms, the label and its
 // 8 x 5 chevron darken on hover over 300ms, and the chevron doesn't turn.
+// Hovering the photo (ticket 289), as live: over 300ms ease the frame turns Indigo
+// at 60% behind the photo (a cut-out on most), the four brand rings fade in
+// behind it, turning for ever and cut off by the frame, and the icon boxes
+// turn white at 20%.
 //
 // Props: `member`, `headingLevel` for the name (3 by default) and `bio` to
 // add the expander.
 import { render } from 'astro:content';
 import { Card } from '@/components/ui/card';
+import BrandmarkRings from '../atoms/BrandmarkRings.astro';
 import Heading from '../atoms/Heading.astro';
 import Icon from '../atoms/Icon.astro';
 import Prose from '../atoms/Prose.astro';
@@ -28,12 +33,13 @@ const { member, headingLevel = 3, bio = false } = Astro.props;
 const { name, role, photo, linkedin, email } = member.data;
 const { Content } = await render(member);
 const hasBio = bio && (member.body ?? '').trim().length > 0;
-const iconButton = [focusOutline, 'grid size-14 place-items-center bg-icon-button text-emphasis transition-colors duration-300 hover:bg-primary hover:text-inverse focus-visible:outline-focus'];
+const iconButton = [focusOutline, 'grid size-14 place-items-center bg-icon-button text-emphasis transition-colors duration-300 ease-team-photo group-hover/photo:bg-icon-button-on-photo-hover hover:bg-primary hover:text-inverse focus-visible:outline-focus'];
 ---
 
 <Card as="article" class:list={[brandCard, 'h-full gap-10 text-body']} data-component="team-card">
-  <div class="relative border border-border-strong">
-    <img src={photo.src} alt="" loading="lazy" class="aspect-square w-full bg-surface object-cover" />
+  <div class="group/photo relative overflow-hidden border border-border-strong transition-colors duration-300 ease-team-photo hover:bg-team-photo-hover" data-team-photo>
+    <BrandmarkRings on="photo" spin class="pointer-events-none absolute start-team-rings-start top-team-rings-top size-team-rings opacity-0 transition-opacity duration-300 ease-team-photo group-hover/photo:opacity-100" />
+    <img src={photo.src} alt="" loading="lazy" class="relative aspect-square w-full object-cover" />
     {
       (linkedin || email) && (
         <div class="absolute start-3 bottom-3 flex gap-2.5">

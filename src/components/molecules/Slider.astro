@@ -14,6 +14,7 @@
 // second landmark with the same name as its Section.
 import { Carousel, CarouselContent, CarouselNext, CarouselPrevious } from '@/components/ui/carousel';
 import type { EmblaOptionsType } from 'embla-carousel';
+import Icon from '../atoms/Icon.astro';
 import { brandButton, focusOutline } from '../lib/button';
 
 interface Props {
@@ -37,20 +38,32 @@ interface Props {
 
 const { labelledby, label, tone = 'light', options, rowClass, orientation = 'horizontal', class: className } = Astro.props;
 const dark = tone === 'dark';
+// Light: live's sliders stop with a slide at the start, so five slides with
+// two in view have four positions, "1 / 4" (ticket 392). Embla's default centres
+// each slide, which gives five.
+const opts: EmblaOptionsType | undefined = dark ? options : { align: 'start', ...options };
 
-// Fulldev's round, floating icon buttons become the brand's square outlined
-// ones in the controls row.
-const control = [
-  brandButton,
-  focusOutline,
-  'static my-0 size-11 shrink justify-center rounded-md bg-transparent text-size-inherit font-normal shadow-none transition-colors duration-300 disabled:cursor-default disabled:opacity-40',
-  dark
-    ? 'border-control-border-on-dark text-inverse hover:border-inverse hover:bg-panel hover:text-heading focus-visible:outline-inverse'
-    : 'border-border-strong text-heading hover:border-heading hover:bg-band-dark hover:text-inverse focus-visible:outline-heading',
-];
+// Fulldev's round, floating icon buttons become the brand's in the controls
+// row. Dark: square outlined boxes. Light: live's (ticket 392), 46px grey boxes with
+// no border and 1px corners, a shade darker on hover over 0.3s ease, that look
+// the same when there is nowhere to go.
+const control = dark
+  ? [
+      brandButton,
+      focusOutline,
+      'static my-0 size-11 shrink justify-center rounded-md bg-transparent text-size-inherit font-normal shadow-none transition-colors duration-300 disabled:cursor-default disabled:opacity-40',
+      'border-control-border-on-dark text-inverse hover:border-inverse hover:bg-panel hover:text-heading focus-visible:outline-inverse',
+    ]
+  : [
+      brandButton,
+      focusOutline,
+      'static my-0 size-11.5 shrink-0 justify-center rounded-slider-button border-0 bg-arrow-box text-heading font-normal shadow-none transition-colors duration-300 ease-card hover:bg-slider-button-hover focus-visible:outline-heading disabled:cursor-default disabled:opacity-100',
+    ];
+// Live's 16px arrows, mirrored right to left and turned for a vertical slider.
+const arrowClass = 'size-4 rtl:-scale-x-100 group-data-[orientation=vertical]/carousel:rotate-90';
 ---
 
-<Carousel role="group" aria-labelledby={labelledby} aria-label={label} opts={options} orientation={orientation} class:list={['slider', className]} data-component="slider" data-slider>
+<Carousel role="group" aria-labelledby={labelledby} aria-label={label} opts={opts} orientation={orientation} class:list={['slider', className]} data-component="slider" data-slider>
   <CarouselContent
     class:list={['pb-4 group-data-[orientation=horizontal]/carousel:-ms-6', rowClass]}
     viewportProps={{
@@ -61,14 +74,34 @@ const control = [
   >
     <slot />
   </CarouselContent>
-  <div class="mt-6 flex items-center justify-end gap-4" data-controls hidden>
-    <div aria-hidden="true" class:list={['h-0.5 w-full max-w-xs', dark ? 'bg-track-on-dark' : 'bg-border']}>
-      <div class:list={['h-full transition-width duration-300', dark ? 'bg-inverse' : 'bg-primary']} data-progress></div>
-    </div>
-    <CarouselPrevious aria-label="Previous" class:list={control}><span aria-hidden="true" class="inline-block rtl:-scale-x-100 group-data-[orientation=vertical]/carousel:rotate-90" data-arrow>←</span></CarouselPrevious>
-    <p class:list={['min-w-12 text-center text-sm font-semibold tabular-nums', dark ? 'text-inverse' : 'text-heading']} data-slide-count></p>
-    <CarouselNext aria-label="Next" class:list={control}><span aria-hidden="true" class="inline-block rtl:-scale-x-100 group-data-[orientation=vertical]/carousel:rotate-90" data-arrow>→</span></CarouselNext>
-  </div>
+  {
+    dark ? (
+      <div class="mt-6 flex items-center justify-end gap-4" data-controls hidden>
+        <div aria-hidden="true" class="h-0.5 w-full max-w-xs bg-track-on-dark">
+          <div class="h-full bg-inverse transition-width duration-300" data-progress />
+        </div>
+        <CarouselPrevious aria-label="Previous" class:list={control}><span aria-hidden="true" class="inline-block rtl:-scale-x-100 group-data-[orientation=vertical]/carousel:rotate-90" data-arrow>←</span></CarouselPrevious>
+        <p class="min-w-12 text-center text-sm font-semibold tabular-nums text-inverse" data-slide-count />
+        <CarouselNext aria-label="Next" class:list={control}><span aria-hidden="true" class="inline-block rtl:-scale-x-100 group-data-[orientation=vertical]/carousel:rotate-90" data-arrow>→</span></CarouselNext>
+      </div>
+    ) : (
+      // Live's controls (ticket 392): a 1px track across the rest of the row
+      // with a 4px Indigo thumb that slides along it, then the arrows 14px
+      // apart with "1 / 4" between them from 768px. The row's gaps are 15px,
+      // 20px from 768px and 27px from 1280px, and it starts 48px under the
+      // slides (32px under the row's own 16px).
+      <div class="mt-8 flex items-center gap-3.75 md:gap-5 xl:gap-6.75" data-controls hidden>
+        <div aria-hidden="true" class="relative h-px min-w-0 flex-1 bg-border-soft" data-track>
+          <div class="absolute start-0 top-1/2 h-1 -translate-y-1/2 bg-primary transition-transform duration-300 ease-card motion-reduce:transition-none" data-thumb />
+        </div>
+        <div class="flex items-center gap-3.5">
+          <CarouselPrevious aria-label="Previous" class:list={control}><Icon name="slider-previous" class={arrowClass} data-arrow /></CarouselPrevious>
+          <p class="hidden text-xl leading-7.5 font-medium text-slider-count-total md:block" data-slide-count />
+          <CarouselNext aria-label="Next" class:list={control}><Icon name="slider-next" class={arrowClass} data-arrow /></CarouselNext>
+        </div>
+      </div>
+    )
+  }
 </Carousel>
 
 <style>
@@ -90,23 +123,39 @@ const control = [
     slider.addEventListener('carousel:init', () => {
       const api = slider.__fulldevCarouselApi!;
       const count = slider.querySelector<HTMLElement>('[data-slide-count]')!;
-      const progress = slider.querySelector<HTMLElement>('[data-progress]')!;
+      const progress = slider.querySelector<HTMLElement>('[data-progress]');
+      const thumb = slider.querySelector<HTMLElement>('[data-thumb]');
       const slides = api.slideNodes().length;
 
       function update() {
         const engine = api.internalEngine();
+        const root = api.rootNode();
+        const view = slider.dataset.orientation === 'vertical' ? root.clientHeight : root.clientWidth;
+        const range = Math.abs(engine.limit.length);
+        const at = Math.min(1, Math.max(0, api.scrollProgress()));
+        if (thumb) {
+          // Light, as live's (ticket 392): the counter counts positions, so five
+          // slides with two in view read "1 / 4", and the thumb is a
+          // scrollbar's, as wide as the view's share of the row, sliding
+          // along the track.
+          count.innerHTML = `<span class="text-heading">${api.selectedScrollSnap() + 1}</span> / ${api.scrollSnapList().length}`;
+          const share = range > 0 ? view / (view + range) : 1;
+          const rtl = getComputedStyle(slider).direction === 'rtl';
+          thumb.style.width = `${100 * share}%`;
+          thumb.style.transform = `translateX(${(rtl ? -1 : 1) * 100 * at * ((1 - share) / share)}%)`;
+          return;
+        }
         // The first slide of the current position: at the end, two slides can
         // share one position.
         const current = engine.slideRegistry[api.selectedScrollSnap()][0];
         count.textContent = `${current + 1} / ${slides}`;
         // How much of the row has been seen, as the bar's share of its track.
-        const view = api.rootNode().clientWidth;
-        const range = Math.abs(engine.limit.length);
-        const seen = view + range * Math.min(1, Math.max(0, api.scrollProgress()));
-        progress.style.width = `${range > 0 ? (100 * seen) / (view + range) : 100}%`;
+        const seen = view + range * at;
+        progress!.style.width = `${range > 0 ? (100 * seen) / (view + range) : 100}%`;
       }
 
-      api.on('select', update).on('scroll', update).on('reInit', update);
+      // `settle` too: the last `scroll` can come just before the row comes to rest.
+      api.on('select', update).on('scroll', update).on('settle', update).on('reInit', update);
 
       // Reaching either end disables that button; if it had focus, focus moves
       // to the other one rather than dropping out of the slider.
