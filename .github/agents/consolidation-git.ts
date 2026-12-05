@@ -4,7 +4,7 @@
 
 import { execFileSync } from 'node:child_process';
 import { readdirSync, existsSync } from 'node:fs';
-import { HICCUP_TABLE, hiccupFromFile, hiccupsFromTable, isHiccupFile, isEntry, newEntries, openHiccups, type Hiccup } from './consolidation-rules.ts';
+import { HICCUP_TABLE, closedHiccupsFromEnv, hiccupFromFile, hiccupsFromTable, isHiccupFile, isEntry, newEntries, openHiccups, type Counting, type Hiccup } from './consolidation-rules.ts';
 
 export const git = (...args: string[]) => execFileSync('git', args, { encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 });
 
@@ -63,5 +63,15 @@ export function hiccupsOn(ref: string): Hiccup[] {
   return [...hiccupPaths(ref).map((p) => hiccupFromFile(p, git('show', `${ref}:${p}`))), ...tableOn(ref)];
 }
 
-/** This run's open hiccups (Q6) on main's checkout. */
-export const runHiccups = (ref = 'HEAD'): Hiccup[] => openHiccups(hiccupsOn(ref));
+/** This run's open hiccups (Q6) on main's checkout that still count (#356). */
+export const runHiccups = (counting: Counting, ref = 'HEAD'): Hiccup[] => openHiccups(hiccupsOn(ref), counting);
+
+/** Today, UTC, as `YYYY-MM-DD`. */
+export const todayUtc = () => new Date().toISOString().slice(0, 10);
+
+/**
+ * #356: the counting rules in the model job, which holds no token to read
+ * issues: the daily check passes the hiccups closed Consolidation tickets
+ * cite as CLOSED_HICCUPS.
+ */
+export const countingFromEnv = (): Counting => ({ closedCited: closedHiccupsFromEnv(process.env.CLOSED_HICCUPS), today: todayUtc() });

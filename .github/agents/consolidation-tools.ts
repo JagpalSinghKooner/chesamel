@@ -11,7 +11,7 @@
 
 import { appendFileSync, readFileSync } from 'node:fs';
 import { claudeArgs, consolidationTools, runSchema } from './consolidation-rules.ts';
-import { batchAndHistory, rolesOnMain, runHiccups } from './consolidation-git.ts';
+import { batchAndHistory, countingFromEnv, rolesOnMain, runHiccups } from './consolidation-git.ts';
 
 const model = process.env.MODEL ?? '';
 
@@ -20,7 +20,7 @@ const settings = JSON.stringify({ permissions: { allow: allowed, deny: banned } 
 
 const { batch, history } = batchAndHistory(process.env.DIARIES ?? '');
 const base = JSON.parse(readFileSync('.github/agents/consolidation-output.schema.json', 'utf8'));
-const schema = runSchema(base, { roles: rolesOnMain(), entries: [...batch, ...history], hiccups: runHiccups().map((h) => h.id) });
+const schema = runSchema(base, { roles: rolesOnMain(), entries: [...batch, ...history], hiccups: runHiccups(countingFromEnv()).map((h) => h.id) });
 const args = claudeArgs(model, schema);
 
 if (process.env.GITHUB_OUTPUT) appendFileSync(process.env.GITHUB_OUTPUT, `settings=${settings}\nargs=${args}\n`);

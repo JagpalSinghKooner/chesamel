@@ -443,6 +443,8 @@ export interface Hiccup {
   followUp: string;
   /** Its whole text, as the model reads it. */
   text: string;
+  /** The day it was logged, `YYYY-MM-DD`, when it can be read (#356). */
+  date?: string;
 }
 
 /** One hiccup file: its `followUp` from the frontmatter ('' when missing). */
@@ -450,7 +452,17 @@ export function hiccupFromFile(path: string, text: string): Hiccup {
   const front = /^---\n([\s\S]*?)\n---/.exec(text)?.[1] ?? '';
   const raw = /^followUp:[ \t]*(.*)$/m.exec(front)?.[1]?.trim() ?? '';
   const followUp = raw.replace(/^(["'])(.*)\1$/, '$2').trim();
-  return { id: path, followUp, text: text.trim() };
+  // #356: the frontmatter's date, else the file name's (`<YYYY-MM-DD>-<ticket>-<slug>.md`).
+  const date = /^date:[ \t]*["']?(\d{4}-\d{2}-\d{2})/m.exec(front)?.[1] ?? /(?:^|\/)(\d{4}-\d{2}-\d{2})-/.exec(path)?.[1];
+  return { id: path, followUp, text: text.trim(), ...(date ? { date } : {}) };
+}
+
+const MONTHS = ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec'];
+/** The old table's "1 Dec 2026" as `2026-12-01`, or undefined. */
+export function tableDate(cell: string): string | undefined {
+  const m = /^(\d{1,2}) ([A-Za-z]{3})[a-z]* (\d{4})$/.exec(cell.trim());
+  const month = m ? MONTHS.indexOf(m[2].toLowerCase()) : -1;
+  return m && month >= 0 ? `${m[3]}-${String(month + 1).padStart(2, '0')}-${m[1].padStart(2, '0')}` : undefined;
 }
 
 /** The old table's rows (Date, Ticket, What happened, Cost, Workaround, Follow-up), numbered from the top. */
@@ -473,6 +485,7 @@ export function hiccupsFromTable(text: string): Hiccup[] {
     rows.push({
       id: `${HICCUP_TABLE}#row-${rows.length + 1}`,
       followUp,
+      ...(tableDate(date) ? { date: tableDate(date) } : {}),
       text: `Date: ${date}\nTicket: ${ticket}\nWhat happened: ${what}\nCost: ${cost}\nWorkaround: ${workaround}\nFollow-up: ${followUp}`,
     });
   }
@@ -486,8 +499,41 @@ export function hiccupsFromTable(text: string): Hiccup[] {
  */
 export const isOpenHiccup = (h: Pick<Hiccup, 'followUp'>) => !/#\d+/.test(h.followUp) && !/\bfixed in\b/i.test(h.followUp);
 
-/** This run's hiccups: every open one on main. */
-export const openHiccups = (now: Hiccup[]): Hiccup[] => now.filter(isOpenHiccup);
+/** #356: a hiccup older than this stops counting; a newer one with the same cause carries it. */
+export const HICCUP_MAX_AGE_DAYS = 30;
+
+/** What else decides whether an open hiccup still counts (#356). */
+export interface Counting {
+  /** Hiccups a closed Consolidation ticket cites: dealt with, so they stop counting (rule 1). */
+  closedCited: Iterable<string>;
+  /** Today, `YYYY-MM-DD` (UTC). */
+  today: string;
+}
+
+/** Whether a hiccup's day is more than HICCUP_MAX_AGE_DAYS before today. One with no readable date still counts. */
+export function tooOld(h: Pick<Hiccup, 'date'>, today: string): boolean {
+  if (!h.date) return false;
+  const days = (Date.parse(`${today}T00:00:00Z`) - Date.parse(`${h.date}T00:00:00Z`)) / 86_400_000;
+  return days > HICCUP_MAX_AGE_DAYS;
+}
+
+/**
+ * This run's hiccups: every open one on main (Q6) that still counts (#356):
+ * not cited by a closed Consolidation ticket (rule 1), and logged no more
+ * than 30 days ago (rule 2, the Project Manager's answer of 5 Dec 2026: no
+ * exception in code, since hiccups carry no cause field; a newer open hiccup
+ * with the same cause is still read, and carries it).
+ */
+export function openHiccups(now: Hiccup[], counting: Counting = { closedCited: [], today: new Date().toISOString().slice(0, 10) }): Hiccup[] {
+  const closed = new Set(counting.closedCited);
+  return now.filter((h) => isOpenHiccup(h) && !closed.has(h.id) && !tooOld(h, counting.today));
+}
+
+/** #356 rule 1: the hiccups some closed Consolidation ticket cites. */
+export const closedCitedOf = (tickets: { cited: string[]; closed: boolean }[]) => [...new Set(tickets.filter((t) => t.closed).flatMap((t) => t.cited))];
+
+/** CLOSED_HICCUPS as the daily check writes it for the model job (space-separated ids), as a list. */
+export const closedHiccupsFromEnv = (value: string | undefined) => (value ?? '').split(/\s+/).filter(isHiccupId);
 
 export interface Repeat {
   /** The ticket's title. */
