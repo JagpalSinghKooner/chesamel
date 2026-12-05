@@ -4,6 +4,12 @@
 //
 //   export GH_TOKEN=$(node scripts/bot-token.mjs)               # chesamel-bot
 //   export GH_TOKEN=$(node scripts/bot-token.mjs --maintainer)  # chesamel-maintainer
+//   export GH_TOKEN=$(node scripts/bot-token.mjs --reader)      # chesamel-reader, reads only
+//
+// Local windows read GitHub with --reader, which has its own 5,000 calls an
+// hour, and use chesamel-bot only to write (ADR-0012). Until the reader App's
+// Keychain entries exist, --reader falls back to a read-only chesamel-bot token
+// and says so on stderr.
 //
 // The token is always downscoped: it asks for fewer rights than the App holds,
 // and never Checks write (only #24's verdict job may have that).
@@ -31,7 +37,16 @@ const APPS = {
     keyKeychain: MAINTAINER_KEYCHAIN,
     permissions: { contents: 'write', pull_requests: 'write', workflows: 'write' },
   },
+  reader: {
+    appIdService: 'chesamel-reader-app-id',
+    keyService: 'chesamel-reader-private-key',
+    keyKeychain: null, // login keychain, so minting asks for no password
+    permissions: { contents: 'read', issues: 'read', pull_requests: 'read', checks: 'read', actions: 'read' },
+  },
 };
+
+// chesamel-bot downscoped to reads, for --reader before the reader App exists.
+const BOT_READ_ONLY = { ...APPS.bot, permissions: { contents: 'read', issues: 'read', pull_requests: 'read' } };
 
 function readKeychain(service, keychain) {
   const args = ['find-generic-password', '-s', service, '-w'];
@@ -87,11 +102,20 @@ async function github(path, jwt, body) {
 
 async function main() {
   const args = process.argv.slice(2);
-  const unknown = args.filter((a) => a !== '--maintainer');
+  const unknown = args.filter((a) => a !== '--maintainer' && a !== '--reader');
   if (unknown.length) throw new Error(`Unknown argument: ${unknown.join(' ')}`);
-  const app = APPS[args.includes('--maintainer') ? 'maintainer' : 'bot'];
+  if (args.length > 1) throw new Error('Pass at most one of --maintainer and --reader');
+  let app = APPS[args.includes('--maintainer') ? 'maintainer' : args.includes('--reader') ? 'reader' : 'bot'];
 
-  const appId = readKeychain(app.appIdService, null);
+  let appId;
+  try {
+    appId = readKeychain(app.appIdService, null);
+  } catch (err) {
+    if (app !== APPS.reader) throw err;
+    console.error('bot-token: chesamel-reader is not in the Keychain yet; using a read-only chesamel-bot token (ADR-0012)');
+    app = BOT_READ_ONLY;
+    appId = readKeychain(app.appIdService, null);
+  }
   const privateKey = decodeKey(readKeychain(app.keyService, app.keyKeychain));
   const jwt = appJwt(appId, privateKey);
 
