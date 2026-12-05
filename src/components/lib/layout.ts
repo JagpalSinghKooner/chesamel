@@ -51,20 +51,22 @@ const steps = {
   // Live's 80/150px: a Pillar's "How we work", Insights and Case Studies.
   '80/150': ['pt-20 lg:pt-37.5', 'pb-20 lg:pb-37.5'],
   // The top of an Insight's own hero under the header: live's 159/276px title
-  // less its header (73/103px), #44.
-  '86/173': ['pt-21.5 lg:pt-43.25', 'pb-21.5 lg:pb-43.25'],
+  // less its header (73/103px), #44. The four steps that sit under the header
+  // take 4px off their top from lg to xl, where the header is 107px (ticket
+  // 381), so the page below stays at live's place.
+  '86/173': ['pt-21.5 lg:pt-42.25 xl:pt-43.25', 'pb-21.5 lg:pb-43.25'],
   // The top of an open role's hero under the header: live's 172/284px title
   // less its header (73/103px), ticket 342.
-  '99/181': ['pt-24.75 lg:pt-45.25', 'pb-24.75 lg:pb-45.25'],
+  '99/181': ['pt-24.75 lg:pt-44.25 xl:pt-45.25', 'pb-24.75 lg:pb-45.25'],
   // Live's 85/160px: the closing call to action.
   '85/160': ['pt-21.25 lg:pt-40', 'pb-21.25 lg:pb-40'],
   // Live's 90/160px: What We Do's "Why Us".
   '90/160': ['pt-22.5 lg:pt-40', 'pb-22.5 lg:pb-40'],
   // The top of a page hero under the header: live's 200px less its header (73/103px).
-  '127/97': ['pt-31.75 lg:pt-24.25', 'pb-31.75 lg:pb-24.25'],
+  '127/97': ['pt-31.75 lg:pt-23.25 xl:pt-24.25', 'pb-31.75 lg:pb-24.25'],
   // The same for live's 239px heroes (a listing's, Culture's, a Service's,
   // Contact's). A listing's and Culture's foot is 60/130.
-  '166/136': ['pt-41.5 lg:pt-34', 'pb-41.5 lg:pb-34'],
+  '166/136': ['pt-41.5 lg:pt-33 xl:pt-34', 'pb-41.5 lg:pb-34'],
 } as const satisfies Record<Space, readonly [string, string]>;
 
 // A Band's padding: one step for top and bottom, or a step for each.
