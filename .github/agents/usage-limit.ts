@@ -14,6 +14,14 @@
 // 3. A waiting Role ticket keeps its `in-progress` slot.
 // 4. The retry is skipped if anything moved during the wait (retryDecision).
 // 5. Every Role and `Agent review`; Consolidation is unchanged.
+//
+// #435 decisions 3 and 4: a builder Role run that failed on GitHub's API
+// limit waits the same way, through the same wait workflow, with the
+// payload's `reason` set to `github-api` (absent reads as `claude`). It counts
+// as the API limit only when both agree: chesamel-bot's free `rate_limit`
+// reading shows 0 left with the reset still ahead, and the work job's log says
+// `API rate limit exceeded` (apiLimitPlan). The MAX_WAITS cap is shared
+// between both reasons: `waits` counts every wait of the run.
 
 import { NEEDS_HUMAN, NEEDS_INFO } from './engine.ts';
 
@@ -68,9 +76,13 @@ export function resetTime(resets: string, now: Date): Date | null {
   return at.getTime() <= now.getTime() ? new Date(at.getTime() + 86_400_000) : at;
 }
 
+/** Why a run waits (#435 decision 4). */
+export type WaitReason = 'claude' | 'github-api';
+export const WAIT_REASONS: readonly WaitReason[] = ['claude', 'github-api'];
+
 export type LimitPlan =
   | { do: 'none' }
-  | { do: 'wait'; until: Date; wait: number; line: string; resets: string }
+  | { do: 'wait'; until: Date; wait: number; line: string; resets: string; reason: WaitReason }
   | { do: 'escalate'; why: string };
 
 /** What a close-out job does with a run's final message, given how many waits this run already had. */
@@ -83,8 +95,40 @@ export function limitPlan(finalMessage: string | null | undefined, now: Date, wa
   const until = new Date(reset.getTime() + MARGIN_MINUTES * 60_000);
   if (until.getTime() - now.getTime() > MAX_WAIT_MINUTES * 60_000)
     return { do: 'escalate', why: `it hit the usage limit and the reset is more than ${MAX_WAIT_MINUTES} minutes away, longer than a job can wait (#322): ${hit.line}` };
-  return { do: 'wait', until, wait: waitsSoFar + 1, line: hit.line, resets: hit.resets };
+  return { do: 'wait', until, wait: waitsSoFar + 1, line: hit.line, resets: hit.resets, reason: 'claude' };
 }
+
+/** The phrase GitHub's API answers a refused call with, as the work job's log shows it. */
+export const API_LIMIT_LOG = 'API rate limit exceeded';
+
+/** One resource of GitHub's `GET /rate_limit` reading. */
+export interface RateResource {
+  remaining: number;
+  /** Seconds since the epoch. */
+  reset: number;
+}
+
+/**
+ * #435 decision 3: what a Report job does with a failed work job. The API
+ * limit only when both agree: a resource of the `rate_limit` reading has 0
+ * left with its reset still ahead, and the log names the limit. Otherwise
+ * none, and the failure stays a real failure.
+ */
+export function apiLimitPlan(o: { resources: RateResource[]; logHit: boolean; now: Date; waitsSoFar: number }): LimitPlan {
+  const spent = o.resources.filter((r) => r.remaining === 0 && r.reset * 1000 > o.now.getTime()).sort((a, b) => b.reset - a.reset)[0];
+  if (!spent || !o.logHit) return { do: 'none' };
+  const reset = new Date(spent.reset * 1000);
+  const resets = reset.toISOString().replace(/:\d{2}\.\d{3}Z$/, ' UTC').replace('T', ' ');
+  const line = `${API_LIMIT_LOG} (0 left, resets ${resets})`;
+  if (o.waitsSoFar >= MAX_WAITS) return { do: 'escalate', why: `it hit GitHub's API limit again after ${MAX_WAITS} waits (#435): ${line}` };
+  const until = new Date(reset.getTime() + MARGIN_MINUTES * 60_000);
+  if (until.getTime() - o.now.getTime() > MAX_WAIT_MINUTES * 60_000)
+    return { do: 'escalate', why: `it hit GitHub's API limit and the reset is more than ${MAX_WAIT_MINUTES} minutes away (#435): ${line}` };
+  return { do: 'wait', until, wait: o.waitsSoFar + 1, line, resets, reason: 'github-api' };
+}
+
+/** Whether a log names GitHub's API limit. */
+export const logNamesApiLimit = (log: string | null | undefined) => (log ?? '').includes(API_LIMIT_LOG);
 
 /** What the wait workflow needs to start the same run again. */
 export interface WaitPayload {
@@ -98,6 +142,8 @@ export interface WaitPayload {
   until: string;
   /** The run that hit the limit: a newer run of the same subject skips the retry. */
   run_id: number;
+  /** #435: which limit; absent is `claude` (payloads from before #435). */
+  reason?: WaitReason;
 }
 
 /** Why a payload can't be used, or null. The wait workflow trusts nothing it didn't check. */
@@ -111,6 +157,7 @@ export function waitPayloadProblem(p: Partial<WaitPayload> | null | undefined): 
   if (!Number.isInteger(p.waits) || p.waits! < 1 || p.waits! > MAX_WAITS) return `waits must be 1 to ${MAX_WAITS}`;
   if (typeof p.until !== 'string' || Number.isNaN(Date.parse(p.until))) return 'until must be a date';
   if (!Number.isInteger(p.run_id) || p.run_id! < 1) return 'run_id must be a positive whole number';
+  if (p.reason !== undefined && !WAIT_REASONS.includes(p.reason)) return `reason ${JSON.stringify(p.reason)} isn't one of ${WAIT_REASONS.join(', ')}`;
   return null;
 }
 
@@ -155,16 +202,23 @@ export function retryInputs(p: WaitPayload): Record<string, string> {
   return { ticket: String(p.subject), mode: p.mode, waits: String(p.waits) };
 }
 
+/** The limit a reason names in a comment, and the ticket that settled it. */
+const LIMIT_NAME: Record<WaitReason, { name: string; ticket: string }> = {
+  claude: { name: 'the Claude usage limit', ticket: '#322' },
+  'github-api': { name: "GitHub's API limit", ticket: '#435' },
+};
+
 /** The one comment a wait posts (decision 1). */
-export function waitComment(o: { who: string; until: Date; resets: string; wait: number; run: string }): string {
+export function waitComment(o: { who: string; until: Date; resets: string; wait: number; run: string; reason?: WaitReason }): string {
   const at = o.until.toISOString().replace(/:\d{2}\.\d{3}Z$/, ' UTC').replace('T', ' ');
-  return `${WAIT_MARK}\n${o.who} hit the Claude usage limit (resets ${o.resets}), so it waits and runs again at ${at}: wait ${o.wait} of ${MAX_WAITS} (#322). Nothing to do; a restart by hand in the meantime replaces the retry.\n\nRun: ${o.run}`;
+  const l = LIMIT_NAME[o.reason ?? 'claude'];
+  return `${WAIT_MARK}\n${o.who} hit ${l.name} (resets ${o.resets}), so it waits and runs again at ${at}: wait ${o.wait} of ${MAX_WAITS} (${l.ticket}). Nothing to do; a restart by hand in the meantime replaces the retry.\n\nRun: ${o.run}`;
 }
 
 /** The wait workflow failed: the run never started again, so the subject stops for the Project Manager (ADR-0010 decision 1). */
 export function waitFailedComment(o: { pm: string; p: WaitPayload; run: string }): string {
   const what = o.p.workflow === 'review.yml' ? `The \`Agent review\` of pull request #${o.p.subject}` : `The ${o.p.mode} run on #${o.p.subject}`;
-  return `${WAIT_MARK}\n@${o.pm}, ${what.charAt(0).toLowerCase() + what.slice(1)} waited for the Claude usage limit, but the wait failed, so it didn't run again (#322). Start it by hand, or take \`needs-human\` off to restart it.\n\nRun: ${o.run}`;
+  return `${WAIT_MARK}\n@${o.pm}, ${what.charAt(0).toLowerCase() + what.slice(1)} waited for ${LIMIT_NAME[o.p.reason ?? 'claude'].name}, but the wait failed, so it didn't run again (${LIMIT_NAME[o.p.reason ?? 'claude'].ticket}). Start it by hand, or take \`needs-human\` off to restart it.\n\nRun: ${o.run}`;
 }
 
 /** The base64 job output a close-out step writes for the workflow's wait job. */

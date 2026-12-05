@@ -15,6 +15,7 @@
 //   GITHUB_TOKEN=… GITHUB_REPOSITORY=owner/repo MODE=decide EVENT=issues ACTION=closed ISSUE=212 node .github/policy/hold-run.ts
 
 import { appendFileSync } from 'node:fs';
+import { fetchWithLimit } from './rate-limit.ts';
 import { HOLD_MARKER, closedEarlyComment, liftedBy, productionHold, readCheckedHoldInput } from './hold.ts';
 
 const token = process.env.GITHUB_TOKEN ?? '';
@@ -25,7 +26,8 @@ if (!token || !repo || (mode !== 'decide' && mode !== 'comment')) throw new Erro
 const headers = { authorization: `Bearer ${token}`, accept: 'application/vnd.github+json', 'x-github-api-version': '2022-11-28' };
 
 async function api<T>(path: string, init: RequestInit = {}): Promise<T> {
-  const res = await fetch(`https://api.github.com/repos/${repo}${path}`, { ...init, headers: { ...headers, ...(init.headers ?? {}) } });
+  // #435: a call refused for GitHub's API limit waits for the reset and is tried once more.
+  const res = await fetchWithLimit(`https://api.github.com/repos/${repo}${path}`, { ...init, headers: { ...headers, ...(init.headers ?? {}) } });
   if (!res.ok) throw new Error(`${init.method ?? 'GET'} ${path}: ${res.status} ${await res.text()}`);
   return (await res.json()) as T;
 }
