@@ -2,7 +2,7 @@
 
 Each ticket runs in its own fresh context window. The **handoff** is the only memory that crosses from one window to the next, so it lives on GitHub, where every window can read it.
 
-Tickets are run by Site Agents on GitHub Actions, posting as `chesamel-bot`, not from a chat (ADR-0009). A chat only decides: it writes Settled decisions into tickets and ADRs. Some tickets are worked from a fresh local window the Project Manager opens, not by the harness, and this doc applies there too: the engine (#23, #16, #17, #24), the status issue (#77), Role scope (#95), the four added Roles (#79, #80, #81, #82), the learning loop (#25, #26) and the trust work (#171 to #179, ADR-0010). The Project Manager merges each (ADR-0009, the bootstrap list). The overnight-lane coordinator is retired.
+Tickets are run by Site Agents on GitHub Actions, posting as `chesamel-bot`, not from a chat (ADR-0009). A chat only decides: it writes Settled decisions into tickets and ADRs. Gate tickets (a change to `.github/workflows/**`, `.github/policy/**`, `.github/CODEOWNERS`, `site-agents/**`, `.claude/**`, `AGENTS.md` or `docs/adr/**`) are worked from a local window, not by the harness, and this doc applies there too (ADR-0011, narrowing ADR-0009's bootstrap list). Every other rule-path ticket runs on GitHub Actions with one `role:` label. Local windows are a Decider and up to 2 Builders, each started from a standing prompt in `docs/agents/local-windows.md`; a Builder approves and merges its own pull request in Chrome once `Agent review` and every other check are green. The overnight-lane coordinator is retired.
 
 **A local window or Deciding chat posts as `chesamel-bot`**, never with the Project Manager's login: run `export GH_TOKEN=$(node scripts/bot-token.mjs)` first (#23; it mints a one-hour App token from the key in the Mac's Keychain) and commit as `chesamel-bot[bot]`. To push files under `.github/workflows/`, use `node scripts/bot-token.mjs --maintainer` instead and commit as `chesamel-maintainer[bot]`; the Keychain asks the Project Manager each time, and `chesamel-bot` can never push a workflow. A window posts only as an App. The repo is public: nothing confidential goes in a ticket, comment or commit.
 
@@ -153,7 +153,9 @@ A choice the ticket doesn't settle stops the work: `needs-info`, a comment with 
 
 Several local windows may work tickets at once. These rules keep them from colliding:
 
-A window running settled tickets overnight with the saved Workflow, and the protocol between windows (claims, the engine queue, the shared Chrome, approvals, merges, handoffs), are in `docs/agents/overnight.md` (#280).
+A window running settled tickets overnight with the saved Workflow, and the protocol between windows (claims, the engine queue, the shared Chrome, approvals, merges, handoffs), are in `docs/agents/overnight.md` (#280). The Decider and Builder roles, the `claimed` label and the standing prompts are in `docs/agents/local-windows.md` (#430).
+
+- **Claim before starting** (#430): the `claimed` label plus a comment "Claimed by <session name>", checked before anything starts and taken off when the pull request merges or the window stops. Never `in-progress`.
 
 - **Start in a worktree,** never the main checkout: `git worktree add .worktrees/<n>-<slug> -b <n>-<slug> origin/main`. Two windows in one checkout move each other's uncommitted edits between branches.
 - **Name the session after the ticket** (for example "#26 Lessons"), so other windows can find it.
@@ -169,7 +171,7 @@ A window running settled tickets overnight with the saved Workflow, and the prot
 
 The ticket is finished when its PR is merged with its checks green (`Build and test`, `URL parity on Preview`, `Cloudflare Pages`, and once #16 and #24 are live `Policy check` and `Agent review`), every acceptance criterion is ticked, and the handoff is posted.
 
-A criterion marked **"verified after merge"** can only pass once the PR is on `main`, because GitHub runs workflows on issue, comment, `repository_dispatch`, `workflow_run` and `pull_request_target` events only from the default branch. The PR may merge with it unticked. The ticket stays open until it is ticked, with a comment linking the run that shows it. No agent merges: a workflow step turns on auto-merge, and a PR touching a risky path waits for the Project Manager (ADR-0009).
+A criterion marked **"verified after merge"** can only pass once the PR is on `main`, because GitHub runs workflows on issue, comment, `repository_dispatch`, `workflow_run` and `pull_request_target` events only from the default branch. The PR may merge with it unticked. The ticket stays open until it is ticked, with a comment linking the run that shows it. No agent merges: a workflow step turns on auto-merge. A PR touching a path on the Project Manager's list (the gates, page deletion, URLs and redirects, forms and HubSpot) waits for them; any other rule path or design token waits only for a green `Agent review` (ADR-0011).
 
 Every PR that changes, removes or adds anything relative to live chesamel.com adds its rows to `docs/changes-from-live.md` in the same PR: what, where, why, source and status. When an approval arrives, including one given as a comment on a ticket, the next PR (or whoever records the approval) updates that row's status and names where the approval was given.
 
@@ -208,4 +210,4 @@ Every script takes `--ours` (our local build at `http://localhost:4321`, tag `ou
 
    **Every fact names its source** (ADR-0010 decision 5, #174): a claim about live, production or how the system works names what it checked (the command and what it printed, or a link), or starts with "Unverified:". The Reviewer sends back an agent pull request's `## Handoff` with an unsourced claim; review-context.ts lists the lines with no source marker (`unsourcedHandoffLines()` in `.github/agents/review-rules.ts`) for it to judge.
 3. Close the ticket.
-4. Don't start the next ticket yourself. For a Developer pull request (`agent-pr`), the dispatcher posts the handoff, closes the ticket and starts the next frontier ticket (at most 3 at once). A local window's pull request isn't `agent-pr`, so the window posts its own handoff and closes its own ticket, and the merge still fires the dispatcher.
+4. Don't start the next ticket yourself, unless you are a Builder, whose loop takes the next `ready-for-human` ticket (`local-windows.md`). For a Developer pull request (`agent-pr`), the dispatcher posts the handoff, closes the ticket and starts the next frontier ticket (at most 3 at once). A local window's pull request isn't `agent-pr`, so the window posts its own handoff and closes its own ticket, and the merge still fires the dispatcher.

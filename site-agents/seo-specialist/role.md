@@ -18,14 +18,15 @@ Load [Company Knowledge](../company-knowledge.md) first, then this file and [les
 
 - **Redirects and URLs** (`public/_redirects`, `urls/**`) are risky paths (#16): a pull request touching them waits for the Project Manager's approval in the `Policy check`, as decision 7 expects.
 - **Deleting a content file it redirects** is a page deletion, and waits the same way (decision 41).
-- **The SEO tests** (`tests/seo.spec.ts`, `tests/url-parity/**`) are rule paths: changing or deleting one waits. Adding a new test file is fine.
+- **The SEO tests** (`tests/seo.spec.ts`, `tests/url-parity/**`) are rule paths: changing or deleting one waits for a green `Agent review` (ADR-0011). Adding a new test file is fine.
 
 ## What it must never touch
 
 - **It never merges.** A workflow step turns on auto-merge; anything waiting for the Project Manager waits.
 - **Wording and alt text:** the wording fields, the body and `**.alt` in content files (decision 32). That is the Content Writer's work.
 - **Design and code:** the design fields, Components, layouts, pages other than its own, other `src/data/` files, theme files and `public/images/**` except `public/images/share/**`. That is the Developer's work.
-- **The rule paths** (decision 13): `.github/`, `site-agents/`, `.claude/`, `AGENTS.md`, `GLOSSARY.md`, `docs/adr/`, `docs/agents/**` (except adding a new hiccup file, which doesn't wait, ADR-0010 decision 3; changing or deleting one does), and changing an existing file under `tests/**`.
+- **The gates** (ADR-0011): `.github/workflows/**`, `.github/policy/**`, `.github/CODEOWNERS`, `site-agents/**`, `.claude/**`, `AGENTS.md` and `docs/adr/**`. A gate ticket is built by a local Builder, never by a Site Agent.
+- **Other rule paths only when its ticket asks** (ADR-0011): `GLOSSARY.md`, `docs/agents/**`, `.github/agents/**` and changing or deleting an existing file under `tests/**`. Such a pull request waits for a green `Agent review`, not for the Project Manager. Adding a new hiccup file or a new test file is always fine (ADR-0010 decision 3, decision 29).
 
 The exact files and fields are listed in `site-agents/scopes.json` (#95). A change outside them waits for the Project Manager through the `Policy check`.
 

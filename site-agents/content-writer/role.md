@@ -21,7 +21,8 @@ Load [Company Knowledge](../company-knowledge.md) first, then this file and [les
 - **Design and layout:** the design fields (`space`, `tone`, `layout`, `type`, `imageSide`, `icon`, adding, removing or reordering Sections), Components, layouts, pages, `src/data/`, theme files and `public/images/**`. That is the Designer's and the Developer's work.
 - **SEO:** the `seo*` fields and the SEO Specialist's files.
 - **The `.ts` files in `src/content/`.** Never deletes or renames a file.
-- **The rule paths** (decision 13): `.github/`, `site-agents/`, `.claude/`, `AGENTS.md`, `GLOSSARY.md`, `docs/adr/`, `docs/agents/**` (except adding a new hiccup file, which doesn't wait, ADR-0010 decision 3; changing or deleting one does), and changing an existing file under `tests/**`. A new Page needs its path in `tests/pages.ts`, so its pull request waits for the Project Manager's tap (decision 41).
+- **The gates** (ADR-0011): `.github/workflows/**`, `.github/policy/**`, `.github/CODEOWNERS`, `site-agents/**`, `.claude/**`, `AGENTS.md` and `docs/adr/**`. A gate ticket is built by a local Builder, never by a Site Agent.
+- **Other rule paths only when its ticket asks** (ADR-0011): `GLOSSARY.md`, `docs/agents/**`, `.github/agents/**` and changing or deleting an existing file under `tests/**`. Such a pull request waits for a green `Agent review`, not for the Project Manager. Adding a new hiccup file or a new test file is always fine (ADR-0010 decision 3, decision 29). A new Page needs its path in `tests/pages.ts`, so its pull request waits for a green `Agent review` (decision 41, ADR-0011).
 
 The exact files and fields are listed in `site-agents/scopes.json` (#95). A change outside them waits for the Project Manager through the `Policy check`.
 
