@@ -145,7 +145,8 @@ test.describe('on a phone', () => {
     expect(await page.getByRole('button', { name: 'Menu' }).boundingBox()).toMatchObject({ width: 94, height: 48 });
     await page.getByRole('button', { name: 'Menu' }).click();
     const menu = page.locator('#site-menu');
-    expect(await menu.boundingBox()).toMatchObject({ x: 0, y: 73, width: 390, height: 844 - 73 });
+    // It grows over live's 0.5s (ticket 319), so its box is read once it has.
+    await expect.poll(() => menu.boundingBox()).toMatchObject({ x: 0, y: 73, width: 390, height: 844 - 73 });
     await expect(menu).toHaveCSS('background-color', 'rgb(245, 245, 245)');
 
     const nav = page.getByRole('navigation', { name: 'Main' });
