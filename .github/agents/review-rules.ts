@@ -33,6 +33,8 @@ export const POLICY_CHECK = 'Policy check';
 export const fromPolicySource = (c: { name: string; app?: { slug: string } | null }) => c.name !== POLICY_CHECK || c.app?.slug === BOT_APP;
 /** Marks a `Policy check` failure that only the Project Manager's approval clears (#16). Kept in step with .github/policy/policy.ts. */
 export const APPROVAL_ONLY_MARKER = '<!-- policy-check: approval-only -->';
+/** Marks a `Policy check` that couldn't run (#371). Kept in step with .github/policy/policy.ts. */
+export const COULD_NOT_RUN_MARKER = '<!-- policy-check: could-not-run -->';
 
 // ---------------------------------------------------------------------------
 // The verdict and its schema (Q1)
@@ -140,6 +142,8 @@ export interface CheckRun {
   conclusion: string | null;
   summary?: string | null;
   app?: string;
+  /** The check run's `external_id`: on a `Policy check`, its Policy workflow run's id (#371). */
+  externalId?: string | null;
 }
 
 const RED = ['failure', 'cancelled', 'timed_out', 'action_required', 'startup_failure', 'stale'];
@@ -162,6 +166,42 @@ export function redReasons(checks: CheckRun[]): string[] {
 
 /** Whether the three CI checks are all green (Q1): only then does the model run. */
 export const ciGreen = (checks: CheckRun[]) => CI_CHECKS.every((name) => checks.find((c) => c.name === name)?.conclusion === 'success');
+
+// ---------------------------------------------------------------------------
+// A Policy check that couldn't run (#371)
+
+/** The Policy workflow run a could-not-run check names, as the gate and the sweep read it. */
+export interface PolicyRun {
+  id: number;
+  attempt: number;
+  status: string;
+}
+
+/** The head's `Policy check` when it couldn't run (marked, failed), else null. */
+export function couldNotRunPolicy(checks: CheckRun[]): CheckRun | null {
+  const c = checks.find((x) => x.name === POLICY_CHECK);
+  return c && c.status === 'completed' && c.conclusion === 'failure' && (c.summary ?? '').includes(COULD_NOT_RUN_MARKER) ? c : null;
+}
+
+/** The Policy run id a check carries in `external_id`, or null. */
+export const policyRunId = (c: CheckRun | null | undefined) => (/^\d+$/.test(c?.externalId ?? '') ? Number(c!.externalId) : null);
+
+export type PolicyAction = { do: 'retry-policy'; run: number } | { do: 'wait-policy'; why: string } | null;
+
+/**
+ * #371: what a could-not-run `Policy check` asks of the gate and the sweep
+ * before anything counts. Its run still going (a re-run): wait. Its first
+ * attempt: re-run its failed jobs once, as Q7 does for CI, and post no
+ * `Agent review`. A later attempt that still couldn't run, or a run that
+ * can't be read: null, and it counts red as before. Not could-not-run: null.
+ */
+export function policyAction(checks: CheckRun[], run: PolicyRun | null): PolicyAction {
+  const c = couldNotRunPolicy(checks);
+  if (!c || !run || run.id !== policyRunId(c)) return null;
+  if (run.status !== 'completed') return { do: 'wait-policy', why: `its \`Policy check\` couldn't run and its re-run (run ${run.id}, attempt ${run.attempt}) is still ${run.status}` };
+  if (run.attempt === 1) return { do: 'retry-policy', run: run.id };
+  return null;
+}
 
 /** Q7: a red CI run's first attempt is re-run once; only a red retry counts. */
 export const shouldRetry = (ciConclusion: string, attempt: number, manual: boolean) => !manual && ciConclusion !== 'success' && attempt === 1;
@@ -202,9 +242,11 @@ export interface SweepPull {
   running: boolean;
   /** The head commit's latest check runs. */
   checks: CheckRun[];
+  /** #371: the Policy run the head's `Policy check` names, read only when it couldn't run or CI finished within the grace. */
+  policyRun?: PolicyRun | null;
 }
 
-export type SweepAction = { do: 'review' } | { do: 'retry'; run: number } | { do: 'skip'; why: string };
+export type SweepAction = { do: 'review' } | { do: 'retry'; run: number } | { do: 'retry-policy'; run: number } | { do: 'skip'; why: string };
 
 /**
  * What the sweep does for one open pull request (#219): the gate's rules, so a
@@ -222,9 +264,14 @@ export function sweepAction(p: SweepPull, now = Date.now()): SweepAction {
   if (p.running) return { do: 'skip', why: 'a review run is already queued or running' };
   if (!p.ci) return { do: 'skip', why: 'CI has not run on its head' };
   if (p.ci.status !== 'completed') return { do: 'skip', why: `CI is ${p.ci.status}` };
-  if (p.ci.finishedAt && now - Date.parse(p.ci.finishedAt) < SWEEP_GRACE_MINUTES * 60_000)
+  // #371: a Policy check re-run once already settled what CI's own gate did, so its finish needs no grace.
+  const policyRetried = !!p.policyRun && p.policyRun.attempt > 1 && p.policyRun.status === 'completed' && p.policyRun.id === policyRunId(p.checks.find((c) => c.name === POLICY_CHECK));
+  if (!policyRetried && p.ci.finishedAt && now - Date.parse(p.ci.finishedAt) < SWEEP_GRACE_MINUTES * 60_000)
     return { do: 'skip', why: `CI finished under ${SWEEP_GRACE_MINUTES} minutes ago: its own review may still be starting` };
   if (shouldRetry(p.ci.conclusion ?? '', p.ci.attempt, false)) return { do: 'retry', run: p.ci.id };
+  const policy = policyAction(p.checks, p.policyRun ?? null);
+  if (policy?.do === 'wait-policy') return { do: 'skip', why: policy.why };
+  if (policy?.do === 'retry-policy') return policy;
   if (redReasons(p.checks).length || ciGreen(p.checks)) return { do: 'review' };
   return { do: 'skip', why: "the CI checks aren't all finished yet" };
 }

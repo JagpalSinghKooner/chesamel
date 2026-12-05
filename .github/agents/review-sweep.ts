@@ -23,7 +23,7 @@
 
 import { appendFileSync } from 'node:fs';
 import { all, api, post } from './github.ts';
-import { AGENT_REVIEW, BOT_APP, fromPolicySource, reviewRunPull, sweepAction, type CheckRun, type SweepPull } from './review-rules.ts';
+import { AGENT_REVIEW, BOT_APP, POLICY_CHECK, SWEEP_GRACE_MINUTES, couldNotRunPolicy, fromPolicySource, policyRunId, reviewRunPull, sweepAction, type CheckRun, type PolicyRun, type SweepPull } from './review-rules.ts';
 import { WAIT_WORKFLOW, waitRunPull } from './usage-limit.ts';
 
 const CI = 'ci.yml';
@@ -43,7 +43,7 @@ interface Run {
   display_title: string;
   updated_at: string;
 }
-type Check = { name: string; status: string; conclusion: string | null; output?: { summary?: string | null }; app?: { slug: string } | null };
+type Check = { name: string; status: string; conclusion: string | null; output?: { summary?: string | null }; app?: { slug: string } | null; external_id?: string | null };
 
 const dryRun = !!process.env.DRY_RUN;
 const say = (line: string) => {
@@ -81,7 +81,18 @@ async function look(pr: Pull, running: Set<number>): Promise<SweepPull> {
   const { workflow_runs } = await api<{ workflow_runs: Run[] }>(`/actions/workflows/${CI}/runs?head_sha=${sha}&event=pull_request&per_page=1`);
   const ci = workflow_runs[0];
   const { check_runs } = await api<{ check_runs: Check[] }>(`/commits/${sha}/check-runs?filter=latest&per_page=100`);
-  const checks: CheckRun[] = check_runs.filter(fromPolicySource).map((c) => ({ name: c.name, status: c.status, conclusion: c.conclusion, summary: c.output?.summary ?? '' }));
+  const checks: CheckRun[] = check_runs
+    .filter(fromPolicySource)
+    .map((c) => ({ name: c.name, status: c.status, conclusion: c.conclusion, summary: c.output?.summary ?? '', externalId: c.external_id ?? null }));
+  // #371: the Policy run is read only when it matters: its check couldn't run, or CI finished within the grace
+  // (a Policy re-run already finished lifts the grace), so the sweep spends no call on every other head.
+  const recent = !!ci?.updated_at && Date.now() - Date.parse(ci.updated_at) < SWEEP_GRACE_MINUTES * 60_000;
+  const policyId = policyRunId(couldNotRunPolicy(checks) ?? (recent ? checks.find((c) => c.name === POLICY_CHECK) : null));
+  let policyRun: PolicyRun | null = null;
+  if (policyId) {
+    const r = await api<Run>(`/actions/runs/${policyId}`).catch(() => null);
+    policyRun = r && { id: r.id, attempt: r.run_attempt, status: r.status };
+  }
   return {
     number: pr.number,
     author: pr.user?.login ?? '',
@@ -90,6 +101,7 @@ async function look(pr: Pull, running: Set<number>): Promise<SweepPull> {
     reviewed: check_runs.some((c) => c.name === AGENT_REVIEW && c.app?.slug === BOT_APP),
     running: running.has(pr.number),
     checks,
+    policyRun,
   };
 }
 
@@ -105,6 +117,9 @@ async function main() {
     } else if (action.do === 'retry') {
       if (!dryRun) await post(`/actions/runs/${action.run}/rerun-failed-jobs`, {});
       say(`${at}: ${dryRun ? '(dry run) would re-run' : 're-ran'} the red first CI attempt's failed jobs once (Q7)`);
+    } else if (action.do === 'retry-policy') {
+      if (!dryRun) await post(`/actions/runs/${action.run}/rerun-failed-jobs`, {});
+      say(`${at}: ${dryRun ? '(dry run) would re-run' : 're-ran'} Policy run ${action.run}, whose check couldn't run, once (#371)`);
     } else {
       if (!dryRun) await post(`/actions/workflows/${REVIEW}/dispatches`, { ref: 'main', inputs: { pr: String(pr.number), sweep: 'true' } });
       say(`${at}: ${dryRun ? '(dry run) would start' : 'started'} the review its \`workflow_run\` missed`);

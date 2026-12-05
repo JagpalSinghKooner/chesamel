@@ -49,7 +49,8 @@ test.describe('review-sweep.yml', () => {
   const yml = readFileSync('.github/workflows/review-sweep.yml', 'utf8');
 
   test('runs on every finished CI run and every label change, never a pull_request_target', () => {
-    expect(yml).toMatch(/workflow_run:\n\s+workflows: \[CI\]\n\s+types: \[completed\]/);
+    // #371: and on every finished Policy run, so a re-run of a Policy check that couldn't run wakes the review.
+    expect(yml).toMatch(/workflow_run:\n(\s+#.*\n)*\s+workflows: \[CI, Policy\]\n\s+types: \[completed\]/);
     expect(yml).toMatch(/issues:\n\s+types: \[labeled\]/);
     const on = yml.slice(yml.indexOf('\non:\n'), yml.indexOf('\npermissions:'));
     expect(on).not.toContain('pull_request_target');
