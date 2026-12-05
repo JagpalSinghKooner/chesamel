@@ -34,6 +34,14 @@ export function excerpt(markdown: string, max = 220): string {
   return text.length <= max ? text : text.slice(0, text.lastIndexOf(' ', max)) + '…';
 }
 
+// The first `words` words of a Markdown body as plain text, then "…" when
+// there are more, as WordPress's excerpt (55 words): an open role's "/ about
+// the job" (ticket 385).
+export function excerptWords(markdown: string, words = 55): string {
+  const all = plainText(markdown).split(' ').filter(Boolean);
+  return all.length <= words ? all.join(' ') : all.slice(0, words).join(' ') + '…';
+}
+
 // A Markdown body as plain text split for "Read more" (#44): the opening
 // sentences up to about `max` characters, and the rest (empty when the
 // opening is all there is). Cut between sentences, so each part reads whole.
