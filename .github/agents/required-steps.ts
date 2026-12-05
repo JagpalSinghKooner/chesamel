@@ -103,11 +103,66 @@ export function commandKey(command: string): string {
 
 const escape = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
-/** Whether a Bash command line runs the Required command (`npm run check` never matches `npm run check:toolkit`). */
+/**
+ * A Bash string with what never runs taken out (#360): each heredoc's body
+ * dropped, and the text inside quotes blanked (the quotes stay, so a quoted
+ * word still ends where it did). A comment from `#` to the line's end goes too.
+ */
+export function withoutQuotedText(bash: string): string {
+  const lines = bash.split(/\r?\n/);
+  const out: string[] = [];
+  for (let i = 0; i < lines.length; i++) {
+    const line = blankQuotes(lines[i]);
+    out.push(line);
+    // Every heredoc opened on this line, in order: `<<EOF`, `<<-EOF`, `<<'EOF'`, `<<"EOF"`.
+    const ends = [...lines[i].matchAll(/<<(-?)\s*(['"]?)([A-Za-z_][\w.-]*)\2/g)].map((m) => ({ tabs: m[1] === '-', word: m[3] }));
+    for (const end of ends) {
+      while (i + 1 < lines.length) {
+        const body = lines[++i];
+        if ((end.tabs ? body.replace(/^\t+/, '') : body) === end.word) break;
+      }
+    }
+  }
+  return out.join('\n');
+}
+
+/** One line with the text inside single and double quotes blanked, and an unquoted `#` comment dropped. */
+function blankQuotes(line: string): string {
+  let out = '';
+  let quote: "'" | '"' | null = null;
+  for (let i = 0; i < line.length; i++) {
+    const ch = line[i];
+    if (quote) {
+      if (quote === '"' && ch === '\\') { i++; out += '  '; continue; }
+      if (ch === quote) { quote = null; out += ch; } else out += ' ';
+      continue;
+    }
+    if (ch === '\\') { out += line.slice(i, i + 2); i++; continue; }
+    if (ch === "'" || ch === '"') { quote = ch; out += ch; continue; }
+    if (ch === '#' && (i === 0 || /\s/.test(line[i - 1]))) break;
+    out += ch;
+  }
+  return out;
+}
+
+/**
+ * Whether a Bash command line runs the Required command (`npm run check` never
+ * matches `npm run check:toolkit`). Only where a command starts counts (#360):
+ * the line's start, or after a newline, `;`, `&&`, `||`, `|`, `&` or `(`, with
+ * any `NAME=value` in front, never text inside a heredoc or quotes. A script
+ * key (`measure-live/shots.mjs`) needs its interpreter first and matches the
+ * script's path from its end (`tools/scripts/measure-live/…` too).
+ */
 export function runsCommand(bash: string, command: string): boolean {
   const key = commandKey(command);
   if (!key) return false;
-  return new RegExp(`(^|[\\s/;&|('"])${escape(key)}(?=$|[\\s;&|)'"])`).test(bash.replace(/\s+/g, ' '));
+  const interpreter = command.trim().split(/\s+/)[0];
+  const script = /^(node|python3?|tsx)$/.test(interpreter) && key.includes('/');
+  const head = script ? `(?:node|python3?|tsx)\\s+(?:\\S*/)?${escape(key)}` : escape(key).replace(/ /g, '\\s+');
+  const starts = new RegExp(`^(?:[A-Za-z_]\\w*=\\S*\\s+)*${head}(?=$|[\\s;&|)])`);
+  return withoutQuotedText(bash)
+    .split(/\n|;|&&|\|\||\||&|\(/)
+    .some((segment) => starts.test(segment.trim()));
 }
 
 type Content = { type?: string; id?: string; name?: string; input?: { command?: unknown }; tool_use_id?: string; content?: unknown; is_error?: unknown };
