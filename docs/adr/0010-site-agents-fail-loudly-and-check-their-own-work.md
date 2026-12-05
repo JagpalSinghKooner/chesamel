@@ -1,5 +1,7 @@
 # Site Agents fail loudly, prove their facts and guard production
 
+Amended by ADR-0011 (5 Dec 2026): changing or deleting an existing hiccup file now waits only for a green `Agent review`, not for the Project Manager.
+
 Decided by the Project Manager on 2 Dec 2026 in a Deciding chat (Q102 to Q114, "yes to all" in both rounds). Amends ADR-0009 (the bootstrap list, what waits for the Project Manager, the rule paths), ADR-0008 (when "copy live" ends) and ADR-0003 (Consolidation also reads hiccups).
 
 The Project Manager's words:

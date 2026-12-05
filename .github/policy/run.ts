@@ -16,10 +16,26 @@
 // Role scope (#95) reads site-agents/scopes.json from the base branch, never
 // the pull request's copy, and the changed content files' text as data.
 //
+// #430: it reads the head commit's check runs with CHECK_TOKEN (the job's
+// GITHUB_TOKEN holds no Checks read), so a green `Agent review` with every
+// other check green clears the waits outside the Project Manager's list.
+// review.yml's `policy` job starts this check again after a green verdict.
+// It comments, @mentioning the Project Manager, only for their own list.
+//
 //   GITHUB_TOKEN=… CHECK_TOKEN=… GITHUB_REPOSITORY=owner/repo PR_NUMBER=123 node .github/policy/run.ts
 //   DRY_RUN=1 prints the result instead of posting it (no CHECK_TOKEN needed).
 
-import { COMMENT_MARKER, PROJECT_MANAGER, evaluate, report, type ChangedFile, type PolicyInput, type Review } from './policy.ts';
+import {
+  COMMENT_MARKER,
+  PROJECT_MANAGER,
+  evaluate,
+  report,
+  reviewCleared,
+  type ChangedFile,
+  type CheckRunState,
+  type PolicyInput,
+  type Review,
+} from './policy.ts';
 import { readHold, type Hold } from './hold.ts';
 import { isContentFile, ticketOf, type ScopeInput, type Scopes } from './scope.ts';
 
@@ -121,6 +137,21 @@ async function roleScope(pr: Pull, files: ChangedFile[], mergeBase: () => Promis
   return input;
 }
 
+/** #430: the head commit's check runs (every page, newest first per name is reviewCleared's job). */
+async function headChecks(sha: string): Promise<CheckRunState[]> {
+  const auth: Record<string, string> = checkToken ? { authorization: `Bearer ${checkToken}` } : {};
+  const out: CheckRunState[] = [];
+  for (let page = 1; page <= 5; page++) {
+    const batch = await api<{ check_runs: CheckRunState[] }>(`/repos/${repo}/commits/${sha}/check-runs?filter=all&per_page=100&page=${page}`, {
+      headers: auth,
+    });
+    const runs = batch.check_runs ?? [];
+    out.push(...runs.map((c) => ({ name: c.name, conclusion: c.conclusion, app: c.app ? { slug: c.app.slug } : null, id: c.id })));
+    if (runs.length < 100) break;
+  }
+  return out;
+}
+
 /** #175, #218: what holds production (hold.ts), the same rule the dispatcher and the status issue read. */
 async function productionRed(): Promise<Hold | null> {
   return readHold((path) => api(`/repos/${repo}${path}`));
@@ -164,6 +195,9 @@ async function main() {
     const hold = await productionRed();
     input.productionRed = hold?.issue ?? null;
     input.productionWaitsFor = hold && !hold.open ? hold.sha : null;
+    // #430: only read when something would wait on it, to spare the App's API budget.
+    const approvedAlready = input.author === PROJECT_MANAGER;
+    if (!approvedAlready) input.agentReviewGreen = reviewCleared(await headChecks(headSha));
 
     const result = evaluate(input);
     const output = report(result);
@@ -171,7 +205,9 @@ async function main() {
     if (dryRun) return;
 
     await postCheck(headSha, result.conclusion, output);
-    if ((result.riskyFiles.length || result.outOfScope.length) && !result.approved) await commentOnce(result.riskyFiles, result.outOfScope);
+    // #430: only the Project Manager's list asks them for an approval.
+    const forPm = result.failures.find((f) => f.rule === 'risky-path');
+    if (forPm) await commentOnce(forPm.files ?? []);
   } catch (err) {
     // Never leave a stale green check behind: say the check itself broke.
     if (!dryRun) {
@@ -190,15 +226,11 @@ function postCheck(sha: string, conclusion: string, output: { title: string; sum
   });
 }
 
-async function commentOnce(risky: string[], scoped: string[]) {
+async function commentOnce(risky: string[]) {
   const comments = await all<{ body: string }>(`/repos/${repo}/issues/${number}/comments`, 1000);
   if (comments.some((c) => c.body.includes(COMMENT_MARKER))) return;
-  const list = (xs: string[]) => xs.map((f) => `- \`${f}\``).join('\n');
-  const what = [risky.length ? 'touches a risky path (#16)' : '', scoped.length ? "changes something outside its ticket's Role scope (#95)" : '']
-    .filter(Boolean)
-    .join(' and ');
-  const lists = [risky.length ? `Risky paths:\n${list(risky)}` : '', scoped.length ? `Outside the Role's scope:\n${list(scoped)}` : ''].filter(Boolean).join('\n\n');
-  const body = `${COMMENT_MARKER}\n@${PROJECT_MANAGER}, this pull request ${what}, so it waits for your approving review on its current head commit. A later push needs a fresh approval.\n\n${lists}`;
+  const list = risky.map((f) => `- \`${f}\``).join('\n');
+  const body = `${COMMENT_MARKER}\n@${PROJECT_MANAGER}, this pull request touches a path on your list (#16, #430: a gate, a deleted or renamed page, URLs and redirects, or forms and HubSpot), so it waits for your approving review on its current head commit. A green \`Agent review\` doesn't clear it. A later push needs a fresh approval.\n\nPaths:\n${list}`;
   await api(`/repos/${repo}/issues/${number}/comments`, { method: 'POST', body: JSON.stringify({ body }) });
 }
 
