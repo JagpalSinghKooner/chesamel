@@ -53,6 +53,9 @@ jobs:
     # `if` skips never joins the group, so a filtered event can't replace a
     # pending real run (#193's review). GitHub keeps one pending run, which
     # loses nothing: every run reads all of GitHub's state afresh.
+    # #434: status.ts waits 2 minutes before reading (not for a manual run or
+    # a production-red issue event), so a burst of events queued behind it
+    # becomes this one run and the next: about 25 runs an hour at most.
     concurrency:
       group: status-issue
       cancel-in-progress: false
