@@ -23,7 +23,7 @@
 
 import { appendFileSync } from 'node:fs';
 import { all, api, post } from './github.ts';
-import { AGENT_REVIEW, BOT_APP, POLICY_CHECK, SWEEP_GRACE_MINUTES, couldNotRunPolicy, fromPolicySource, policyRunId, reviewRunPull, sweepAction, type CheckRun, type PolicyRun, type SweepPull } from './review-rules.ts';
+import { AGENT_REVIEW, BOT_APP, POLICY_CHECK, SWEEP_GRACE_MINUTES, couldNotRunPolicy, fromPolicySource, policyRunId, reviewRunPull, sweepAction, type CheckRun, type PolicyRun, type SweepPull, unreadablePolicyRun } from './review-rules.ts';
 import { WAIT_WORKFLOW, waitRunPull } from './usage-limit.ts';
 
 const CI = 'ci.yml';
@@ -91,7 +91,7 @@ async function look(pr: Pull, running: Set<number>): Promise<SweepPull> {
   let policyRun: PolicyRun | null = null;
   if (policyId) {
     const r = await api<Run>(`/actions/runs/${policyId}`).catch(() => null);
-    policyRun = r && { id: r.id, attempt: r.run_attempt, status: r.status };
+    policyRun = r ? { id: r.id, attempt: r.run_attempt, status: r.status, updatedAt: r.updated_at } : unreadablePolicyRun(policyId);
   }
   return {
     number: pr.number,

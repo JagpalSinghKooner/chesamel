@@ -174,8 +174,14 @@ export const ciGreen = (checks: CheckRun[]) => CI_CHECKS.every((name) => checks.
 export interface PolicyRun {
   id: number;
   attempt: number;
+  /** `unreadable` when GitHub wouldn't say (#371 review note): the gate and the sweep wait, never count it red. */
   status: string;
+  /** When the run last changed, for the sweep's grace. */
+  updatedAt?: string;
 }
+
+/** A Policy run GitHub wouldn't answer for, so nothing counts until a later sweep can read it. */
+export const unreadablePolicyRun = (id: number): PolicyRun => ({ id, attempt: 0, status: 'unreadable' });
 
 /** The head's `Policy check` when it couldn't run (marked, failed), else null. */
 export function couldNotRunPolicy(checks: CheckRun[]): CheckRun | null {
@@ -198,6 +204,7 @@ export type PolicyAction = { do: 'retry-policy'; run: number } | { do: 'wait-pol
 export function policyAction(checks: CheckRun[], run: PolicyRun | null): PolicyAction {
   const c = couldNotRunPolicy(checks);
   if (!c || !run || run.id !== policyRunId(c)) return null;
+  if (run.status === 'unreadable') return { do: 'wait-policy', why: `its \`Policy check\` couldn't run and GitHub wouldn't say how its run ${run.id} stands; a later sweep tries again` };
   if (run.status !== 'completed') return { do: 'wait-policy', why: `its \`Policy check\` couldn't run and its re-run (run ${run.id}, attempt ${run.attempt}) is still ${run.status}` };
   if (run.attempt === 1) return { do: 'retry-policy', run: run.id };
   return null;
@@ -264,8 +271,16 @@ export function sweepAction(p: SweepPull, now = Date.now()): SweepAction {
   if (p.running) return { do: 'skip', why: 'a review run is already queued or running' };
   if (!p.ci) return { do: 'skip', why: 'CI has not run on its head' };
   if (p.ci.status !== 'completed') return { do: 'skip', why: `CI is ${p.ci.status}` };
-  // #371: a Policy check re-run once already settled what CI's own gate did, so its finish needs no grace.
-  const policyRetried = !!p.policyRun && p.policyRun.attempt > 1 && p.policyRun.status === 'completed' && p.policyRun.id === policyRunId(p.checks.find((c) => c.name === POLICY_CHECK));
+  // #371: a Policy check re-run once, finished after CI did, already settled what CI's own gate did, so its finish
+  // needs no grace. A CI run that finished later (a Q7 re-run, say) keeps its grace.
+  const policyRetried =
+    !!p.policyRun &&
+    p.policyRun.attempt > 1 &&
+    p.policyRun.status === 'completed' &&
+    p.policyRun.id === policyRunId(p.checks.find((c) => c.name === POLICY_CHECK)) &&
+    !!p.policyRun.updatedAt &&
+    !!p.ci.finishedAt &&
+    Date.parse(p.policyRun.updatedAt) > Date.parse(p.ci.finishedAt);
   if (!policyRetried && p.ci.finishedAt && now - Date.parse(p.ci.finishedAt) < SWEEP_GRACE_MINUTES * 60_000)
     return { do: 'skip', why: `CI finished under ${SWEEP_GRACE_MINUTES} minutes ago: its own review may still be starting` };
   if (shouldRetry(p.ci.conclusion ?? '', p.ci.attempt, false)) return { do: 'retry', run: p.ci.id };

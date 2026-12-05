@@ -2,7 +2,7 @@ import { test, expect } from '@playwright/test';
 import { readFileSync } from 'node:fs';
 import { DELAYS_MS, TRIES, withRetry } from '../.github/policy/retry';
 import { COULD_NOT_RUN_MARKER as POLICY_MARKER, couldNotRunSummary } from '../.github/policy/policy';
-import { COULD_NOT_RUN_MARKER, POLICY_CHECK, SWEEP_GRACE_MINUTES, couldNotRunPolicy, policyAction, policyRunId, redReasons, sweepAction, type CheckRun, type SweepPull } from '../.github/agents/review-rules';
+import { COULD_NOT_RUN_MARKER, POLICY_CHECK, SWEEP_GRACE_MINUTES, couldNotRunPolicy, policyAction, policyRunId, redReasons, sweepAction, unreadablePolicyRun, type CheckRun, type SweepPull } from '../.github/agents/review-rules';
 
 // #371: on #353's head 81bb31c the policy job's `GET /actions/runs/…/jobs`
 // answered 502, the check said "could not run", and the gate posted
@@ -95,6 +95,12 @@ test.describe('2. a check that still could not run is re-run once, never counted
     expect(redReasons(checks)).toEqual(['`Policy check` is failure']);
   });
 
+  test("a Policy run GitHub won't answer for waits, never counts red (#451 review note)", () => {
+    expect(policyAction([...CI_GREEN, couldNot()], unreadablePolicyRun(47425862887))).toMatchObject({ do: 'wait-policy' });
+    expect(sweepAction(pull({ policyRun: unreadablePolicyRun(47425862887) }), NOW)).toMatchObject({ do: 'skip' });
+    expect(readFileSync('.github/agents/review-gate.ts', 'utf8')).toContain(': unreadablePolicyRun(policyId));');
+  });
+
   test("no run, another run's id, or a check that isn't could-not-run: nothing special, as before", () => {
     expect(policyAction([...CI_GREEN, couldNot()], null)).toBeNull();
     expect(policyAction([...CI_GREEN, couldNot()], { id: 1, attempt: 1, status: 'completed' })).toBeNull();
@@ -122,8 +128,10 @@ test.describe('2. a check that still could not run is re-run once, never counted
   test('3. the re-run finished (approval only now): the sweep reviews, even inside the CI grace', () => {
     const fresh = new Date(NOW - 2 * 60_000).toISOString();
     expect(SWEEP_GRACE_MINUTES).toBe(10);
-    const after = pull({ ci: { id: 9, status: 'completed', conclusion: 'success', attempt: 1, finishedAt: fresh }, checks: [...CI_GREEN, approvalOnly], policyRun: { id: 47425862887, attempt: 2, status: 'completed' } });
+    const after = pull({ ci: { id: 9, status: 'completed', conclusion: 'success', attempt: 1, finishedAt: fresh }, checks: [...CI_GREEN, approvalOnly], policyRun: { id: 47425862887, attempt: 2, status: 'completed', updatedAt: new Date(NOW - 60_000).toISOString() } });
     expect(sweepAction(after, NOW)).toEqual({ do: 'review' });
+    // A CI run that finished after the Policy re-run (a Q7 re-run, say) keeps its grace (#451 review note).
+    expect(sweepAction({ ...after, policyRun: { ...after.policyRun!, updatedAt: new Date(NOW - 5 * 60_000).toISOString() } }, NOW)).toMatchObject({ do: 'skip' });
     // Not re-run: the grace still holds, so CI's own review isn't raced.
     expect(sweepAction({ ...after, policyRun: { id: 47425862887, attempt: 1, status: 'completed' } }, NOW)).toMatchObject({ do: 'skip' });
   });

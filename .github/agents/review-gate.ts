@@ -20,7 +20,7 @@ import { appendFileSync, readFileSync } from 'node:fs';
 import { AGENT_PR, ticketOf } from './engine.ts';
 import { isDocsOnly, type ChangedFile } from './docs-only.ts';
 import { all, api, post } from './github.ts';
-import { AGENT_REVIEW, BOT_APP, REVIEWED_AUTHORS, ciGreen, couldNotRunPolicy, fromPolicySource, policyAction, policyRunId, redReasons, shouldRetry, type CheckRun } from './review-rules.ts';
+import { AGENT_REVIEW, BOT_APP, REVIEWED_AUTHORS, ciGreen, couldNotRunPolicy, fromPolicySource, policyAction, policyRunId, redReasons, shouldRetry, unreadablePolicyRun, type CheckRun } from './review-rules.ts';
 
 interface Pull {
   number: number;
@@ -88,8 +88,9 @@ async function main() {
   // nothing counts until it finishes; its finish wakes review-sweep.yml. A review by hand still runs.
   const policyId = policyRunId(couldNotRunPolicy(checks));
   if (policyId && (!manual || String(event.inputs?.sweep) === 'true')) {
+    // GitHub failing this read too (the same outage) waits, never counts red: the next sweep reads it again.
     const run = await api<{ id: number; run_attempt: number; status: string }>(`/actions/runs/${policyId}`).catch(() => null);
-    const action = policyAction(checks, run && { id: run.id, attempt: Number(run.run_attempt), status: run.status });
+    const action = policyAction(checks, run ? { id: run.id, attempt: Number(run.run_attempt), status: run.status } : unreadablePolicyRun(policyId));
     if (action?.do === 'retry-policy') {
       await post(`/actions/runs/${action.run}/rerun-failed-jobs`, {});
       return say(`#${number} at ${sha.slice(0, 7)}: its \`Policy check\` couldn't run; re-ran Policy run ${action.run} once (#371), no review until it finishes`);
