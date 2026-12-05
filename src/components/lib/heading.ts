@@ -35,8 +35,10 @@ export const insightTitle = 'type-heading-1 text-insight-title-phone lg:text-ins
 export const heading3Small = 'type-heading-3 text-xl';
 // Heading 3 at 24px: the heading of a panel, a tab or a Podcast episode.
 export const heading3Large = 'type-heading-3 text-2xl';
-// A "/ industry served" line in a detail page's side column (SidebarColumns).
-export const sidebarHeading = 'text-xl font-medium text-heading';
+// A "/ industry served" line in a detail page's side column (SidebarColumns):
+// live's 18.15px/27.22px on phones, 20px/30px from lg, in its own colour role
+// (ticket 383).
+export const sidebarHeading = 'text-sidebar-title-phone lg:text-sidebar-title font-medium text-sidebar-heading';
 // The semibold title of a Blog Post or Case Study card.
 export const cardTitleSemibold = 'text-xl leading-tight font-semibold text-heading';
 
