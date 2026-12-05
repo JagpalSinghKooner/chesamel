@@ -394,6 +394,16 @@
       font-size: var(--text-heading-2);
     }
   }
+  /*
+    Ticket 386: an open role's description paragraphs sit 25px above what
+    follows them, at every width, as live's (`measure.mjs
+    /careers/account-director/`: p mb 25px; its list items: below).
+    Headings keep their 30px above (the rule before wins). Blog Posts keep
+    theirs.
+  */
+  .role-body > p + * {
+    margin-top: calc(var(--spacing) * 6.25);
+  }
   .blog-body a {
     color: var(--emphasis);
     text-decoration: underline;
@@ -408,6 +418,10 @@
   }
   .blog-body li + li {
     margin-top: 0.5rem;
+  }
+  /* Ticket 386: an open role's list items 28px apart, as live's. */
+  .role-body li + li {
+    margin-top: calc(var(--spacing) * 7);
   }
   .blog-body blockquote {
     border-inline-start: 4px solid var(--emphasis);
