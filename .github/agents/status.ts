@@ -1,5 +1,5 @@
 // The status issue's writer (#77), run by .github/workflows/status.yml as
-// chesamel-bot. It reads GitHub's own data (issues, labels, pull requests,
+// chesamel-ops (#465; chesamel-bot until that App exists). It reads GitHub's own data (issues, labels, pull requests,
 // check runs, issue dependencies and Actions runs), builds the body with
 // status-rules.ts, and edits the body of the one open issue labelled `status`,
 // creating and pinning it first if there is none. It never comments, so it
@@ -22,6 +22,7 @@ import {
   pickIssue,
   type CheckRun,
   type Flight,
+  type OpsBudget,
   type ReadyTicket,
   type Run,
   type StatusInput,
@@ -33,6 +34,7 @@ import { CHECK_WORKFLOW, findLastGood, jobsPath, pagesChecked, type Job } from '
 import { readHold } from '../policy/hold.ts';
 // #433: chesamel-bot's allowance, read as the action reads it (free: no call counted).
 import { readBudget } from '../actions/api-budget/budget.mjs';
+import { BOT_SLUG, OPS_SLUG } from './apps.ts';
 
 const dryRun = !!process.env.DRY_RUN;
 const now = new Date().toISOString();
@@ -151,12 +153,20 @@ async function gather(): Promise<StatusInput> {
   };
 
   // #433: a failed reading never stops the rewrite; the line then says so.
-  const budget = await readBudget(process.env.GITHUB_TOKEN ?? '').catch((e: Error) => {
-    console.log(`::warning::Couldn't read chesamel-bot's API allowance: ${e.message}`);
-    return null;
-  });
+  // #465: GITHUB_TOKEN is chesamel-ops's (APP_SLUG names it), BOT_TOKEN a
+  // read-only chesamel-bot token. Before chesamel-ops exists, GITHUB_TOKEN is
+  // chesamel-bot's too and chesamel-ops shows as not set up. Run by hand with
+  // GITHUB_TOKEN alone, chesamel-bot's line is read from it, as before.
+  const read = (token: string, app: string) =>
+    readBudget(token).catch((e: Error) => {
+      console.log(`::warning::Couldn't read ${app}'s API allowance: ${e.message}`);
+      return null;
+    });
+  const slug = process.env.APP_SLUG;
+  const budget = await read(process.env.BOT_TOKEN || process.env.GITHUB_TOKEN || '', BOT_SLUG);
+  const opsApi: OpsBudget | undefined = !slug ? undefined : slug === OPS_SLUG ? await read(process.env.GITHUB_TOKEN ?? '', OPS_SLUG) : 'missing';
 
-  return { now, api: budget, waiting, inFlight, ready, merged, failedRuns, consolidation, production };
+  return { now, api: budget, ...(opsApi === undefined ? {} : { opsApi }), waiting, inFlight, ready, merged, failedRuns, consolidation, production };
 }
 
 interface GraphIssue {

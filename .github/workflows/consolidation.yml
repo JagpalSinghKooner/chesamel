@@ -111,12 +111,12 @@ jobs:
           MODEL: ${{ vars.AGENT_MODEL }}
         run: '[ -n "$MODEL" ] || { echo "::error::The repository variable AGENT_MODEL is not set"; exit 1; }'
 
-      # Read only: no write of any kind.
+      # Read only: no write of any kind. chesamel-ops's (#465, .github/agents/apps.ts).
       - id: token
         uses: actions/create-github-app-token@v3
         with:
-          app-id: ${{ secrets.CHESAMEL_BOT_APP_ID }}
-          private-key: ${{ secrets.CHESAMEL_BOT_PRIVATE_KEY }}
+          app-id: ${{ secrets.CHESAMEL_OPS_APP_ID || secrets.CHESAMEL_BOT_APP_ID }}
+          private-key: ${{ secrets.CHESAMEL_OPS_PRIVATE_KEY || secrets.CHESAMEL_BOT_PRIVATE_KEY }}
           permission-contents: read
 
       - name: API budget at the start (#433)
@@ -124,6 +124,7 @@ jobs:
         uses: JagpalSinghKooner/chesamel/.github/actions/api-budget@main
         with:
           token: ${{ steps.token.outputs.token }}
+          app: ${{ steps.token.outputs.app-slug }}
           when: start
 
       - uses: actions/checkout@v7
@@ -200,6 +201,7 @@ jobs:
         uses: JagpalSinghKooner/chesamel/.github/actions/api-budget@main
         with:
           token: ${{ steps.token.outputs.token }}
+          app: ${{ steps.token.outputs.app-slug }}
           when: end
 
   apply:
@@ -239,6 +241,7 @@ jobs:
         uses: JagpalSinghKooner/chesamel/.github/actions/api-budget@main
         with:
           token: ${{ steps.token.outputs.token }}
+          app: ${{ steps.token.outputs.app-slug }}
           when: start
 
       - uses: actions/checkout@v7
@@ -294,6 +297,7 @@ jobs:
         uses: JagpalSinghKooner/chesamel/.github/actions/api-budget@main
         with:
           token: ${{ steps.token.outputs.token }}
+          app: ${{ steps.token.outputs.app-slug }}
           when: end
 
   alert:
@@ -321,6 +325,7 @@ jobs:
         uses: JagpalSinghKooner/chesamel/.github/actions/api-budget@main
         with:
           token: ${{ steps.token.outputs.token }}
+          app: ${{ steps.token.outputs.app-slug }}
           when: start
 
       - uses: actions/checkout@v7
@@ -347,6 +352,7 @@ jobs:
         uses: JagpalSinghKooner/chesamel/.github/actions/api-budget@main
         with:
           token: ${{ steps.token.outputs.token }}
+          app: ${{ steps.token.outputs.app-slug }}
           when: end
 
   answer:
@@ -377,6 +383,7 @@ jobs:
         uses: JagpalSinghKooner/chesamel/.github/actions/api-budget@main
         with:
           token: ${{ steps.token.outputs.token }}
+          app: ${{ steps.token.outputs.app-slug }}
           when: start
 
       - uses: actions/checkout@v7
@@ -401,4 +408,5 @@ jobs:
         uses: JagpalSinghKooner/chesamel/.github/actions/api-budget@main
         with:
           token: ${{ steps.token.outputs.token }}
+          app: ${{ steps.token.outputs.app-slug }}
           when: end

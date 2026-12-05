@@ -11,6 +11,8 @@ name: Status issue
 # Every trigger here runs main's copy of this file, and only main can use the
 # `agents` environment. It never checks out or runs a pull request's code.
 # The App token writes Issues only; on this public repo it reads the rest.
+# It is chesamel-ops's (#465, .github/agents/apps.ts), so this busy job never
+# spends the 5,000 calls an hour the agents share on chesamel-bot.
 
 on:
   issues:
@@ -64,8 +66,8 @@ jobs:
       - id: token
         uses: actions/create-github-app-token@v3
         with:
-          app-id: ${{ secrets.CHESAMEL_BOT_APP_ID }}
-          private-key: ${{ secrets.CHESAMEL_BOT_PRIVATE_KEY }}
+          app-id: ${{ secrets.CHESAMEL_OPS_APP_ID || secrets.CHESAMEL_BOT_APP_ID }}
+          private-key: ${{ secrets.CHESAMEL_OPS_PRIVATE_KEY || secrets.CHESAMEL_BOT_PRIVATE_KEY }}
           permission-issues: write
 
       - name: API budget at the start (#433)
@@ -73,7 +75,20 @@ jobs:
         uses: JagpalSinghKooner/chesamel/.github/actions/api-budget@main
         with:
           token: ${{ steps.token.outputs.token }}
+          app: ${{ steps.token.outputs.app-slug }}
           when: start
+
+      # #465: the status job writes with chesamel-ops (above), and reads
+      # chesamel-bot's allowance with this read-only token, so the API line
+      # shows both. Not revoked: revoking would spend one of chesamel-bot's
+      # calls, and it expires in an hour.
+      - id: bot-token
+        uses: actions/create-github-app-token@v3
+        with:
+          app-id: ${{ secrets.CHESAMEL_BOT_APP_ID }}
+          private-key: ${{ secrets.CHESAMEL_BOT_PRIVATE_KEY }}
+          permission-metadata: read
+          skip-token-revoke: true
 
       - uses: actions/checkout@v7
         with:
@@ -93,12 +108,16 @@ jobs:
       - run: node .github/agents/status.ts
         env:
           GITHUB_TOKEN: ${{ steps.token.outputs.token }}
+          # Which App GITHUB_TOKEN is: chesamel-bot's until chesamel-ops exists (#465).
+          APP_SLUG: ${{ steps.token.outputs.app-slug }}
+          BOT_TOKEN: ${{ steps.bot-token.outputs.token }}
 
       - name: API budget at the end (#433)
         if: always() && steps.token.outputs.token != ''
         uses: JagpalSinghKooner/chesamel/.github/actions/api-budget@main
         with:
           token: ${{ steps.token.outputs.token }}
+          app: ${{ steps.token.outputs.app-slug }}
           when: end
 
   # #286: `needs-human` added to an `agent-pr` pull request turns its
@@ -144,6 +163,7 @@ jobs:
         uses: JagpalSinghKooner/chesamel/.github/actions/api-budget@main
         with:
           token: ${{ steps.token.outputs.token }}
+          app: ${{ steps.token.outputs.app-slug }}
           when: start
 
       - uses: actions/checkout@v7
@@ -165,4 +185,5 @@ jobs:
         uses: JagpalSinghKooner/chesamel/.github/actions/api-budget@main
         with:
           token: ${{ steps.token.outputs.token }}
+          app: ${{ steps.token.outputs.app-slug }}
           when: end
