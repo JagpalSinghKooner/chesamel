@@ -1,0 +1,28 @@
+name: chesamel-bot API budget
+description: >-
+  Writes chesamel-bot's remaining GitHub API calls and their reset time to the
+  run summary (#433). Reading the allowance costs no call, and the step never
+  fails the job.
+
+# Every job that mints chesamel-bot's App token calls this twice, straight
+# after minting and as its last step, from main by its full path
+# (JagpalSinghKooner/chesamel/.github/actions/api-budget@main), so it needs no
+# checkout and never runs a pull request's copy.
+# tests/site-agents-api-budget.spec.ts checks every such job does.
+
+inputs:
+  token:
+    description: The job's chesamel-bot App token.
+    required: true
+  when:
+    description: start or end.
+    required: true
+
+runs:
+  using: composite
+  steps:
+    - shell: bash
+      env:
+        TOKEN: ${{ inputs.token }}
+        WHEN: ${{ inputs.when }}
+      run: node "$GITHUB_ACTION_PATH/budget.mjs" || true

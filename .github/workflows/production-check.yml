@@ -232,6 +232,13 @@ jobs:
           permission-issues: write
           permission-pull-requests: read
 
+      - name: API budget at the start (#433)
+        if: always() && steps.token.outputs.token != ''
+        uses: JagpalSinghKooner/chesamel/.github/actions/api-budget@main
+        with:
+          token: ${{ steps.token.outputs.token }}
+          when: start
+
       # Runs even if the rollback step broke: the Project Manager must hear either way.
       - name: Open or update the production-red issue
         if: always() && steps.token.outcome == 'success'
@@ -244,6 +251,13 @@ jobs:
           FAILURES_FILE: failures.json
           ROLLBACK_FILE: rollback.json
         run: node .github/agents/production-red.ts
+
+      - name: API budget at the end (#433)
+        if: always() && steps.token.outputs.token != ''
+        uses: JagpalSinghKooner/chesamel/.github/actions/api-budget@main
+        with:
+          token: ${{ steps.token.outputs.token }}
+          when: end
 
   green:
     name: Tell the open production-red issue
@@ -260,6 +274,13 @@ jobs:
           app-id: ${{ secrets.CHESAMEL_BOT_APP_ID }}
           private-key: ${{ secrets.CHESAMEL_BOT_PRIVATE_KEY }}
           permission-issues: write
+
+      - name: API budget at the start (#433)
+        if: always() && steps.token.outputs.token != ''
+        uses: JagpalSinghKooner/chesamel/.github/actions/api-budget@main
+        with:
+          token: ${{ steps.token.outputs.token }}
+          when: start
 
       - uses: actions/checkout@v7
         with:
@@ -278,3 +299,10 @@ jobs:
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
           # #292: a superseded run loaded no page, so it tells the issue nothing.
           SUPERSEDED: ${{ needs.check.outputs.superseded }}
+
+      - name: API budget at the end (#433)
+        if: always() && steps.token.outputs.token != ''
+        uses: JagpalSinghKooner/chesamel/.github/actions/api-budget@main
+        with:
+          token: ${{ steps.token.outputs.token }}
+          when: end

@@ -36,7 +36,9 @@ const last = trail.length - 1;
                 {step.label}
               </BreadcrumbLink>
             ) : i === last ? (
-              <BreadcrumbPage class="font-semibold text-inherit">{step.label}</BreadcrumbPage>
+              // On the strip the current page is live's dark; its links stay
+              // Body, since live's grey fails AA on white (ticket 369).
+              <BreadcrumbPage class:list={['font-semibold', band ? 'text-breadcrumb-current' : 'text-inherit']}>{step.label}</BreadcrumbPage>
             ) : (
               step.label
             )}
