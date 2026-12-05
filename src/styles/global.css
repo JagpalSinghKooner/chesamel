@@ -211,6 +211,15 @@
   /* Ticket 392: a light Slider's arrow buttons have live's 1px corners
      (`border-radius: 1px` on `.custom-swiper-button-next` at 1440 and 390). */
   --radius-slider-button: 1px;
+  /* Ticket 297: the text under a stacked Section heading. Live pads its h2
+     2vw at the bottom, up to 40px: 7.8px at 390px, 15.36px at 768px,
+     20.48px at 1024px, 28.8px at 1440px, 38.4px at 1920px and 40px at
+     2560px (a Playwright read of the h2's padding-bottom on
+     /services/marketing-engine/, "Our delivery models"). "+ Join us" stops
+     at 24px instead (its h2's margin-bottom: 7.8px at 390px, 24px from
+     1440px). */
+  --spacing-section-text: min(2vw, 2.5rem);
+  --spacing-join-text: min(2vw, 1.5rem);
 }
 
 /*

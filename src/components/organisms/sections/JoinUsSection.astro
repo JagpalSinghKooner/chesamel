@@ -60,7 +60,7 @@ const full = layout === 'full';
           <MarqueeToggle playLabel="Play the team photos" pauseLabel="Pause the team photos" class:list={marqueeToggle(false)} data-pagefind-ignore />
         </Marquee>
         <div class="lg:border-s lg:border-border lg:ps-14">
-          <SectionHeading id={id} heading={heading} text={text} />
+          <SectionHeading id={id} heading={heading} text={text} textGap="join" />
           <ButtonRow actions={linkTones(links)} class="mt-8" />
         </div>
       </Container>
