@@ -32,7 +32,7 @@ const trail = [home, { label: 'Industries' }];
       unique challenges.
     </p>
   </SectionBand>
-  <SectionBand id="key-industries" heading="Key industries" text="See the value we bring to each sector." tone="muted">
+  <SectionBand id="key-industries" heading="Key industries" text="See the value we bring to each sector." textGap="listing" tone="muted">
     <Button slot="actions" href="/contact/" tone="dark">Contact</Button>
     <CardGrid columns="five" class="mt-12">
       {industries.map((industry) => <li><IndustryCard industry={industry} /></li>)}
