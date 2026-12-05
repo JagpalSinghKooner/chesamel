@@ -442,6 +442,14 @@
   .role-body > p + * {
     margin-top: calc(var(--spacing) * 6.25);
   }
+  /*
+    Ticket 411: a paragraph after a list sits right under it, as live's
+    (`measure.mjs /careers/account-director/`: last li mb 0, the next p mt 0,
+    no gap at 1440px or 390px).
+  */
+  .role-body > :is(ul, ol) + p {
+    margin-top: 0;
+  }
   .blog-body a {
     color: var(--emphasis);
     text-decoration: underline;
