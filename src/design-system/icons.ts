@@ -57,6 +57,8 @@ import X from './icons/x.svg';
 import YouTube from './icons/youtube.svg';
 import CardDots from './icons/card-dots.svg';
 import SortArrow from './icons/sort-arrow.svg';
+import SliderPrevious from './icons/slider-previous.svg';
+import SliderNext from './icons/slider-next.svg';
 import BioChevron from './icons/bio-chevron.svg';
 import BreadcrumbSlash from './icons/breadcrumb-slash.svg';
 
@@ -110,6 +112,10 @@ export const interfaceIcons = {
   // Live's own arrow on the Careers "Sorting" control (#69), copied from its
   // inline SVG: an 8 x 5 chevron, stroked 1.75. Size it w-2 h-1.25.
   'sort-arrow': outline(SortArrow),
+  // Live's own arrows on a light Slider's buttons (ticket 392), copied from
+  // its inline SVGs: 16 x 16, stroked 1.75. Size them size-4.
+  'slider-previous': outline(SliderPrevious),
+  'slider-next': outline(SliderNext),
 };
 
 export const brandIcons = {
