@@ -202,8 +202,12 @@
   --text-sidebar-title--line-height: 1.5;
   /* Ticket 383: the Apply button's gap from lg, under the heading's 30px line
      and live's 16px heading margin: 4px more at 1024px and 13px more at
-     1440px, the line through both. */
-  --spacing-role-apply-wide: calc(13px + (100vw - 1440px) * 9 / 416);
+     1440px, the line through both.
+     Ticket 408: live's stops growing at 67px from about 1820px
+     (`measure.mjs --widths=1700,1750,1800,1820,1840,1920,2200,2560
+     /careers/account-director/`: 64, 65, 66, 67, 67, 67, 67 and 67px), so
+     the line stops at 21px (30px + 16px + 21px = 67px). */
+  --spacing-role-apply-wide: min(calc(13px + (100vw - 1440px) * 9 / 416), 21px);
   /* Ticket 392: a light Slider's arrow buttons have live's 1px corners
      (`border-radius: 1px` on `.custom-swiper-button-next` at 1440 and 390). */
   --radius-slider-button: 1px;
