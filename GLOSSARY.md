@@ -99,14 +99,30 @@ One go by the Developer at fixing a pull request after a send-back or a red requ
 _Avoid_: Retry, iteration
 
 **Role scope**:
-The files, and the fields inside content files, a Role may change, listed in `site-agents/scopes.json`. Fields fall into four groups: design (the Developer's), SEO (the SEO Specialist's), alt and wording (the Content Writer's, with an entry's own facts such as `date` and `author`). A change outside its ticket's Role scope waits for the Project Manager's approval in the `Policy check`, and a field on no list waits for every Role.
+The files, and the fields inside content files, a Role may change, listed in `site-agents/scopes.json`. Fields fall into four groups: design (the Developer's), SEO (the SEO Specialist's), alt and wording (the Content Writer's, with an entry's own facts such as `date` and `author`). A change outside its ticket's Role scope waits in the `Policy check` for a green `Agent review` on its head or the Project Manager's approval (#430), and a field on no list waits for every Role.
 _Avoid_: Permissions, access
 
 **needs-human**:
 The label a ticket and its pull request get when the fix rounds run out, a run hits a cap, or the Reviewer's output doesn't match its schema. Only the Project Manager's own account restarts it, by taking the label off or commenting on the ticket; with a pull request open, that starts one more fix round (#24).
 
 **in-progress**:
-The label a ticket carries from the moment the dispatcher starts it until its pull request merges, or until it stops on `needs-info` or `needs-human`. At most 3 tickets carry it.
+The label a ticket carries from the moment the dispatcher starts it until its pull request merges, or until it stops on `needs-info` or `needs-human`. At most 3 tickets carry it. Only Site Agents use it; a local window uses `claimed` (#430).
+
+**Decider**:
+The one local window that settles tickets with the Project Manager: it writes Settled decisions and ADRs, and never builds, loops, merges or queues (#430, `docs/agents/local-windows.md`).
+_Avoid_: Deciding chat (the older name for the same job)
+
+**Builder**:
+A local window that builds `ready-for-human` tickets one at a time under `/loop`, claiming each first. At most 2 at once (#430, `docs/agents/local-windows.md`).
+_Avoid_: Next-window prompt, overnight lane
+
+**claimed**:
+The label a local window puts on a ticket it is working, with a comment "Claimed by <session name>"; taken off when its pull request merges or the window stops. A window checks for it before starting anything, so two windows never build one ticket (#430).
+_Avoid_: in-progress (that counts against the Site Agents' 3 slots)
+
+**Gate**:
+A rule path that always waits for the Project Manager, even after a green `Agent review`: `.github/workflows/**`, `.github/policy/**`, `.github/CODEOWNERS`, `site-agents/**`, `.claude/**`, `AGENTS.md` and `docs/adr/**`. A gate ticket is built by a Builder, never by a Site Agent (ADR-0011).
+_Avoid_: Bootstrap ticket (narrowed to gate tickets by ADR-0011)
 
 **agent-pr**:
 The label on a pull request the Developer job opened, as against one from the Project Manager or a local window. After it merges, the dispatcher copies its `## Handoff` to the ticket and closes it (#17).

@@ -1,5 +1,7 @@
 # Site Agents run on GitHub Actions as chesamel-bot, as the full team, before go-live
 
+Amended by ADR-0011 (5 Dec 2026): the bootstrap exception is narrowed to gate tickets, decision 13's rule paths outside the gates wait only for a green `Agent review`, and a local Builder merges its own gate pull requests.
+
 Decided by the Project Manager on 29 Nov 2026, given directly to the coordinator and in deciding chats the same day. Narrows ADR-0004 a little until Slack exists, and sets when Diaries and Consolidation (ADR-0003) start. Decision 18 reverses ADR-0008's "going live no longer waits for the Site Agent team". The research behind it (claude-code-action, GitHub Apps, auto-merge, rulesets, environments, issue dependencies) was done the same day.
 
 Why, in the Project Manager's words: one chat was doing the deciding, the running and the remembering, and that was wrong.

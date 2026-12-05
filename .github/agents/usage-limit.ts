@@ -216,10 +216,23 @@ export function waitComment(o: { who: string; until: Date; resets: string; wait:
 }
 
 /** The wait workflow failed: the run never started again, so the subject stops for the Project Manager (ADR-0010 decision 1). */
-export function waitFailedComment(o: { pm: string; p: WaitPayload; run: string }): string {
-  const what = o.p.workflow === 'review.yml' ? `The \`Agent review\` of pull request #${o.p.subject}` : `The ${o.p.mode} run on #${o.p.subject}`;
-  return `${WAIT_MARK}\n@${o.pm}, ${what.charAt(0).toLowerCase() + what.slice(1)} waited for ${LIMIT_NAME[o.p.reason ?? 'claude'].name}, but the wait failed, so it didn't run again (${LIMIT_NAME[o.p.reason ?? 'claude'].ticket}). Start it by hand, or take \`needs-human\` off to restart it.\n\nRun: ${o.run}`;
+export function waitFailedComment(o: { pm: string; p: WaitPayload; run: string; repo?: string }): string {
+  const review = o.p.workflow === 'review.yml';
+  const what = review ? `The \`Agent review\` of pull request #${o.p.subject}` : `The ${o.p.mode} run on #${o.p.subject}`;
+  // #374: a pull request's label changes reach no forwarder (only `issues`
+  // events do), so taking `needs-human` off restarts nothing for a review.
+  const restart = review
+    ? `Start it by hand: run the Agent review workflow${o.repo ? ` (https://github.com/${o.repo}/actions/workflows/review.yml)` : ''} with pull request number ${o.p.subject}.`
+    : 'Start it by hand, or take `needs-human` off to restart it.';
+  return `${WAIT_MARK}\n@${o.pm}, ${what.charAt(0).toLowerCase() + what.slice(1)} waited for ${LIMIT_NAME[o.p.reason ?? 'claude'].name}, but the wait failed, so it didn't run again (${LIMIT_NAME[o.p.reason ?? 'claude'].ticket}). ${restart}\n\nRun: ${o.run}`;
 }
+
+/**
+ * #374: the runs the newer-run check reads, only those created since the
+ * waiting run was (GitHub's `created` filter), so a busy review.yml can't push
+ * a newer run of the same subject past the first 100 during a long wait.
+ */
+export const newerRunsPath = (workflow: string, createdAt: string) => `/actions/workflows/${workflow}/runs?created=${encodeURIComponent(`>=${createdAt}`)}&per_page=100`;
 
 /** The base64 job output a close-out step writes for the workflow's wait job. */
 export const encodeWait = (p: WaitPayload) => Buffer.from(JSON.stringify(p)).toString('base64');

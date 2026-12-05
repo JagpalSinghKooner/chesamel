@@ -121,7 +121,8 @@ test.describe('reading the Policy check from chesamel-bot only (#377)', () => {
 
 /**
  * Runs run.ts against a stand-in GitHub API (a fetch stub) for a pull request
- * with no ticket, so it fails Role scope and comments. Returns each write with
+ * with no ticket that changes AGENTS.md (a gate, #430), so it fails Role scope
+ * and the risky path, and comments. Returns each write with
  * the token it carried.
  */
 function runPolicy(env: Record<string, string>) {
@@ -146,6 +147,7 @@ globalThis.fetch = async (url, init = {}) => {
   const p = u.pathname.replace('/repos/owner/repo', '');
   if (p === '/graphql') return json({ data: { repository: { pullRequest: { closingIssuesReferences: { nodes: [] } } } } });
   if (p === '/pulls/7') return json({ head: { sha: 'abc123', ref: 'no-ticket' }, base: { sha: 'def456', ref: 'main' }, user: { login: 'chesamel-bot[bot]' }, body: '' });
+  if (p === '/pulls/7/files') return json(u.searchParams.get('page') === '1' ? [{ filename: 'AGENTS.md', status: 'modified' }] : []);
   if (p === '/contents/site-agents/scopes.json') return new Response(scopes, { status: 200, headers: { 'content-type': 'application/vnd.github.raw+json' } });
   return json([]);
 };
