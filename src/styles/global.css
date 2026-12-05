@@ -179,6 +179,13 @@
   --spacing-team-rings: 144%;
   --spacing-team-rings-start: 8%;
   --spacing-team-rings-top: 16%;
+  /* Ticket 381: the header logo's width from lg, which grows with the window
+     as live's: 11% of live's header row (the window less its 5% gutters)
+     below xl, 12.5% of it from xl, where live's gutters stop at 64px, up to
+     160px (`measure.mjs --widths=1024,1100,1280,1366,1440 /what-we-do/`:
+     101, 109, 144, 155 and 160px wide). */
+  --spacing-header-logo: 9.9vw;
+  --spacing-header-logo-wide: min(calc((100vw - 128px) / 8), 160px);
 }
 
 /*
