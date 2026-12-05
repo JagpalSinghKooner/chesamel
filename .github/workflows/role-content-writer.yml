@@ -81,6 +81,13 @@ jobs:
           permission-issues: write
           permission-pull-requests: write
 
+      - name: API budget at the start (#433)
+        if: always() && steps.token.outputs.token != ''
+        uses: JagpalSinghKooner/chesamel/.github/actions/api-budget@main
+        with:
+          token: ${{ steps.token.outputs.token }}
+          when: start
+
       - uses: actions/checkout@v7
         with:
           ref: main
@@ -214,6 +221,13 @@ jobs:
           retention-days: 14
           if-no-files-found: ignore
 
+      - name: API budget at the end (#433)
+        if: always() && steps.token.outputs.token != ''
+        uses: JagpalSinghKooner/chesamel/.github/actions/api-budget@main
+        with:
+          token: ${{ steps.token.outputs.token }}
+          when: end
+
   # Runs even when the work job hit its time cap. Never checks out the pull
   # request: only main's .github/agents.
   report:
@@ -246,6 +260,13 @@ jobs:
           permission-contents: write # repository_dispatch to free the slot
           permission-issues: write
           permission-pull-requests: write
+
+      - name: API budget at the start (#433)
+        if: always() && steps.token.outputs.token != ''
+        uses: JagpalSinghKooner/chesamel/.github/actions/api-budget@main
+        with:
+          token: ${{ steps.token.outputs.token }}
+          when: start
 
       - uses: actions/checkout@v7
         with:
@@ -299,6 +320,13 @@ jobs:
             echo "::notice::Auto-merge isn't on for #$pr: \"Allow auto-merge\" stays off until #76"
           fi
 
+      - name: API budget at the end (#433)
+        if: always() && steps.token.outputs.token != ''
+        uses: JagpalSinghKooner/chesamel/.github/actions/api-budget@main
+        with:
+          token: ${{ steps.token.outputs.token }}
+          when: end
+
   # Q7, decision 17: a script job, never the agent, marks the new head so #24
   # doesn't count it as a fix round. The only job here with Checks write.
   mark-rebase:
@@ -318,6 +346,13 @@ jobs:
           permission-checks: write
           permission-pull-requests: read
 
+      - name: API budget at the start (#433)
+        if: always() && steps.token.outputs.token != ''
+        uses: JagpalSinghKooner/chesamel/.github/actions/api-budget@main
+        with:
+          token: ${{ steps.token.outputs.token }}
+          when: start
+
       - uses: actions/checkout@v7
         with:
           ref: main
@@ -333,6 +368,13 @@ jobs:
           GITHUB_TOKEN: ${{ steps.token.outputs.token }}
           TICKET: ${{ inputs.ticket }}
           ROLE: content-writer
+
+      - name: API budget at the end (#433)
+        if: always() && steps.token.outputs.token != ''
+        uses: JagpalSinghKooner/chesamel/.github/actions/api-budget@main
+        with:
+          token: ${{ steps.token.outputs.token }}
+          when: end
 
   # #322: a run that ended on the Claude usage limit waits for the reset in
   # usage-limit-wait.yml. No secret: this job's own token, which may only

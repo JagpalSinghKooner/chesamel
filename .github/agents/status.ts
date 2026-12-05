@@ -31,6 +31,8 @@ import { all, api, labels, openBlockers, post, repo, type Issue } from './github
 import { CHECK_WORKFLOW, findLastGood, jobsPath, pagesChecked, type Job } from './production-rules.ts';
 // The one hold rule (#218), shared with the Policy check: status.yml checks out .github/policy too.
 import { readHold } from '../policy/hold.ts';
+// #433: chesamel-bot's allowance, read as the action reads it (free: no call counted).
+import { readBudget } from '../actions/api-budget/budget.mjs';
 
 const dryRun = !!process.env.DRY_RUN;
 const now = new Date().toISOString();
@@ -148,7 +150,13 @@ async function gather(): Promise<StatusInput> {
     lastGood: good ? { sha: good.head_sha, at: good.updated_at } : null,
   };
 
-  return { now, waiting, inFlight, ready, merged, failedRuns, consolidation, production };
+  // #433: a failed reading never stops the rewrite; the line then says so.
+  const budget = await readBudget(process.env.GITHUB_TOKEN ?? '').catch((e: Error) => {
+    console.log(`::warning::Couldn't read chesamel-bot's API allowance: ${e.message}`);
+    return null;
+  });
+
+  return { now, api: budget, waiting, inFlight, ready, merged, failedRuns, consolidation, production };
 }
 
 interface GraphIssue {

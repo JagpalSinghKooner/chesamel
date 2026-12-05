@@ -23,7 +23,8 @@
 // So does (#171) a `blocked` answer, the Coordinator saying it couldn't do a
 // Required step of mode `check` (Q3), and a Required step's command the run
 // was refused and never ran afterwards, whatever the answer (Q2): a check
-// that couldn't look at the Preview never passes.
+// that couldn't look at the Preview never passes. Only in mode `check`: a
+// split has no Required steps, so a refused command there stops nothing (#266).
 // No slot to free: a Coordinator run never takes one (Q61).
 
 import { existsSync, readFileSync } from 'node:fs';
@@ -142,7 +143,10 @@ async function main() {
   if (limit.do === 'escalate') return stop(limit.why);
   if (capHit) return stop(capHit === 'turns' ? 'it hit the turn cap (80, Q62).' : `it hit the time cap (${COORDINATOR_TIMEOUT_MINUTES} minutes, Q62).`);
   if (env('RESULT') !== 'success') return stop('it failed before it answered.');
-  if (blocked.length) return stop(blockedReason(blocked));
+  // #266: Required steps belong to mode `check` only (#171 Q1), so a refused
+  // Preview command in a split run (which never needed one) stops nothing.
+  if (blocked.length && mode === 'check') return stop(blockedReason(blocked));
+  if (blocked.length) console.log(`#${ticket}: mode split has no Required steps, so the refused ${blocked.map((b) => `"${b.step}"`).join(', ')} doesn't stop it (#266)`);
   const file = env('OUTPUT_FILE');
   if (!file || !existsSync(file)) return stop('it gave no answer.');
 

@@ -68,14 +68,23 @@ jobs:
           private-key: ${{ secrets.CHESAMEL_BOT_PRIVATE_KEY }}
           permission-issues: write
 
+      - name: API budget at the start (#433)
+        if: always() && steps.token.outputs.token != ''
+        uses: JagpalSinghKooner/chesamel/.github/actions/api-budget@main
+        with:
+          token: ${{ steps.token.outputs.token }}
+          when: start
+
       - uses: actions/checkout@v7
         with:
           ref: main
           persist-credentials: false
-          # status.ts reads the production hold from .github/policy/hold.ts (#218).
+          # status.ts reads the production hold from .github/policy/hold.ts (#218)
+          # and chesamel-bot's allowance with .github/actions/api-budget (#433).
           sparse-checkout: |
             .github/agents
             .github/policy
+            .github/actions/api-budget
 
       - uses: actions/setup-node@v7
         with:
@@ -84,6 +93,13 @@ jobs:
       - run: node .github/agents/status.ts
         env:
           GITHUB_TOKEN: ${{ steps.token.outputs.token }}
+
+      - name: API budget at the end (#433)
+        if: always() && steps.token.outputs.token != ''
+        uses: JagpalSinghKooner/chesamel/.github/actions/api-budget@main
+        with:
+          token: ${{ steps.token.outputs.token }}
+          when: end
 
   # #286: `needs-human` added to an `agent-pr` pull request turns its
   # auto-merge off again, whoever adds it (a Reviewer escalation, a Role's
@@ -123,6 +139,13 @@ jobs:
           permission-contents: write
           permission-pull-requests: write
 
+      - name: API budget at the start (#433)
+        if: always() && steps.token.outputs.token != ''
+        uses: JagpalSinghKooner/chesamel/.github/actions/api-budget@main
+        with:
+          token: ${{ steps.token.outputs.token }}
+          when: start
+
       - uses: actions/checkout@v7
         with:
           ref: main
@@ -136,3 +159,10 @@ jobs:
       - run: node .github/agents/auto-merge-off.ts
         env:
           GITHUB_TOKEN: ${{ steps.token.outputs.token }}
+
+      - name: API budget at the end (#433)
+        if: always() && steps.token.outputs.token != ''
+        uses: JagpalSinghKooner/chesamel/.github/actions/api-budget@main
+        with:
+          token: ${{ steps.token.outputs.token }}
+          when: end

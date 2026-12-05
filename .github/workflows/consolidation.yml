@@ -119,6 +119,13 @@ jobs:
           private-key: ${{ secrets.CHESAMEL_BOT_PRIVATE_KEY }}
           permission-contents: read
 
+      - name: API budget at the start (#433)
+        if: always() && steps.token.outputs.token != ''
+        uses: JagpalSinghKooner/chesamel/.github/actions/api-budget@main
+        with:
+          token: ${{ steps.token.outputs.token }}
+          when: start
+
       - uses: actions/checkout@v7
         with:
           ref: main
@@ -188,6 +195,13 @@ jobs:
           retention-days: 14
           if-no-files-found: ignore
 
+      - name: API budget at the end (#433)
+        if: always() && steps.token.outputs.token != ''
+        uses: JagpalSinghKooner/chesamel/.github/actions/api-budget@main
+        with:
+          token: ${{ steps.token.outputs.token }}
+          when: end
+
   apply:
     name: Apply
     needs: [decide, work]
@@ -219,6 +233,13 @@ jobs:
           permission-contents: write # the consolidation branch
           permission-pull-requests: write
           permission-issues: write # the label
+
+      - name: API budget at the start (#433)
+        if: always() && steps.token.outputs.token != ''
+        uses: JagpalSinghKooner/chesamel/.github/actions/api-budget@main
+        with:
+          token: ${{ steps.token.outputs.token }}
+          when: start
 
       - uses: actions/checkout@v7
         with:
@@ -268,6 +289,13 @@ jobs:
           d="ERROR_$(openssl rand -hex 16)"
           { echo "text<<$d"; tail -c 20000 "$RUNNER_TEMP/apply-error.log"; echo; echo "$d"; } >> "$GITHUB_OUTPUT"
 
+      - name: API budget at the end (#433)
+        if: always() && steps.token.outputs.token != ''
+        uses: JagpalSinghKooner/chesamel/.github/actions/api-budget@main
+        with:
+          token: ${{ steps.token.outputs.token }}
+          when: end
+
   alert:
     name: Alert
     needs: [decide, work, apply]
@@ -288,6 +316,13 @@ jobs:
           private-key: ${{ secrets.CHESAMEL_BOT_PRIVATE_KEY }}
           permission-issues: write # the alert issue, its label and comments
 
+      - name: API budget at the start (#433)
+        if: always() && steps.token.outputs.token != ''
+        uses: JagpalSinghKooner/chesamel/.github/actions/api-budget@main
+        with:
+          token: ${{ steps.token.outputs.token }}
+          when: start
+
       - uses: actions/checkout@v7
         with:
           ref: main
@@ -306,6 +341,13 @@ jobs:
           ERROR: ${{ needs.apply.outputs.error }}
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
         run: node .github/agents/consolidation-alert.ts
+
+      - name: API budget at the end (#433)
+        if: always() && steps.token.outputs.token != ''
+        uses: JagpalSinghKooner/chesamel/.github/actions/api-budget@main
+        with:
+          token: ${{ steps.token.outputs.token }}
+          when: end
 
   answer:
     name: Drop or merge
@@ -330,6 +372,13 @@ jobs:
           permission-contents: write # a drop's push, and auto-merge
           permission-pull-requests: write
 
+      - name: API budget at the start (#433)
+        if: always() && steps.token.outputs.token != ''
+        uses: JagpalSinghKooner/chesamel/.github/actions/api-budget@main
+        with:
+          token: ${{ steps.token.outputs.token }}
+          when: start
+
       - uses: actions/checkout@v7
         with:
           ref: main
@@ -346,3 +395,10 @@ jobs:
           node .github/agents/consolidation-pr.ts
         env:
           GITHUB_TOKEN: ${{ steps.token.outputs.token }}
+
+      - name: API budget at the end (#433)
+        if: always() && steps.token.outputs.token != ''
+        uses: JagpalSinghKooner/chesamel/.github/actions/api-budget@main
+        with:
+          token: ${{ steps.token.outputs.token }}
+          when: end
