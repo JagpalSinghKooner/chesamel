@@ -11,6 +11,15 @@ Site Agents on GitHub Actions don't use this doc. Everything in "Parallel window
 
 Before starting, each window runs `ListAgents` and checks the count: a second Decider or a third Builder stops and tells the Project Manager.
 
+## Reading GitHub (ADR-0012)
+
+`chesamel-bot`'s 5,000 calls an hour belong to the Site Agents. A local window reads with its own App and writes with the bot:
+
+- **Reads** (checks, pull request and issue state, lists, run logs): `GH_TOKEN=$(node scripts/bot-token.mjs --reader)`. `chesamel-reader` is read-only, with its own 5,000 calls an hour. Until its Keychain entries exist, `--reader` falls back to a read-only `chesamel-bot` token and says so.
+- **Writes** (comments, labels, issues, pushes, pull requests): `GH_TOKEN=$(node scripts/bot-token.mjs)`, as before. Never the Project Manager's own `gh` login, for reads or writes: a comment sent with it by mistake counts as the Project Manager.
+- **Poll once a minute at most.** `gh pr checks --watch --interval 60` (the 10-second default is never used), and every watcher stops as soon as its condition holds and has a deadline. No shared watcher.
+- **Before a burst of writes**, read the bot's allowance (`gh api rate_limit --jq .resources.core`, free) and wait for the reset when under 500 are left. The status issue's API line (⚠️ under 500) is the only alert; nobody is @mentioned.
+
 ## Claims (Q1)
 
 - **Claim** a ticket with the `claimed` label plus a comment `Claimed by <session name>`, both as `chesamel-bot`.
