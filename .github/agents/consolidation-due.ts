@@ -53,7 +53,7 @@ const name = now.slice(0, 10);
 // #356: one listing of the earlier tickets gives both what they cite and which are closed; the model job gets the closed ones' hiccups.
 const tickets = verdict.due ? await consolidationTickets() : [];
 const closedCited = closedCitedOf(tickets);
-const freshIds = verdict.due && !batch.length ? addedSince(newHiccups(runHiccups({ closedCited, today: todayUtc() }), tickets.map((t) => t.cited)), await hiccupFilesAddedSince(last)).map((h) => h.id) : [];
+const freshIds = verdict.due && !batch.length ? addedSince(newHiccups(runHiccups('HEAD', { closedCited, today: todayUtc() }), tickets.map((t) => t.cited)), await hiccupFilesAddedSince(last)).map((h) => h.id) : [];
 const fresh = freshIds.length;
 const start = verdict.due && startsModel({ entries: batch.length, newHiccups: fresh });
 

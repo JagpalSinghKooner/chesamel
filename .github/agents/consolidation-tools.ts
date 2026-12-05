@@ -20,7 +20,7 @@ const settings = JSON.stringify({ permissions: { allow: allowed, deny: banned } 
 
 const { batch, history } = batchAndHistory(process.env.DIARIES ?? '');
 const base = JSON.parse(readFileSync('.github/agents/consolidation-output.schema.json', 'utf8'));
-const schema = runSchema(base, { roles: rolesOnMain(), entries: [...batch, ...history], hiccups: runHiccups(countingFromEnv()).map((h) => h.id) });
+const schema = runSchema(base, { roles: rolesOnMain(), entries: [...batch, ...history], hiccups: runHiccups('HEAD', countingFromEnv()).map((h) => h.id) });
 const args = claudeArgs(model, schema);
 
 if (process.env.GITHUB_OUTPUT) appendFileSync(process.env.GITHUB_OUTPUT, `settings=${settings}\nargs=${args}\n`);

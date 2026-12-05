@@ -64,7 +64,7 @@ export function hiccupsOn(ref: string): Hiccup[] {
 }
 
 /** This run's open hiccups (Q6) on main's checkout that still count (#356). */
-export const runHiccups = (counting: Counting, ref = 'HEAD'): Hiccup[] => openHiccups(hiccupsOn(ref), counting);
+export const runHiccups = (ref = 'HEAD', counting?: Counting): Hiccup[] => openHiccups(hiccupsOn(ref), counting);
 
 /** Today, UTC, as `YYYY-MM-DD`. */
 export const todayUtc = () => new Date().toISOString().slice(0, 10);

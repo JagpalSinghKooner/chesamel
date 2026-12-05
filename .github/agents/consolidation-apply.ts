@@ -78,7 +78,7 @@ if (env('RESULT') !== 'success') throw new Error(`The Consolidate job ended ${en
 // #356: and only those that still count: no closed Consolidation ticket cites them, and none is over 30 days old.
 // One listing of the earlier tickets serves both this and the new-hiccup check below.
 const earlierTickets = await consolidationTickets();
-const hiccups = runHiccups({ closedCited: closedCitedOf(earlierTickets), today: todayUtc() });
+const hiccups = runHiccups('HEAD', { closedCited: closedCitedOf(earlierTickets), today: todayUtc() });
 const raw = existsSync(env('OUTPUT_FILE')) ? readFileSync(env('OUTPUT_FILE'), 'utf8') : '';
 const parsed = parseOutput(raw, { roles: rolesOnMain(), batch, history, hiccups });
 if (!parsed.ok) throw new Error(`Consolidation's answer doesn't validate; nothing was posted (Q99):\n- ${parsed.problems.join('\n- ')}`);

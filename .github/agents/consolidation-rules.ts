@@ -506,13 +506,13 @@ export const HICCUP_MAX_AGE_DAYS = 30;
 export interface Counting {
   /** Hiccups a closed Consolidation ticket cites: dealt with, so they stop counting (rule 1). */
   closedCited: Iterable<string>;
-  /** Today, `YYYY-MM-DD` (UTC). */
-  today: string;
+  /** Today, `YYYY-MM-DD` (UTC). Left out, no hiccup is too old. */
+  today?: string;
 }
 
 /** Whether a hiccup's day is more than HICCUP_MAX_AGE_DAYS before today. One with no readable date still counts. */
-export function tooOld(h: Pick<Hiccup, 'date'>, today: string): boolean {
-  if (!h.date) return false;
+export function tooOld(h: Pick<Hiccup, 'date'>, today?: string): boolean {
+  if (!h.date || !today) return false;
   const days = (Date.parse(`${today}T00:00:00Z`) - Date.parse(`${h.date}T00:00:00Z`)) / 86_400_000;
   return days > HICCUP_MAX_AGE_DAYS;
 }
@@ -524,7 +524,7 @@ export function tooOld(h: Pick<Hiccup, 'date'>, today: string): boolean {
  * exception in code, since hiccups carry no cause field; a newer open hiccup
  * with the same cause is still read, and carries it).
  */
-export function openHiccups(now: Hiccup[], counting: Counting = { closedCited: [], today: new Date().toISOString().slice(0, 10) }): Hiccup[] {
+export function openHiccups(now: Hiccup[], counting: Counting = { closedCited: [] }): Hiccup[] {
   const closed = new Set(counting.closedCited);
   return now.filter((h) => isOpenHiccup(h) && !closed.has(h.id) && !tooOld(h, counting.today));
 }

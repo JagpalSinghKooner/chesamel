@@ -80,8 +80,8 @@ test.describe('every reader uses the rules', () => {
 
   test('the context file and the schema read the same counting rules; apply reads closed tickets itself', () => {
     for (const f of ['consolidation-context.ts', 'consolidation-tools.ts']) {
-      expect(readFileSync(`.github/agents/${f}`, 'utf8'), f).toContain('runHiccups(countingFromEnv())');
+      expect(readFileSync(`.github/agents/${f}`, 'utf8'), f).toContain("runHiccups('HEAD', countingFromEnv())");
     }
-    expect(readFileSync('.github/agents/consolidation-apply.ts', 'utf8')).toContain('runHiccups({ closedCited: closedCitedOf(earlierTickets), today: todayUtc() })');
+    expect(readFileSync('.github/agents/consolidation-apply.ts', 'utf8')).toContain("runHiccups('HEAD', { closedCited: closedCitedOf(earlierTickets), today: todayUtc() })");
   });
 });
