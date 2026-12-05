@@ -190,10 +190,20 @@
      started now". Live's grows with the window: the button's top is 43 to 45px
      under the heading's top to 768px, then 50px at 1024px and 59px at 1440px
      (`measure.mjs --widths=768,1024,1100,1248,1280,1440,1600,1920
-     /careers/account-director/`: 45, 50, 51, 55, 56, 59, 62 and 67px). Under
-     our 28px heading line and live's 16px heading margin, that is 6px more at
-     1024px and 15px more at 1440px: the line through both, never under 0. */
-  --spacing-role-apply: max(0px, calc(15px + (100vw - 1440px) * 9 / 416));
+     /careers/account-director/`: 45, 50, 51, 55, 56, 59, 62 and 67px). Below
+     lg, under the heading's 27.22px line (ticket 383) and live's 16px heading
+     margin, the same slope as from lg, never under 0: 1.5px at 768px. */
+  --spacing-role-apply: max(0px, calc(16px + (100vw - 1440px) * 9 / 416));
+  /* Ticket 383: a detail page's side column heading ("/ about the job"),
+     live's 18.15px/27.22px on phones and 20px/30px from lg. */
+  --text-sidebar-title-phone: 1.1341rem;
+  --text-sidebar-title-phone--line-height: 1.5;
+  --text-sidebar-title: 1.25rem;
+  --text-sidebar-title--line-height: 1.5;
+  /* Ticket 383: the Apply button's gap from lg, under the heading's 30px line
+     and live's 16px heading margin: 4px more at 1024px and 13px more at
+     1440px, the line through both. */
+  --spacing-role-apply-wide: calc(13px + (100vw - 1440px) * 9 / 416);
   /* Ticket 392: a light Slider's arrow buttons have live's 1px corners
      (`border-radius: 1px` on `.custom-swiper-button-next` at 1440 and 390). */
   --radius-slider-button: 1px;
