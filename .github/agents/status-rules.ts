@@ -11,10 +11,17 @@
 // (24 hours) and Consolidation's age warning, so a re-run with nothing new
 // leaves it unchanged and status.ts makes no edit. "Last updated" is when the
 // body last changed.
+//
+// #433: the API line ("API: n of 5,000 left, resets hh:mm UTC") sits beside
+// "Last updated", above the compared sections, so a new count alone never
+// edits the issue (decided with the Project Manager, 5 Dec 2026). Crossing
+// 500 left, either way, does: the warning always shows.
 
 import { BOT, IN_PROGRESS, READY, notFrontier, roleOf, roleTitle, type Ticket } from './engine.ts';
 import { APPROVAL_ONLY_MARKER, MAX_ROUNDS, quiet } from './review-rules.ts';
 import { productionSection } from './production-rules.ts';
+// #433: the same words as every App-token job's run summary.
+import { apiText, low } from '../actions/api-budget/budget.mjs';
 
 export const LABEL = 'status';
 export const TITLE = 'Site Agent status';
@@ -85,9 +92,21 @@ export interface Run {
   at: string;
 }
 
+/** chesamel-bot's core allowance from `GET /rate_limit` (#433); `reset` in epoch seconds. */
+export interface Budget {
+  limit: number;
+  remaining: number;
+  reset: number;
+}
+
 export interface StatusInput {
   /** Now (ISO): only the Harness window and Consolidation's age use it. */
   now: string;
+  /**
+   * chesamel-bot's API allowance (#433): null when the reading failed. status.ts
+   * always sets it; left out, the line is too.
+   */
+  api?: Budget | null;
   waiting: Waiting[];
   inFlight: Flight[];
   /** Every open `ready-for-agent` ticket, with its open blockers. */
@@ -232,8 +251,19 @@ export function sections(input: StatusInput): string {
   ].join('\n\n');
 }
 
-export function body(sectionsText: string, updated: string): string {
-  return `_Last updated ${when(updated)}. Kept current by \`status.yml\`; it never comments._\n\n${MARKER}\n\n${sectionsText}\n`;
+export function body(sectionsText: string, updated: string, api?: Budget | null): string {
+  const line = api === undefined ? '' : `${apiLine(api)}\n\n`;
+  return `_Last updated ${when(updated)}. Kept current by \`status.yml\`; it never comments._\n\n${line}${MARKER}\n\n${sectionsText}\n`;
+}
+
+/** The API line (#433): a warning under 500 left. */
+export const apiLine = (api: Budget | null): string => apiText(api);
+
+/** Whether a body status.ts wrote shows the API warning, above the compared sections. */
+export function warnsApi(old: string | null | undefined): boolean {
+  const text = old ?? '';
+  const at = text.indexOf(MARKER);
+  return (at < 0 ? '' : text.slice(0, at)).includes('⚠️ API:');
 }
 
 /** The sections of a body status.ts wrote before, or null for any other body. */
@@ -253,8 +283,13 @@ export function pickIssue<T extends { number: number; author: string }>(issues: 
   return ours.sort((a, b) => a.number - b.number)[0] ?? null;
 }
 
-/** The new body, or null when nothing changed and the issue is left as it is (Q116). */
+/**
+ * The new body, or null when nothing changed and the issue is left as it is
+ * (Q116). The API count alone changes nothing; the warning starting or ending
+ * does (#433).
+ */
 export function nextBody(old: string | null | undefined, input: StatusInput): string | null {
   const now = sections(input);
-  return sectionsOf(old) === now.trim() ? null : body(now, input.now);
+  const warning = input.api !== undefined && warnsApi(old) !== (input.api !== null && low(input.api));
+  return sectionsOf(old) === now.trim() && !warning ? null : body(now, input.now, input.api);
 }
