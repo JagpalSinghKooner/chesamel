@@ -39,6 +39,7 @@ export const roleGroups: RoleGroup[] = [
       { swatch: 'bg-heading', use: 'Headings on light surfaces' },
       { swatch: 'bg-hero-title', use: 'The title of a Pillar’s or Service’s light hero' },
       { swatch: 'bg-role-title', use: 'The title of an open role’s hero, black on live' },
+      { swatch: 'bg-sidebar-heading', use: 'A “/ about the job” heading in a detail page’s side column (ticket 383)' },
       { swatch: 'bg-body', use: 'Body text, tags and captions' },
       { swatch: 'bg-subtle', use: 'Large text, icons and quiet lines only' },
       { swatch: 'bg-emphasis', use: 'Indigo text and marks on light surfaces' },

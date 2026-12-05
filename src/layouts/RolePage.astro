@@ -5,7 +5,8 @@
 // about the job", its opening (its first 55 words, as live's, ticket 385), and "/ get started now" with the Apply
 // button: its row 16px under the heading, as live's heading margin, and the
 // button as far down it as live's, a gap that grows with the window:
-// `--spacing-role-apply`, ticket 384); then the client logos and "Our Related Blog Posts". Live's
+// `--spacing-role-apply` below lg and `--spacing-role-apply-wide` from lg,
+// tickets 384 and 383); then the client logos and "Our Related Blog Posts". Live's
 // "/ skills required" is left out: our roles have no skills. Site search
 // (#13) skips "/ about the job", which repeats the description's opening.
 // Props: `page` (the role) and `trail` (the breadcrumb above it).
@@ -56,7 +57,7 @@ const seo = {
     hero.links.length > 0 && (
       <section slot="sidebar" aria-labelledby="get-started" data-pagefind-ignore>
         <SidebarHeading id="get-started">get started now</SidebarHeading>
-        <ButtonRow class="mt-4 pt-role-apply" actions={hero.links.map((link) => ({ ...link, tone: 'primary' as const, size: 'lg-compact' as const }))} />
+        <ButtonRow class="mt-4 pt-role-apply lg:pt-role-apply-wide" actions={hero.links.map((link) => ({ ...link, tone: 'primary' as const, size: 'lg-compact' as const }))} />
       </section>
     )
   }
