@@ -172,6 +172,13 @@
      at 390px (30px/33px from lg is Heading 3's own size). */
   --text-heading-3-phone: 1.52734375rem;
   --text-heading-3-phone--line-height: 1.1;
+  /* Ticket 381: the header logo's width from lg, which grows with the window
+     as live's: 11% of live's header row (the window less its 5% gutters)
+     below xl, 12.5% of it from xl, where live's gutters stop at 64px, up to
+     160px (`measure.mjs --widths=1024,1100,1280,1366,1440 /what-we-do/`:
+     101, 109, 144, 155 and 160px wide). */
+  --spacing-header-logo: 9.9vw;
+  --spacing-header-logo-wide: min(calc((100vw - 128px) / 8), 160px);
   /* Ticket 383: a detail page's side column heading ("/ about the job"),
      live's 18.15px/27.22px on phones and 20px/30px from lg. */
   --text-sidebar-title-phone: 1.1341rem;
