@@ -40,7 +40,7 @@ const pr = (over: Partial<PolicyInput>): PolicyInput => ({
 });
 
 const developer = (files: ChangedFile[]) => ({
-  scope: { scopes, ticket: 123, role: 'developer', problem: null, contents: {} },
+  scope: { scopes, ticket: 123, role: 'developer', contents: {} },
   files,
 });
 
@@ -57,7 +57,7 @@ const CLEARED: [string, Partial<PolicyInput>][] = [
   ['the glossary', { files: [file('GLOSSARY.md')] }],
   ['an engine rule file', { files: [file('.github/agents/engine.ts')] }],
   ['a Role run rule file', { files: [file('.github/agents/run-developer.md')] }],
-  ['an out-of-scope Component change by the SEO Specialist', { scope: { scopes, ticket: 123, role: 'seo-specialist', problem: null, contents: {} }, files: [file('src/components/atoms/Button.astro')] }],
+  ['an out-of-scope Component change by the SEO Specialist', { scope: { scopes, ticket: 123, role: 'seo-specialist', contents: {} }, files: [file('src/components/atoms/Button.astro')] }],
   ['a pull request with no ticket', { scope: { scopes, ticket: null, role: null, problem: 'no `Ticket: #<n>` line and no `<n>-slug` branch', contents: {} }, files: [file('src/components/atoms/Button.astro')] }],
   ['the Developer changing GLOSSARY.md and a test', developer([file('GLOSSARY.md'), file('tests/pages.ts')])],
 ];
