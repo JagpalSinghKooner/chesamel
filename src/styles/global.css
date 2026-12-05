@@ -406,6 +406,20 @@
     font-size: 1.125rem;
   }
   /*
+    Ticket 295: a Blog Post's body headings are live's Heading 2 (52px/57.2px,
+    44.58px/49.04px on phones; `measure.mjs
+    /what-can-programmatic-marketing-do-for-your-business/`). The other
+    Markdown bodies keep theirs.
+  */
+  [data-blog-body] h2:not([data-look]),
+  [data-blog-body] [data-look="h2"] {
+    font-size: var(--text-heading-2-phone);
+    line-height: 1.1;
+    @media (width >= 64rem) {
+      font-size: var(--text-heading-2);
+    }
+  }
+  /*
     Ticket 229: an open role's description headings are live's Heading 2 (52px,
     44.58px on phones) with 30px above and below. Blog Posts keep theirs.
   */
