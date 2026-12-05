@@ -40,6 +40,9 @@
   --body: rgb(60 70 77);
   /* Large text (24px, or 18.7px bold, and up), icons and quiet lines. */
   --subtle: rgb(127 132 140);
+  /* A light Slider's counter: its " / " and total (#392).
+     AA: live's is rgb(181 186 191), 1.8:1 on its off-white at 20px. */
+  --slider-count-total: rgb(108 113 118);
   --emphasis: rgb(115 66 255);
 
   /* Text on dark and coloured surfaces */
@@ -182,6 +185,8 @@
   --control-on-dark-hover: rgb(255 255 255 / 0.2);
   /* A Slider's progress track on dark. */
   --track-on-dark: rgb(255 255 255 / 0.25);
+  /* A light Slider's arrow buttons, hovered (#392); at rest they are `arrow-box`. */
+  --slider-button-hover: rgb(217 219 222 / 0.5);
   /* The Contact form fields. */
   --field: rgb(20 31 38 / 0.02);
   /* AA: live's newsletter fields are 10% white, under which white text is 4.49:1 (#11). */
@@ -275,6 +280,8 @@
   /* AA: the guidelines' Grey #7f848c fails at body size (ADR-0002). */
   --body: #3c464d;
   --subtle: #7f848c;
+  /* AA: the guidelines' Medium Grey #b5bbbe, moved toward black to pass on `surface`. */
+  --slider-count-total: #666c6f;
   --emphasis: #7342ff;
 
   --inverse: #ffffff;
@@ -378,6 +385,7 @@
   --control-on-dark: color-mix(in srgb, #ffffff 10%, transparent);
   --control-on-dark-hover: color-mix(in srgb, #ffffff 20%, transparent);
   --track-on-dark: color-mix(in srgb, #ffffff 25%, transparent);
+  --slider-button-hover: color-mix(in srgb, #d9dbde 50%, transparent);
   --field: color-mix(in srgb, #141e25 2%, transparent);
   --field-on-indigo: color-mix(in srgb, #ffffff 5%, transparent);
   --checkbox: #7342ff;
@@ -484,6 +492,7 @@
   --color-role-title: var(--role-title);
   --color-body: var(--body);
   --color-subtle: var(--subtle);
+  --color-slider-count-total: var(--slider-count-total);
   --color-emphasis: var(--emphasis);
   --color-inverse: var(--inverse);
   --color-body-on-dark: var(--body-on-dark);
@@ -583,6 +592,7 @@
   --color-control-on-dark: var(--control-on-dark);
   --color-control-on-dark-hover: var(--control-on-dark-hover);
   --color-track-on-dark: var(--track-on-dark);
+  --color-slider-button-hover: var(--slider-button-hover);
   --color-field: var(--field);
   --color-field-on-indigo: var(--field-on-indigo);
   --color-checkbox: var(--checkbox);

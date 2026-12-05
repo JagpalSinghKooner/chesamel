@@ -187,6 +187,9 @@
      our 28px heading line and live's 16px heading margin, that is 6px more at
      1024px and 15px more at 1440px: the line through both, never under 0. */
   --spacing-role-apply: max(0px, calc(15px + (100vw - 1440px) * 9 / 416));
+  /* Ticket 392: a light Slider's arrow buttons have live's 1px corners
+     (`border-radius: 1px` on `.custom-swiper-button-next` at 1440 and 390). */
+  --radius-slider-button: 1px;
 }
 
 /*
