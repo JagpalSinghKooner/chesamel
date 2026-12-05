@@ -2,8 +2,8 @@
 // Delivery Models Section: how Chesamel can work with a client, in a Slider,
 // as on live:
 //   - a Pillar with its own models: a light band of grey tiles, each its
-//     icon over its name (from 768px a centred square; on phones a row with
-//     an arrow box). Hovered or keyboard-focused, as live (#89): the tile
+//     icon over its name (from 768px a centred square; below that a row with
+//     an arrow box, two to a view from 640px, as live's from 500px). Hovered or keyboard-focused, as live (#89): the tile
 //     turns Indigo under live's dot pattern, the name white, the icon swaps
 //     to its reverse copy (the upload beside it, "reverse" for
 //     "full-colour") and the line of text shows, two lines on phones. At
@@ -53,7 +53,8 @@ function reverseIcon(src: string): string | undefined {
         ? items.map((item) => {
             const reverse = item.image && reverseIcon(item.image.src);
             return (
-              <SliderItem class="md:basis-1/2 lg:basis-1/3">
+              // Two tiles from 640px (sm), live's two from 500px, on Tailwind's breakpoint.
+              <SliderItem class="sm:basis-1/2 lg:basis-1/3">
                 <Card
                   as="article"
                   tabindex="0"
