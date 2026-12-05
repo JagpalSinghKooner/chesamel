@@ -6,11 +6,14 @@
 //   designer-apply.ts  opens a Design Brief's follow-ups, before the Brief is posted
 //   review-context.ts  gathers what the Reviewer matches against the list
 
+import { appendFileSync } from 'node:fs';
 import { CHANGE_REQUEST, NEEDS_HUMAN } from './engine.ts';
 import {
   LAST_LABEL,
   MAX_NEW_TICKETS,
   addedLines,
+  duplicateComment,
+  duplicateOf,
   followUpsSection,
   itemLine,
   newTicketCount,
@@ -25,6 +28,7 @@ import {
   type Origin,
   type ParentInfo,
   type ReviewFacts,
+  type Sibling,
 } from './follow-ups.ts';
 
 export interface Client {
@@ -188,6 +192,12 @@ export async function openFollowUps(gh: Client, origin: Origin, text: string | n
   return openItems(gh, origin, checked.items);
 }
 
+/** #354: tells the ticket that already holds a follow-up's work about the second source, once. */
+async function noteDuplicate(gh: Client, n: number, f: FollowUp, origin: Origin, ticketMark: string) {
+  const mark = ticketMark.replace('-->', 'duplicate -->');
+  await commentOnce(gh, n, duplicateComment(f, origin, mark), mark);
+}
+
 /** Opens a list already checked with checkFollowUps. */
 export async function openItems(gh: Client, origin: Origin, items: FollowUp[]): Promise<number[]> {
   if (!items.length) {
@@ -204,14 +214,28 @@ export async function openItems(gh: Client, origin: Origin, items: FollowUp[]): 
     isTicket: parentIssue.number === ticket.number,
   };
   const plan = planFollowUps(items, origin, parent);
-  const children = await gh.all<Issue>(`/issues/${parent.number}/sub_issues`, 100);
+  const children = await gh.all<Issue & Sibling>(`/issues/${parent.number}/sub_issues`, 100);
 
   const opened: Record<string, number> = {};
   const ids: Record<string, number> = {};
   const fresh: number[] = [];
+  const skipped = new Set<string>();
   const lines: string[] = [];
   for (const t of plan.tickets) {
     let issue = children.find((c) => (c.body ?? '').includes(t.mark)) ?? null;
+    // #354: another source already opened this work under the same parent (open, or closed as completed):
+    // say so on that ticket instead of opening a second one.
+    const twin = issue ? null : duplicateOf(t.title, children);
+    if (twin) {
+      await noteDuplicate(gh, twin.number, items[t.item], origin, t.mark);
+      opened[t.key] = twin.number;
+      ids[t.key] = twin.id;
+      skipped.add(t.key);
+      lines.push(`- #${twin.number} already holds this work (${twin.state === 'open' ? 'open' : 'done'}): not opened again, the source added there (#354)`);
+      console.log(`::notice::#${origin.ticket}: "${t.title}" not opened: #${twin.number} under #${parent.number} has the same title (#354)`);
+      if (process.env.GITHUB_STEP_SUMMARY) appendFileSync(process.env.GITHUB_STEP_SUMMARY, `- Follow-up "${t.title}" not opened: #${twin.number} under #${parent.number} already holds it (#354)\n`);
+      continue;
+    }
     // #272: only a ticket this run opened is known to carry no blocker yet; one an earlier run opened may be missing one.
     let created = false;
     if (!issue) {
@@ -238,9 +262,9 @@ export async function openItems(gh: Client, origin: Origin, items: FollowUp[]): 
     lines.push(`- commented on #${e.issue} (existing)`);
   }
   // Last, so the dispatcher never sees a follow-up before its Designer ticket blocks it.
-  for (const t of plan.tickets) await gh.post(`/issues/${opened[t.key]}/labels`, { labels: [LAST_LABEL] });
+  for (const t of plan.tickets) if (!skipped.has(t.key)) await gh.post(`/issues/${opened[t.key]}/labels`, { labels: [LAST_LABEL] });
   await commentOnce(gh, origin.ticket, summaryComment(origin, lines), summaryMark(origin));
-  console.log(`#${origin.ticket}: ${fresh.length} follow-up tickets opened, ${plan.tickets.length - fresh.length} already there, ${plan.existing.length} existing commented`);
+  console.log(`#${origin.ticket}: ${fresh.length} follow-up tickets opened, ${plan.tickets.length - fresh.length - skipped.size} already there, ${skipped.size} skipped as duplicates (#354), ${plan.existing.length} existing commented`);
   return plan.tickets.map((t) => opened[t.key]);
 }
 
