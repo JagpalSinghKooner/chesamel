@@ -179,6 +179,14 @@
      101, 109, 144, 155 and 160px wide). */
   --spacing-header-logo: 9.9vw;
   --spacing-header-logo-wide: min(calc((100vw - 128px) / 8), 160px);
+  /* Ticket 384: the gap above an open role's Apply button, under "/ get
+     started now". Live's grows with the window: the button's top is 43 to 45px
+     under the heading's top to 768px, then 50px at 1024px and 59px at 1440px
+     (`measure.mjs --widths=768,1024,1100,1248,1280,1440,1600,1920
+     /careers/account-director/`: 45, 50, 51, 55, 56, 59, 62 and 67px). Under
+     our 28px heading line and live's 16px heading margin, that is 6px more at
+     1024px and 15px more at 1440px: the line through both, never under 0. */
+  --spacing-role-apply: max(0px, calc(15px + (100vw - 1440px) * 9 / 416));
 }
 
 /*
