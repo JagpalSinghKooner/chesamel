@@ -9,3 +9,59 @@ Before you open the pull request, list every acceptance criterion and settled de
 
 From: [2026-12-02-review-send-back-158-pr161-r6142456358](diary/2026-12-02-review-send-back-158-pr161-r6142456358.md) (Consolidation 2026-12-02).
 <!-- /lesson -->
+
+<!-- lesson 2026-12-05 L1 -->
+### Bring the body up to date after merging main
+
+In mode fix, after `git merge origin/main`, check every line of the pull request body against the merged head before you push: the measurement table's classes and tokens, the Register section's quoted rows, each Handoff claim and each Follow-ups item. Main may have renamed what you built, settled a difference you list as left over, or removed a row you cite (`git log <old head>..HEAD -- <file>` and a `grep` on the head show it). Rewrite anything that no longer matches the code or the register at the head, and drop leftovers main already did. A body that describes the branch before the merge gets sent back even when the code is right.
+
+From: [2026-12-04-review-send-back-231-pr304-r6195762207](diary/2026-12-04-review-send-back-231-pr304-r6195762207.md), [2026-12-05-review-send-back-369-pr397-r6199606857](diary/2026-12-05-review-send-back-369-pr397-r6199606857.md), [2026-12-05-review-send-back-383-pr403-r6199235526](diary/2026-12-05-review-send-back-383-pr403-r6199235526.md), [2026-12-05-review-send-back-383-pr403-r6199397688](diary/2026-12-05-review-send-back-383-pr403-r6199397688.md) (Consolidation 2026-12-05).
+<!-- /lesson -->
+
+<!-- lesson 2026-12-05 L2 -->
+### Measure every row on the Preview first
+
+Before you mark a row "matches" or write that only the listed differences remain, measure it on your own build (`measure.mjs --ours`, or on the Preview) beside live. Cover every item the ticket or Design Brief lists, not only the ones you changed on purpose. Also cover every other page or variant that uses a shared Component you changed, and any position your layout change moves. Give each one a row in the table. An item you didn't build is a follow-up, never a "matches". Your claim has to say what the command you cite actually printed.
+
+From: [2026-12-02-review-send-back-85-pr208-r6158518553](diary/2026-12-02-review-send-back-85-pr208-r6158518553.md), [2026-12-02-review-send-back-85-pr208-r6159380717](diary/2026-12-02-review-send-back-85-pr208-r6159380717.md), [2026-12-03-review-send-back-87-pr275-r6177187741](diary/2026-12-03-review-send-back-87-pr275-r6177187741.md), [2026-12-04-review-send-back-231-pr304-r6194978724](diary/2026-12-04-review-send-back-231-pr304-r6194978724.md) (Consolidation 2026-12-05).
+<!-- /lesson -->
+
+<!-- lesson 2026-12-05 L3 -->
+### Look for an existing ticket before a follow-up
+
+Before you add a `## Follow-ups` item, check whether the work is already covered. First, `grep` main's `docs/changes-from-live.md` for the difference: if a row already gives it to a ticket, use `existing: #<n>` or leave the item out. Second, `git branch -r`: an open sibling ticket shows as an `origin/<n>-slug` branch. Third, look at the Design Brief's own `### Follow-ups`, which open as tickets before you start. Fourth, check main's code and register: if main already did the work, drop the item. An item without `existing:` for covered work opens a duplicate ticket. An item for work already done posts false work on a ticket.
+
+From: [2026-12-04-review-send-back-369-pr397-r6198495451](diary/2026-12-04-review-send-back-369-pr397-r6198495451.md), [2026-12-03-review-send-back-229-pr305-r6178494942](diary/2026-12-03-review-send-back-229-pr305-r6178494942.md), [2026-12-04-review-send-back-229-pr305-r6194957761](diary/2026-12-04-review-send-back-229-pr305-r6194957761.md), [2026-12-05-review-send-back-383-pr403-r6199235526](diary/2026-12-05-review-send-back-383-pr403-r6199235526.md) (Consolidation 2026-12-05).
+<!-- /lesson -->
+
+<!-- lesson 2026-12-05 L4 -->
+### Rewrite the Status of any register row you edit
+
+When you change a row in `docs/changes-from-live.md`, rewrite its Status cell for the state after your merge, not only its description. Remove wording that a merge has made untrue, such as "opens from #n's follow-ups when #n merges" once #n has merged. Name the open ticket, or the follow-up item in this pull request, that carries each difference still listed. A row you leave "Status unclear" with leftover work and `## Follow-ups: None` gets sent back.
+
+From: [2026-12-04-review-send-back-359-pr382-r6197890876](diary/2026-12-04-review-send-back-359-pr382-r6197890876.md), [2026-12-05-review-send-back-384-pr406-r6198847977](diary/2026-12-05-review-send-back-384-pr406-r6198847977.md), [2026-12-04-review-send-back-340-pr343-r6196197695](diary/2026-12-04-review-send-back-340-pr343-r6196197695.md), [2026-12-04-review-send-back-370-pr401-r6198511364](diary/2026-12-04-review-send-back-370-pr401-r6198511364.md), [2026-12-05-review-send-back-383-pr403-r6198948402](diary/2026-12-05-review-send-back-383-pr403-r6198948402.md) (Consolidation 2026-12-05).
+<!-- /lesson -->
+
+<!-- lesson 2026-12-05 L5 -->
+### Keep Follow-ups machine-readable
+
+The `## Follow-ups` section is read by a script, so it must be exactly the word "None" on its own line or one bullet per item, with nothing else. Put any explanation (why an item was dropped, what is unverified) in the Handoff or the body above the section, never after "None". Keep each item's `what` under 200 characters, because it becomes a ticket title. Move detail into `where` or `source`, or split the item into two. A section that doesn't parse opens nothing at merge and gets sent back.
+
+From: [2026-12-05-review-send-back-369-pr397-r6198691453](diary/2026-12-05-review-send-back-369-pr397-r6198691453.md), [2026-12-05-review-send-back-383-pr403-r6198948402](diary/2026-12-05-review-send-back-383-pr403-r6198948402.md), [2026-12-03-review-send-back-87-pr275-r6177579744](diary/2026-12-03-review-send-back-87-pr275-r6177579744.md) (Consolidation 2026-12-05).
+<!-- /lesson -->
+
+<!-- lesson 2026-12-05 L6 -->
+### Fix your own flaky test before opening
+
+A new test that measures layout or runs axe on a page with scroll-revealed Sections must not catch them mid-animation. Set `reducedMotion: 'reduce'` before loading the page, or wait for the Section's `data-in-view`. Read related boxes in one `evaluate` so they come from the same frame. If your own repeat runs (`--repeat-each`) show the test failing even sometimes, fix it in this pull request. Logging it as a hiccup is not enough, because it can turn `Build and test` red at random.
+
+From: [2026-12-04-review-send-back-369-pr397-r6198495451](diary/2026-12-04-review-send-back-369-pr397-r6198495451.md) (Consolidation 2026-12-05).
+<!-- /lesson -->
+
+<!-- lesson 2026-12-05 L7 -->
+### Run the check before writing Unverified
+
+"Unverified:" is only for a claim your run's commands cannot check. When the ticket or Design Brief tells you to check something (for example, whether live's photos are cut-outs), or a measuring script or `git` can answer it, run the check and cite what it printed. If found work depends on the answer, add the follow-up the answer calls for. Leaving it "Unverified" and listing no follow-up gets sent back.
+
+From: [2026-12-04-review-send-back-289-pr390-r6198218308](diary/2026-12-04-review-send-back-289-pr390-r6198218308.md), [2026-12-05-review-send-back-383-pr403-r6198948402](diary/2026-12-05-review-send-back-383-pr403-r6198948402.md) (Consolidation 2026-12-05).
+<!-- /lesson -->
