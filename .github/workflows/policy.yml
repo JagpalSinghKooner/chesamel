@@ -93,6 +93,13 @@ jobs:
           private-key: ${{ secrets.CHESAMEL_BOT_PRIVATE_KEY }}
           permission-checks: write
 
+      - name: API budget at the start (#433)
+        if: always() && steps.token.outputs.token != ''
+        uses: JagpalSinghKooner/chesamel/.github/actions/api-budget@main
+        with:
+          token: ${{ steps.token.outputs.token }}
+          when: start
+
       - uses: actions/checkout@v7
         with:
           ref: main
@@ -108,3 +115,10 @@ jobs:
           GITHUB_TOKEN: ${{ github.token }}
           CHECK_TOKEN: ${{ steps.token.outputs.token }}
           PR_NUMBER: ${{ github.event.pull_request.number || inputs.pr }}
+
+      - name: API budget at the end (#433)
+        if: always() && steps.token.outputs.token != ''
+        uses: JagpalSinghKooner/chesamel/.github/actions/api-budget@main
+        with:
+          token: ${{ steps.token.outputs.token }}
+          when: end
