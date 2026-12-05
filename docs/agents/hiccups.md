@@ -25,7 +25,7 @@ What was done instead.
 
 **Repeats become tickets** (#177, ADR-0010 decision 4). Consolidation (`.github/workflows/consolidation.yml`) reads every open hiccup (a file's `followUp`, or this table's Follow-up column) and opens one `needs-triage` ticket for two or more with one cause. Only a follow-up that names a ticket (`#123`) or says "Fixed in" takes a hiccup out of it; one that only suggests work ("A ticket: …", "For a Deciding chat: …") leaves it open. A due run starts the model for new hiccups alone, with no new Diary entries, so these tickets open even when there are no Lessons (#246).
 
-When a follow-up lands, update that file's `followUp` to say so; that change waits for the Project Manager's approval. The repo is public: nothing confidential goes here.
+When a follow-up lands, update that file's `followUp` to say so; that change waits for a green `Agent review` (ADR-0011). The repo is public: nothing confidential goes here.
 
 **History.** The table below is the log before #131. It stays as it was and gets no new rows; a follow-up that lands may still update its row.
 

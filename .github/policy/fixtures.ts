@@ -2,7 +2,7 @@
 // tests/policy-check.spec.ts runs each through evaluate() in `Build and test`.
 
 import { readFileSync } from 'node:fs';
-import type { ChangedFile, PolicyInput, Review } from './policy.ts';
+import { pmOnly, type ChangedFile, type PolicyInput, type Review } from './policy.ts';
 import type { Scopes } from './scope.ts';
 
 export interface Fixture {
@@ -105,11 +105,13 @@ const RISKY: [string, ChangedFile][] = [
 ];
 
 export const FIXTURES: Fixture[] = [
+  // #430: the Project Manager's list fails as `risky-path`, the rest as
+  // `awaits-review` (a green Agent review clears it); both only wait.
   ...RISKY.map(([what, f]): Fixture => ({
-    name: `${what} without approval waits for the Project Manager`,
+    name: pmOnly(f) ? `${what} without approval waits for the Project Manager` : `${what} without approval waits for a green Agent review`,
     input: pr({ files: [file('src/content/insights/a.md'), f] }),
     conclusion: 'failure',
-    rules: ['risky-path'],
+    rules: [pmOnly(f) ? 'risky-path' : 'awaits-review'],
     approvalOnly: true,
   })),
   ...RISKY.map(([what, f]): Fixture => ({
@@ -272,44 +274,44 @@ export const FIXTURES: Fixture[] = [
     name: 'a changed token in @theme static waits',
     input: pr(css(GLOBAL_CSS_BASE.replace('83rem', '80rem'))),
     conclusion: 'failure',
-    rules: ['risky-path'],
+    rules: ['awaits-review'],
     approvalOnly: true,
   },
   {
     name: 'a removed token in @theme static waits',
     input: pr(css(GLOBAL_CSS_BASE.replace('  --container-7xl: 83rem;\n', ''))),
     conclusion: 'failure',
-    rules: ['risky-path'],
+    rules: ['awaits-review'],
   },
   {
     name: 'a token inserted mid-block in @theme static waits',
     input: pr(css(GLOBAL_CSS_BASE.replace('  --container-7xl: 83rem;\n', '  --container-7xl: 83rem;\n  --new: 1;\n'))),
     conclusion: 'failure',
-    rules: ['risky-path'],
+    rules: ['awaits-review'],
   },
   {
     name: 'a token added to @theme inline waits',
     input: pr(css(GLOBAL_CSS_BASE.replace('* 0.6);\n', '* 0.6);\n  --radius-md: 1px;\n'))),
     conclusion: 'failure',
-    rules: ['risky-path'],
+    rules: ['awaits-review'],
   },
   {
     name: 'a token appended to @theme static that redeclares an existing one waits',
     input: pr(css(GLOBAL_CSS_BASE.replace('min(57.5rem, 63.89vw);\n', 'min(57.5rem, 63.89vw);\n  --container-7xl: 10rem;\n'))),
     conclusion: 'failure',
-    rules: ['risky-path'],
+    rules: ['awaits-review'],
   },
   {
     name: 'a new @theme block waits',
     input: pr(css(GLOBAL_CSS_BASE + '\n@theme {\n  --x: 1;\n}\n')),
     conclusion: 'failure',
-    rules: ['risky-path'],
+    rules: ['awaits-review'],
   },
   {
     name: 'a deleted global.css waits',
     input: pr({ files: [file('src/styles/global.css', 'removed')] }),
     conclusion: 'failure',
-    rules: ['risky-path'],
+    rules: ['awaits-review'],
   },
 ];
 
@@ -470,8 +472,8 @@ export const SCOPE_FIXTURES: ScopeFixture[] = [
         'tests/pages.ts',
       ],
     ),
-    // Changing tests/pages.ts is a risky path too (#16).
-    rules: ['risky-path', 'role-scope'],
+    // Changing tests/pages.ts is a risky path too (#16), one a green Agent review clears (#430).
+    rules: ['awaits-review', 'role-scope'],
   },
 
   // The SEO Specialist: the SEO files and the seo* fields.
@@ -499,10 +501,10 @@ export const SCOPE_FIXTURES: ScopeFixture[] = [
     inScope(`the ${role} Role adds a hiccup file beside its work`, scoped(role, [file('docs/changes-from-live.md'), file(HICCUP, 'added')])),
   ),
   ...['developer', 'content-writer', 'seo-specialist'].flatMap((role) => [
-    { ...waits(`the ${role} Role changes an existing hiccup file`, scoped(role, [file(OLD_HICCUP)]), [OLD_HICCUP]), rules: ['risky-path', 'role-scope'] },
+    { ...waits(`the ${role} Role changes an existing hiccup file`, scoped(role, [file(OLD_HICCUP)]), [OLD_HICCUP]), rules: ['awaits-review', 'role-scope'] },
     {
       ...waits(`the ${role} Role deletes an existing hiccup file`, scoped(role, [file(OLD_HICCUP, 'removed')]), [OLD_HICCUP]),
-      rules: ['risky-path', 'role-scope'],
+      rules: ['awaits-review', 'role-scope'],
     },
   ]),
   {
@@ -511,7 +513,7 @@ export const SCOPE_FIXTURES: ScopeFixture[] = [
       scoped('developer', [file(HICCUP, 'renamed', OLD_HICCUP)]),
       [HICCUP],
     ),
-    rules: ['risky-path', 'role-scope'],
+    rules: ['awaits-review', 'role-scope'],
   },
   waits('the designer Role adds a hiccup file', scoped('designer', [file(HICCUP, 'added')]), [HICCUP]),
 
