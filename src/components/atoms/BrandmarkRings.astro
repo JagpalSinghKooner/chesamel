@@ -13,24 +13,33 @@
 // then rest. The live rings turn for ever; stopping within 5 seconds means no
 // pause button is needed (WCAG 2.2.2). Under prefers-reduced-motion, or
 // without JavaScript, they stay still.
+//
+// With `spin` (ticket 289) they instead turn for ever, as live's do behind a
+// hovered Team Member photo: one turn every 8 seconds, linear, in alternate
+// directions. They are shown only while the pointer is on the photo, so the
+// motion never starts by itself. Under prefers-reduced-motion they stay still.
 import type { PillarAccent } from '../../data/pillars';
 
 interface Props {
   // light: a light hero (Contact)    brand: an Indigo hero
   // dark: the call-to-action band    band: a dark band inside a page
   // role: an open role's light hero, solid Indigo (#44)
-  on?: 'light' | 'brand' | 'dark' | 'band' | 'role';
+  // photo: behind a hovered Team Member photo, solid Indigo (ticket 289)
+  on?: 'light' | 'brand' | 'dark' | 'band' | 'role' | 'photo';
   // A Pillar's accent, at full strength, in place of `on`'s colour.
   accent?: PillarAccent;
+  // Turn for ever (8s linear) instead of once when in view.
+  spin?: boolean;
   class?: string;
 }
-const { on = 'light', accent, class: className } = Astro.props;
+const { on = 'light', accent, spin = false, class: className } = Astro.props;
 const colours = {
   light: 'text-rings-on-light',
   brand: 'text-rings-on-indigo',
   dark: 'text-rings-on-dark',
   band: 'text-rings-on-band',
   role: 'text-rings-on-role',
+  photo: 'text-rings-on-photo',
 };
 ---
 
@@ -45,7 +54,8 @@ const colours = {
   data-accent={accent}
   data-rings={accent ?? on}
   data-component="brandmark-rings"
-  data-motion
+  data-motion={spin ? undefined : true}
+  data-spin={spin ? true : undefined}
 >
   <path class="brandmark-cw" stroke="currentColor" d="M600.145 834.816C640.666 819.674 678.074 798.149 711.145 771.464C802.017 698.14 860.145 585.858 860.145 460C860.145 239.086 681.058 60 460.145 60C239.231 60 60.1445 239.086 60.1445 460C60.1445 680.914 239.231 860 460.145 860C475.358 860 490.373 859.151 505.145 857.497" />
   <path class="brandmark-cw" stroke="currentColor" d="M757.245 328.909C771.367 361.094 780.007 395.079 783.185 429.459C791.917 523.929 759.407 621.378 686.072 692.645C557.349 817.737 351.592 814.795 226.499 686.072C101.407 557.35 104.349 351.592 233.072 226.5C361.794 101.407 567.552 104.35 692.644 233.073C697.233 237.795 701.65 242.62 705.894 247.542" />
@@ -64,6 +74,20 @@ const colours = {
     }
     .brandmark-rings[data-in-view] .brandmark-ccw {
       animation: brandmark-turn 4.5s cubic-bezier(0.25, 0.6, 0.3, 1) reverse both;
+    }
+    .brandmark-rings[data-spin] .brandmark-cw {
+      animation: brandmark-spin 8s linear infinite;
+    }
+    .brandmark-rings[data-spin] .brandmark-ccw {
+      animation: brandmark-spin 8s linear infinite reverse;
+    }
+  }
+  @keyframes brandmark-spin {
+    from {
+      transform: rotate(0deg);
+    }
+    to {
+      transform: rotate(360deg);
     }
   }
   @keyframes brandmark-turn {

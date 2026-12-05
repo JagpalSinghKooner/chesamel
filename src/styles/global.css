@@ -172,6 +172,13 @@
      at 390px (30px/33px from lg is Heading 3's own size). */
   --text-heading-3-phone: 1.52734375rem;
   --text-heading-3-phone--line-height: 1.1;
+  /* Ticket 289: the Team Member photo's hover fades on live's CSS `ease`, and
+     its rings sit 8% in and 16% down the photo at 144% of its size, live's
+     24px, 48px and 432px of 300px at 1440 (28, 56 and 503 of 349 at 390). */
+  --ease-team-photo: ease;
+  --spacing-team-rings: 144%;
+  --spacing-team-rings-start: 8%;
+  --spacing-team-rings-top: 16%;
   /* Ticket 381: the header logo's width from lg, which grows with the window
      as live's: 11% of live's header row (the window less its 5% gutters)
      below xl, 12.5% of it from xl, where live's gutters stop at 64px, up to
