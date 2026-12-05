@@ -134,8 +134,9 @@ export const brandIcons = {
 // bio-chevron: the 8 x 5 chevron after live's "read full bio" (ticket 94),
 // copied from live's inline SVG, stroked in currentColor.
 // breadcrumb-slash: the 8 x 16 slash between live's breadcrumb steps (ticket
-// 368), copied from live's inline SVG, stroked 1.75 in currentColor (live
-// strokes it grey at half opacity). Size it w-2 h-4.
+// 368), copied from live's inline SVG, stroked 1.75 in currentColor. Live
+// strokes it grey at half opacity: Breadcrumb gives it text-subtle
+// opacity-50 (ticket 398). Size it w-2 h-4.
 export const patternIcons = {
   'card-dots': solid(CardDots),
   'bio-chevron': outline(BioChevron),

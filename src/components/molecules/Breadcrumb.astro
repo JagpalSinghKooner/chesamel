@@ -43,12 +43,13 @@ const last = trail.length - 1;
               step.label
             )}
           </BreadcrumbItem>
-          {/* Live's slash: an 8 by 16 stroke, centred on the steps. The span
-              keeps Fulldev's 14px size for a separator's own icon off it. */}
+          {/* Live's slash: an 8 by 16 stroke, centred on the steps, in live's
+              grey (Subtle) at half opacity, ticket 398. The span keeps
+              Fulldev's 14px size for a separator's own icon off it. */}
           {i < last && (
             <BreadcrumbSeparator class="flex">
               <span class="flex">
-                <Icon name="breadcrumb-slash" class="h-4 w-2" />
+                <Icon name="breadcrumb-slash" class="h-4 w-2 text-subtle opacity-50" />
               </span>
             </BreadcrumbSeparator>
           )}
