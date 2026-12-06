@@ -868,6 +868,12 @@
     "source": "sitemap"
   },
   {
+    "path": "/category/news/",
+    "expect": "redirect",
+    "to": "/insights/news/",
+    "source": "crawl"
+  },
+  {
     "path": "/ces-2026/",
     "expect": "page",
     "source": "sitemap"
@@ -1448,6 +1454,12 @@
     "path": "/neurodiversity-in-business-and-healthcare-hiring-for-a-more-inclusive-future/",
     "expect": "page",
     "source": "sitemap"
+  },
+  {
+    "path": "/news/",
+    "expect": "redirect",
+    "to": "/insights/news/",
+    "source": "crawl"
   },
   {
     "path": "/news/announcement-cgi-x-chesamel-partner-to-enhance-esg-and-csr/",
