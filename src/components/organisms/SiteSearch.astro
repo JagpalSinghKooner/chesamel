@@ -5,8 +5,10 @@
 // box, the count and the results.
 //
 // The panel is a modal dialog (Fulldev's Dialog parts, Data Slot): focus moves
-// in and stays in, Escape or a click outside closes it, and focus goes back to
-// the button. It is named "Search" by a label, not a heading, so the page's
+// in and stays in, Escape closes it, and focus goes back to the button. A
+// click outside it, on the header, leaves it open, as live's (ticket 319: live
+// stayed open after clicks on its header and on the panel); "close search"
+// closes it. It is named "Search" by a label, not a heading, so the page's
 // heading order starts at its own <h1>.
 //
 // The search box, count and results are Pagefind's Component UI, restyled
@@ -16,8 +18,10 @@
 // exist only in a build, not under `astro dev`.
 //
 // The button is the header's tinted control, square, and as tall as the Qatar
-// link beside it: 48px, as live's (#87). It stays tinted darker while the
-// panel is open, as live's does.
+// link beside it: 48px, as live's (#87). While the panel is open the header is
+// white (Header's script) and the button keeps its resting tint once the
+// pointer leaves it, as live's (ticket 319: the control-on-light tint with
+// the pointer on the open panel).
 import { Dialog, DialogClose, DialogDescription, DialogOverlay, DialogPortal, DialogTrigger } from '@/components/ui/dialog';
 import Container from '../atoms/Container.astro';
 import Icon from '../atoms/Icon.astro';
@@ -25,13 +29,9 @@ import { focusOutline, headerControl, headerMenuTint, textLink } from '../lib/bu
 import { underHeader } from '../lib/header';
 ---
 
-<Dialog data-site-search>
+<Dialog data-site-search closeOnClickOutside={false}>
   <DialogTrigger
-    class:list={[
-      ...headerControl,
-      headerMenuTint,
-      'size-12 justify-center p-0 aria-expanded:bg-header-control-on-light-hover lg:group-data-[tone=dark]/header:aria-expanded:bg-control-on-dark-hover',
-    ]}
+    class:list={[...headerControl, headerMenuTint, 'size-12 justify-center p-0']}
     aria-label="Search"
   >
     <Icon name="search" class="size-4 xl:size-4.5" stroke-width={2.5} />
