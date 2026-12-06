@@ -36,6 +36,7 @@ export const WAITING_WORKFLOWS: Record<string, readonly string[]> = {
   'role-developer.yml': ['build', 'fix', 'rebase'],
   'role-content-writer.yml': ['build', 'fix', 'rebase'],
   'role-seo-specialist.yml': ['build', 'fix', 'rebase'],
+  'role-harness-developer.yml': ['build', 'fix', 'rebase'],
   'role-designer.yml': ['build'],
   'role-coordinator.yml': ['split', 'check'],
   'review.yml': ['review'],

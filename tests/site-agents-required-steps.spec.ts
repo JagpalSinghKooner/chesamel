@@ -150,7 +150,7 @@ test.describe('the Required steps list (Q1)', () => {
 
 test.describe('the Reviewer gets the same list (#171 item 3)', () => {
   test("its prompt section lists each step of the ticket Role's run rules, read from the same file", () => {
-    for (const role of ['developer', 'content-writer', 'seo-specialist', 'designer', 'coordinator'] as const) {
+    for (const role of ['developer', 'content-writer', 'seo-specialist', 'harness-developer', 'designer', 'coordinator'] as const) {
       const section = requiredStepsSection(role);
       expect(section).toContain(RUN_RULES[role]);
       for (const s of requiredSteps(role)) {
@@ -550,7 +550,7 @@ test.describe('the workflows', () => {
   });
 
   test("each Role workflow's run-summary step runs from main's checkout of .github/agents, which holds the run rules it reads", () => {
-    for (const role of ['developer', 'content-writer', 'seo-specialist', 'designer', 'coordinator']) {
+    for (const role of ['developer', 'content-writer', 'seo-specialist', 'harness-developer', 'designer', 'coordinator']) {
       const text = readFileSync(`.github/workflows/role-${role}.yml`, 'utf8');
       expect(text).toContain('sparse-checkout: .github/agents');
       expect(roleFromWorkflowRef(`o/r/.github/workflows/role-${role}.yml@refs/heads/main`)).toBe(role);

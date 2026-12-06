@@ -60,8 +60,8 @@ test.describe('lostFollowUps', () => {
 test.describe('the wiring', () => {
   const roles = readdirSync('.github/workflows').filter((f) => /^role-.*\.yml$/.test(f) && readFileSync(`.github/workflows/${f}`, 'utf8').includes('node .github/agents/context.ts'));
 
-  test('the Developer, Content Writer and SEO Specialist use context.ts', () => {
-    expect(roles.sort()).toEqual(['role-content-writer.yml', 'role-developer.yml', 'role-seo-specialist.yml']);
+  test('the Developer, Content Writer, SEO Specialist and Harness Developer use context.ts', () => {
+    expect(roles.sort()).toEqual(['role-content-writer.yml', 'role-developer.yml', 'role-harness-developer.yml', 'role-seo-specialist.yml']);
   });
 
   for (const f of roles) {
@@ -80,7 +80,7 @@ test.describe('the wiring', () => {
     expect(src).toContain("current body");
   });
 
-  for (const r of ['developer', 'content-writer', 'seo-specialist']) {
+  for (const r of ['developer', 'content-writer', 'seo-specialist', 'harness-developer']) {
     test(`run-${r}.md tells a fix run to edit the body in place`, () => {
       const md = readFileSync(`.github/agents/run-${r}.md`, 'utf8');
       const fix = md.slice(md.indexOf('### Mode `fix`'), md.indexOf('## Required steps'));

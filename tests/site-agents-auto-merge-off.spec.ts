@@ -89,7 +89,7 @@ test.describe("status.yml's auto-merge-off job (#286)", () => {
 // token, so its label fires the labeled event. A github.token label would not.
 test('every script that labels a pull request needs-human runs with the App token', () => {
   const sites = [
-    { script: 'report.ts', workflows: ['role-developer.yml', 'role-content-writer.yml', 'role-seo-specialist.yml'] },
+    { script: 'report.ts', workflows: ['role-developer.yml', 'role-content-writer.yml', 'role-seo-specialist.yml', 'role-harness-developer.yml'] },
     { script: 'verdict.ts', workflows: ['review.yml'] },
   ];
   for (const { script, workflows } of sites) {

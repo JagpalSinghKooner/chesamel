@@ -7,7 +7,7 @@ import { parse } from 'yaml';
 
 const wf = (name: string) => parse(readFileSync(`.github/workflows/${name}`, 'utf8'));
 
-for (const role of ['role-developer.yml', 'role-content-writer.yml', 'role-seo-specialist.yml']) {
+for (const role of ['role-developer.yml', 'role-content-writer.yml', 'role-seo-specialist.yml', 'role-harness-developer.yml']) {
   test(`${role}: report.ts gets the job's own token, which may read the work job's log`, () => {
     const report = wf(role).jobs.report;
     expect(report.permissions).toEqual({ actions: 'read' });

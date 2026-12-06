@@ -101,6 +101,24 @@
       "files": [],
       "fields": []
     },
+    "harness-developer": {
+      "files": [
+        ".github/workflows/**",
+        ".github/policy/**",
+        ".github/CODEOWNERS",
+        "site-agents/**",
+        ".claude/**",
+        "AGENTS.md",
+        ".github/agents/**",
+        ".github/actions/**",
+        ".github/ISSUE_TEMPLATE/**",
+        "docs/agents/**",
+        "scripts/**",
+        "tests/site-agents-*",
+        "tests/policy-*"
+      ],
+      "fields": []
+    },
     "seo-specialist": {
       "files": [
         "public/_redirects",

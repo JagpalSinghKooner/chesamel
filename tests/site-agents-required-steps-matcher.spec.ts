@@ -110,7 +110,7 @@ test.describe('a refused command that really runs a Required command still marks
 });
 
 test('each pull-request Role edits files with the Edit tool, never a python heredoc (#360)', () => {
-  for (const role of ['developer', 'content-writer', 'seo-specialist']) {
+  for (const role of ['developer', 'content-writer', 'seo-specialist', 'harness-developer']) {
     const text = readFileSync(`.github/agents/run-${role}.md`, 'utf8');
     expect(text, role).toContain('Editing files, with the Edit or Write tool only, never a `python3 -` heredoc or other inline script');
   }

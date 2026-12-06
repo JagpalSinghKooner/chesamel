@@ -36,6 +36,7 @@ export const RUN_RULES = {
   developer: 'run-developer.md',
   'content-writer': 'run-content-writer.md',
   'seo-specialist': 'run-seo-specialist.md',
+  'harness-developer': 'run-harness-developer.md',
   designer: 'run-designer.md',
   coordinator: 'run-coordinator.md',
   reviewer: 'run-reviewer.md',
