@@ -71,10 +71,13 @@ const columns = { split: 'lg:grid-cols-intro lg:gap-24', row: 'lg:grid-flow-col 
     >
       <SectionHeading id={id} heading={heading} eyebrow={eyebrow} tone={headingTone} />
       {/* A Pillar's "Start with an Exploratory Assessment" (photo at the end) sits its
-          first paragraph live's 46px under the heading at every width (#482);
-          Systango's partnership (photo at the start) keeps its gap. */}
-      {paragraphs.map((p, i) => <p class:list={[i === 0 && imageSide !== 'start' ? 'mt-11.5' : 'mt-6 lg:mt-10', text]}>{p}</p>)}
-      {actions.length > 0 && <ButtonRow actions={actions} class="mt-10 lg:mt-11" />}
+          first paragraph live's 46px under the heading at every width (#482), and
+          what follows each paragraph (the next one, the button) live's 43px under it
+          (#544); Systango's partnership (photo at the start) keeps its gaps. */}
+      {paragraphs.map((p, i) => (
+        <p class:list={[imageSide === 'start' ? 'mt-6 lg:mt-10' : i === 0 ? 'mt-11.5' : 'mt-10.75', text]}>{p}</p>
+      ))}
+      {actions.length > 0 && <ButtonRow actions={actions} class={imageSide === 'start' ? 'mt-10 lg:mt-11' : 'mt-10.75'} />}
     </SplitBand>
   )
 }
