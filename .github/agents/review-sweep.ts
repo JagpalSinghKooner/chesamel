@@ -3,7 +3,7 @@
 //
 // GitHub sometimes drops `workflow_run` events (about 1.5 hours on 2 Dec:
 // #200 and #201 never got a review). On review.yml's schedule, and on every
-// finished CI run and label change (review-sweep.yml, #325), this finds open pull
+// finished CI and Policy run (review-sweep.yml, #325; not label changes since #576), this finds open pull
 // requests whose head commit has CI finished but no `Agent review`, and for
 // each one `sweepAction` (review-rules.ts) picks what the gate would do:
 //

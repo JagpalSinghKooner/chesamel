@@ -239,7 +239,9 @@ jobs:
             fi
             [ "$SECONDS" -lt "$deadline" ] || { echo "::error::Timed out waiting for Cloudflare Pages"; exit 1; }
             echo "Cloudflare Pages: $status"
-            sleep 15
+            # Every 60 seconds, not 15: each read spends the Actions job
+            # token's 1,000 calls an hour (#576).
+            sleep 60
           done
 
       # Also checks the Preview sends noindex, so it never reaches search (#54).
