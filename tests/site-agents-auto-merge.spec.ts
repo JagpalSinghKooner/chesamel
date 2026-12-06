@@ -4,7 +4,8 @@ import { chmodSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSyn
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
-// #247: a blocked build run never turns on auto-merge. report.ts (and #171's
+// #247: a blocked run never turns on auto-merge (build, and since #577 fix and
+// rebase runs too). report.ts (and #171's
 // backstop) mark a blocked run with `needs-human` on the ticket or its pull
 // request, so the "Turn on auto-merge" step of every Role workflow that has one
 // reads both sets of labels first and stops on `needs-human`, or on labels it
@@ -84,10 +85,23 @@ test('auto-merge: the three Role workflows that open a pull request are the ones
 
 for (const file of merging) {
   test.describe(file, () => {
-    test('the step still runs only after a successful build run that was not skipped', () => {
+    // #577: a rebase or fix run turns auto-merge back on too, with the same
+    // needs-human check, so a pull request whose auto-merge went off on a
+    // conflict merges by itself once the run clears it and every check is green.
+    test('the step runs after a successful build, fix or rebase run that was not skipped', () => {
       expect(step(file)).toContain(
-        "if: inputs.mode == 'build' && needs.work.result == 'success' && needs.work.outputs.skipped == ''",
+        "if: contains(fromJSON('[\"build\",\"fix\",\"rebase\"]'), inputs.mode) && needs.work.result == 'success' && needs.work.outputs.skipped == ''",
       );
+    });
+
+    test('every mode the workflow offers turns auto-merge on', () => {
+      const options = yml(file).match(/^ {8}options: \[(.*)\]$/m);
+      expect(options, `${file} lists its modes`).not.toBeNull();
+      const modes = options![1].split(',').map((m) => m.trim());
+      expect(modes.sort()).toEqual(['build', 'fix', 'rebase']);
+      const guard = step(file).match(/fromJSON\('\[(.*?)\]'\)/);
+      expect(guard).not.toBeNull();
+      expect(JSON.parse(`[${guard![1]}]`).sort()).toEqual(modes);
     });
 
     test('gh pr merge appears once, after the needs-human check', () => {
