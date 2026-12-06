@@ -234,18 +234,19 @@ test.describe('the Lesson pull request lists the tickets', () => {
 
 test.describe('the workflow (Q5, Q95)', () => {
   test("Q5: consolidation.yml adds no issues: write and opens tickets with the App token; it names the hiccups only in the daily check's sparse checkout (#285)", () => {
-    // #285 lets the daily check check out docs/agents/hiccups, so the word appears there (and in its comment) and nowhere else.
-    expect(yml.split('\n').filter((l) => l.includes('hiccup')).map((l) => l.trim())).toEqual(['# docs/agents/hiccups (#285): the check reads the open hiccups on main.', 'docs/agents/hiccups']);
+    // #285 lets the daily check check out docs/agents/hiccups; #356 passes the closed tickets' hiccups to the model job.
+    expect(yml.split('\n').filter((l) => l.includes('hiccup') && !/closed_hiccups|CLOSED_HICCUPS|#356/.test(l)).map((l) => l.trim())).toEqual(['# docs/agents/hiccups (#285): the check reads the open hiccups on main.', 'docs/agents/hiccups']);
     expect(yml).toMatch(/name: Is it due[\s\S]*?sparse-checkout: \|\n\s+\.github\/agents\n\s+docs\/agents\/hiccups\n/);
     expect(yml).toMatch(/name: Apply[\s\S]*?permissions:\n\s*actions: read[^\n]*\n\s*steps:/);
     expect(yml).toMatch(/name: Apply[\s\S]*?permission-issues: write/);
     expect(yml).toMatch(/name: Consolidate[\s\S]*?permission-contents: read\n/);
   });
 
-  test('the context and apply steps read the hiccups from the checkout, needing no new workflow input', () => {
+  // #356: the model job's steps also get CLOSED_HICCUPS, the one new input (they hold no token to read issues).
+  test('the context and apply steps read the hiccups from the checkout, needing no other workflow input', () => {
     for (const f of ['consolidation-context.ts', 'consolidation-apply.ts']) {
       const src = readFileSync(`.github/agents/${f}`, 'utf8');
-      expect(src, f).toContain('runHiccups()');
+      expect(src, f).toContain('runHiccups(');
       expect(src, f).not.toMatch(/env\('(MAIN|LAST|HICCUPS)'\)|process\.env\.(MAIN|LAST)\b/);
     }
   });

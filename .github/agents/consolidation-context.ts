@@ -14,7 +14,7 @@
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname } from 'node:path';
 import { COMPANY, COMPANY_FILE, lessonFile } from './consolidation-rules.ts';
-import { batchAndHistory, git, rolesOnMain, runHiccups } from './consolidation-git.ts';
+import { batchAndHistory, countingFromEnv, git, rolesOnMain, runHiccups } from './consolidation-git.ts';
 
 const out = process.env.OUT ?? '';
 const name = process.env.BATCH ?? '';
@@ -24,7 +24,7 @@ if (!out || !name) throw new Error('OUT and BATCH are required');
 const file = (path: string) => `### ${path}\n\n${readFileSync(path, 'utf8').trim()}\n`;
 const { batch, history } = batchAndHistory(diaries);
 const roles = rolesOnMain();
-const hiccups = runHiccups();
+const hiccups = runHiccups('HEAD', countingFromEnv());
 
 const parts = [
   `# Context for Consolidation, ${name}`,
