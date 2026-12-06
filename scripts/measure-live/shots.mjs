@@ -3,15 +3,23 @@
 //
 //   node scripts/measure-live/shots.mjs /what-we-do/                 (live)
 //   node scripts/measure-live/shots.mjs --ours /what-we-do/
+//   node scripts/measure-live/shots.mjs --widths=1024,1280 /what-we-do/   (other widths, #405)
 //
-// WIDTHS=1440 limits the widths, ONLY=0,1 the segments, MOTION=1 keeps motion on.
+// --widths= (or WIDTHS=1440 by hand) sets the widths, ONLY=0,1 the segments, MOTION=1 keeps motion on.
 import { chromium } from '@playwright/test';
 import fs from 'node:fs';
-import { cli } from './args.mjs';
+import { cli, widthsFrom } from './args.mjs';
 
-const { base, tag, paths } = cli();
+// --widths is a flag as well as WIDTHS, since a Site Agent can't put WIDTHS=… in front (#405, as measure.mjs since #67).
+const { base, tag, paths, options } = cli(['widths']);
 
-const widths = (process.env.WIDTHS ?? '1440,390').split(',').map(Number);
+let widths;
+try {
+  widths = widthsFrom(options);
+} catch (e) {
+  console.error(e.message);
+  process.exit(1);
+}
 const seg = Number(process.env.SEG ?? 2000);
 const dir = new URL(`./out/shots/${tag}/`, import.meta.url);
 fs.mkdirSync(dir, { recursive: true });

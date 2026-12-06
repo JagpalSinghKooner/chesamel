@@ -77,6 +77,21 @@ export function parse(argv = process.argv.slice(2), env = process.env, known = [
   return { base, tag, paths, options };
 }
 
+/**
+ * The widths to load each page at: --widths=… (in `options`), else WIDTHS,
+ * else 1440,390. A flag as well as WIDTHS, since a Site Agent can't put
+ * WIDTHS=… in front of a command (#67, #405). A bad list throws.
+ */
+export function widthsFrom(options, env = process.env) {
+  if (options.widths === true) throw new Error('Bad widths: give them as --widths=1024,1280.');
+  const list = typeof options.widths === 'string' ? options.widths : (env.WIDTHS || '1440,390');
+  const widths = list.split(',').map(Number);
+  if (widths.some((w) => !Number.isInteger(w) || w < 200 || w > 3000)) {
+    throw new Error(`Bad widths ${JSON.stringify(list)}: whole pixels from 200 to 3000, comma-separated.`);
+  }
+  return widths;
+}
+
 /** parse(), for a script: a bad argument prints its reason and exits 1. */
 export function cli(known = [], argv = process.argv.slice(2), env = process.env) {
   try {
