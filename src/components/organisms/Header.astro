@@ -366,13 +366,25 @@ const featured = (first: boolean, phone = false) => [
       });
     }
 
-    // Dark: white once the breadcrumb's top reaches the header's foot, as
-    // live does. An IntersectionObserver, not a scroll listener, watches a
-    // still marker running from the top of the page to the breadcrumb: while
-    // any of it shows below the header the header is dark. The marker is in
-    // view when the page loads, so the look is right after any jump (End,
-    // Home, a link to an anchor, focus moving), not only after scrolling.
-    const breadcrumb = document.querySelector('[data-breadcrumb]');
+    // Dark: white once the breadcrumb's top is `--spacing-header-flip` (103px)
+    // from the window's top or less, at every width, as live's script does
+    // (ticket 493): at lg and up that is the header's foot; below lg, under
+    // the 73px header, it is 30px before the breadcrumb reaches the header.
+    // An IntersectionObserver, not a scroll listener, watches a still marker
+    // running from the top of the page to the breadcrumb: while any of it
+    // shows below that line the header is dark. The marker is in view when
+    // the page loads, so the look is right after any jump (End, Home, a link
+    // to an anchor, focus moving), not only after scrolling. The breadcrumb's
+    // top is read from its layout box (offsetTop up the offsetParent chain),
+    // never getBoundingClientRect: its Section's scroll reveal moves it 2rem
+    // down until it is in view, and measured then the header flipped about
+    // 30px late (ticket 493).
+    const breadcrumb = document.querySelector<HTMLElement>('[data-breadcrumb]');
+    const layoutTop = (element: HTMLElement) => {
+      let top = 0;
+      for (let at: HTMLElement | null = element; at; at = at.offsetParent as HTMLElement | null) top += at.offsetTop + (at === element ? 0 : at.clientTop);
+      return top;
+    };
     if (header.dataset.variant === 'dark' && breadcrumb) {
       const marker = document.createElement('div');
       marker.setAttribute('aria-hidden', 'true');
@@ -381,8 +393,9 @@ const featured = (first: boolean, phone = false) => [
       let observer: IntersectionObserver | undefined;
       let watched = '';
       const watch = () => {
-        const height = `${Math.round(breadcrumb.getBoundingClientRect().top + scrollY)}px`;
-        const margin = `-${header.offsetHeight}px 0px 0px 0px`;
+        const height = `${layoutTop(breadcrumb)}px`;
+        const line = getComputedStyle(document.documentElement).getPropertyValue('--spacing-header-flip').trim();
+        const margin = `-${line} 0px 0px 0px`;
         if (height + margin === watched) return;
         watched = height + margin;
         marker.style.height = height;
@@ -397,7 +410,7 @@ const featured = (first: boolean, phone = false) => [
         observer.observe(marker);
       };
       watch();
-      // The page reflows as fonts and images load, and the header is taller from 1024px.
+      // The page reflows as fonts and images load.
       new ResizeObserver(watch).observe(document.body);
     }
   }

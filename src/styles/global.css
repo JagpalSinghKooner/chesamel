@@ -241,6 +241,12 @@
   /* Ticket 484: a Pillar's delivery model tile has live's 1px corners
      (`border-radius: 1px` on `.card.icon-card` at 390, 768, 1024 and 1440). */
   --radius-delivery-tile: 1px;
+  /* Ticket 493: the dark-look header turns white once the breadcrumb's top is
+     this far from the window's top or less, at every width, as live's script
+     (`getBoundingClientRect().top<=103` on `.seoworks-breadcrumbs`): its
+     desktop header's height, so below lg (a 73px header) it flips 30px before
+     the breadcrumb reaches the header. Read by Header.astro's script. */
+  --spacing-header-flip: 103px;
 }
 
 /*
