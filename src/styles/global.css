@@ -270,6 +270,29 @@
      desktop header's height, so below lg (a 73px header) it flips 30px before
      the breadcrumb reaches the header. Read by Header.astro's script. */
   --spacing-header-flip: 103px;
+  /* Ticket 506: an Industry's "How we work" steps, live's half-image slider
+     on Indigo at the start of the experience band (`measure.mjs
+     --widths=390,768,800,1000,1024,1100,1200,1240,1280,1366,1440,1920
+     /industries/finance/`, 6 Dec 2026). Live stacks the band below 1280px:
+     to 768px the slider is the screen's width; from 800px it is 47.5% of
+     live's 90vw row (42.75vw), 640px - 45vw from the screen's start (x 280
+     and 342px wide at 800px, 179 and 438 at 1024, 100 and 514 at 1200, 82
+     and 531 at 1240). From 1280px it is the start of a row, starting at
+     the screen's edge from 1408px, live's 64px gutter less half of what
+     passes 1280px below that, and 548px wide at 1280px, growing 7px for
+     every 16px to 618px at 1440px, then ending 8% of 1280px (102.4px)
+     short of the centre (x 64 and 548px wide at 1280, 21 and 584 at 1366,
+     0 and 618 at 1440, 0 and 858 at 1920). Its
+     step heading sits 2vw (up to 24px) over the text: 7.8px at 390px,
+     15.36 at 768, 20.48 at 1024, 24 from 1200. The steps fade into each
+     other over live's 0.3s CSS `ease-out` (`motion.mjs --click` on its
+     next arrow: `half-half-slide … transition opacity 300ms ease-out`). */
+  --spacing-step-slider-start: calc(640px - 45vw);
+  --container-step-slider: 42.75vw;
+  --spacing-step-slider-start-wide: max(0px, calc(704px - 50vw));
+  --container-step-slider-wide: max(calc(43.75vw - 12px), calc(50vw - 6.4rem));
+  --spacing-step-text: min(2vw, 1.5rem);
+  --ease-step-fade: ease-out;
 }
 
 /*
