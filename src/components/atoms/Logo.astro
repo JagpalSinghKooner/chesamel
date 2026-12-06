@@ -40,7 +40,9 @@ type Props =
 
 const variants = {
   wordmark: { Svg: Wordmark, clearSpace: 13.276 / 17.933 },
-  lockup: { Svg: Lockup, clearSpace: 25.661 / 46.258 },
+  // The lockup keeps live's own frame, 162 × 47 (chesamel-logo-white.svg's
+  // viewBox), so the header logo is as tall as live's at every width (#492).
+  lockup: { Svg: Lockup, clearSpace: 25.661 / 47 },
   'tagline-lockup': { Svg: TaglineLockup, clearSpace: 25.661 / 46.258 },
   brandmark: { Svg: Brandmark, clearSpace: 0.225 },
 };
