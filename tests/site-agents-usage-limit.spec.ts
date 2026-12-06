@@ -157,7 +157,7 @@ test.describe('the wiring', () => {
   const yml = (f: string) => readFileSync(`.github/workflows/${f}`, 'utf8');
 
   test('every Role and Agent review waits; Consolidation does not (decision 5)', () => {
-    expect(Object.keys(WAITING_WORKFLOWS).sort()).toEqual(['review.yml', 'role-content-writer.yml', 'role-coordinator.yml', 'role-designer.yml', 'role-developer.yml', 'role-seo-specialist.yml']);
+    expect(Object.keys(WAITING_WORKFLOWS).sort()).toEqual(['review.yml', 'role-content-writer.yml', 'role-coordinator.yml', 'role-designer.yml', 'role-developer.yml', 'role-harness-developer.yml', 'role-seo-specialist.yml']);
     expect(yml('consolidation.yml')).not.toContain('usage-limit');
   });
 

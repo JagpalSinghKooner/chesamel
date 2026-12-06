@@ -1,8 +1,10 @@
 import { test, expect } from '@playwright/test';
-import { readdirSync, readFileSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { parse } from 'yaml';
 import { developerTools, harnessDeveloperTools, plan, prRole, roleTitle, roleTools } from '../.github/agents/engine';
 import { ticket } from '../.github/agents/fixtures';
+import { RUN_RULES, requiredSteps, roleFromWorkflowRef } from '../.github/agents/required-steps';
+import { WAITING_WORKFLOWS } from '../.github/agents/usage-limit';
 
 // The Harness Developer Role (#630, ADR-0013 decision 1): builds gate tickets
 // on GitHub Actions. Its tools, its place in the engine's Role lists, and the
@@ -120,4 +122,32 @@ test('no workflow but the Harness Developer’s push step names the maintainer s
     expect(text.match(/CHESAMEL_MAINTAINER_/g)).toHaveLength(2);
   }
   expect(sites).toEqual(['push:maintainer']);
+});
+
+test('the Harness Developer has its Role folder and run rules, with Required steps the backstop reads', () => {
+  for (const f of ['site-agents/harness-developer/role.md', 'site-agents/harness-developer/lessons.md', '.github/agents/run-harness-developer.md']) {
+    expect(existsSync(f), f).toBe(true);
+  }
+  const rules = readFileSync('.github/agents/run-harness-developer.md', 'utf8');
+  expect(rules).toContain('You are the Harness Developer');
+  expect(rules).toContain('{TICKET}');
+  // The push job, not the model, pushes and opens the pull request.
+  expect(rules).toContain('.site-agent/pr-title.txt');
+  expect(rules).toContain('.site-agent/pr.md');
+  expect(rules).toContain('Never run `git push`');
+  // Decisions are the Decider's with the Project Manager (ADR-0013 decision 1).
+  expect(rules).toContain('`docs/adr/**`');
+  expect(rules).toContain('`GLOSSARY.md`');
+  expect(RUN_RULES['harness-developer']).toBe('run-harness-developer.md');
+  expect(requiredSteps('harness-developer').flatMap((s) => s.commands)).toEqual(['npm run check', 'npx playwright test <specs>']);
+  expect(roleFromWorkflowRef(`o/r/.github/workflows/${HARNESS}@refs/heads/main`)).toBe('harness-developer');
+});
+
+test('a Harness Developer run waits out the usage limit like every Role', () => {
+  expect(WAITING_WORKFLOWS[HARNESS]).toEqual(['build', 'fix', 'rebase']);
+});
+
+test('the status issue updates when a Harness Developer run finishes', () => {
+  const on = parse(yml('status.yml')).on.workflow_run.workflows as string[];
+  expect(on).toContain(parse(yml(HARNESS)).name);
 });

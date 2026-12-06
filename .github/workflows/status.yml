@@ -26,7 +26,7 @@ on:
   # 15-minute sweep (#219, its `schedule` runs): a sweep that starts a review
   # updates the status when that review's own run finishes (#222, Q19).
   workflow_run:
-    workflows: [CI, Policy, Agent review, Site Agents dispatcher, Developer, Content Writer, SEO Specialist, Designer, Coordinator, Consolidation, Diary, Site Agents forwarder, Diary relay, Production check]
+    workflows: [CI, Policy, Agent review, Site Agents dispatcher, Developer, Content Writer, SEO Specialist, Harness Developer, Designer, Coordinator, Consolidation, Diary, Site Agents forwarder, Diary relay, Production check]
     types: [completed]
   # `Cloudflare Pages` is another App's check, so no workflow_run covers it.
   check_run:

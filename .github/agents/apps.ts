@@ -3,9 +3,10 @@
 // this map, or with another App's secrets than the map says.
 //
 // Four Apps (ADR-0012), each with its own 5,000 GitHub API calls an hour:
-// chesamel-bot and chesamel-ops run in workflows; chesamel-maintainer (workflow
-// pushes) and chesamel-reader (local reads) are minted only by
-// scripts/bot-token.mjs on the Mac and never in a workflow.
+// chesamel-bot and chesamel-ops run in workflows; chesamel-reader (local
+// reads) is minted only by scripts/bot-token.mjs on the Mac. chesamel-maintainer
+// (workflow pushes) is minted on the Mac too, and in one workflow step: the
+// Harness Developer's push step (#630, ADR-0013 decision 2, PUSH_TOKENS).
 //
 // The rule (#465 decision 3): a job stays on chesamel-bot when it posts a
 // required check, starts or restarts agents, adds a label agents act on, or
@@ -18,7 +19,7 @@
 // same for the key. Its token is then chesamel-bot's, which the job's API
 // budget line names (the token step's `app-slug` output).
 
-export type App = 'bot' | 'ops';
+export type App = 'bot' | 'ops' | 'maintainer';
 
 /** The logins each App posts as. */
 export const BOT_LOGIN = 'chesamel-bot[bot]';
@@ -36,6 +37,11 @@ export const SECRETS: Record<App, { appId: string; privateKey: string }> = {
   ops: {
     appId: '${{ secrets.CHESAMEL_OPS_APP_ID || secrets.CHESAMEL_BOT_APP_ID }}',
     privateKey: '${{ secrets.CHESAMEL_OPS_PRIVATE_KEY || secrets.CHESAMEL_BOT_PRIVATE_KEY }}',
+  },
+  // #630: in the `agents` environment, which only `main` may use; no fallback.
+  maintainer: {
+    appId: '${{ secrets.CHESAMEL_MAINTAINER_APP_ID }}',
+    privateKey: '${{ secrets.CHESAMEL_MAINTAINER_PRIVATE_KEY }}',
   },
 };
 
@@ -70,6 +76,12 @@ export const JOBS: Record<string, App> = {
   'role-developer.yml:mark-rebase': 'bot',
   'role-developer.yml:report': 'bot',
   'role-developer.yml:work': 'bot',
+  'role-harness-developer.yml:mark-rebase': 'bot',
+  // #630: reads the agents environment's deployment branches, comments, and
+  // opens the pull request; its maintainer token is in PUSH_TOKENS.
+  'role-harness-developer.yml:push': 'bot',
+  'role-harness-developer.yml:report': 'bot',
+  'role-harness-developer.yml:work': 'bot',
   'role-seo-specialist.yml:mark-rebase': 'bot',
   'role-seo-specialist.yml:report': 'bot',
   'role-seo-specialist.yml:work': 'bot',
@@ -85,4 +97,15 @@ export const JOBS: Record<string, App> = {
  */
 export const ALLOWANCE_TOKENS: Record<string, App> = {
   'status.yml:status:bot-token': 'bot',
+};
+
+/**
+ * #630 (ADR-0013 decision 2): the one step that mints chesamel-maintainer's
+ * key, as `<workflow file>:<job>:<step id>`, with Contents and Workflows
+ * write only, to push a Harness Developer branch that may change
+ * .github/workflows/**. It mints only after the job has read that the
+ * `agents` environment lets `main` alone deploy (harness-push-rules.ts).
+ */
+export const PUSH_TOKENS: Record<string, App> = {
+  'role-harness-developer.yml:push:maintainer': 'maintainer',
 };
