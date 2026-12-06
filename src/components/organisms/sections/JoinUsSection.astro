@@ -35,12 +35,16 @@ const full = layout === 'full';
   full ? (
     <Band labelledby={id} tone={tone} space="0" class="relative" data-component="section-join-us" data-layout="full">
       <img src="/wp-content/uploads/2024/12/join-us.jpg" alt="" loading="lazy" class="h-64 w-full object-cover" />
-      <Container class="relative grid gap-6 py-14 lg:grid-cols-join-us lg:items-center lg:gap-8">
+      {/* As live's below 1024px (ticket 483): stacked 32px apart in 60px of
+          padding below 768px; from 768px a row starting past the disc, the
+          heading a fifth wide and the text two fifths, spread across it and
+          wrapping the button under them where they don't fit, in 3vw. */}
+      <Container class="relative grid gap-8 py-15 md:flex md:flex-wrap md:items-center md:justify-between md:py-join-us-band md:ps-join-us-start lg:grid lg:grid-cols-join-us lg:items-center lg:py-14 lg:ps-6">
         <span aria-hidden="true" class="absolute start-5 -top-7 grid size-14 place-items-center rounded-full bg-primary text-inverse sm:start-6 lg:static lg:size-28 lg:-mt-36">
           <Icon name="plus" class="size-6 lg:size-10" />
         </span>
-        <SectionHeading id={id} heading={leadingPlus(heading).text} tone="dark" />
-        <p class="text-muted-on-dark">{text}</p>
+        <SectionHeading id={id} heading={leadingPlus(heading).text} tone="dark" class="md:basis-1/5" />
+        <p class="text-muted-on-dark md:basis-2/5">{text}</p>
         <ButtonRow actions={linkTones(links, 'dark')} />
       </Container>
     </Band>
