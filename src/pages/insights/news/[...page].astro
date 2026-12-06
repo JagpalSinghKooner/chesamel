@@ -1,0 +1,43 @@
+---
+// Live's News listing at /insights/news/ (#472): the former `news` posts
+// (src/content/blog/news/, isNewsPost), newest first, 6 a page, as live's
+// 11 posts on 2 pages. The same layout as /insights/blog/; later pages are
+// /insights/news/page/N/, and live's `?pages=N` is translated by
+// ListingRedirect.
+import type { GetStaticPaths } from 'astro';
+import Base from '../../../layouts/Base.astro';
+import Band from '../../../components/atoms/Band.astro';
+import Container from '../../../components/atoms/Container.astro';
+import BlogPostListing from '../../../components/organisms/BlogPostListing.astro';
+import InsightsHero from '../../../components/organisms/InsightsHero.astro';
+import ListingRedirect from '../../../components/lib/ListingRedirect.astro';
+import { getBlogPosts, isNewsPost, summarisePost } from '../../../content/blog';
+import { insightsTrail } from '../../../components/lib/trails';
+import { listings, pagePaths, pageHref } from '../../../content/paging';
+import { pagedMeta } from '../../../lib/seo';
+import { siteName } from '../../../data/seo';
+
+const { base: BASE, perPage: PER_PAGE } = listings.newsPosts;
+const HERO_TEXT = 'The latest thoughts, updates, and helpful how-tos.';
+
+export const getStaticPaths = (async ({ paginate }) =>
+  pagePaths(paginate, (await getBlogPosts()).filter(isNewsPost), listings.newsPosts.perPage)) satisfies GetStaticPaths;
+
+const { current, last } = Astro.props;
+const posts = (await getBlogPosts()).filter(isNewsPost).map(summarisePost);
+const trail = insightsTrail({ label: 'News' });
+// Until live's SEO values are copied into src/data/page-seo.json (a follow-up
+// of #470 and #472), the fallback rule of src/lib/seo.ts: the page's own
+// title with " | Chesamel", and its own text.
+const meta = { title: `News | ${siteName}`, description: HERO_TEXT };
+---
+
+<Base seo={{ ...pagedMeta(meta, current, last), breadcrumb: trail }}>
+  <ListingRedirect base={BASE} last={last} />
+  <InsightsHero heading="News" trail={trail} text={HERO_TEXT} />
+  <Band label="News" space="64/80">
+    <Container>
+      <BlogPostListing posts={posts} perPage={PER_PAGE} page={current} pageHref={pageHref(BASE)} />
+    </Container>
+  </Band>
+</Base>

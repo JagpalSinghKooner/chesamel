@@ -220,6 +220,27 @@
      1440px). */
   --spacing-section-text: min(2vw, 2.5rem);
   --spacing-join-text: min(2vw, 1.5rem);
+  /* Ticket 404: the header's section labels from lg to xl, live's 15px/28px
+     (16px/24px from xl is text-base), and the nav's start there. Live's nav
+     sits at 17.6% of the window (its 5% gutter, the 9.9vw logo and a 3%
+     margin of the 90% row): x 180 at 1024px, 194 at 1100px, 202 at 1149px
+     (`measure.mjs --widths=1024,1100,1149 /what-we-do/`). Ours follows our
+     24px gutter and the same 9.9vw logo, so its margin is the rest. */
+  --text-nav-label: 0.9375rem;
+  --text-nav-label--line-height: 1.75rem;
+  --spacing-header-nav: calc(7.7vw - 24px);
+  /* Ticket 400: the phone breadcrumb's button and strip change on live's CSS
+     `ease` (its `duration-300` classes). */
+  --ease-breadcrumb: ease;
+  /* Ticket 482: an Industry's experience band ("Helping finance grow") pads
+     its h2 3vw at the bottom, up to 40px: 11.7px at 390px, 23.04px at 768px,
+     30.72px at 1024px and 40px from 1334px (`measure.mjs
+     --widths=390,768,1024,1440,1920 /industries/finance/`, and
+     /industries/energy/ at 390 and 1440). */
+  --spacing-experience-text: min(3vw, 2.5rem);
+  /* Ticket 484: a Pillar's delivery model tile has live's 1px corners
+     (`border-radius: 1px` on `.card.icon-card` at 390, 768, 1024 and 1440). */
+  --radius-delivery-tile: 1px;
 }
 
 /*
@@ -419,9 +440,12 @@
     44.58px/49.04px on phones; `measure.mjs
     /what-can-programmatic-marketing-do-for-your-business/`). The other
     Markdown bodies keep theirs.
+    Ticket 456: a Case Study's body headings too, as live's (`measure.mjs
+    /case-studies/the-founders-story-for-google-cloud/`: h2 "The Challenge"
+    52px/57.2px w500 at 1440px, 44.5831px/49.0414px at 390px).
   */
-  [data-blog-body] h2:not([data-look]),
-  [data-blog-body] [data-look="h2"] {
+  :is([data-blog-body], [data-case-study-body]) h2:not([data-look]),
+  :is([data-blog-body], [data-case-study-body]) [data-look="h2"] {
     font-size: var(--text-heading-2-phone);
     line-height: 1.1;
     @media (width >= 64rem) {
@@ -429,12 +453,32 @@
     }
   }
   /*
+    Ticket 455: a Blog Post's body headings are spaced as live's, 30px above
+    and below, and padded 2vw at the bottom, up to 40px, as every live h2
+    (`--spacing-section-text`), so the text after one starts 58.8px under its
+    line at 1440px (`measure.mjs --widths=1440,390,1920
+    /what-can-programmatic-marketing-do-for-your-business/`: h2 mt 30px mb
+    30px; the next text 116px under the heading's top at 1440px,
+    57.2 + 28.8 + 30, and 125px at 1920px, 57.2 + 38.4 + 30).
+  */
+  [data-blog-body] h2:not([data-look]),
+  [data-blog-body] [data-look="h2"] {
+    margin-block: calc(var(--spacing) * 7.5);
+    padding-bottom: var(--spacing-section-text);
+  }
+  /*
     Ticket 229: an open role's description headings are live's Heading 2 (52px,
     44.58px on phones) with 30px above and below. Blog Posts keep theirs.
+    Ticket 412: live pads them 2vw at the bottom, up to 40px, as every h2
+    (`--spacing-section-text`), so the text after one starts 59px under it at
+    1440px and 38px at 390px (`measure.mjs --widths=600,768,1024,1280,1920,2560
+    /careers/account-director/`: 42, 45.5, 50, 56, 69 and 70px under the
+    heading's line).
   */
   .role-body h2:not([data-look]),
   .role-body [data-look="h2"] {
     margin-block: 1.875rem;
+    padding-bottom: var(--spacing-section-text);
     font-size: var(--text-heading-2-phone);
     line-height: 1.1;
     @media (width >= 64rem) {

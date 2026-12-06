@@ -11,7 +11,8 @@
 // visually hidden but still read out as part of the link.
 //
 // The introduction comes first in the page, so its heading leads the cards'
-// names; from 1024px the cards move to its left, as on live (#43).
+// names; from 1024px the cards move to its left, as on live (#43). Its text
+// sits live's 2vw up to 40px under the heading (`mt-section-text`, #481).
 //
 // Props: `headingLevel` for the introduction's heading (2 by default; the
 // cards' names sit one level below) and `id` for that heading.
@@ -39,7 +40,7 @@ const { headingLevel = 2, id = 'how-we-add-value' } = Astro.props;
   <Container class="grid gap-12 lg:grid-cols-pillars lg:items-center">
     <div>
       <Heading level={headingLevel} look="heading-2" id={id}>How we add value</Heading>
-      <p class="mt-6 max-w-md">
+      <p class="mt-section-text max-w-md">
         We’re a Business Transformation Consultancy providing end-to-end solutions through human ingenuity and advanced
         technology to drive positive change for a better future.
       </p>

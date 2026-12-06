@@ -70,7 +70,10 @@ const columns = { split: 'lg:grid-cols-intro lg:gap-24', row: 'lg:grid-flow-col 
       data-component="section-intro"
     >
       <SectionHeading id={id} heading={heading} eyebrow={eyebrow} tone={headingTone} />
-      {paragraphs.map((p) => <p class:list={['mt-6 lg:mt-10', text]}>{p}</p>)}
+      {/* A Pillar's "Start with an Exploratory Assessment" (photo at the end) sits its
+          first paragraph live's 46px under the heading at every width (#482);
+          Systango's partnership (photo at the start) keeps its gap. */}
+      {paragraphs.map((p, i) => <p class:list={[i === 0 && imageSide !== 'start' ? 'mt-11.5' : 'mt-6 lg:mt-10', text]}>{p}</p>)}
       {actions.length > 0 && <ButtonRow actions={actions} class="mt-10 lg:mt-11" />}
     </SplitBand>
   )

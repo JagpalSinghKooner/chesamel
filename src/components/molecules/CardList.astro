@@ -41,13 +41,18 @@ const variant = variants[layout];
 // the same space the slides are pushed in by; `cn` replaces the Slider's own 24px.
 const stepRow =
   'group-data-[orientation=horizontal]/carousel:-ms-5 md:group-data-[orientation=horizontal]/carousel:-ms-15 lg:group-data-[orientation=horizontal]/carousel:-ms-22.5';
+// Live's Our Approach band ends 8px under its arrow buttons before its own
+// padding starts (158px at 1440px, 88px at 390px, with 150px and 80px of
+// padding), so the steps' Slider carries 8px of its own under the controls
+// (ticket 425). Other light sliders keep theirs flush.
+const stepEnd = 'pb-2';
 const stepSlide =
   'md:basis-2/3 lg:basis-1/2 group-data-[orientation=horizontal]/carousel:ps-5 md:group-data-[orientation=horizontal]/carousel:ps-15 lg:group-data-[orientation=horizontal]/carousel:ps-22.5';
 ---
 
 {
   layout === 'slider' || layout === 'beside' ? (
-    <Slider labelledby={labelledby} tone={sliderTone} rowClass={layout === 'slider' ? stepRow : undefined}>
+    <Slider labelledby={labelledby} tone={sliderTone} rowClass={layout === 'slider' ? stepRow : undefined} class={layout === 'slider' ? stepEnd : undefined}>
       {items.map((item) => (
         <SliderItem class:list={layout === 'beside' ? 'md:basis-1/2 lg:basis-1/3' : stepSlide}>
           <SectionCard item={item} tone={tone} variant={variant} />

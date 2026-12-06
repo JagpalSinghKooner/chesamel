@@ -8,6 +8,9 @@ export const pages = [
   '/insights/blog/',
   // Page 2 of each paged listing (#42).
   '/insights/blog/page/2/',
+  // Live's News listing, the former news posts only (#472), and its page 2.
+  '/insights/news/',
+  '/insights/news/page/2/',
   '/insights/our-work/page/2/',
   '/insights/podcasts/page/2/',
   '/flex-index-flexible-workforce-planning/',

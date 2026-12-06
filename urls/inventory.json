@@ -1291,6 +1291,11 @@
     "source": "sitemap"
   },
   {
+    "path": "/insights/news/",
+    "expect": "page",
+    "source": "sitemap"
+  },
+  {
     "path": "/insights/our-work/",
     "expect": "page",
     "source": "sitemap"
