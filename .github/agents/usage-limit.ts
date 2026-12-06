@@ -21,7 +21,8 @@
 // as the API limit only when both agree: chesamel-bot's free `rate_limit`
 // reading shows 0 left with the reset still ahead, and the work job's log says
 // `API rate limit exceeded` (apiLimitPlan). The MAX_WAITS cap is shared
-// between both reasons: `waits` counts every wait of the run.
+// between both reasons: `waits` counts every wait of the run. #569: review,
+// Coordinator and Designer runs take the same path (usage-limit-github.ts).
 
 import { NEEDS_HUMAN, NEEDS_INFO } from './engine.ts';
 

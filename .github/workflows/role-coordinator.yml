@@ -279,6 +279,7 @@ jobs:
         env:
           WAITS: ${{ inputs.waits }} # #322
           GITHUB_TOKEN: ${{ steps.token.outputs.token }}
+          JOB_TOKEN: ${{ github.token }} # #569: actions read, the Coordinate job's log for GitHub's API limit
           TICKET: ${{ inputs.ticket }}
           MODE: ${{ inputs.mode }}
           WAIT: ${{ needs.preview.result }}

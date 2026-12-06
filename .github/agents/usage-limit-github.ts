@@ -10,7 +10,9 @@
 // failed on GitHub's API limit, reading chesamel-bot's `rate_limit` (free)
 // and the work job's log. The log needs a token with `actions: read`, the
 // Report job's own token as JOB_TOKEN; without it the log reads as no limit,
-// so the failure stays a real failure.
+// so the failure stays a real failure. Since #569 the review, Coordinator and
+// Designer close-outs (verdict.ts, coordinator-apply.ts, designer-apply.ts)
+// call it too, each with its own job token as JOB_TOKEN.
 
 import { appendFileSync } from 'node:fs';
 import { api, post, repo } from './github.ts';
@@ -56,8 +58,15 @@ async function startWait(r: LimitRun, plan: LimitPlan): Promise<LimitPlan> {
 /** The job this Report job closes out, by name, in this workflow run. */
 export const WORK_JOB = 'Work the ticket';
 
+/**
+ * #569: the model job each other close-out reads, by name: review.yml's
+ * `verdict` closes out `Review`, role-coordinator.yml's `apply` `Coordinate`,
+ * role-designer.yml's `apply` `Design`.
+ */
+export const MODEL_JOBS = { review: 'Review', coordinator: 'Coordinate', designer: 'Design' } as const;
+
 /** The work job's log, or '' when it can't be read (no JOB_TOKEN, or an error). */
-async function workJobLog(): Promise<string> {
+async function workJobLog(workJob: string): Promise<string> {
   const token = process.env.JOB_TOKEN;
   if (!token) {
     console.log("::notice::No JOB_TOKEN: the work job's log isn't read, so a failure is never taken for GitHub's API limit (#435)");
@@ -68,8 +77,8 @@ async function workJobLog(): Promise<string> {
     const jobsRes = await fetchWithLimit(`https://api.github.com/repos/${repo}/actions/runs/${process.env.GITHUB_RUN_ID}/jobs?per_page=100`, { headers });
     if (!jobsRes.ok) throw new Error(`jobs: ${jobsRes.status}`);
     const { jobs } = (await jobsRes.json()) as { jobs: { id: number; name: string }[] };
-    const job = jobs.find((j) => j.name === WORK_JOB);
-    if (!job) throw new Error(`no job named ${WORK_JOB}`);
+    const job = jobs.find((j) => j.name === workJob);
+    if (!job) throw new Error(`no job named ${workJob}`);
     // Redirects to a signed download link; fetch drops the token on the way.
     const logRes = await fetchWithLimit(`https://api.github.com/repos/${repo}/actions/jobs/${job.id}/logs`, { headers });
     if (!logRes.ok) throw new Error(`log: ${logRes.status}`);
@@ -83,15 +92,17 @@ async function workJobLog(): Promise<string> {
 /**
  * #435 decision 3: a failed work job waits like the usage limit when both
  * chesamel-bot's `rate_limit` reading and the work job's log say it hit
- * GitHub's API limit. 'none' when they don't both agree.
+ * GitHub's API limit. 'none' when they don't both agree. #569: the review,
+ * Coordinator and Designer close-outs take the same path, naming their own
+ * model job as `workJob` (MODEL_JOBS); a builder's Report job leaves it out.
  */
-export async function waitForApiLimit(r: Omit<LimitRun, 'finalMessage'>, now = new Date()): Promise<LimitPlan> {
+export async function waitForApiLimit(r: Omit<LimitRun, 'finalMessage'> & { workJob?: string }, now = new Date()): Promise<LimitPlan> {
   // GET /rate_limit costs nothing against the limit.
   const reading = await api<{ resources: Record<string, RateResource> }>('https://api.github.com/rate_limit');
   const resources = Object.values(reading.resources ?? {});
   const spent = resources.some((x) => x.remaining === 0 && x.reset * 1000 > now.getTime());
   // Read the log only when the reading already agrees: it is the costlier half.
-  const logHit = spent && logNamesApiLimit(await workJobLog());
+  const logHit = spent && logNamesApiLimit(await workJobLog(r.workJob ?? WORK_JOB));
   if (spent && !logHit) console.log("::notice::chesamel-bot's API limit is spent, but the work job's log doesn't name it: a real failure (#435)");
   return startWait({ ...r, finalMessage: null }, apiLimitPlan({ resources, logHit, now, waitsSoFar: r.waits }));
 }
