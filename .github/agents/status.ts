@@ -12,7 +12,6 @@ import { appendFileSync, readFileSync } from 'node:fs';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { IN_PROGRESS, NEEDS_HUMAN, NEEDS_INFO, PROJECT_MANAGER, READY, isTrusted, ticketOf } from './engine.ts';
 import { AGENT_REVIEW, BOT_APP, REBASE, fromPolicySource, roundsUsed, type Head } from './review-rules.ts';
-import { findLastRun, type RunInfo } from './consolidation-rules.ts';
 import {
   FAILED_WINDOW_HOURS,
   WAIT_SECONDS,
@@ -24,6 +23,7 @@ import {
   nextBody,
   pickIssue,
   sinceKey,
+  storedOf,
   type CheckRun,
   type Flight,
   type ReadyTicket,
@@ -34,9 +34,8 @@ import {
   waitsBeforeReading,
 } from './status-rules.ts';
 import { all, api, labels, openBlockers, post, repo, type Issue } from './github.ts';
-import { CHECK_WORKFLOW, findLastGood, jobsPath, pagesChecked, type Job } from './production-rules.ts';
-// The one hold rule (#218), shared with the Policy check: status.yml checks out .github/policy too.
-import { readHold } from '../policy/hold.ts';
+// #458: the run lookups (and the production hold, ../policy/hold.ts) and the blockers query.
+import { readBlockers, readRunLookups } from './status-reads.ts';
 // #433: chesamel-bot's allowance, read as the action reads it (free: no call counted).
 import { readBudget } from '../actions/api-budget/budget.mjs';
 
@@ -98,11 +97,12 @@ async function gather(oldBody: string | undefined): Promise<StatusInput> {
     inFlight.push({ number: i.number, title: i.title, pr: p ? { number: p.number, checks: await checks(p.head.sha), rounds: await rounds(p.number) } : null });
   }
 
-  // Next up and Blocked: every open `ready-for-agent` ticket with its open blockers.
-  const ready: ReadyTicket[] = [];
-  for (const i of (await all<Issue>(`/issues?state=open&labels=${READY}`, 500)).filter((i) => !i.pull_request)) {
-    ready.push({ number: i.number, title: i.title, open: true, author: i.user?.login ?? '', labels: labels(i), openBlockers: await openBlockers(i.number) });
-  }
+  // Next up and Blocked: every open `ready-for-agent` ticket with its open
+  // blockers, read in one GraphQL query (#458), not one call a ticket.
+  const readyIssues = (await all<Issue>(`/issues?state=open&labels=${READY}`, 500)).filter((i) => !i.pull_request);
+  const { blockers, via } = await readBlockers({ tickets: readyIssues.map((i) => i.number), repo, graphql, perTicket: openBlockers });
+  console.log(`Blockers of ${readyIssues.length} ready tickets read ${via === 'graphql' ? 'in one query' : 'one ticket at a time'} (#458).`);
+  const ready: ReadyTicket[] = readyIssues.map((i) => ({ number: i.number, title: i.title, open: true, author: i.user?.login ?? '', labels: labels(i), openBlockers: blockers.get(i.number) ?? [] }));
 
   const merged = (await api<Pull[]>('/pulls?state=closed&sort=updated&direction=desc&per_page=100'))
     .filter((p) => p.merged_at)
@@ -119,39 +119,24 @@ async function gather(oldBody: string | undefined): Promise<StatusInput> {
     }
   }
 
-  // Consolidation's last run, found as consolidation-due.ts finds it (#26).
-  let lastId = 0;
-  const lastAt = await findLastRun({
-    thisRun: 0,
-    runs: async (event) => (await api<{ workflow_runs: RunInfo[] }>(`/actions/workflows/consolidation.yml/runs?event=${event}&per_page=60`)).workflow_runs,
-    applied: async (id) => {
-      const ok = (await api<{ jobs: { name: string; conclusion: string | null }[] }>(`/actions/runs/${id}/jobs`)).jobs.some((j) => j.name === 'Apply' && j.conclusion === 'success');
-      if (ok) lastId = id;
-      return ok;
-    },
-  });
-  const consolidation = lastAt ? { name: 'Consolidation', url: `https://github.com/${repo}/actions/runs/${lastId}`, at: lastAt } : null;
-
-  // Production (#175, Q115): red while the hold holds (#218, hold.ts: an open
-  // production-red issue, or a closed one whose fix hasn't passed the check on
-  // main's head yet); the last good deploy is the newest successful push run
-  // of the production check whose page step passed (#292: a run superseded by
-  // a newer merge is green but loaded no page). It reads 50 runs, as the
-  // rollback does (#309), so a long row of superseded runs still finds one.
-  const hold = await readHold((path) => api(path));
-  const good = await findLastGood(
-    (
-      await api<{ workflow_runs: { id: number; head_sha: string; conclusion: string | null; event: string; created_at: string; updated_at: string }[] }>(
-        `/actions/workflows/${CHECK_WORKFLOW}/runs?branch=main&event=push&status=success&per_page=50`,
-      )
-    ).workflow_runs,
-    '',
-    async (r) => pagesChecked((await api<{ jobs: Job[] }>(jobsPath(r.id))).jobs),
+  // Consolidation's last run (#26) and Production (#175, Q115): red while the
+  // hold holds (#218, hold.ts: an open production-red issue, or a closed one
+  // whose fix hasn't passed the check on main's head yet); the last good
+  // deploy is the newest successful push run of the production check whose
+  // page step passed (#292: a run superseded by a newer merge is green but
+  // loaded no page), from 50 runs as the rollback reads (#309). #458: both
+  // come from the old body's stored line, read again only when a finished
+  // Production check or Consolidation run woke this one (status-reads.ts).
+  const looked = await readRunLookups({ get: (path) => api(path), trigger: trigger(), stored: storedOf(oldBody) });
+  console.log(
+    `Run lookups (#458): production ${looked.read.production ? 'read' : 'stored'}, Consolidation ${looked.read.consolidation ? 'read' : 'stored'}.`,
   );
+  const consolidation = looked.consolidation ? { name: 'Consolidation', url: `https://github.com/${repo}/actions/runs/${looked.consolidation.id}`, at: looked.consolidation.at } : null;
+  const hold = looked.hold;
   const production = {
     redIssue: hold?.issue ?? null,
     waitsFor: hold && !hold.open ? hold.sha : null,
-    lastGood: good ? { sha: good.head_sha, at: good.updated_at } : null,
+    lastGood: looked.lastGood,
   };
 
   // #433: a failed reading never stops the rewrite; the line then says so.
@@ -160,7 +145,7 @@ async function gather(oldBody: string | undefined): Promise<StatusInput> {
     return null;
   });
 
-  return { now, api: budget, waiting, inFlight, ready, merged, failedRuns, consolidation, production };
+  return { now, api: budget, waiting, inFlight, ready, merged, failedRuns, consolidation, production, stored: looked.stored };
 }
 
 async function graphql<T>(query: string, variables: Record<string, unknown>): Promise<T> {
