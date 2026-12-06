@@ -245,6 +245,11 @@ export interface SweepPull {
   ci: { id: number; status: string; conclusion: string | null; attempt: number; finishedAt?: string } | null;
   /** chesamel-bot has posted `Agent review` on the head commit. */
   reviewed: boolean;
+  /**
+   * #454: every `Agent review` chesamel-bot posted on the head is a "didn't run"
+   * one (a required check was red), so the head has no real review yet.
+   */
+  didntRun?: boolean;
   /** A review run for this pull request is queued or running. */
   running: boolean;
   /** The head commit's latest check runs. */
@@ -267,7 +272,7 @@ export type SweepAction = { do: 'review' } | { do: 'retry'; run: number } | { do
 export function sweepAction(p: SweepPull, now = Date.now()): SweepAction {
   if (!(REVIEWED_AUTHORS as readonly string[]).includes(p.author)) return { do: 'skip', why: `opened by ${p.author}: not reviewed (Q1)` };
   if (p.fork) return { do: 'skip', why: 'comes from a fork' };
-  if (p.reviewed) return { do: 'skip', why: 'already has `Agent review` on its head' };
+  if (p.reviewed && !p.didntRun) return { do: 'skip', why: 'already has `Agent review` on its head' };
   if (p.running) return { do: 'skip', why: 'a review run is already queued or running' };
   if (!p.ci) return { do: 'skip', why: 'CI has not run on its head' };
   if (p.ci.status !== 'completed') return { do: 'skip', why: `CI is ${p.ci.status}` };
@@ -287,6 +292,16 @@ export function sweepAction(p: SweepPull, now = Date.now()): SweepAction {
   const policy = policyAction(p.checks, p.policyRun ?? null);
   if (policy?.do === 'wait-policy') return { do: 'skip', why: policy.why };
   if (policy?.do === 'retry-policy') return policy;
+  // #454: a head whose only `Agent review` didn't run is reviewed once every required check is green, as the
+  // gate counts green (an approval-only `Policy check` isn't red), and its `Policy check` has finished. Until
+  // then it waits, so the sweep never posts a second "didn't run" review on the same red.
+  if (p.reviewed && p.didntRun) {
+    const reasons = redReasons(p.checks);
+    if (reasons.length) return { do: 'skip', why: `its \`Agent review\` didn't run and a required check is still red: ${reasons.join('; ')}` };
+    if (!ciGreen(p.checks)) return { do: 'skip', why: "its `Agent review` didn't run and the CI checks aren't all green yet" };
+    if (p.checks.find((c) => c.name === POLICY_CHECK)?.status !== 'completed') return { do: 'skip', why: "its `Agent review` didn't run and its `Policy check` hasn't finished" };
+    return { do: 'review' };
+  }
   if (redReasons(p.checks).length || ciGreen(p.checks)) return { do: 'review' };
   return { do: 'skip', why: "the CI checks aren't all finished yet" };
 }
@@ -313,6 +328,17 @@ export function outcomeOf(title: string | null | undefined): Outcome | null {
   for (const [outcome, prefix] of Object.entries(TITLES) as [Outcome, string][]) if ((title ?? '').startsWith(prefix)) return outcome;
   return null;
 }
+
+/**
+ * #454: whether a head's `Agent review` titles (chesamel-bot's only) hold a
+ * real review. A "didn't run" one ("A required check is red, so the Reviewer
+ * didn't run", titled `Red check`) isn't one, so the sweep and a swept gate
+ * still review the head once its checks are green. No titles: false.
+ */
+export const hasRealReview = (titles: (string | null | undefined)[]) => titles.some((t) => outcomeOf(t) !== 'red-check');
+
+/** #454: chesamel-bot posted `Agent review` on the head, and every one is a "didn't run" one. */
+export const onlyDidntRun = (titles: (string | null | undefined)[]) => titles.length > 0 && !hasRealReview(titles);
 
 /** One head commit of the pull request and what was posted on it. */
 export interface Head {
