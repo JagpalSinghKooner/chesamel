@@ -8,7 +8,9 @@
 // in and stays in, Escape closes it, and focus goes back to the button. A
 // click outside it, on the header, leaves it open, as live's (ticket 319: live
 // stayed open after clicks on its header and on the panel); "close search"
-// closes it. It is named "Search" by a label, not a heading, so the page's
+// closes it. The header's links can still be clicked and its mega menu
+// opened while it is open, as live's (ticket 497; Header raises itself over
+// the panel from lg, and closing the phone menu closes the panel). It is named "Search" by a label, not a heading, so the page's
 // heading order starts at its own <h1>.
 //
 // The search box, count and results are Pagefind's Component UI, restyled
@@ -41,9 +43,12 @@ import { underHeader } from '../lib/header';
       Fulldev's DialogContent brings its own dimming, blurring overlay and a
       centred box, so the panel is the content part written out: a see-through
       overlay keeps the header in view, and the z-index is Fulldev's own, so
-      the panel stacks as its dialogs do.
+      the panel stacks as its dialogs do. Clicks go through the overlay, so
+      the header's links answer while the panel is open, as live's (ticket
+      497: `elementFromPoint` on live's open panel gave each header link).
+      Tab still stays in the panel (R2).
     */}
-    <DialogOverlay class="bg-transparent supports-backdrop-filter:backdrop-blur-none" />
+    <DialogOverlay class="pointer-events-none bg-transparent supports-backdrop-filter:backdrop-blur-none" />
     <div
       data-slot="dialog-content"
       hidden

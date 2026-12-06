@@ -71,7 +71,12 @@ const featured = (first: boolean, phone = false) => [
 
 <header
   class:list={[
-    'group/header top-0 z-20 border-b data-menu-open:z-50 border-header-rule text-inverse transition-all duration-300 ease-header data-[tone=light]:bg-panel data-[tone=light]:text-heading',
+    // From lg, while the search panel is open (`data-search-open`, set by the
+    // script), the header stacks over it (the panel is z-index 101,
+    // SiteSearch), so a mega menu opened over the panel shows on top of it, as
+    // live's (ticket 497). Below lg the open phone menu would cover the panel,
+    // so the header stays under it there.
+    'group/header top-0 z-20 border-b data-menu-open:z-50 lg:data-search-open:z-102 border-header-rule text-inverse transition-all duration-300 ease-header data-[tone=light]:bg-panel data-[tone=light]:text-heading',
     variant === 'home' ? 'fixed inset-x-0 bg-header-overlay backdrop-blur-xl' : 'sticky bg-band-dark',
   ]}
   data-header
@@ -286,7 +291,21 @@ const featured = (first: boolean, phone = false) => [
       if (!open) closeSections();
       updateTone();
     };
-    menuToggle.addEventListener('click', () => setMenu(menuToggle.getAttribute('aria-expanded') !== 'true'));
+    menuToggle.addEventListener('click', () => {
+      const open = menuToggle.getAttribute('aria-expanded') !== 'true';
+      setMenu(open);
+      // Below lg the search panel opens from the phone menu, so the Menu
+      // button closing the menu closes the panel too, as live's (ticket 497:
+      // live's panel sits inside its menu and went with it). Focus stays on
+      // the Menu button, not the search button inside the closed menu.
+      const searchRoot = header.querySelector<HTMLElement>('[data-site-search]');
+      if (open || !searchRoot?.hasAttribute('data-open')) return;
+      const searchButton = searchRoot.querySelector<HTMLElement>('[data-slot="dialog-trigger"]');
+      const back = () => menuToggle.focus();
+      searchButton?.addEventListener('focus', back, { once: true });
+      setTimeout(() => searchButton?.removeEventListener('focus', back), 2000);
+      searchRoot.dispatchEvent(new CustomEvent('dialog:set', { detail: { open: false } }));
+    });
     // Crossing 1024px closes everything, so neither layout inherits the other's state.
     wide.addEventListener('change', () => setMenu(false));
 
@@ -347,7 +366,10 @@ const featured = (first: boolean, phone = false) => [
     };
     // pointerover too: a pointer already over the header when the page loads never enters it.
     for (const type of ['pointerenter', 'pointerover', 'pointerleave', 'focusin', 'focusout']) header.addEventListener(type, () => requestAnimationFrame(updateTone));
-    search?.addEventListener('dialog:change', () => requestAnimationFrame(updateTone));
+    search?.addEventListener('dialog:change', (event) => {
+      header.toggleAttribute('data-search-open', (event as CustomEvent<{ open: boolean }>).detail.open);
+      requestAnimationFrame(updateTone);
+    });
 
     // Keyboard focus never hides under the header (WCAG 2.4.11). The page's
     // scroll padding covers focus that scrolls the page; a browser leaves an
