@@ -6,6 +6,8 @@
 // docs/changes-from-live.md): every card shows the arrow box, and only Qatar's
 // card is a link, to `qatarLink`. Its name carries the link, stretched over
 // the whole card, so the phone stays a link of its own (no link inside a link).
+// Icons as live paints them on every card, linked or not: the map pin Indigo
+// (`text-emphasis`) and the arrow dark grey (`text-heading`).
 // Props: `office` and `headingLevel` for its name (3 by default).
 import { Card, CardContent } from '@/components/ui/card';
 import ArrowBox from '../atoms/ArrowBox.astro';
@@ -33,7 +35,7 @@ const href = office.data.countryCode === 'QA' ? qatarLink.href : undefined;
       <Heading level={headingLevel} class={heading3Large}>
         {href ? <a href={href} class:list={[focusOutline, 'after:absolute after:inset-0 focus-visible:outline-focus']}>{office.data.name}</a> : office.data.name}
       </Heading>
-      <ArrowBox size="large" />
+      <ArrowBox size="large" class="text-heading" />
     </div>
     <div class="flex gap-3 text-base">
       <Icon name="map-pin" class="mt-0.5 size-5 shrink-0 text-emphasis" />

@@ -70,6 +70,10 @@ test('every Office card shows a 46px arrow box, and only Qatar links', async ({ 
     const box = card.locator('span[aria-hidden="true"]').filter({ has: page.locator('svg') }).first();
     await expect(box).toHaveCSS('width', '46px');
     await expect(box).toHaveCSS('height', '46px');
+    // Live paints every card's pin Indigo and every arrow dark grey, Qatar's
+    // included (`colours.mjs /contact/`: svg-stroke 115,66,255 and 61,69,77).
+    await expect(box.locator('svg')).toHaveCSS('color', 'rgb(61, 69, 77)');
+    await expect(card.locator('svg.lucide-map-pin')).toHaveCSS('color', 'rgb(115, 66, 255)');
     const country = await card.getAttribute('data-office');
     const links = card.getByRole('link').filter({ hasNotText: /^\+/ });
     if (country === 'Qatar') {
