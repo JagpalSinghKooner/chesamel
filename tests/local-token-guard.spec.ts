@@ -13,11 +13,17 @@ import { join } from 'node:path';
 
 const HOOK = '.claude/hooks/require-bot-token.sh';
 
-/** Runs the hook on one Bash command, with GH_TOKEN as given (unset when undefined). */
-function hook(command: string, ghToken?: string) {
+/**
+ * Runs the hook on one Bash command, with GH_TOKEN as given (unset when undefined).
+ * GITHUB_ACTIONS is removed unless `actions` is set, so these tests check a local
+ * window's behaviour even when CI (where GITHUB_ACTIONS=true) runs them.
+ */
+function hook(command: string, ghToken?: string, actions = false) {
   const env: NodeJS.ProcessEnv = { ...process.env };
   delete env.GH_TOKEN;
+  delete env.GITHUB_ACTIONS;
   if (ghToken !== undefined) env.GH_TOKEN = ghToken;
+  if (actions) env.GITHUB_ACTIONS = 'true';
   const r = spawnSync(HOOK, [], {
     input: JSON.stringify({ tool_name: 'Bash', tool_input: { command } }),
     env,
@@ -94,6 +100,34 @@ test.describe('the hook lets the normal workflows through', () => {
 
   test('an empty GH_TOKEN counts as none', () => {
     expect(hook('gh pr create --fill', '').code).toBe(2);
+  });
+});
+
+// The hook is for local windows only: claude-code-action runs project hooks on
+// GitHub Actions too, where a Role pushes with `git push origin <branch>`.
+test.describe('on GitHub Actions the hook allows everything', () => {
+  test('a plain push to origin with GH_TOKEN set', () => {
+    const r = hook('git push origin 446-x', 'ghs_abc', true);
+    expect(r.code, r.stderr).toBe(0);
+  });
+
+  test('an unguarded gh pr create', () => {
+    const r = hook('gh pr create --fill', undefined, true);
+    expect(r.code, r.stderr).toBe(0);
+  });
+
+  test('the judge alone also allows it', () => {
+    const r = spawnSync('node', ['.claude/hooks/require-bot-token.mjs'], {
+      input: 'git push origin 446-x',
+      env: { ...process.env, GITHUB_ACTIONS: 'true' },
+      encoding: 'utf8',
+    });
+    expect(r.status, r.stderr).toBe(0);
+  });
+
+  test('without GITHUB_ACTIONS the same push is still refused', () => {
+    expect(hook('git push origin 446-x', 'ghs_abc').code).toBe(2);
+    expect(hook('gh pr create --fill').code).toBe(2);
   });
 });
 

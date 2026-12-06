@@ -20,6 +20,9 @@
 // doesn't stop either. Reads are never refused.
 //
 // This is a small shell reader, not a full one: on doubt it refuses a write.
+//
+// Local windows only: with GITHUB_ACTIONS=true (claude-code-action runs project
+// hooks too) it allows everything, as require-bot-token.sh does.
 
 import { readFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
@@ -697,6 +700,7 @@ Mint the token in the same && chain, refusing an empty one:
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+  if (process.env.GITHUB_ACTIONS === 'true') process.exit(0);
   const refused = judge(readFileSync(0, 'utf8'), process.env);
   if (refused.length) {
     process.stderr.write(message(refused) + '\n');
