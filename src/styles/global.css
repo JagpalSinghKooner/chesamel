@@ -571,9 +571,12 @@
     /flex-index-flexible-workforce-planning/`: p mt 25px mb 25px at 1440px and
     390px, the same 25px between a paragraph and a list). Headings keep their
     own spacing (the rules above win).
+    Ticket 526: a Case Study's body paragraphs too (`measure.mjs
+    /case-studies/the-founders-story-for-google-cloud/`: p mt 25px mb 25px at
+    1440px and 390px, its lists starting 25px under the paragraph before).
   */
-  [data-blog-body] > p + *,
-  [data-blog-body] > * + p {
+  :is([data-blog-body], [data-case-study-body]) > p + *,
+  :is([data-blog-body], [data-case-study-body]) > * + p {
     margin-top: calc(var(--spacing) * 6.25);
   }
   /*
@@ -601,6 +604,14 @@
   }
   /* Ticket 386: an open role's list items 28px apart, as live's. */
   .role-body li + li {
+    margin-top: calc(var(--spacing) * 7);
+  }
+  /*
+    Ticket 526: a Case Study's list items 28px apart too, as live's
+    (`measure.mjs /case-studies/the-founders-story-for-google-cloud/`: li mb
+    28px, the last 0px, at 1440px and 390px).
+  */
+  [data-case-study-body] li + li {
     margin-top: calc(var(--spacing) * 7);
   }
   .blog-body blockquote {
