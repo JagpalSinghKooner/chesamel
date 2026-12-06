@@ -15,11 +15,11 @@ const MAX_BYTES = 15 * 1024 * 1024;
 const PATH = /^\/wp-content\/uploads\/\d{4}\/\d{2}\/[A-Za-z0-9][A-Za-z0-9._-]*\.(png|jpe?g|webp|gif|svg|avif)$/i;
 
 /**
- * The upload path for a URL or path on live, or null when it isn't one of
- * live's uploads: another host, another folder, `..`, a query or an extension
- * that isn't an image.
+ * The path for a URL or path on live that matches `pattern`, or null when it
+ * isn't one: another host, plain http, a port, a query, a hash, `..` or `//`.
+ * Shared with scripts/compress-video.mjs (#489), which takes live's videos.
  */
-export function uploadPath(arg) {
+export function livePath(arg, pattern) {
   let path = String(arg ?? '').trim();
   if (/^https?:\/\//i.test(path)) {
     let url;
@@ -32,8 +32,15 @@ export function uploadPath(arg) {
     path = url.pathname;
   }
   if (path.includes('..') || path.includes('//')) return null;
-  return PATH.test(path) ? path : null;
+  return pattern.test(path) ? path : null;
 }
+
+/**
+ * The upload path for a URL or path on live, or null when it isn't one of
+ * live's uploads: another host, another folder, `..`, a query or an extension
+ * that isn't an image.
+ */
+export const uploadPath = (arg) => livePath(arg, PATH);
 
 async function main() {
   const path = uploadPath(process.argv[2]);
