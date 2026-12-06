@@ -175,10 +175,16 @@
   --sort-option-hover: rgb(181 186 191 / 0.5);
   /* The control's arrow box, hovered. */
   --arrow-box-hover: rgb(217 219 222 / 0.4);
-  /* The Team Member card's icon buttons. */
-  --icon-button: rgb(115 66 255 / 0.2);
-  /* Those icon buttons while their photo is hovered (#289). */
-  --icon-button-on-photo-hover: rgb(255 255 255 / 0.2);
+  /* The Team Member card's icon buttons.
+     AA (#519): live's is Indigo at 20%, so the photo shows through and our
+     Indigo glyph fell to 1.5:1 over a dark one. Opaque now: Indigo at 20%
+     over the page, as it looks over the photo's light backdrop, 3.7:1. */
+  --icon-button: rgb(219 209 247);
+  /* Those icon buttons while their photo is hovered (#289), under a white glyph.
+     AA (#519): live's is white at 20%, its white glyph 2.9:1 where the box
+     sits over the hovered frame, rgb(161 130 253), and our Indigo glyph 1.0:1
+     over a dark photo. Opaque now: that frame colour moved toward black, 3.2:1. */
+  --icon-button-on-photo-hover: rgb(155 123 250);
   /* The Team Member photo, hovered (#289). */
   --team-photo-hover: rgb(115 66 255 / 0.6);
   /* Rules between rows on dark: header menu, cookie bar, hero panel. */
@@ -390,8 +396,9 @@
   --sort-fill: #d9dbde;
   --sort-option-hover: color-mix(in srgb, #b5bbbe 50%, transparent);
   --arrow-box-hover: color-mix(in srgb, #d9dbde 40%, transparent);
-  --icon-button: color-mix(in srgb, #7342ff 20%, transparent);
-  --icon-button-on-photo-hover: color-mix(in srgb, #ffffff 20%, transparent);
+  /* AA (#519): opaque, so a dark photo never shows through (see the live palette). */
+  --icon-button: color-mix(in srgb, #7342ff 20%, #ffffff);
+  --icon-button-on-photo-hover: #9b7bfa;
   --team-photo-hover: color-mix(in srgb, #7342ff 60%, transparent);
   --rule-on-dark: color-mix(in srgb, #ffffff 10%, transparent);
   --divider-on-dark: color-mix(in srgb, #ffffff 20%, transparent);
