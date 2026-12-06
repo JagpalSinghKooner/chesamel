@@ -1,0 +1,123 @@
+import { test, expect } from '@playwright/test';
+import { readdirSync, readFileSync } from 'node:fs';
+import { parse } from 'yaml';
+import { developerTools, harnessDeveloperTools, plan, prRole, roleTitle, roleTools } from '../.github/agents/engine';
+import { ticket } from '../.github/agents/fixtures';
+
+// The Harness Developer Role (#630, ADR-0013 decision 1): builds gate tickets
+// on GitHub Actions. Its tools, its place in the engine's Role lists, and the
+// dispatcher starting it.
+
+test('harness developer: the Developer’s commands, minus opening a pull request, and never a push', () => {
+  const dev = developerTools(630);
+  const { allowed, banned } = harnessDeveloperTools(630);
+  // The push job opens the pull request and pushes the branch, never the model.
+  expect(allowed).not.toContain('Bash(gh pr create:*)');
+  for (const a of dev.allowed.filter((a) => a !== 'Bash(gh pr create:*)')) expect(allowed).toContain(a);
+  expect(allowed).toContain('Bash(gh pr edit:*)'); // a fix run edits the body in place (#337)
+  expect(banned).toContain('Bash(git push:*)');
+  for (const b of dev.banned) expect(banned).toContain(b);
+  expect(allowed.some((a) => /WebFetch|WebSearch|gh api|curl|wget/.test(a))).toBe(false);
+  expect(roleTools('harness-developer', 7)).toEqual(harnessDeveloperTools(7));
+});
+
+test('prRole and roleTitle: a harness-developer ticket gets its own fix rounds, under its run name', () => {
+  expect(prRole(['role:harness-developer', 'agent-pr'])).toBe('harness-developer');
+  expect(roleTitle('harness-developer')).toBe('Harness Developer');
+});
+
+test('the dispatcher starts a harness-developer ticket once its workflow exists', () => {
+  const t = ticket(630, { labels: ['ready-for-agent', 'role:harness-developer'] });
+  expect(plan([t], new Set(['role-developer.yml'])).skipped[0].reason).toBe('no role-harness-developer.yml yet');
+  expect(plan([t], new Set(['role-developer.yml', 'role-harness-developer.yml'])).start).toEqual([{ ticket: 630, role: 'harness-developer' }]);
+});
+
+const yml = (name: string) => readFileSync(`.github/workflows/${name}`, 'utf8');
+const HARNESS = 'role-harness-developer.yml';
+
+test('role-harness-developer.yml is role-developer.yml with the Role swapped, a push job, and no auto-merge', () => {
+  const h = yml(HARNESS);
+  expect(h).toMatch(/^name: Harness Developer$/m);
+  expect(h).toMatch(/^permissions: \{\}$/m);
+  expect(h.match(/^\s+ROLE: harness-developer$/gm)).toHaveLength(3);
+  // dispatch.ts finds a running fix by `${roleTitle(role)}: fix #<n>`.
+  expect(h).toContain(`run-name: "${roleTitle('harness-developer')}: \${{ inputs.mode }}`);
+  // Every Harness pull request waits for the Project Manager (ADR-0013 decision 1): no auto-merge.
+  expect(h).not.toContain('gh pr merge');
+  const body = (s: string) =>
+    s
+      .slice(s.indexOf('\non:'))
+      // Harness-only additions, marked in the file.
+      .replace(/\n\n?[ ]*# harness-only \(#630\)\n[\s\S]*?# end harness-only/g, '')
+      // The Developer's auto-merge step, which the Harness Developer drops.
+      .replace(/\n {6}# #24 item 6:[\s\S]*?(?=\n {6}- name: API budget at the end)/, '')
+      .replace(" && needs.push.result == 'success'", '')
+      .split('\n')
+      .filter((l) => !/^\s+ROLE: (developer|harness-developer)$/.test(l) && !/^\s+- name: (Developer|Harness Developer)$/.test(l) && !/^ {4}needs: /.test(l))
+      .join('\n');
+  expect(body(h)).toBe(body(yml('role-developer.yml')));
+  expect(h).toContain('timeout-minutes: 120');
+  expect(h).toContain('--max-turns 300');
+});
+
+test('the push job: gated, then chesamel-maintainer pushes, chesamel-bot opens the pull request', () => {
+  const wf = parse(yml(HARNESS));
+  const push = wf.jobs.push;
+  expect(push.needs).toBe('work');
+  expect(push.if).toBe("needs.work.result == 'success' && needs.work.outputs.push == 'yes'");
+  expect(push.environment).toBe('agents');
+  expect(push.permissions).toEqual({ actions: 'read' });
+  const ids = push.steps.map((s: { id?: string; name?: string }) => s.id ?? s.name);
+  const at = (id: string) => ids.indexOf(id);
+  expect(at('token')).toBe(0);
+  expect(at('gate')).toBeGreaterThan(at('token'));
+  expect(at('maintainer')).toBeGreaterThan(at('gate'));
+  const maintainer = push.steps[at('maintainer')];
+  expect(maintainer.if).toBe("steps.gate.outputs.ok == 'true'");
+  expect(maintainer.with).toEqual({
+    'app-id': '${{ secrets.CHESAMEL_MAINTAINER_APP_ID }}',
+    'private-key': '${{ secrets.CHESAMEL_MAINTAINER_PRIVATE_KEY }}',
+    'permission-contents': 'write',
+    'permission-workflows': 'write',
+  });
+  const gate = push.steps[at('gate')];
+  expect(gate.run).toBe('node .github/agents/harness-push.ts gate');
+  expect(gate.env.JOB_TOKEN).toBe('${{ github.token }}');
+  const pushStep = push.steps.find((s: { run?: string }) => s.run === 'node .github/agents/harness-push.ts push');
+  expect(pushStep.if).toBe("steps.gate.outputs.ok == 'true'");
+  expect(pushStep.env.PUSH_URL).toContain('${{ steps.maintainer.outputs.token }}');
+  const open = push.steps.find((s: { run?: string }) => s.run === 'node .github/agents/harness-push.ts open-pr');
+  expect(open.env.GITHUB_TOKEN).toBe('${{ steps.token.outputs.token }}');
+  expect(push.steps.some((s: { if?: string }) => s.if === 'failure()')).toBe(true);
+  // The Report job reads the push job's labels, and a rebase is marked only once pushed.
+  expect(wf.jobs.report.needs).toEqual(['work', 'push']);
+  expect(wf.jobs['mark-rebase'].if).toContain("needs.push.result == 'success'");
+  // The model never pushes: the work job's checkout keeps no credentials.
+  const checkout = wf.jobs.work.steps.find((s: { uses?: string; with?: { 'fetch-depth'?: number } }) => s.uses?.startsWith('actions/checkout') && s.with?.['fetch-depth'] === 0);
+  expect(checkout.with['persist-credentials']).toBe(false);
+  const bundle = wf.jobs.work.steps.find((s: { id?: string }) => s.id === 'bundle');
+  expect(bundle.run).toBe('node .run-summary/.github/agents/harness-push.ts bundle');
+});
+
+// ADR-0013 decision 2: only the Harness Developer's push step mints chesamel-maintainer's key.
+test('no workflow but the Harness Developer’s push step names the maintainer secrets', () => {
+  const sites: string[] = [];
+  const files = [
+    ...readdirSync('.github/workflows').map((f) => `.github/workflows/${f}`),
+    ...readdirSync('.github/actions', { recursive: true, withFileTypes: true })
+      .filter((d) => d.isFile())
+      .map((d) => `${d.parentPath}/${d.name}`),
+  ];
+  for (const file of files) {
+    const text = readFileSync(file, 'utf8');
+    if (!text.includes('CHESAMEL_MAINTAINER_')) continue;
+    expect(file).toBe(`.github/workflows/${HARNESS}`);
+    const jobs = parse(text).jobs as Record<string, { steps?: { id?: string; with?: Record<string, string>; env?: Record<string, string>; run?: string }[] }>;
+    for (const [job, j] of Object.entries(jobs)) {
+      for (const step of j.steps ?? []) if (JSON.stringify(step).includes('CHESAMEL_MAINTAINER_')) sites.push(`${job}:${step.id}`);
+    }
+    // Twice, both on the one mint step: no other line, comment included.
+    expect(text.match(/CHESAMEL_MAINTAINER_/g)).toHaveLength(2);
+  }
+  expect(sites).toEqual(['push:maintainer']);
+});

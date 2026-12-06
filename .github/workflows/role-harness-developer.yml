@@ -1,0 +1,529 @@
+name: Harness Developer
+
+# The Harness Developer works one gate ticket (#630, ADR-0013 decision 1):
+# the workflows, the Policy check, CODEOWNERS, the Role folders, .claude/,
+# AGENTS.md and the engine's scripts, docs and tests. The same safety rules as
+# role-developer.yml, which this copies; its run rules
+# (.github/agents/run-harness-developer.md) and tools (harnessDeveloperTools in
+# .github/agents/engine.ts) differ, and so does the push:
+#
+# The model never pushes (`git push` is banned, and the work job's checkout
+# keeps no credentials). It commits on `<n>-<slug>` and writes the pull
+# request's title and body to .site-agent/. The work job bundles the new
+# commits (main's .github/agents/harness-push.ts) into a one-day artifact. The
+# `push` job checks that the `agents` environment lets only `main` deploy,
+# then mints chesamel-maintainer's key (the one place in this repository that
+# names its secrets, ADR-0013 decision 2), pushes the branch as a
+# fast-forward, never forced, and opens the pull request with chesamel-bot's
+# token. chesamel-bot keeps no Workflows permission.
+#
+# Every Harness Developer pull request waits for the Project Manager's
+# approval in the Policy check (PM_ONLY_ROLES in .github/policy/policy.ts), so
+# there is no auto-merge step. Caps are the Developer's. Started only by the
+# dispatcher (workflow_dispatch with GITHUB_TOKEN) or by hand, never by a pull
+# request event, so it always runs main's copy and only main can use the
+# `agents` environment that holds its secrets (decision 26).
+#
+# Modes: `build` a ticket; `rebase` merges main into a conflicted pull request
+# (Q7, Q9: no force-push); `fix` works an `Agent review` send-back, a red
+# required check, or the Project Manager's restart after `needs-human` (#24).
+
+run-name: "Harness Developer: ${{ inputs.mode }} #${{ inputs.ticket }}"
+
+on:
+  workflow_dispatch:
+    inputs:
+      ticket:
+        description: Ticket number
+        required: true
+        type: number
+      mode:
+        description: What to do
+        required: false
+        type: choice
+        options: [build, rebase, fix]
+        default: build
+      waits:
+        description: Waits for the Claude usage limit before this run (#322, set by usage-limit-wait.yml)
+        required: false
+        type: number
+        default: 0
+
+permissions: {}
+
+concurrency:
+  group: ticket-${{ inputs.ticket }}
+  cancel-in-progress: false
+
+jobs:
+  work:
+    name: Work the ticket
+    runs-on: ubuntu-latest
+    timeout-minutes: 120 # Q5; hitting it ends in needs-human (report job)
+    environment: agents
+    permissions: {}
+    outputs:
+      skipped: ${{ steps.guard.outputs.skipped }}
+      cap: ${{ steps.cap.outputs.cap }}
+      summary: ${{ steps.summary.outputs.summary }}
+      body_before: ${{ steps.context.outputs.body_before }} # #337: a fix run's starting body, base64
+      # harness-only (#630)
+      # What the push job pushes.
+      push: ${{ steps.bundle.outputs.push }}
+      branch: ${{ steps.bundle.outputs.branch }}
+      # end harness-only
+    steps:
+      - name: Only the dispatcher or the Project Manager starts a run
+        if: ${{ !contains(fromJSON('["github-actions[bot]","JagpalSinghKooner","chesamel-bot[bot]"]'), github.actor) }}
+        run: |
+          echo "::error::Started by $GITHUB_ACTOR"
+          exit 1
+
+      - name: The model is set
+        env:
+          MODEL: ${{ vars.AGENT_MODEL }}
+        run: '[ -n "$MODEL" ] || { echo "::error::The repository variable AGENT_MODEL is not set (#17 Q5, Q15)"; exit 1; }'
+
+      - id: token
+        uses: actions/create-github-app-token@v3
+        with:
+          app-id: ${{ secrets.CHESAMEL_BOT_APP_ID }}
+          private-key: ${{ secrets.CHESAMEL_BOT_PRIVATE_KEY }}
+          permission-contents: write
+          permission-issues: write
+          permission-pull-requests: write
+
+      - name: API budget at the start (#433)
+        if: always() && steps.token.outputs.token != ''
+        uses: JagpalSinghKooner/chesamel/.github/actions/api-budget@main
+        with:
+          token: ${{ steps.token.outputs.token }}
+          app: ${{ steps.token.outputs.app-slug }}
+          when: start
+
+      - uses: actions/checkout@v7
+        with:
+          ref: main
+          token: ${{ steps.token.outputs.token }}
+          fetch-depth: 0
+          # harness-only (#630)
+          # The model never pushes; the push job does.
+          persist-credentials: false
+          # end harness-only
+
+      # A build exits at once if its ticket already has an open pull request or
+      # a branch; a rebase or fix needs its pull request.
+      - name: Check for existing work
+        id: guard
+        env:
+          GH_TOKEN: ${{ steps.token.outputs.token }}
+          TICKET: ${{ inputs.ticket }}
+          MODE: ${{ inputs.mode }}
+        run: |
+          branches=$(git ls-remote --heads origin | sed 's#.*refs/heads/##' | grep -E "^${TICKET}-" | paste -sd, - || true)
+          pr=$(gh pr list --state open --limit 200 --json number,headRefName --jq "[.[] | select(.headRefName | startswith(\"${TICKET}-\"))][0] // empty")
+          if [ "$MODE" = build ]; then
+            if [ -n "$branches" ] || [ -n "$pr" ]; then
+              echo "skipped=a pull request or branch already exists (${branches:-none})" >> "$GITHUB_OUTPUT"
+              echo "::notice::#$TICKET already has work: ${branches:-} ${pr:-}"
+            fi
+          else
+            [ -n "$pr" ] || { echo "::error::No open pull request for #$TICKET"; exit 1; }
+            echo "pr=$(jq -r .number <<<"$pr")" >> "$GITHUB_OUTPUT"
+            echo "branch=$(jq -r .headRefName <<<"$pr")" >> "$GITHUB_OUTPUT"
+          fi
+
+      - uses: actions/setup-node@v7
+        if: steps.guard.outputs.skipped == ''
+        with:
+          node-version-file: .node-version
+          cache: npm
+
+      - uses: actions/setup-python@v7
+        if: steps.guard.outputs.skipped == ''
+        with:
+          python-version: '3.13'
+
+      - name: Install
+        if: steps.guard.outputs.skipped == ''
+        run: |
+          npm ci
+          npx playwright install --with-deps chromium
+          python3 -m pip install --quiet pillow
+          # #489: scripts/compress-video.mjs needs ffmpeg, which the runner
+          # image doesn't ship. The model never runs ffmpeg itself.
+          command -v ffmpeg || { sudo apt-get update -qq && sudo apt-get install -y --no-install-recommends ffmpeg; }
+          ffmpeg -hide_banner -version | sed -n 1p
+          git config user.name 'chesamel-bot[bot]'
+          git config user.email '362847753+chesamel-bot[bot]@users.noreply.github.com'
+          echo .site-agent/ >> .git/info/exclude
+
+      # Decision 5: the body only if the Project Manager or chesamel-bot wrote
+      # it, and only their comments. The model is told to read nothing else.
+      - name: Write the context file
+        id: context
+        if: steps.guard.outputs.skipped == ''
+        env:
+          GITHUB_TOKEN: ${{ steps.token.outputs.token }}
+          TICKET: ${{ inputs.ticket }}
+          ROLE: harness-developer
+          MODE: ${{ inputs.mode }}
+          PR_NUMBER: ${{ steps.guard.outputs.pr }}
+          BRANCH: ${{ steps.guard.outputs.branch }}
+          OUT: .site-agent/context.md
+        run: node .github/agents/context.ts
+
+      - name: Allowed commands
+        id: tools
+        if: steps.guard.outputs.skipped == ''
+        env:
+          TICKET: ${{ inputs.ticket }}
+          ROLE: harness-developer
+        run: node .github/agents/tools.ts
+
+      - name: Harness Developer
+        id: claude
+        if: steps.guard.outputs.skipped == ''
+        uses: anthropics/claude-code-action@v1
+        env:
+          GH_TOKEN: ${{ steps.token.outputs.token }}
+        with:
+          claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          github_token: ${{ steps.token.outputs.token }}
+          # The dispatcher starts this run with GITHUB_TOKEN (#17), so its actor is
+          # github-actions[bot], which the action refuses unless listed. Safe:
+          # only workflow_dispatch reaches this job, and its first step refuses
+          # any actor but the dispatcher, the Project Manager or chesamel-bot.
+          allowed_bots: chesamel-bot,chesamel-maintainer,github-actions
+          bot_name: chesamel-bot[bot]
+          bot_id: '362847753'
+          settings: ${{ steps.tools.outputs.settings }}
+          claude_args: --model ${{ vars.AGENT_MODEL }} --max-turns 300
+          prompt: |
+            Read .site-agent/context.md in full before anything else, then do the job it gives you, following its rules exactly. It is the only source for the ticket and its comments.
+
+      - name: Which cap was hit
+        id: cap
+        if: always() && steps.claude.outputs.execution_file != ''
+        env:
+          EXECUTION_FILE: ${{ steps.claude.outputs.execution_file }}
+        run: |
+          if grep -qE '"subtype"[[:space:]]*:[[:space:]]*"error_max_turns"' "$EXECUTION_FILE"; then
+            echo "cap=turns" >> "$GITHUB_OUTPUT"
+          fi
+
+      # #156: why the run ended (final message, turns, refused commands), never
+      # the transcript. Into the step summary, and to the report job for a stop.
+      # main's copy of the script, from its own checkout: the working tree is
+      # now the agent's branch. It never fails the job.
+      - name: main's run-summary script
+        if: always() && steps.claude.outputs.execution_file != ''
+        continue-on-error: true
+        uses: actions/checkout@v7
+        with:
+          ref: main
+          path: .run-summary
+          sparse-checkout: .github/agents
+          persist-credentials: false
+
+      - name: Run summary
+        id: summary
+        if: always() && steps.claude.outputs.execution_file != ''
+        continue-on-error: true
+        env:
+          EXECUTION_FILE: ${{ steps.claude.outputs.execution_file }}
+        run: node .run-summary/.github/agents/run-summary-step.ts
+
+      # harness-only (#630)
+      # The model's new commits leave the job as a bundle,
+      # with the pull request's title and body, for the push job. main's copy
+      # of the script, as the run summary's.
+      - name: Bundle the branch
+        id: bundle
+        if: steps.claude.outcome == 'success'
+        env:
+          TICKET: ${{ inputs.ticket }}
+          MODE: ${{ inputs.mode }}
+          BRANCH: ${{ steps.guard.outputs.branch }}
+        run: node .run-summary/.github/agents/harness-push.ts bundle
+
+      - uses: actions/upload-artifact@v7
+        if: steps.bundle.outputs.push == 'yes'
+        with:
+          name: harness-push-${{ inputs.ticket }}
+          path: |
+            .site-agent/push.bundle
+            .site-agent/pr-title.txt
+            .site-agent/pr.md
+          retention-days: 1
+          include-hidden-files: true
+          if-no-files-found: error
+      # end harness-only
+
+      - uses: actions/upload-artifact@v7
+        if: always() && steps.guard.outputs.skipped == ''
+        with:
+          name: screenshots-${{ inputs.ticket }}
+          path: scripts/measure-live/out/cmp/
+          retention-days: 14
+          if-no-files-found: ignore
+
+      - name: API budget at the end (#433)
+        if: always() && steps.token.outputs.token != ''
+        uses: JagpalSinghKooner/chesamel/.github/actions/api-budget@main
+        with:
+          token: ${{ steps.token.outputs.token }}
+          app: ${{ steps.token.outputs.app-slug }}
+          when: end
+
+  # Runs even when the work job hit its time cap. Never checks out the pull
+  # request: only main's .github/agents.
+  report:
+    name: Report
+    needs: [work, push]
+    if: always()
+    runs-on: ubuntu-latest
+    outputs:
+      wait: ${{ steps.closeout.outputs.wait }} # #322: a WaitPayload, base64
+    timeout-minutes: 70
+    environment: agents
+    permissions:
+      actions: read # the work job's run time, to name the time cap
+    steps:
+      # A job stopped by timeout-minutes may end as failure or cancelled, so
+      # the time cap is read from how long the work job ran.
+      - name: How long the work ran
+        id: time
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          minutes=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/jobs" --jq '.jobs[] | select(.name == "Work the ticket") | select(.started_at and .completed_at) | ((.completed_at | fromdateiso8601) - (.started_at | fromdateiso8601)) / 60 | floor' || echo 0)
+          echo "minutes=${minutes:-0}" >> "$GITHUB_OUTPUT"
+
+      - id: token
+        uses: actions/create-github-app-token@v3
+        with:
+          app-id: ${{ secrets.CHESAMEL_BOT_APP_ID }}
+          private-key: ${{ secrets.CHESAMEL_BOT_PRIVATE_KEY }}
+          permission-contents: write # repository_dispatch to free the slot
+          permission-issues: write
+          permission-pull-requests: write
+
+      - name: API budget at the start (#433)
+        if: always() && steps.token.outputs.token != ''
+        uses: JagpalSinghKooner/chesamel/.github/actions/api-budget@main
+        with:
+          token: ${{ steps.token.outputs.token }}
+          app: ${{ steps.token.outputs.app-slug }}
+          when: start
+
+      - uses: actions/checkout@v7
+        with:
+          ref: main
+          persist-credentials: false
+          sparse-checkout: .github/agents
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .node-version
+
+      - id: closeout
+        run: node .github/agents/report.ts
+        env:
+          WAITS: ${{ inputs.waits }} # #322
+          GITHUB_TOKEN: ${{ steps.token.outputs.token }}
+          TICKET: ${{ inputs.ticket }}
+          MODE: ${{ inputs.mode }}
+          RESULT: ${{ needs.work.result }}
+          CAP: ${{ needs.work.outputs.cap }}
+          SUMMARY: ${{ needs.work.outputs.summary }}
+          MINUTES: ${{ steps.time.outputs.minutes }}
+          SKIPPED: ${{ needs.work.outputs.skipped }}
+          BODY_BEFORE: ${{ needs.work.outputs.body_before }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+          # #435: the work job's log, to tell GitHub's API limit from a real failure (actions: read above)
+          JOB_TOKEN: ${{ github.token }}
+          ROLE: harness-developer
+
+      - name: API budget at the end (#433)
+        if: always() && steps.token.outputs.token != ''
+        uses: JagpalSinghKooner/chesamel/.github/actions/api-budget@main
+        with:
+          token: ${{ steps.token.outputs.token }}
+          app: ${{ steps.token.outputs.app-slug }}
+          when: end
+
+  # Q7, decision 17: a script job, never the agent, marks the new head so #24
+  # doesn't count it as a fix round. The only job here with Checks write.
+  mark-rebase:
+    name: Mark the rebase
+    needs: [work, push]
+    if: inputs.mode == 'rebase' && needs.work.result == 'success' && needs.work.outputs.skipped == '' && needs.push.result == 'success'
+    runs-on: ubuntu-latest
+    timeout-minutes: 70
+    environment: agents
+    permissions: {}
+    steps:
+      - id: token
+        uses: actions/create-github-app-token@v3
+        with:
+          app-id: ${{ secrets.CHESAMEL_BOT_APP_ID }}
+          private-key: ${{ secrets.CHESAMEL_BOT_PRIVATE_KEY }}
+          permission-checks: write
+          permission-pull-requests: read
+
+      - name: API budget at the start (#433)
+        if: always() && steps.token.outputs.token != ''
+        uses: JagpalSinghKooner/chesamel/.github/actions/api-budget@main
+        with:
+          token: ${{ steps.token.outputs.token }}
+          app: ${{ steps.token.outputs.app-slug }}
+          when: start
+
+      - uses: actions/checkout@v7
+        with:
+          ref: main
+          persist-credentials: false
+          sparse-checkout: .github/agents
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .node-version
+
+      - run: node .github/agents/mark-rebase.ts
+        env:
+          GITHUB_TOKEN: ${{ steps.token.outputs.token }}
+          TICKET: ${{ inputs.ticket }}
+
+      - name: API budget at the end (#433)
+        if: always() && steps.token.outputs.token != ''
+        uses: JagpalSinghKooner/chesamel/.github/actions/api-budget@main
+        with:
+          token: ${{ steps.token.outputs.token }}
+          app: ${{ steps.token.outputs.app-slug }}
+          when: end
+
+  # harness-only (#630)
+  # ADR-0013 decision 2: pushes the work job's bundle.
+  # The one place chesamel-maintainer's key is minted, and only once the
+  # `agents` environment is shown to let `main` alone deploy. chesamel-bot's
+  # token reads and comments, and opens the pull request.
+  push:
+    name: Push the branch
+    needs: work
+    if: needs.work.result == 'success' && needs.work.outputs.push == 'yes'
+    runs-on: ubuntu-latest
+    timeout-minutes: 70
+    environment: agents
+    permissions:
+      actions: read # the gate reads the agents environment's deployment branches
+    steps:
+      - id: token
+        uses: actions/create-github-app-token@v3
+        with:
+          app-id: ${{ secrets.CHESAMEL_BOT_APP_ID }}
+          private-key: ${{ secrets.CHESAMEL_BOT_PRIVATE_KEY }}
+          permission-issues: write
+          permission-pull-requests: write
+
+      - name: API budget at the start (#433)
+        if: always() && steps.token.outputs.token != ''
+        uses: JagpalSinghKooner/chesamel/.github/actions/api-budget@main
+        with:
+          token: ${{ steps.token.outputs.token }}
+          app: ${{ steps.token.outputs.app-slug }}
+          when: start
+
+      - uses: actions/checkout@v7
+        with:
+          ref: main
+          fetch-depth: 0
+          persist-credentials: false
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .node-version
+
+      - uses: actions/download-artifact@v7
+        with:
+          name: harness-push-${{ inputs.ticket }}
+          path: ${{ runner.temp }}/harness-push
+
+      # Before the key: only `main` may use the agents environment, or stop
+      # (needs-human), and a setting no token here can read asks (needs-info).
+      - name: Only main may use the key
+        id: gate
+        env:
+          GITHUB_TOKEN: ${{ steps.token.outputs.token }}
+          JOB_TOKEN: ${{ github.token }}
+          TICKET: ${{ inputs.ticket }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: node .github/agents/harness-push.ts gate
+
+      - id: maintainer
+        if: steps.gate.outputs.ok == 'true'
+        uses: actions/create-github-app-token@v3
+        with:
+          app-id: ${{ secrets.CHESAMEL_MAINTAINER_APP_ID }}
+          private-key: ${{ secrets.CHESAMEL_MAINTAINER_PRIVATE_KEY }}
+          permission-contents: write
+          permission-workflows: write
+
+      # A fast-forward only, never forced, and only to `<n>-<slug>`.
+      - name: Push the branch
+        if: steps.gate.outputs.ok == 'true'
+        env:
+          TICKET: ${{ inputs.ticket }}
+          BRANCH: ${{ needs.work.outputs.branch }}
+          BUNDLE: ${{ runner.temp }}/harness-push/push.bundle
+          PUSH_URL: https://x-access-token:${{ steps.maintainer.outputs.token }}@github.com/${{ github.repository }}.git
+        run: node .github/agents/harness-push.ts push
+
+      - name: Open the pull request
+        if: steps.gate.outputs.ok == 'true' && inputs.mode == 'build'
+        env:
+          GITHUB_TOKEN: ${{ steps.token.outputs.token }}
+          TICKET: ${{ inputs.ticket }}
+          BRANCH: ${{ needs.work.outputs.branch }}
+          TITLE_FILE: ${{ runner.temp }}/harness-push/pr-title.txt
+          BODY_FILE: ${{ runner.temp }}/harness-push/pr.md
+        run: node .github/agents/harness-push.ts open-pr
+
+      - name: A failed push stops the ticket
+        if: failure()
+        env:
+          GH_TOKEN: ${{ steps.token.outputs.token }}
+          TICKET: ${{ inputs.ticket }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          gh issue edit "$TICKET" --repo "$GITHUB_REPOSITORY" --add-label needs-human
+          gh issue comment "$TICKET" --repo "$GITHUB_REPOSITORY" --body "@JagpalSinghKooner, the Harness Developer's push job failed, so its work on #$TICKET isn't pushed (or its pull request isn't open). The error is in the run: $RUN_URL
+
+          Take \`needs-human\` off, or comment here, to restart it from the latest \`main\` (Q14)."
+
+      - name: API budget at the end (#433)
+        if: always() && steps.token.outputs.token != ''
+        uses: JagpalSinghKooner/chesamel/.github/actions/api-budget@main
+        with:
+          token: ${{ steps.token.outputs.token }}
+          app: ${{ steps.token.outputs.app-slug }}
+          when: end
+  # end harness-only
+
+  # #322: a run that ended on the Claude usage limit waits for the reset in
+  # usage-limit-wait.yml. No secret: this job's own token, which may only
+  # start workflows (never Contents write, so the Coordinator's rule holds).
+  usage-limit:
+    name: Wait for the usage limit
+    needs: report
+    if: always() && needs.report.outputs.wait != ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      actions: write # start usage-limit-wait.yml only
+    steps:
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          WAIT: ${{ needs.report.outputs.wait }}
+        run: |
+          gh workflow run usage-limit-wait.yml --repo "$GITHUB_REPOSITORY" --ref main -f payload="$(printf '%s' "$WAIT" | base64 -d)"

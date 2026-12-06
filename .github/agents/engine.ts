@@ -10,8 +10,9 @@
 //   report.ts      .github/workflows/role-developer.yml  caps, stops and freed slots
 //   mark-rebase.ts .github/workflows/role-developer.yml  the neutral `Rebase` check
 //
-// role-content-writer.yml (#80) and role-seo-specialist.yml (#82) run the same
-// four scripts with ROLE=content-writer and ROLE=seo-specialist.
+// role-content-writer.yml (#80), role-seo-specialist.yml (#82) and
+// role-harness-developer.yml (#630) run the same four scripts with
+// ROLE=content-writer, ROLE=seo-specialist and ROLE=harness-developer.
 //
 // The Reviewer's rules (#24) are in review-rules.ts, the Coordinator's (#79)
 // in coordinator-rules.ts.
@@ -182,7 +183,7 @@ export const roleTitle = (role: string) =>
  * rounds, restarts on an open pull request and rebases, each worked by the
  * ticket's own Role (#80 Q67).
  */
-export const PR_ROLES = ['developer', 'content-writer', 'seo-specialist'] as const;
+export const PR_ROLES = ['developer', 'content-writer', 'seo-specialist', 'harness-developer'] as const;
 
 /** The ticket's Role when it is one that opens pull requests, else null. */
 export const prRole = (labels: string[]): string | null => {
@@ -400,9 +401,26 @@ export function seoSpecialistTools(ticket: number) {
   return { allowed, banned };
 }
 
+/**
+ * The Harness Developer's tools (#630, ADR-0013 decision 1): the Developer's,
+ * minus opening a pull request, and never `git push`. The model only commits
+ * on its `<n>-<slug>` branch and writes the pull request's title and body to
+ * `.site-agent/`; the workflow's push job pushes the branch with
+ * chesamel-maintainer's key (workflow files need it) and opens the pull
+ * request with chesamel-bot's. A fix run still edits its body in place with
+ * `gh pr edit` (#337).
+ */
+export function harnessDeveloperTools(ticket: number) {
+  const dev = developerTools(ticket);
+  const allowed = dev.allowed.filter((a) => a !== 'Bash(gh pr create:*)');
+  const banned = [...dev.banned, 'Bash(git push:*)', 'Bash(gh pr create:*)'];
+  return { allowed, banned };
+}
+
 /** The allowed and banned tools for a Role that opens pull requests. */
 export function roleTools(role: string, ticket: number) {
   if (role === 'developer') return developerTools(ticket);
+  if (role === 'harness-developer') return harnessDeveloperTools(ticket);
   if (role === 'content-writer') return contentWriterTools(ticket);
   if (role === 'seo-specialist') return seoSpecialistTools(ticket);
   throw new Error(`No tool list for the ${role} Role`);
