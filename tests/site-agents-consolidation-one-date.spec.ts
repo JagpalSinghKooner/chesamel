@@ -48,6 +48,13 @@ test.describe('the workflow passes the daily check\'s date to both jobs', () => 
     expect(due).toContain('const name = today;');
   });
 
+  test('the daily check works the date out once and counts with it (#584)', () => {
+    const due = readFileSync('.github/agents/consolidation-due.ts', 'utf8');
+    expect(due.match(/todayUtc\(\)/g) ?? []).toHaveLength(1);
+    expect(due).toContain('const today = todayUtc();');
+    expect(due).toContain("runHiccups('HEAD', { closedCited, today })");
+  });
+
   test('the scripts count with todayUtc(), which reads TODAY', () => {
     expect(readFileSync('.github/agents/consolidation-apply.ts', 'utf8')).toContain('today: todayUtc()');
     expect(readFileSync('.github/agents/consolidation-git.ts', 'utf8')).toContain('todayFrom(process.env.TODAY)');

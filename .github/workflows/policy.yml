@@ -59,10 +59,14 @@ jobs:
     name: Re-check on main
     if: github.event_name == 'pull_request_review'
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 70 # #586: room to wait out the job token's API limit
     permissions:
       actions: write # workflow_dispatch of policy.yml on main
     steps:
+      # main's copy by its full path (#586), never the pull request's.
+      - name: gh waits out the API limit (#586)
+        uses: JagpalSinghKooner/chesamel/.github/actions/gh-api-limit@main
+
       - env:
           GH_TOKEN: ${{ github.token }}
           PR: ${{ github.event.pull_request.number }}

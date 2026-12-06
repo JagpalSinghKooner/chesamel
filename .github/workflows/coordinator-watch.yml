@@ -1,0 +1,38 @@
+name: Coordinator watch trigger
+
+# Starts the Coordinator's `watch` (#632, ADR-0013 decision 5) on events only,
+# never a schedule (#265): every label change on a ticket by the Project
+# Manager or chesamel-bot, and every failed Role run. The dispatcher starts
+# it after every merged pull request. role-coordinator.yml's one
+# `coordinator-watch` group and its 2-minute wait collapse a burst into about
+# one run.
+#
+# No secret and no checkout: it only starts role-coordinator.yml on main by
+# workflow_dispatch with its own GITHUB_TOKEN (actions: write), as the
+# dispatcher starts every Role. No pull_request_target, so no Actions policy
+# (#264). The Coordinator's own runs are not watched, so a failed watch never
+# starts another.
+
+on:
+  issues:
+    types: [labeled, unlabeled]
+  workflow_run:
+    workflows: [Developer, Content Writer, SEO Specialist, Harness Developer, Designer]
+    types: [completed]
+
+permissions: {}
+
+jobs:
+  watch:
+    name: Start the Coordinator's watch
+    if: >-
+      (github.event_name == 'issues' && contains(fromJSON('["JagpalSinghKooner","chesamel-bot[bot]"]'), github.event.sender.login)) ||
+      (github.event_name == 'workflow_run' && github.event.workflow_run.conclusion == 'failure')
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      actions: write # start role-coordinator.yml only
+    steps:
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow run role-coordinator.yml --repo "$GITHUB_REPOSITORY" --ref main -f mode=watch

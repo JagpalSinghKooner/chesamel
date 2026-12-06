@@ -77,10 +77,10 @@ test.describe('bundle and push, against a local origin', () => {
   let root: string;
   let origin: string;
   const git = (cwd: string, ...args: string[]) => execFileSync('git', args, { cwd, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }).trim();
-  // #569: reads the bare origin by --git-dir, never with it as the working
-  // directory, which a runner with safe.bareRepository=explicit refuses.
-  const bare = (...args: string[]) => git(root, '--git-dir', origin, ...args);
-  const run =(cwd: string, cmd: string, env: Record<string, string>) => {
+  // Reads the bare origin by --git-dir, never by running inside it: a runner
+  // with safe.bareRepository=explicit refuses git run in a bare repository.
+  const bare = (...args: string[]) => git(root, `--git-dir=${origin}`, ...args);
+  const run = (cwd: string, cmd: string, env: Record<string, string>) => {
     const out = join(root, `out-${Math.random()}`);
     writeFileSync(out, '');
     const r = spawnSync(process.execPath, [script, cmd], { cwd, encoding: 'utf8', env: { ...process.env, GITHUB_OUTPUT: out, ...env } });
