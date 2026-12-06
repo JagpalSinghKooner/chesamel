@@ -4,7 +4,7 @@ title: What We Do
 hero:
   title: What We Do
   links:
-    - { label: Let's Chat, href: /contact/ }
+    - { label: Talk to Chesamel, href: /contact/ }
 sections:
   - type: intro
     heading: Four transformation pillars. One integrated model.
@@ -14,7 +14,7 @@ sections:
       - We help organisations solve challenges across marketing, digital, workforce, and investment and impact. Chesamel combines strategy, delivery, and AI-enabled embedded talent programs so businesses can shift from insights to delivery with knowledge, speed, and control. Need a concise path to identify where to focus?
       - Our exploratory assessments can uncover gaps, priorities, and concrete recommendations on how to unlock capabilities for your business or project across any of our four pillars.
     links:
-      - { label: Book an Exploratory Assessment, href: /contact/, tone: light }
+      - { label: Talk to Chesamel, href: /contact/, tone: light }
   - type: stats
     space: 46/105
     items:
