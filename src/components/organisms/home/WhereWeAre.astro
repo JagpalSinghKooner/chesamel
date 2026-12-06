@@ -4,6 +4,7 @@
 // Netherlands, Bulgaria, Turkey, UAE and Japan with links to "#", and linked
 // USA and UK to addresses that 404; those links are gone (#6).
 // The map is the live site's inline SVG, redrawn as circles (674 KB to 112 KB).
+// The text sits live's 2vw up to 24px under the heading (`mt-join-text`, #481).
 // No props.
 import { Button as FulldevButton } from '@/components/ui/button';
 import Band from '../../atoms/Band.astro';
@@ -21,7 +22,7 @@ const countries = ['USA', 'UK', 'Portugal', 'Sweden', 'Saudi Arabia'];
     <div class="flex flex-col gap-8 lg:flex-row lg:justify-between">
       <div>
         <Heading level={2} look="heading-2" id="where-we-are" class="text-body-on-dark">Where<br />we are</Heading>
-        <p class="mt-6 max-w-xs text-muted-on-dark">Explore our global presence and office locations.</p>
+        <p class="mt-join-text max-w-xs text-muted-on-dark">Explore our global presence and office locations.</p>
         <div class="mt-6"><Button href={contactLink.href} tone="primary">Get in Touch</Button></div>
       </div>
       <ul class="flex flex-wrap content-start gap-2 lg:max-w-md lg:justify-end">
