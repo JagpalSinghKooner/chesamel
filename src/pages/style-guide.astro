@@ -577,7 +577,7 @@ const brand = paletteValues(themeCss, 'brand');
         </Slider>
       </Container>
     </StyleGuideSample>
-    <StyleGuideSample title="Office card and contact details" text="An Office on Contact's Our Other Locations band, and the email, phones and social tiles under Contact's title." contained>
+    <StyleGuideSample title="Office card and contact details" text="An Office on Contact's Our Other Locations band, with its 46px arrow box, and the email, phones and social tiles under Contact's title. As live, only Qatar's card is a link (its name, stretched over the card)." contained>
       <div class="grid gap-6 md:grid-cols-2"><div class="bg-band-dark p-6"><OfficeCard office={(await getOffices())[1]!} headingLevel={4} /></div><ContactDetails /></div>
     </StyleGuideSample>
     <StyleGuideSample title="Team Member card" text="With a bio, as on Our Team: read full bio opens it in place, by mouse or keyboard, and closes it again." contained>
@@ -631,7 +631,7 @@ const brand = paletteValues(themeCss, 'brand');
               { title: 'Hybrid Workforce', paragraphs: ['A hybrid workforce that builds stronger teams.'], list: ['Talent Hub'], href: '/services/hybrid-workforce/', pillar: 'hybrid-workforce' },
             ],
           },
-          { type: 'joinUs', heading: '+ Join us (split)', text: 'Team photos pass beside the text.', layout: 'split', tone: 'deep', members: ['john-cofie', 'emma-cofie', 'calvin-reeves', 'arabella-warden'], links: [{ label: 'Our Team', href: '/who-we-are/our-team/', tone: 'light' }, { label: 'Careers', href: '/careers/', tone: 'primary' }] },
+          { type: 'joinUs', heading: '+ Join us (split)', text: 'Team photos pass beside the text. Hover one: its frame turns Indigo, the rings turn and the name and role fade in.', layout: 'split', tone: 'deep', members: ['christina-germino', 'olivia-bennett', 'izaac-nicholas-chong'], links: [{ label: 'Our Team', href: '/who-we-are/our-team/', tone: 'light' }, { label: 'Careers', href: '/careers/', tone: 'primary' }] },
           { type: 'joinUs', heading: 'Join us (full)', text: 'Under a full-width photo.', layout: 'full', tone: 'deep', members: [], links: [{ label: 'Get in touch', href: '/contact/' }] },
           { type: 'newsletter', eyebrow: '/ keep up-to-date', heading: 'Join our Community', social: true },
           { type: 'offices', eyebrow: '/ our worldwide office locations', heading: 'Our Other Locations', text: 'The head office over its map, then the others.' },

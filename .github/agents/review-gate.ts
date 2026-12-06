@@ -21,7 +21,7 @@ import { appendFileSync, readFileSync } from 'node:fs';
 import { AGENT_PR, ticketOf } from './engine.ts';
 import { isDocsOnly, type ChangedFile } from './docs-only.ts';
 import { all, api, post } from './github.ts';
-import { AGENT_REVIEW, BOT_APP, REVIEWED_AUTHORS, ciGreen, couldNotRunPolicy, fromPolicySource, hasRealReview, policyAction, policyRunId, redReasons, shouldRetry, unreadablePolicyRun, type CheckRun } from './review-rules.ts';
+import { AGENT_REVIEW, BOT_APP, REVIEWED_AUTHORS, alreadyRerunning, ciGreen, couldNotRunPolicy, fromPolicySource, hasRealReview, policyAction, policyRunId, redReasons, shouldRetry, unreadablePolicyRun, type CheckRun } from './review-rules.ts';
 
 interface Pull {
   number: number;
@@ -76,7 +76,13 @@ async function main() {
   // Q7: one retry of a red first attempt, before anything counts.
   const run = event.workflow_run;
   if (!manual && shouldRetry(run.conclusion, Number(run.run_attempt), false)) {
-    await post(`/actions/runs/${run.id}/rerun-failed-jobs`, {});
+    try {
+      await post(`/actions/runs/${run.id}/rerun-failed-jobs`, {});
+    } catch (e) {
+      // #474: a sweep re-ran it first; GitHub refusing a second re-run while it runs counts as done.
+      if (!alreadyRerunning(e)) throw e;
+      return say(`CI was ${run.conclusion} on ${sha.slice(0, 7)} (#${number}); its failed jobs are already re-running (#474)`);
+    }
     return say(`CI was ${run.conclusion} on ${sha.slice(0, 7)} (#${number}); re-ran its failed jobs once (Q7)`);
   }
 
@@ -95,7 +101,13 @@ async function main() {
     const run = await api<{ id: number; run_attempt: number; status: string }>(`/actions/runs/${policyId}`).catch(() => null);
     const action = policyAction(checks, run ? { id: run.id, attempt: Number(run.run_attempt), status: run.status } : unreadablePolicyRun(policyId));
     if (action?.do === 'retry-policy') {
-      await post(`/actions/runs/${action.run}/rerun-failed-jobs`, {});
+      try {
+        await post(`/actions/runs/${action.run}/rerun-failed-jobs`, {});
+      } catch (e) {
+        // #474: a sweep re-ran it first; GitHub refusing a second re-run while it runs counts as done.
+        if (!alreadyRerunning(e)) throw e;
+        return say(`#${number} at ${sha.slice(0, 7)}: its \`Policy check\` couldn't run; Policy run ${action.run} is already re-running (#474), no review until it finishes`);
+      }
       return say(`#${number} at ${sha.slice(0, 7)}: its \`Policy check\` couldn't run; re-ran Policy run ${action.run} once (#371), no review until it finishes`);
     }
     if (action?.do === 'wait-policy') return say(`#${number} at ${sha.slice(0, 7)}: ${action.why}; no review until it finishes (#371)`);

@@ -80,6 +80,7 @@ jobs:
         uses: JagpalSinghKooner/chesamel/.github/actions/api-budget@main
         with:
           token: ${{ steps.token.outputs.token }}
+          app: ${{ steps.token.outputs.app-slug }}
           when: start
 
       - uses: actions/checkout@v7
@@ -219,6 +220,7 @@ jobs:
         uses: JagpalSinghKooner/chesamel/.github/actions/api-budget@main
         with:
           token: ${{ steps.token.outputs.token }}
+          app: ${{ steps.token.outputs.app-slug }}
           when: end
 
   # Runs even when the work job hit its time cap. Never checks out the pull
@@ -259,6 +261,7 @@ jobs:
         uses: JagpalSinghKooner/chesamel/.github/actions/api-budget@main
         with:
           token: ${{ steps.token.outputs.token }}
+          app: ${{ steps.token.outputs.app-slug }}
           when: start
 
       - uses: actions/checkout@v7
@@ -320,6 +323,7 @@ jobs:
         uses: JagpalSinghKooner/chesamel/.github/actions/api-budget@main
         with:
           token: ${{ steps.token.outputs.token }}
+          app: ${{ steps.token.outputs.app-slug }}
           when: end
 
   # Q7, decision 17: a script job, never the agent, marks the new head so #24
@@ -346,6 +350,7 @@ jobs:
         uses: JagpalSinghKooner/chesamel/.github/actions/api-budget@main
         with:
           token: ${{ steps.token.outputs.token }}
+          app: ${{ steps.token.outputs.app-slug }}
           when: start
 
       - uses: actions/checkout@v7
@@ -368,6 +373,7 @@ jobs:
         uses: JagpalSinghKooner/chesamel/.github/actions/api-budget@main
         with:
           token: ${{ steps.token.outputs.token }}
+          app: ${{ steps.token.outputs.app-slug }}
           when: end
 
   # #322: a run that ended on the Claude usage limit waits for the reset in

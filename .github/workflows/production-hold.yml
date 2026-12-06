@@ -165,6 +165,7 @@ jobs:
         uses: JagpalSinghKooner/chesamel/.github/actions/api-budget@main
         with:
           token: ${{ steps.token.outputs.token }}
+          app: ${{ steps.token.outputs.app-slug }}
           when: start
 
       - uses: actions/checkout@v7
@@ -188,4 +189,5 @@ jobs:
         uses: JagpalSinghKooner/chesamel/.github/actions/api-budget@main
         with:
           token: ${{ steps.token.outputs.token }}
+          app: ${{ steps.token.outputs.app-slug }}
           when: end

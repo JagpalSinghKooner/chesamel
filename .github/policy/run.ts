@@ -39,7 +39,7 @@ import {
 } from './policy.ts';
 import { readHold, type Hold } from './hold.ts';
 import { isContentFile, ticketOf, type ScopeInput, type Scopes } from './scope.ts';
-import { withRetry } from './retry.ts';
+import { withRetry, withRetryUnlessApplied } from './retry.ts';
 import { fetchWithLimit } from './rate-limit.ts';
 // #466: fetchWithLimit() counts every attempt for the run's summary line, each retry included.
 import { printCallCountAtExit } from './call-count.ts';
@@ -60,11 +60,21 @@ printCallCountAtExit();
 const API = 'https://api.github.com';
 const headers = { authorization: `Bearer ${token}`, accept: 'application/vnd.github+json', 'x-github-api-version': '2022-11-28' };
 
-async function api<T>(path: string, init: RequestInit = {}): Promise<T> {
-  // #371: a 5xx is tried again, up to 3 tries in all. #435: a refusal for
-  // GitHub's API limit (the job token's 1,000 an hour) waits for the reset once.
-  const res = await withRetry(() => fetchWithLimit(`${API}${path}`, { ...init, headers: { ...headers, ...(init.headers ?? {}) } }));
-  if (!res.ok) throw new Error(`${init.method ?? 'GET'} ${path}: ${res.status} ${await res.text()}`);
+/**
+ * #371: a read's 5xx is tried again, up to 3 tries in all. #474: only a read
+ * (a GET, or `read` for the GraphQL query): a write GitHub may have applied
+ * before its 5xx is sent once. #435: every call, a write included, waits for
+ * the reset once when GitHub refuses it for its API limit (the job token's
+ * 1,000 an hour), since a refusal is never applied.
+ */
+async function api<T>(path: string, init: RequestInit = {}, read = (init.method ?? 'GET') === 'GET'): Promise<T> {
+  const req = { ...init, headers: { ...headers, ...(init.headers ?? {}) } };
+  const res = read ? await withRetry(() => fetchWithLimit(`${API}${path}`, req)) : await fetchWithLimit(`${API}${path}`, req);
+  return parse<T>(res, init.method ?? 'GET', path);
+}
+
+async function parse<T>(res: Response, method: string, path: string): Promise<T> {
+  if (!res.ok) throw new Error(`${method} ${path}: ${res.status} ${await res.text()}`);
   return (res.headers.get('content-type') ?? '').includes('json') ? ((await res.json()) as T) : ((await res.text()) as T);
 }
 
@@ -79,7 +89,8 @@ async function all<T>(path: string, cap: number): Promise<T[]> {
 }
 
 async function graphql<T>(query: string, variables: Record<string, unknown>): Promise<T | null> {
-  const res = await api<{ data?: T; errors?: unknown }>('/graphql', { method: 'POST', body: JSON.stringify({ query, variables }) });
+  // A query only reads, so it is retried as a GET is (#474).
+  const res = await api<{ data?: T; errors?: unknown }>('/graphql', { method: 'POST', body: JSON.stringify({ query, variables }) }, true);
   return res.data ?? null;
 }
 
@@ -239,11 +250,16 @@ function postCheck(sha: string, conclusion: string, output: { title: string; sum
 }
 
 async function commentOnce(risky: string[]) {
-  const comments = await all<{ body: string }>(`/repos/${repo}/issues/${number}/comments`, 1000);
-  if (comments.some((c) => c.body.includes(COMMENT_MARKER))) return;
+  const path = `/repos/${repo}/issues/${number}/comments`;
+  const marked = async () => (await all<{ body: string }>(path, 1000)).some((c) => c.body.includes(COMMENT_MARKER));
+  if (await marked()) return;
   const list = risky.map((f) => `- \`${f}\``).join('\n');
   const body = `${COMMENT_MARKER}\n@${PROJECT_MANAGER}, this pull request touches a path on your list (#16, #430: a gate, a deleted or renamed page, URLs and redirects, or forms and HubSpot), so it waits for your approving review on its current head commit. A green \`Agent review\` doesn't clear it. A later push needs a fresh approval.\n\nPaths:\n${list}`;
-  await api(`/repos/${repo}/issues/${number}/comments`, { method: 'POST', body: JSON.stringify({ body }) });
+  // #474: a 5xx may come after GitHub posted it, so each retry first looks for the marker again.
+  const req = { method: 'POST', headers, body: JSON.stringify({ body }) };
+  const res = await withRetryUnlessApplied(() => fetchWithLimit(`${API}${path}`, req), marked);
+  if (res) await parse(res, 'POST', path);
+  else console.log(`::notice::The approval comment on #${number} was already posted (GitHub answered 5xx after applying it, #474)`);
 }
 
 await main();

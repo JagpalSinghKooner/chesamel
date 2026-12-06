@@ -16,12 +16,17 @@
 // "Last updated", above the compared sections, so a new count alone never
 // edits the issue (decided with the Project Manager, 5 Dec 2026). Crossing
 // 500 left, either way, does: the warning always shows.
+//
+// #465: the status job writes with chesamel-ops (.github/agents/apps.ts), so
+// the line shows both Apps, one line each, and warns under 500 for either.
+// Until chesamel-ops exists its line says so, and its jobs spend chesamel-bot's.
 
 import { BOT, IN_PROGRESS, PRODUCTION_RED, READY, notFrontier, roleOf, roleTitle, type Ticket } from './engine.ts';
 import { APPROVAL_ONLY_MARKER, MAX_ROUNDS, quiet } from './review-rules.ts';
 import { productionSection } from './production-rules.ts';
 // #433: the same words as every App-token job's run summary.
 import { apiText, low } from '../actions/api-budget/budget.mjs';
+import { BOT_LOGIN, BOT_SLUG, OPS_LOGIN, OPS_SLUG } from './apps.ts';
 
 /**
  * #430: a `Policy check` summary carries this beside `APPROVAL_ONLY_MARKER`
@@ -107,6 +112,9 @@ export interface Budget {
   reset: number;
 }
 
+/** chesamel-ops's allowance, or `missing` before the App exists (#465). */
+export type OpsBudget = Budget | null | 'missing';
+
 export interface StatusInput {
   /** Now (ISO): only the Harness window and Consolidation's age use it. */
   now: string;
@@ -115,6 +123,12 @@ export interface StatusInput {
    * always sets it; left out, the line is too.
    */
   api?: Budget | null;
+  /**
+   * chesamel-ops's allowance (#465): null when the reading failed, `missing`
+   * while the App doesn't exist yet (the status job's token is then
+   * chesamel-bot's). Left out, the line shows chesamel-bot's alone, as #433 did.
+   */
+  opsApi?: OpsBudget;
   waiting: Waiting[];
   inFlight: Flight[];
   /** Every open `ready-for-agent` ticket, with its open blockers. */
@@ -272,14 +286,25 @@ export function sections(input: StatusInput): string {
   ].join('\n\n');
 }
 
-export function body(sectionsText: string, updated: string, api?: Budget | null, stored?: Stored): string {
-  const line = api === undefined ? '' : `${apiLine(api)}\n\n`;
+export function body(sectionsText: string, updated: string, api?: Budget | null, opsApi?: OpsBudget, stored?: Stored): string {
+  const line = api === undefined ? '' : `${apiLine(api, opsApi)}\n\n`;
   const kept = stored === undefined ? '' : `${storedLine(stored)}\n`;
   return `_Last updated ${when(updated)}. Kept current by \`status.yml\`; it never comments._\n\n${line}${kept}${MARKER}\n\n${sectionsText}\n`;
 }
 
-/** The API line (#433): a warning under 500 left. */
-export const apiLine = (api: Budget | null): string => apiText(api);
+/**
+ * The API line (#433): a warning under 500 left. With chesamel-ops's
+ * allowance too (#465), one line per App, each naming it.
+ */
+export function apiLine(api: Budget | null, opsApi?: OpsBudget): string {
+  if (opsApi === undefined) return apiText(api);
+  const ops = opsApi === 'missing' ? `not set up yet: its jobs spend ${BOT_SLUG}'s calls (#465).` : apiText(opsApi, OPS_SLUG);
+  return `${BOT_SLUG}: ${apiText(api, BOT_SLUG)}  \n${OPS_SLUG}: ${ops}`;
+}
+
+/** Whether either App's allowance is low enough to warn about (#433, #465). */
+export const warnsFor = (input: Pick<StatusInput, 'api' | 'opsApi'>): boolean =>
+  [input.api, input.opsApi].some((b) => b != null && b !== 'missing' && low(b));
 
 /** Whether a body status.ts wrote shows the API warning, above the compared sections. */
 export function warnsApi(old: string | null | undefined): boolean {
@@ -297,11 +322,12 @@ export function sectionsOf(old: string | null | undefined): string | null {
 
 /**
  * The status issue among open issues labelled `status`: the oldest written by
- * chesamel-bot (GraphQL names it `chesamel-bot`, REST `chesamel-bot[bot]`).
- * Anyone else's is ignored.
+ * chesamel-bot or chesamel-ops (GraphQL names them `chesamel-bot`, REST
+ * `chesamel-bot[bot]`). Anyone else's is ignored.
  */
 export function pickIssue<T extends { number: number; author: string }>(issues: T[]): T | null {
-  const ours = issues.filter((i) => i.author === BOT || `${i.author}[bot]` === BOT);
+  // #465: chesamel-ops writes it now, so an issue either App opened counts.
+  const ours = issues.filter((i) => [BOT_LOGIN, OPS_LOGIN].some((login) => i.author === login || `${i.author}[bot]` === login));
   return ours.sort((a, b) => a.number - b.number)[0] ?? null;
 }
 
@@ -312,11 +338,11 @@ export function pickIssue<T extends { number: number; author: string }>(issues: 
  */
 export function nextBody(old: string | null | undefined, input: StatusInput): string | null {
   const now = sections(input);
-  const warning = input.api !== undefined && warnsApi(old) !== (input.api !== null && low(input.api));
+  const warning = input.api !== undefined && warnsApi(old) !== warnsFor(input);
   // #458: new stored values are kept even when the sections read the same, or
   // the next run would read them again.
   const kept = input.stored !== undefined && storedLineOf(old) !== storedLine(input.stored);
-  return sectionsOf(old) === now.trim() && !warning && !kept ? null : body(now, input.now, input.api, input.stored);
+  return sectionsOf(old) === now.trim() && !warning && !kept ? null : body(now, input.now, input.api, input.opsApi, input.stored);
 }
 
 // ---------------------------------------------------------------- reading less (#434)

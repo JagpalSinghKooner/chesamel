@@ -84,6 +84,7 @@ jobs:
         uses: JagpalSinghKooner/chesamel/.github/actions/api-budget@main
         with:
           token: ${{ steps.token.outputs.token }}
+          app: ${{ steps.token.outputs.app-slug }}
           when: start
 
       - uses: actions/checkout@v7
@@ -194,6 +195,7 @@ jobs:
         uses: JagpalSinghKooner/chesamel/.github/actions/api-budget@main
         with:
           token: ${{ steps.token.outputs.token }}
+          app: ${{ steps.token.outputs.app-slug }}
           when: end
 
   apply:
@@ -232,6 +234,7 @@ jobs:
         uses: JagpalSinghKooner/chesamel/.github/actions/api-budget@main
         with:
           token: ${{ steps.token.outputs.token }}
+          app: ${{ steps.token.outputs.app-slug }}
           when: start
 
       - uses: actions/checkout@v7
@@ -278,6 +281,7 @@ jobs:
         uses: JagpalSinghKooner/chesamel/.github/actions/api-budget@main
         with:
           token: ${{ steps.token.outputs.token }}
+          app: ${{ steps.token.outputs.app-slug }}
           when: end
 
   # #322: a run that ended on the Claude usage limit waits for the reset in

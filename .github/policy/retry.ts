@@ -1,7 +1,10 @@
 // #371: the policy job's GitHub calls, retried when GitHub answers 5xx (a
 // 502 from `GET /actions/runs/…/jobs` on #353's head 81bb31c turned the check
 // "could not run", and `Agent review` red, for a GitHub outage). run.ts sends
-// both of its calls through here: its own api() and the raw read of a file.
+// its reads through here: its own api()'s GETs and GraphQL read, and the raw
+// read of a file. #474: never a write, which GitHub may have applied before
+// its 5xx: the Policy check's POST isn't retried, and the approval comment
+// goes through withRetryUnlessApplied(), which looks for it before each retry.
 // The policy job checks out .github/policy/ alone, so this can't use
 // .github/agents/github.ts.
 
@@ -43,4 +46,29 @@ export async function withRetry(call: () => Promise<Response>, o: { tries?: numb
     log(`::notice::GitHub answered ${res ? res.status : `with an error (${(error as Error)?.message ?? error})`}; try ${attempt + 1} of ${tries} in ${wait / 1000}s (#371)`);
     await sleep(wait);
   }
+}
+
+/**
+ * #474: withRetry() for a write GitHub may have applied before answering 5xx
+ * (or dropping the connection). Before each retry it asks `applied()` (the
+ * approval comment: is its marker there now?) and stops, returning null, when
+ * it is, so a retry never makes a second copy. `applied()` failing counts as a
+ * failed try, so nothing is written blind. Otherwise as withRetry().
+ */
+export async function withRetryUnlessApplied(
+  call: () => Promise<Response>,
+  applied: () => Promise<boolean>,
+  o: Parameters<typeof withRetry>[1] = {},
+): Promise<Response | null> {
+  let tried = false;
+  let found = false;
+  const res = await withRetry(async () => {
+    if (tried && (await applied())) {
+      found = true;
+      return new Response(null, { status: 204 });
+    }
+    tried = true;
+    return call();
+  }, o);
+  return found ? null : res;
 }

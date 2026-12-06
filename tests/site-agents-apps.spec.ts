@@ -1,0 +1,77 @@
+import { test, expect } from '@playwright/test';
+import { readdirSync, readFileSync } from 'node:fs';
+import { ALLOWANCE_TOKENS, JOBS, SECRETS, type App } from '../.github/agents/apps.ts';
+
+// #465 (ADR-0012 decision 8): every workflow job that mints an App token is
+// on the map in .github/agents/apps.ts, with that App's secrets, so a new job
+// can't spend the wrong App's 5,000 calls an hour without saying so.
+
+const MINT = 'uses: actions/create-github-app-token@';
+const files = readdirSync('.github/workflows').filter((f) => f.endsWith('.yml'));
+
+// The same parsing as tests/site-agents-api-budget.spec.ts.
+function jobs(text: string): { name: string; steps: string[] }[] {
+  const body = text.slice(text.indexOf('\njobs:\n'));
+  return body
+    .split(/\n(?=  [A-Za-z0-9_-]+:\s*\n)/)
+    .slice(1)
+    .map((job) => ({
+      name: job.match(/^ {2}([A-Za-z0-9_-]+):/)![1],
+      steps: job.split(/\n(?= {6}- )/).slice(1),
+    }));
+}
+
+const mints = files.flatMap((file) =>
+  jobs(readFileSync(`.github/workflows/${file}`, 'utf8')).flatMap((job) =>
+    job.steps
+      .filter((s) => s.includes(MINT))
+      .map((step) => ({ job: `${file}:${job.name}`, id: step.match(/^ {6}- id: ([A-Za-z0-9_-]+)\n/)?.[1] ?? '', step })),
+  ),
+);
+
+const tokens = mints.filter((m) => m.id === 'token');
+const extra = mints.filter((m) => m.id !== 'token');
+const value = (step: string, key: string) => step.match(new RegExp(`^ {10}${key}: (.*)$`, 'm'))?.[1].trim();
+
+test('apps: every mint step has an id', () => {
+  expect(mints.filter((m) => !m.id).map((m) => m.job)).toEqual([]);
+});
+
+test('apps: the map names exactly the jobs that mint a token, once each', () => {
+  expect(tokens.map((m) => m.job).sort()).toEqual(Object.keys(JOBS).sort());
+  expect(new Set(tokens.map((m) => m.job)).size).toBe(tokens.length);
+  expect(extra.map((m) => `${m.job}:${m.id}`).sort()).toEqual(Object.keys(ALLOWANCE_TOKENS).sort());
+});
+
+test('apps: chesamel-ops runs the status, Diary and Consolidation-read jobs only (#465 decision 2)', () => {
+  const ops = Object.entries(JOBS)
+    .filter(([, app]) => app === 'ops')
+    .map(([job]) => job)
+    .sort();
+  expect(ops).toEqual(['consolidation.yml:work', 'diary.yml:record', 'status.yml:status']);
+});
+
+for (const m of mints) {
+  const app: App | undefined = m.id === 'token' ? JOBS[m.job] : ALLOWANCE_TOKENS[`${m.job}:${m.id}`];
+  test(`apps: ${m.job} ${m.id} mints with ${app ?? 'an App not on the map'}'s secrets`, () => {
+    expect(app).toBeDefined();
+    expect(value(m.step, 'app-id')).toBe(SECRETS[app!].appId);
+    expect(value(m.step, 'private-key')).toBe(SECRETS[app!].privateKey);
+  });
+}
+
+for (const m of extra) {
+  test(`apps: ${m.job} ${m.id} only reads an allowance`, () => {
+    const permissions = m.step.match(/^ {10}permission-[a-z-]+: .*$/gm)?.map((l) => l.trim().replace(/\s+#.*$/, ''));
+    expect(permissions).toEqual(['permission-metadata: read']);
+    expect(value(m.step, 'skip-token-revoke')).toBe('true');
+  });
+}
+
+test('apps: no workflow names another App\'s secrets (chesamel-maintainer and chesamel-reader stay on the Mac)', () => {
+  const known = new Set(Object.values(SECRETS).flatMap((s) => `${s.appId} ${s.privateKey}`.match(/CHESAMEL_[A-Z_]+/g)!));
+  for (const file of files) {
+    const named = readFileSync(`.github/workflows/${file}`, 'utf8').match(/secrets\.CHESAMEL_[A-Z_]+/g) ?? [];
+    expect(named.map((n) => n.slice('secrets.'.length)).filter((n) => !known.has(n)), file).toEqual([]);
+  }
+});
