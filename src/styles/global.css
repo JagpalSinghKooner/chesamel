@@ -525,6 +525,18 @@
     margin-top: calc(var(--spacing) * 6.25);
   }
   /*
+    Ticket 523: a Blog Post's body paragraphs sit 25px from what comes before
+    and after them, at every width, as live's (`measure.mjs
+    /what-can-programmatic-marketing-do-for-your-business/
+    /flex-index-flexible-workforce-planning/`: p mt 25px mb 25px at 1440px and
+    390px, the same 25px between a paragraph and a list). Headings keep their
+    own spacing (the rules above win).
+  */
+  [data-blog-body] > p + *,
+  [data-blog-body] > * + p {
+    margin-top: calc(var(--spacing) * 6.25);
+  }
+  /*
     Ticket 411: a paragraph after a list sits right under it, as live's
     (`measure.mjs /careers/account-director/`: last li mb 0, the next p mt 0,
     no gap at 1440px or 390px).
