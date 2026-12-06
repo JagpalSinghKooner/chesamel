@@ -229,8 +229,13 @@ const featured = (first: boolean, phone = false) => [
             ))
           }
         </div>
-        <div class="flex items-center justify-end gap-5 lg:ml-auto lg:gap-3">
-          <Button as="a" href={qatarLink.href} class:list={[...headerControl, headerMenuTint, 'gap-5 px-4.75 font-semibold']}>
+        {/* From lg the controls are live's 256px across: 4px apart, the Qatar
+            link and "Let’s Talk" 16px either side; from xl 12px apart and 19px
+            either side, 285px (ticket 503: live's `navigation-extras` is `gap
+            4px`, Qatar `pad 14px 16px` at 1024px and `gap 12px`, `pad 14px
+            19px` at 1280px). */}
+        <div class="flex items-center justify-end gap-5 lg:ml-auto lg:gap-1 xl:gap-3">
+          <Button as="a" href={qatarLink.href} class:list={[...headerControl, headerMenuTint, 'gap-5 px-4.75 font-semibold lg:px-4 xl:px-4.75']}>
             {qatarLink.label}
             <Icon name="arrow-up-right" class="size-3 shrink-0" stroke-width={3} />
           </Button>
@@ -240,7 +245,7 @@ const featured = (first: boolean, phone = false) => [
             href={contactLink.href}
             class:list={[
               ...headerControl,
-              'rounded-md border-0 bg-primary px-4.75 font-semibold text-inverse hover:bg-transparent hover:text-heading focus-visible:bg-transparent focus-visible:text-heading focus-visible:outline-focus',
+              'rounded-md border-0 bg-primary px-4.75 font-semibold lg:px-4 xl:px-4.75 text-inverse hover:bg-transparent hover:text-heading focus-visible:bg-transparent focus-visible:text-heading focus-visible:outline-focus',
               'lg:group-data-[tone=dark]/header:hover:bg-panel lg:group-data-[tone=dark]/header:focus-visible:bg-panel lg:group-data-[tone=dark]/header:focus-visible:outline-inverse',
             ]}
           >

@@ -270,6 +270,11 @@
      desktop header's height, so below lg (a 73px header) it flips 30px before
      the breadcrumb reaches the header. Read by Header.astro's script. */
   --spacing-header-flip: 103px;
+  /* Ticket 503: the header's Qatar link and "Let’s Talk" from lg grow with the
+     window up to 16px, as live's (a Playwright read of /what-we-do/: 15.4643px
+     at 1024px, 15.6224px at 1100px, 15.9968px at 1280px, 16px at 1440px). */
+  --text-header-control: min(1rem, calc(13.3344px + 0.20801vw));
+  --text-header-control--line-height: 1;
 }
 
 /*
