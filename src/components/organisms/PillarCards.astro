@@ -13,6 +13,9 @@
 // The introduction comes first in the page, so its heading leads the cards'
 // names; from 1024px the cards move to its left, as on live (#43). Its text
 // sits live's 2vw up to 40px under the heading (`mt-section-text`, #481).
+// From 1024px the cards take live's 58% of the row and the text its 35%,
+// the 7% left between them (`grid-cols-pillars` and `justify-between`, #543),
+// so the text starts at live's x (912px at 1440px).
 //
 // Props: `headingLevel` for the introduction's heading (2 by default; the
 // cards' names sit one level below) and `id` for that heading.
@@ -37,7 +40,7 @@ const { headingLevel = 2, id = 'how-we-add-value' } = Astro.props;
 ---
 
 <Band labelledby={id} tone="muted" space="126" data-component="pillar-cards">
-  <Container class="grid gap-12 lg:grid-cols-pillars lg:items-center">
+  <Container class="grid gap-12 lg:grid-cols-pillars lg:items-center lg:justify-between">
     <div>
       <Heading level={headingLevel} look="heading-2" id={id}>How we add value</Heading>
       <p class="mt-section-text max-w-md">
