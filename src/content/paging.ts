@@ -8,6 +8,8 @@ import type { PaginateFunction } from 'astro';
 // because getStaticPaths can't see a page's own constants.
 export const listings = {
   news: { base: '/insights/blog/', perPage: 6 },
+  // Live's own News listing, the former `news` posts only (#472).
+  newsPosts: { base: '/insights/news/', perPage: 6 },
   ourWork: { base: '/insights/our-work/', perPage: 4 },
   podcasts: { base: '/insights/podcasts/', perPage: 3 },
 } as const;
