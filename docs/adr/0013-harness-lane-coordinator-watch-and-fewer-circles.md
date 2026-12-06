@@ -1,6 +1,6 @@
 # A Harness Developer on GitHub Actions, the Coordinator watches the queue, and five rules stop the circles
 
-Decided by the Project Manager on 6 Dec 2026 in a grilling window (session chesamel-36), Q1 to Q24, parent ticket #627. Amends ADR-0009 decision 26 (no Workflows permission on Actions) and ADR-0011 decisions 2, 4, 5 and 6 (two local roles, the bootstrap exception, the Keychain and the Builder loop).
+Decided by the Project Manager on 6 Dec 2026 in a grilling window (session chesamel-36), Q1 to Q25, parent ticket #627. Q4, Q9 and Q22 were one-off cleanups, not rules: closing #433, #460, #464 and #465 (merged) and #620, #621, #622 and #551 (duplicates of the settled #417, #416, #419 and #539), and merging #590 into #604. Amends ADR-0009 decision 26 (no Workflows permission on Actions) and ADR-0011 decisions 2, 4, 5 and 6 (two local roles, the bootstrap exception, the Keychain and the Builder loop).
 
 ## Why
 
@@ -8,17 +8,17 @@ The Project Manager: "we have been working locally to build out the engine but i
 
 Facts checked on 6 Dec:
 
-- Gate tickets were built only by local windows, which need the Project Manager's Keychain (workflow pushes), approval and Chrome (merges). Three windows ran at once.
-- Tickets stayed open after their work merged (#433, #460, #464, #465), and a Builder could have built them again.
+- Gate tickets were built only by local windows, which need the Project Manager's Keychain (workflow pushes), approval and Chrome (merges). `ListAgents` showed three Chesamel windows live at once on 6 Dec (chesamel-36, chesamel-da, chesamel-ec).
+- Tickets stayed open after their work merged (#433, #460, #464, #465: `git log --oneline main` shows #443, #462, #469, #559), and a Builder could have built them again.
 - Consolidation re-raised causes the Project Manager had already settled (#620, #621 and #622 against #416, #417 and #419), because it only checks which hiccups earlier tickets cite.
-- 141 tickets so far were follow-ups. Parity follow-ups chain ("1px finds 1px"): #590, #604 and #503 were three header tickets from 1024px in two days.
+- 141 tickets so far were follow-ups (`gh issue list --state all --limit 400`, titles containing "follow-up from", 6 Dec). Parity follow-ups chain ("1px finds 1px"): #590, #604 and #503 were three header tickets from 1024px in two days.
 - The dispatcher starts tickets only when an event happens. Nothing notices a stall, retries it, or cleans up.
 - Local windows and the Site Agents share one Claude subscription (`claude_code_oauth_token`), so local windows add no capacity. Actions minutes are free on this public repository, and each App has its own 5,000 GitHub calls an hour (ADR-0012).
 
 ## Decisions
 
 1. **Harness Developer (Q1, Q15).** A Role on GitHub Actions (`role:harness-developer`, #630) builds gate tickets. Every pull request it opens waits for the Project Manager's approval, whatever it changes: a green `Agent review` never clears it. It never writes `docs/adr/**` or `GLOSSARY.md`, which hold the Project Manager's decisions. Not called "Engine": that clashes with "the engine" (the workflows) and the Marketing Engine Pillar.
-2. **Workflow pushes from Actions (Q8, Q23).** `chesamel-maintainer`'s key moves into the `agents` environment, usable from `main` only, and only the Harness Developer's push step mints it. `chesamel-bot` keeps no Workflows permission. A test fails any other workflow that names those secrets, and the push step stops if `agents` ever allows a branch other than `main`.
+2. **Workflow pushes from Actions (Q8, Q23, Q25).** `chesamel-maintainer`'s key is copied into the `agents` environment (the Mac keeps its copy, on "always ask", Q25), usable from `main` only, and only the Harness Developer's push step mints it. `chesamel-bot` keeps no Workflows permission. A test fails any other workflow that names those secrets, and the push step stops if `agents` ever allows a branch other than `main`.
 3. **Two lanes (Q7).** The Site lane keeps 3 slots for every other Role; the Harness lane has 1 slot (#631).
 4. **Priority (Q2, Q13).** `priority:high`, `priority:medium` and `priority:low`. The frontier starts high, then medium, then low, lowest number first inside each; no label counts as medium (#631).
 5. **Coordinator `watch` (Q5, Q6, Q16).** A third Coordinator mode looks after the queue, on events only, never on a schedule (#265). On its own it restarts a stalled `in-progress` ticket (no Role run for 2 hours) **once**, and a second stall adds `needs-human`. It closes tickets whose pull request merged, and closes duplicates in favour of the ticket holding the Project Manager's answers. It suggests priorities for `needs-triage` tickets and gives gate tickets `role:harness-developer`. It never answers `needs-info`, clears `needs-human`, settles an open choice or edits a Settled decision. A `paused` issue stops anything new from starting (#595). Built in #632.

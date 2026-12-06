@@ -30,7 +30,7 @@ Before starting, the window runs `ListAgents`: a second local window on Chesamel
 ## Approvals (Q3, Q7)
 
 - The `Policy check` clears every approval-only wait once `Agent review` and every other check are green on the head, except the **Project Manager's list**: the gates (`.github/workflows/**`, `.github/policy/**`, `.github/CODEOWNERS`, `site-agents/**`, `.claude/**`, `AGENTS.md`, `docs/adr/**`), page deletion, URLs and redirects, and forms and HubSpot. `review.yml` re-runs the `Policy check` after each verdict.
-- **The window's own pull request:** once `Agent review` passes with every other check green, the window approves it (if the `Policy check` still waits) and merges it in Chrome from the Project Manager's account, in its own new tab. It messages the other windows "using Chrome" before and "done with Chrome" after, and closes its tab.
+- **The window's own pull request:** once `Agent review` passes with every other check green, the window approves it (if the `Policy check` still waits) and merges it in Chrome from the Project Manager's account, in its own new tab. It closes its tab when done.
 - **Agent pull requests** on page deletion, URLs and redirects, or forms and HubSpot still wait for the Project Manager. No window approves those.
 
 ## Keychain (Q5)
@@ -50,7 +50,7 @@ gh run list --workflow usage-limit-wait.yml --json status --jq '[.[] | select(.s
 
 GitHub labels are the only state, so a new window picks up where a closed one stopped. One ticket per sitting step; no `/loop`.
 
-1. **Agents first:** the two checks above. Not clear: sleep.
+1. **Agents first:** the two checks above. Not clear: tell the Project Manager and stop.
 2. **Waiting pushes:** retry any Keychain push this window still holds (above).
 3. **Pick** the lowest open `ready-for-human` ticket without `claimed`, `needs-info` or `needs-human`, with every blocker closed. Nothing: sleep 20 to 30 minutes.
 4. **Claim** it (above).
@@ -59,7 +59,7 @@ GitHub labels are the only state, so a new window picks up where a closed one st
 7. **Push** as `chesamel-bot` and open the pull request with `Ticket: #<n>` (no closing keyword). A workflow change: the Keychain rule above.
 8. **Wait** for `Agent review` on the head with every other check green. A send-back: fix it in a fresh subagent, new commit, never a force-push.
 9. **Approve and merge** in Chrome (Approvals above), only when no `production-red` issue is open.
-10. **Finish:** post the handoff on the ticket and each ticket it unblocks (`handoff.md`), raise each follow-up as a sub-issue, close the ticket, unclaim, remove the worktree and branch, log hiccups as files, and tell the other windows.
+10. **Finish:** post the handoff on the ticket and each ticket it unblocks (`handoff.md`), raise each follow-up as a sub-issue, close the ticket, unclaim, remove the worktree and branch, and log hiccups as files.
 11. **Next:** tell the Project Manager what merged and what waits on them; start the next ticket only if they are still there.
 
 ## Standing prompt

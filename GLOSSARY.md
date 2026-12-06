@@ -145,6 +145,7 @@ _Avoid_: Queue, backlog
 
 **Site lane**:
 The 3 slots for tickets of every Role but the Harness Developer (ADR-0013, #631).
+_Avoid_: Site queue, agent slots
 
 **Harness lane**:
 The 1 slot for Harness Developer tickets, so harness work and site work never wait behind each other (ADR-0013, #631).
@@ -152,6 +153,7 @@ _Avoid_: Engine lane
 
 **Priority**:
 How soon a ticket should start: `priority:high`, `priority:medium` or `priority:low`. A ticket with none counts as medium (ADR-0013).
+_Avoid_: Urgency, severity
 
 **Parked**:
 A piece of work written down but not yet a ticket to build: an issue labelled `parked` with a Priority, never in the Frontier. Harness follow-ups and follow-ups three or more deep are Parked; a high one is promoted to `needs-triage` (ADR-0013, #634).

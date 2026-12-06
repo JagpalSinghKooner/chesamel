@@ -156,9 +156,9 @@ A choice the ticket doesn't settle stops the work: `needs-info`, a comment with 
 
 ## Parallel windows (#131)
 
-Several local windows may work tickets at once. These rules keep them from colliding:
+Since ADR-0013 at most one local window runs, but these rules still keep it from colliding with the Site Agents and with a window that closed mid-ticket:
 
-A window running settled tickets overnight with the saved Workflow, and the protocol between windows (claims, the engine queue, the shared Chrome, approvals, merges, handoffs), are in `docs/agents/overnight.md` (#280). The Decider and Builder roles, the `claimed` label and the standing prompts are in `docs/agents/local-windows.md` (#430).
+A window running settled tickets overnight with the saved Workflow, and the protocol between windows (claims, the engine queue, the shared Chrome, approvals, merges, handoffs), are in `docs/agents/overnight.md` (#280). The one local window, the `claimed` label and its standing prompt are in `docs/agents/local-windows.md` (#430, ADR-0013).
 
 - **Claim before starting** (#430): the `claimed` label plus a comment "Claimed by <session name>", checked before anything starts and taken off when the pull request merges or the window stops. Never `in-progress`.
 
@@ -215,4 +215,4 @@ Every script takes `--ours` (our local build at `http://localhost:4321`, tag `ou
 
    **Every fact names its source** (ADR-0010 decision 5, #174): a claim about live, production or how the system works names what it checked (the command and what it printed, or a link), or starts with "Unverified:". The Reviewer sends back an agent pull request's `## Handoff` with an unsourced claim; review-context.ts lists the lines with no source marker (`unsourcedHandoffLines()` in `.github/agents/review-rules.ts`) for it to judge.
 3. Close the ticket.
-4. Don't start the next ticket yourself, unless you are a Builder, whose loop takes the next `ready-for-human` ticket (`local-windows.md`). For a Developer pull request (`agent-pr`), the dispatcher posts the handoff, closes the ticket and starts the next frontier ticket (at most 3 at once). A local window's pull request isn't `agent-pr`, so the window posts its own handoff and closes its own ticket, and the merge still fires the dispatcher.
+4. Don't start the next ticket yourself, unless you are the local window and the Project Manager is still there, in which case it may take the next `ready-for-human` gate ticket (`local-windows.md`, until #630 merges). For a Developer pull request (`agent-pr`), the dispatcher posts the handoff, closes the ticket and starts the next frontier ticket (at most 3 at once). A local window's pull request isn't `agent-pr`, so the window posts its own handoff and closes its own ticket, and the merge still fires the dispatcher.
