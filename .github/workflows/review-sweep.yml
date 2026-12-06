@@ -34,7 +34,7 @@ jobs:
   sweep:
     name: Sweep
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 70
     permissions:
       actions: write # Q7's one CI re-run, and starting review.yml for a missed review
       checks: read

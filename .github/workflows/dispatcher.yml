@@ -29,7 +29,7 @@ jobs:
       github.event.client_payload.kind == 'merged' &&
       contains(fromJSON('["JagpalSinghKooner","chesamel-bot[bot]"]'), github.event.client_payload.actor)
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 70
     environment: agents
     permissions: {}
     steps:
@@ -78,7 +78,7 @@ jobs:
     needs: after-merge
     if: always()
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 70
     permissions:
       actions: write
       contents: read # main's head, for the production hold
@@ -108,7 +108,7 @@ jobs:
     needs: [after-merge, event]
     if: always()
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 70
     concurrency:
       group: dispatcher
       cancel-in-progress: false

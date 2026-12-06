@@ -236,7 +236,7 @@ jobs:
     runs-on: ubuntu-latest
     outputs:
       wait: ${{ steps.closeout.outputs.wait }} # #322: a WaitPayload, base64
-    timeout-minutes: 5
+    timeout-minutes: 70
     environment: agents
     permissions:
       actions: read # the work job's run time, to name the time cap
@@ -337,7 +337,7 @@ jobs:
     needs: work
     if: inputs.mode == 'rebase' && needs.work.result == 'success' && needs.work.outputs.skipped == ''
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 70
     environment: agents
     permissions: {}
     steps:

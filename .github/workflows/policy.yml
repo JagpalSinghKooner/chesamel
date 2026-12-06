@@ -77,7 +77,7 @@ jobs:
       group: policy-${{ github.event.pull_request.number || inputs.pr }}
       cancel-in-progress: true
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 70
     environment: agents
     permissions:
       actions: read # the production check's runs, for the hold (#218)
