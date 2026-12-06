@@ -21,7 +21,7 @@
 // the line shows both Apps, one line each, and warns under 500 for either.
 // Until chesamel-ops exists its line says so, and its jobs spend chesamel-bot's.
 
-import { BOT, IN_PROGRESS, PRODUCTION_RED, READY, notFrontier, roleOf, roleTitle, type Ticket } from './engine.ts';
+import { BOT, IN_PROGRESS, PRODUCTION_RED, READY, frontierOrder, notFrontier, roleOf, roleTitle, type Ticket } from './engine.ts';
 import { APPROVAL_ONLY_MARKER, MAX_ROUNDS, quiet } from './review-rules.ts';
 import { productionSection } from './production-rules.ts';
 // #433: the same words as every App-token job's run summary.
@@ -215,9 +215,9 @@ export function inFlight(flights: Flight[], max = 3): string {
   return section(`In flight (${flights.length} of ${max})`, lines, 'Nothing in flight.');
 }
 
-/** The frontier in the dispatcher's order (lowest number first), the Coordinator's tickets left out (#79 Q64). */
+/** The frontier in the dispatcher's order (priority, then lowest number, #631), the Coordinator's tickets left out (#79 Q64). */
 export function frontier(ready: ReadyTicket[]): ReadyTicket[] {
-  return ready.filter((t) => notFrontier(t) === null && roleOf(t.labels) !== 'coordinator').sort((a, b) => a.number - b.number);
+  return ready.filter((t) => notFrontier(t) === null && roleOf(t.labels) !== 'coordinator').sort(frontierOrder);
 }
 
 export function nextUp(ready: ReadyTicket[], n = NEXT_UP): string {
