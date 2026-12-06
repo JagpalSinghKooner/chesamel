@@ -2,7 +2,7 @@
 date: 2026-12-04
 ticket: 229
 cost: a second fix round on #305 for one Follow-ups line, and a full rebuild of the pull request body with fresh measure.mjs runs on live and ours
-followUp: none
+followUp: Fixed in #337 (a fix run gets its pull request's current body in its context file and edits it in place), marked by #418
 ---
 
 ## What happened

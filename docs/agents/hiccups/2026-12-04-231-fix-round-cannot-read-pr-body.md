@@ -2,7 +2,7 @@
 date: 2026-12-04
 ticket: 231
 cost: a fix round rewriting pull request #304's whole body from the branch, about 20 minutes
-followUp: none
+followUp: Fixed in #337 (a fix run gets its pull request's current body in its context file and edits it in place), marked by #418
 ---
 
 ## What happened

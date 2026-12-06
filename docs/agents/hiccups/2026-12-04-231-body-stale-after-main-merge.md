@@ -2,7 +2,7 @@
 date: 2026-12-04
 ticket: 231
 cost: one more fix round rewriting pull request #304's body, about 20 minutes
-followUp: none
+followUp: Fixed in #418 (a rebase run gets its pull request's current body in its context file and edits it in place when its merge changes the diff)
 ---
 
 ## What happened

@@ -127,6 +127,8 @@ There is no manual override: to lift it by hand, re-run the production check's r
 
 **The unchecked hold reader in scripts and workflows (#334).** `tests/site-agents-hold-unchecked-reader-scripts.spec.ts` fails if any `.mjs` or `.js` file, or any `.yml` or `.yaml` file directly under `.github/workflows/`, names `readUncheckedHoldInput` (skipping `docs/`, `tests/`, `node_modules`, `.worktrees`, `.git`, `dist` and `.astro`). The one allowed caller, `hold.ts`, is `.ts` and outside its scan, so it expects none; the `.ts` scan stays in `tests/site-agents-hold-unchecked-reader.spec.ts`.
 
+**A rebase run keeps the body current (#418).** A `rebase` run's context file carries the pull request's current body, as a fix run's does since #337 (`context.ts`). When its merge of `main` changed the pull request's diff so the body no longer describes it (a resolved conflict, or a name `main` changed under it, as on #304), the run edits only the stale lines in place with `gh pr edit`, never rebuilding the body from the diff, so the next `Agent review` doesn't spend a counted round on a stale body. The Follow-ups kept check (`body_before`) stays on fix runs.
+
 **Every fix round merges `main` first (#221).** Mode `fix` step 1 in each Role's run rules runs `git merge origin/main` (never rebase) before anything else, so a fix never lands on a stale branch.
 
 **After merge.** The dispatcher copies the `## Handoff` section to the ticket and each ticket it unblocks, removes `in-progress`, closes the ticket, closes a split parent with its last child, and starts the Developer on any open `agent-pr` pull request that now conflicts. That run merges `main` in, never force-pushes, and its head gets a neutral `Rebase` check, which is never a fix round.

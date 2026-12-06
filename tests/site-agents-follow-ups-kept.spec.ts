@@ -73,9 +73,9 @@ test.describe('the wiring', () => {
     });
   }
 
-  test('context.ts puts the body in fix mode only and writes body_before', () => {
+  test('context.ts puts the body in fix mode (and rebase mode, #418) and writes body_before', () => {
     const src = readFileSync('.github/agents/context.ts', 'utf8');
-    expect(src).toMatch(/if \(mode === 'fix' && pr\)/);
+    expect(src).toMatch(/if \(\(mode === 'fix' \|\| mode === 'rebase'\) && pr\)/);
     expect(src).toContain('body_before=');
     expect(src).toContain("current body");
   });
