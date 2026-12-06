@@ -11,9 +11,9 @@ export const brandButton = 'h-auto justify-start whitespace-normal font-semibold
 export const focusOutline = 'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-solid';
 
 // The header's controls (Header, SiteSearch), as live's (#87): 48px tall,
-// 16px text from lg (14.15px in the phone menu), changing over 0.3s
-// ease-in-out.
-export const headerControl = [brandButton, focusOutline, 'h-12 text-control-phone lg:text-base transition-all duration-300 ease-header-control'];
+// text from lg growing with the window to 16px (ticket 503; 14.15px in the
+// phone menu), changing over 0.3s ease-in-out.
+export const headerControl = [brandButton, focusOutline, 'h-12 text-control-phone lg:text-header-control transition-all duration-300 ease-header-control'];
 
 // The Menu button: translucent on the dark header, grey on the white one
 // (its `data-tone`). Live's "Menu" is 14.44px bold.
@@ -110,6 +110,13 @@ export const closingActions: ButtonAction[] = [
   { label: 'What We Do', href: '/what-we-do/', tone: 'cta' },
   { label: "Let's Chat", href: '/contact/', tone: 'outline' },
 ];
+
+// A closing call to action's look (CtaBlock's `tone`): `lime`, live's usual,
+// or `grey`, What We Do's (ticket 535), whose band leads with an Indigo
+// "About us" in place of "What We Do", as live's.
+export type CtaTone = 'lime' | 'grey';
+export const ctaActions = (tone: CtaTone = 'lime'): ButtonAction[] =>
+  tone === 'grey' ? [{ label: 'About us', href: '/who-we-are/', tone: 'primary' }, closingActions[1]] : closingActions;
 
 // A filter's square toggle button, in place of Fulldev's rounded grey
 // toggle: outlined, filled Indigo when pressed (data-state="on"). Each

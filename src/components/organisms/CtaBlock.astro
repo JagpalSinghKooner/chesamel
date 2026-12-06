@@ -6,13 +6,20 @@
 // by default) and `headingLevel` (2 by
 // default). `id` keeps the heading's id unique when a page shows two.
 // The text sits live's 2vw (up to 40px) under the heading, as a stacked
-// Section heading's (`--spacing-section-text`, tickets 297 and 480).
+// Section heading's (`--spacing-section-text`, tickets 297 and 480). As
+// live's (ticket 532): the text is live's 14.44px on phones and 20px from lg
+// (live's phone and wide sizes, as #85 settled for all type), on a 1:1 line;
+// the buttons sit 34px under it and 14px apart; and the content is the
+// site's wide 1280px, so the heading keeps to one line.
+// `tone` is the text's look: `lime` (live's usual, on a 1:1 line) or `grey`,
+// What We Do's (ticket 535): live's 20px/30px grey text (14.44px/21.66px on
+// phones), in `muted-on-dark`, live's grey moved to pass AA (R2, theme.css).
 import Band from '../atoms/Band.astro';
 import BrandmarkRings from '../atoms/BrandmarkRings.astro';
 import Container from '../atoms/Container.astro';
 import Heading from '../atoms/Heading.astro';
 import ButtonRow from '../molecules/ButtonRow.astro';
-import type { ButtonAction } from '../lib/button';
+import type { ButtonAction, CtaTone } from '../lib/button';
 import type { HeadingLevel } from '../lib/heading';
 import type { Spacing } from '../lib/layout';
 
@@ -23,17 +30,19 @@ interface Props {
   actions: ButtonAction[];
   space?: Spacing;
   id?: string;
+  tone?: CtaTone;
 }
 
-const { heading, text, headingLevel = 2, actions, id = 'cta', space = '85/160' } = Astro.props;
+const { heading, text, headingLevel = 2, actions, id = 'cta', space = '85/160', tone = 'lime' } = Astro.props;
 const headingId = `${id}-heading`;
+const textTone = tone === 'grey' ? 'leading-normal text-muted-on-dark' : 'leading-none text-cta-band-text';
 ---
 
 <Band labelledby={headingId} tone="dark" space={space} layered data-component="cta" data-pagefind-ignore>
   <BrandmarkRings on="dark" class="absolute -end-40 -bottom-56 -z-10 size-112 lg:-end-24 lg:-bottom-72 lg:size-160" />
-  <Container width="narrow" class="sm:text-center">
+  <Container class="sm:text-center">
     <Heading level={headingLevel} look="heading-2" id={headingId} class="text-inverse">{heading}</Heading>
-    {text && <p class="mt-section-text font-subheading text-lg text-cta-band-text">{text}</p>}
-    <ButtonRow actions={actions} class="mt-10 sm:justify-center" />
+    {text && <p class:list={['mt-section-text font-subheading text-copy-phone lg:text-xl', textTone]}>{text}</p>}
+    <ButtonRow actions={actions} gap="3.5" class="mt-8.5 sm:justify-center" />
   </Container>
 </Band>

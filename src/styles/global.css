@@ -270,6 +270,11 @@
      desktop header's height, so below lg (a 73px header) it flips 30px before
      the breadcrumb reaches the header. Read by Header.astro's script. */
   --spacing-header-flip: 103px;
+  /* Ticket 503: the header's Qatar link and "Let’s Talk" from lg grow with the
+     window up to 16px, as live's (a Playwright read of /what-we-do/: 15.4643px
+     at 1024px, 15.6224px at 1100px, 15.9968px at 1280px, 16px at 1440px). */
+  --text-header-control: min(1rem, calc(13.3344px + 0.20801vw));
+  --text-header-control--line-height: 1;
   /* Ticket 506: an Industry's "How we work" steps, live's half-image slider
      on Indigo at the start of the experience band (`measure.mjs
      --widths=390,768,800,1000,1024,1100,1200,1240,1280,1366,1440,1920
@@ -512,11 +517,23 @@
     /what-can-programmatic-marketing-do-for-your-business/`: h2 mt 30px mb
     30px; the next text 116px under the heading's top at 1440px,
     57.2 + 28.8 + 30, and 125px at 1920px, 57.2 + 38.4 + 30).
+    Ticket 525: a Case Study's body headings too (`measure.mjs
+    --widths=1440,390,1920 /case-studies/the-founders-story-for-google-cloud/`:
+    "The Challenge" mt 30px mb 30px at every width, the next text 116px under
+    the heading's top at 1440px).
   */
-  [data-blog-body] h2:not([data-look]),
-  [data-blog-body] [data-look="h2"] {
+  :is([data-blog-body], [data-case-study-body]) h2:not([data-look]),
+  :is([data-blog-body], [data-case-study-body]) [data-look="h2"] {
     margin-block: calc(var(--spacing) * 7.5);
     padding-bottom: var(--spacing-section-text);
+  }
+  /*
+    Ticket 525: a Case Study's first body heading has no space above it, so
+    it sits level with the side column's top, as live's (the same
+    `measure.mjs`: "The Story" mt 0px, at y 0 as "/ date" at 1440px).
+  */
+  [data-case-study-body] > :is(h2, [data-look="h2"]):first-child {
+    margin-top: 0;
   }
   /*
     Ticket 229: an open role's description headings are live's Heading 2 (52px,
@@ -545,6 +562,18 @@
     theirs.
   */
   .role-body > p + * {
+    margin-top: calc(var(--spacing) * 6.25);
+  }
+  /*
+    Ticket 523: a Blog Post's body paragraphs sit 25px from what comes before
+    and after them, at every width, as live's (`measure.mjs
+    /what-can-programmatic-marketing-do-for-your-business/
+    /flex-index-flexible-workforce-planning/`: p mt 25px mb 25px at 1440px and
+    390px, the same 25px between a paragraph and a list). Headings keep their
+    own spacing (the rules above win).
+  */
+  [data-blog-body] > p + *,
+  [data-blog-body] > * + p {
     margin-top: calc(var(--spacing) * 6.25);
   }
   /*
