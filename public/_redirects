@@ -175,6 +175,10 @@
 /product/chesamel-digital-transformation-report/ /reports/digital-transformation-report/ 301
 /work/ /insights/our-work/ 301
 
+# The News archive addresses go to the News listing, as live does (#540).
+/news/ /insights/news/ 301
+/category/news/ /insights/news/ 301
+
 # The root-address copies of 3 news items go to their News versions; live
 # serves each twice (Project Manager, #71, built by #90).
 /augmented-reality-bridging-imagination-with-the-everyday/ /news/augmented-reality-bridging-imagination-with-the-everyday/ 301
