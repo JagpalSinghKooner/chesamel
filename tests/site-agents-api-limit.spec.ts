@@ -93,7 +93,7 @@ test.describe('every client waits (decision 1)', () => {
     expect(readFileSync('.github/policy/rate-limit.ts', 'utf8')).toBe(readFileSync('.github/agents/rate-limit.ts', 'utf8'));
   });
 
-  for (const file of ['.github/agents/github.ts', '.github/policy/hold-run.ts']) {
+  for (const file of ['.github/agents/github.ts', '.github/policy/hold-run.ts', '.github/policy/run.ts']) {
     test(`${file} calls GitHub through fetchWithLimit`, () => {
       const src = readFileSync(file, 'utf8');
       expect(src).toContain('fetchWithLimit(');
