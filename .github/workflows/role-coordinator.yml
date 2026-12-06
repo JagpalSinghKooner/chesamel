@@ -64,12 +64,17 @@ jobs:
     name: Wait for the Preview
     if: inputs.mode == 'check'
     runs-on: ubuntu-latest
-    timeout-minutes: 25
+    # #586: the 20-minute poll plus up to 60 minutes waiting out the job
+    # token's API limit.
+    timeout-minutes: 90
     permissions:
       checks: read
     outputs:
       sha: ${{ steps.wait.outputs.sha }}
     steps:
+      - name: gh waits out the API limit (#586)
+        uses: JagpalSinghKooner/chesamel/.github/actions/gh-api-limit@main
+
       - id: wait
         env:
           GH_TOKEN: ${{ github.token }}
@@ -256,6 +261,10 @@ jobs:
     permissions:
       actions: read # the work job's run time (the time cap) and its artifact
     steps:
+      # #586: plain gh calls on the job token wait out its API limit.
+      - name: gh waits out the API limit (#586)
+        uses: JagpalSinghKooner/chesamel/.github/actions/gh-api-limit@main
+
       # A job stopped by timeout-minutes may end as failure or cancelled, so
       # the time cap is read from how long the work job ran.
       - name: How long the work ran
@@ -263,7 +272,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          minutes=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/jobs" --jq '.jobs[] | select(.name == "Coordinate") | select(.started_at and .completed_at) | ((.completed_at | fromdateiso8601) - (.started_at | fromdateiso8601)) / 60 | floor' || echo 0)
+          minutes=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/jobs" --jq '.jobs[] | select(.name == "Coordinate") | select(.started_at and .completed_at) | ((.completed_at | fromdateiso8601) - (.started_at | fromdateiso8601)) / 60 | floor') || minutes=0
           echo "minutes=${minutes:-0}" >> "$GITHUB_OUTPUT"
 
       - id: token
@@ -347,10 +356,13 @@ jobs:
     needs: apply
     if: always() && needs.apply.outputs.wait != ''
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 70 # #586: room to wait out the job token's API limit
     permissions:
       actions: write # start usage-limit-wait.yml only
     steps:
+      - name: gh waits out the API limit (#586)
+        uses: JagpalSinghKooner/chesamel/.github/actions/gh-api-limit@main
+
       - env:
           GH_TOKEN: ${{ github.token }}
           WAIT: ${{ needs.apply.outputs.wait }}

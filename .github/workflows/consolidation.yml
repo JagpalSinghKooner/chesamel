@@ -228,12 +228,16 @@ jobs:
     permissions:
       actions: read # the work job's run time (the time cap) and its artifact
     steps:
+      # #586: plain gh calls on the job token wait out its API limit.
+      - name: gh waits out the API limit (#586)
+        uses: JagpalSinghKooner/chesamel/.github/actions/gh-api-limit@main
+
       - name: How long the work ran
         id: time
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          minutes=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/jobs" --jq '.jobs[] | select(.name == "Consolidate") | select(.started_at and .completed_at) | ((.completed_at | fromdateiso8601) - (.started_at | fromdateiso8601)) / 60 | floor' || echo 0)
+          minutes=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/jobs" --jq '.jobs[] | select(.name == "Consolidate") | select(.started_at and .completed_at) | ((.completed_at | fromdateiso8601) - (.started_at | fromdateiso8601)) / 60 | floor') || minutes=0
           echo "minutes=${minutes:-0}" >> "$GITHUB_OUTPUT"
 
       - id: token

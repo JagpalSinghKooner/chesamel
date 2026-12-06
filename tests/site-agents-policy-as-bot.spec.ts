@@ -60,9 +60,12 @@ test.describe('policy.yml (#377)', () => {
     expect(job.environment).toBeUndefined();
     expect(job.permissions).toEqual({ actions: 'write' });
     expect(JSON.stringify(job)).not.toMatch(/secrets\.|create-github-app-token|actions\/checkout/);
-    expect(job.steps).toHaveLength(1);
-    expect(job.steps[0].run).toBe('gh workflow run policy.yml --repo "$GITHUB_REPOSITORY" --ref main -f pr="$PR"');
-    expect(job.steps[0].env).toEqual({ GH_TOKEN: '${{ github.token }}', PR: '${{ github.event.pull_request.number }}' });
+    // #586: first, main's gh wrapper that waits out the job token's API limit
+    // (by its full path on main, never the pull request's copy).
+    expect(job.steps).toHaveLength(2);
+    expect(job.steps[0]).toEqual({ name: 'gh waits out the API limit (#586)', uses: 'JagpalSinghKooner/chesamel/.github/actions/gh-api-limit@main' });
+    expect(job.steps[1].run).toBe('gh workflow run policy.yml --repo "$GITHUB_REPOSITORY" --ref main -f pr="$PR"');
+    expect(job.steps[1].env).toEqual({ GH_TOKEN: '${{ github.token }}', PR: '${{ github.event.pull_request.number }}' });
   });
 
   test('secrets appear only in the posting job', () => {

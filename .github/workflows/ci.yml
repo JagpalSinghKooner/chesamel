@@ -180,6 +180,15 @@ jobs:
     steps:
       - uses: actions/checkout@v7
 
+      # #586: the Preview wait's gh calls wait out the job token's API limit,
+      # or fail saying so. This job runs the pull request's own code anyway, so
+      # it takes its checkout's copy. At most 10 minutes, so the wait, the
+      # 20-minute poll and the parity tests stay near the 25-minute cap (#485).
+      - name: gh waits out the API limit (#586)
+        uses: ./.github/actions/gh-api-limit
+        with:
+          max-wait-minutes: '10'
+
       - uses: actions/setup-node@v7
         with:
           node-version-file: .node-version
@@ -218,6 +227,8 @@ jobs:
       # Preview URL for this exact commit. Docs only waits too (#132 Q6):
       # review.yml's gate fires only when CI finishes and needs Cloudflare
       # green by then, so a CI run that ended first would never be reviewed.
+      # Every 60 seconds (#576, #586: every 15 spent up to 80 of the job
+      # token's 1,000 calls an hour per run).
       - name: Wait for the Cloudflare Preview
         id: preview
         env:
@@ -239,8 +250,6 @@ jobs:
             fi
             [ "$SECONDS" -lt "$deadline" ] || { echo "::error::Timed out waiting for Cloudflare Pages"; exit 1; }
             echo "Cloudflare Pages: $status"
-            # Every 60 seconds, not 15: each read spends the Actions job
-            # token's 1,000 calls an hour (#576).
             sleep 60
           done
 
