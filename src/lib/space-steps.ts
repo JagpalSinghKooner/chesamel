@@ -6,6 +6,7 @@
 // does not depend on the component layer.
 export const spaceSteps = [
   '0',
+  '16',
   '40',
   '48',
   '56',
