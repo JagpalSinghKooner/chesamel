@@ -12,7 +12,8 @@ const MIN_TIMEOUT = 70;
 
 // Left out until the Project Manager settles them (#485): each has a cap of
 // its own that 70 minutes would change.
-const NOT_YET: Record<string, string> = {
+// Kept below 70 by the Project Manager (6 Dec 2026, #485): raising them would lift their settled caps.
+const KEPT_BY_DECISION: Record<string, string> = {
   'ci.yml:shard': "Build and test's 15-minute cap; only its docs-only check can wait, and that fails closed",
   'ci.yml:preview-parity': "URL parity's 25-minute cap; only its docs-only check can wait, and that fails closed",
   'review.yml:review': "the Reviewer's 30-minute model cap (Q4)",
@@ -100,7 +101,7 @@ test('the jobs found include the ones #485 named', () => {
 
 for (const job of found) {
   test(`${job.id} has timeout-minutes of at least 70 (#485)`, () => {
-    test.skip(job.id in NOT_YET, NOT_YET[job.id]);
+    test.skip(job.id in KEPT_BY_DECISION, KEPT_BY_DECISION[job.id]);
     const minutes = job.body.match(/^ {4}timeout-minutes: (\d+)/m);
     expect(minutes, `${job.id} runs ${job.scripts.join(', ')} with no timeout-minutes`).not.toBeNull();
     expect(Number(minutes![1]), `${job.id} runs ${job.scripts.join(', ')}`).toBeGreaterThanOrEqual(MIN_TIMEOUT);
@@ -114,5 +115,5 @@ for (const job of found) {
 }
 
 test('every job left out still runs a waiting script', () => {
-  for (const id of Object.keys(NOT_YET)) expect(found.map((j) => j.id)).toContain(id);
+  for (const id of Object.keys(KEPT_BY_DECISION)) expect(found.map((j) => j.id)).toContain(id);
 });
