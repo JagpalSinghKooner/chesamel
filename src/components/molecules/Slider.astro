@@ -33,10 +33,14 @@ interface Props {
   // 1024px, as on live, the window grows to show every slide, one under
   // another, so there is nothing to move and the controls stay hidden.
   orientation?: 'horizontal' | 'vertical';
+  // false: no controls row at all, as live's Pillar delivery models (#484),
+  // which move by touch or mouse drag, by the arrow keys and Home and End,
+  // and to a slide that takes keyboard focus.
+  controls?: boolean;
   class?: string;
 }
 
-const { labelledby, label, tone = 'light', options, rowClass, orientation = 'horizontal', class: className } = Astro.props;
+const { labelledby, label, tone = 'light', options, rowClass, orientation = 'horizontal', controls = true, class: className } = Astro.props;
 const dark = tone === 'dark';
 // Light: live's sliders stop with a slide at the start, so five slides with
 // two in view have four positions, "1 / 4" (ticket 392). Embla's default centres
@@ -75,7 +79,7 @@ const arrowClass = 'size-4 rtl:-scale-x-100 group-data-[orientation=vertical]/ca
     <slot />
   </CarouselContent>
   {
-    dark ? (
+    !controls ? null : dark ? (
       <div class="mt-6 flex items-center justify-end gap-4" data-controls hidden>
         <div aria-hidden="true" class="h-0.5 w-full max-w-xs bg-track-on-dark">
           <div class="h-full bg-inverse transition-width duration-300" data-progress />
@@ -122,6 +126,13 @@ const arrowClass = 'size-4 rtl:-scale-x-100 group-data-[orientation=vertical]/ca
   for (const slider of document.querySelectorAll<HTMLElement & { __fulldevCarouselApi?: EmblaCarouselType }>('[data-slider]')) {
     slider.addEventListener('carousel:init', () => {
       const api = slider.__fulldevCarouselApi!;
+      // A slider without controls (#484): the row stops scrolling natively,
+      // so its tab stop goes, and the arrow keys, drag and focus move it.
+      if (!slider.querySelector('[data-controls]')) {
+        slider.querySelector('[data-native-scroll]')?.removeAttribute('tabindex');
+        slider.dataset.ready = '';
+        return;
+      }
       const count = slider.querySelector<HTMLElement>('[data-slide-count]')!;
       const progress = slider.querySelector<HTMLElement>('[data-progress]');
       const thumb = slider.querySelector<HTMLElement>('[data-thumb]');

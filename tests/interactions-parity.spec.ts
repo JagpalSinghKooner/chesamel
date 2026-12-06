@@ -30,7 +30,8 @@ test.describe('delivery model tiles (Pillar pages)', () => {
       // Visually hidden at rest, but read out.
       expect((await box(text)).height).toBeLessThanOrEqual(1);
       await expect(text).toHaveText(/Senior marketing expertise/);
-      expect(await bg(tile)).toBe('rgb(245, 245, 245)');
+      // Clear at rest, as live's (#484).
+      expect(await bg(tile)).toBe('rgba(0, 0, 0, 0)');
 
       await tile.hover();
       await settle(page);

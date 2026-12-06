@@ -238,6 +238,9 @@
      --widths=390,768,1024,1440,1920 /industries/finance/`, and
      /industries/energy/ at 390 and 1440). */
   --spacing-experience-text: min(3vw, 2.5rem);
+  /* Ticket 484: a Pillar's delivery model tile has live's 1px corners
+     (`border-radius: 1px` on `.card.icon-card` at 390, 768, 1024 and 1440). */
+  --radius-delivery-tile: 1px;
 }
 
 /*
