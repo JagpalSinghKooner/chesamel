@@ -213,6 +213,22 @@ export function policyAction(checks: CheckRun[], run: PolicyRun | null): PolicyA
 /** Q7: a red CI run's first attempt is re-run once; only a red retry counts. */
 export const shouldRetry = (ciConclusion: string, attempt: number, manual: boolean) => !manual && ciConclusion !== 'success' && attempt === 1;
 
+/**
+ * #474: whether a failed `POST /actions/runs/<id>/rerun-failed-jobs` means the
+ * run is already re-running. The gate and a sweep (or two sweeps) can both see
+ * attempt 1 at once and both ask; GitHub refuses the second while the run is
+ * in progress with HTTP 403 and "This workflow is already running" (GitHub's
+ * answer to a re-run of a run that hasn't finished, as Octokit and `gh run
+ * rerun` report it; not yet seen in this repo's own logs). That counts as
+ * done, as alreadyBlocks() does for a duplicate blocker (#306). Anything else,
+ * a 403 "Resource not accessible by integration" included, is a real failure.
+ */
+export function alreadyRerunning(e: unknown): boolean {
+  if (!e || typeof e !== 'object') return false;
+  const { status: code, message } = e as { status?: unknown; message?: unknown };
+  return code === 403 && typeof message === 'string' && message.includes('already running');
+}
+
 // ---------------------------------------------------------------------------
 // The sweep (#219)
 

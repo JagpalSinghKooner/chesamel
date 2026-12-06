@@ -28,7 +28,7 @@
 
 import { appendFileSync } from 'node:fs';
 import { all, api, post } from './github.ts';
-import { AGENT_REVIEW, BOT_APP, POLICY_CHECK, SWEEP_GRACE_MINUTES, couldNotRunPolicy, fromPolicySource, onlyDidntRun, policyRunId, reviewRunPull, sweepAction, type CheckRun, type PolicyRun, type SweepPull, unreadablePolicyRun } from './review-rules.ts';
+import { AGENT_REVIEW, BOT_APP, POLICY_CHECK, alreadyRerunning, SWEEP_GRACE_MINUTES, couldNotRunPolicy, fromPolicySource, onlyDidntRun, policyRunId, reviewRunPull, sweepAction, type CheckRun, type PolicyRun, type SweepPull, unreadablePolicyRun } from './review-rules.ts';
 import { WAIT_WORKFLOW, waitRunPull } from './usage-limit.ts';
 
 const CI = 'ci.yml';
@@ -120,6 +120,21 @@ async function look(pr: Pull, running: Set<number>): Promise<SweepPull> {
   };
 }
 
+/**
+ * Re-runs a run's failed jobs; false when it was already re-running. The gate
+ * (or another sweep) can see the same first attempt at the same moment and
+ * re-run it first: GitHub refusing the second counts as done (#474).
+ */
+async function rerun(run: number): Promise<boolean> {
+  try {
+    await post(`/actions/runs/${run}/rerun-failed-jobs`, {});
+    return true;
+  } catch (e) {
+    if (!alreadyRerunning(e)) throw e;
+    return false;
+  }
+}
+
 async function main() {
   const pulls = await all<Pull>('/pulls?state=open', 300);
   const running = await inFlight();
@@ -130,11 +145,11 @@ async function main() {
     if (action.do === 'skip') {
       console.log(`${at}: skip, ${action.why}`);
     } else if (action.do === 'retry') {
-      if (!dryRun) await post(`/actions/runs/${action.run}/rerun-failed-jobs`, {});
-      say(`${at}: ${dryRun ? '(dry run) would re-run' : 're-ran'} the red first CI attempt's failed jobs once (Q7)`);
+      if (!dryRun && !(await rerun(action.run))) say(`${at}: the red first CI attempt (run ${action.run}) is already re-running (#474)`);
+      else say(`${at}: ${dryRun ? '(dry run) would re-run' : 're-ran'} the red first CI attempt's failed jobs once (Q7)`);
     } else if (action.do === 'retry-policy') {
-      if (!dryRun) await post(`/actions/runs/${action.run}/rerun-failed-jobs`, {});
-      say(`${at}: ${dryRun ? '(dry run) would re-run' : 're-ran'} Policy run ${action.run}, whose check couldn't run, once (#371)`);
+      if (!dryRun && !(await rerun(action.run))) say(`${at}: Policy run ${action.run}, whose check couldn't run, is already re-running (#474)`);
+      else say(`${at}: ${dryRun ? '(dry run) would re-run' : 're-ran'} Policy run ${action.run}, whose check couldn't run, once (#371)`);
     } else {
       if (!dryRun) await post(`/actions/workflows/${REVIEW}/dispatches`, { ref: 'main', inputs: { pr: String(pr.number), sweep: 'true' } });
       say(`${at}: ${dryRun ? '(dry run) would start' : 'started'} the review its \`workflow_run\` missed`);
