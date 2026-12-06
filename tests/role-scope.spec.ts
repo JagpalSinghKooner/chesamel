@@ -28,8 +28,8 @@ test('role scope: a scope-only failure is marked approval-only and names the fil
   expect(out.summary).toContain('src/content/pages/culture.md: sections.0.heading');
 });
 
-test('role scope: scopes.json holds the six Roles and the four field groups', () => {
-  expect(Object.keys(SCOPES.roles).sort()).toEqual(['content-writer', 'coordinator', 'designer', 'developer', 'reviewer', 'seo-specialist']);
+test('role scope: scopes.json holds the seven Roles and the four field groups', () => {
+  expect(Object.keys(SCOPES.roles).sort()).toEqual(['content-writer', 'coordinator', 'designer', 'developer', 'harness-developer', 'reviewer', 'seo-specialist']);
   expect(Object.keys(SCOPES.fieldGroups).sort()).toEqual(['alt', 'design', 'seo', 'wording']);
   for (const role of Object.keys(SCOPES.roles)) {
     for (const f of SCOPES.roles[role].fields) if (f.startsWith('@')) expect(SCOPES.fieldGroups[f.slice(1)], `${role} ${f}`).toBeDefined();

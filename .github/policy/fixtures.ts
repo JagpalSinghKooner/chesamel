@@ -496,6 +496,31 @@ export const SCOPE_FIXTURES: ScopeFixture[] = [
     rules: ['risky-path', 'role-scope'],
   },
 
+  // The Harness Developer (#630): the gates, the engine and its tests, all in
+  // scope, and every pull request waits for the Project Manager (ADR-0013 decision 1).
+  {
+    ...inScope(
+      'the Harness Developer changes a workflow, scopes.json, a script and adds an engine test',
+      scoped('harness-developer', [
+        file('.github/workflows/role-developer.yml'),
+        file('site-agents/scopes.json'),
+        file('scripts/x.mjs'),
+        file('tests/site-agents-x.spec.ts', 'added'),
+      ]),
+    ),
+    conclusion: 'failure',
+    rules: ['risky-path'],
+    approvalOnly: true,
+  },
+  {
+    ...waits(
+      'the Harness Developer changes a Component, an ADR and the glossary',
+      scoped('harness-developer', [file(BUTTON), file('docs/adr/0014-x.md', 'added'), file('GLOSSARY.md')]),
+      [BUTTON, 'docs/adr/0014-x.md', 'GLOSSARY.md'],
+    ),
+    rules: ['risky-path', 'awaits-review', 'role-scope'],
+  },
+
   // New hiccup files (ADR-0010 decision 3, #173): every pull-request-opening Role may add one, and only add.
   ...['developer', 'content-writer', 'seo-specialist'].map((role) =>
     inScope(`the ${role} Role adds a hiccup file beside its work`, scoped(role, [file('docs/changes-from-live.md'), file(HICCUP, 'added')])),

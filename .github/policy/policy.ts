@@ -26,6 +26,10 @@
 // changed tests, GLOSSARY.md, docs/agents/**, .github/agents/** and Role
 // scope wait for the review, not for the Project Manager. Production-red is
 // never cleared by a review.
+//
+// #630 (ADR-0013 decision 1): a pull request whose ticket's Role is on
+// PM_ONLY_ROLES (the Harness Developer) waits for the Project Manager
+// whatever it changes, as a `risky-path` failure, so a review never clears it.
 
 import { globRegExp, outOfScope, type ScopeInput } from './scope.ts';
 
@@ -154,6 +158,14 @@ export const PM_ONLY_PATHS: string[] = [
   'src/components/lib/form.ts',
   'src/components/lib/form-styles.ts',
 ];
+
+/**
+ * #630 (ADR-0013 decision 1): Roles whose every pull request waits for the
+ * Project Manager's approval, whatever it changes. A green `Agent review`
+ * never clears it. Read from the ticket's one `role:` label (scope.role).
+ */
+export const PM_ONLY_ROLES: string[] = ['harness-developer'];
+const PM_ONLY_ROLE_REASON = 'a Harness Developer pull request, ADR-0013';
 
 /** #430: the checks that must pass on the head, beside `Agent review`, before it clears a wait. */
 export const OTHER_CHECKS = ['Build and test', 'URL parity on Preview', 'Cloudflare Pages'] as const;
@@ -316,12 +328,17 @@ export function evaluate(input: PolicyInput): PolicyResult {
   const named = (rs: typeof risky) => rs.map((r) => `${r.file} (${r.why})`);
   const forPm = risky.filter((r) => r.pm);
   const forReview = risky.filter((r) => !r.pm);
-  if (forPm.length && !approved) {
+  // #630: a Harness Developer pull request waits for the Project Manager whatever it changes.
+  const pmRole = !!input.scope?.role && PM_ONLY_ROLES.includes(input.scope.role) && input.author !== PROJECT_MANAGER;
+  if ((forPm.length || pmRole) && !approved) {
+    const listed = new Set(forPm.map((r) => r.file));
+    const rest = pmRole ? input.files.filter((f) => !listed.has(f.filename)).map((f) => `${f.filename} (${PM_ONLY_ROLE_REASON})`) : [];
     failures.push({
       rule: 'risky-path',
-      message:
-        "Touches a path on the Project Manager's list (a gate, a deleted or renamed page, URLs and redirects, or forms and HubSpot) and waits for their approval on the current head commit. A green `Agent review` doesn't clear it.",
-      files: named(forPm),
+      message: pmRole
+        ? "Belongs to a `role:harness-developer` ticket, so it waits for the Project Manager's approval on the current head commit, whatever it changes (ADR-0013 decision 1). A green `Agent review` doesn't clear it."
+        : "Touches a path on the Project Manager's list (a gate, a deleted or renamed page, URLs and redirects, or forms and HubSpot) and waits for their approval on the current head commit. A green `Agent review` doesn't clear it.",
+      files: [...named(forPm), ...rest],
     });
   }
   if (forReview.length && !approved && !cleared) {
