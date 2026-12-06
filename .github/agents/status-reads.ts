@@ -10,13 +10,17 @@
 //    Production check or Consolidation run woke it (refreshes()). A run whose
 //    page step was read once is never read again until the next Production
 //    check run, so the hold costs no jobs call on any other event.
+//    #528: a newer pending status run can replace (drop) the one a Production
+//    check or Consolidation run woke, so status.ts also lists each source's
+//    newest finished runs (readSeen(), 3 calls) and reads a value again when
+//    one of them is new to the stored line (carryForward()).
 // 2. Blockers: every open `ready-for-agent` ticket's blockers in one GraphQL
 //    query, instead of one `/dependencies/blocked_by` call a ticket. If GitHub
 //    refuses the query, each ticket is read as before, with a warning.
 
 import { findLastRun, type RunInfo } from './consolidation-rules.ts';
 import { CHECK_JOB, CHECK_WORKFLOW, PAGES_STEP, findLastGood, jobsPath, pagesChecked, type Job } from './production-rules.ts';
-import { blockersFrom, refreshes, type BlockerNode, type Stored, type Trigger } from './status-rules.ts';
+import { SEEN_PER_PAGE, blockersFrom, carryForward, refreshes, runKey, type BlockerNode, type Seen, type Stored, type Trigger } from './status-rules.ts';
 import { READY } from './engine.ts';
 // The one hold rule (#218), shared with the Policy check: status.yml checks out .github/policy too.
 import { readHold, type Hold } from '../policy/hold.ts';
@@ -43,8 +47,30 @@ const JOBS = /^\/actions\/runs\/(\d+)\/jobs(?:\?|$)/;
 /** The jobs a checked run's page step passed in, as pagesChecked() reads them: how a stored answer is given back to readHold(). */
 const jobsFor = (checked: boolean): Job[] => (checked ? [{ name: CHECK_JOB, conclusion: 'success', steps: [{ name: PAGES_STEP, conclusion: 'success' }] }] : []);
 
-export async function readRunLookups(o: { get: Get; trigger: Trigger; stored: Stored | null }): Promise<RunLookups> {
-  const again = refreshes(o.trigger);
+/**
+ * #528: the newest finished Production check runs (any event) and schedule
+ * and manual Consolidation runs (the only ones findLastRun() counts), as
+ * `<id>.<attempt>` keys: 3 calls, whatever woke the run. Read before any
+ * refresh read, so a run finishing in between is new to the next status run.
+ */
+export async function readSeen(get: Get): Promise<Seen> {
+  type Listed = { workflow_runs: { id: number; run_attempt?: number }[] };
+  const keys = (l: Listed) => l.workflow_runs.map(runKey).filter((k): k is string => k !== null);
+  const production = keys(await get<Listed>(`/actions/workflows/${CHECK_WORKFLOW}/runs?status=completed&per_page=${SEEN_PER_PAGE.production}`));
+  const consolidation: string[] = [];
+  for (const event of ['schedule', 'workflow_dispatch']) {
+    consolidation.push(...keys(await get<Listed>(`/actions/workflows/consolidation.yml/runs?event=${event}&status=completed&per_page=${SEEN_PER_PAGE.consolidation}`)));
+  }
+  return { production, consolidation };
+}
+
+/**
+ * `carry` (#528): what carryForward() decided from readSeen(). Given, it
+ * decides alone which values are read again and its `seen` is stored;
+ * left out, the trigger decides, as #458 did.
+ */
+export async function readRunLookups(o: { get: Get; trigger: Trigger; stored: Stored | null; carry?: ReturnType<typeof carryForward> }): Promise<RunLookups> {
+  const again = o.carry?.refresh ?? refreshes(o.trigger);
   const read = { production: !o.stored || again.production, consolidation: !o.stored || again.consolidation };
 
   // Each production check run's page step, read once (#292). A Production
@@ -86,7 +112,7 @@ export async function readRunLookups(o: { get: Get; trigger: Trigger; stored: St
     consolidation = at ? { id: lastId, at } : null;
   }
 
-  return { hold, lastGood, consolidation, stored: { lastGood, consolidation, checked: known }, read };
+  return { hold, lastGood, consolidation, stored: { lastGood, consolidation, checked: known, ...(o.carry ? { seen: o.carry.seen } : {}) }, read };
 }
 
 const BLOCKERS_QUERY = `query($owner:String!,$name:String!,$label:String!,$after:String){repository(owner:$owner,name:$name){

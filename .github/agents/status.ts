@@ -18,6 +18,7 @@ import {
   LABEL,
   TITLE,
   awaitsApproval,
+  carryForward,
   isAgentWorkflow,
   knownSince,
   nextBody,
@@ -36,7 +37,7 @@ import {
 } from './status-rules.ts';
 import { all, api, labels, openBlockers, post, repo, type Issue } from './github.ts';
 // #458: the run lookups (and the production hold, ../policy/hold.ts) and the blockers query.
-import { readBlockers, readRunLookups } from './status-reads.ts';
+import { readBlockers, readRunLookups, readSeen } from './status-reads.ts';
 // #433: chesamel-bot's allowance, read as the action reads it (free: no call counted).
 import { readBudget } from '../actions/api-budget/budget.mjs';
 import { BOT_SLUG, OPS_SLUG } from './apps.ts';
@@ -129,9 +130,14 @@ async function gather(oldBody: string | undefined): Promise<StatusInput> {
   // loaded no page), from 50 runs as the rollback reads (#309). #458: both
   // come from the old body's stored line, read again only when a finished
   // Production check or Consolidation run woke this one (status-reads.ts).
-  const looked = await readRunLookups({ get: (path) => api(path), trigger: trigger(), stored: storedOf(oldBody) });
+  // #528: a run that replaced a dropped pending one carries its refresh
+  // forward: each source's newest finished runs, listed first (3 calls), read
+  // a value again when one of them is new to the stored line.
+  const stored = storedOf(oldBody);
+  const carry = carryForward({ stored, trigger: trigger(), latest: await readSeen((path) => api(path)) });
+  const looked = await readRunLookups({ get: (path) => api(path), trigger: trigger(), stored, carry });
   console.log(
-    `Run lookups (#458): production ${looked.read.production ? 'read' : 'stored'}, Consolidation ${looked.read.consolidation ? 'read' : 'stored'}.`,
+    `Run lookups (#458, #528): production ${looked.read.production ? 'read' : 'stored'}, Consolidation ${looked.read.consolidation ? 'read' : 'stored'}.`,
   );
   const consolidation = looked.consolidation ? { name: 'Consolidation', url: `https://github.com/${repo}/actions/runs/${looked.consolidation.id}`, at: looked.consolidation.at } : null;
   const hold = looked.hold;

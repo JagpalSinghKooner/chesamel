@@ -362,7 +362,7 @@ export interface Trigger {
     label?: { name?: string } | null;
     issue?: { labels?: { name: string }[] } | null;
     /** A finished Actions run (#458): its workflow file, name and the event that started it. */
-    workflow_run?: { path?: string; name?: string; event?: string } | null;
+    workflow_run?: { path?: string; name?: string; event?: string; id?: number; run_attempt?: number } | null;
   } | null;
 }
 
@@ -418,6 +418,18 @@ export interface Stored {
   lastGood: { sha: string; at: string } | null;
   consolidation: { id: number; at: string } | null;
   checked: Record<string, boolean>;
+  /**
+   * #528: the finished Production check and Consolidation runs the stored
+   * values already cover, as `<run id>.<attempt>` (runKey()). Left out by a
+   * body from before #528, which then reads both once.
+   */
+  seen?: Seen;
+}
+
+/** #528: finished runs, by source, as `<run id>.<attempt>` keys. */
+export interface Seen {
+  production: string[];
+  consolidation: string[];
 }
 
 const STORED_PREFIX = '<!-- status: stored ';
@@ -426,7 +438,8 @@ const STORED_SUFFIX = ' -->';
 /** The hidden line: JSON in an HTML comment, `checked` in run order so the same values always write the same text. */
 export function storedLine(s: Stored): string {
   const checked = Object.fromEntries(Object.entries(s.checked).sort(([a], [b]) => Number(a) - Number(b)));
-  return `${STORED_PREFIX}${JSON.stringify({ lastGood: s.lastGood, consolidation: s.consolidation, checked })}${STORED_SUFFIX}`;
+  const seen = s.seen && { production: sortKeys(s.seen.production), consolidation: sortKeys(s.seen.consolidation) };
+  return `${STORED_PREFIX}${JSON.stringify({ lastGood: s.lastGood, consolidation: s.consolidation, checked, ...(seen ? { seen } : {}) })}${STORED_SUFFIX}`;
 }
 
 /** The hidden line's text in a body status.ts wrote, or null. Only above the compared sections counts. */
@@ -447,7 +460,7 @@ const isAt = (v: unknown): v is string => typeof v === 'string' && !Number.isNaN
 export function storedOf(old: string | null | undefined): Stored | null {
   const line = storedLineOf(old);
   if (!line) return null;
-  let v: { lastGood?: unknown; consolidation?: unknown; checked?: unknown };
+  let v: { lastGood?: unknown; consolidation?: unknown; checked?: unknown; seen?: unknown };
   try {
     v = JSON.parse(line.slice(STORED_PREFIX.length, -STORED_SUFFIX.length));
   } catch {
@@ -462,11 +475,63 @@ export function storedOf(old: string | null | undefined): Stored | null {
   if (v.checked && typeof v.checked === 'object') {
     for (const [id, ok] of Object.entries(v.checked as Record<string, unknown>)) if (/^\d+$/.test(id) && typeof ok === 'boolean') checked[id] = ok;
   }
+  // #528: a missing or broken `seen` is left out, so the run reads both once.
+  const seen = v.seen as { production?: unknown; consolidation?: unknown } | null | undefined;
+  const keys = (k: unknown): k is string[] => Array.isArray(k) && k.every((x) => typeof x === 'string' && RUN_KEY.test(x));
   return {
     lastGood: good && { sha: good.sha as string, at: good.at as string },
     consolidation: cons && { id: cons.id as number, at: cons.at as string },
     checked,
+    ...(seen && typeof seen === 'object' && keys(seen.production) && keys(seen.consolidation) ? { seen: { production: seen.production, consolidation: seen.consolidation } } : {}),
   };
+}
+
+// ---------------------------------------------------------------- carrying a dropped run's refresh (#528)
+
+const RUN_KEY = /^\d+\.\d+$/;
+const sortKeys = (keys: string[]) => {
+  const n = (k: string) => k.split('.').map(Number);
+  return [...new Set(keys)].sort((a, b) => n(a)[0] - n(b)[0] || n(a)[1] - n(b)[1]);
+};
+
+/** A finished run's key: its id and attempt, so a re-run counts as new. */
+export const runKey = (r: { id?: number; run_attempt?: number }) => (typeof r.id === 'number' ? `${r.id}.${r.run_attempt ?? 1}` : null);
+
+/** How many of the newest finished runs status.ts lists per source and event (one call each, #528). */
+export const SEEN_PER_PAGE = { production: 20, consolidation: 5 } as const;
+
+/**
+ * Which stored values this run reads again (#528, the Project Manager's
+ * decision of 6 Dec 2026: "a status run that replaces a pending one carries
+ * that run's Production check and Consolidation refresh forward").
+ *
+ * status.yml's `status-issue` concurrency keeps only the newest pending run,
+ * and GitHub gives that run no handle on the one it dropped (a dropped run's
+ * title is just "Status issue"). So instead of the trigger alone, a source is
+ * read again whenever it has a finished run the stored values don't cover:
+ * one in `latest` (the newest finished runs, listed before any refresh read)
+ * missing from the stored `seen`, or the run that woke this one. A woken run
+ * whose run an earlier status run already covered reads nothing again, so a
+ * refresh is never done twice. Nothing stored, or no `seen` yet (a body from
+ * before #528), reads both once.
+ */
+export function carryForward(o: { stored: Stored | null; trigger: Trigger; latest: Seen }): { refresh: { production: boolean; consolidation: boolean }; seen: Seen } {
+  const woke = refreshes(o.trigger);
+  const wokeKey = runKey(o.trigger.event?.workflow_run ?? {});
+  const one = (k: keyof Seen) => {
+    const known = new Set(o.stored?.seen?.[k] ?? []);
+    const unknown = !o.stored?.seen;
+    const fresh = o.latest[k].some((key) => !known.has(key));
+    const byTrigger = woke[k] && (wokeKey === null || !known.has(wokeKey));
+    return {
+      refresh: unknown || fresh || byTrigger,
+      // The newest page, plus the run that woke this one when the page doesn't show it yet.
+      seen: sortKeys([...o.latest[k], ...(woke[k] && wokeKey ? [wokeKey] : [])]),
+    };
+  };
+  const p = one('production');
+  const c = one('consolidation');
+  return { refresh: { production: !o.stored || p.refresh, consolidation: !o.stored || c.refresh }, seen: { production: p.seen, consolidation: c.seen } };
 }
 
 /** The workflow files whose finished runs make a status run read the stored values again. */
