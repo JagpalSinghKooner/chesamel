@@ -1,16 +1,21 @@
 ---
 // One Office card on Contact's dark "Our Other Locations" band, as on live:
-// photo, then the name, the address by a map pin, and the phone as a
-// tap-to-call link. Live shows an arrow box by the name; it is left out
-// here because the card is not a link (#43). An <article> with an <address>; not a
-// link itself (#43).
+// photo, then the name with an arrow box beside it, the address by a map pin,
+// and the phone as a tap-to-call link. An <article> with an <address>.
+// As live (ticket 366, the Project Manager's answer of 29 Nov in
+// docs/changes-from-live.md): every card shows the arrow box, and only Qatar's
+// card is a link, to `qatarLink`. Its name carries the link, stretched over
+// the whole card, so the phone stays a link of its own (no link inside a link).
 // Props: `office` and `headingLevel` for its name (3 by default).
 import { Card, CardContent } from '@/components/ui/card';
+import ArrowBox from '../atoms/ArrowBox.astro';
 import Heading from '../atoms/Heading.astro';
 import Icon from '../atoms/Icon.astro';
 import { brandCard, brandCardContent } from '../lib/card';
+import { focusOutline } from '../lib/button';
 import { heading3Large, type HeadingLevel } from '../lib/heading';
 import { telHref } from '../lib/links';
+import { qatarLink } from '../../data/site';
 import type { Office } from '../../content/pages';
 
 interface Props {
@@ -18,12 +23,18 @@ interface Props {
   headingLevel?: HeadingLevel;
 }
 const { office, headingLevel = 3 } = Astro.props;
+const href = office.data.countryCode === 'QA' ? qatarLink.href : undefined;
 ---
 
-<Card as="article" class:list={[brandCard, 'h-full bg-panel']} data-office={office.data.country} data-component="office-card">
+<Card as="article" class:list={[brandCard, 'relative h-full bg-panel']} data-office={office.data.country} data-component="office-card" data-linked={href ? '' : undefined}>
   {office.data.image && <img src={office.data.image.src} alt={office.data.image.alt} loading="lazy" class="aspect-21/10 w-full object-cover" />}
   <CardContent class:list={[brandCardContent, 'flex-1 gap-4 p-6 lg:px-10 lg:py-8']}>
-    <Heading level={headingLevel} class={heading3Large}>{office.data.name}</Heading>
+    <div class="flex items-start justify-between gap-4">
+      <Heading level={headingLevel} class={heading3Large}>
+        {href ? <a href={href} class:list={[focusOutline, 'after:absolute after:inset-0 focus-visible:outline-focus']}>{office.data.name}</a> : office.data.name}
+      </Heading>
+      <ArrowBox size="large" />
+    </div>
     <div class="flex gap-3 text-base">
       <Icon name="map-pin" class="mt-0.5 size-5 shrink-0 text-emphasis" />
       <address class="not-italic">
@@ -34,7 +45,7 @@ const { office, headingLevel = 3 } = Astro.props;
       office.data.phone && (
         <p class="flex gap-3 text-base">
           <Icon name="smartphone" class="mt-0.5 size-5 shrink-0 text-emphasis" />
-          <a href={telHref(office.data.phone)} class="underline-offset-4 hover:underline">{office.data.phone}</a>
+          <a href={telHref(office.data.phone)} class="relative underline-offset-4 hover:underline">{office.data.phone}</a>
         </p>
       )
     }
