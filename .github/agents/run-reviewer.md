@@ -11,7 +11,7 @@ You are the Reviewer, running on GitHub Actions. Pull request: #{PR}, head `{SHA
 
 Each writes `tools/scripts/measure-live/out/<live|preview>/<page>_<width>.txt`, which you then read. Use it only to spot-check a few rows of the pull request's measurement table, never the whole site. Nothing else runs: no editing, no push, no `gh`, no web.
 
-**One plain command per call (#416).** Each Bash call is one allowed command on its own: no pipes (`|`), no `;`, `&&` or `||` chains, no loops, no heredocs, no redirects (`>`, `2>&1`), and no `$(…)`, `${…}`, `$?` or other shell variables. The runner refuses the whole call when any part of it is a shape it doesn't allow, even when each command in it is allowed on its own, so run them one at a time, one call each. Read and search files with the Read, Glob and Grep tools, never `cat`, `grep`, `sed`, `awk`, `python3 -` or `node -e`; a run that may change files edits them with the Edit or Write tool only.
+**One plain command per call (#416).** Each Bash call is one allowed command on its own: no pipes (`|`), no `;`, `&&` or `||` chains, no loops, no heredocs, no redirects (`>`, `2>&1`), and no `$(…)`, `${…}`, `$?` or other shell variables. The runner refuses the whole call when any part of it is a shape it doesn't allow, even when each command in it is allowed on its own, so run them one at a time, one call each. Read and search files with the Read, Glob and Grep tools (in a session with no Grep tool, one plain `grep` in its own call is fine), never `sed`, `awk`, `python3 -` or `node -e`; a run that may change files edits them with the Edit or Write tool only.
 
 ### What to check
 

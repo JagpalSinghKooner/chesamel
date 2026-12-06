@@ -7,7 +7,7 @@ import { readdirSync, readFileSync } from 'node:fs';
 // run file (#23), so every `.github/agents/run-*.md` carries the same rule,
 // word for word, and a new Role's run file can't miss it.
 const RULE =
-  '**One plain command per call (#416).** Each Bash call is one allowed command on its own: no pipes (`|`), no `;`, `&&` or `||` chains, no loops, no heredocs, no redirects (`>`, `2>&1`), and no `$(…)`, `${…}`, `$?` or other shell variables. The runner refuses the whole call when any part of it is a shape it doesn\'t allow, even when each command in it is allowed on its own, so run them one at a time, one call each. Read and search files with the Read, Glob and Grep tools, never `cat`, `grep`, `sed`, `awk`, `python3 -` or `node -e`; a run that may change files edits them with the Edit or Write tool only.';
+  '**One plain command per call (#416).** Each Bash call is one allowed command on its own: no pipes (`|`), no `;`, `&&` or `||` chains, no loops, no heredocs, no redirects (`>`, `2>&1`), and no `$(…)`, `${…}`, `$?` or other shell variables. The runner refuses the whole call when any part of it is a shape it doesn\'t allow, even when each command in it is allowed on its own, so run them one at a time, one call each. Read and search files with the Read, Glob and Grep tools (in a session with no Grep tool, one plain `grep` in its own call is fine), never `sed`, `awk`, `python3 -` or `node -e`; a run that may change files edits them with the Edit or Write tool only.';
 
 const runFiles = readdirSync('.github/agents').filter((f) => /^run-.+\.md$/.test(f));
 
@@ -39,6 +39,8 @@ for (const f of runFiles) {
     // the rule must sit above it, so it never becomes a Required command.
     const text = readFileSync(`.github/agents/${f}`, 'utf8');
     const required = text.indexOf('## Required steps');
+    // A run file with no Required steps section (run-consolidation.md has
+    // none) passes on purpose: there is nothing the rule could leak into.
     if (required === -1) return;
     expect(text.indexOf(RULE), f).toBeLessThan(required);
   });
