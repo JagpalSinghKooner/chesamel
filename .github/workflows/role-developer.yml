@@ -300,8 +300,10 @@ jobs:
       # #247: never on a blocked run. report.ts (and #171's backstop) mark one
       # with needs-human on the ticket or its pull request, so either label,
       # or labels that can't be read, keeps auto-merge off.
+      # #577: fix and rebase runs too, so auto-merge turned off on a conflict
+      # (or by needs-human, once lifted) comes back on when the run clears it.
       - name: Turn on auto-merge
-        if: inputs.mode == 'build' && needs.work.result == 'success' && needs.work.outputs.skipped == ''
+        if: contains(fromJSON('["build","fix","rebase"]'), inputs.mode) && needs.work.result == 'success' && needs.work.outputs.skipped == ''
         env:
           GH_TOKEN: ${{ steps.token.outputs.token }}
           TICKET: ${{ inputs.ticket }}
