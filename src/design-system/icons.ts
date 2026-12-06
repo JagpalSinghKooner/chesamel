@@ -61,6 +61,7 @@ import SliderPrevious from './icons/slider-previous.svg';
 import SliderNext from './icons/slider-next.svg';
 import BioChevron from './icons/bio-chevron.svg';
 import BreadcrumbSlash from './icons/breadcrumb-slash.svg';
+import BreadcrumbChevron from './icons/breadcrumb-chevron.svg';
 
 export interface IconEntry {
   // An Astro component that draws an <svg>: a Lucide icon or an imported file.
@@ -143,10 +144,14 @@ export const brandIcons = {
 // 368), copied from live's inline SVG, stroked 1.75 in currentColor. Live
 // strokes it grey at half opacity: Breadcrumb gives it text-subtle
 // opacity-50 (ticket 398). Size it w-2 h-4.
+// breadcrumb-chevron: the 10 x 6 chevron on live's phone breadcrumb button
+// (ticket 400), copied from live's inline SVG (`M1 1L5 5L9 1`, stroked 1.75),
+// in currentColor. Size it w-2.5 h-1.5.
 export const patternIcons = {
   'card-dots': solid(CardDots),
   'bio-chevron': outline(BioChevron),
   'breadcrumb-slash': outline(BreadcrumbSlash),
+  'breadcrumb-chevron': outline(BreadcrumbChevron),
 };
 
 export type IconName = keyof typeof interfaceIcons | keyof typeof brandIcons | keyof typeof patternIcons;

@@ -44,6 +44,8 @@ test.describe('header looks', () => {
       await page.goto('/what-we-do/');
       const header = page.locator('[data-header]');
       await expect(header).toHaveAttribute('data-variant', 'dark');
+      // The pointer starts at the top-left corner, over the header, which turns it white (ticket 319).
+      await page.mouse.move(width / 2, 800);
       await expect(header).toHaveAttribute('data-tone', 'dark');
       const breadcrumb = page.locator('[data-breadcrumb]');
       const top = await breadcrumb.evaluate((e) => e.getBoundingClientRect().top + scrollY);

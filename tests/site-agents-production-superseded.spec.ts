@@ -228,11 +228,13 @@ test("status: the last good line skips a superseded run (findLastGood with no fa
 });
 
 test('rollback and status read the jobs through findLastGood and pagesChecked', () => {
-  for (const file of ['production-rollback.ts', 'status.ts']) {
-    const src = readFileSync(`.github/agents/${file}`, 'utf8');
-    expect(src).toContain('await findLastGood(');
-    expect(src).toContain('pagesChecked((await api<{ jobs: Job[] }>(jobsPath(r.id))).jobs)');
-  }
+  const rollback = readFileSync('.github/agents/production-rollback.ts', 'utf8');
+  expect(rollback).toContain('await findLastGood(');
+  expect(rollback).toContain('pagesChecked((await api<{ jobs: Job[] }>(jobsPath(r.id))).jobs)');
+  // #458: status.ts reads it through status-reads.ts, each run's jobs read once.
+  const status = readFileSync('.github/agents/status-reads.ts', 'utf8');
+  expect(status).toContain('await findLastGood(');
+  expect(status).toContain('pagesChecked((await o.get<{ jobs?: Job[] }>(jobsPath(id))).jobs ?? [])');
 });
 
 // The hold (#218, #255)

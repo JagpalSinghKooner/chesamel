@@ -48,14 +48,15 @@ function reverseIcon(src: string): string | undefined {
   space={section.space ?? (own ? '70/110' : { top: '60/130', bottom: '60' })}
   data-component="section-delivery-models"
 >
-  <Slider labelledby={id} tone={own ? 'light' : 'dark'} class="mt-10 lg:mt-24">
+  {/* A Pillar's own tiles sit 20px apart, as live's at every width (#478), not the Slider's 24px. */}
+  <Slider labelledby={id} tone={own ? 'light' : 'dark'} class="mt-10 lg:mt-24" rowClass={own ? 'group-data-[orientation=horizontal]/carousel:-ms-5' : undefined}>
     {
       own
         ? items.map((item) => {
             const reverse = item.image && reverseIcon(item.image.src);
             return (
               // Two tiles from 640px (sm), live's two from 500px, on Tailwind's breakpoint.
-              <SliderItem class="sm:basis-1/2 lg:basis-1/3">
+              <SliderItem class="group-data-[orientation=horizontal]/carousel:ps-5 sm:basis-1/2 lg:basis-1/3">
                 <Card
                   as="article"
                   tabindex="0"

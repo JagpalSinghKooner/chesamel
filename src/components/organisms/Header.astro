@@ -7,7 +7,9 @@
 //   home   lies over the homepage's full-height hero, see-through dark with a
 //          blur, and turns white while the pointer or focus is on it
 //   white  white
-//   dark   Black, turning white once the page's breadcrumb reaches it
+//   dark   Black, turning white under the pointer and once the page's
+//          breadcrumb reaches it
+// Home and dark are also white while the phone menu is open (ticket 319).
 // The header stays at the top of the window as the page scrolls. With its
 // rule it is live's height: 73px, 107px from 1024px, 103px from 1280px
 // (ticket 381; live's 107px runs to 1247px, its 1248px change at xl, R4) (Base.astro keeps focused
@@ -53,12 +55,17 @@ const { idPrefix = 'site', variant = 'dark' } = Astro.props;
 const menuId = `${idPrefix}-menu`;
 
 // A featured link: live's first is Lime, a second outlined; both bordered on
-// the white panel, 15px bold. In the phone menu, live's two buttons.
-const featured = (first: boolean) => [
+// the white panel, 15px bold. In the phone menu, live's two buttons. Their
+// hovers are live's (ticket 319, measured on /what-we-do/): the Lime one turns
+// Slate with Lime text in both; the outlined one turns Indigo with off-white
+// text on the panel and grey in the phone menu. Over 0.3s, `ease` on the
+// panel and `ease-in-out` in the phone menu.
+const featured = (first: boolean, phone = false) => [
   brandButton,
   focusOutline,
-  'h-auto w-full justify-center gap-5 leading-none text-heading focus-visible:outline-heading',
-  first ? 'bg-cta hover:bg-cta-hover hover:text-cta-hover-foreground' : 'bg-transparent hover:bg-control-on-light',
+  'h-auto w-full justify-center gap-5 leading-none text-heading focus-visible:outline-heading duration-300',
+  phone ? 'ease-header-control' : 'ease-header',
+  first ? 'bg-cta hover:bg-heading hover:text-cta' : phone ? 'bg-transparent hover:bg-border' : 'bg-transparent hover:bg-primary hover:text-surface',
 ];
 ---
 
@@ -72,10 +79,12 @@ const featured = (first: boolean) => [
   data-tone={variant === 'white' ? 'light' : 'dark'}
 >
   <Container class:list={[headerRow, 'flex items-center justify-between gap-4 lg:justify-start lg:gap-0']}>
-    {/* From lg the logo sits in a column as wide as the mega panel's featured
+    {/* From xl the logo sits in a column as wide as the mega panel's featured
         column, and the nav starts the panel's 7% gap after it, so the nav lines
-        up with the panel's link grid at x 362, as live's (#87). */}
-    <div class="flex shrink-0 lg:w-48">
+        up with the panel's link grid at x 362, as live's (#87). From lg to xl
+        the nav starts at live's 17.6% of the window instead, x 180 at 1024px
+        (ticket 404, `--spacing-header-nav` in global.css). */}
+    <div class="flex shrink-0 xl:w-48">
       {/* Live's logo: 160px wide (46px tall), 120px (about 35px) below lg,
           flush with the row's left edge and nothing around it (ticket 271,
           measure.mjs /what-we-do/: `img 80,28 160x46` and `img 20,19 120x35`).
@@ -101,25 +110,43 @@ const featured = (first: boolean) => [
       Menu
     </Button>
 
+    {/* Below lg the open menu grows from nothing to the screen under the
+        header over live's 0.5s `ease`, and shrinks back the same way (ticket
+        319, motion.mjs on /what-we-do/ at 390: `#mobile-menu` "height 0 → 827,
+        transition height 500ms ease"). Closed, it is invisible, so it is out
+        of the tab order and the accessibility tree (R2); visibility waits for
+        the shrink to end. Its padding sits on the inner box, so nothing shows
+        at height 0. From lg both boxes are `contents`. */}
     <div
       id={menuId}
-      class="absolute inset-x-0 top-full mt-px hidden h-phone-menu-open flex-col justify-between gap-10 overflow-y-auto bg-surface px-5 pt-10 pb-9 data-open:flex sm:px-6 lg:contents"
+      class="invisible absolute inset-x-0 top-full mt-px h-0 overflow-y-auto bg-surface transition-all duration-500 ease-header data-open:visible data-open:h-phone-menu-open lg:visible lg:contents"
       data-menu
     >
-      <nav aria-label="Main" class="lg:ml-mega-menu lg:self-stretch">
+      <div class="flex min-h-full flex-col justify-between gap-10 px-5 pt-10 pb-9 sm:px-6 lg:contents">
+      <nav aria-label="Main" class="lg:ml-header-nav lg:self-stretch xl:ml-mega-menu">
         <ul class="flex flex-col gap-5 pr-6 lg:h-full lg:flex-row lg:gap-0 lg:pr-0">
           {
             mainNav.map((section, i) => {
               const panelId = `${idPrefix}-nav-${i}`;
               return (
-                <li class="lg:flex" data-nav-item>
+                <li class="group/item lg:flex" data-nav-item>
+                  {/* Phone: the pointer anywhere on a section (its label, arrow
+                      box or open links) turns the label Indigo and fills the
+                      arrow box Indigo with a white arrow, over 0.3s `ease`, as
+                      live's (ticket 319). */}
                   <div class="flex items-center justify-between gap-5 lg:hidden">
-                    <a href={section.href} class:list={[focusOutline, 'text-xl leading-7 font-semibold text-heading focus-visible:outline-heading']}>
+                    <a
+                      href={section.href}
+                      class:list={[focusOutline, 'text-xl leading-7 font-semibold text-heading transition-colors duration-300 ease-header group-hover/item:text-primary focus-visible:outline-heading']}
+                    >
                       {section.label}
                     </a>
                     <button
                       type="button"
-                      class:list={[focusOutline, 'flex size-7.5 shrink-0 cursor-pointer items-center justify-center border border-border text-emphasis focus-visible:outline-heading']}
+                      class:list={[
+                        focusOutline,
+                        'flex size-7.5 shrink-0 cursor-pointer items-center justify-center border border-border text-emphasis transition-colors duration-300 ease-header group-hover/item:border-primary group-hover/item:bg-primary group-hover/item:text-inverse focus-visible:outline-heading',
+                      ]}
                       aria-label={section.label}
                       aria-expanded="false"
                       aria-controls={panelId}
@@ -128,11 +155,13 @@ const featured = (first: boolean) => [
                       <Icon name="arrow-down" class="size-3" stroke-width={3.5} />
                     </button>
                   </div>
+                  {/* Live's labels are 15px/28px with 10px either side from lg,
+                      16px/24px with 20px from xl (ticket 404). */}
                   <button
                     type="button"
                     class:list={[
                       focusOutline,
-                      'group hidden cursor-pointer items-center gap-1.25 border-b-2 border-transparent px-5 text-base leading-6 font-bold transition-all duration-300 ease-header focus-visible:-outline-offset-2 focus-visible:outline-inverse group-data-[tone=light]/header:focus-visible:outline-heading lg:flex',
+                      'group hidden cursor-pointer items-center gap-1.25 border-b-2 border-transparent px-2.5 text-nav-label font-bold xl:px-5 xl:text-base xl:leading-6 transition-all duration-300 ease-header focus-visible:-outline-offset-2 focus-visible:outline-inverse group-data-[tone=light]/header:focus-visible:outline-heading lg:flex',
                       'hover:border-primary hover:text-primary aria-expanded:border-primary aria-expanded:text-primary',
                     ]}
                     aria-expanded="false"
@@ -142,9 +171,13 @@ const featured = (first: boolean) => [
                     {section.label}
                     <Icon name="chevron-down" class="size-2.5" stroke-width={4.8} />
                   </button>
+                  {/* Phone: the links grow open from nothing over live's 0.3s
+                      `ease` and shrink back the same way (ticket 319, motion.mjs
+                      on /what-we-do/ at 390: `child-menu-container` "max-height
+                      0.3s ease"); the script sets the open height. */}
                   <div
                     id={panelId}
-                    class="hidden data-open:block lg:invisible lg:absolute lg:inset-x-0 lg:top-full lg:block lg:bg-panel lg:opacity-0 lg:transition-all lg:duration-100 lg:ease-header lg:data-open:visible lg:data-open:opacity-100 lg:data-open:duration-700"
+                    class="invisible max-h-0 overflow-hidden transition-all duration-300 ease-header data-open:visible lg:absolute lg:inset-x-0 lg:top-full lg:max-h-none lg:overflow-visible lg:bg-panel lg:opacity-0 lg:duration-100 lg:data-open:opacity-100 lg:data-open:duration-700"
                     data-nav-panel
                   >
                     <div class="lg:mx-auto lg:flex lg:max-w-7xl lg:gap-mega-menu lg:px-6 lg:py-10">
@@ -163,7 +196,7 @@ const featured = (first: boolean) => [
                               href={link.href}
                               class:list={[
                                 focusOutline,
-                                'flex min-h-7.5 items-center text-base leading-none font-semibold text-heading transition-colors duration-300 hover:text-primary focus-visible:outline-heading lg:text-xl',
+                                'flex min-h-7.5 items-center text-base leading-none font-semibold text-heading transition-colors duration-300 ease-header hover:text-primary focus-visible:outline-heading lg:text-xl',
                               ]}
                             >
                               {link.label}
@@ -184,7 +217,7 @@ const featured = (first: boolean) => [
         <div class="flex flex-col gap-2.5 lg:hidden">
           {
             phoneMenuLinks.map((link, k) => (
-              <Button as="a" href={link.href} class:list={[...featured(k === 1), 'p-4', k === 0 ? 'border border-border text-small-phone' : 'border-0 text-control-phone', 'font-semibold']}>
+              <Button as="a" href={link.href} class:list={[...featured(k === 1, true), 'p-4', k === 0 ? 'border border-border text-small-phone' : 'border-0 text-control-phone', 'font-semibold']}>
                 {link.label}
                 <Icon name="arrow-up-right" class:list={['h-5 w-3 shrink-0', k === 0 && 'text-emphasis']} stroke-width={3} />
               </Button>
@@ -210,6 +243,7 @@ const featured = (first: boolean) => [
           </Button>
         </div>
       </div>
+      </div>
     </div>
   </Container>
 </header>
@@ -233,6 +267,9 @@ const featured = (first: boolean) => [
     const isOpen = (panel: HTMLElement) => panel.hasAttribute('data-open');
     const setOpen = (panel: HTMLElement, open: boolean) => {
       panel.toggleAttribute('data-open', open);
+      // Below lg a section's links grow to their own height, as live's do
+      // (its `max-height` is set the same way); taking it off shrinks them back.
+      panel.style.maxHeight = open && !wide.matches ? `${panel.scrollHeight}px` : '';
       for (const b of navToggles) if (b.getAttribute('aria-controls') === panel.id) b.setAttribute('aria-expanded', String(open));
       if (!open && pinned === panel) pinned = null;
     };
@@ -247,6 +284,7 @@ const featured = (first: boolean) => [
       // The open phone menu covers the cookie banner, as the screen is the menu's.
       header.toggleAttribute('data-menu-open', open);
       if (!open) closeSections();
+      updateTone();
     };
     menuToggle.addEventListener('click', () => setMenu(menuToggle.getAttribute('aria-expanded') !== 'true'));
     // Crossing 1024px closes everything, so neither layout inherits the other's state.
@@ -287,7 +325,29 @@ const featured = (first: boolean) => [
       if (!header.contains(event.target as Node)) closeSections();
     });
 
-    const setTone = (tone: 'dark' | 'light') => (header.dataset.tone = tone);
+    // The look: white while the phone menu or the search panel is open or a
+    // mouse pointer is over the header, as live's home and dark headers
+    // (ticket 319: live's turns white under the pointer over 0.3s and back
+    // when it leaves; its open phone menu and search panel sit inside it and
+    // fill the screen under it, so the pointer, or a tap's hover, is always on
+    // it). Home: also while keyboard focus is in it (R2). Dark: also once the
+    // breadcrumb has reached it (below).
+    let pastBreadcrumb = false;
+    const search = header.querySelector<HTMLElement>('[data-site-search]');
+    const updateTone = () => {
+      const { variant } = header.dataset;
+      if (variant === 'white') return;
+      const light =
+        header.hasAttribute('data-menu-open') ||
+        search?.hasAttribute('data-open') ||
+        header.matches(':hover') ||
+        (variant === 'home' && header.contains(document.activeElement)) ||
+        (variant === 'dark' && pastBreadcrumb);
+      header.dataset.tone = light ? 'light' : 'dark';
+    };
+    // pointerover too: a pointer already over the header when the page loads never enters it.
+    for (const type of ['pointerenter', 'pointerover', 'pointerleave', 'focusin', 'focusout']) header.addEventListener(type, () => requestAnimationFrame(updateTone));
+    search?.addEventListener('dialog:change', () => requestAnimationFrame(updateTone));
 
     // Keyboard focus never hides under the header (WCAG 2.4.11). The page's
     // scroll padding covers focus that scrolls the page; a browser leaves an
@@ -304,13 +364,6 @@ const featured = (first: boolean) => [
           if (top < covered && bottom > 0) scrollBy({ top: top - covered - 16, behavior: 'instant' });
         });
       });
-    }
-
-    // Home: white while the pointer or keyboard focus is on the header.
-    if (header.dataset.variant === 'home') {
-      const update = () => setTone(header.matches(':hover') || header.contains(document.activeElement) ? 'light' : 'dark');
-      // pointerover too: a pointer already over the header when the page loads never enters it.
-      for (const type of ['pointerenter', 'pointerover', 'pointerleave', 'focusin', 'focusout']) header.addEventListener(type, () => requestAnimationFrame(update));
     }
 
     // Dark: white once the breadcrumb's top reaches the header's foot, as
@@ -334,7 +387,13 @@ const featured = (first: boolean) => [
         watched = height + margin;
         marker.style.height = height;
         observer?.disconnect();
-        observer = new IntersectionObserver(([entry]) => setTone(entry.isIntersecting ? 'dark' : 'light'), { rootMargin: margin });
+        observer = new IntersectionObserver(
+          ([entry]) => {
+            pastBreadcrumb = !entry.isIntersecting;
+            updateTone();
+          },
+          { rootMargin: margin },
+        );
         observer.observe(marker);
       };
       watch();

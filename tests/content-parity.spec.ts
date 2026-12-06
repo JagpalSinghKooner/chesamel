@@ -57,7 +57,7 @@ test("the homepage's Latest Insights shortcuts start with Blog", async ({ page }
   await page.goto('/');
   const band = page.locator('section, div').filter({ has: page.getByRole('heading', { name: 'Latest Insights', level: 2 }) }).last();
   const shortcuts = band.locator('ul').first().getByRole('link');
-  await expect(shortcuts).toHaveText(['Blog', 'Podcasts', 'Reports', 'Webinar', /^All Insights/]);
+  await expect(shortcuts).toHaveText(['Blog', 'Podcasts', 'Reports', 'Webinar', 'News', /^All Insights/]);
   await expect(shortcuts.first()).toHaveAttribute('href', '/insights/blog/');
 });
 

@@ -181,7 +181,7 @@ test.describe('Blog Post page', () => {
     await expect(main.getByRole('heading', { level: 1 })).toHaveText(flexIndex);
     await expect(main.locator('time').first()).toHaveText('October 1, 2026');
     await expect(main.getByRole('link', { name: 'Hybrid Workforce' }).first()).toHaveAttribute('href', '/services/hybrid-workforce/');
-    await expect(main.getByRole('link', { name: 'News' })).toHaveAttribute('href', NEWS);
+    await expect(main.getByRole('link', { name: 'Blog', exact: true })).toHaveAttribute('href', NEWS);
 
     const hero = main.locator('[data-hero] img');
     await expect(hero).toHaveAttribute('alt', 'flexible workforce planning');

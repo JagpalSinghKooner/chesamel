@@ -109,11 +109,62 @@ export function themeTextSizes(css: string): Set<string> {
 }
 const TEXT_SIZES = themeTextSizes(readFileSync(join(ROOT, 'src/styles/global.css'), 'utf8'));
 
+// Not an HTML entity (&#8217;) and not a longer word (#main, #faded).
+const HEX = /(?<![&\w])#(?:[0-9a-f]{8}|[0-9a-f]{6}|[0-9a-f]{3,4})(?![\w-])/gi;
 const rawRules: { rule: Violation['rule']; pattern: RegExp }[] = [
-  // Not an HTML entity (&#8217;) and not a longer word (#main, #faded).
-  { rule: 'hex', pattern: /(?<![&\w])#(?:[0-9a-f]{8}|[0-9a-f]{6}|[0-9a-f]{3,4})(?![\w-])/i },
   { rule: 'colour-function', pattern: /\b(?:rgba?|hsla?|hwb|lab|lch|oklab|oklch|color-mix|color)\(/i },
 ];
+
+// The parts of a line inside a // or /* */ comment, as [start, end) spans,
+// and whether a /* comment is still open at the line's end. `open` says one
+// was open at its start. A // right after a colon (https://) is a URL, not a
+// comment. Strings aren't tracked, so a /* inside one opens a comment too.
+export function commentSpans(line: string, open = false): { spans: [number, number][]; open: boolean } {
+  const spans: [number, number][] = [];
+  let i = 0;
+  while (i <= line.length) {
+    if (open) {
+      const end = line.indexOf('*/', i);
+      if (end === -1) {
+        spans.push([i, line.length]);
+        return { spans, open: true };
+      }
+      spans.push([i, end + 2]);
+      i = end + 2;
+      open = false;
+      continue;
+    }
+    const block = line.indexOf('/*', i);
+    const lineComment = line.slice(i).search(/(?<!:)\/\//);
+    const slashes = lineComment === -1 ? -1 : lineComment + i;
+    if (slashes !== -1 && (block === -1 || slashes < block)) {
+      spans.push([slashes, line.length]);
+      break;
+    }
+    if (block === -1) break;
+    const end = line.indexOf('*/', block + 2);
+    if (end === -1) {
+      spans.push([block, line.length]);
+      return { spans, open: true };
+    }
+    spans.push([block, end + 2]);
+    i = end + 2;
+  }
+  return { spans, open: false };
+}
+
+// A hex colour on a line. A ticket number (#340, #2740) inside a // or /* */
+// comment reads as an all-digit hex, so there only #<digits> is let through;
+// a real hex colour, all-digit ones such as #333 included, fails everywhere
+// else, and #fff fails in a comment too (#420).
+function hexViolation(line: string, spans: [number, number][]): boolean {
+  for (const m of line.matchAll(HEX)) {
+    const at = m.index ?? 0;
+    const inComment = spans.some(([start, end]) => at >= start && at < end);
+    if (!(inComment && /^#\d+$/.test(m[0]))) return true;
+  }
+  return false;
+}
 
 // A colour property or attribute set to a word: color: white, fill="red".
 const COLOUR_PROPERTY =
@@ -196,8 +247,9 @@ export function colourClassProblem(token: string, roles: Set<string> = ROLES): V
   return 'colour-class';
 }
 
-function colourViolations(file: string, line: string): Violation['rule'][] {
+function colourViolations(file: string, line: string, spans: [number, number][]): Violation['rule'][] {
   const found: Violation['rule'][] = [];
+  if (hexViolation(line, spans)) found.push('hex');
   for (const { rule, pattern } of rawRules) if (pattern.test(line)) found.push(rule);
   if (!CODE.test(file)) return found;
   for (const m of line.matchAll(COLOUR_PROPERTY)) {
@@ -259,8 +311,12 @@ export function findViolations(file: string, text: string): Violation[] {
   const arbitrary = ARBITRARY_CHECKED.some((dir) => file.startsWith(dir)) && CODE.test(file);
   const colour = file.startsWith(COLOUR_CHECKED) && file !== THEME;
   const found: Violation[] = [];
+  // Comments are read only in code; Markdown is prose, where /* is just text.
+  let open = false;
   text.split('\n').forEach((line, i) => {
-    if (colour) for (const rule of colourViolations(file, line)) found.push({ file, line: i + 1, rule, text: line.trim() });
+    let spans: [number, number][] = [];
+    if (CODE.test(file)) ({ spans, open } = commentSpans(line, open));
+    if (colour) for (const rule of colourViolations(file, line, spans)) found.push({ file, line: i + 1, rule, text: line.trim() });
     if (arbitrary && arbitraryViolation(line)) found.push({ file, line: i + 1, rule: 'arbitrary-value', text: line.trim() });
     if (!toolkit) return;
     for (const { rule, pattern, skip } of rules) {

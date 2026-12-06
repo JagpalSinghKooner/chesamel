@@ -1,0 +1,132 @@
+// The status run's two costly reads (#458), with GitHub's client passed in so
+// tests/site-agents-status-reads.spec.ts can run them on fixtures and count
+// the calls. status.ts calls them with github.ts's api().
+//
+// 1. Run lookups: production's last good deploy (findLastGood, #292/#309),
+//    Consolidation's last applied run (findLastRun, #26) and the production
+//    hold's lift candidates (readHold, #218) each read Actions runs' jobs, one
+//    call a run. A run reuses what the last one stored in the body
+//    (status-rules.ts's Stored) and reads them again only when a finished
+//    Production check or Consolidation run woke it (refreshes()). A run whose
+//    page step was read once is never read again until the next Production
+//    check run, so the hold costs no jobs call on any other event.
+// 2. Blockers: every open `ready-for-agent` ticket's blockers in one GraphQL
+//    query, instead of one `/dependencies/blocked_by` call a ticket. If GitHub
+//    refuses the query, each ticket is read as before, with a warning.
+
+import { findLastRun, type RunInfo } from './consolidation-rules.ts';
+import { CHECK_JOB, CHECK_WORKFLOW, PAGES_STEP, findLastGood, jobsPath, pagesChecked, type Job } from './production-rules.ts';
+import { blockersFrom, refreshes, type BlockerNode, type Stored, type Trigger } from './status-rules.ts';
+import { READY } from './engine.ts';
+// The one hold rule (#218), shared with the Policy check: status.yml checks out .github/policy too.
+import { readHold, type Hold } from '../policy/hold.ts';
+
+/** A GET on this repository: `path` starts after `/repos/<owner>/<repo>`. */
+export type Get = <T>(path: string) => Promise<T>;
+/** A GraphQL query. Throws on any error GitHub answers. */
+export type Graphql = <T>(query: string, variables: Record<string, unknown>) => Promise<T>;
+
+type ProductionRun = { id: number; head_sha: string; conclusion: string | null; event: string; created_at: string; updated_at: string };
+
+export interface RunLookups {
+  hold: Hold | null;
+  lastGood: { sha: string; at: string } | null;
+  consolidation: { id: number; at: string } | null;
+  /** What the next run reuses. */
+  stored: Stored;
+  /** What this run read again, for the log. */
+  read: { production: boolean; consolidation: boolean };
+}
+
+const JOBS = /^\/actions\/runs\/(\d+)\/jobs(?:\?|$)/;
+
+/** The jobs a checked run's page step passed in, as pagesChecked() reads them: how a stored answer is given back to readHold(). */
+const jobsFor = (checked: boolean): Job[] => (checked ? [{ name: CHECK_JOB, conclusion: 'success', steps: [{ name: PAGES_STEP, conclusion: 'success' }] }] : []);
+
+export async function readRunLookups(o: { get: Get; trigger: Trigger; stored: Stored | null }): Promise<RunLookups> {
+  const again = refreshes(o.trigger);
+  const read = { production: !o.stored || again.production, consolidation: !o.stored || again.consolidation };
+
+  // Each production check run's page step, read once (#292). A Production
+  // check run starts afresh, so a re-run's new attempt is read again.
+  const known: Record<string, boolean> = read.production ? {} : { ...o.stored!.checked };
+  const checked = async (id: number) => {
+    if (!(id in known)) known[id] = pagesChecked((await o.get<{ jobs?: Job[] }>(jobsPath(id))).jobs ?? []);
+    return known[id];
+  };
+
+  // readHold() (a gate, .github/policy/hold.ts) reads its lift candidates' jobs itself: answer those from `known`.
+  const holdGet: Get = async <T>(path: string) => {
+    const m = path.match(JOBS);
+    return (m ? { jobs: jobsFor(await checked(Number(m[1]))) } : await o.get<T>(path)) as T;
+  };
+  const hold = await readHold(holdGet);
+
+  let lastGood = o.stored?.lastGood ?? null;
+  if (read.production) {
+    // 50 runs, as the rollback reads (#309).
+    const runs = (await o.get<{ workflow_runs: ProductionRun[] }>(`/actions/workflows/${CHECK_WORKFLOW}/runs?branch=main&event=push&status=success&per_page=50`)).workflow_runs;
+    const good = await findLastGood(runs, '', (r) => checked(r.id));
+    lastGood = good ? { sha: good.head_sha, at: good.updated_at } : null;
+  }
+
+  let consolidation = o.stored?.consolidation ?? null;
+  if (read.consolidation) {
+    // Found as consolidation-due.ts finds it (#26).
+    let lastId = 0;
+    const at = await findLastRun({
+      thisRun: 0,
+      runs: async (event) => (await o.get<{ workflow_runs: RunInfo[] }>(`/actions/workflows/consolidation.yml/runs?event=${event}&per_page=60`)).workflow_runs,
+      applied: async (id) => {
+        const ok = (await o.get<{ jobs: { name: string; conclusion: string | null }[] }>(`/actions/runs/${id}/jobs`)).jobs.some((j) => j.name === 'Apply' && j.conclusion === 'success');
+        if (ok) lastId = id;
+        return ok;
+      },
+    });
+    consolidation = at ? { id: lastId, at } : null;
+  }
+
+  return { hold, lastGood, consolidation, stored: { lastGood, consolidation, checked: known }, read };
+}
+
+const BLOCKERS_QUERY = `query($owner:String!,$name:String!,$label:String!,$after:String){repository(owner:$owner,name:$name){
+  issues(first:100,after:$after,states:OPEN,labels:[$label]){pageInfo{hasNextPage endCursor}
+    nodes{number blockedBy(first:100){pageInfo{hasNextPage} nodes{number state}}}}}}`;
+
+type BlockersPage = { repository: { issues: { pageInfo: { hasNextPage: boolean; endCursor: string | null }; nodes: (BlockerNode | null)[] } } };
+
+/**
+ * Open blockers for each ticket in `tickets` (#458 decision 2): one GraphQL
+ * query for every open `ready-for-agent` ticket (a page per 100 tickets). A
+ * ticket the query didn't cover (labelled since the list was read, or with
+ * more than 100 blockers) is read with `perTicket`, as before; so is every
+ * ticket when GitHub refuses the query.
+ */
+export async function readBlockers(o: {
+  tickets: number[];
+  repo: string;
+  graphql: Graphql;
+  perTicket: (n: number) => Promise<number[]>;
+  warn?: (message: string) => void;
+}): Promise<{ blockers: Map<number, number[]>; via: 'graphql' | 'per-ticket' }> {
+  const [owner, name] = o.repo.split('/');
+  let found = new Map<number, number[]>();
+  let via: 'graphql' | 'per-ticket' = 'graphql';
+  if (o.tickets.length) {
+    try {
+      let after: string | null = null;
+      do {
+        const page: BlockersPage = await o.graphql<BlockersPage>(BLOCKERS_QUERY, { owner, name, label: READY, after });
+        for (const [n, b] of blockersFrom(page.repository.issues.nodes)) found.set(n, b);
+        after = page.repository.issues.pageInfo.hasNextPage ? page.repository.issues.pageInfo.endCursor : null;
+      } while (after);
+    } catch (e) {
+      (o.warn ?? console.log)(`::warning::Couldn't read blockers in one query, reading each ticket's instead (#458): ${(e as Error).message}`);
+      found = new Map();
+      via = 'per-ticket';
+    }
+  }
+  const blockers = new Map<number, number[]>();
+  for (const n of o.tickets) blockers.set(n, found.get(n) ?? (await o.perTicket(n)));
+  return { blockers, via };
+}

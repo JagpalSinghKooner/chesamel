@@ -84,7 +84,11 @@ test.describe('the counter', () => {
   test('every client sends its requests through the counter and prints the line', () => {
     for (const f of ['.github/agents/rate-limit.ts', '.github/policy/rate-limit.ts']) expect(readFileSync(f, 'utf8')).toContain('fetch: (...a) => countedFetch(...a),');
     for (const f of ['.github/agents/github.ts', '.github/policy/run.ts', '.github/policy/hold-run.ts']) expect(readFileSync(f, 'utf8')).toContain('printCallCountAtExit();');
-    expect(readFileSync('.github/policy/run.ts', 'utf8')).toContain("import { countedFetch as fetch, printCallCountAtExit } from './call-count.ts';");
+    // #435: run.ts sends every request through fetchWithLimit(), which counts each attempt; no bare fetch() is left to miss.
+    const run = readFileSync('.github/policy/run.ts', 'utf8');
+    expect(run).toContain("import { printCallCountAtExit } from './call-count.ts';");
+    expect(run).toContain("import { fetchWithLimit } from './rate-limit.ts';");
+    expect(run).not.toMatch(/[^.\w]fetch\(/);
   });
 });
 

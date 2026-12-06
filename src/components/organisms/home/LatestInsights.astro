@@ -12,13 +12,13 @@ import SliderItem from '../../molecules/SliderItem.astro';
 import { brandButton, buttonSize } from '../../lib/button';
 import { getBlogPosts, summarisePost } from '../../../content/blog';
 
-// As live, the first shortcut is "Blog" (ticket 366). The live site also links
-// "News" to /insights/news/, which returns 404 there; it is left out.
+// Live's shortcuts, in live's order and words (#472).
 const filters = [
   { label: 'Blog', href: '/insights/blog/' },
   { label: 'Podcasts', href: '/insights/podcasts/' },
   { label: 'Reports', href: '/insights/reports/' },
   { label: 'Webinar', href: '/insights/webinars/' },
+  { label: 'News', href: '/insights/news/' },
 ];
 
 const insights = (await getBlogPosts()).slice(0, 3).map(summarisePost);

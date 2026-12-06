@@ -5,6 +5,8 @@
 // Props: `heading`, `text`, `actions` (the buttons), `space` (live's 85/160px
 // by default) and `headingLevel` (2 by
 // default). `id` keeps the heading's id unique when a page shows two.
+// The text sits live's 2vw (up to 40px) under the heading, as a stacked
+// Section heading's (`--spacing-section-text`, tickets 297 and 480).
 import Band from '../atoms/Band.astro';
 import BrandmarkRings from '../atoms/BrandmarkRings.astro';
 import Container from '../atoms/Container.astro';
@@ -31,7 +33,7 @@ const headingId = `${id}-heading`;
   <BrandmarkRings on="dark" class="absolute -end-40 -bottom-56 -z-10 size-112 lg:-end-24 lg:-bottom-72 lg:size-160" />
   <Container width="narrow" class="sm:text-center">
     <Heading level={headingLevel} look="heading-2" id={headingId} class="text-inverse">{heading}</Heading>
-    {text && <p class="mt-6 font-subheading text-lg text-cta-band-text">{text}</p>}
+    {text && <p class="mt-section-text font-subheading text-lg text-cta-band-text">{text}</p>}
     <ButtonRow actions={actions} class="mt-10 sm:justify-center" />
   </Container>
 </Band>
