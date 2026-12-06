@@ -8,8 +8,11 @@
 // 8 x 5 chevron darken on hover over 300ms, and the chevron doesn't turn.
 // Hovering the photo (ticket 289), as live: over 300ms ease the frame turns Indigo
 // at 60% behind the photo (a cut-out on most), the four brand rings fade in
-// behind it, turning for ever and cut off by the frame, and the icon boxes
-// turn white at 20%.
+// behind it, turning for ever and cut off by the frame, and the icon glyphs
+// turn white, as live's are. The icon boxes are opaque (ticket 519, R2), so a
+// dark photo never shows through under the glyph: at 3:1 or more, a pale Indigo box under
+// an Indigo glyph at rest and a mid Indigo box under the white glyph while
+// the photo is hovered, where live has Indigo and then white at 20%.
 //
 // Props: `member`, `headingLevel` for the name (3 by default) and `bio` to
 // add the expander.
@@ -33,7 +36,7 @@ const { member, headingLevel = 3, bio = false } = Astro.props;
 const { name, role, photo, linkedin, email } = member.data;
 const { Content } = await render(member);
 const hasBio = bio && (member.body ?? '').trim().length > 0;
-const iconButton = [focusOutline, 'grid size-14 place-items-center bg-icon-button text-emphasis transition-colors duration-300 ease-team-photo group-hover/photo:bg-icon-button-on-photo-hover hover:bg-primary hover:text-inverse focus-visible:outline-focus'];
+const iconButton = [focusOutline, 'grid size-14 place-items-center bg-icon-button text-emphasis transition-colors duration-300 ease-team-photo group-hover/photo:bg-icon-button-on-photo-hover group-hover/photo:text-inverse hover:bg-primary hover:text-inverse focus-visible:outline-focus'];
 ---
 
 <Card as="article" class:list={[brandCard, 'h-full gap-10 text-body']} data-component="team-card">

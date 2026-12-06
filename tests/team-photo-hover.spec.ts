@@ -2,8 +2,10 @@ import { test, expect, type Page } from '@playwright/test';
 
 // Ticket 289: hovering a Team Member photo, as live's Our Team page. Over
 // 300ms ease the frame turns Indigo at 60%, the brand rings fade in behind
-// the photo (turning for ever, 8s linear) and the icon boxes turn white at
-// 20%. An icon box hovered itself keeps its own hover.
+// the photo (turning for ever, 8s linear) and the icon glyphs turn white.
+// Live's icon boxes turn white at 20%; ours turn an opaque mid Indigo, so the
+// white glyph passes 3:1 over a dark photo (ticket 519, R2). An icon box
+// hovered itself keeps its own hover.
 
 const frame = (page: Page) => page.locator('[data-component="team-card"] [data-team-photo]').filter({ visible: true }).first();
 
@@ -21,7 +23,8 @@ test.describe('Team Member photo hover', () => {
 
     await expect(photo).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
     await expect(rings).toHaveCSS('opacity', '0');
-    await expect(box).toHaveCSS('background-color', 'rgba(115, 66, 255, 0.2)');
+    await expect(box).toHaveCSS('background-color', 'rgb(219, 209, 247)');
+    await expect(box).toHaveCSS('color', 'rgb(115, 66, 255)');
     for (const element of [photo, rings, box]) {
       await expect(element).toHaveCSS('transition-duration', '0.3s');
       await expect(element).toHaveCSS('transition-timing-function', 'ease');
@@ -30,7 +33,8 @@ test.describe('Team Member photo hover', () => {
     await photo.hover({ position: { x: 150, y: 60 } });
     await expect(photo).toHaveCSS('background-color', 'rgba(115, 66, 255, 0.6)');
     await expect(rings).toHaveCSS('opacity', '1');
-    await expect(box).toHaveCSS('background-color', 'rgba(255, 255, 255, 0.2)');
+    await expect(box).toHaveCSS('background-color', 'rgb(155, 123, 250)');
+    await expect(box).toHaveCSS('color', 'rgb(255, 255, 255)');
     await expect(rings).toHaveCSS('color', 'rgb(115, 66, 255)');
 
     // The rings sit behind the photo, cut off by the frame, as live's.
