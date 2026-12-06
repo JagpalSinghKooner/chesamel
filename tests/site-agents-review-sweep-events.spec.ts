@@ -6,8 +6,10 @@ import { GREEN_CHECKS } from '../.github/agents/review-fixtures';
 
 // The sweep on events (#325): GitHub's `schedule` drops most runs (one sweep in
 // about 90 slots on 3 to 4 Dec, #265), so review-sweep.yml also sweeps on every
-// finished CI run and every label change. Those are later events than the one a
-// dropped review missed, so a drop of that event doesn't drop the sweep too.
+// finished CI and Policy run. Those are later events than the one a dropped
+// review missed, so a drop of that event doesn't drop the sweep too. It swept on
+// every label change too until #576 cut that, to spend less of the Actions job
+// token's 1,000 calls an hour.
 
 const NOW = Date.parse('2026-12-04T19:30:00Z');
 const finished = (minutesAgo: number) => new Date(NOW - minutesAgo * 60_000).toISOString();
@@ -48,13 +50,18 @@ test.describe('the grace period', () => {
 test.describe('review-sweep.yml', () => {
   const yml = readFileSync('.github/workflows/review-sweep.yml', 'utf8');
 
-  test('runs on every finished CI run and every label change, never a pull_request_target', () => {
+  test('runs on every finished CI run, never a pull_request_target', () => {
     // #371: and on every finished Policy run, so a re-run of a Policy check that couldn't run wakes the review.
     expect(yml).toMatch(/workflow_run:\n(\s+#.*\n)*\s+workflows: \[CI, Policy\]\n\s+types: \[completed\]/);
-    expect(yml).toMatch(/issues:\n\s+types: \[labeled\]/);
     const on = yml.slice(yml.indexOf('\non:\n'), yml.indexOf('\npermissions:'));
     expect(on).not.toContain('pull_request_target');
     expect(on).not.toContain('schedule:');
+  });
+
+  test('no longer runs on label changes, which spent the Actions job token (#576)', () => {
+    const on = yml.slice(yml.indexOf('\non:\n'), yml.indexOf('\npermissions:'));
+    expect(on).not.toMatch(/^\s+issues:/m);
+    expect(on).not.toContain('labeled');
   });
 
   test('holds no secret, checks out only main, and only starts or re-runs workflows', () => {
