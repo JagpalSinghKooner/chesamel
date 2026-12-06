@@ -12,7 +12,9 @@ import {
   LAST_LABEL,
   MAX_NEW_TICKETS,
   addedLines,
+  briefWorkKey,
   duplicateComment,
+  duplicateMark,
   duplicateOf,
   followUpsSection,
   itemLine,
@@ -193,9 +195,9 @@ export async function openFollowUps(gh: Client, origin: Origin, text: string | n
 }
 
 /** #354: tells the ticket that already holds a follow-up's work about the second source, once. */
-async function noteDuplicate(gh: Client, n: number, f: FollowUp, origin: Origin, ticketMark: string) {
-  const mark = ticketMark.replace('-->', 'duplicate -->');
-  await commentOnce(gh, n, duplicateComment(f, origin, mark), mark);
+async function noteDuplicate(gh: Client, n: number, f: FollowUp, origin: Origin, index: number, designer: boolean, briefSkipped: boolean) {
+  const mark = duplicateMark(origin, index, designer);
+  await commentOnce(gh, n, duplicateComment(f, origin, mark, briefSkipped), mark);
 }
 
 /** Opens a list already checked with checkFollowUps. */
@@ -225,9 +227,24 @@ export async function openItems(gh: Client, origin: Origin, items: FollowUp[]): 
     let issue = children.find((c) => (c.body ?? '').includes(t.mark)) ?? null;
     // #354: another source already opened this work under the same parent (open, or closed as completed):
     // say so on that ticket instead of opening a second one.
+    const workKey = briefWorkKey(t.key);
+    if (!issue && workKey) {
+      // #475: a Designer ticket blocks only its work ticket. When that work already has a twin from another source,
+      // the work ticket isn't opened, so a new Designer ticket would block nothing: open none. The work ticket's
+      // duplicate comment on the twin (below) says a Design Brief was suggested.
+      const work = plan.tickets.find((w) => w.key === workKey)!;
+      const workTwin = children.some((c) => (c.body ?? '').includes(work.mark)) ? null : duplicateOf(work.title, children);
+      if (workTwin) {
+        skipped.add(t.key);
+        lines.push(`- Design Brief for #${workTwin.number}'s work not opened: #${workTwin.number} already holds the work, so the Brief request was added there (#475)`);
+        console.log(`::notice::#${origin.ticket}: "${t.title}" not opened: its work is already #${workTwin.number} under #${parent.number} (#475)`);
+        if (process.env.GITHUB_STEP_SUMMARY) appendFileSync(process.env.GITHUB_STEP_SUMMARY, `- Follow-up "${t.title}" not opened: its work is already #${workTwin.number} under #${parent.number}, the Brief request added there (#475)\n`);
+        continue;
+      }
+    }
     const twin = issue ? null : duplicateOf(t.title, children);
     if (twin) {
-      await noteDuplicate(gh, twin.number, items[t.item], origin, t.mark);
+      await noteDuplicate(gh, twin.number, items[t.item], origin, t.item, Boolean(workKey), skipped.has(`${t.key}-brief`));
       opened[t.key] = twin.number;
       ids[t.key] = twin.id;
       skipped.add(t.key);
@@ -265,7 +282,8 @@ export async function openItems(gh: Client, origin: Origin, items: FollowUp[]): 
   for (const t of plan.tickets) if (!skipped.has(t.key)) await gh.post(`/issues/${opened[t.key]}/labels`, { labels: [LAST_LABEL] });
   await commentOnce(gh, origin.ticket, summaryComment(origin, lines), summaryMark(origin));
   console.log(`#${origin.ticket}: ${fresh.length} follow-up tickets opened, ${plan.tickets.length - fresh.length - skipped.size} already there, ${skipped.size} skipped as duplicates (#354), ${plan.existing.length} existing commented`);
-  return plan.tickets.map((t) => opened[t.key]);
+  // #475: a Designer ticket skipped for its work's twin has no number.
+  return plan.tickets.filter((t) => opened[t.key] !== undefined).map((t) => opened[t.key]);
 }
 
 /**

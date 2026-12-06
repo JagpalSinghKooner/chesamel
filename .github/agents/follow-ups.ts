@@ -490,10 +490,15 @@ export function duplicateOf<S extends Sibling>(title: string, siblings: S[]): S 
 }
 
 /** The marker of the comment a skipped duplicate leaves on the ticket that already holds the work. */
-export const duplicateMark = (o: Origin, index: number) => followUpMark(o, index).replace('-->', 'duplicate -->');
+export const duplicateMark = (o: Origin, index: number, designer = false) => followUpMark(o, index, designer).replace('-->', 'duplicate -->');
 
-/** The comment on that ticket naming the second source, so nothing it says is lost. */
-export function duplicateComment(f: FollowUp, o: Origin, mark: string): string {
+/**
+ * The comment on that ticket naming the second source, so nothing it says is
+ * lost. #475: `briefSkipped` when the item was `brief: yes` and no Designer
+ * ticket was opened for it (the work already had this twin): the comment then
+ * says a Design Brief was suggested, so the request isn't lost either.
+ */
+export function duplicateComment(f: FollowUp, o: Origin, mark: string, briefSkipped = false): string {
   return [
     mark,
     `#${o.ticket} (${originName(o)}, ${o.url}) listed the same follow-up, so no second ticket was opened (#354):`,
@@ -501,5 +506,11 @@ export function duplicateComment(f: FollowUp, o: Origin, mark: string): string {
     `> ${quietMentions(f.what)}`,
     `> Where: ${quietMentions(f.where)}`,
     `> Source: ${quietMentions(f.source)}`,
+    ...(briefSkipped
+      ? ['', `It also suggested a Design Brief first (\`brief: yes\`): live measured before this work is built. No Designer ticket was opened for it, since none would block this one (#475). If this work still needs a Brief, open a \`role:designer\` ticket that blocks it.`]
+      : []),
   ].join('\n');
 }
+
+/** #475: the key of the work ticket a `brief: yes` item's Designer ticket blocks, or null for any other ticket. */
+export const briefWorkKey = (key: string): string | null => (key.endsWith('-brief') ? key.slice(0, -'-brief'.length) : null);
