@@ -210,6 +210,10 @@ jobs:
     permissions:
       actions: read # the work job's run time (the time cap) and its artifacts
     steps:
+      # #586: plain gh calls on the job token wait out its API limit.
+      - name: gh waits out the API limit (#586)
+        uses: JagpalSinghKooner/chesamel/.github/actions/gh-api-limit@main
+
       # A job stopped by timeout-minutes may end as failure or cancelled, so
       # the time cap is read from how long the work job ran.
       - name: How long the work ran
@@ -292,10 +296,13 @@ jobs:
     needs: apply
     if: always() && needs.apply.outputs.wait != ''
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 70 # #586: room to wait out the job token's API limit
     permissions:
       actions: write # start usage-limit-wait.yml only
     steps:
+      - name: gh waits out the API limit (#586)
+        uses: JagpalSinghKooner/chesamel/.github/actions/gh-api-limit@main
+
       - env:
           GH_TOKEN: ${{ github.token }}
           WAIT: ${{ needs.apply.outputs.wait }}

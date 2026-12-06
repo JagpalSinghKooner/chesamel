@@ -228,6 +228,10 @@ jobs:
     permissions:
       actions: read # the work job's run time (the time cap) and its artifact
     steps:
+      # #586: plain gh calls on the job token wait out its API limit.
+      - name: gh waits out the API limit (#586)
+        uses: JagpalSinghKooner/chesamel/.github/actions/gh-api-limit@main
+
       - name: How long the work ran
         id: time
         env:

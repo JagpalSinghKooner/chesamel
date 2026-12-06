@@ -1,0 +1,239 @@
+import { test, expect } from '@playwright/test';
+import { spawnSync } from 'node:child_process';
+import { existsSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join, resolve } from 'node:path';
+
+// #586: a plain `gh` call on the job token (1,000 calls an hour for the whole
+// repository, #435) waits out GitHub's API limit instead of failing, through
+// .github/actions/gh-api-limit, and CI's Preview wait polls every 60 seconds.
+
+const WRAPPER = resolve('.github/actions/gh-api-limit/gh.sh');
+const NOW = 1_000_000;
+
+interface Attempt {
+  code?: number;
+  out?: string;
+  err?: string;
+}
+
+/** Runs the wrapper against a fake gh that answers each attempt in turn. */
+function run(args: string[], attempts: Attempt[], opts: { reset?: number | 'unreadable'; maxMinutes?: number; input?: string } = {}) {
+  const dir = mkdtempSync(join(tmpdir(), 'gh-api-limit-'));
+  const bin = join(dir, 'bin');
+  spawnSync('mkdir', ['-p', bin]);
+  attempts.forEach((a, i) => {
+    writeFileSync(join(dir, `${i + 1}.code`), String(a.code ?? 0));
+    writeFileSync(join(dir, `${i + 1}.out`), a.out ?? '');
+    writeFileSync(join(dir, `${i + 1}.err`), a.err ?? '');
+  });
+  if (opts.reset !== undefined && opts.reset !== 'unreadable') writeFileSync(join(dir, 'reset'), `${opts.reset}\n`);
+  const fakeGh = join(dir, 'gh-real');
+  writeFileSync(
+    fakeGh,
+    [
+      '#!/usr/bin/env bash',
+      'echo "$*" >> "$FAKE/calls"',
+      'if [ "$1 $2" = "api rate_limit" ]; then [ -f "$FAKE/reset" ] || exit 1; cat "$FAKE/reset"; exit 0; fi',
+      'n=$(( $(cat "$FAKE/count" 2>/dev/null || echo 0) + 1 )); echo "$n" > "$FAKE/count"',
+      'case " $* " in *" --input - "*) cat > "$FAKE/$n.in" ;; esac',
+      'cat "$FAKE/$n.out"; cat "$FAKE/$n.err" >&2; exit "$(cat "$FAKE/$n.code")"',
+      '',
+    ].join('\n'),
+    { mode: 0o755 },
+  );
+  writeFileSync(join(bin, 'sleep'), '#!/usr/bin/env bash\necho "$1" >> "$FAKE/slept"\n', { mode: 0o755 });
+  const res = spawnSync('bash', [WRAPPER, ...args], {
+    encoding: 'utf8',
+    input: opts.input ?? '',
+    env: {
+      ...process.env,
+      PATH: `${bin}:${process.env.PATH}`,
+      FAKE: dir,
+      GH_API_LIMIT_REAL: fakeGh,
+      GH_API_LIMIT_NOW: String(NOW),
+      GH_API_LIMIT_MAX_MINUTES: String(opts.maxMinutes ?? 60),
+    },
+  });
+  const read = (f: string) => (existsSync(join(dir, f)) ? readFileSync(join(dir, f), 'utf8') : '');
+  return {
+    code: res.status,
+    stdout: res.stdout,
+    stderr: res.stderr,
+    calls: read('calls').split('\n').filter(Boolean),
+    slept: read('slept').split('\n').filter(Boolean).map(Number),
+    stdinOf: (n: number) => read(`${n}.in`),
+  };
+}
+
+const PRIMARY = { code: 1, out: '{"message":"API rate limit exceeded for installation ID 1."}', err: 'gh: API rate limit exceeded for installation ID 1. (HTTP 403)\n' };
+const SECONDARY = { code: 1, out: '{"message":"You have exceeded a secondary rate limit."}', err: 'gh: You have exceeded a secondary rate limit. (HTTP 403)\n' };
+
+test('a call that succeeds passes through untouched, once', () => {
+  const r = run(['api', 'repos/x/y'], [{ out: '{"ok":1}\n', err: 'note\n' }]);
+  expect(r).toMatchObject({ code: 0, stdout: '{"ok":1}\n', stderr: 'note\n', slept: [] });
+  expect(r.calls).toEqual(['api repos/x/y']);
+});
+
+test('another error passes through with its code, never retried', () => {
+  const r = run(['api', 'repos/x/y'], [{ code: 1, out: '{"message":"Not Found"}', err: 'gh: Not Found (HTTP 404)\n' }]);
+  expect(r).toMatchObject({ code: 1, stdout: '{"message":"Not Found"}', stderr: 'gh: Not Found (HTTP 404)\n', slept: [] });
+  expect(r.calls).toHaveLength(1);
+});
+
+test('a successful call whose output names the limit is not a refusal', () => {
+  const r = run(['api', 'repos/x/y/issues'], [{ out: '[{"title":"API rate limit exceeded"}]' }]);
+  expect(r).toMatchObject({ code: 0, stdout: '[{"title":"API rate limit exceeded"}]', slept: [] });
+});
+
+test('the API limit: waits until the reset plus 5 seconds, then tries once more and prints only that answer', () => {
+  const r = run(['api', 'repos/x/y'], [PRIMARY, { out: 'fresh\n' }], { reset: NOW + 100 });
+  expect(r.code).toBe(0);
+  expect(r.stdout).toBe('fresh\n');
+  expect(r.slept).toEqual([105]);
+  expect(r.calls).toEqual(['api repos/x/y', expect.stringMatching(/^api rate_limit --jq /), 'api repos/x/y']);
+  expect(r.stderr).toContain("::notice::gh api repos/x/y: refused for GitHub's API limit; waiting 105 seconds for the reset, then trying once more (#586)");
+});
+
+test('the API limit: the rate_limit read takes the latest exhausted reset of core and graphql', () => {
+  const r = run(['api', 'graphql'], [PRIMARY, {}], { reset: NOW + 10 });
+  expect(r.calls[1]).toBe("api rate_limit --jq [.resources.core, .resources.graphql] | map(select(.remaining == 0) | .reset) | max // 0");
+});
+
+test('the API limit: a reset already past (or nothing at 0) waits only the 5-second margin', () => {
+  expect(run(['api', 'x'], [PRIMARY, {}], { reset: NOW - 30 }).slept).toEqual([5]);
+  expect(run(['api', 'x'], [PRIMARY, {}], { reset: 0 }).slept).toEqual([5]);
+});
+
+test('the API limit: a reset over the job\'s wait fails at once, saying why, with no JSON on stdout', () => {
+  const r = run(['api', 'repos/x/y'], [PRIMARY], { reset: NOW + 61 * 60 });
+  expect(r.code).toBe(1);
+  expect(r.stdout).toBe('');
+  expect(r.slept).toEqual([]);
+  expect(r.stderr).toContain('gh: API rate limit exceeded');
+  expect(r.stderr).toContain("::error::gh api repos/x/y: refused for GitHub's API limit; it resets in 62 minutes, more than the 60 this job waits, so not waiting (#586)");
+});
+
+test('the API limit: max-wait-minutes sets how long a job waits', () => {
+  expect(run(['api', 'x'], [PRIMARY, {}], { reset: NOW + 9 * 60, maxMinutes: 10 }).slept).toEqual([545]);
+  const r = run(['api', 'x'], [PRIMARY], { reset: NOW + 11 * 60, maxMinutes: 10 });
+  expect(r.slept).toEqual([]);
+  expect(r.stderr).toContain('more than the 10 this job waits');
+});
+
+test('the API limit: a reset that can\'t be read fails at once, saying why', () => {
+  const r = run(['api', 'x'], [PRIMARY], { reset: 'unreadable' });
+  expect(r.code).toBe(1);
+  expect(r.stdout).toBe('');
+  expect(r.slept).toEqual([]);
+  expect(r.stderr).toContain("::error::gh api x: refused for GitHub's API limit; couldn't read when it resets, so not waiting (#586)");
+});
+
+test('a secondary limit waits 60 seconds without reading rate_limit', () => {
+  const r = run(['workflow', 'run', 'policy.yml'], [SECONDARY, {}]);
+  expect(r.code).toBe(0);
+  expect(r.slept).toEqual([60]);
+  expect(r.calls).toEqual(['workflow run policy.yml', 'workflow run policy.yml']);
+  expect(r.stderr).toContain('::notice::gh workflow run: refused');
+});
+
+test('refused twice: fails, saying why, and never tries a third time', () => {
+  const r = run(['api', 'x'], [PRIMARY, PRIMARY], { reset: NOW + 20 });
+  expect(r.code).toBe(1);
+  expect(r.stdout).toBe('');
+  expect(r.calls.filter((c) => c === 'api x')).toHaveLength(2);
+  expect(r.stderr).toContain("::error::gh api x: refused for GitHub's API limit; refused again after waiting, so not trying a third time (#586)");
+});
+
+test('stdin is sent again on the retry when the call reads it', () => {
+  const r = run(['api', 'repos/x/y/dispatches', '--input', '-'], [SECONDARY, {}], { input: '{"event_type":"site-agents"}' });
+  expect(r.code).toBe(0);
+  expect(r.stdinOf(1)).toBe('{"event_type":"site-agents"}');
+  expect(r.stdinOf(2)).toBe('{"event_type":"site-agents"}');
+});
+
+// The workflows: every job with a step on the job token's gh installs the
+// wrapper as its first step, and its cap fits the wait.
+
+const ACTION = 'uses: JagpalSinghKooner/chesamel/.github/actions/gh-api-limit@main';
+const LOCAL = 'uses: ./.github/actions/gh-api-limit';
+const JOB_TOKEN_GH = 'GH_TOKEN: ${{ github.token }}';
+
+function jobs(text: string): { name: string; body: string; steps: string[] }[] {
+  const body = text.slice(text.indexOf('\njobs:\n'));
+  return body
+    .split(/\n(?=  [A-Za-z0-9_-]+:\s*\n)/)
+    .slice(1)
+    .map((job) => ({ name: job.match(/^ {2}([A-Za-z0-9_-]+):/)![1], body: job, steps: job.split(/\n(?= {6}- )/).slice(1) }));
+}
+
+const found = readdirSync('.github/workflows')
+  .filter((f) => f.endsWith('.yml'))
+  .flatMap((file) => jobs(readFileSync(`.github/workflows/${file}`, 'utf8')).map((j) => ({ file, id: `${file}:${j.name}`, ...j })))
+  .filter((j) => j.body.includes(JOB_TOKEN_GH));
+
+test('every job running gh on the job token is found', () => {
+  expect(found.map((j) => j.id).sort()).toEqual(
+    [
+      'ci.yml:preview-parity',
+      'consolidation.yml:apply',
+      'policy.yml:relay',
+      'production-check.yml:check',
+      'production-hold.yml:lift',
+      'production-hold.yml:policy',
+      'review.yml:policy',
+      'review.yml:usage-limit',
+      'review.yml:verdict',
+      'role-content-writer.yml:report',
+      'role-content-writer.yml:usage-limit',
+      'role-coordinator.yml:apply',
+      'role-coordinator.yml:preview',
+      'role-coordinator.yml:usage-limit',
+      'role-designer.yml:apply',
+      'role-designer.yml:usage-limit',
+      'role-developer.yml:report',
+      'role-developer.yml:usage-limit',
+      'role-harness-developer.yml:report',
+      'role-harness-developer.yml:usage-limit',
+      'role-seo-specialist.yml:report',
+      'role-seo-specialist.yml:usage-limit',
+    ].sort(),
+  );
+});
+
+for (const job of found) {
+  test(`${job.id} installs the wait first and its cap fits it (#586)`, () => {
+    // CI runs the pull request's own code anyway, so it takes its checkout's
+    // copy (main's would be missing until this merges); every other job main's.
+    const want = job.file === 'ci.yml' ? LOCAL : ACTION;
+    const at = job.steps.findIndex((s) => s.includes('/gh-api-limit'));
+    expect(at, `${job.id} never installs the wait`).toBeGreaterThanOrEqual(0);
+    expect(job.steps[at]).toContain(want);
+    const first = job.steps.findIndex((s) => s.includes(JOB_TOKEN_GH));
+    expect(at, `${job.id} installs it after its first gh step`).toBeLessThan(first);
+    // Before it, only the checkout its local copy needs.
+    for (const s of job.steps.slice(0, at)) expect(s).toMatch(/uses: actions\/(checkout|setup-node)@/);
+    if (job.file !== 'ci.yml') expect(at).toBe(0);
+    const max = Number(job.steps[at].match(/max-wait-minutes: '?(\d+)'?/)?.[1] ?? 60);
+    const timeout = Number(job.body.match(/^ {4}timeout-minutes: (\d+)/m)?.[1]);
+    expect(timeout, `${job.id}: timeout-minutes must leave 10 minutes beyond a ${max}-minute wait`).toBeGreaterThanOrEqual(max + 10);
+  });
+}
+
+test("CI's Preview wait polls every 60 seconds and waits at most 10 minutes for a reset, inside its 25-minute cap", () => {
+  const ci = found.find((j) => j.id === 'ci.yml:preview-parity')!;
+  expect(ci.body).toMatch(/^ {4}timeout-minutes: 25$/m);
+  const install = ci.steps.find((s) => s.includes(LOCAL))!;
+  expect(install).toMatch(/max-wait-minutes: '?10'?/);
+  const wait = ci.steps.find((s) => s.includes('name: Wait for the Cloudflare Preview'))!;
+  expect(wait).toContain('sleep 60');
+  expect(wait).not.toContain('sleep 15');
+});
+
+test('the action installs the wrapper as gh, keeping the first real gh', () => {
+  const action = readFileSync('.github/actions/gh-api-limit/action.yml', 'utf8');
+  expect(action).toContain('install -m 755 "$GITHUB_ACTION_PATH/gh.sh" "$bin/gh"');
+  expect(action).toContain('real="${GH_API_LIMIT_REAL:-$(command -v gh)}"');
+  expect(action).toContain('echo "$bin" >> "$GITHUB_PATH"');
+  expect(action).toMatch(/max-wait-minutes:\n[\s\S]*default: '60'/);
+});

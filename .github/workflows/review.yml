@@ -312,6 +312,11 @@ jobs:
       actions: read # the review job's run time (the time cap) and its artifact
       contents: write # repository_dispatch only, for `fix` and `freed`
     steps:
+      # #586: plain gh calls on the job token wait out its API limit (one
+      # refused here wrote GitHub's error into $GITHUB_OUTPUT on PR #580).
+      - name: gh waits out the API limit (#586)
+        uses: JagpalSinghKooner/chesamel/.github/actions/gh-api-limit@main
+
       # A job stopped by timeout-minutes may end as failure or cancelled, so
       # the time cap is read from how long the review job ran.
       - name: How long the review ran
@@ -392,10 +397,13 @@ jobs:
     needs: verdict
     if: always() && needs.verdict.outputs.wait != ''
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 70 # #586: room to wait out the job token's API limit
     permissions:
       actions: write # start usage-limit-wait.yml only
     steps:
+      - name: gh waits out the API limit (#586)
+        uses: JagpalSinghKooner/chesamel/.github/actions/gh-api-limit@main
+
       - env:
           GH_TOKEN: ${{ github.token }}
           WAIT: ${{ needs.verdict.outputs.wait }}
@@ -413,10 +421,13 @@ jobs:
     needs: [gate, verdict]
     if: always() && needs.verdict.result == 'success' && needs.gate.outputs.pr != ''
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 70 # #586: room to wait out the job token's API limit
     permissions:
       actions: write # start policy.yml only
     steps:
+      - name: gh waits out the API limit (#586)
+        uses: JagpalSinghKooner/chesamel/.github/actions/gh-api-limit@main
+
       - env:
           GH_TOKEN: ${{ github.token }}
           PR: ${{ needs.gate.outputs.pr }}

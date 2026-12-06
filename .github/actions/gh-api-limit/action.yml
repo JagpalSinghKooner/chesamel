@@ -1,0 +1,39 @@
+name: Wait out GitHub's API limit in gh
+description: >-
+  Puts a `gh` ahead of the real one on PATH for the rest of the job: a call
+  GitHub refuses for its API limit waits for the reset and is tried once more,
+  or fails saying why (#586).
+
+# Every job whose steps run a plain `gh` call on the job token (github.token,
+# 1,000 calls an hour for the whole repository, #435) calls this before the
+# first one, from main by its full path
+# (JagpalSinghKooner/chesamel/.github/actions/gh-api-limit@main), so it needs no
+# checkout and never runs a pull request's copy. CI's `URL parity on Preview`
+# runs on the pull request's own code anyway, so it uses its checkout's copy.
+# The job's timeout-minutes is at least `max-wait-minutes` + 10.
+# tests/site-agents-gh-api-limit.spec.ts checks every such job.
+
+inputs:
+  max-wait-minutes:
+    description: >-
+      The longest wait for a reset; a reset further away fails at once, saying
+      so. 60 (the limit resets hourly) unless the job's own cap is shorter.
+    required: false
+    default: '60'
+
+runs:
+  using: composite
+  steps:
+    - shell: bash
+      env:
+        MAX_WAIT: ${{ inputs.max-wait-minutes }}
+      run: |
+        # Called twice, keep the first real gh, never this wrapper.
+        real="${GH_API_LIMIT_REAL:-$(command -v gh)}"
+        bin="$RUNNER_TEMP/gh-api-limit"
+        mkdir -p "$bin"
+        install -m 755 "$GITHUB_ACTION_PATH/gh.sh" "$bin/gh"
+        echo "GH_API_LIMIT_REAL=$real" >> "$GITHUB_ENV"
+        echo "GH_API_LIMIT_MAX_MINUTES=$MAX_WAIT" >> "$GITHUB_ENV"
+        echo "$bin" >> "$GITHUB_PATH"
+        echo "gh now waits out GitHub's API limit, up to $MAX_WAIT minutes (#586)"
