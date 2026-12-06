@@ -1,7 +1,9 @@
 ---
 // Delivery Models Section: how Chesamel can work with a client, in a Slider,
 // as on live:
-//   - a Pillar with its own models: a light band of grey tiles, each its
+//   - a Pillar with its own models: a light band of clear tiles with live's
+//     soft 1px border, under a heading and text 620px wide at most, and no
+//     controls row (#484), each its
 //     icon over its name (from 768px a centred square; below that a row with
 //     an arrow box, two to a view from 640px, as live's from 500px). Hovered or keyboard-focused, as live (#89): the tile
 //     turns Indigo under live's dot pattern, the name white, the icon swaps
@@ -46,10 +48,11 @@ function reverseIcon(src: string): string | undefined {
   textGap="section"
   tone={own ? 'light' : 'dark'}
   space={section.space ?? (own ? '70/110' : { top: '60/130', bottom: '60' })}
+  headingClass={own ? 'max-w-155' : undefined}
   data-component="section-delivery-models"
 >
-  {/* A Pillar's own tiles sit 20px apart, as live's at every width (#478), not the Slider's 24px. */}
-  <Slider labelledby={id} tone={own ? 'light' : 'dark'} class="mt-10 lg:mt-24" rowClass={own ? 'group-data-[orientation=horizontal]/carousel:-ms-5' : undefined}>
+  {/* A Pillar's own tiles sit 20px apart, as live's at every width (#478), not the Slider's 24px. They have no controls row, as live's (#484). */}
+  <Slider labelledby={id} tone={own ? 'light' : 'dark'} controls={!own} class="mt-10 lg:mt-24" rowClass={own ? 'group-data-[orientation=horizontal]/carousel:-ms-5' : undefined}>
     {
       own
         ? items.map((item) => {
@@ -63,7 +66,7 @@ function reverseIcon(src: string): string | undefined {
                   class:list={[
                     brandCard,
                     focusOutline,
-                    'group relative isolate h-full flex-row items-center gap-5 bg-surface px-4 py-4.5 text-heading transition-colors duration-300 ease-card focus-visible:outline-focus md:aspect-square md:flex-col md:justify-center md:text-center',
+                    'group relative isolate h-full flex-row items-center gap-5 rounded-delivery-tile border border-border-soft bg-clip-padding px-4 py-4.5 text-heading transition-colors duration-300 ease-card focus-visible:outline-focus md:aspect-square md:flex-col md:justify-center md:text-center',
                     'hover:bg-band-indigo focus-visible:bg-band-indigo',
                   ]}
                   data-component="delivery-model-tile"
