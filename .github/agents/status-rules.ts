@@ -23,6 +23,14 @@ import { productionSection } from './production-rules.ts';
 // #433: the same words as every App-token job's run summary.
 import { apiText, low } from '../actions/api-budget/budget.mjs';
 
+/**
+ * #430: a `Policy check` summary carries this beside `APPROVAL_ONLY_MARKER`
+ * when every wait is one a green `Agent review` clears. A copy of
+ * `AWAITS_REVIEW_MARKER` in `.github/policy/policy.ts` (a gate this file
+ * doesn't import); tests/site-agents-status-awaits-review.spec.ts keeps them equal.
+ */
+export const AWAITS_REVIEW_MARKER = '<!-- policy-check: awaits-review -->';
+
 export const LABEL = 'status';
 export const TITLE = 'Site Agent status';
 /** Splits the "last updated" line from the rest, which is what's compared (Q116). */
@@ -148,12 +156,19 @@ export function checkState(runs: CheckRun[], name: CheckName): string {
   if (!run) return '·';
   if (run.status !== 'completed') return '⏳';
   if (run.conclusion === 'success') return '✅';
-  if (run.conclusion === 'failure' && name === 'Policy check' && (run.output?.summary ?? '').includes(APPROVAL_ONLY_MARKER)) return '⏸ approval';
+  if (run.conclusion === 'failure' && name === 'Policy check' && (run.output?.summary ?? '').includes(APPROVAL_ONLY_MARKER)) {
+    // #442: a wait a green `Agent review` clears needs nothing from the
+    // Project Manager, so it shows under In flight only, never Needs you.
+    return (run.output?.summary ?? '').includes(AWAITS_REVIEW_MARKER) ? '⏸ waiting for review' : '⏸ approval';
+  }
   if (['neutral', 'skipped'].includes(run.conclusion ?? '')) return '➖';
   return '❌';
 }
 
-/** Whether `Policy check` on a head only waits for the Project Manager's approval. */
+/**
+ * Whether `Policy check` on a head only waits for the Project Manager's approval.
+ * One that waits only for a green `Agent review` (`AWAITS_REVIEW_MARKER`, #430) doesn't (#442).
+ */
 export const awaitsApproval = (runs: CheckRun[]) => checkState(runs, 'Policy check') === '⏸ approval';
 
 // ---------------------------------------------------------------- sections
