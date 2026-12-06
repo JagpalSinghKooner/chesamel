@@ -8,7 +8,8 @@
 import { appendFileSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname } from 'node:path';
 import { BOT, PROJECT_MANAGER, isTrusted } from './engine.ts';
-import { all, api, type Issue } from './github.ts';
+import { all, api, HttpError, type Issue } from './github.ts';
+import { parentSection, type Comment, type ParentIssue, type SubIssue } from './context-rules.ts';
 
 const ticket = Number(process.env.TICKET);
 const role = process.env.ROLE ?? '';
@@ -27,6 +28,17 @@ if (!isTrusted(author)) throw new Error(`#${ticket}'s body was written by ${auth
 const comments = (await all<{ user: { login: string } | null; created_at: string; body: string }>(`/issues/${ticket}/comments`, 1000)).filter((c) =>
   isTrusted(c.user?.login),
 );
+
+// #419: the parent's body, its trusted comments and its sub-issues, so a run
+// reads the decisions it inherits and the tickets already opened under it.
+// REST's `/issues/{n}/parent` answers 404 only when there is no parent (#249);
+// any other error fails the step, so a run never starts blind.
+const parent = await api<ParentIssue>(`/issues/${ticket}/parent`).catch((e: HttpError) => {
+  if (e.status === 404) return null;
+  throw e;
+});
+const parentComments = parent ? await all<Comment>(`/issues/${parent.number}/comments`, 1000) : [];
+const siblings = parent ? await all<SubIssue>(`/issues/${parent.number}/sub_issues`, 100) : [];
 
 const job =
   mode === 'rebase'
@@ -86,8 +98,9 @@ const parts = [
   (issue.body ?? '').trim(),
   `## Comments by ${PROJECT_MANAGER} or ${BOT} (${comments.length}, oldest first)`,
   ...comments.map((c) => `### ${c.user!.login}, ${c.created_at}\n\n${c.body.trim()}\n`),
+  parentSection(ticket, parent, parentComments, siblings),
 ];
 
 mkdirSync(dirname(out), { recursive: true });
 writeFileSync(out, parts.join('\n\n') + '\n');
-console.log(`Wrote ${out}: #${ticket}, ${comments.length} trusted comments`);
+console.log(`Wrote ${out}: #${ticket}, ${comments.length} trusted comments, parent ${parent ? `#${parent.number} with ${siblings.length} sub-issues` : 'none'}`);
