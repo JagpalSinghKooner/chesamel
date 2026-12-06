@@ -65,3 +65,19 @@ From: [2026-12-04-review-send-back-369-pr397-r6198495451](diary/2026-12-04-revie
 
 From: [2026-12-04-review-send-back-289-pr390-r6198218308](diary/2026-12-04-review-send-back-289-pr390-r6198218308.md), [2026-12-05-review-send-back-383-pr403-r6198948402](diary/2026-12-05-review-send-back-383-pr403-r6198948402.md) (Consolidation 2026-12-05).
 <!-- /lesson -->
+
+<!-- lesson 2026-12-06 L1 -->
+### Sweep for found work before Follow-ups
+
+Before you write `## Follow-ups`, collect every piece of work you found but didn't do. Include any gap you measured that still differs from live, anything your handoff's "For the next ticket" names, and every register row you leave with leftover work or "Status unclear". Include new evidence that bears on an open question too, using `existing: #<n>` for its ticket. Also include any doc your change makes untrue, such as `docs/agents/handoff.md` or a register row describing the old behaviour. Fix that doc in this pull request when it is in your scope, and list it otherwise. Each item gets a Follow-ups line. When the list is at its cap of 5, merge the item into the closest one. Writing "None" while the body names leftover work gets the pull request sent back.
+
+From: [2026-12-05-review-send-back-297-pr467-r6206694947](diary/2026-12-05-review-send-back-297-pr467-r6206694947.md), [2026-12-05-review-send-back-411-pr427-r6206451903](diary/2026-12-05-review-send-back-411-pr427-r6206451903.md), [2026-12-06-review-send-back-454-pr518-r6208113876](diary/2026-12-06-review-send-back-454-pr518-r6208113876.md), [2026-12-06-review-send-back-493-pr558-r6208962498](diary/2026-12-06-review-send-back-493-pr558-r6208962498.md) (Consolidation 2026-12-06).
+<!-- /lesson -->
+
+<!-- lesson 2026-12-06 L2 -->
+### Check the body against the final diff
+
+Before you push, read the pull request body, the handoff and any hiccup file you added against `git diff origin/main...HEAD`. Check every token, class, file and value they name. Write the token you actually changed, not the one the ticket named, and the sum the code actually uses. The Project Manager approves token and rule changes from the body, so a body that describes a different edit gets sent back even when the code is right. Give every new register row exactly the table's five cells, with no extra pipe inside a cell. Write each measured value the same way in the table, the register and the hiccup.
+
+From: [2026-12-05-review-send-back-408-pr428-r6206296854](diary/2026-12-05-review-send-back-408-pr428-r6206296854.md), [2026-12-05-review-send-back-296-pr461-r6206688980](diary/2026-12-05-review-send-back-296-pr461-r6206688980.md) (Consolidation 2026-12-06).
+<!-- /lesson -->
