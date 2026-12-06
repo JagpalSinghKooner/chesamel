@@ -25,7 +25,7 @@ for (const { width, text, compact } of widths) {
       const cases = [
         { path: '/culture/', name: /^Get in touch/, padding: '18px 19px', border: '0px' },
         { path: '/culture/', name: /^View all Vacancies/, padding: '17px 18px', border: '1px' },
-        { path: '/what-we-do/', name: /^Let.s chat/i, padding: '17px 18px', border: '1px' },
+        { path: '/what-we-do/', name: /^Talk to Chesamel/, padding: '17px 18px', border: '1px' },
         { path: '/careers/', name: /^Get in touch/, padding: '18px 19px', border: '0px' },
       ];
       for (const c of cases) {
