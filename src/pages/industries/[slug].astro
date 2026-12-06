@@ -64,7 +64,8 @@ const trail = [home, { label: 'Industries', href: '/industries/' }, { label: tit
     </Container>
   </Band>
   <SectionBand id="experience" heading={experience.heading} eyebrow={experience.eyebrow} width="narrow">
-    {experience.paragraphs.map((p) => <p class="mt-6">{p}</p>)}
+    {/* The first paragraph sits live's 3vw (up to 40px) under the heading (#482). */}
+    {experience.paragraphs.map((p, i) => <p class={i === 0 ? 'mt-experience-text' : 'mt-6'}>{p}</p>)}
     <div class="mt-8"><Button href="/contact/" tone="primary">Let's Chat</Button></div>
   </SectionBand>
   <ClientLogos />
