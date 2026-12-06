@@ -7,7 +7,8 @@
 //          the heading, text and buttons on the right (Who We Are, Our Network)
 //   full   a dark band (`tone`) under a full-width photo, with an Indigo "+"
 //          disc, the heading, the text and a button in one row from 1024px
-//          (Careers, Culture, Our Team)
+//          (Careers, Culture, Our Team); `full-flush` and `full-fluid` are
+//          the same band spaced as Careers' and Our Team's below 1024px
 import { Marquee, MarqueeContent, MarqueeItem, MarqueeToggle } from '@/components/ui/marquee';
 import Band from '../../atoms/Band.astro';
 import Container from '../../atoms/Container.astro';
@@ -28,24 +29,35 @@ const members = slugs.map((slug) => {
   if (!member) throw new Error(`No Team Member file src/content/team/${slug}.md`);
   return member;
 });
-const full = layout === 'full';
+const full = layout !== 'split';
+// Live spaces the full band per page below 1024px (#483, measure.mjs on
+// /culture/, /careers/ and /who-we-are/our-team/, 6 Dec 2026). Culture's
+// stacks 32px apart and from 768px wraps the button under the heading and
+// text; Careers' stacks flush and Our Team's 5vw apart, and from 768px
+// both keep one row 5vw (up to 48px) apart, the button never shrinking.
+// From 1024px all three keep the grid's 32px.
+const rows = {
+  full: { box: 'gap-8 md:flex-wrap', button: '' },
+  'full-flush': { box: 'md:gap-heading-row lg:gap-8', button: 'md:shrink-0' },
+  'full-fluid': { box: 'gap-heading-row lg:gap-8', button: 'md:shrink-0' },
+  split: { box: '', button: '' },
+}[layout];
 ---
 
 {
   full ? (
-    <Band labelledby={id} tone={tone} space="0" class="relative" data-component="section-join-us" data-layout="full">
+    <Band labelledby={id} tone={tone} space="0" class="relative" data-component="section-join-us" data-layout={layout}>
       <img src="/wp-content/uploads/2024/12/join-us.jpg" alt="" loading="lazy" class="h-64 w-full object-cover" />
-      {/* As live's below 1024px (ticket 483): stacked 32px apart in 60px of
-          padding below 768px; from 768px a row starting past the disc, the
-          heading a fifth wide and the text two fifths, spread across it and
-          wrapping the button under them where they don't fit, in 3vw. */}
-      <Container class="relative grid gap-8 py-15 md:flex md:flex-wrap md:items-center md:justify-between md:py-join-us-band md:ps-join-us-start lg:grid lg:grid-cols-join-us lg:items-center lg:py-14 lg:ps-6">
+      {/* As live's below 1024px (ticket 483): stacked in 60px of padding
+          below 768px; from 768px a row starting past the disc, the heading
+          a fifth wide and the text two fifths, in 3vw (gaps per `rows`). */}
+      <Container class:list={['relative grid py-15 md:flex md:items-center md:justify-between md:py-join-us-band md:ps-join-us-start lg:grid lg:grid-cols-join-us lg:items-center lg:py-14 lg:ps-6', rows.box]}>
         <span aria-hidden="true" class="absolute start-5 -top-7 grid size-14 place-items-center rounded-full bg-primary text-inverse sm:start-6 lg:static lg:size-28 lg:-mt-36">
           <Icon name="plus" class="size-6 lg:size-10" />
         </span>
         <SectionHeading id={id} heading={leadingPlus(heading).text} tone="dark" class="md:basis-1/5" />
         <p class="text-muted-on-dark md:basis-2/5">{text}</p>
-        <ButtonRow actions={linkTones(links, 'dark')} />
+        <ButtonRow actions={linkTones(links, 'dark')} class={rows.button} />
       </Container>
     </Band>
   ) : (

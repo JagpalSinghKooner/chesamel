@@ -121,14 +121,18 @@ const sectionTypes = [
   z.object({ ...space, type: z.literal('logos'), tone: z.enum(['dark', 'light']).default('dark') }),
   // "+ Join us", as on live: `split`, a light band with the photos of
   // `members` (Team Member files) passing in a strip beside the text, or
-  // `full`, a dark band (`tone`) under a full-width photo.
+  // `full`, a dark band (`tone`) under a full-width photo. Live spaces the
+  // full band's heading, text and button per page below 1024px (#483):
+  // `full` 32px apart, wrapping from 768px (Culture); `full-flush` flush
+  // under each other, then one row 5vw apart (Careers); `full-fluid` 5vw
+  // apart, then one row (Our Team).
   z.object({
     ...space,
     type: z.literal('joinUs'),
     heading: text,
     text,
     links: z.array(link).min(1),
-    layout: z.enum(['split', 'full']).default('split'),
+    layout: z.enum(['split', 'full', 'full-flush', 'full-fluid']).default('split'),
     tone: z.enum(['dark', 'deep']).default('deep'),
     members: z.array(text).default([]),
   }),

@@ -8,9 +8,16 @@ import { expect, test, type Page } from '@playwright/test';
 //     640px), side by side from 768px, centred on one line.
 //   Our Team's intro: the text 5vw under the heading (19.5px at 390px,
 //     38.4px at 768px, 51.15px at 1023px).
-//   The full "Join us" band: stacked 32px apart below 768px, 60px under the
-//     photo; from 768px the heading starts 219px in from the gutter and the
-//     text sits beside it.
+//   The full "Join us" band: 60px under the photo below 768px; from 768px
+//     the heading starts 219px in from the gutter and the text sits beside
+//     it. Spaced per page (measure.mjs --widths=390,640,767,768,900,1023
+//     /culture/ /careers/ /who-we-are/our-team/):
+//     Culture stacks 32px apart (h2 y316, p y397, a y494 at 390px).
+//     Careers stacks flush (h2 y316 49px tall, p y365, a y430 under 3 lines
+//     of 21.66px at 390px), then one row 5vw apart (lefts 257, 387, 553 at
+//     768px, gap 38.4px; 48px at 1023px), the button on the heading's line.
+//     Our Team stacks 5vw apart (19.5px at 390px, 38.35px at 767px), then
+//     the same one row (lefts 257, 387, 593 at 768px).
 
 type Box = { top: number; bottom: number; left: number; right: number; mid: number };
 
@@ -35,6 +42,10 @@ const brandParts = ['h2', 'h2 + p', 'a[href="/who-we-are/network/"]'];
 const team = '[data-team-directory]';
 const join = '[data-component="section-join-us"][data-layout="full"]';
 const joinParts = ['h2', 'p.text-muted-on-dark', 'a', 'img'];
+const joinRows = [
+  { path: '/careers/', section: '[data-component="section-join-us"][data-layout="full-flush"]', stack: () => 0 },
+  { path: '/who-we-are/our-team/', section: '[data-component="section-join-us"][data-layout="full-fluid"]', stack: (w: number) => w * 0.05 },
+];
 
 for (const width of [390, 640, 767]) {
   test.describe(`at ${width}px`, () => {
@@ -61,6 +72,16 @@ for (const width of [390, 640, 767]) {
       expect(p!.top - h!.bottom).toBeCloseTo(32, 0);
       expect(a!.top - p!.bottom).toBeCloseTo(32, 0);
     });
+
+    for (const { path, section, stack } of joinRows) {
+      test(`the full Join us band on ${path} stacks as live's`, async ({ page }) => {
+        await page.goto(path);
+        const [h, p, a, img] = (await boxes(page, section, joinParts))!;
+        expect(h!.top - img!.bottom).toBeCloseTo(60, 0);
+        expect(p!.top - h!.bottom).toBeCloseTo(stack(width), 0);
+        expect(a!.top - p!.bottom).toBeCloseTo(stack(width), 0);
+      });
+    }
   });
 }
 
@@ -99,5 +120,19 @@ for (const width of [768, 900, 1023]) {
       expect(p!.left).toBeGreaterThan(h!.right);
       expect(p!.mid).toBeCloseTo(h!.mid, 0);
     });
+
+    for (const { path, section } of joinRows) {
+      test(`the full Join us band on ${path} keeps heading, text and button on one row`, async ({ page }) => {
+        await page.goto(path);
+        const [h, p, a] = (await boxes(page, section, joinParts))!;
+        const gap = Math.min(width * 0.05, 48);
+        expect(h!.left).toBeCloseTo(24 + 219, 0);
+        expect(p!.left - h!.right).toBeGreaterThanOrEqual(gap - 1);
+        expect(a!.left - p!.right).toBeGreaterThanOrEqual(gap - 1);
+        // The button stays on the heading's line, ending on the gutter.
+        expect(a!.mid).toBeCloseTo(p!.mid, 0);
+        expect(a!.right).toBeCloseTo(width - 24, 0);
+      });
+    }
   });
 }

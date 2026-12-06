@@ -68,7 +68,7 @@ const rowClass = row
   <hgroup class:list={[row && 'contents', className]}>
     {eyebrow && <p class:list={[eyebrowLook === 'caption' ? 'type-caption' : 'font-subheading', eyebrowColours[tone]]}>{eyebrow}</p>}
     <Heading level={level} look="heading-2" id={id} class:list={[eyebrow && (eyebrowLook === 'caption' ? 'mt-2' : 'mt-3'), size === 'quote' && 'text-quote-phone lg:text-quote', tone !== 'light' && 'text-inverse', rowTitle]}>{plus && <span aria-hidden="true" class="text-emphasis">+{' '}</span>}{headingText}</Heading>
-    {text && <p class:list={[!row && textGaps[textGap], !row && !hasActions && 'max-w-3xl', rowText,tone === 'dark' && 'text-muted-on-dark', tone === 'indigo' && 'text-body-on-indigo']}>{text}</p>}
+    {text && <p class:list={[!row && textGaps[textGap], !row && !hasActions && 'max-w-3xl', rowText, tone === 'dark' && 'text-muted-on-dark', tone === 'indigo' && 'text-body-on-indigo']}>{text}</p>}
   </hgroup>
   {/* In a row with no buttons the empty box only keeps its column from 1024px, as before ticket 483. */}
   {row ? <div class:list={['md:shrink-0 lg:justify-self-end', !hasActions && 'hidden lg:block']}><slot name="actions" /></div> : <slot name="actions" />}
