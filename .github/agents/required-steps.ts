@@ -107,15 +107,27 @@ const escape = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
  * A Bash string with what never runs taken out (#360): each heredoc's body
  * dropped, and the text inside quotes blanked (the quotes stay, so a quoted
  * word still ends where it did). A comment from `#` to the line's end goes too.
+ * A quoted string may span lines: its quote state carries to the next line
+ * (#429). A heredoc opens only where `<<` stands outside quotes, never `<<<`
+ * (a here-string), so `"handle <<EOF"` hides nothing (#429).
  */
 export function withoutQuotedText(bash: string): string {
   const lines = bash.split(/\r?\n/);
   const out: string[] = [];
+  let quote: Quote = null;
   for (let i = 0; i < lines.length; i++) {
-    const line = blankQuotes(lines[i]);
+    const blanked = blankQuotes(lines[i], quote);
+    quote = blanked.quote;
+    const line = blanked.line;
     out.push(line);
     // Every heredoc opened on this line, in order: `<<EOF`, `<<-EOF`, `<<'EOF'`, `<<"EOF"`.
-    const ends = [...lines[i].matchAll(/<<(-?)\s*(['"]?)([A-Za-z_][\w.-]*)\2/g)].map((m) => ({ tabs: m[1] === '-', word: m[3] }));
+    // The `<<` is found on the blanked line (so it stands outside quotes) and
+    // the word read from the raw line at the same place, since a quoted word
+    // (`<<'EOF'`) is blanked; the blanked line keeps every column up to a comment.
+    const ends = [...line.matchAll(/(?<!<)<<(?!<)/g)].flatMap((m) => {
+      const open = /^<<(-?)\s*(['"]?)([A-Za-z_][\w.-]*)\2/.exec(lines[i].slice(m.index));
+      return open ? [{ tabs: open[1] === '-', word: open[3] }] : [];
+    });
     for (const end of ends) {
       while (i + 1 < lines.length) {
         const body = lines[++i];
@@ -126,14 +138,22 @@ export function withoutQuotedText(bash: string): string {
   return out.join('\n');
 }
 
-/** One line with the text inside single and double quotes blanked, and an unquoted `#` comment dropped. */
-function blankQuotes(line: string): string {
+type Quote = "'" | '"' | null;
+
+/**
+ * One line with the text inside single and double quotes blanked, and an
+ * unquoted `#` comment dropped. `quote` is the quote still open from the line
+ * before; the one still open at the line's end comes back with it (#429).
+ * Every column is kept up to a comment, so a place on the blanked line is the
+ * same place on the raw one.
+ */
+function blankQuotes(line: string, open: Quote = null): { line: string; quote: Quote } {
   let out = '';
-  let quote: "'" | '"' | null = null;
+  let quote: Quote = open;
   for (let i = 0; i < line.length; i++) {
     const ch = line[i];
     if (quote) {
-      if (quote === '"' && ch === '\\') { i++; out += '  '; continue; }
+      if (quote === '"' && ch === '\\') { out += i + 1 < line.length ? '  ' : ' '; i++; continue; }
       if (ch === quote) { quote = null; out += ch; } else out += ' ';
       continue;
     }
@@ -142,7 +162,7 @@ function blankQuotes(line: string): string {
     if (ch === '#' && (i === 0 || /\s/.test(line[i - 1]))) break;
     out += ch;
   }
-  return out;
+  return { line: out, quote };
 }
 
 /**
