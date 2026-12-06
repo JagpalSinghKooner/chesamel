@@ -333,6 +333,23 @@ process.stdout.write(value + '\\n');
     expect(r.stdout).toBe('ghs_0123456789abcdefghijABCDEFGHIJ\n');
   });
 
+  test("a good mint of GitHub's long token shape (with . and -) prints it (6 Dec 2026)", async () => {
+    const long = 'ghs_' + 'aB3_.-'.repeat(64) + 'xY';
+    answer = { status: 201, body: { token: long } };
+    const r = await mint([], ALL_KEYS);
+    expect(r.code).toBe(0);
+    expect(r.stdout).toBe(long + '\n');
+  });
+
+  test('a token with a space or newline is still a failed mint', async () => {
+    for (const bad of ['ghs_0123456789abcdefghij KLMN', 'ghs_0123456789abcdefghij\nKLMN']) {
+      answer = { status: 201, body: { token: bad } };
+      const r = await mint([], ALL_KEYS);
+      expect(r.code, bad).not.toBe(0);
+      expect(r.stdout).toBe('');
+    }
+  });
+
   test('--reader still falls back to a read-only chesamel-bot token, and fails cleanly when that fails too', async () => {
     const botOnly = { 'chesamel-bot-app-id': '1', 'chesamel-bot-private-key': pem };
     answer = { status: 201, body: { token: 'ghs_0123456789abcdefghijABCDEFGHIJ' } };

@@ -136,8 +136,9 @@ async function main() {
     repositories: [repoName],
     permissions: app.permissions,
   });
-  // Print only a real token: anything else is a failed mint (#446).
-  if (typeof token.token !== 'string' || !/^[A-Za-z0-9_]{20,}$/.test(token.token)) {
+  // Print only a real token: anything else is a failed mint (#446). GitHub's
+  // installation tokens now carry `.` and `-` (about 390 characters, 6 Dec 2026).
+  if (typeof token.token !== 'string' || !/^[A-Za-z0-9_.-]{20,}$/.test(token.token)) {
     throw new Error('GitHub answered without a token');
   }
   process.stdout.write(token.token + '\n');
