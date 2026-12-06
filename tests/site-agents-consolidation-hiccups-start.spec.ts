@@ -54,7 +54,7 @@ test.describe('which due runs start the model (#246)', () => {
 
   test('the daily check writes start= from startsModel, counting new hiccups on main', () => {
     expect(dueSrc).toContain("import { closedCitedOf, consolidationTickets } from './consolidation-earlier.ts';");
-    expect(dueSrc).toContain('newHiccups(runHiccups(\'HEAD\', { closedCited, today: todayUtc() }), tickets.map((t) => t.cited))');
+    expect(dueSrc).toContain('newHiccups(runHiccups(\'HEAD\', { closedCited, today }), tickets.map((t) => t.cited))');
     expect(dueSrc).toContain('const start = verdict.due && startsModel({ entries: batch.length, newHiccups: fresh });');
     expect(dueSrc).toContain('start=${start}\\n');
   });

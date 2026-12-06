@@ -2,10 +2,12 @@ name: Review sweep
 
 # The review sweep on events (#325). GitHub's `schedule` drops most runs here
 # (review.yml's 15-minute sweep fired once in about 90 slots on 3 to 4 Dec,
-# #265), so the same sweep (#219) also runs on every finished CI run and every
-# label change. Each is a later event than the one a dropped review missed, so
-# a drop of that event doesn't drop the sweep with it. review.yml's schedule
-# stays as a backup.
+# #265), so the same sweep (#219) also runs on every finished CI and Policy
+# run. Each is a later event than the one a dropped review missed, so a drop of
+# that event doesn't drop the sweep with it. review.yml's schedule stays as a
+# backup. It ran on every label change too until #576 cut that: each sweep
+# spends the Actions job token's 1,000 calls an hour, which ran out on 5 and 6
+# Dec 2026.
 #
 # No secret. The sweep starts review.yml by `workflow_dispatch` with
 # `sweep: true` (the same path as a review by hand) or re-runs a red first CI
@@ -21,8 +23,6 @@ on:
     # sweep, which then reviews the head (sweepAction).
     workflows: [CI, Policy]
     types: [completed]
-  issues:
-    types: [labeled]
 
 permissions: {}
 

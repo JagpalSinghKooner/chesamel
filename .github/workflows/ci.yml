@@ -227,8 +227,8 @@ jobs:
       # Preview URL for this exact commit. Docs only waits too (#132 Q6):
       # review.yml's gate fires only when CI finishes and needs Cloudflare
       # green by then, so a CI run that ended first would never be reviewed.
-      # Every 60 seconds (#586: every 15 spent up to 80 of the job token's
-      # 1,000 calls an hour per run).
+      # Every 60 seconds (#576, #586: every 15 spent up to 80 of the job
+      # token's 1,000 calls an hour per run).
       - name: Wait for the Cloudflare Preview
         id: preview
         env:
