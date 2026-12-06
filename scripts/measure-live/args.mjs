@@ -2,7 +2,10 @@
 //
 //   node scripts/measure-live/<script>.mjs [--ours | --base=<url> --tag=<name>] /path/ …
 //
-// --ours is our local build (http://localhost:4321, tag `ours`). A Site Agent
+// --ours is our local build, served with `npm run serve -- 4322`
+// (http://localhost:4322, tag `ours`). Not 4321: that is the port Playwright
+// starts its own server on, and a screenshot server left running there stopped
+// the tests, with no way round it a Site Agent could run (#417). A Site Agent
 // passes flags, never BASE=… in front of the command: Claude Code's allow
 // rules don't match past an unknown environment variable, so those commands
 // were refused (#137, #120). BASE and TAG still work by hand.
@@ -12,7 +15,7 @@
 // could carry a prompt injection.
 
 export const LIVE = 'https://chesamel.com';
-export const OURS = 'http://localhost:4321';
+export const OURS = 'http://localhost:4322';
 
 /** Whether a script may read this base URL. */
 export function allowedBase(base) {
