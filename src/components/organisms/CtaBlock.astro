@@ -14,6 +14,9 @@
 // `tone` is the text's look: `lime` (live's usual, on a 1:1 line) or `grey`,
 // What We Do's (ticket 535): live's 20px/30px grey text (14.44px/21.66px on
 // phones), in `muted-on-dark`, live's grey moved to pass AA (R2, theme.css).
+// The outline button ("Let's Chat") takes `cta-outline-border` (ticket 536):
+// live's dark grey lifted just far enough for 3:1 against the band (R2).
+// The other buttons have no border, so only the outline one shows it.
 import Band from '../atoms/Band.astro';
 import BrandmarkRings from '../atoms/BrandmarkRings.astro';
 import Container from '../atoms/Container.astro';
@@ -43,6 +46,6 @@ const textTone = tone === 'grey' ? 'leading-normal text-muted-on-dark' : 'leadin
   <Container class="sm:text-center">
     <Heading level={headingLevel} look="heading-2" id={headingId} class="text-inverse">{heading}</Heading>
     {text && <p class:list={['mt-section-text font-subheading text-copy-phone lg:text-xl', textTone]}>{text}</p>}
-    <ButtonRow actions={actions} gap="3.5" class="mt-8.5 sm:justify-center" />
+    <ButtonRow actions={actions} gap="3.5" class="mt-8.5 *:border-cta-outline-border sm:justify-center" />
   </Container>
 </Band>
