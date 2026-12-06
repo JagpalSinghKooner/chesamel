@@ -440,10 +440,16 @@
   /*
     Ticket 229: an open role's description headings are live's Heading 2 (52px,
     44.58px on phones) with 30px above and below. Blog Posts keep theirs.
+    Ticket 412: live pads them 2vw at the bottom, up to 40px, as every h2
+    (`--spacing-section-text`), so the text after one starts 59px under it at
+    1440px and 38px at 390px (`measure.mjs --widths=600,768,1024,1280,1920,2560
+    /careers/account-director/`: 42, 45.5, 50, 56, 69 and 70px under the
+    heading's line).
   */
   .role-body h2:not([data-look]),
   .role-body [data-look="h2"] {
     margin-block: 1.875rem;
+    padding-bottom: var(--spacing-section-text);
     font-size: var(--text-heading-2-phone);
     line-height: 1.1;
     @media (width >= 64rem) {
