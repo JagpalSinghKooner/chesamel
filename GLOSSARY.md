@@ -53,7 +53,7 @@ A Site Agent's job: what it does, what it must never touch, and how it knows it 
 _Avoid_: Persona, agent type
 
 **Coordinator**:
-The Role that takes in Change Requests, asks Requesters clarifying questions, splits each request into tickets for the other Roles, tracks them, confirms the finished whole matches the Requester's original words, and collects their Approval. In its `watch` mode it also looks after the queue. It changes no files: it answers in JSON, and a workflow step makes the issues, sub-issues, blockers and comments (#79, Q60, ADR-0013).
+The Role that takes in Change Requests, asks Requesters clarifying questions, splits each request into tickets for the other Roles, tracks them, confirms the finished whole matches the Requester's original words, and collects their Approval. Once #632 merges, its `watch` mode also looks after the queue. It changes no files: it answers in JSON, and a workflow step makes the issues, sub-issues, blockers and comments (#79, Q60, ADR-0013).
 _Avoid_: Manager, dispatcher (that is the workflow that starts tickets), orchestrator, supervisor
 
 **watch**:
@@ -140,7 +140,7 @@ Work a ticket found but didn't do, listed in its pull request's `## Follow-ups` 
 _Avoid_: For the next ticket (as the only record), note
 
 **Frontier**:
-The tickets that could start now: open, `ready-for-agent`, exactly one `role:` label, every blocker closed, not `in-progress`, `needs-info` or `needs-human`, and written by the Project Manager or `chesamel-bot`. The dispatcher starts them by Priority, then lowest number first (#17, ADR-0013).
+The tickets that could start now: open, `ready-for-agent`, exactly one `role:` label, every blocker closed, not `in-progress`, `needs-info` or `needs-human`, and written by the Project Manager or `chesamel-bot`. The dispatcher starts them lowest number first (#17); once #631 merges, by Priority first (ADR-0013).
 _Avoid_: Queue, backlog
 
 **Site lane**:
