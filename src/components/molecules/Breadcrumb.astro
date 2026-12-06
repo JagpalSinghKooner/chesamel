@@ -6,8 +6,15 @@
 // `band` gives it its own full-width strip, as below the
 // hero on Our Work, Industry and Case Study pages; otherwise it sits inline
 // in whatever holds it. Props: `trail`, `band`, and classes for spacing.
+//
+// On the strip below lg, as live's (ticket 400): the row keeps 40px free at
+// its right, a long trail wraps there, and the strip stays 68px tall, so the
+// wrapped steps are clipped (still read by screen readers). A 40px chevron
+// button shows only when the trail wraps; live's does nothing, ours opens the
+// strip to the row's height over 300ms and closes it again (R2).
 import { Breadcrumb, BreadcrumbItem, BreadcrumbLink, BreadcrumbList, BreadcrumbPage, BreadcrumbSeparator } from '@/components/ui/breadcrumb';
 import Icon from '../atoms/Icon.astro';
+import { focusOutline } from '../lib/button';
 import { contained } from '../lib/layout';
 import type { Trail } from '../lib/trails';
 
@@ -19,42 +26,102 @@ interface Props {
 
 const { trail, band = false, class: className } = Astro.props;
 const last = trail.length - 1;
+const listId = 'breadcrumb-trail';
 ---
 
 {/* Live's strip: 18px/28px semibold text at every width, 68px tall (20px
     above the text and 20px below it), ticket 357, with no rule under it,
     ticket 370. Steps and slashes sit 16px apart, ticket 368. */}
-<Breadcrumb aria-label="Breadcrumb" class:list={['text-lg font-semibold text-body', band && 'bg-panel', className]} data-breadcrumb data-pagefind-ignore>
-  {/* Text keeps the colour of whatever holds it (white on a dark hero). */}
-  <BreadcrumbList class:list={['gap-4 text-size-inherit text-inherit sm:gap-4', band && [contained(), 'py-5']]}>
-    {
-      trail.map((step, i) => (
-        <>
-          <BreadcrumbItem class="gap-0">
-            {step.href ? (
-              <BreadcrumbLink href={step.href} class="underline decoration-transparent underline-offset-4 transition-colors duration-300 hover:text-inherit hover:decoration-current focus-visible:decoration-current">
-                {step.label}
-              </BreadcrumbLink>
-            ) : i === last ? (
-              // On the strip the current page is live's dark; its links stay
-              // Body, since live's grey fails AA on white (ticket 369).
-              <BreadcrumbPage class:list={['font-semibold', band ? 'text-breadcrumb-current' : 'text-inherit']}>{step.label}</BreadcrumbPage>
-            ) : (
-              step.label
-            )}
-          </BreadcrumbItem>
-          {/* Live's slash: an 8 by 16 stroke, centred on the steps, in live's
-              grey (Subtle) at half opacity, ticket 398. The span keeps
-              Fulldev's 14px size for a separator's own icon off it. */}
-          {i < last && (
-            <BreadcrumbSeparator class="flex">
-              <span class="flex">
-                <Icon name="breadcrumb-slash" class="h-4 w-2 text-subtle opacity-50" />
-              </span>
-            </BreadcrumbSeparator>
-          )}
-        </>
-      ))
-    }
-  </BreadcrumbList>
+<Breadcrumb
+  aria-label="Breadcrumb"
+  class:list={['text-lg font-semibold text-body', band && 'bg-panel max-lg:max-h-17 max-lg:overflow-hidden transition-all duration-300 ease-breadcrumb', className]}
+  data-breadcrumb
+  data-breadcrumb-strip={band ? '' : undefined}
+  data-pagefind-ignore
+>
+  <div class:list={[band && contained()]}>
+    <div class:list={[band && 'relative']}>
+      {/* Text keeps the colour of whatever holds it (white on a dark hero). */}
+      <BreadcrumbList id={band ? listId : undefined} class:list={['gap-4 text-size-inherit text-inherit sm:gap-4', band && 'py-5 max-lg:pe-10']}>
+        {
+          trail.map((step, i) => (
+            <>
+              <BreadcrumbItem class="gap-0">
+                {step.href ? (
+                  <BreadcrumbLink href={step.href} class="underline decoration-transparent underline-offset-4 transition-colors duration-300 hover:text-inherit hover:decoration-current focus-visible:decoration-current">
+                    {step.label}
+                  </BreadcrumbLink>
+                ) : i === last ? (
+                  // On the strip the current page is live's dark; its links stay
+                  // Body, since live's grey fails AA on white (ticket 369).
+                  <BreadcrumbPage class:list={['font-semibold', band ? 'text-breadcrumb-current' : 'text-inherit']}>{step.label}</BreadcrumbPage>
+                ) : (
+                  step.label
+                )}
+              </BreadcrumbItem>
+              {/* Live's slash: an 8 by 16 stroke, centred on the steps, in live's
+                  grey (Subtle) at half opacity, ticket 398. The span keeps
+                  Fulldev's 14px size for a separator's own icon off it. */}
+              {i < last && (
+                <BreadcrumbSeparator class="flex">
+                  <span class="flex">
+                    <Icon name="breadcrumb-slash" class="h-4 w-2 text-subtle opacity-50" />
+                  </span>
+                </BreadcrumbSeparator>
+              )}
+            </>
+          ))
+        }
+      </BreadcrumbList>
+      {
+        band && (
+          // Live's button: 40 by 40, 14px from the row's top, in the 40px the
+          // row keeps free. Hovered (or focused), a 30% Indigo layer fades in
+          // and the chevron turns Indigo, over live's 0.3s ease.
+          <button
+            type="button"
+            class:list={[focusOutline, 'group absolute top-3.5 right-0 flex size-10 cursor-pointer items-center justify-center lg:hidden']}
+            aria-expanded="false"
+            aria-controls={listId}
+            aria-label="Show full breadcrumb"
+            data-breadcrumb-toggle
+            hidden
+          >
+            <span class="absolute inset-0 bg-primary opacity-0 transition-opacity duration-300 ease-breadcrumb group-hover:opacity-30 group-focus-visible:opacity-30" />
+            <Icon name="breadcrumb-chevron" class="relative h-1.5 w-2.5 text-subtle opacity-50 transition-all duration-300 ease-breadcrumb group-hover:text-primary group-hover:opacity-100 group-focus-visible:text-primary group-focus-visible:opacity-100" />
+          </button>
+        )
+      }
+    </div>
+  </div>
 </Breadcrumb>
+
+<script>
+  // The phone strip's button (ticket 400): shown below lg only when the trail
+  // wraps (its last step sits lower than its first, as live's code tests the
+  // row's height). Pressed, the strip opens to the row's height; pressed
+  // again, or once the trail fits or the window reaches lg, back to 68px.
+  const wide = window.matchMedia('(min-width: 64rem)');
+  for (const strip of document.querySelectorAll<HTMLElement>('[data-breadcrumb-strip]')) {
+    const list = strip.querySelector<HTMLElement>('ol')!;
+    const button = strip.querySelector<HTMLButtonElement>('[data-breadcrumb-toggle]')!;
+    const steps = list.querySelectorAll<HTMLElement>('li');
+    const close = () => {
+      button.setAttribute('aria-expanded', 'false');
+      strip.style.maxHeight = '';
+    };
+    const update = () => {
+      const wraps = steps.length > 1 && steps[steps.length - 1].offsetTop > steps[0].offsetTop;
+      button.hidden = wide.matches || !wraps;
+      if (button.hidden) close();
+      else if (button.getAttribute('aria-expanded') === 'true') strip.style.maxHeight = `${list.offsetHeight}px`;
+    };
+    button.addEventListener('click', () => {
+      if (button.getAttribute('aria-expanded') === 'true') return close();
+      button.setAttribute('aria-expanded', 'true');
+      strip.style.maxHeight = `${list.offsetHeight}px`;
+    });
+    update();
+    window.addEventListener('resize', update);
+  }
+</script>
