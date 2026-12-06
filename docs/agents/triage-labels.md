@@ -20,7 +20,7 @@ These are this repo's own, beyond the five triage roles:
 
 | Label | Meaning |
 | --- | --- |
-| `role:developer`, `role:reviewer`, `role:coordinator`, `role:content-writer`, `role:designer`, `role:seo-specialist` | The one Role that works the ticket (#23, #79 to #82). The dispatcher never starts a ticket without exactly one, such as a split parent |
+| `role:developer`, `role:reviewer`, `role:coordinator`, `role:content-writer`, `role:designer`, `role:seo-specialist`, `role:harness-developer` | The one Role that works the ticket (#23, #79 to #82; `role:harness-developer`, a gate ticket, #630). The dispatcher never starts a ticket without exactly one, such as a split parent |
 | `in-progress` | The dispatcher started this ticket; cleared on merge or on a `needs-info` / `needs-human` stop (#17) |
 | `needs-human` | The fix rounds ran out, a run hit a cap, or the Reviewer's output didn't match its schema; on the ticket and its pull request. Only the Project Manager's own account restarts it, which starts one more fix round (#24) |
 | `agent-pr` | A pull request the Developer job opened, as against one from the Project Manager or a local window (#17) |
