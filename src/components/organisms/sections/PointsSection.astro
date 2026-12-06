@@ -32,13 +32,15 @@ const mark = accent ? 'text-pillar' : 'text-emphasis';
   image ? (
     <SplitBand labelledby={id} image={image} space={section.space ?? '60/130'} data-component="section-points">
       <SectionHeading id={id} heading={heading} eyebrow={eyebrow} />
-      {/* The first paragraph sits live's 46px under the heading at every width (#482). */}
-      {paragraphs.map((p, i) => <p class={i === 0 ? 'mt-11.5' : 'mt-6 lg:mt-10'}>{p}</p>)}
-      {listLabel && <p data-accent="digital" class="mt-8 font-subheading text-pillar-text lg:mt-10">{listLabel}</p>}
+      {/* The first paragraph sits live's 46px under the heading at every width (#482).
+          What follows a paragraph (the next one, the label) and the button after
+          the list sit live's 43px under it (#544). */}
+      {paragraphs.map((p, i) => <p class={i === 0 ? 'mt-11.5' : 'mt-10.75'}>{p}</p>)}
+      {listLabel && <p data-accent="digital" class="mt-10.75 font-subheading text-pillar-text">{listLabel}</p>}
       <ul class="mt-6 grid list-disc gap-x-15 gap-y-2.5 ps-7 marker:text-emphasis sm:grid-cols-2">
         {items.map((item) => <li>{item}</li>)}
       </ul>
-      {link && <ButtonRow actions={[{ ...link, tone: link.tone ?? 'light' }]} class="mt-10 lg:mt-18" />}
+      {link && <ButtonRow actions={[{ ...link, tone: link.tone ?? 'light' }]} class="mt-10.75" />}
     </SplitBand>
   ) : (
     <Band labelledby={id} tone="dark" space={section.space ?? '80/150'} data-accent={accent} data-component="section-points">
