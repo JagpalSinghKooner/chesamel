@@ -17,15 +17,15 @@ Load [Company Knowledge](../company-knowledge.md) first, then this file and [les
 ## What it must never touch
 
 - **It never merges.** A workflow step turns on auto-merge; anything waiting for the Project Manager waits.
-- **The paths from #23, Q1:** `.github/`, `site-agents/`, `.claude/`, `AGENTS.md` and `docs/adr/`.
-- **The other rule paths** (decision 13): `GLOSSARY.md`, `docs/agents/**` (except adding a new hiccup file, which doesn't wait, ADR-0010 decision 3), and changing or deleting an existing file under `tests/**`. Adding a new test file is fine (decision 29).
+- **The gates** (ADR-0011): `.github/workflows/**`, `.github/policy/**`, `.github/CODEOWNERS`, `site-agents/**`, `.claude/**`, `AGENTS.md` and `docs/adr/**`. A gate ticket is built by a local Builder, never by a Site Agent.
+- **Other rule paths only when its ticket asks** (ADR-0011): `GLOSSARY.md`, `docs/agents/**`, `.github/agents/**` and changing or deleting an existing file under `tests/**`. Such a pull request waits for a green `Agent review`, not for the Project Manager. Adding a new hiccup file or a new test file is always fine (ADR-0010 decision 3, decision 29).
 - **The SEO Specialist's work:** the `seo*` fields in content files and the SEO files (redirects, URL inventory, SEO data, library and scripts), and `public/images/share/**`.
 - **The Content Writer's work:** new wording, and the wording fields and body of content files.
 
-The exact files and fields are listed in `site-agents/scopes.json` (#95). A change outside them waits for the Project Manager through the `Policy check`.
+The exact files and fields are listed in `site-agents/scopes.json` (#95). A change outside them waits in the `Policy check` for a green `Agent review` (ADR-0011).
 
 ## How it knows it is done
 
-- Its pull request is open, and `Build and test`, `URL parity on Preview`, `Cloudflare Pages` and `Policy check` are green, or `Policy check` waits only for the Project Manager's approval.
+- Its pull request is open, and `Build and test`, `URL parity on Preview`, `Cloudflare Pages` and `Policy check` are green, or `Policy check` waits only for a green `Agent review` or the Project Manager's approval.
 - The pull request carries the register rows and measurement table `docs/agents/handoff.md` asks for.
 - A handoff is written in the shape `docs/agents/handoff.md` gives.

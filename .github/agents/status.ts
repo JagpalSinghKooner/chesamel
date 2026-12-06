@@ -8,24 +8,30 @@
 //
 //   DRY_RUN=1 GITHUB_TOKEN=… GITHUB_REPOSITORY=owner/repo node .github/agents/status.ts
 
-import { appendFileSync } from 'node:fs';
+import { appendFileSync, readFileSync } from 'node:fs';
+import { setTimeout as sleep } from 'node:timers/promises';
 import { IN_PROGRESS, NEEDS_HUMAN, NEEDS_INFO, PROJECT_MANAGER, READY, isTrusted, ticketOf } from './engine.ts';
 import { AGENT_REVIEW, BOT_APP, REBASE, fromPolicySource, roundsUsed, type Head } from './review-rules.ts';
 import { findLastRun, type RunInfo } from './consolidation-rules.ts';
 import {
   FAILED_WINDOW_HOURS,
+  WAIT_SECONDS,
   LABEL,
   TITLE,
   awaitsApproval,
   isAgentWorkflow,
+  knownSince,
   nextBody,
   pickIssue,
+  sinceKey,
   type CheckRun,
   type Flight,
   type ReadyTicket,
   type Run,
   type StatusInput,
+  type Trigger,
   type Waiting,
+  waitsBeforeReading,
 } from './status-rules.ts';
 import { all, api, labels, openBlockers, post, repo, type Issue } from './github.ts';
 import { CHECK_WORKFLOW, findLastGood, jobsPath, pagesChecked, type Job } from './production-rules.ts';
@@ -64,20 +70,18 @@ async function rounds(pr: number): Promise<number> {
   return roundsUsed(heads);
 }
 
-/** When `label` was last added to issue or pull request `i` (its opening time if no event says), never "now", so a re-run changes nothing (Q116). */
-async function labelledAt(i: Issue & { created_at: string }, label: string): Promise<string> {
-  const events = await all<{ event: string; label?: { name: string }; created_at: string }>(`/issues/${i.number}/events`, 1000);
-  return events.filter((e) => e.event === 'labeled' && e.label?.name === label).pop()?.created_at ?? i.created_at;
-}
-
-async function gather(): Promise<StatusInput> {
+async function gather(oldBody: string | undefined): Promise<StatusInput> {
   const openPulls = (await all<Pull>('/pulls?state=open', 300)).filter((p) => isTrusted(p.user?.login));
 
   // Needs you: `needs-info` and `needs-human` on tickets and pull requests, and risky-path pull requests awaiting approval.
+  // #434: "waiting since" comes from the old body; a ticket new to the list
+  // takes its `updated_at`, which the label just set (the issue runs at most a
+  // few minutes behind). Never "now", and no paging of each ticket's events.
+  const known = knownSince(oldBody, now);
   const waiting: Waiting[] = [];
   for (const label of [NEEDS_INFO, NEEDS_HUMAN] as const) {
-    for (const i of await all<Issue & { created_at: string }>(`/issues?state=open&labels=${label}`, 200)) {
-      waiting.push({ number: i.number, title: i.title, why: label, pr: !!i.pull_request, since: await labelledAt(i, label) });
+    for (const i of await all<Issue & { updated_at: string }>(`/issues?state=open&labels=${label}`, 200)) {
+      waiting.push({ number: i.number, title: i.title, why: label, pr: !!i.pull_request, since: known.get(sinceKey(i.number, label)) ?? i.updated_at });
     }
   }
   for (const p of openPulls.filter((p) => p.user?.login !== PROJECT_MANAGER)) {
@@ -159,25 +163,16 @@ async function gather(): Promise<StatusInput> {
   return { now, api: budget, waiting, inFlight, ready, merged, failedRuns, consolidation, production };
 }
 
-interface GraphIssue {
-  id: string;
-  isPinned: boolean;
-}
 async function graphql<T>(query: string, variables: Record<string, unknown>): Promise<T> {
   const res = await api<{ data: T; errors?: { message: string }[] }>('https://api.github.com/graphql', { method: 'POST', body: JSON.stringify({ query, variables }) });
   if (res.errors?.length) throw new Error(res.errors.map((e) => e.message).join('; '));
   return res.data;
 }
 
-async function pin(n: number) {
-  const [owner, name] = repo.split('/');
-  const { repository } = await graphql<{ repository: { issue: GraphIssue } }>(
-    'query($owner:String!,$name:String!,$n:Int!){repository(owner:$owner,name:$name){issue(number:$n){id isPinned}}}',
-    { owner, name, n },
-  );
-  if (repository.issue.isPinned) return;
+/** Pins issue `n` by its node id. Only called when findIssue saw it unpinned (#434), so a pinned issue costs no query. */
+async function pin(n: number, id: string) {
   // GitHub allows 3 pinned issues: a full list warns instead of failing every run.
-  await graphql('mutation($id:ID!){pinIssue(input:{issueId:$id}){issue{number}}}', { id: repository.issue.id })
+  await graphql('mutation($id:ID!){pinIssue(input:{issueId:$id}){issue{number}}}', { id })
     .then(() => console.log(`Pinned #${n}`))
     .catch((e: Error) => console.log(`::warning::Couldn't pin #${n}: ${e.message}`));
 }
@@ -188,23 +183,34 @@ async function pin(n: number) {
  * another, whose `opened` event started the next run (#77, after merge).
  * Pinned issues are checked too, in case the label search lags as well.
  */
-async function findIssue(): Promise<{ number: number; body: string } | null> {
+async function findIssue(): Promise<{ number: number; body: string; id: string; pinned: boolean } | null> {
   const [owner, name] = repo.split('/');
-  type Node = { number: number; body: string; author: { login: string } | null; labels?: { nodes: { name: string }[] } };
+  type Node = { number: number; id: string; isPinned: boolean; body: string; author: { login: string } | null; labels?: { nodes: { name: string }[] } };
   const { repository } = await graphql<{ repository: { issues: { nodes: Node[] }; pinnedIssues: { nodes: { issue: Node & { state: string } }[] } } }>(
     `query($owner:String!,$name:String!,$label:String!){repository(owner:$owner,name:$name){
-      issues(first:20,states:OPEN,labels:[$label],orderBy:{field:CREATED_AT,direction:ASC}){nodes{number body author{login}}}
-      pinnedIssues(first:3){nodes{issue{number body state author{login} labels(first:20){nodes{name}}}}}}}`,
+      issues(first:20,states:OPEN,labels:[$label],orderBy:{field:CREATED_AT,direction:ASC}){nodes{number id isPinned body author{login}}}
+      pinnedIssues(first:3){nodes{issue{number id isPinned body state author{login} labels(first:20){nodes{name}}}}}}}`,
     { owner, name, label: LABEL },
   );
   const pinned = repository.pinnedIssues.nodes.map((n) => n.issue).filter((i) => i.state === 'OPEN' && i.labels?.nodes.some((l) => l.name === LABEL));
-  const found = pickIssue([...repository.issues.nodes, ...pinned].map((i) => ({ number: i.number, body: i.body, author: i.author?.login ?? '' })));
-  return found ? { number: found.number, body: found.body } : null;
+  const found = pickIssue([...repository.issues.nodes, ...pinned].map((i) => ({ number: i.number, id: i.id, pinned: i.isPinned, body: i.body, author: i.author?.login ?? '' })));
+  return found ? { number: found.number, body: found.body, id: found.id, pinned: found.pinned } : null;
+}
+
+/** The event that started this run, from the runner's environment. */
+function trigger(): Trigger {
+  const path = process.env.GITHUB_EVENT_PATH;
+  return { name: process.env.GITHUB_EVENT_NAME, event: path ? JSON.parse(readFileSync(path, 'utf8')) : null };
 }
 
 async function main() {
-  const input = await gather();
+  // #434: wait before reading, so a burst of events queued behind this run collapses into one.
+  if (waitsBeforeReading(trigger())) {
+    console.log(`Waiting ${WAIT_SECONDS} seconds before reading (#434).`);
+    await sleep(WAIT_SECONDS * 1000);
+  }
   const issue = await findIssue();
+  const input = await gather(issue?.body);
   const next = nextBody(issue?.body, input);
   if (process.env.GITHUB_STEP_SUMMARY) appendFileSync(process.env.GITHUB_STEP_SUMMARY, `## Status issue\n\n${next ? 'Rewritten.' : 'Unchanged: no edit.'}\n\n${next ?? ''}\n`);
   if (dryRun) return console.log(next ?? `Unchanged (#${issue?.number})`);
@@ -213,15 +219,15 @@ async function main() {
     await post('/labels', { name: LABEL, color: '0e8a16', description: 'The pinned Site Agent status issue (#77)' }).catch((e: { status?: number }) => {
       if (e.status !== 422) throw e; // already there
     });
-    const created = await post<Issue>('/issues', { title: TITLE, body: next, labels: [LABEL] });
+    const created = await post<Issue & { node_id: string }>('/issues', { title: TITLE, body: next, labels: [LABEL] });
     console.log(`Created #${created.number}`);
-    return pin(created.number);
+    return pin(created.number, created.node_id);
   }
   if (next) {
     await post(`/issues/${issue.number}`, { body: next }, 'PATCH');
     console.log(`Rewrote #${issue.number}`);
   } else console.log(`#${issue.number} unchanged: no edit`);
-  await pin(issue.number);
+  if (!issue.pinned) await pin(issue.number, issue.id);
 }
 
 await main();

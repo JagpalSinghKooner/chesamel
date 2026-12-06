@@ -458,3 +458,48 @@ export function reviewSection(f: ReviewFacts): string {
   parts.push(next ? `**The handoff's "For the next ticket" field:**\n\n${quote(q(next))}` : 'The handoff has no "For the next ticket" item.');
   return parts.join('\n\n');
 }
+
+// ---------------------------------------------------------------------------
+// Duplicates (#354)
+
+/** A follow-up title without its "(follow-up from #<n>)" suffix, spaces and case evened out, for comparing. */
+export const baseTitle = (title: string) =>
+  title
+    .replace(/\s*\(follow-up from #\d+\)\s*$/i, '')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .toLowerCase();
+
+/** A sub-issue as the duplicate check reads it. */
+export interface Sibling {
+  number: number;
+  title: string;
+  state: 'open' | 'closed';
+  state_reason?: string | null;
+}
+
+/**
+ * #354: the sub-issue of the same parent that already holds this follow-up's
+ * work, or null. Same title once the "(follow-up from #<n>)" suffix is set
+ * aside, and open or closed as completed; one closed as not planned (or a
+ * duplicate) doesn't count, so the work can be asked for again.
+ */
+export function duplicateOf<S extends Sibling>(title: string, siblings: S[]): S | null {
+  const want = baseTitle(title);
+  return siblings.find((s) => baseTitle(s.title) === want && (s.state === 'open' || s.state_reason === 'completed')) ?? null;
+}
+
+/** The marker of the comment a skipped duplicate leaves on the ticket that already holds the work. */
+export const duplicateMark = (o: Origin, index: number) => followUpMark(o, index).replace('-->', 'duplicate -->');
+
+/** The comment on that ticket naming the second source, so nothing it says is lost. */
+export function duplicateComment(f: FollowUp, o: Origin, mark: string): string {
+  return [
+    mark,
+    `#${o.ticket} (${originName(o)}, ${o.url}) listed the same follow-up, so no second ticket was opened (#354):`,
+    '',
+    `> ${quietMentions(f.what)}`,
+    `> Where: ${quietMentions(f.where)}`,
+    `> Source: ${quietMentions(f.source)}`,
+  ].join('\n');
+}

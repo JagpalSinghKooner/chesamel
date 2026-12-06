@@ -202,11 +202,24 @@
   --text-sidebar-title--line-height: 1.5;
   /* Ticket 383: the Apply button's gap from lg, under the heading's 30px line
      and live's 16px heading margin: 4px more at 1024px and 13px more at
-     1440px, the line through both. */
-  --spacing-role-apply-wide: calc(13px + (100vw - 1440px) * 9 / 416);
+     1440px, the line through both.
+     Ticket 408: live's stops growing at 67px from about 1820px
+     (`measure.mjs --widths=1700,1750,1800,1820,1840,1920,2200,2560
+     /careers/account-director/`: 64, 65, 66, 67, 67, 67, 67 and 67px), so
+     the line stops at 21px (30px + 16px + 21px = 67px). */
+  --spacing-role-apply-wide: min(calc(13px + (100vw - 1440px) * 9 / 416), 21px);
   /* Ticket 392: a light Slider's arrow buttons have live's 1px corners
      (`border-radius: 1px` on `.custom-swiper-button-next` at 1440 and 390). */
   --radius-slider-button: 1px;
+  /* Ticket 297: the text under a stacked Section heading. Live pads its h2
+     2vw at the bottom, up to 40px: 7.8px at 390px, 15.36px at 768px,
+     20.48px at 1024px, 28.8px at 1440px, 38.4px at 1920px and 40px at
+     2560px (a Playwright read of the h2's padding-bottom on
+     /services/marketing-engine/, "Our delivery models"). "+ Join us" stops
+     at 24px instead (its h2's margin-bottom: 7.8px at 390px, 24px from
+     1440px). */
+  --spacing-section-text: min(2vw, 2.5rem);
+  --spacing-join-text: min(2vw, 1.5rem);
 }
 
 /*
@@ -402,6 +415,20 @@
     font-size: 1.125rem;
   }
   /*
+    Ticket 295: a Blog Post's body headings are live's Heading 2 (52px/57.2px,
+    44.58px/49.04px on phones; `measure.mjs
+    /what-can-programmatic-marketing-do-for-your-business/`). The other
+    Markdown bodies keep theirs.
+  */
+  [data-blog-body] h2:not([data-look]),
+  [data-blog-body] [data-look="h2"] {
+    font-size: var(--text-heading-2-phone);
+    line-height: 1.1;
+    @media (width >= 64rem) {
+      font-size: var(--text-heading-2);
+    }
+  }
+  /*
     Ticket 229: an open role's description headings are live's Heading 2 (52px,
     44.58px on phones) with 30px above and below. Blog Posts keep theirs.
   */
@@ -423,6 +450,14 @@
   */
   .role-body > p + * {
     margin-top: calc(var(--spacing) * 6.25);
+  }
+  /*
+    Ticket 411: a paragraph after a list sits right under it, as live's
+    (`measure.mjs /careers/account-director/`: last li mb 0, the next p mt 0,
+    no gap at 1440px or 390px).
+  */
+  .role-body > :is(ul, ol) + p {
+    margin-top: 0;
   }
   .blog-body a {
     color: var(--emphasis);

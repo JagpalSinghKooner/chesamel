@@ -397,3 +397,23 @@ jobs:
           WAIT: ${{ needs.verdict.outputs.wait }}
         run: |
           gh workflow run usage-limit-wait.yml --repo "$GITHUB_REPOSITORY" --ref main -f payload="$(printf '%s' "$WAIT" | base64 -d)"
+
+  # #430 (ADR-0011): a green `Agent review`, with every other check green,
+  # clears the `Policy check`'s waits outside the Project Manager's list. The
+  # Policy check reads the head's checks itself, so this job only starts it
+  # again once the verdict is posted, whatever the verdict was. No secret:
+  # this job's own token, which may only start workflows; policy.yml's
+  # workflow_dispatch runs main's copy in the `agents` environment.
+  policy:
+    name: Re-run the Policy check
+    needs: [gate, verdict]
+    if: always() && needs.verdict.result == 'success' && needs.gate.outputs.pr != ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      actions: write # start policy.yml only
+    steps:
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          PR: ${{ needs.gate.outputs.pr }}
+        run: gh workflow run policy.yml --repo "$GITHUB_REPOSITORY" --ref main -f pr="$PR"
