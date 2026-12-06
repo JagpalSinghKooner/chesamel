@@ -72,6 +72,9 @@ jobs:
       start: ${{ steps.due.outputs.start }}
       # #356: hiccups a closed Consolidation ticket cites, so the model job (no issues read) stops counting them.
       closed_hiccups: ${{ steps.due.outputs.closed_hiccups }}
+      # #476: the run's one date (YYYY-MM-DD, UTC), so the model job and Apply
+      # apply #356's 30-day rule on the same day even across midnight.
+      today: ${{ steps.due.outputs.today }}
     steps:
       # docs/agents/hiccups (#285): the check reads the open hiccups on main.
       # Cone mode also brings the files directly in docs/agents/ (the old
@@ -144,6 +147,7 @@ jobs:
           BATCH: ${{ needs.decide.outputs.batch }}
           DIARIES: ${{ needs.decide.outputs.diaries }}
           CLOSED_HICCUPS: ${{ needs.decide.outputs.closed_hiccups }}
+          TODAY: ${{ needs.decide.outputs.today }}
           OUT: .site-agent/context.md
         # No `diaries` branch yet (#285): DIARIES is empty, the batch is empty
         # and a run started for logged problems alone still writes its context.
@@ -159,6 +163,7 @@ jobs:
           MODEL: ${{ vars.AGENT_MODEL }}
           DIARIES: ${{ needs.decide.outputs.diaries }}
           CLOSED_HICCUPS: ${{ needs.decide.outputs.closed_hiccups }}
+          TODAY: ${{ needs.decide.outputs.today }}
         run: node .github/agents/consolidation-tools.ts
 
       - name: Consolidation
@@ -274,6 +279,7 @@ jobs:
           ENTRIES: ${{ needs.decide.outputs.entries }}
           START: ${{ needs.decide.outputs.start }}
           DIARIES: ${{ needs.decide.outputs.diaries }}
+          TODAY: ${{ needs.decide.outputs.today }}
           RESULT: ${{ needs.work.result }}
           CAP: ${{ needs.work.outputs.cap }}
           MINUTES: ${{ steps.time.outputs.minutes }}

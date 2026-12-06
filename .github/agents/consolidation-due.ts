@@ -2,7 +2,7 @@
 // Consolidation due? Uses only GITHUB_TOKEN (Actions, Issues and Pull
 // requests read). Writes due=, why=, batch=, entries=, diaries= (the `diaries`
 // commit this run reads, so the model and the pull request see the same
-// batch) and start= to $GITHUB_OUTPUT.
+// batch), start=, closed_hiccups= and today= (#476) to $GITHUB_OUTPUT.
 //
 // start (#246) is whether a due run starts the model: new Diary entries, or
 // new hiccups alone (open hiccups on main no earlier Consolidation ticket
@@ -29,6 +29,10 @@ const WORKFLOW = 'consolidation.yml';
 const manual = process.env.MANUAL === 'true';
 const thisRun = Number(process.env.GITHUB_RUN_ID ?? 0);
 const now = new Date().toISOString();
+// #476: the run's one date, worked out here once and written as today= (the
+// batch's name too), so the model job and Apply count hiccups on the same day.
+process.env.TODAY ||= now.slice(0, 10);
+const today = todayUtc();
 
 // Asked for by event: issue comments and relay runs also start this workflow (#168's review).
 const lastRun = () =>
@@ -47,7 +51,7 @@ const finished = finishedSince(closed, last);
 const verdict = due({ now, lastRun: last, finished: finished.length, openPr: open?.number ?? null, manual });
 const diaries = diariesHead();
 const { batch } = batchAndHistory(diaries);
-const name = now.slice(0, 10);
+const name = today;
 // Only a due run with no new Diary entries needs the count, so only it asks for the earlier tickets.
 // Of those, only the ones added since the last run (#285).
 // #356: one listing of the earlier tickets gives both what they cite and which are closed; the model job gets the closed ones' hiccups.
@@ -66,4 +70,4 @@ if (start && !batch.length) {
   console.log(why);
   if (process.env.GITHUB_STEP_SUMMARY) appendFileSync(process.env.GITHUB_STEP_SUMMARY, `${why}\n\n`);
 }
-if (process.env.GITHUB_OUTPUT) appendFileSync(process.env.GITHUB_OUTPUT, `due=${verdict.due}\nwhy=${verdict.why.replace(/\n/g, ' ')}\nbatch=${name}\nentries=${batch.length}\ndiaries=${diaries}\nstart=${start}\nclosed_hiccups=${closedCited.join(' ')}\n`);
+if (process.env.GITHUB_OUTPUT) appendFileSync(process.env.GITHUB_OUTPUT, `due=${verdict.due}\nwhy=${verdict.why.replace(/\n/g, ' ')}\nbatch=${name}\nentries=${batch.length}\ndiaries=${diaries}\nstart=${start}\nclosed_hiccups=${closedCited.join(' ')}\ntoday=${today}\n`);
