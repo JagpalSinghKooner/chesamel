@@ -44,7 +44,7 @@ for (const [role, tools] of [
       'node scripts/measure-live/text.mjs /our-team/',
       'node scripts/measure-live/text.mjs --ours /our-team/',
       'python3 scripts/measure-live/compare.py who-we-are_1440 ours',
-      'npm run serve -- 4321',
+      'npm run serve -- 4322',
     ]) {
       expect(allowed(tools.allowed, command), command).toBe(true);
     }
@@ -74,9 +74,11 @@ test('the run rules print the flag form, never BASE= in front', () => {
 
 test('args.mjs: flags, options, and only our own sites', () => {
   expect(cli(['/a/'], {})).toEqual({ base: 'https://chesamel.com', tag: 'live', paths: ['/a/'], options: {} });
-  expect(cli(['--ours', '/a/', '/b/'], {})).toMatchObject({ base: 'http://localhost:4321', tag: 'ours', paths: ['/a/', '/b/'] });
+  // #417: --ours is the screenshot server on 4322, never Playwright's 4321.
+  expect(cli(['--ours', '/a/', '/b/'], {})).toMatchObject({ base: 'http://localhost:4322', tag: 'ours', paths: ['/a/', '/b/'] });
   expect(cli(['--base=https://0123abcd.chesamel.pages.dev/', '--tag=preview', '/'], {})).toMatchObject({ base: 'https://0123abcd.chesamel.pages.dev', tag: 'preview' });
-  expect(cli(['/'], { BASE: 'http://localhost:4321', TAG: 'ours' })).toMatchObject({ base: 'http://localhost:4321', tag: 'ours' });
+  expect(cli(['/'], { BASE: 'http://localhost:4322', TAG: 'ours' })).toMatchObject({ base: 'http://localhost:4322', tag: 'ours' });
+  expect(cli(['/'], { BASE: 'http://localhost:4322' }).tag).toBe('ours');
   // A script's own options (#149's --select, --shots) pass through.
   expect(cli(['--select=.card a', '--shots', '/'], {}, ['select', 'shots']).options).toEqual({ select: '.card a', shots: true });
   // A typo never quietly measures live.
