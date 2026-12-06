@@ -111,6 +111,13 @@ export const closingActions: ButtonAction[] = [
   { label: "Let's Chat", href: '/contact/', tone: 'outline' },
 ];
 
+// A closing call to action's look (CtaBlock's `tone`): `lime`, live's usual,
+// or `grey`, What We Do's (ticket 535), whose band leads with an Indigo
+// "About us" in place of "What We Do", as live's.
+export type CtaTone = 'lime' | 'grey';
+export const ctaActions = (tone: CtaTone = 'lime'): ButtonAction[] =>
+  tone === 'grey' ? [{ label: 'About us', href: '/who-we-are/', tone: 'primary' }, closingActions[1]] : closingActions;
+
 // A filter's square toggle button, in place of Fulldev's rounded grey
 // toggle: outlined, filled Indigo when pressed (data-state="on"). Each
 // listing adds its own size and colours, as on live.
