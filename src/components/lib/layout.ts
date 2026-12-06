@@ -12,6 +12,8 @@ export type { Space };
 // Written out in full so Tailwind sees the classes: [top, bottom].
 const steps = {
   '0': ['', ''],
+  // Live's 16px (`py-4`): the homepage's "Where we are" map band (#542).
+  '16': ['pt-4', 'pb-4'],
   // The client logo strip under the homepage hero.
   '40': ['pt-10', 'pb-10'],
   // A slim band, such as "Listen to Chesamel Unplugged".

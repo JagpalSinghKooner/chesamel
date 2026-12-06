@@ -5,6 +5,8 @@
 // USA and UK to addresses that 404; those links are gone (#6).
 // The map is the live site's inline SVG, redrawn as circles (674 KB to 112 KB).
 // The text sits live's 2vw up to 24px under the heading (`mt-join-text`, #481).
+// The band pads live's 16px top and bottom, and the heading sits live's
+// 2vw up to 24px below its top (`mt-join-text`, #542).
 // No props.
 import { Button as FulldevButton } from '@/components/ui/button';
 import Band from '../../atoms/Band.astro';
@@ -17,11 +19,11 @@ import { qatarLink, contactLink } from '../../../data/site';
 const countries = ['USA', 'UK', 'Portugal', 'Sweden', 'Saudi Arabia'];
 ---
 
-<Band labelledby="where-we-are" tone="dark">
+<Band labelledby="where-we-are" tone="dark" space="16">
   <Container>
     <div class="flex flex-col gap-8 lg:flex-row lg:justify-between">
       <div>
-        <Heading level={2} look="heading-2" id="where-we-are" class="text-body-on-dark">Where<br />we are</Heading>
+        <Heading level={2} look="heading-2" id="where-we-are" class="mt-join-text text-body-on-dark">Where<br />we are</Heading>
         <p class="mt-join-text max-w-xs text-muted-on-dark">Explore our global presence and office locations.</p>
         <div class="mt-6"><Button href={contactLink.href} tone="primary">Get in Touch</Button></div>
       </div>
