@@ -16,7 +16,10 @@ name: Review sweep
 
 on:
   workflow_run:
-    workflows: [CI]
+    # Policy (#371): a `Policy check` that couldn't run is re-run once by the
+    # gate or the sweep, which posts no `Agent review`; its finish wakes the
+    # sweep, which then reviews the head (sweepAction).
+    workflows: [CI, Policy]
     types: [completed]
   issues:
     types: [labeled]

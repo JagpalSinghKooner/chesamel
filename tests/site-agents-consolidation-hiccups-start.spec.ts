@@ -53,8 +53,8 @@ test.describe('which due runs start the model (#246)', () => {
   });
 
   test('the daily check writes start= from startsModel, counting new hiccups on main', () => {
-    expect(dueSrc).toContain("import { earlierCited } from './consolidation-earlier.ts';");
-    expect(dueSrc).toContain('newHiccups(runHiccups(), await earlierCited())');
+    expect(dueSrc).toContain("import { closedCitedOf, consolidationTickets } from './consolidation-earlier.ts';");
+    expect(dueSrc).toContain('newHiccups(runHiccups(\'HEAD\', { closedCited, today: todayUtc() }), tickets.map((t) => t.cited))');
     expect(dueSrc).toContain('const start = verdict.due && startsModel({ entries: batch.length, newHiccups: fresh });');
     expect(dueSrc).toContain('start=${start}\\n');
   });
@@ -96,7 +96,9 @@ test.describe('a due run with new hiccups and no new Diary entries opens hiccup 
   });
 
   test('apply and the daily check read earlier tickets the same way; the run rules cover a hiccups-only run', () => {
-    expect(applySrc).toContain('const earlier = await earlierCited();');
+    // #356: one listing of the earlier tickets, as the daily check's.
+    expect(applySrc).toContain('const earlierTickets = await consolidationTickets();');
+    expect(applySrc).toContain('const earlier = earlierTickets.map((t) => t.cited);');
     expect(applySrc).toContain("if (env('START') !== 'true') {");
     expect(readFileSync('.github/agents/run-consolidation.md', 'utf8')).toContain('**A run for hiccups alone (#246).**');
   });

@@ -295,6 +295,8 @@ jobs:
           SKIPPED: ${{ needs.work.outputs.skipped }}
           BODY_BEFORE: ${{ needs.work.outputs.body_before }}
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+          # #435: the work job's log, to tell GitHub's API limit from a real failure (actions: read above)
+          JOB_TOKEN: ${{ github.token }}
 
       # #24 item 6: a workflow step, never the agent. Until #76 turns on
       # "Allow auto-merge" the command fails; that is logged, not a failure.

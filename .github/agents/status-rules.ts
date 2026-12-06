@@ -21,7 +21,7 @@
 // the line shows both Apps, one line each, and warns under 500 for either.
 // Until chesamel-ops exists its line says so, and its jobs spend chesamel-bot's.
 
-import { IN_PROGRESS, READY, notFrontier, roleOf, roleTitle, type Ticket } from './engine.ts';
+import { BOT, IN_PROGRESS, PRODUCTION_RED, READY, notFrontier, roleOf, roleTitle, type Ticket } from './engine.ts';
 import { APPROVAL_ONLY_MARKER, MAX_ROUNDS, quiet } from './review-rules.ts';
 import { productionSection } from './production-rules.ts';
 // #433: the same words as every App-token job's run summary.
@@ -319,3 +319,57 @@ export function nextBody(old: string | null | undefined, input: StatusInput): st
   const warning = input.api !== undefined && warnsApi(old) !== warnsFor(input);
   return sectionsOf(old) === now.trim() && !warning ? null : body(now, input.now, input.api, input.opsApi);
 }
+
+// ---------------------------------------------------------------- reading less (#434)
+
+/**
+ * How long a run waits before it reads anything (#434 decision 1). The job's
+ * `status-issue` concurrency runs one at a time and keeps only the newest
+ * pending run, so events arriving during the wait collapse into one next run:
+ * about 25 runs an hour at most, however busy the queue.
+ */
+export const WAIT_SECONDS = 120;
+
+/** The event that started the run, as far as the wait needs it: `GITHUB_EVENT_NAME` and the payload. */
+export interface Trigger {
+  name: string | undefined;
+  event?: { label?: { name?: string } | null; issue?: { labels?: { name: string }[] } | null } | null;
+}
+
+/**
+ * Whether the run waits WAIT_SECONDS before reading (#434). A manual run and
+ * an event on a `production-red` issue (opened, closed, reopened, or the label
+ * added or removed) update at once, so a rollback shows straight away
+ * (decision 2). A local run with no event never waits.
+ */
+export function waitsBeforeReading(t: Trigger): boolean {
+  if (!t.name || t.name === 'workflow_dispatch') return false;
+  if (t.name !== 'issues') return true;
+  const red = t.event?.label?.name === PRODUCTION_RED || (t.event?.issue?.labels ?? []).some((l) => l.name === PRODUCTION_RED);
+  return !red;
+}
+
+/**
+ * The "waiting since" times the old body already shows, by `#<n> <why>`
+ * (#434 decision 3): status.ts keeps them instead of paging each waiting
+ * ticket's events on every run. when() drops the year, so it's the latest
+ * year that doesn't put the time after `now`; read back, when() gives the same
+ * text, so a re-run still changes nothing (Q116).
+ */
+export function knownSince(old: string | null | undefined, now: string): Map<string, string> {
+  const out = new Map<string, string>();
+  const text = sectionsOf(old);
+  if (!text) return out;
+  const re = /^- #(\d+) .*: (?:`(needs-info|needs-human)`|(your approval) \(risky path\)), waiting since (\d{1,2}) (\w{3}), (\d{2}):(\d{2}) UTC$/gm;
+  const year = new Date(now).getUTCFullYear();
+  for (const m of text.matchAll(re)) {
+    const month = MONTHS.indexOf(m[5]);
+    if (month < 0) continue;
+    let at = Date.UTC(year, month, +m[4], +m[6], +m[7]);
+    if (at > Date.parse(now)) at = Date.UTC(year - 1, month, +m[4], +m[6], +m[7]);
+    out.set(sinceKey(+m[1], m[2] ?? 'approval'), new Date(at).toISOString());
+  }
+  return out;
+}
+
+export const sinceKey = (n: number, why: string) => `#${n} ${why}`;

@@ -16,10 +16,10 @@
 //   STEP=check|retry PAYLOAD='{…}' GITHUB_TOKEN=… GITHUB_REPOSITORY=owner/repo node .github/agents/usage-limit-retry.ts
 
 import { appendFileSync } from 'node:fs';
-import { api, dispatch, labels, post, removeLabel, type Issue } from './github.ts';
+import { api, dispatch, labels, post, removeLabel, repo, type Issue } from './github.ts';
 import { BOT, IN_PROGRESS, NEEDS_HUMAN, PROJECT_MANAGER } from './engine.ts';
 import { AGENT_REVIEW, BOT_APP } from './review-rules.ts';
-import { retryDecision, retryInputs, sleepSeconds, waitFailedComment, waitPayloadProblem, type RetryState, type WaitPayload } from './usage-limit.ts';
+import { newerRunsPath, retryDecision, retryInputs, sleepSeconds, waitFailedComment, waitPayloadProblem, type RetryState, type WaitPayload } from './usage-limit.ts';
 
 const step = process.env.STEP ?? '';
 const payload = JSON.parse(process.env.PAYLOAD || 'null') as WaitPayload;
@@ -32,8 +32,10 @@ if (step === 'check') {
   console.log(`${p.workflow} ${p.mode} #${p.subject}: waiting ${seconds} seconds, until ${p.until} (wait ${p.waits})`);
   if (process.env.GITHUB_OUTPUT) appendFileSync(process.env.GITHUB_OUTPUT, `seconds=${seconds}\n`);
 } else if (step === 'retry') {
-  // Newest first: 100 runs of one workflow cover the hours of a wait.
-  const { workflow_runs: runs } = await api<{ workflow_runs: { id: number; display_title: string }[] }>(`/actions/workflows/${p.workflow}/runs?per_page=100`);
+  // #374: only runs created since the waiting run was, so a busy workflow
+  // can't push a newer run of this subject past the first 100.
+  const { created_at } = await api<{ created_at: string }>(`/actions/runs/${p.run_id}`);
+  const { workflow_runs: runs } = await api<{ workflow_runs: { id: number; display_title: string }[] }>(newerRunsPath(p.workflow, created_at));
   const state: RetryState = { open: false, labels: [], newerRuns: runs.filter((r) => r.id > p.run_id).map((r) => ({ id: r.id, title: r.display_title })) };
   if (p.workflow === 'review.yml') {
     const pr = await api<{ state: string; head: { sha: string }; labels: { name: string }[] }>(`/pulls/${p.subject}`);
@@ -58,7 +60,7 @@ if (step === 'check') {
   }
 } else if (step === 'failed') {
   await post(`/issues/${p.subject}/labels`, { labels: [NEEDS_HUMAN] });
-  await post(`/issues/${p.subject}/comments`, { body: waitFailedComment({ pm: PROJECT_MANAGER, p, run: process.env.RUN_URL ?? '' }) });
+  await post(`/issues/${p.subject}/comments`, { body: waitFailedComment({ pm: PROJECT_MANAGER, p, run: process.env.RUN_URL ?? '', repo }) });
   // A builder or the Designer kept its slot through the wait (decision 3): give it back.
   if (p.workflow !== 'review.yml' && p.workflow !== 'role-coordinator.yml') {
     await removeLabel(p.subject, IN_PROGRESS);

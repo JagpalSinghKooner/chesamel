@@ -17,6 +17,9 @@
 //
 // - #322: a run that ended on the Claude usage limit waits for the reset and
 //   runs again (usage-limit-github.ts): no `needs-human`, the slot kept.
+// - #435: a failed work job that both chesamel-bot's `rate_limit` reading and
+//   its log say hit GitHub's API limit waits the same way (reason
+//   `github-api`, the 3-wait cap shared).
 //
 // Freeing a slot removes `in-progress` and fires `freed`, so the dispatcher
 // starts the next frontier ticket. It never checks out the pull request.
@@ -27,7 +30,7 @@ import { all, api, dispatch, labels, post, removeLabel, type Issue } from './git
 import { decode, render } from './run-summary.ts';
 import { blockedReason } from './required-steps.ts';
 import { lostComment, lostFollowUps } from './follow-ups-kept.ts';
-import { waitForLimit, waitsSoFar, workflowFile } from './usage-limit-github.ts';
+import { waitForApiLimit, waitForLimit, waitsSoFar, workflowFile } from './usage-limit-github.ts';
 
 const ticket = Number(process.env.TICKET);
 const mode = process.env.MODE ?? 'build';
@@ -75,6 +78,11 @@ async function main() {
   const capHit = whichCap(cap, result, minutes);
 
   if (capHit) return stop(`the ${mode} run on #${ticket} stopped at ${CAPS[capHit]} (Q5).`);
+  if (result === 'failure') {
+    const apiLimit = await waitForApiLimit({ waits: waitsSoFar(process.env.WAITS), workflow: workflowFile(), subject: ticket, mode, who: `The ${role}'s ${mode} run on #${ticket}`, commentOn: [ticket], run });
+    if (apiLimit.do === 'wait') return;
+    if (apiLimit.do === 'escalate') return stop(`the ${mode} run on #${ticket} stopped: ${apiLimit.why}`);
+  }
   if (result !== 'success') return stop(`the ${mode} run on #${ticket} failed before it finished.`);
 
   if (skipped) {

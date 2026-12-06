@@ -28,6 +28,7 @@
 import {
   COMMENT_MARKER,
   PROJECT_MANAGER,
+  couldNotRunSummary,
   evaluate,
   report,
   reviewCleared,
@@ -38,6 +39,10 @@ import {
 } from './policy.ts';
 import { readHold, type Hold } from './hold.ts';
 import { isContentFile, ticketOf, type ScopeInput, type Scopes } from './scope.ts';
+import { withRetry } from './retry.ts';
+import { fetchWithLimit } from './rate-limit.ts';
+// #466: fetchWithLimit() counts every attempt for the run's summary line, each retry included.
+import { printCallCountAtExit } from './call-count.ts';
 
 const token = process.env.GITHUB_TOKEN ?? '';
 const repo = process.env.GITHUB_REPOSITORY ?? '';
@@ -45,14 +50,20 @@ const number = Number(process.env.PR_NUMBER);
 const dryRun = !!process.env.DRY_RUN;
 /** chesamel-bot's App token, used only to post the check run (#377). */
 const checkToken = process.env.CHECK_TOKEN ?? '';
+/** This Policy workflow run (#371): a could-not-run check names it, so the gate can re-run it. */
+const runId = process.env.GITHUB_RUN_ID ?? '';
 if (!token || !repo || !number) throw new Error('GITHUB_TOKEN, GITHUB_REPOSITORY and PR_NUMBER are required');
 if (!dryRun && !checkToken) throw new Error("CHECK_TOKEN (chesamel-bot's App token) is required to post the Policy check (#377)");
+// #466: the step's summary says how many GitHub calls this run made.
+printCallCountAtExit();
 
 const API = 'https://api.github.com';
 const headers = { authorization: `Bearer ${token}`, accept: 'application/vnd.github+json', 'x-github-api-version': '2022-11-28' };
 
 async function api<T>(path: string, init: RequestInit = {}): Promise<T> {
-  const res = await fetch(`${API}${path}`, { ...init, headers: { ...headers, ...(init.headers ?? {}) } });
+  // #371: a 5xx is tried again, up to 3 tries in all. #435: a refusal for
+  // GitHub's API limit (the job token's 1,000 an hour) waits for the reset once.
+  const res = await withRetry(() => fetchWithLimit(`${API}${path}`, { ...init, headers: { ...headers, ...(init.headers ?? {}) } }));
   if (!res.ok) throw new Error(`${init.method ?? 'GET'} ${path}: ${res.status} ${await res.text()}`);
   return (res.headers.get('content-type') ?? '').includes('json') ? ((await res.json()) as T) : ((await res.text()) as T);
 }
@@ -79,7 +90,7 @@ async function graphql<T>(query: string, variables: Record<string, unknown>): Pr
  */
 async function rawStrict(path: string, ref: string): Promise<string> {
   const url = `${API}/repos/${repo}/contents/${encodeURIComponent(path).replace(/%2F/g, '/')}?ref=${encodeURIComponent(ref)}`;
-  const res = await fetch(url, { headers: { ...headers, accept: 'application/vnd.github.raw+json' } });
+  const res = await withRetry(() => fetchWithLimit(url, { headers: { ...headers, accept: 'application/vnd.github.raw+json' } }));
   if (!res.ok) throw new Error(`GET ${path}@${ref}: ${res.status} ${await res.text()}`);
   return res.text();
 }
@@ -204,25 +215,26 @@ async function main() {
     console.log(`${result.conclusion}: ${output.title}\n\n${output.summary}`);
     if (dryRun) return;
 
-    await postCheck(headSha, result.conclusion, output);
+    await postCheck(headSha, result.conclusion, output, runId);
     // #430: only the Project Manager's list asks them for an approval.
     const forPm = result.failures.find((f) => f.rule === 'risky-path');
     if (forPm) await commentOnce(forPm.files ?? []);
   } catch (err) {
     // Never leave a stale green check behind: say the check itself broke.
     if (!dryRun) {
-      await postCheck(headSha, 'failure', { title: 'The policy check could not run', summary: String(err) }).catch(() => {});
+      // #371: marked, with this run's id, so the review gate re-runs it once instead of counting it red.
+      await postCheck(headSha, 'failure', { title: 'The policy check could not run', summary: couldNotRunSummary(String(err)) }, runId).catch(() => {});
     }
     throw err;
   }
 }
 
 /** Posted as chesamel-bot, into its own check suite, which no workflow run can cancel or make stale (#377). */
-function postCheck(sha: string, conclusion: string, output: { title: string; summary: string }) {
+function postCheck(sha: string, conclusion: string, output: { title: string; summary: string }, externalId?: string) {
   return api(`/repos/${repo}/check-runs`, {
     method: 'POST',
     headers: { authorization: `Bearer ${checkToken}` },
-    body: JSON.stringify({ name: 'Policy check', head_sha: sha, status: 'completed', conclusion, output }),
+    body: JSON.stringify({ name: 'Policy check', head_sha: sha, status: 'completed', conclusion, output, ...(externalId ? { external_id: externalId } : {}) }),
   });
 }
 

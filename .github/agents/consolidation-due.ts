@@ -20,8 +20,8 @@
 import { appendFileSync } from 'node:fs';
 import { BOT } from './engine.ts';
 import { LABEL, addedSince, due, findLastRun, finishedSince, hiccupsOnlyWhy, newHiccups, startsModel, type Closed, type RunInfo } from './consolidation-rules.ts';
-import { batchAndHistory, diariesHead, runHiccups } from './consolidation-git.ts';
-import { earlierCited } from './consolidation-earlier.ts';
+import { batchAndHistory, diariesHead, runHiccups, todayUtc } from './consolidation-git.ts';
+import { closedCitedOf, consolidationTickets } from './consolidation-earlier.ts';
 import { hiccupFilesAddedSince } from './consolidation-added.ts';
 import { all, api } from './github.ts';
 
@@ -50,7 +50,10 @@ const { batch } = batchAndHistory(diaries);
 const name = now.slice(0, 10);
 // Only a due run with no new Diary entries needs the count, so only it asks for the earlier tickets.
 // Of those, only the ones added since the last run (#285).
-const freshIds = verdict.due && !batch.length ? addedSince(newHiccups(runHiccups(), await earlierCited()), await hiccupFilesAddedSince(last)).map((h) => h.id) : [];
+// #356: one listing of the earlier tickets gives both what they cite and which are closed; the model job gets the closed ones' hiccups.
+const tickets = verdict.due ? await consolidationTickets() : [];
+const closedCited = closedCitedOf(tickets);
+const freshIds = verdict.due && !batch.length ? addedSince(newHiccups(runHiccups('HEAD', { closedCited, today: todayUtc() }), tickets.map((t) => t.cited)), await hiccupFilesAddedSince(last)).map((h) => h.id) : [];
 const fresh = freshIds.length;
 const start = verdict.due && startsModel({ entries: batch.length, newHiccups: fresh });
 
@@ -63,4 +66,4 @@ if (start && !batch.length) {
   console.log(why);
   if (process.env.GITHUB_STEP_SUMMARY) appendFileSync(process.env.GITHUB_STEP_SUMMARY, `${why}\n\n`);
 }
-if (process.env.GITHUB_OUTPUT) appendFileSync(process.env.GITHUB_OUTPUT, `due=${verdict.due}\nwhy=${verdict.why.replace(/\n/g, ' ')}\nbatch=${name}\nentries=${batch.length}\ndiaries=${diaries}\nstart=${start}\n`);
+if (process.env.GITHUB_OUTPUT) appendFileSync(process.env.GITHUB_OUTPUT, `due=${verdict.due}\nwhy=${verdict.why.replace(/\n/g, ' ')}\nbatch=${name}\nentries=${batch.length}\ndiaries=${diaries}\nstart=${start}\nclosed_hiccups=${closedCited.join(' ')}\n`);

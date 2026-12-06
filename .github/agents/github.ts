@@ -2,10 +2,14 @@
 // the workflows check out only .github/agents and run it with Node.
 
 import { EVENT_TYPE, type Payload } from './engine.ts';
+import { fetchWithLimit } from './rate-limit.ts';
+import { printCallCountAtExit } from './call-count.ts';
 
 export const repo = process.env.GITHUB_REPOSITORY ?? '';
 const token = process.env.GITHUB_TOKEN ?? '';
 if (!repo || !token) throw new Error('GITHUB_REPOSITORY and GITHUB_TOKEN are required');
+// #466: the step's summary says how many GitHub calls this run made.
+printCallCountAtExit();
 
 const API = 'https://api.github.com';
 const headers = { authorization: `Bearer ${token}`, accept: 'application/vnd.github+json', 'x-github-api-version': '2022-11-28' };
@@ -21,7 +25,8 @@ export class HttpError extends Error {
 
 export async function api<T>(path: string, init: RequestInit = {}): Promise<T> {
   const url = path.startsWith('http') ? path : `${API}${path.startsWith('/repos/') || path.startsWith('/search') ? '' : `/repos/${repo}`}${path}`;
-  const res = await fetch(url, { ...init, headers: { ...headers, ...(init.headers ?? {}) } });
+  // #435: a call refused for GitHub's API limit waits for the reset and is tried once more.
+  const res = await fetchWithLimit(url, { ...init, headers: { ...headers, ...(init.headers ?? {}) } });
   if (!res.ok) throw new HttpError(`${init.method ?? 'GET'} ${path}: ${res.status} ${await res.text()}`, res.status);
   if (res.status === 204) return undefined as T;
   return (res.headers.get('content-type') ?? '').includes('json') ? ((await res.json()) as T) : ((await res.text()) as T);
