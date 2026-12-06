@@ -529,6 +529,30 @@ export function openHiccups(now: Hiccup[], counting: Counting = { closedCited: [
   return now.filter((h) => isOpenHiccup(h) && !closed.has(h.id) && !tooOld(h, counting.today));
 }
 
+/**
+ * #476: the run's one date. The daily check works it out once and passes it
+ * to the model job and Apply as TODAY, so a run crossing midnight UTC counts
+ * hiccups (and names its branch) on one day. TODAY set must be a real
+ * `YYYY-MM-DD` date, else this throws; unset or empty (a local run), the clock's day.
+ */
+export function todayFrom(value: string | undefined, clock: Date = new Date()): string {
+  if (value === undefined || value === '') return clock.toISOString().slice(0, 10);
+  const ok = /^\d{4}-\d{2}-\d{2}$/.test(value) && !Number.isNaN(Date.parse(`${value}T00:00:00Z`)) && new Date(`${value}T00:00:00Z`).toISOString().slice(0, 10) === value;
+  if (!ok) throw new Error(`TODAY must be a date as YYYY-MM-DD, not ${JSON.stringify(value)}`);
+  return value;
+}
+
+/**
+ * Earlier Consolidation tickets from a listing of chesamel-bot's issues: the
+ * hiccups each cites, and whether it is closed. Closed means either state
+ * reason: one closed as not planned still retires its hiccups (#356, #476).
+ */
+export const consolidationTicketsOf = (issues: { body: string | null; state: string; state_reason?: string | null; user: { login: string } | null; pull_request?: unknown }[]) =>
+  issues
+    .filter((i) => !i.pull_request && i.user?.login === BOT)
+    .map((i) => ({ cited: hiccupsOf(i.body), closed: i.state === 'closed' }))
+    .filter((t) => t.cited.length);
+
 /** #356 rule 1: the hiccups some closed Consolidation ticket cites. */
 export const closedCitedOf = (tickets: { cited: string[]; closed: boolean }[]) => [...new Set(tickets.filter((t) => t.closed).flatMap((t) => t.cited))];
 

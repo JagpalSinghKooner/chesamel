@@ -4,7 +4,7 @@
 
 import { execFileSync } from 'node:child_process';
 import { readdirSync, existsSync } from 'node:fs';
-import { HICCUP_TABLE, closedHiccupsFromEnv, hiccupFromFile, hiccupsFromTable, isHiccupFile, isEntry, newEntries, openHiccups, type Counting, type Hiccup } from './consolidation-rules.ts';
+import { HICCUP_TABLE, closedHiccupsFromEnv, todayFrom, hiccupFromFile, hiccupsFromTable, isHiccupFile, isEntry, newEntries, openHiccups, type Counting, type Hiccup } from './consolidation-rules.ts';
 
 export const git = (...args: string[]) => execFileSync('git', args, { encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 });
 
@@ -66,8 +66,8 @@ export function hiccupsOn(ref: string): Hiccup[] {
 /** This run's open hiccups (Q6) on main's checkout that still count (#356). */
 export const runHiccups = (ref = 'HEAD', counting?: Counting): Hiccup[] => openHiccups(hiccupsOn(ref), counting);
 
-/** Today, UTC, as `YYYY-MM-DD`. */
-export const todayUtc = () => new Date().toISOString().slice(0, 10);
+/** The run's day, `YYYY-MM-DD`: TODAY from the daily check (#476), else the clock's day, UTC. An invalid TODAY throws. */
+export const todayUtc = () => todayFrom(process.env.TODAY);
 
 /**
  * #356: the counting rules in the model job, which holds no token to read
