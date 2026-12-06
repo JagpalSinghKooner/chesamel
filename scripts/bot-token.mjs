@@ -2,9 +2,14 @@
 // Mints a one-hour installation token for this repo from a GitHub App key kept
 // in the Mac's Keychain, and prints it (#23, ADR-0009 decisions 15 and 26).
 //
-//   export GH_TOKEN=$(node scripts/bot-token.mjs)               # chesamel-bot
-//   export GH_TOKEN=$(node scripts/bot-token.mjs --maintainer)  # chesamel-maintainer
-//   export GH_TOKEN=$(node scripts/bot-token.mjs --reader)      # chesamel-reader, reads only
+//   T=$(node scripts/bot-token.mjs) && [ -n "$T" ] && export GH_TOKEN=$T               # chesamel-bot
+//   T=$(node scripts/bot-token.mjs --maintainer) && [ -n "$T" ] && export GH_TOKEN=$T  # chesamel-maintainer
+//   T=$(node scripts/bot-token.mjs --reader) && [ -n "$T" ] && export GH_TOKEN=$T      # chesamel-reader, reads only
+//
+// A failed mint prints nothing on stdout and exits 1 (#446). Never
+// `export GH_TOKEN=$(node scripts/bot-token.mjs)`: export hides the failure,
+// GH_TOKEN ends up empty, and gh falls back to the Project Manager's own login.
+// .claude/hooks/require-bot-token.sh refuses a GitHub write that could run so.
 //
 // Local windows read GitHub with --reader, which has its own 5,000 calls an
 // hour, and use chesamel-bot only to write (ADR-0012). Until the reader App's
@@ -21,6 +26,12 @@ import { homedir } from 'node:os';
 import { join } from 'node:path';
 
 const REPO = 'JagpalSinghKooner/chesamel';
+
+// Test seams for tests/local-token-guard.spec.ts, unset in normal use: a stand-in
+// for macOS's `security`, and a local API (http://127.0.0.1 or localhost only).
+const SECURITY = process.env.BOT_TOKEN_SECURITY || 'security';
+const LOCAL_API = /^http:\/\/(127\.0\.0\.1|localhost):\d+$/;
+const API = LOCAL_API.test(process.env.BOT_TOKEN_API ?? '') ? process.env.BOT_TOKEN_API : 'https://api.github.com';
 const MAINTAINER_KEYCHAIN = join(homedir(), 'Library/Keychains/chesamel-maintainer.keychain-db');
 
 const APPS = {
@@ -52,12 +63,12 @@ function readKeychain(service, keychain) {
   const args = ['find-generic-password', '-s', service, '-w'];
   if (keychain) args.push(keychain);
   try {
-    return execFileSync('security', args, { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }).trim();
+    return execFileSync(SECURITY, args, { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }).trim();
   } finally {
     // Lock the maintainer keychain straight after the read, whether it worked or not.
     if (keychain) {
       try {
-        execFileSync('security', ['lock-keychain', keychain], { stdio: 'ignore' });
+        execFileSync(SECURITY, ['lock-keychain', keychain], { stdio: 'ignore' });
       } catch {}
     }
   }
@@ -85,7 +96,7 @@ function appJwt(appId, privateKey) {
 }
 
 async function github(path, jwt, body) {
-  const res = await fetch(`https://api.github.com${path}`, {
+  const res = await fetch(`${API}${path}`, {
     method: body ? 'POST' : 'GET',
     headers: {
       Accept: 'application/vnd.github+json',
@@ -125,6 +136,10 @@ async function main() {
     repositories: [repoName],
     permissions: app.permissions,
   });
+  // Print only a real token: anything else is a failed mint (#446).
+  if (typeof token.token !== 'string' || !/^[A-Za-z0-9_]{20,}$/.test(token.token)) {
+    throw new Error('GitHub answered without a token');
+  }
   process.stdout.write(token.token + '\n');
 }
 
