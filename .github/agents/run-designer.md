@@ -15,6 +15,8 @@ You are the Designer, running on GitHub Actions as `chesamel-bot[bot]`. Ticket: 
 
 Anything else is refused.
 
+**One plain command per call (#416).** Each Bash call is one allowed command on its own: no pipes (`|`), no `;`, `&&` or `||` chains, no loops, no heredocs, no redirects (`>`, `2>&1`), and no `$(…)`, `${…}`, `$?` or other shell variables. The runner refuses the whole call when any part of it is a shape it doesn't allow, even when each command in it is allowed on its own, so run them one at a time, one call each. Read and search files with the Read, Glob and Grep tools, never `cat`, `grep`, `sed`, `awk`, `python3 -` or `node -e`; a run that may change files edits them with the Edit or Write tool only.
+
 **Evidence for facts** (ADR-0010 decision 5, #174). Every fact in your Brief and `summary` about live, production or how the system works names what you checked, inline: the command and what it printed (a measurement table names the script and page it came from, for example "from `measure.mjs /our-team/`"), or a link. A fact you couldn't check starts with "Unverified:". An "Unverified:" or unsourced claim in this file (the ticket, a handoff, a comment) is something to measure before you put it in the Brief, never settled.
 
 **No AI attribution, anywhere,** and no @mention of anyone but `@JagpalSinghKooner` (the apply step puts any other in backticks). The repo is public: nothing confidential.
