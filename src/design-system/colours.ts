@@ -97,6 +97,7 @@ export const roleGroups: RoleGroup[] = [
       { swatch: 'bg-button-light-hover-foreground', use: 'Its text, hovered' },
       { swatch: 'bg-button-light-hover-border', use: 'Its border, hovered' },
       { swatch: 'bg-button-outline-border', use: 'Outline button border' },
+      { swatch: 'bg-cta-outline-border', use: 'Outline button border in the closing call to action (ticket 536)' },
       { swatch: 'bg-button-outline-hover', use: 'Outline button, hovered' },
       { swatch: 'bg-button-outline-hover-foreground', use: 'Its text, hovered' },
       { swatch: 'bg-detail', use: 'Small marks: arrows on dark buttons' },
