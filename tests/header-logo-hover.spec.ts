@@ -44,10 +44,14 @@ test('dark look: one white logo, which fades to black when the header turns ligh
   await expect(mark).toHaveCSS('filter', 'brightness(0)');
 });
 
-test('white look keeps its dark logo with no filter', async ({ page }) => {
+// #389: live's always-white header (`light-header`, /contact/) shows the same
+// white logo, chesamel-logo-white.svg (`text.mjs /contact/`), made black with
+// brightness(0); before #389 ours showed the dark logo, rgb(20 31 38).
+test('white look: the same white logo, black by brightness(0) from the start', async ({ page }) => {
   await page.goto('/contact/');
-  await expect(page.locator(logo)).toHaveCount(0);
-  const tone = page.locator('[data-header] a[aria-label="Chesamel home"] [data-logo-tone]');
-  await expect(tone).toHaveCount(1);
-  await expect(tone).toHaveAttribute('data-logo-tone', 'on-light');
+  const mark = page.locator(logo);
+  await expect(mark).toHaveCount(1);
+  await expect(mark.locator('[data-logo-tone]')).toHaveAttribute('data-logo-tone', 'on-dark');
+  await expect(page.locator('[data-header]')).toHaveAttribute('data-tone', 'light');
+  await expect(mark).toHaveCSS('filter', 'brightness(0)');
 });

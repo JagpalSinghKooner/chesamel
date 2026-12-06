@@ -309,6 +309,7 @@ Older handoffs and PRs describe choices that were later reversed. None of these 
 | The main branch unprotected, relying on the rule in AGENTS.md | #2 | Repo made public, with a "Protect main" ruleset (#15, #46) |
 | Social icons in the Contact hero not built | PR #51 | Square social tiles under Contact's title, as live (PR #60) |
 | The header dark on every page | #35, PR #40 | Live's three header looks: see-through on the homepage, always white on some pages, Black turning white elsewhere (PR #60) |
+| The always-white header's logo the dark lockup, rgb(20 31 38) | PR #60, kept in #291 | Live's white logo made black by `brightness(0)`, as live's `light-header` (#389, the Project Manager's answer on #389, 5 Dec 2026) |
 | Client-logo strips light where live's are dark | PR #56 | Live's dark strips with its grey logo files (PR #60) |
 | Contact showing all five offices in one list | #9, PR #33 | "Our London Office" over its map, then a dark "Our Other Locations" band, as live (PR #60) |
 | New heading "Our Locations" over a single office list on Contact | #9, PR #33 | Live's "Our London Office" and "Our Other Locations" (PR #60) |

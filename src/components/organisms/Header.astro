@@ -83,21 +83,15 @@ const featured = (first: boolean) => [
           1408px (ticket 381, the header-logo tokens in global.css). */}
       {/* Live has one white logo that turns black when its header turns white,
           over the header's 0.3s ease (ticket 291, ticket 290's Brief: `filter:
-          brightness(0)`). The home and dark looks follow `data-tone`, so the
-          logo fades with the header's hover, keyboard focus and breadcrumb
-          flip; the always-white look keeps its dark logo. */}
+          brightness(0)`). Every look follows `data-tone`, so the logo fades
+          with the header's hover, keyboard focus and breadcrumb flip, and the
+          always-white look shows it black from the start, as live's
+          `light-header` does (ticket 389: live's /contact/ header shows
+          chesamel-logo-white.svg). */}
       <a href="/" aria-label="Chesamel home" class="flex shrink-0 rounded-sm focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-inverse group-data-[tone=light]/header:focus-visible:outline-heading">
-        {
-          variant === 'white' ? (
-            <span class="flex">
-              <Logo variant="lockup" tone="on-light" size="w-30 lg:w-header-logo xl:w-header-logo-wide" />
-            </span>
-          ) : (
-            <span class="flex transition-all duration-300 ease-header group-data-[tone=light]/header:brightness-0" data-header-logo>
-              <Logo variant="lockup" tone="on-dark" size="w-30 lg:w-header-logo xl:w-header-logo-wide" />
-            </span>
-          )
-        }
+        <span class="flex transition-all duration-300 ease-header group-data-[tone=light]/header:brightness-0" data-header-logo>
+          <Logo variant="lockup" tone="on-dark" size="w-30 lg:w-header-logo xl:w-header-logo-wide" />
+        </span>
       </a>
     </div>
 
