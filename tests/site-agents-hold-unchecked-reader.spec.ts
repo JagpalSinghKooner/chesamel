@@ -50,7 +50,8 @@ test('hold.ts says why callers never use the unchecked reader', () => {
 
 test("the status issue's last good line reads 50 successful push runs, as the rollback does", () => {
   const runs = '/actions/workflows/${CHECK_WORKFLOW}/runs?branch=main&event=push&status=success&per_page=50`';
-  expect(readFileSync('.github/agents/status.ts', 'utf8')).toContain(runs);
+  // #458: status.ts reads it through status-reads.ts.
+  expect(readFileSync('.github/agents/status-reads.ts', 'utf8')).toContain(runs);
   expect(readFileSync('.github/agents/production-rollback.ts', 'utf8')).toContain(runs);
-  expect(readFileSync('.github/agents/status.ts', 'utf8')).not.toContain('per_page=20');
+  for (const f of ['status.ts', 'status-reads.ts']) expect(readFileSync(`.github/agents/${f}`, 'utf8')).not.toContain('per_page=20');
 });

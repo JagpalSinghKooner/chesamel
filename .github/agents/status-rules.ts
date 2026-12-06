@@ -132,6 +132,12 @@ export interface StatusInput {
    * it; left out, the section is too.
    */
   production?: { redIssue: number | null; waitsFor?: string | null; lastGood: { sha: string; at: string } | null };
+  /**
+   * What the next run reuses instead of reading Actions runs again (#458),
+   * written as a hidden line above the compared sections. status.ts always
+   * sets it; left out, the line is too.
+   */
+  stored?: Stored;
 }
 
 // ---------------------------------------------------------------- formatting
@@ -266,9 +272,10 @@ export function sections(input: StatusInput): string {
   ].join('\n\n');
 }
 
-export function body(sectionsText: string, updated: string, api?: Budget | null): string {
+export function body(sectionsText: string, updated: string, api?: Budget | null, stored?: Stored): string {
   const line = api === undefined ? '' : `${apiLine(api)}\n\n`;
-  return `_Last updated ${when(updated)}. Kept current by \`status.yml\`; it never comments._\n\n${line}${MARKER}\n\n${sectionsText}\n`;
+  const kept = stored === undefined ? '' : `${storedLine(stored)}\n`;
+  return `_Last updated ${when(updated)}. Kept current by \`status.yml\`; it never comments._\n\n${line}${kept}${MARKER}\n\n${sectionsText}\n`;
 }
 
 /** The API line (#433): a warning under 500 left. */
@@ -306,7 +313,10 @@ export function pickIssue<T extends { number: number; author: string }>(issues: 
 export function nextBody(old: string | null | undefined, input: StatusInput): string | null {
   const now = sections(input);
   const warning = input.api !== undefined && warnsApi(old) !== (input.api !== null && low(input.api));
-  return sectionsOf(old) === now.trim() && !warning ? null : body(now, input.now, input.api);
+  // #458: new stored values are kept even when the sections read the same, or
+  // the next run would read them again.
+  const kept = input.stored !== undefined && storedLineOf(old) !== storedLine(input.stored);
+  return sectionsOf(old) === now.trim() && !warning && !kept ? null : body(now, input.now, input.api, input.stored);
 }
 
 // ---------------------------------------------------------------- reading less (#434)
@@ -322,7 +332,12 @@ export const WAIT_SECONDS = 120;
 /** The event that started the run, as far as the wait needs it: `GITHUB_EVENT_NAME` and the payload. */
 export interface Trigger {
   name: string | undefined;
-  event?: { label?: { name?: string } | null; issue?: { labels?: { name: string }[] } | null } | null;
+  event?: {
+    label?: { name?: string } | null;
+    issue?: { labels?: { name: string }[] } | null;
+    /** A finished Actions run (#458): its workflow file, name and the event that started it. */
+    workflow_run?: { path?: string; name?: string; event?: string } | null;
+  } | null;
 }
 
 /**
@@ -362,3 +377,113 @@ export function knownSince(old: string | null | undefined, now: string): Map<str
 }
 
 export const sinceKey = (n: number, why: string) => `#${n} ${why}`;
+
+// ---------------------------------------------------------------- stored run lookups (#458)
+
+/**
+ * What a run keeps for the next one in a hidden line above the compared
+ * sections (#458 decision 1), so it isn't read from Actions runs again:
+ * production's last good deploy, Consolidation's last applied run, and, for
+ * each production check run whose jobs were read, whether its page step
+ * passed (#292). A run's `checked` never changes once read; a re-run of it
+ * finishes as a Production check run, which reads everything afresh.
+ */
+export interface Stored {
+  lastGood: { sha: string; at: string } | null;
+  consolidation: { id: number; at: string } | null;
+  checked: Record<string, boolean>;
+}
+
+const STORED_PREFIX = '<!-- status: stored ';
+const STORED_SUFFIX = ' -->';
+
+/** The hidden line: JSON in an HTML comment, `checked` in run order so the same values always write the same text. */
+export function storedLine(s: Stored): string {
+  const checked = Object.fromEntries(Object.entries(s.checked).sort(([a], [b]) => Number(a) - Number(b)));
+  return `${STORED_PREFIX}${JSON.stringify({ lastGood: s.lastGood, consolidation: s.consolidation, checked })}${STORED_SUFFIX}`;
+}
+
+/** The hidden line's text in a body status.ts wrote, or null. Only above the compared sections counts. */
+export function storedLineOf(old: string | null | undefined): string | null {
+  const text = (old ?? '').replace(/\r\n/g, '\n');
+  const at = text.indexOf(MARKER);
+  if (at < 0) return null;
+  return text.slice(0, at).split('\n').find((l) => l.startsWith(STORED_PREFIX) && l.endsWith(STORED_SUFFIX)) ?? null;
+}
+
+const isAt = (v: unknown): v is string => typeof v === 'string' && !Number.isNaN(Date.parse(v));
+
+/**
+ * The values a body status.ts wrote keeps, or null when the line is missing
+ * or doesn't read (a first run, or a body from before #458): then the run
+ * reads them once as before.
+ */
+export function storedOf(old: string | null | undefined): Stored | null {
+  const line = storedLineOf(old);
+  if (!line) return null;
+  let v: { lastGood?: unknown; consolidation?: unknown; checked?: unknown };
+  try {
+    v = JSON.parse(line.slice(STORED_PREFIX.length, -STORED_SUFFIX.length));
+  } catch {
+    return null;
+  }
+  if (!v || typeof v !== 'object' || !('lastGood' in v) || !('consolidation' in v)) return null;
+  const good = v.lastGood as { sha?: unknown; at?: unknown } | null;
+  const cons = v.consolidation as { id?: unknown; at?: unknown } | null;
+  if (good !== null && (typeof good !== 'object' || typeof good.sha !== 'string' || !/^[0-9a-f]{7,40}$/.test(good.sha) || !isAt(good.at))) return null;
+  if (cons !== null && (typeof cons !== 'object' || typeof cons.id !== 'number' || !isAt(cons.at))) return null;
+  const checked: Record<string, boolean> = {};
+  if (v.checked && typeof v.checked === 'object') {
+    for (const [id, ok] of Object.entries(v.checked as Record<string, unknown>)) if (/^\d+$/.test(id) && typeof ok === 'boolean') checked[id] = ok;
+  }
+  return {
+    lastGood: good && { sha: good.sha as string, at: good.at as string },
+    consolidation: cons && { id: cons.id as number, at: cons.at as string },
+    checked,
+  };
+}
+
+/** The workflow files whose finished runs make a status run read the stored values again. */
+export const PRODUCTION_CHECK_FILE = 'production-check.yml';
+export const CONSOLIDATION_FILE = 'consolidation.yml';
+
+/**
+ * Which stored values the run that `t` started reads again (#458 decision 1):
+ * production's after a finished Production check run, Consolidation's after a
+ * finished schedule or manual Consolidation run (the only ones findLastRun()
+ * counts; a run an issue comment started can never be the last run). Every
+ * other run reuses them and reads no Actions run's jobs.
+ */
+export function refreshes(t: Trigger): { production: boolean; consolidation: boolean } {
+  const run = t.name === 'workflow_run' ? t.event?.workflow_run : null;
+  if (!run) return { production: false, consolidation: false };
+  const file = run.path?.split('/').pop()?.split('@')[0];
+  const is = (f: string, name: string) => (file ? file === f : run.name === name);
+  return {
+    production: is(PRODUCTION_CHECK_FILE, 'Production check'),
+    consolidation: is(CONSOLIDATION_FILE, 'Consolidation') && ['schedule', 'workflow_dispatch'].includes(run.event ?? ''),
+  };
+}
+
+/** One ready ticket's `blockedBy` connection, as the blockers query returns it. */
+export interface BlockerNode {
+  number: number;
+  blockedBy: { nodes: ({ number: number; state: string } | null)[]; pageInfo?: { hasNextPage: boolean } | null } | null;
+}
+
+/**
+ * Each ticket's open blockers from the one GraphQL query (#458 decision 2).
+ * A ticket whose blocker list ran past one page is left out, so status.ts
+ * reads that one as before.
+ */
+export function blockersFrom(nodes: (BlockerNode | null)[]): Map<number, number[]> {
+  const out = new Map<number, number[]>();
+  for (const n of nodes) {
+    if (!n?.blockedBy || n.blockedBy.pageInfo?.hasNextPage) continue;
+    out.set(
+      n.number,
+      n.blockedBy.nodes.filter((b): b is { number: number; state: string } => !!b && b.state === 'OPEN').map((b) => b.number),
+    );
+  }
+  return out;
+}
