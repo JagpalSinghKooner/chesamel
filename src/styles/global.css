@@ -229,6 +229,9 @@
   --text-nav-label: 0.9375rem;
   --text-nav-label--line-height: 1.75rem;
   --spacing-header-nav: calc(7.7vw - 24px);
+  /* Ticket 400: the phone breadcrumb's button and strip change on live's CSS
+     `ease` (its `duration-300` classes). */
+  --ease-breadcrumb: ease;
 }
 
 /*
