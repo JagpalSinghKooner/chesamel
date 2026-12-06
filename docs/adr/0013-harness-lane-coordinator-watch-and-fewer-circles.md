@@ -17,7 +17,7 @@ Facts checked on 6 Dec:
 
 ## Decisions
 
-1. **Harness Developer (Q1, Q15).** A Role on GitHub Actions (`role:harness-developer`, #630) builds gate tickets. Every pull request it opens waits for the Project Manager's approval, whatever it changes: a green `Agent review` never clears it. It never writes `docs/adr/**` or `GLOSSARY.md`, which hold the Project Manager's decisions. Not called "Engine": that clashes with "the engine" (the workflows) and the Marketing Engine Pillar.
+1. **Harness Developer (Q1, Q15).** A Role on GitHub Actions (`role:harness-developer`, #630) builds gate tickets. **Amended by ADR-0014 (6 Dec 2026): a green `Agent review` now clears its pull requests except the guardrails.** As first decided, every pull request it opened waited for the Project Manager's approval, whatever it changed. It never writes `docs/adr/**` or `GLOSSARY.md`, which hold the Project Manager's decisions. Not called "Engine": that clashes with "the engine" (the workflows) and the Marketing Engine Pillar.
 2. **Workflow pushes from Actions (Q8, Q23, Q25).** `chesamel-maintainer`'s key is copied into the `agents` environment (the Mac keeps its copy, on "always ask", Q25), usable from `main` only, and only the Harness Developer's push step mints it. `chesamel-bot` keeps no Workflows permission. A test fails any other workflow that names those secrets, and the push step stops if `agents` ever allows a branch other than `main`.
 3. **Two lanes (Q7).** The Site lane keeps 3 slots for every other Role; the Harness lane has 1 slot (#631).
 4. **Priority (Q2, Q13).** `priority:high`, `priority:medium` and `priority:low`. The frontier starts high, then medium, then low, lowest number first inside each; no label counts as medium (#631).
