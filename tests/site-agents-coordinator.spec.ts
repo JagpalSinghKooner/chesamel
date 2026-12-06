@@ -148,7 +148,8 @@ test('workflow: started only by workflow_dispatch, read-only model job, and only
   expect(w).toMatch(/^on:\n {2}workflow_dispatch:\n/m);
   expect(w).not.toMatch(/^\s+(pull_request|pull_request_target|issues|issue_comment|workflow_run):/m);
   expect(w).not.toMatch(/show_full_output|allowed_non_write_users/);
-  expect(w).toMatch(/group: coordinator-\$\{\{ inputs\.ticket \}\}/);
+  // #632: one group per ticket, and one for every watch.
+  expect(w).toMatch(/group: coordinator-\$\{\{ inputs\.mode == 'watch' && 'watch' \|\| inputs\.ticket \}\}/);
   expect(w).toMatch(/timeout-minutes: 30 # Q62/);
   expect(w).not.toMatch(/permission-contents: write|contents: write|permission-checks|checks: write|[^-]in-progress/);
   const work = w.slice(w.indexOf('  work:'), w.indexOf('  apply:'));

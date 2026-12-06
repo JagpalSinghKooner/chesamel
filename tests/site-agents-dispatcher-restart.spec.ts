@@ -45,6 +45,8 @@ globalThis.fetch = async (input, init = {}) => {
   const ticket = { number: 85, title: 'Theme parity', state: 'open', user: { login: 'JagpalSinghKooner' }, body: '', labels: [{ name: 'role:developer' }, { name: 'needs-human' }] };
   const pr = { number: 208, title: 'Theme parity', state: 'open', user: { login: 'chesamel-bot[bot]' }, body: 'Ticket: #85', labels: [{ name: 'agent-pr' }, { name: 'needs-human' }], pull_request: {} };
   if (method === 'GET' && path === '/actions/workflows?per_page=100') return json({ workflows: [{ path: '.github/workflows/role-developer.yml', state: 'active' }] });
+  // #632: no open paused issue, so the restart isn't held.
+  if (method === 'GET' && path.startsWith('/issues?state=open&labels=paused')) return json([]);
   if (method === 'GET' && path === '/issues/85') return json(ticket);
   if (method === 'GET' && path.startsWith('/issues/85/sub_issues')) return json([]);
   if (method === 'GET' && path.startsWith('/issues?state=open&labels=agent-pr')) return json([pr]);
