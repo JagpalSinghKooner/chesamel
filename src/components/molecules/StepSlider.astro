@@ -1,0 +1,131 @@
+---
+// StepSlider: live's half-image slider on Indigo, an Industry's "How we work"
+// steps (ticket 506). One step shows at a time: its photo, then "/ 01", its
+// heading and text, then live's arrow boxes either side of a "1/3" counter.
+// The steps fade into each other over live's 0.3s `ease-out`; under
+// prefers-reduced-motion they swap at once. Live doesn't loop: the previous
+// arrow does nothing on the first step and the next one on the last
+// (`motion.mjs --click` on live's next arrow: the third click found it
+// unclickable), and both look the same throughout, as live's.
+//
+// The arrows, the arrow keys, Home and End move it while focus is inside
+// it, mirrored right to left. Without JavaScript the steps are an ordinary
+// row that scrolls sideways, with its own tab stop, and the controls stay
+// hidden. Live's sizes, by width (`measure.mjs` on /industries/finance/):
+// the photo 300px tall on phones, 349px from 768px, 327px from 1024px and
+// 359px from 1280px; the text 40px in from the edges on phones, 60px from
+// 768px, 80px from 1024px and 95px from 1280px, 40px under the photo (60px
+// from 768px); the arrow boxes 35px, 40px from 768px and 46px from 1024px,
+// 62px, 84px and 95px apart with the counter centred between, centred
+// on phones and in line with the text from 768px, 25px (17px from 768px)
+// under the tallest step's text, and 40px (60px from 768px) above the
+// slider's foot.
+//
+// Props:
+//   label    names the slider, a group
+//   steps    each step's photo, heading and text
+//   level    the steps' heading level (3 by default)
+//   class    classes for the slider (its width and place in the band)
+import type { HeadingLevel } from '../lib/heading';
+import { focusOutline } from '../lib/button';
+import Heading from '../atoms/Heading.astro';
+import Icon from '../atoms/Icon.astro';
+
+interface Props {
+  label: string;
+  steps: { image: { src: string; alt: string }; heading: string; text: string }[];
+  level?: HeadingLevel;
+  class?: string;
+}
+
+const { label, steps, level = 3, class: className } = Astro.props;
+// The text and the controls start the same distance in from the slide's edge.
+const inset = 'px-10 md:px-15 lg:px-20 xl:px-23.75';
+// Live's boxes: 10% grey at rest, 20% hovered, over 0.3s `ease`. The disabled
+// end looks the same, as live's.
+const control = [
+  focusOutline,
+  'grid size-8.75 shrink-0 place-items-center rounded-slider-button bg-arrow-box-on-dark text-inverse transition-colors duration-300 ease-card hover:bg-arrow-box-on-dark-hover focus-visible:outline-inverse disabled:cursor-default md:size-10 lg:size-11.5',
+];
+const arrow = 'size-4 rtl:-scale-x-100';
+---
+
+<div role="group" aria-label={label} class:list={['group/steps flex flex-col bg-band-indigo', className]} data-component="step-slider" data-step-slider>
+  <ol class="flex flex-1 snap-x snap-mandatory overflow-x-auto focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus group-data-ready/steps:grid group-data-ready/steps:overflow-visible" tabindex="0" data-steps>
+    {
+      steps.map((step, i) => (
+        <li class="flex w-full shrink-0 snap-start flex-col transition-opacity duration-300 ease-step-fade group-data-ready/steps:col-start-1 group-data-ready/steps:row-start-1 data-inactive:pointer-events-none data-inactive:opacity-0 motion-reduce:transition-none" data-step>
+          <img src={step.image.src} alt={step.image.alt} loading="lazy" class="h-75 w-full object-cover md:h-87.25 lg:h-81.75 xl:h-89.75" />
+          <div class:list={[inset, 'pt-10 md:pt-15']}>
+            <Heading level={level} class="type-heading-3 mb-step-text text-inverse max-lg:text-heading-3-phone">
+              <span aria-hidden="true" class="me-3 text-xl leading-none font-medium text-label-on-indigo" data-pagefind-ignore>
+                /&nbsp;{String(i + 1).padStart(2, '0')}
+              </span>
+              {step.heading}
+            </Heading>
+            <p class="text-body-on-indigo">{step.text}</p>
+          </div>
+        </li>
+      ))
+    }
+  </ol>
+  <div class:list={[inset, 'mt-6.25 flex items-center justify-center pb-10 md:mt-4.25 md:justify-start md:pb-15']} data-controls hidden>
+    <button type="button" aria-label="Previous" class:list={control} data-previous><Icon name="slider-previous" class={arrow} /></button>
+    <p class="w-15.5 text-center text-base leading-none font-medium text-body-on-indigo tabular-nums md:w-21 lg:w-23.75 lg:text-xl" aria-live="polite" data-slide-count data-pagefind-ignore></p>
+    <button type="button" aria-label="Next" class:list={control} data-next><Icon name="slider-next" class={arrow} /></button>
+  </div>
+</div>
+
+<script>
+  for (const slider of document.querySelectorAll<HTMLElement>('[data-step-slider]')) {
+    const row = slider.querySelector<HTMLElement>('[data-steps]')!;
+    const steps = [...slider.querySelectorAll<HTMLElement>('[data-step]')];
+    const controls = slider.querySelector<HTMLElement>('[data-controls]')!;
+    const count = slider.querySelector<HTMLElement>('[data-slide-count]')!;
+    const previous = slider.querySelector<HTMLButtonElement>('[data-previous]')!;
+    const next = slider.querySelector<HTMLButtonElement>('[data-next]')!;
+    // Nothing to move with one step: it stays a plain row.
+    if (steps.length < 2) continue;
+    let current = 0;
+
+    function show(index: number) {
+      current = Math.max(0, Math.min(steps.length - 1, index));
+      steps.forEach((step, i) => {
+        const shown = i === current;
+        step.toggleAttribute('data-inactive', !shown);
+        step.inert = !shown;
+      });
+      // Live's counter: the current step light, then "/" and the total.
+      count.innerHTML = `<span class="text-inverse">${current + 1}</span><span aria-hidden="true">/</span><span class="sr-only"> of </span>${steps.length}`;
+      previous.disabled = current === 0;
+      next.disabled = current === steps.length - 1;
+      // A button that just reached the end hands focus to the other one,
+      // rather than dropping it out of the slider.
+      if (previous.disabled && document.activeElement === previous) next.focus();
+      else if (next.disabled && document.activeElement === next) previous.focus();
+    }
+
+    previous.addEventListener('click', () => show(current - 1));
+    next.addEventListener('click', () => show(current + 1));
+    slider.addEventListener('keydown', (event) => {
+      const rtl = getComputedStyle(slider).direction === 'rtl';
+      const keys: Record<string, number> = {
+        ArrowLeft: rtl ? current + 1 : current - 1,
+        ArrowRight: rtl ? current - 1 : current + 1,
+        Home: 0,
+        End: steps.length - 1,
+      };
+      if (!(event.key in keys)) return;
+      event.preventDefault();
+      show(keys[event.key]);
+    });
+
+    // The row no longer scrolls, so its own tab stop goes; the buttons and
+    // the arrow keys take over.
+    row.removeAttribute('tabindex');
+    row.scrollLeft = 0;
+    controls.hidden = false;
+    slider.dataset.ready = '';
+    show(0);
+  }
+</script>
