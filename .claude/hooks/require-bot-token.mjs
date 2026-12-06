@@ -4,14 +4,17 @@
 // without a chesamel-bot token, so gh (or git) would fall back to the Project
 // Manager's own login. Exits 0 otherwise.
 //
-// A write (a gh command that changes GitHub, or `git push`) is allowed when:
+// A gh write (a gh command that changes GitHub) is allowed when:
 //   - the token is guaranteed at that point: this process's GH_TOKEN is set and
 //     nothing in the command may have emptied it, or the command minted it and
 //     only reaches the write through `&&` after the mint succeeded
-//     (`T=$(node scripts/bot-token.mjs) && [ -n "$T" ] && export GH_TOKEN=$T && gh …`);
-//   - it is a `git push` to a URL naming its own `x-access-token:` token; or
+//     (`T=$(node scripts/bot-token.mjs) && [ -n "$T" ] && export GH_TOKEN=$T && gh …`); or
 //   - that one command carries the `PM_ACCOUNT=yes` prefix (only after the
-//     Project Manager said yes in the chat).
+//     Project Manager said yes in the chat), before or inside `env`
+//     (`PM_ACCOUNT=yes env -u GH_TOKEN gh …` or `env -u GH_TOKEN PM_ACCOUNT=yes gh …`).
+// A `git push` is allowed only to a URL naming its own `x-access-token:` token,
+// or with that one command's `PM_ACCOUNT=yes` prefix (#572): git signs in through
+// the Keychain's stored login, never GH_TOKEN, so a token in the env proves nothing.
 // `export GH_TOKEN=$(node scripts/bot-token.mjs)` and the inline
 // `GH_TOKEN=$(node scripts/bot-token.mjs) gh …` never count: a failed mint
 // doesn't stop either. Reads are never refused.
@@ -512,10 +515,13 @@ export function judge(command, env = {}) {
     })));
   }
 
-  function checkWrite(label, prefix, states) {
-    if (prefix.PM_ACCOUNT && prefix.PM_ACCOUNT.text === 'yes') return;
+  const pmAccount = (prefix) => prefix.PM_ACCOUNT?.text === 'yes';
+
+  // cleared: `env -u GH_TOKEN` or `env -i` took the token away from this one command.
+  function checkWrite(label, prefix, states, cleared) {
+    if (pmAccount(prefix)) return;
     const kind = prefix.GH_TOKEN ? valueKind(prefix.GH_TOKEN.raw) : null;
-    const bad = states.some((s) => (kind ? !guaranteed(kind, s) : !tokenOk(s)));
+    const bad = kind ? states.some((s) => !guaranteed(kind, s)) : cleared || states.some((s) => !tokenOk(s));
     if (bad) refused.push(label.length > 60 ? `${label.slice(0, 57)}...` : label);
   }
 
@@ -558,15 +564,26 @@ export function judge(command, env = {}) {
     }
 
     // Wrappers: env, timeout, xargs and the like run the command that follows.
+    let cleared = false;
     for (;;) {
       const name = base(rest[0].text);
       if (name === 'env') {
         let j = 1;
         for (; j < rest.length; j++) {
+          const a = rest[j].text;
           const m = ASSIGN.exec(rest[j].raw);
           if (m) { prefix[m[1]] = { raw: m[2], text: rest[j].text.slice(m[1].length + 1) }; continue; }
-          if (rest[j].text === '-u') { j++; continue; }
-          if (rest[j].text.startsWith('-')) continue;
+          const unset = a === '-u' || a === '--unset' ? rest[++j]?.text : /^(?:-u|--unset=)(.+)$/.exec(a)?.[1];
+          if (unset !== undefined) {
+            if (unset === 'GH_TOKEN') { cleared = true; delete prefix.GH_TOKEN; }
+            continue;
+          }
+          if (a === '-i' || a === '-' || a === '--ignore-environment') {
+            cleared = true;
+            delete prefix.GH_TOKEN; // PM_ACCOUNT is the hook's marker, never read by the command
+            continue;
+          }
+          if (a.startsWith('-')) continue;
           break;
         }
         rest = rest.slice(j);
@@ -639,9 +656,10 @@ export function judge(command, env = {}) {
       }
       return both(states);
     }
-    if (name === 'gh' && ghIsWrite(argv)) checkWrite(`gh ${argv.slice(0, 2).join(' ')}`, prefix, states);
-    if (name === 'git' && gitIsPush(argv) && !argv.some((a) => a.includes('x-access-token:'))) {
-      checkWrite('git push', prefix, states);
+    if (name === 'gh' && ghIsWrite(argv)) checkWrite(`gh ${argv.slice(0, 2).join(' ')}`, prefix, states, cleared);
+    // Every push names its token in the URL, or is marked as the Project Manager's (#572).
+    if (name === 'git' && gitIsPush(argv) && !argv.some((a) => a.includes('x-access-token:')) && !pmAccount(prefix)) {
+      refused.push('git push');
     }
     return both(states);
   }
@@ -650,19 +668,33 @@ export function judge(command, env = {}) {
     runScript(command, [initial]);
   } catch {
     // On a command this reader can't follow, refuse only what looks like a write without a token.
-    if (!env.GH_TOKEN && /(^|[^\w.-])(gh|git)\s/.test(command)) refused.push('a command this check could not read');
+    if (/(^|[^\w.-])git\s/.test(command) && /\bpush\b/.test(command)) refused.push('a command this check could not read');
+    else if (!env.GH_TOKEN && /(^|[^\w.-])gh\s/.test(command)) refused.push('a command this check could not read');
   }
   return [...new Set(refused)];
 }
 
-const message = (refused) => `Blocked (#446): ${refused.map((r) => `\`${r}\``).join(', ')} writes to GitHub, but no chesamel-bot token is sure to be set when it runs, so gh or git would fall back to the Project Manager's own login.
+const PM_LINE = `To act from the Project Manager's own account on purpose, prefix that one command with PM_ACCOUNT=yes (for example PM_ACCOUNT=yes env -u GH_TOKEN gh pr review <n> --approve), only after the Project Manager said yes in this chat.`;
+
+function message(refused) {
+  const pushes = refused.filter((r) => r === 'git push');
+  const writes = refused.filter((r) => r !== 'git push');
+  const parts = [];
+  if (writes.length) {
+    parts.push(`Blocked (#446): ${writes.map((r) => `\`${r}\``).join(', ')} writes to GitHub, but no chesamel-bot token is sure to be set when it runs, so gh would fall back to the Project Manager's own login.
 
 Mint the token in the same && chain, refusing an empty one:
   T=$(node scripts/bot-token.mjs) && [ -n "$T" ] && export GH_TOKEN=$T && gh …
-(--maintainer for workflow files; a push may also name the token in its URL, https://x-access-token:$T@github.com/…).
-\`export GH_TOKEN=$(node scripts/bot-token.mjs)\` and \`GH_TOKEN=$(node scripts/bot-token.mjs) gh …\` don't stop on a failed mint, and a newline or ; after the mint doesn't either.
-
-To post from the Project Manager's own account on purpose, prefix that one command with PM_ACCOUNT=yes, only after the Project Manager said yes in this chat.`;
+(--maintainer for workflow files). \`export GH_TOKEN=$(node scripts/bot-token.mjs)\` and \`GH_TOKEN=$(node scripts/bot-token.mjs) gh …\` don't stop on a failed mint, and a newline or ; after the mint doesn't either.`);
+  }
+  if (pushes.length) {
+    parts.push(`Blocked (#572): \`git push\` signs in with the Keychain's stored login, not GH_TOKEN, so every push names its token in the URL:
+  T=$(node scripts/bot-token.mjs) && [ -n "$T" ] && git push "https://x-access-token:$T@github.com/JagpalSinghKooner/chesamel.git" HEAD:refs/heads/<branch>
+(--maintainer for workflow files).`);
+  }
+  parts.push(PM_LINE);
+  return parts.join('\n\n');
+}
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   const refused = judge(readFileSync(0, 'utf8'), process.env);

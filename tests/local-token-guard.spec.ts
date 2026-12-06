@@ -88,9 +88,8 @@ test.describe('the hook lets the normal workflows through', () => {
     });
   }
 
-  test("a write when the hook's own GH_TOKEN is set", () => {
+  test("a gh write when the hook's own GH_TOKEN is set", () => {
     expect(hook('gh pr create --fill', 'ghs_abc').code).toBe(0);
-    expect(hook('git push origin HEAD', 'ghs_abc').code).toBe(0);
   });
 
   test('an empty GH_TOKEN counts as none', () => {
@@ -111,6 +110,82 @@ test('the documented snippets refuse an empty token', () => {
     expect(text, doc).not.toMatch(/export GH_TOKEN=\$\(node scripts\/bot-token\.mjs/);
     expect(text, doc).not.toMatch(/GH_TOKEN=\$\(node scripts\/bot-token\.mjs\)/);
   }
+});
+
+// #572: git signs in with the Keychain's stored login, never GH_TOKEN, so every
+// push goes to an x-access-token URL unless that one command is marked as the
+// Project Manager's.
+test.describe('every git push names its token in the URL, or is marked PM_ACCOUNT=yes (#572)', () => {
+  for (const token of [undefined, 'ghs_abc']) {
+    const when = token ? 'with GH_TOKEN set' : 'with no GH_TOKEN';
+
+    test(`a plain push is refused ${when}`, () => {
+      for (const command of [
+        'git push origin HEAD',
+        'git push -u origin 446-token-mint-guard',
+        'git push origin --delete 446-token-mint-guard',
+        `${GUARD} && git push origin HEAD`,
+        'git -C .worktrees/x push',
+        'PM_ACCOUNT=yes true && git push origin HEAD',
+        'PM_ACCOUNT=yes gh pr view 3 && git push origin HEAD',
+      ]) {
+        const r = hook(command, token);
+        expect(r.code, command).toBe(2);
+        expect(r.stderr, command).toContain('#572');
+        expect(r.stderr, command).toContain('x-access-token:');
+      }
+    });
+
+    test(`an x-access-token push or a PM_ACCOUNT=yes push is allowed ${when}`, () => {
+      for (const command of [
+        'T=$(node scripts/bot-token.mjs) && [ -n "$T" ] && git push "https://x-access-token:$T@github.com/JagpalSinghKooner/chesamel.git" HEAD:refs/heads/446-x',
+        'PM_ACCOUNT=yes git push origin HEAD',
+        'PM_ACCOUNT=yes git push origin --delete 446-token-mint-guard',
+      ]) {
+        const r = hook(command, token);
+        expect(r.code, `${command}\n${r.stderr}`).toBe(0);
+      }
+    });
+
+    test(`the Project Manager's approval and merge forms are allowed ${when}`, () => {
+      for (const command of [
+        'PM_ACCOUNT=yes env -u GH_TOKEN gh pr review 571 --approve',
+        'PM_ACCOUNT=yes env -u GH_TOKEN gh pr merge 571 --squash --match-head-commit a52eaff2e3af27eb807b4c005132533b57b97367',
+        'env -u GH_TOKEN PM_ACCOUNT=yes gh pr review 571 --approve',
+        'env -u GH_TOKEN PM_ACCOUNT=yes gh pr merge 571 --squash --match-head-commit a52eaff2e3af27eb807b4c005132533b57b97367',
+        'PM_ACCOUNT=yes gh pr review 571 --approve',
+      ]) {
+        const r = hook(command, token);
+        expect(r.code, `${command}\n${r.stderr}`).toBe(0);
+      }
+    });
+  }
+
+  test('PM_ACCOUNT=yes does not carry to other commands in a chain', () => {
+    for (const command of [
+      'PM_ACCOUNT=yes env -u GH_TOKEN gh pr review 571 --approve && gh pr merge 571 --squash',
+      'PM_ACCOUNT=yes env -u GH_TOKEN gh pr review 571 --approve; gh issue comment 571 --body hi',
+      'env -u GH_TOKEN PM_ACCOUNT=yes gh pr review 571 --approve | gh issue close 3',
+      'env -u GH_TOKEN gh pr merge 571 --squash',
+      'env -u GH_TOKEN PM_ACCOUNT=no gh pr merge 571 --squash',
+    ]) {
+      expect(hook(command).code, command).toBe(2);
+    }
+  });
+
+  test('without the flag, a write that env strips of its token is refused even when the hook holds one', () => {
+    // gh would then fall back to the Project Manager's login, unmarked.
+    for (const command of [
+      'env -u GH_TOKEN gh pr merge 571 --squash',
+      'env --unset=GH_TOKEN gh pr merge 571 --squash',
+      'env -i PATH=/usr/bin gh issue comment 3 --body hi',
+      'GH_TOKEN= gh issue comment 3 --body hi',
+    ]) {
+      expect(hook(command, 'ghs_abc').code, command).toBe(2);
+    }
+    expect(hook('PM_ACCOUNT=yes env -i PATH=/usr/bin gh issue comment 3 --body hi', 'ghs_abc').code).toBe(0);
+    expect(hook('env -u GH_TOKEN gh pr view 571', 'ghs_abc').code).toBe(0);
+  });
 });
 
 // ---------- bot-token.mjs ----------
