@@ -22,7 +22,7 @@ import { COORDINATOR_TIMEOUT_MINUTES } from './coordinator-rules.ts';
 import { decode } from './run-summary.ts';
 import { limitHit } from './usage-limit.ts';
 import { fetchWithLimit } from './rate-limit.ts';
-import { all, api, labels, post, removeLabel, repo, type Issue } from './github.ts';
+import { HttpError, all, api, labels, post, removeLabel, repo, type Issue } from './github.ts';
 import {
   HARNESS_ROLE,
   SLOT_ROLES,
@@ -195,6 +195,9 @@ async function alert(why: string) {
     await post(`/issues/${plan.number}/labels`, { labels: [NEEDS_HUMAN] });
     return say(`Watch failed: commented on #${plan.number} (${why})`);
   }
+  await post('/labels', { name: WATCH_FAILED, color: 'b60205', description: "The Coordinator's watch failed (#632)" }).catch((e: HttpError) => {
+    if (e.status !== 422) throw e; // it exists
+  });
   const issue = await post<{ number: number }>('/issues', { title: plan.title, body: plan.body, labels: plan.labels });
   say(`Watch failed: opened #${issue.number} (${why})`);
 }
