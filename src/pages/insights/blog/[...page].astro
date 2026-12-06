@@ -1,8 +1,9 @@
 ---
-// News: every Blog Post, filterable by Pillar and Industry, 6 a page (#42).
+// News: the Blog Posts live's Blog listing lists (getBlogListingPosts, #336),
+// filterable by Pillar and Industry, 6 a page (#42).
 // The live site serves News at /insights/blog/, so that address is kept;
-// later pages are /insights/blog/page/N/. Every page carries every post, so
-// the filters reach them all (FilteredListing).
+// later pages are /insights/blog/page/N/. Every page carries every listed
+// post, so the filters reach them all (FilteredListing).
 import type { GetStaticPaths } from 'astro';
 import Base from '../../../layouts/Base.astro';
 import Band from '../../../components/atoms/Band.astro';
@@ -10,17 +11,17 @@ import Container from '../../../components/atoms/Container.astro';
 import BlogPostListing from '../../../components/organisms/BlogPostListing.astro';
 import InsightsHero from '../../../components/organisms/InsightsHero.astro';
 import ListingRedirect from '../../../components/lib/ListingRedirect.astro';
-import { getBlogPosts, summarisePost } from '../../../content/blog';
+import { getBlogListingPosts, summarisePost } from '../../../content/blog';
 import { insightsTrail } from '../../../components/lib/trails';
 import { listings, pagePaths, pageHref } from '../../../content/paging';
 import { pageMeta, pagedMeta } from '../../../lib/seo';
 
 const { base: BASE, perPage: PER_PAGE } = listings.news;
 
-export const getStaticPaths = (async ({ paginate }) => pagePaths(paginate, await getBlogPosts(), listings.news.perPage)) satisfies GetStaticPaths;
+export const getStaticPaths = (async ({ paginate }) => pagePaths(paginate, await getBlogListingPosts(), listings.news.perPage)) satisfies GetStaticPaths;
 
 const { current, last } = Astro.props;
-const posts = (await getBlogPosts()).map(summarisePost);
+const posts = (await getBlogListingPosts()).map(summarisePost);
 const trail = insightsTrail({ label: 'News' });
 ---
 

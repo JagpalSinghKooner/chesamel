@@ -1,9 +1,17 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { test, expect, type Page } from '@playwright/test';
 
-// Blog Posts on disk: every one of them must be listed in News.
+// Blog Posts on disk.
 const blogDir = new URL('../src/content/blog/', import.meta.url);
-const postFiles = readdirSync(blogDir, { recursive: true, encoding: 'utf8' }).filter((f) => f.endsWith('.md'));
+const diskFiles = readdirSync(blogDir, { recursive: true, encoding: 'utf8' }).filter((f) => f.endsWith('.md'));
+// Every one of them must be listed in News, except the 8 former `news` posts
+// live's Blog listing leaves out (#336): of news/, it lists only these 3.
+const newsOnBlogListing = [
+  'augmented-reality-bridging-imagination-with-the-everyday.md',
+  'closing-the-steam-skills-gap-in-the-workplace.md',
+  'mental-health-in-the-workplace.md',
+];
+const postFiles = diskFiles.filter((f) => !/^news[\\/]/.test(f) || newsOnBlogListing.includes(f.slice(5)));
 
 // Known posts, with their labels in the migrated content.
 const flexIndex = 'The Flex Index: A Working Tool for Workforce Composition'; // Hybrid Workforce, Technology
@@ -206,9 +214,15 @@ test.describe('Blog Post page', () => {
   });
 });
 
+// The newest posts on disk, by their `date`, with their titles.
+const frontmatter = (file: string, key: string) => JSON.parse(readFileSync(new URL(file, blogDir), 'utf8').match(new RegExp(`^${key}: (.*)$`, 'm'))![1]) as string;
+const newestOnDisk = diskFiles
+  .map((f) => ({ title: frontmatter(f, 'title'), date: frontmatter(f, 'date') }))
+  .sort((a, b) => b.date.localeCompare(a.date))
+  .map((p) => p.title);
+
 test('the homepage shows the three newest Blog Posts', async ({ page }) => {
-  await page.goto(NEWS);
-  const newest = await cards(page).locator('h2, h3').evaluateAll((hs) => hs.slice(0, 3).map((h) => h.textContent?.trim()));
+  const newest = newestOnDisk.slice(0, 3);
   await page.goto('/');
   const latest = page.getByRole('region', { name: 'Latest Insights' }).locator('[data-component="blog-post-card"]');
   await expect(latest.locator('h3')).toHaveText(newest as string[]);

@@ -57,6 +57,24 @@ export async function getBlogPosts(): Promise<BlogPost[]> {
   return posts.sort(newestFirst);
 }
 
+// The former `news` posts live's Blog listing also lists (#336): live serves
+// each at a root address too, which ours 301s to /news/… (#71). Live's Blog
+// listing leaves out the other 8, which only its News listing shows.
+const ON_LIVES_BLOG_LISTING = new Set([
+  'news/augmented-reality-bridging-imagination-with-the-everyday',
+  'news/closing-the-steam-skills-gap-in-the-workplace',
+  'news/mental-health-in-the-workplace',
+]);
+
+// Whether the Blog listing at /insights/blog/ lists the post, as live's does.
+export const onBlogListing = (post: BlogPost) => !isNewsPost(post) || ON_LIVES_BLOG_LISTING.has(post.id);
+
+// The Blog listing's posts (#336), newest first: live's 191, less the
+// duplicate removed on #54.
+export async function getBlogListingPosts(): Promise<BlogPost[]> {
+  return (await getBlogPosts()).filter(onBlogListing);
+}
+
 // "Our Related Blog Posts" (#44): the newest `count` Blog Posts site-wide,
 // leaving out the page's own and, as live, the former `news` posts
 // (isNewsPost). No Pillar matching, as settled in #44.
