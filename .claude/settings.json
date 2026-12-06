@@ -13,6 +13,11 @@
             "type": "command",
             "command": "\"$CLAUDE_PROJECT_DIR\"/.claude/hooks/no-ai-attribution.sh",
             "statusMessage": "Checking for AI attribution"
+          },
+          {
+            "type": "command",
+            "command": "\"$CLAUDE_PROJECT_DIR\"/.claude/hooks/require-bot-token.sh",
+            "statusMessage": "Checking for a chesamel-bot token"
           }
         ]
       }

@@ -63,7 +63,7 @@ Paste into a fresh local window, filling in the brackets:
 ```
 Overnight Workflow: build #<a> and #<b> (bootstrap, rule paths). Name this session "#<a> #<b> overnight".
 
-Follow docs/agents/overnight.md. Post as chesamel-bot: export GH_TOKEN=$(node scripts/bot-token.mjs).
+Follow docs/agents/overnight.md. Post as chesamel-bot: T=$(node scripts/bot-token.mjs) && [ -n "$T" ] && export GH_TOKEN=$T (chain each write after it with &&).
 
 1. Settle first: check both tickets settle every choice; bring anything open to me now with AskUserQuestion (one round, numbered, a recommendation each), record my answers in each ticket's Settled decisions, then start.
 2. Coordinate: ListAgents, message the live windows your files and ports (use <ports>), agree the order for shared files.
