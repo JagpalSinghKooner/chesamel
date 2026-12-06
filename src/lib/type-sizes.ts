@@ -30,4 +30,5 @@ export const typeSizes = [
   'sidebar-title',
   'sidebar-title-phone',
   'nav-label',
-] as const;
+  'header-control',
+]as const;

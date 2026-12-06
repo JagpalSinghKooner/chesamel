@@ -11,9 +11,9 @@ export const brandButton = 'h-auto justify-start whitespace-normal font-semibold
 export const focusOutline = 'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-solid';
 
 // The header's controls (Header, SiteSearch), as live's (#87): 48px tall,
-// 16px text from lg (14.15px in the phone menu), changing over 0.3s
-// ease-in-out.
-export const headerControl = [brandButton, focusOutline, 'h-12 text-control-phone lg:text-base transition-all duration-300 ease-header-control'];
+// text from lg growing with the window to 16px (ticket 503; 14.15px in the
+// phone menu), changing over 0.3s ease-in-out.
+export const headerControl = [brandButton, focusOutline, 'h-12 text-control-phone lg:text-header-control transition-all duration-300 ease-header-control'];
 
 // The Menu button: translucent on the dark header, grey on the white one
 // (its `data-tone`). Live's "Menu" is 14.44px bold.
