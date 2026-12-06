@@ -241,6 +241,29 @@
   /* Ticket 484: a Pillar's delivery model tile has live's 1px corners
      (`border-radius: 1px` on `.card.icon-card` at 390, 768, 1024 and 1440). */
   --radius-delivery-tile: 1px;
+  /* Ticket 483: live's heading rows below 1024px (`measure.mjs
+     --widths=390,640,700,767,768,782,900,1023,1024 /who-we-are/
+     /who-we-are/network/ /who-we-are/our-team/ /culture/`, 6 Dec 2026).
+     A Group Brands heading row (`.seoworks-horizontal-header`) stacks its
+     heading, text and buttons below 768px and puts them side by side from
+     768px, 5vw apart up to 48px: 19.5px at 390px, 32px at 640px, 38.4px at
+     768px, 48px at 1023px. Our Team's intro text sits 5vw under its heading
+     (19.5px, 32px, 38.4px and 51.15px at 390, 640, 768 and 1023px). The
+     full "Join us" band's padding is 60px below 768px and 3vw from 768px
+     (23.5px at 782px, 27px at 900px, 30.7px at 1023px), and from 768px its
+     heading starts 219px in from the gutter, past the disc. In a Group
+     Brands row from 768px live's heading is 27% of the row and its text
+     45% with buttons (162px and 270px at 768px, after shrinking for the
+     183px button; 346px and 576px at 1440px on /who-we-are/), and with no
+     buttons the heading keeps its width and the text is 52% (339px and
+     314px at 768px, 422px and 666px at 1440px on /who-we-are/network/). */
+  --container-heading-row-title: 27%;
+  --container-heading-row-text: 45%;
+  --container-heading-row-text-alone: 52%;
+  --spacing-heading-row: min(5vw, 3rem);
+  --spacing-intro-text: 5vw;
+  --spacing-join-us-band: 3vw;
+  --spacing-join-us-start: calc(1.5rem + 219px);
 }
 
 /*

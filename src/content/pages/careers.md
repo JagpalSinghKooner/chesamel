@@ -28,7 +28,7 @@ sections:
   - type: logos
   - type: joinUs
     heading: Join us
-    layout: full
+    layout: full-flush
     text: We're always looking for talented people who thrive within a dynamic team, and have a passion to drive positive change.
     links:
       - { label: Get in touch, href: /contact/ }
