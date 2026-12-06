@@ -13,7 +13,7 @@ name: Site Agents forwarder
 
 on:
   issues:
-    types: [labeled, unlabeled]
+    types: [labeled, unlabeled, closed] # closed: a `paused` issue resumes the queue (#632)
   issue_comment:
     types: [created]
   pull_request_target:
@@ -32,7 +32,7 @@ jobs:
     name: Forward to the dispatcher
     # Cheap filters so most events never start a runner; toPayload decides.
     if: >-
-      (github.event_name != 'issues' || github.event.label.name == 'ready-for-agent' || github.event.label.name == 'needs-human' || github.event.label.name == 'change-request') &&
+      (github.event_name != 'issues' || github.event.label.name == 'ready-for-agent' || github.event.label.name == 'needs-human' || github.event.label.name == 'change-request' || github.event.label.name == 'paused' || (github.event.action == 'closed' && contains(github.event.issue.labels.*.name, 'paused'))) &&
       (github.event_name != 'issue_comment' || github.event.comment.user.login == 'JagpalSinghKooner') &&
       (github.event_name != 'pull_request_target' || github.event.pull_request.merged == true)
     runs-on: ubuntu-latest

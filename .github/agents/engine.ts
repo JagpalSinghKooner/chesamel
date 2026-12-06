@@ -40,6 +40,24 @@ export const CHANGE_REQUEST = 'change-request';
  * (production-rules.ts).
  */
 export const PRODUCTION_RED = 'production-red';
+/**
+ * The pause switch (#632, #595, ADR-0013 decision 5): while an open issue
+ * carries this label, the dispatcher starts no frontier ticket (so no
+ * follow-up starts either), a restart by the Project Manager waits for resume,
+ * and the Coordinator's `watch` restarts no stall. Fix rounds, rebases and
+ * Coordinator runs on open work still finish, as under the production hold.
+ * Closing the issue, or taking the label off, resumes (kind `resume`).
+ */
+export const PAUSED = 'paused';
+/** On a restart that arrived while paused (the dispatcher's own comment), so `resume` runs it then (#632). */
+export const PAUSED_RESTART_MARK = '<!-- dispatcher: restart-paused -->';
+/**
+ * On a ticket whose restart waits for resume (#632), added by the dispatcher
+ * with its own token (so it starts no workflow). A restart made by taking
+ * `needs-human` off leaves no stop label behind, so `resume` finds the
+ * waiting ticket by this label as well as by its stop label.
+ */
+export const RESTART_WAITING = 'restart-waiting';
 const STOPS = [NEEDS_INFO, NEEDS_HUMAN];
 
 export const isTrusted = (login: string | undefined | null) => !!login && (TRUSTED as readonly string[]).includes(login);
@@ -56,9 +74,10 @@ export const isTrusted = (login: string | undefined | null) => !!login && (TRUST
  * - `request-done`: a split parent closed with its last child (Q11); `ticket` is the parent.
  * - `fix`: `Agent review` sent the ticket's pull request back or found a red check (#24); `message` is the pull request's number.
  * - `rebase`: `Agent review` found the pull request only behind `main`'s redirects (#221); `message` is the pull request's number.
+ * - `resume`: the `paused` issue closed or lost its label (#632); restarts that waited run now, then the frontier fills.
  */
-export type Kind = 'ready' | 'restart' | 'merged' | 'manual' | 'freed' | 'request' | 'request-done' | 'fix' | 'rebase';
-export const KINDS: readonly Kind[] = ['ready', 'restart', 'merged', 'manual', 'freed', 'request', 'request-done', 'fix', 'rebase'];
+export type Kind = 'ready' | 'restart' | 'merged' | 'manual' | 'freed' | 'request' | 'request-done' | 'fix' | 'rebase' | 'resume';
+export const KINDS: readonly Kind[] = ['ready', 'restart', 'merged', 'manual', 'freed', 'request', 'request-done', 'fix', 'rebase', 'resume'];
 
 export interface Payload {
   kind: Kind;
@@ -111,6 +130,9 @@ export function toPayload(eventName: string, event: GitHubEvent, actor?: string)
       if (event.action === 'unlabeled' && event.label?.name === NEEDS_HUMAN && sender === PROJECT_MANAGER) {
         return { kind: 'restart', ticket: issue.number, actor: sender, message: `${NEEDS_HUMAN} removed from #${issue.number}` };
       }
+      // #632: the pause switch is off again, closed or unlabelled.
+      const unpaused = (event.action === 'unlabeled' && event.label?.name === PAUSED) || (event.action === 'closed' && labelNames(issue).includes(PAUSED));
+      if (unpaused && isTrusted(sender)) return { kind: 'resume', ticket: null, actor: sender, message: `#${issue.number} no longer pauses the queue` };
       return null;
     }
     case 'issue_comment': {
@@ -209,16 +231,25 @@ export interface Plan {
   /** Frontier tickets whose Role has no workflow yet (Q10): left alone, no slot used. */
   skipped: { ticket: number; reason: string }[];
   inFlight: number[];
-  /** Why nothing started at all: production is red (#175). */
+  /** Why nothing started at all: production is red (#175), or the queue is paused (#632). */
   held?: string;
 }
 
 /**
  * Fills free slots up to 3 from the frontier, lowest issue number first
  * (Q2). `preferred` (a manual run naming a ticket) goes first if it qualifies.
+ * `paused` (#632): the open `paused` issue, which starts nothing.
  */
-export function plan(tickets: Ticket[], workflows: Set<string>, preferred?: number | null, productionRed?: number | null, waitsFor?: string | null): Plan {
+export function plan(
+  tickets: Ticket[],
+  workflows: Set<string>,
+  preferred?: number | null,
+  productionRed?: number | null,
+  waitsFor?: string | null,
+  paused?: number | null,
+): Plan {
   const inFlight = tickets.filter((t) => t.open && t.labels.includes(IN_PROGRESS)).map((t) => t.number);
+  if (paused) return { start: [], skipped: [], inFlight, held: `paused by #${paused}, so no ticket starts until it is closed or loses its \`${PAUSED}\` label (#632)` };
   // #175, Q2: while production is red only frontier starts are held. Fix
   // rounds, rebases and Coordinator runs carry on, since the Policy check
   // already keeps their pull requests from merging. #218: a red issue closed
@@ -253,6 +284,33 @@ export function plan(tickets: Ticket[], workflows: Set<string>, preferred?: numb
     free--;
   }
   return { start, skipped, inFlight };
+}
+
+/** The oldest open issue labelled `paused` (#632), or null. Pull requests don't count. */
+export function pausedBy(issues: { number: number; state?: string; labels: { name: string }[]; pull_request?: unknown }[]): number | null {
+  const open = issues.filter((i) => !i.pull_request && (i.state ?? 'open') === 'open' && i.labels.some((l) => l.name === PAUSED)).map((i) => i.number);
+  return open.length ? Math.min(...open) : null;
+}
+
+/** The comment the dispatcher posts on a restart that waits for resume (#632, the Project Manager on #595: "No, it waits for resume"). */
+export const pausedRestartComment = (paused: number) =>
+  `${PAUSED_RESTART_MARK}\nThe queue is paused by #${paused}, so this restart waits (labelled \`${RESTART_WAITING}\`). It runs by itself when #${paused} is closed or loses its \`${PAUSED}\` label (#632).`;
+
+/**
+ * Whether a stopped ticket's restart waited for resume (#632): the dispatcher's
+ * newest paused-restart comment (posted with its own token, as
+ * github-actions[bot]) is newer than chesamel-bot's newest comment, so no
+ * later stop asked a new question since. Comments oldest first.
+ */
+export function restartsOnResume(comments: { user: { login: string } | null; created_at: string; body: string | null }[]): boolean {
+  const at = (pred: (c: (typeof comments)[number]) => boolean) =>
+    comments
+      .filter(pred)
+      .map((c) => c.created_at)
+      .sort()
+      .pop() ?? '';
+  const waited = at((c) => c.user?.login === 'github-actions[bot]' && (c.body ?? '').includes(PAUSED_RESTART_MARK));
+  return !!waited && waited > at((c) => c.user?.login === BOT);
 }
 
 /**

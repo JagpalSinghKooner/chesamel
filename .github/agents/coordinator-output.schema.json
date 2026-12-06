@@ -4,7 +4,7 @@
   "additionalProperties": false,
   "required": ["action", "summary", "tickets"],
   "properties": {
-    "action": { "type": "string", "enum": ["ask", "split", "match", "mismatch", "blocked"] },
+    "action": { "type": "string", "enum": ["ask", "split", "match", "mismatch", "blocked", "watch"] },
     "summary": { "type": "string", "minLength": 1, "maxLength": 4000 },
     "audience": { "description": "#176: only on ask, who the question is for. Left out, it is the Project Manager.", "type": "string", "enum": ["requester", "project-manager"] },
     "tickets": {
@@ -35,6 +35,55 @@
         "properties": {
           "ticket": { "type": "integer", "minimum": 1 },
           "note": { "type": "string", "minLength": 1, "maxLength": 1000 }
+        }
+      }
+    },
+    "watch": {
+      "$comment": "#632: only with action watch, in mode watch, with tickets empty. Checked again by .github/agents/watch-rules.ts (parseWatch), and each item against GitHub before the apply job acts on it.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["duplicates", "priorities", "gates"],
+      "properties": {
+        "duplicates": {
+          "type": "array",
+          "maxItems": 20,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["close", "keep", "adds"],
+            "properties": {
+              "close": { "type": "integer", "minimum": 1 },
+              "keep": { "type": "integer", "minimum": 1 },
+              "adds": { "type": "string", "minLength": 1, "maxLength": 1000 }
+            }
+          }
+        },
+        "priorities": {
+          "type": "array",
+          "maxItems": 30,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["ticket", "priority", "why"],
+            "properties": {
+              "ticket": { "type": "integer", "minimum": 1 },
+              "priority": { "type": "string", "enum": ["high", "medium", "low"] },
+              "why": { "type": "string", "minLength": 1, "maxLength": 1000 }
+            }
+          }
+        },
+        "gates": {
+          "type": "array",
+          "maxItems": 20,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["ticket", "why"],
+            "properties": {
+              "ticket": { "type": "integer", "minimum": 1 },
+              "why": { "type": "string", "minLength": 1, "maxLength": 1000 }
+            }
+          }
         }
       }
     },

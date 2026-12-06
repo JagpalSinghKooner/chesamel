@@ -20,10 +20,15 @@ import {
   IN_PROGRESS,
   NEEDS_HUMAN,
   NEEDS_INFO,
+  PAUSED,
   READY,
+  RESTART_WAITING,
   notFrontier,
+  pausedBy,
+  pausedRestartComment,
   payloadProblem,
   plan,
+  restartsOnResume,
   prRole,
   roleTitle,
   roleWorkflow,
@@ -73,6 +78,16 @@ async function agentPull(n: number) {
  * pull request instead, with the Project Manager's comment as input.
  */
 async function restart(n: number, workflows: Set<string>) {
+  // #632: while paused, the Project Manager's restart waits for resume ("No, it waits for resume", #595).
+  const paused = await pausedIssue();
+  if (paused) {
+    if (!dryRun) {
+      await post(`/issues/${n}/comments`, { body: pausedRestartComment(paused) });
+      // A restart by taking needs-human off leaves no stop label: this label is how resume finds it.
+      await post(`/issues/${n}/labels`, { labels: [RESTART_WAITING] });
+    }
+    return say(`Restart #${n}: waits, the queue is paused by #${paused}`);
+  }
   const issue = await api<Issue>(`/issues/${n}`);
   const stops = labels(issue).filter((l) => l === NEEDS_INFO || l === NEEDS_HUMAN);
   if (!dryRun) for (const l of stops) await removeLabel(n, l);
@@ -198,12 +213,39 @@ async function productionRed(): Promise<Hold | null> {
   return readHold((path) => api(path));
 }
 
+/** The open `paused` issue (#632), or null. */
+async function pausedIssue(): Promise<number | null> {
+  return pausedBy(await all<Issue>(`/issues?state=open&labels=${PAUSED}`, 100));
+}
+
+/** #632: the queue resumed. Each stopped ticket whose restart waited for resume restarts now. */
+async function resume(workflows: Set<string>) {
+  const paused = await pausedIssue();
+  if (paused) return say(`Still paused by #${paused}: nothing resumes`);
+  const stopped = new Map<number, Issue>();
+  // RESTART_WAITING finds a restart made by taking needs-human off, which leaves no stop label.
+  for (const l of [NEEDS_INFO, NEEDS_HUMAN, RESTART_WAITING]) for (const i of await all<Issue>(`/issues?state=open&labels=${l}`, 200)) if (!i.pull_request) stopped.set(i.number, i);
+  let waited = 0;
+  for (const [n, issue] of [...stopped.entries()].sort((a, b) => a[0] - b[0])) {
+    const comments = await all<{ user: { login: string } | null; created_at: string; body: string | null }>(`/issues/${n}/comments`, 1000);
+    // The label has done its job either way: the restart runs now, or a later stop asked again.
+    if (labels(issue).includes(RESTART_WAITING) && !dryRun) await removeLabel(n, RESTART_WAITING);
+    if (!restartsOnResume(comments)) continue;
+    waited++;
+    say(`Resume: #${n}'s restart waited while paused`);
+    await restart(n, workflows);
+  }
+  if (!waited) say('Resume: no restart waited');
+}
+
 async function fill(workflows: Set<string>, preferred: number | null) {
   const red = await productionRed();
   if (red) {
     const p = plan([], workflows, preferred, red.issue, red.open ? null : red.sha);
     return say(`Held: ${p.held}`);
   }
+  const paused = await pausedIssue();
+  if (paused) return say(`Held: ${plan([], workflows, preferred, null, null, paused).held}`);
   const ready = (await all<Issue>(`/issues?state=open&labels=${READY}`, 500)).filter((i) => !i.pull_request);
   const flying = (await all<Issue>(`/issues?state=open&labels=${IN_PROGRESS}`, 100)).filter((i) => !i.pull_request);
   const byNumber = new Map<number, Issue>([...ready, ...flying].map((i) => [i.number, i]));
@@ -244,7 +286,12 @@ async function main() {
     if (p.kind === 'rebase') await rebase(p.ticket!, workflows);
     if (p.kind === 'request') await request(p.ticket!, workflows);
     if (p.kind === 'request-done') await requestDone(p.ticket!, workflows);
-    if (p.kind === 'merged') await conflicts(workflows);
+    if (p.kind === 'merged') {
+      await conflicts(workflows);
+      // #632: the Coordinator's watch runs after every merged pull request.
+      if (workflows.has(roleWorkflow('coordinator'))) await startJob(roleWorkflow('coordinator'), { mode: 'watch' });
+    }
+    if (p.kind === 'resume') await resume(workflows);
     return;
   }
   if (process.env.STEP !== 'fill') throw new Error('STEP must be event or fill');
