@@ -11,17 +11,18 @@
 // before measuring. See docs/agents/handoff.md.
 import { chromium } from '@playwright/test';
 import fs from 'node:fs';
-import { cli } from './args.mjs';
+import { cli, widthsFrom } from './args.mjs';
 
 // --widths is a flag as well as WIDTHS, since a Site Agent can't put WIDTHS=… in front (#67).
 const { base, tag, paths, options } = cli(['widths']);
 
 const out = new URL(`./out/${tag}/`, import.meta.url);
 fs.mkdirSync(out, { recursive: true });
-const widthList = typeof options.widths === 'string' ? options.widths : (process.env.WIDTHS ?? '1440,390');
-const widths = widthList.split(',').map(Number);
-if (widths.some((w) => !Number.isInteger(w) || w < 200 || w > 3000)) {
-  console.error(`Bad widths ${JSON.stringify(widthList)}: whole pixels from 200 to 3000, comma-separated.`);
+let widths;
+try {
+  widths = widthsFrom(options);
+} catch (e) {
+  console.error(e.message);
   process.exit(1);
 }
 
