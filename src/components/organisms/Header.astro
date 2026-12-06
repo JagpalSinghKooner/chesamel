@@ -72,10 +72,12 @@ const featured = (first: boolean) => [
   data-tone={variant === 'white' ? 'light' : 'dark'}
 >
   <Container class:list={[headerRow, 'flex items-center justify-between gap-4 lg:justify-start lg:gap-0']}>
-    {/* From lg the logo sits in a column as wide as the mega panel's featured
+    {/* From xl the logo sits in a column as wide as the mega panel's featured
         column, and the nav starts the panel's 7% gap after it, so the nav lines
-        up with the panel's link grid at x 362, as live's (#87). */}
-    <div class="flex shrink-0 lg:w-48">
+        up with the panel's link grid at x 362, as live's (#87). From lg to xl
+        the nav starts at live's 17.6% of the window instead, x 180 at 1024px
+        (ticket 404, `--spacing-header-nav` in global.css). */}
+    <div class="flex shrink-0 xl:w-48">
       {/* Live's logo: 160px wide (46px tall), 120px (about 35px) below lg,
           flush with the row's left edge and nothing around it (ticket 271,
           measure.mjs /what-we-do/: `img 80,28 160x46` and `img 20,19 120x35`).
@@ -106,7 +108,7 @@ const featured = (first: boolean) => [
       class="absolute inset-x-0 top-full mt-px hidden h-phone-menu-open flex-col justify-between gap-10 overflow-y-auto bg-surface px-5 pt-10 pb-9 data-open:flex sm:px-6 lg:contents"
       data-menu
     >
-      <nav aria-label="Main" class="lg:ml-mega-menu lg:self-stretch">
+      <nav aria-label="Main" class="lg:ml-header-nav lg:self-stretch xl:ml-mega-menu">
         <ul class="flex flex-col gap-5 pr-6 lg:h-full lg:flex-row lg:gap-0 lg:pr-0">
           {
             mainNav.map((section, i) => {
@@ -128,11 +130,13 @@ const featured = (first: boolean) => [
                       <Icon name="arrow-down" class="size-3" stroke-width={3.5} />
                     </button>
                   </div>
+                  {/* Live's labels are 15px/28px with 10px either side from lg,
+                      16px/24px with 20px from xl (ticket 404). */}
                   <button
                     type="button"
                     class:list={[
                       focusOutline,
-                      'group hidden cursor-pointer items-center gap-1.25 border-b-2 border-transparent px-5 text-base leading-6 font-bold transition-all duration-300 ease-header focus-visible:-outline-offset-2 focus-visible:outline-inverse group-data-[tone=light]/header:focus-visible:outline-heading lg:flex',
+                      'group hidden cursor-pointer items-center gap-1.25 border-b-2 border-transparent px-2.5 text-nav-label font-bold xl:px-5 xl:text-base xl:leading-6 transition-all duration-300 ease-header focus-visible:-outline-offset-2 focus-visible:outline-inverse group-data-[tone=light]/header:focus-visible:outline-heading lg:flex',
                       'hover:border-primary hover:text-primary aria-expanded:border-primary aria-expanded:text-primary',
                     ]}
                     aria-expanded="false"
