@@ -232,6 +232,12 @@
   /* Ticket 400: the phone breadcrumb's button and strip change on live's CSS
      `ease` (its `duration-300` classes). */
   --ease-breadcrumb: ease;
+  /* Ticket 482: an Industry's experience band ("Helping finance grow") pads
+     its h2 3vw at the bottom, up to 40px: 11.7px at 390px, 23.04px at 768px,
+     30.72px at 1024px and 40px from 1334px (`measure.mjs
+     --widths=390,768,1024,1440,1920 /industries/finance/`, and
+     /industries/energy/ at 390 and 1440). */
+  --spacing-experience-text: min(3vw, 2.5rem);
 }
 
 /*
