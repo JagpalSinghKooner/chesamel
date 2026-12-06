@@ -444,6 +444,20 @@
     }
   }
   /*
+    Ticket 455: a Blog Post's body headings are spaced as live's, 30px above
+    and below, and padded 2vw at the bottom, up to 40px, as every live h2
+    (`--spacing-section-text`), so the text after one starts 58.8px under its
+    line at 1440px (`measure.mjs --widths=1440,390,1920
+    /what-can-programmatic-marketing-do-for-your-business/`: h2 mt 30px mb
+    30px; the next text 116px under the heading's top at 1440px,
+    57.2 + 28.8 + 30, and 125px at 1920px, 57.2 + 38.4 + 30).
+  */
+  [data-blog-body] h2:not([data-look]),
+  [data-blog-body] [data-look="h2"] {
+    margin-block: calc(var(--spacing) * 7.5);
+    padding-bottom: var(--spacing-section-text);
+  }
+  /*
     Ticket 229: an open role's description headings are live's Heading 2 (52px,
     44.58px on phones) with 30px above and below. Blog Posts keep theirs.
     Ticket 412: live pads them 2vw at the bottom, up to 40px, as every h2
