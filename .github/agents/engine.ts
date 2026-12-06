@@ -299,6 +299,13 @@ export function whichCap(cap: string, result: string, minutes: number, limit = 1
 /** The scripts in scripts/measure-live/ a Role that opens pull requests may run (#153). Each reads only chesamel.com, our local build or a Preview (args.mjs). */
 export const MEASURE_SCRIPTS = ['measure.mjs', 'colours.mjs', 'shots.mjs', 'motion.mjs', 'text.mjs'] as const;
 
+/**
+ * The video compressor (#489). The Content Writer and SEO Specialist inherit
+ * it, as every Developer command (Q65, Q85), and their workflows install ffmpeg
+ * as copies of role-developer.yml (Q69); only the Developer's run rules use it.
+ */
+export const VIDEO_TOOL = 'Bash(node scripts/compress-video.mjs:*)';
+
 /** The Developer's allowed and banned tools (#17 item 3). A ban wins over an allow. */
 export function developerTools(ticket: number) {
   const allowed = [
@@ -319,6 +326,9 @@ export function developerTools(ticket: number) {
     // BASE=… in front: the scripts take --ours or --base= instead.
     ...MEASURE_SCRIPTS.map((s) => `Bash(node scripts/measure-live/${s}:*)`),
     'Bash(python3 scripts/measure-live/compare.py:*)',
+    // #489: a live video over Cloudflare's 25 MB limit, re-encoded under it.
+    // The script takes only a live upload URL; raw ffmpeg is never allowed.
+    VIDEO_TOOL,
     'Bash(git:*)',
     'Bash(ls:*)',
     'Bash(mkdir:*)',
@@ -351,6 +361,8 @@ export function developerTools(ticket: number) {
     'Bash(gh workflow:*)',
     'Bash(curl:*)',
     'Bash(wget:*)',
+    'Bash(ffmpeg:*)',
+    'Bash(ffprobe:*)',
   ];
   return { allowed, banned };
 }
