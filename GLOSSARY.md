@@ -117,7 +117,7 @@ The label a ticket and its pull request get when the fix rounds run out, a run h
 The label a ticket carries from the moment the dispatcher starts it until its pull request merges, or until it stops on `needs-info` or `needs-human`. At most 3 tickets carry it. Only Site Agents use it; a local window uses `claimed` (#430).
 
 **Decider**:
-The one local window that settles tickets with the Project Manager: it writes Settled decisions and ADRs, and never builds, loops, merges or queues (#430, `docs/agents/local-windows.md`).
+The one local window's settling job: it writes Settled decisions and ADRs with the Project Manager and never loops. Until #630 merges the same window also builds and merges gate tickets (#430, ADR-0013, `docs/agents/local-windows.md`).
 _Avoid_: Deciding chat (the older name for the same job)
 
 **Builder**:

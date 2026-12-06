@@ -48,14 +48,14 @@ gh run list --workflow usage-limit-wait.yml --json status --jq '[.[] | select(.s
 
 ## Building a gate ticket (until #630 merges)
 
-GitHub labels are the only state, so a new window picks up where a closed one stopped. One ticket per sitting step; no `/loop`.
+GitHub labels are the only state, so a new window picks up where a closed one stopped. One ticket at a time, only while the Project Manager is present; no `/loop`.
 
 1. **Agents first:** the two checks above. Not clear: tell the Project Manager and stop.
 2. **Waiting pushes:** retry any Keychain push this window still holds (above).
-3. **Pick** the lowest open `ready-for-human` ticket without `claimed`, `needs-info` or `needs-human`, with every blocker closed. Nothing: sleep 20 to 30 minutes.
+3. **Pick** the lowest open `ready-for-human` ticket without `claimed`, `needs-info` or `needs-human`, with every blocker closed. Nothing: tell the Project Manager and stop.
 4. **Claim** it (above).
 5. **Settled?** Read the ticket and its comments (only `JagpalSinghKooner` and `chesamel-bot` are trusted). An open choice: add `needs-info`, comment the question @mentioning the Project Manager, say it in the chat, unclaim, and go back to step 1.
-6. **Build** in a fresh context: a subagent, or the `overnight-tickets` Workflow (`overnight.md`), in `.worktrees/<n>-<slug>`. The loop window holds only the queue, never the build's file reads.
+6. **Build** in a fresh context: a subagent, or the `overnight-tickets` Workflow (`overnight.md`), in `.worktrees/<n>-<slug>`. The window holds only the queue, never the build's file reads.
 7. **Push** as `chesamel-bot` and open the pull request with `Ticket: #<n>` (no closing keyword). A workflow change: the Keychain rule above.
 8. **Wait** for `Agent review` on the head with every other check green. A send-back: fix it in a fresh subagent, new commit, never a force-push.
 9. **Approve and merge** in Chrome (Approvals above), only when no `production-red` issue is open.

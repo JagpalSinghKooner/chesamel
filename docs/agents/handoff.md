@@ -163,7 +163,7 @@ A window running settled tickets overnight with the saved Workflow, and the prot
 - **Claim before starting** (#430): the `claimed` label plus a comment "Claimed by <session name>", checked before anything starts and taken off when the pull request merges or the window stops. Never `in-progress`.
 
 - **Start in a worktree,** never the main checkout: `git worktree add .worktrees/<n>-<slug> -b <n>-<slug> origin/main`. Two windows in one checkout move each other's uncommitted edits between branches.
-- **Name the session after the ticket** (for example "#26 Lessons"), so other windows can find it.
+- **Name the session after the ticket** (for example "#26 Lessons"), so the Project Manager and the Site Agents' handoffs can find it.
 - **Log hiccups as files** in `docs/agents/hiccups/`, never as rows in a shared table (above).
 - **Prose docs** (`AGENTS.md`, `GLOSSARY.md`, this file): add a section or an entry rather than rewording a shared paragraph. A shared line, such as the Bootstrap exception list in `AGENTS.md`, is edited only when the ticket needs it, and the window says so in its chat first.
 - **`docs/changes-from-live.md`** stays as it is: its rows go into topic tables, so clashes are rare.

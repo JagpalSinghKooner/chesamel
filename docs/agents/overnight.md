@@ -28,7 +28,7 @@ It is for local windows the Project Manager opens: the one local window building
    - A workflow change: it waits for the Project Manager's Keychain (`bot-token.mjs --maintainer`). When the Project Manager is at the Mac, mint the token straight away, so one sitting allows every window's push.
 7. **Get it reviewed and approved.** Wait for `Agent review` to pass on the head, with every other check green. The Workflow allows one fix round: if its final review still sends the work back, or `Agent review` does, fix it in the window (a new commit, never a force-push), and a new head needs a fresh `Agent review` and approval.
 8. **Merge.** The local window (`local-windows.md`, ADR-0011 decision 7, ADR-0013) approves and merges its own pull request in Chrome from the Project Manager's account once `Agent review` and every other check are green. Any other window merges only when the Project Manager tells it to, in its chat. Either way, merge in the agreed order (squash, `--match-head-commit`), only when GitHub shows no open `production-red` issue and a green `Policy check`. Without that go-ahead, leave the merge to them.
-9. **After the merge:** post the handoff yourself (step "Handoffs" below), tick the criteria met with a link each, raise every follow-up as a ticket, remove your worktrees and branches, and tell the other windows.
+9. **After the merge:** post the handoff yourself (step "Handoffs" below), tick the criteria met with a link each, raise every follow-up as a ticket, and remove your worktrees and branches.
 10. **Report** to the Project Manager in plain words: what merged (links), what waits for their approval or Keychain, the questions answered on their behalf, every open question, and the follow-up tickets.
 
 ## The protocol between windows
