@@ -46,7 +46,12 @@ const listId = 'breadcrumb-trail';
         {
           trail.map((step, i) => (
             <>
-              <BreadcrumbItem class="gap-0">
+              {/* Below md live halves each step (its grey links and its dark
+                  current page at 50%), which fails AA on the white strip.
+                  Ticket 510 (R2): the nearest opacity that passes
+                  4.5:1 for 18px semibold, 74% for Body links (4.6:1) and 61%
+                  for the current page (4.59:1). */}
+              <BreadcrumbItem class:list={['gap-0', band && (i === last && !step.href ? 'max-md:opacity-61' : 'max-md:opacity-74')]}>
                 {step.href ? (
                   <BreadcrumbLink href={step.href} class="underline decoration-transparent underline-offset-4 transition-colors duration-300 hover:text-inherit hover:decoration-current focus-visible:decoration-current">
                     {step.label}
