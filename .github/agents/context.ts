@@ -45,22 +45,31 @@ let review = '';
 // same body goes to the step's `body_before` output (base64), so the Report
 // job can check no follow-up was lost (follow-ups-kept.ts). Only a body on a
 // pull request the Project Manager or chesamel-bot opened.
+// #418: a rebase run gets the same body, so when its merge of `main` changes
+// the pull request's diff it edits the body in place too, and a stale body
+// never costs a counted review. `body_before` and the review stay fix-only:
+// the Follow-ups kept check runs on fix runs alone (out of scope on #418).
 let prBody = '';
-if (mode === 'fix' && pr) {
+if ((mode === 'fix' || mode === 'rebase') && pr) {
   const pull = await api<{ head: { sha: string }; user: { login: string } | null; body: string | null }>(`/pulls/${pr}`);
   const head = pull.head.sha;
-  if (isTrusted(pull.user?.login)) {
-    prBody = (pull.body ?? '').trim();
-    if (process.env.GITHUB_OUTPUT) appendFileSync(process.env.GITHUB_OUTPUT, `body_before=${Buffer.from(prBody).toString('base64')}\n`);
+  if (isTrusted(pull.user?.login)) prBody = (pull.body ?? '').trim();
+  if (mode === 'fix') {
+    if (prBody && process.env.GITHUB_OUTPUT) appendFileSync(process.env.GITHUB_OUTPUT, `body_before=${Buffer.from(prBody).toString('base64')}\n`);
+    const reviews = await all<{ user: { login: string } | null; commit_id: string; body: string; submitted_at: string }>(`/pulls/${pr}/reviews`, 1000);
+    const latest = reviews
+      .filter((r) => r.user?.login === BOT && r.commit_id === head && r.body.startsWith('## Agent review'))
+      .sort((a, b) => b.submitted_at.localeCompare(a.submitted_at))[0];
+    review = latest
+      ? `${latest.body.trim().replace(/^## /, `## The latest review of ${head.slice(0, 7)}: `)}`
+      : `## No \`Agent review\` on ${head.slice(0, 7)} yet\n\nThis fix run comes from the Project Manager's restart (Q3): their latest comment on the ticket is your input.`;
   }
-  const reviews = await all<{ user: { login: string } | null; commit_id: string; body: string; submitted_at: string }>(`/pulls/${pr}/reviews`, 1000);
-  const latest = reviews
-    .filter((r) => r.user?.login === BOT && r.commit_id === head && r.body.startsWith('## Agent review'))
-    .sort((a, b) => b.submitted_at.localeCompare(a.submitted_at))[0];
-  review = latest
-    ? `${latest.body.trim().replace(/^## /, `## The latest review of ${head.slice(0, 7)}: `)}`
-    : `## No \`Agent review\` on ${head.slice(0, 7)} yet\n\nThis fix run comes from the Project Manager's restart (Q3): their latest comment on the ticket is your input.`;
 }
+
+const bodyHow =
+  mode === 'rebase'
+    ? `As it is now, hand edits included. Edit it only if your merge of \`main\` changed the pull request's diff so this body no longer describes it (a conflict you resolved, or a name, value or line \`main\` changed under it): change only the stale lines, keep every other line as it is, and never rebuild it from the diff (#418).`
+    : `As it is now, hand edits included. Edit this text in place, changing only what a finding needs, and never rebuild it from the diff: the Report job stops the run with \`needs-human\` if a \`## Follow-ups\` item is lost (#337).`;
 
 const vars: Record<string, string> = { TICKET: String(ticket), MODE: mode, REPO: process.env.GITHUB_REPOSITORY ?? '', PR: pr, BRANCH: branch };
 const runRules = readFileSync(`.github/agents/run-${role}.md`, 'utf8').replace(/\{([A-Z]+)\}/g, (m, k: string) => vars[k] ?? m);
@@ -72,7 +81,7 @@ const parts = [
   ...(review ? [review] : []),
   ...(prBody
     ? [
-        `## Pull request #${pr}'s current body\n\nAs it is now, hand edits included. Edit this text in place, changing only what a finding needs, and never rebuild it from the diff: the Report job stops the run with \`needs-human\` if a \`## Follow-ups\` item is lost (#337).\n\n\`\`\`\`\`markdown\n${prBody}\n\`\`\`\`\``,
+        `## Pull request #${pr}'s current body\n\n${bodyHow}\n\n\`\`\`\`\`markdown\n${prBody}\n\`\`\`\`\``,
       ]
     : []),
   runRules.trim(),

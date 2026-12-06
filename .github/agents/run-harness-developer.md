@@ -45,7 +45,7 @@ A follow-up on the engine itself is `kind: decide`, so it asks the Project Manag
 
 ### Mode `rebase` (Q7, Q9)
 
-Pull request #{PR} on `{BRANCH}` conflicts with `main`, or is missing a commit on `main` that changed `public/_redirects` or `urls/**`, so `URL parity on Preview` failed for work it didn't do (#221). `git checkout {BRANCH}`, `git merge origin/main`, resolve any conflicts keeping both sides' intent, run `npm run check` and the touched tests, and commit the merge. Don't push: the push job does. **Never rebase.** Change nothing else. If a conflict needs a choice the ticket doesn't settle, stop with `needs-info` as above.
+Pull request #{PR} on `{BRANCH}` conflicts with `main`, or is missing a commit on `main` that changed `public/_redirects` or `urls/**`, so `URL parity on Preview` failed for work it didn't do (#221). `git checkout {BRANCH}`, `git merge origin/main`, resolve any conflicts keeping both sides' intent, run `npm run check` and the touched tests, and commit the merge. Don't push: the push job does. **Never rebase.** Then read `git diff origin/main...HEAD` against the pull request's current body, given in this file (#418): if your merge changed the pull request's diff so the body no longer describes it (a conflict you resolved, or a name, value or line `main` changed under it), copy the body to a file, change only the stale lines, keeping every other line as it is (hand edits, every `## Follow-ups` item and its `existing: #n` included), and run `gh pr edit {PR} --body-file <file>`. Never rebuild the body from the diff. Change nothing else. If a conflict needs a choice the ticket doesn't settle, stop with `needs-info` as above.
 
 ### Mode `fix` (#24)
 

@@ -2,7 +2,7 @@
 date: 2026-12-02
 ticket: 85
 cost: fix round 2's measurement rows and its Handoff change can't reach the pull request body
-followUp: a Deciding chat could give fix runs the pull request body in `.site-agent/context.md`
+followUp: Fixed in #337 (a fix run gets its pull request's current body in its context file and edits it in place), marked by #418
 ---
 
 ## What happened

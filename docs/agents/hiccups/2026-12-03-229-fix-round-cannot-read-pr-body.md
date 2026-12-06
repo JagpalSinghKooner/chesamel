@@ -2,7 +2,7 @@
 date: 2026-12-03
 ticket: 229
 cost: one fix round stopped with needs-human
-followUp: none
+followUp: Fixed in #337 (a fix run gets its pull request's current body in its context file and edits it in place), marked by #418
 ---
 
 ## What happened

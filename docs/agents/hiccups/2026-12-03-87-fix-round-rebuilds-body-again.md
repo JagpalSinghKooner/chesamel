@@ -2,7 +2,7 @@
 date: 2026-12-03
 ticket: 87
 cost: a second full rebuild of pull request #275's body (register, measurements, screenshots, handoff) to change one Follow-ups line, with fresh measure.mjs runs on live and ours to source it
-followUp: none
+followUp: Fixed in #337 (a fix run gets its pull request's current body in its context file and edits it in place), marked by #418; a body-only fix's empty commit is #348
 ---
 
 ## What happened

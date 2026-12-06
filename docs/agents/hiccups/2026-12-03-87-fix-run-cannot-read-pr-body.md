@@ -2,7 +2,7 @@
 date: 2026-12-03
 ticket: 87
 cost: rewriting pull request #275's whole body from the register diff, the Brief and fresh measurements, with a risk of dropping something the first body held
-followUp: none
+followUp: Fixed in #337 (a fix run gets its pull request's current body in its context file and edits it in place), marked by #418
 ---
 
 ## What happened
