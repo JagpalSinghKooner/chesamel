@@ -105,6 +105,7 @@ sections:
     heading: Our Group Brands
     text: Discover the brands that strengthen our network.
   - type: cta
+    tone: grey
     heading: Want to transform your business?
     text: The journey starts with clearer priorities and the right next step. Whether you start with an exploratory assessment or need longer-term support across one or more pillars, we help you move from strategy to execution with confidence and less friction.
 seoTitle: "Chesamel | Marketing, Digital & Workforce Solutions"

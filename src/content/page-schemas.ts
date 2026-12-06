@@ -149,7 +149,8 @@ const sectionTypes = [
   // The file's Markdown body, where it should sit among the Sections. A Page
   // without a body Section shows its body after the Sections.
   z.object({ ...space, type: z.literal('body') }),
-  z.object({ ...space, type: z.literal('cta'), heading: text, text: text.optional() }),
+  // `tone`: the band's look (CtaBlock's, src/components/lib/button.ts).
+  z.object({ ...space, type: z.literal('cta'), heading: text, text: text.optional(), tone: z.enum(['lime', 'grey']).optional() }),
 ] as const;
 
 export const sectionSchema = z.discriminatedUnion('type', sectionTypes);

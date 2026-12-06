@@ -23,7 +23,7 @@ import CaseStudySlider from './CaseStudySlider.astro';
 import ClientLogos from './home/ClientLogos.astro';
 import ConnectWithUs from './home/ConnectWithUs.astro';
 import CtaBlock from './CtaBlock.astro';
-import { closingActions, linkTones, viewAllAndTalk } from '../lib/button';
+import { ctaActions, linkTones, viewAllAndTalk } from '../lib/button';
 import { getCaseStudies, summariseCaseStudy } from '../../content/case-studies';
 import type { Section } from '../../content/page-schemas';
 import type { PillarAccent } from '../../data/pillars';
@@ -110,7 +110,7 @@ const caseStudiesFor = (pillar?: string) => {
           </Container>
         );
       case 'cta':
-        return <CtaBlock heading={section.heading} text={section.text} actions={closingActions} space={section.space} />;
+        return <CtaBlock heading={section.heading} text={section.text} actions={ctaActions(section.tone)} tone={section.tone} space={section.space} />;
     }
   })
 }
