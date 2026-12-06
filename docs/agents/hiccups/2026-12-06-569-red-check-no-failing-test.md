@@ -12,3 +12,7 @@ Fix round 1 of #669 started from an `Agent review` titled `Red check` that said 
 ## Workaround
 
 Committed the merge of `main` so CI runs again on the current `main`, and said so in the pull request's handoff. If `Build and test` is red again, the second round, or the Project Manager, needs the failing test's name from the run's `playwright-report-shard-<n>-of-3` artifact.
+
+## Fix round 2
+
+`Build and test` was red again on 97c129f (review run 47705846432), still with no failing test named. `git config --global --list --show-origin` printed only `file:/home/runner/.gitconfig safe.barerepository=explicit`: a setting on the runner, which no file in the repo makes. Unverified: that CI's `ubuntu-latest` shards carry the same setting, so the 3 harness-push tests are what failed there. Round 2 made `tests/site-agents-harness-push.spec.ts` read its bare origin with `git --git-dir <origin>` rather than with it as the working directory, which `explicit` allows; `npx playwright test tests/site-agents-harness-push.spec.ts` then printed 12 passed. If `Build and test` is still red, the cause is elsewhere and the artifact names it.

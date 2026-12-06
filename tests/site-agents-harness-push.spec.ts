@@ -77,7 +77,10 @@ test.describe('bundle and push, against a local origin', () => {
   let root: string;
   let origin: string;
   const git = (cwd: string, ...args: string[]) => execFileSync('git', args, { cwd, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }).trim();
-  const run = (cwd: string, cmd: string, env: Record<string, string>) => {
+  // #569: reads the bare origin by --git-dir, never with it as the working
+  // directory, which a runner with safe.bareRepository=explicit refuses.
+  const bare = (...args: string[]) => git(root, '--git-dir', origin, ...args);
+  const run =(cwd: string, cmd: string, env: Record<string, string>) => {
     const out = join(root, `out-${Math.random()}`);
     writeFileSync(out, '');
     const r = spawnSync(process.execPath, [script, cmd], { cwd, encoding: 'utf8', env: { ...process.env, GITHUB_OUTPUT: out, ...env } });
@@ -120,8 +123,8 @@ test.describe('bundle and push, against a local origin', () => {
     const main = clone('push');
     const p = run(main, 'push', { TICKET: '630', BRANCH: '630-harness-developer', BUNDLE: join(work, '.site-agent/push.bundle'), PUSH_URL: origin });
     expect(p.status, p.stderr).toBe(0);
-    expect(git(origin, 'log', '--format=%s', '630-harness-developer')).toContain('.github/workflows/x.yml (#630)');
-    expect(git(origin, 'log', '--format=%s', 'main')).not.toContain('x.yml');
+    expect(bare('log', '--format=%s', '630-harness-developer')).toContain('.github/workflows/x.yml (#630)');
+    expect(bare('log', '--format=%s', 'main')).not.toContain('x.yml');
   });
 
   test('nothing to push: a build that stopped on main, or a branch with no new commits', () => {
@@ -155,7 +158,7 @@ test.describe('bundle and push, against a local origin', () => {
     const main = clone('push');
     const p = run(main, 'push', { TICKET: '630', BRANCH: '630-harness-developer', BUNDLE: join(work, '.site-agent/push.bundle'), PUSH_URL: origin });
     expect(p.status, p.stderr).toBe(0);
-    expect(git(origin, 'log', '--format=%s', '630-harness-developer').split('\n')).toEqual(['b.txt (#630)', 'a.txt (#630)', 'README.md (#630)']);
+    expect(bare('log', '--format=%s', '630-harness-developer').split('\n')).toEqual(['b.txt (#630)', 'a.txt (#630)', 'README.md (#630)']);
   });
 
   test('never a force-push: a branch that moved on meanwhile refuses the bundle', () => {
@@ -169,13 +172,13 @@ test.describe('bundle and push, against a local origin', () => {
     git(other, 'checkout', '-qb', '630-harness-developer');
     commit(other, 'c.txt', 'c\n');
     git(other, 'push', '-q', 'origin', '630-harness-developer');
-    const before = git(origin, 'rev-parse', '630-harness-developer');
+    const before = bare('rev-parse', '630-harness-developer');
 
     const main = clone('push');
     const p = run(main, 'push', { TICKET: '630', BRANCH: '630-harness-developer', BUNDLE: join(work, '.site-agent/push.bundle'), PUSH_URL: origin });
     expect(p.status).not.toBe(0);
     expect(p.stderr).toContain('fast-forward');
-    expect(git(origin, 'rev-parse', '630-harness-developer')).toBe(before);
+    expect(bare('rev-parse', '630-harness-developer')).toBe(before);
   });
 
   test('the push job checks the branch name again and never pushes main', () => {
