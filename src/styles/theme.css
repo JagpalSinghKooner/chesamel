@@ -263,6 +263,9 @@
   --card-hover-on-dark: rgb(24 37 46);
   /* #89: the arrow box on a dark Blog Post card at rest; hovered it takes `arrow-box`. */
   --arrow-box-on-dark: rgb(217 219 222 / 0.1);
+  /* Ticket 506: an Industry step slider's arrow boxes on Indigo, hovered
+     (`motion.mjs`: rgba(217,219,222,0.2)); at rest they are `arrow-box-on-dark`. */
+  --arrow-box-on-dark-hover: rgb(217 219 222 / 0.2);
 
   /* Fonts. Live sets everything in Figtree. */
   --font-heading: "Figtree Variable", var(--font-arabic), Helvetica, Arial, sans-serif;
@@ -437,6 +440,7 @@
   --play-on-dark: color-mix(in srgb, var(--primary) 30%, transparent);
   --card-hover-on-dark: color-mix(in srgb, #ffffff 3%, #141e25);
   --arrow-box-on-dark: color-mix(in srgb, #d9dbde 10%, transparent);
+  --arrow-box-on-dark-hover: color-mix(in srgb, #d9dbde 20%, transparent);
 
   /* The guidelines: Figtree, with DM Sans for subheadings. */
   --font-heading: "Figtree Variable", var(--font-arabic), Helvetica, Arial, sans-serif;
@@ -674,4 +678,5 @@
   --color-play-on-dark: var(--play-on-dark);
   --color-card-hover-on-dark: var(--card-hover-on-dark);
   --color-arrow-box-on-dark: var(--arrow-box-on-dark);
+  --color-arrow-box-on-dark-hover: var(--arrow-box-on-dark-hover);
 }

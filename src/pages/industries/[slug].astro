@@ -1,13 +1,10 @@
 ---
 // Industry pages at their original addresses, /industries/<slug>/. All five
 // share the live template; their copy comes from src/content/industries/.
-// The live "How we work" slider fades between its three steps; here the
-// steps sit side by side, so nothing moves.
+// The "How we work" steps fade one at a time, as live's do (ticket 506).
 import Base from '../../layouts/Base.astro';
 import Band from '../../components/atoms/Band.astro';
 import Button from '../../components/atoms/Button.astro';
-import Container from '../../components/atoms/Container.astro';
-import Heading from '../../components/atoms/Heading.astro';
 import BlogPostCard from '../../components/molecules/BlogPostCard.astro';
 import Breadcrumb from '../../components/molecules/Breadcrumb.astro';
 import ButtonRow from '../../components/molecules/ButtonRow.astro';
@@ -15,7 +12,6 @@ import CaseStudySlider from '../../components/organisms/CaseStudySlider.astro';
 import GetStartedCta from '../../components/organisms/GetStartedCta.astro';
 import PageHero from '../../components/organisms/PageHero.astro';
 import ClientLogos from '../../components/organisms/home/ClientLogos.astro';
-import { heading3Small } from '../../components/lib/heading';
 import { getCaseStudies, getIndustries, summariseCaseStudy, type Industry } from '../../content/case-studies';
 import { getBlogPosts, summarisePost } from '../../content/blog';
 import type { IndustrySlug } from '../../data/taxonomy';
@@ -23,6 +19,8 @@ import { home } from '../../components/lib/trails';
 import { entryMeta } from '../../lib/seo';
 import CardGrid from '../../components/molecules/CardGrid.astro';
 import SectionBand from '../../components/molecules/SectionBand.astro';
+import SectionHeading from '../../components/molecules/SectionHeading.astro';
+import StepSlider from '../../components/molecules/StepSlider.astro';
 
 export async function getStaticPaths() {
   return (await getIndustries()).map((industry) => ({ params: { slug: industry.id }, props: { industry } }));
@@ -46,28 +44,25 @@ const trail = [home, { label: 'Industries', href: '/industries/' }, { label: tit
       <div class="mt-8"><Button href="/insights/our-work/" tone="light">How We Do It</Button></div>
     </div>
   </SectionBand>
-  <Band label="How we work" tone="dark">
-    <Container as="ol" class="grid gap-6 md:grid-cols-3">
-      {
-        steps.map((step) => (
-          <li>
-            <article class="flex h-full flex-col bg-band-indigo">
-              <img src={step.image.src} alt={step.image.alt} loading="lazy" class="aspect-4/3 w-full object-cover" />
-              <div class="p-6">
-                <Heading level={3} class:list={[heading3Small, 'text-inverse']}>{step.heading}</Heading>
-                <p class="mt-3 text-body-on-indigo">{step.text}</p>
-              </div>
-            </article>
-          </li>
-        ))
-      }
-    </Container>
+  {
+    /* Live's one Black band (ticket 506): the "How we work" steps slider at
+       its start, the experience text at its end. Stacked below 1280px, the
+       slider first; from 1280px side by side, the slider reaching the
+       screen's edge and the text starting at the centre. */
+  }
+  <Band labelledby="experience" tone="dark" space="0" class="xl:grid xl:grid-cols-2">
+    <div class="flex">
+      <StepSlider label="How we work" steps={steps} class="w-full md:ms-step-slider-start md:w-step-slider xl:ms-step-slider-start-wide xl:w-step-slider-wide" />
+    </div>
+    <div class="mx-auto max-w-7xl px-5 pt-17.5 pb-17.5 text-muted-on-dark sm:px-6 lg:pb-27.5 xl:mx-0 xl:max-w-none xl:ps-0 xl:pe-16 xl:pt-27.5">
+      <div class="xl:max-w-160">
+        <SectionHeading id="experience" heading={experience.heading} eyebrow={experience.eyebrow} tone="dark" />
+        {/* The first paragraph sits live's 3vw (up to 40px) under the heading (#482), the next 16px under it. */}
+        {experience.paragraphs.map((p, i) => <p class={i === 0 ? 'mt-experience-text' : 'mt-4'}>{p}</p>)}
+        <div class="mt-8"><Button href="/contact/" tone="primary">Let's Chat</Button></div>
+      </div>
+    </div>
   </Band>
-  <SectionBand id="experience" heading={experience.heading} eyebrow={experience.eyebrow} width="narrow">
-    {/* The first paragraph sits live's 3vw (up to 40px) under the heading (#482). */}
-    {experience.paragraphs.map((p, i) => <p class={i === 0 ? 'mt-experience-text' : 'mt-6'}>{p}</p>)}
-    <div class="mt-8"><Button href="/contact/" tone="primary">Let's Chat</Button></div>
-  </SectionBand>
   <ClientLogos />
   <CaseStudySlider
     eyebrow={work.eyebrow}
