@@ -5,13 +5,21 @@
 //
 //   node scripts/measure-live/colours.mjs / /what-we-do/
 //   node scripts/measure-live/colours.mjs --ours /
+//   node scripts/measure-live/colours.mjs --widths=1024,1280 /   (other widths, #500)
 import { chromium } from '@playwright/test';
 import fs from 'node:fs';
-import { cli } from './args.mjs';
+import { cli, widthsFrom } from './args.mjs';
 
-const { base, tag, paths } = cli();
+// --widths is a flag as well as WIDTHS, since a Site Agent can't put WIDTHS=… in front (#500, as measure.mjs and shots.mjs).
+const { base, tag, paths, options } = cli(['widths']);
 
-const widths = (process.env.WIDTHS ?? '1440,390').split(',').map(Number);
+let widths;
+try {
+  widths = widthsFrom(options);
+} catch (e) {
+  console.error(e.message);
+  process.exit(1);
+}
 const out = new URL(`./out/colours/${tag}/`, import.meta.url);
 fs.mkdirSync(out, { recursive: true });
 

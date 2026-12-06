@@ -27,6 +27,9 @@
 //
 //   node scripts/measure-live/motion.mjs --click='.read-bio' --shots /who-we-are/our-team/
 //
+// --widths=1024,1280 (#500, as measure.mjs and shots.mjs) loads each page at
+// those widths instead of 1440 and 390 (WIDTHS=… still works by hand).
+//
 // --click given more than once (#311) is a chain instead: it clicks, in
 // order, the first visible element matching each selector (waiting up to
 // 3000ms for it to show), without closing anything between, so it can open a
@@ -42,11 +45,18 @@
 //   node scripts/measure-live/motion.mjs --select=h1 --click='span.sort-term' --click='li.dropdown-item:has-text("Old")' /careers/
 import { chromium } from '@playwright/test';
 import fs from 'node:fs';
-import { cli } from './args.mjs';
+import { cli, widthsFrom } from './args.mjs';
 import { actAndWait, clickLabel, guardPage, offPageLink, offPathLink, pageChanges, readingOrder, reload, stayOnPage, visibleNow } from './click.mjs';
 
-// Base, tag and pages from args.mjs (#153); --select, --shots (#149) and --click (#159, repeatable since #311) are this script's own.
-const { base, tag, paths, options: given } = cli(['select', 'shots', 'click+']);
+// Base, tag and pages from args.mjs (#153); --select, --shots (#149), --click (#159, repeatable since #311) and --widths (#500) are this script's own.
+const { base, tag, paths, options: given } = cli(['select', 'shots', 'click+', 'widths']);
+let widths;
+try {
+  widths = widthsFrom(given);
+} catch (e) {
+  console.error(e.message);
+  process.exit(1);
+}
 if (given.shots !== undefined && given.shots !== true) {
   console.error('--shots takes no value.');
   process.exit(1);
@@ -71,7 +81,6 @@ const out = new URL(`./out/${tag}/`, import.meta.url);
 fs.mkdirSync(out, { recursive: true });
 const shotsDir = new URL(`./out/shots/${tag}/`, import.meta.url);
 if (options.shots) fs.mkdirSync(shotsDir, { recursive: true });
-const widths = (process.env.WIDTHS ?? '1440,390').split(',').map(Number);
 const max = Number(process.env.MAX ?? 40);
 const MAX_SHOTS = 3;
 const MAX_WAIT = 3000;
