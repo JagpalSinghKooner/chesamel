@@ -3,10 +3,13 @@
 
 import { EVENT_TYPE, type Payload } from './engine.ts';
 import { fetchWithLimit } from './rate-limit.ts';
+import { printCallCountAtExit } from './call-count.ts';
 
 export const repo = process.env.GITHUB_REPOSITORY ?? '';
 const token = process.env.GITHUB_TOKEN ?? '';
 if (!repo || !token) throw new Error('GITHUB_REPOSITORY and GITHUB_TOKEN are required');
+// #466: the step's summary says how many GitHub calls this run made.
+printCallCountAtExit();
 
 const API = 'https://api.github.com';
 const headers = { authorization: `Bearer ${token}`, accept: 'application/vnd.github+json', 'x-github-api-version': '2022-11-28' };
