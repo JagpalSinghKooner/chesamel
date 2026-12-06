@@ -108,7 +108,7 @@
   --grid-template-columns-cards-heading-wide: 2fr 3fr;
   --grid-template-columns-side-list: 1fr 3fr;
   --grid-template-columns-points: 11fr 9fr;
-  --grid-template-columns-pillars: 3fr 2fr;
+  --grid-template-columns-pillars: 58% 35%;
 
   /* Transitions of named properties only. */
   --transition-property-padding: padding;
