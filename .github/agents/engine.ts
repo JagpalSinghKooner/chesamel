@@ -51,6 +51,13 @@ export const PRODUCTION_RED = 'production-red';
 export const PAUSED = 'paused';
 /** On a restart that arrived while paused (the dispatcher's own comment), so `resume` runs it then (#632). */
 export const PAUSED_RESTART_MARK = '<!-- dispatcher: restart-paused -->';
+/**
+ * On a ticket whose restart waits for resume (#632), added by the dispatcher
+ * with its own token (so it starts no workflow). A restart made by taking
+ * `needs-human` off leaves no stop label behind, so `resume` finds the
+ * waiting ticket by this label as well as by its stop label.
+ */
+export const RESTART_WAITING = 'restart-waiting';
 const STOPS = [NEEDS_INFO, NEEDS_HUMAN];
 
 export const isTrusted = (login: string | undefined | null) => !!login && (TRUSTED as readonly string[]).includes(login);
@@ -287,7 +294,7 @@ export function pausedBy(issues: { number: number; state?: string; labels: { nam
 
 /** The comment the dispatcher posts on a restart that waits for resume (#632, the Project Manager on #595: "No, it waits for resume"). */
 export const pausedRestartComment = (paused: number) =>
-  `${PAUSED_RESTART_MARK}\nThe queue is paused by #${paused}, so this restart waits. It runs by itself when #${paused} is closed or loses its \`${PAUSED}\` label (#632).`;
+  `${PAUSED_RESTART_MARK}\nThe queue is paused by #${paused}, so this restart waits (labelled \`${RESTART_WAITING}\`). It runs by itself when #${paused} is closed or loses its \`${PAUSED}\` label (#632).`;
 
 /**
  * Whether a stopped ticket's restart waited for resume (#632): the dispatcher's

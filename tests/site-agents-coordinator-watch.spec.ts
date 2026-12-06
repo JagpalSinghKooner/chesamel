@@ -17,6 +17,7 @@ import {
   gateSkip,
   keeperOf,
   latestRun,
+  limitWait,
   parseWatch,
   priorityComment,
   prioritySkip,
@@ -58,6 +59,7 @@ const stall = (over: Partial<StallFacts> = {}): StallFacts => ({
   mergedPull: false,
   inProgressSince: hoursAgo(5),
   lastRun: run(),
+  limitWait: null,
   ...over,
 });
 
@@ -91,6 +93,21 @@ test.describe('stalls (Q16)', () => {
     expect(stallVerdict(stall({ labels: ['in-progress', 'needs-info'] }), NOW)).toMatchObject({ stalled: false });
     expect(stallVerdict(stall({ labels: ['in-progress', 'needs-human'] }), NOW)).toMatchObject({ stalled: false });
     expect(stallVerdict(stall({ labels: ['ready-for-agent'] }), NOW)).toMatchObject({ stalled: false });
+  });
+
+  test('a ticket waiting out the usage limit is never a stall (#322): its wait run is queued or sleeping', () => {
+    const waiting = run({ title: 'Usage limit wait: role-developer.yml #50', status: 'in_progress', url: 'wait-run' });
+    expect(limitWait([waiting], 50)?.url).toBe('wait-run');
+    expect(limitWait([{ ...waiting, status: 'queued' }], 50)).not.toBeNull();
+    // A finished wait, another ticket, a review's wait or a Coordinator's: no.
+    expect(limitWait([{ ...waiting, status: 'completed' }], 50)).toBeNull();
+    expect(limitWait([waiting], 5)).toBeNull();
+    expect(limitWait([{ ...waiting, title: 'Usage limit wait: Agent review #50' }], 50)).toBeNull();
+    expect(limitWait([{ ...waiting, title: 'Usage limit wait: role-coordinator.yml #50' }], 50)).toBeNull();
+    expect(limitWait([{ ...waiting, title: 'Usage limit wait: role-harness-developer.yml #50' }], 50)).not.toBeNull();
+    const v = stallVerdict(stall({ limitWait: waiting, lastRun: run({ updatedAt: hoursAgo(4) }) }), NOW);
+    expect(v).toMatchObject({ stalled: false });
+    expect(!v.stalled && v.why).toContain('usage limit');
   });
 
   test('latestRun reads the Role run names, newest first, and never #500 for #50', () => {
@@ -201,23 +218,32 @@ globalThis.fetch = async (input, init = {}) => {
   const method = init.method ?? 'GET';
   const path = url.pathname.replace(/^\\/repos\\/owner\\/repo/, '') + url.search;
   appendFileSync(process.env.FAKE_LOG, JSON.stringify({ method, path, body: init.body ?? null }) + '\\n');
-  const ticket = { number: 85, title: 'T', state: 'open', user: { login: 'JagpalSinghKooner' }, body: '', labels: [{ name: 'role:developer' }, { name: 'ready-for-agent' }, { name: 'needs-info' }] };
+  // FAKE_CASE=info: #85 waits with needs-info still on (a comment restart).
+  // FAKE_CASE=human: #86 waits after the Project Manager took needs-human off, so only restart-waiting marks it, and its pull request #90 is open.
+  const human = process.env.FAKE_CASE === 'human';
+  const ticket = human
+    ? { number: 86, title: 'T', state: 'open', user: { login: 'chesamel-bot[bot]' }, body: '', labels: [{ name: 'role:developer' }, { name: 'ready-for-agent' }, { name: 'restart-waiting' }] }
+    : { number: 85, title: 'T', state: 'open', user: { login: 'JagpalSinghKooner' }, body: '', labels: [{ name: 'role:developer' }, { name: 'ready-for-agent' }, { name: 'needs-info' }] };
+  const n = ticket.number;
   if (method === 'GET' && path === '/actions/workflows?per_page=100') return json({ workflows: [{ path: '.github/workflows/role-developer.yml', state: 'active' }] });
   if (method === 'GET' && path.startsWith('/issues?state=open&labels=paused')) return json(paused);
-  if (method === 'GET' && path.startsWith('/issues?state=open&labels=needs-info')) return json([ticket]);
+  if (method === 'GET' && path.startsWith('/issues?state=open&labels=needs-info')) return json(human ? [] : [ticket]);
   if (method === 'GET' && path.startsWith('/issues?state=open&labels=needs-human')) return json([]);
-  if (method === 'GET' && path.startsWith('/issues/85/comments')) return json([
+  if (method === 'GET' && path.startsWith('/issues?state=open&labels=restart-waiting')) return json(human ? [ticket] : []);
+  if (method === 'GET' && path.startsWith('/issues/' + n + '/comments')) return json([
     { user: { login: 'chesamel-bot[bot]' }, created_at: '2026-12-06T09:00:00Z', body: 'a question' },
     { user: { login: 'github-actions[bot]' }, created_at: '2026-12-06T10:00:00Z', body: '${PAUSED_RESTART_MARK}' },
   ]);
-  if (method === 'GET' && path === '/issues/85') return json(ticket);
-  if (method === 'GET' && path.startsWith('/issues/85/sub_issues')) return json([]);
-  if (method === 'GET' && path.startsWith('/issues?state=open&labels=agent-pr')) return json([]);
+  if (method === 'GET' && path === '/issues/' + n) return json(ticket);
+  if (method === 'GET' && path.startsWith('/issues/' + n + '/sub_issues')) return json([]);
+  if (method === 'GET' && path.startsWith('/issues?state=open&labels=agent-pr')) return json(human ? [{ number: 90, pull_request: {} }] : []);
+  if (method === 'GET' && path === '/pulls/90') return json({ number: 90, head: { ref: '86-x' }, body: 'Ticket: #86' });
+  if (method === 'GET' && path.startsWith('/actions/workflows/role-developer.yml/runs')) return json({ workflow_runs: [] });
   if (method !== 'GET') return json({});
   return json({ message: 'not in the fake: ' + method + ' ' + path }, 404);
 };
 `;
-  const runDispatch = (payload: object, isPaused: boolean) => {
+  const runDispatch = (payload: object, isPaused: boolean, fakeCase = 'info') => {
     const dir = mkdtempSync(join(tmpdir(), 'dispatcher-paused-'));
     try {
       const fake = join(dir, 'fake.mjs');
@@ -228,7 +254,7 @@ globalThis.fetch = async (input, init = {}) => {
       writeFileSync(event, JSON.stringify({ client_payload: payload }));
       execFileSync(process.execPath, ['--import', pathToFileURL(fake).href, '.github/agents/dispatch.ts'], {
         encoding: 'utf8',
-        env: { ...process.env, STEP: 'event', DRY_RUN: '', GITHUB_TOKEN: 'fake', GITHUB_REPOSITORY: 'owner/repo', GITHUB_EVENT_PATH: event, GITHUB_STEP_SUMMARY: '', FAKE_LOG: log, FAKE_PAUSED: isPaused ? '1' : '' },
+        env: { ...process.env, STEP: 'event', DRY_RUN: '', GITHUB_TOKEN: 'fake', GITHUB_REPOSITORY: 'owner/repo', GITHUB_EVENT_PATH: event, GITHUB_STEP_SUMMARY: '', FAKE_LOG: log, FAKE_PAUSED: isPaused ? '1' : '', FAKE_CASE: fakeCase },
       });
       return readFileSync(log, 'utf8')
         .trim()
@@ -242,7 +268,17 @@ globalThis.fetch = async (input, init = {}) => {
   };
 
   test("while paused, the Project Manager's restart only comments that it waits", () => {
-    expect(runDispatch({ kind: 'restart', ticket: 85, actor: PM, message: 'answer' }, true)).toEqual(['POST /issues/85/comments']);
+    expect(runDispatch({ kind: 'restart', ticket: 85, actor: PM, message: 'answer' }, true)).toEqual(['POST /issues/85/comments', 'POST /issues/85/labels']);
+  });
+
+  test('a restart made by taking needs-human off while paused waits under restart-waiting, and resume runs its fix round', () => {
+    expect(runDispatch({ kind: 'restart', ticket: 86, actor: PM, message: 'needs-human removed from #86' }, true, 'human')).toEqual(['POST /issues/86/comments', 'POST /issues/86/labels']);
+    expect(runDispatch({ kind: 'resume', ticket: null, actor: PM, message: 'resumed' }, false, 'human')).toEqual([
+      'DELETE /issues/86/labels/restart-waiting',
+      'DELETE /issues/90/labels/needs-human',
+      'POST /issues/86/labels',
+      'POST /actions/workflows/role-developer.yml/dispatches',
+    ]);
   });
 
   test('on resume, the restart that waited runs: the stop label comes off', () => {
@@ -370,6 +406,8 @@ globalThis.fetch = async (input, init = {}) => {
   if (method !== 'GET') return json({});
   if (/^\\/actions\\/workflows\\/role-developer\\.yml\\/runs/.test(path))
     return json({ workflow_runs: [{ display_title: 'Developer: build #50', status: 'completed', conclusion: 'failure', created_at: ago(4), updated_at: ago(3), html_url: 'https://run/1' }] });
+  if (process.env.FAKE_WAITING === '1' && /^\\/actions\\/workflows\\/usage-limit-wait\\.yml\\/runs/.test(path))
+    return json({ workflow_runs: [{ display_title: 'Usage limit wait: role-developer.yml #50', status: 'in_progress', conclusion: null, created_at: ago(3), updated_at: ago(3), html_url: 'https://run/2' }] });
   if (/^\\/actions\\/workflows\\//.test(path)) return json({ workflow_runs: [] });
   if (path.startsWith('/issues?state=open&labels=in-progress')) return json([t50]);
   if (path.startsWith('/issues?state=open&labels=')) return json([]);
@@ -426,6 +464,12 @@ globalThis.fetch = async (input, init = {}) => {
     const { writes } = runScript('.github/agents/watch-apply.ts', { FAKE_RESTARTED: '1' });
     expect(writes.slice(0, 3).map((w) => `${w.method} ${w.path}`)).toEqual(['POST /issues/50/labels', 'DELETE /issues/50/labels/in-progress', 'POST /issues/50/comments']);
     expect(JSON.parse(writes[0].body!)).toEqual({ labels: ['needs-human'] });
+  });
+
+  test('apply: a ticket whose usage-limit wait is sleeping is left alone', () => {
+    const { writes } = runScript('.github/agents/watch-apply.ts', { FAKE_WAITING: '1' });
+    expect(writes.filter((w) => w.path.startsWith('/issues/50'))).toEqual([]);
+    expect(writes.map((w) => `${w.method} ${w.path}`)).toEqual(['POST /issues/60/comments', 'DELETE /issues/60/labels/in-progress', 'PATCH /issues/60']);
   });
 
   test('apply: a failed model job opens the watch-failed issue', () => {

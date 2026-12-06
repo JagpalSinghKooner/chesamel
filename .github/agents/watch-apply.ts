@@ -20,7 +20,7 @@ import { appendFileSync, existsSync, readFileSync } from 'node:fs';
 import { AGENT_PR, BOT, IN_PROGRESS, NEEDS_HUMAN, PAUSED, PROJECT_MANAGER, READY, isTrusted, pausedBy, roleTitle, roleWorkflow, ticketOf, whichCap } from './engine.ts';
 import { COORDINATOR_TIMEOUT_MINUTES } from './coordinator-rules.ts';
 import { decode } from './run-summary.ts';
-import { limitHit } from './usage-limit.ts';
+import { WAIT_WORKFLOW, limitHit } from './usage-limit.ts';
 import { fetchWithLimit } from './rate-limit.ts';
 import { HttpError, all, api, labels, post, removeLabel, repo, type Issue } from './github.ts';
 import {
@@ -34,6 +34,7 @@ import {
   gateSkip,
   keptComment,
   latestRun,
+  limitWait,
   mergedComment,
   parseWatch,
   priorityComment,
@@ -73,16 +74,17 @@ const lastEvent = (es: Event[], pred: (e: Event) => boolean) =>
 /** The job's own token reads the Role runs; chesamel-bot's App has no Actions permission. */
 async function roleRuns(): Promise<RoleRun[]> {
   const runs: RoleRun[] = [];
-  for (const role of SLOT_ROLES) {
-    const res = await fetchWithLimit(`https://api.github.com/repos/${repo}/actions/workflows/${roleWorkflow(role)}/runs?per_page=100`, {
+  // #322: the usage-limit waits too, so a ticket waiting out the limit isn't called stalled (limitWait).
+  for (const file of [...SLOT_ROLES.map(roleWorkflow), WAIT_WORKFLOW]) {
+    const res = await fetchWithLimit(`https://api.github.com/repos/${repo}/actions/workflows/${file}/runs?per_page=100`, {
       headers: { authorization: `Bearer ${env('JOB_TOKEN')}`, accept: 'application/vnd.github+json', 'x-github-api-version': '2022-11-28' },
     });
     if (res.status === 404) continue; // no such workflow yet
-    if (!res.ok) throw new Error(`GET runs of ${roleWorkflow(role)}: ${res.status} ${await res.text()}`);
+    if (!res.ok) throw new Error(`GET runs of ${file}: ${res.status} ${await res.text()}`);
     const body = (await res.json()) as { workflow_runs: { display_title: string; status: string; conclusion: string | null; created_at: string; updated_at: string; html_url: string }[] };
     for (const r of body.workflow_runs) runs.push({ title: r.display_title, status: r.status, conclusion: r.conclusion, createdAt: r.created_at, updatedAt: r.updated_at, url: r.html_url });
   }
-  say(`Read ${runs.length} Role runs of ${SLOT_ROLES.map(roleTitle).join(', ')}`);
+  say(`Read ${runs.length} runs of ${SLOT_ROLES.map(roleTitle).join(', ')} and the usage-limit wait`);
   return runs;
 }
 
@@ -108,7 +110,7 @@ async function stalls(paused: number | null, runs: RoleRun[], openPulls: Set<num
   for (const i of flying) {
     const since = lastEvent(await events(i.number), (e) => e.event === 'labeled' && e.label?.name === IN_PROGRESS);
     const v = stallVerdict(
-      { number: i.number, labels: labels(i), openPull: openPulls.has(i.number), mergedPull: merged.has(i.number), inProgressSince: since, lastRun: latestRun(runs, i.number) },
+      { number: i.number, labels: labels(i), openPull: openPulls.has(i.number), mergedPull: merged.has(i.number), inProgressSince: since, lastRun: latestRun(runs, i.number), limitWait: limitWait(runs, i.number) },
       new Date(),
     );
     if (!v.stalled) {

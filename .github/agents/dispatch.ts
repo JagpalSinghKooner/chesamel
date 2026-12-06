@@ -22,6 +22,7 @@ import {
   NEEDS_INFO,
   PAUSED,
   READY,
+  RESTART_WAITING,
   notFrontier,
   pausedBy,
   pausedRestartComment,
@@ -80,7 +81,11 @@ async function restart(n: number, workflows: Set<string>) {
   // #632: while paused, the Project Manager's restart waits for resume ("No, it waits for resume", #595).
   const paused = await pausedIssue();
   if (paused) {
-    if (!dryRun) await post(`/issues/${n}/comments`, { body: pausedRestartComment(paused) });
+    if (!dryRun) {
+      await post(`/issues/${n}/comments`, { body: pausedRestartComment(paused) });
+      // A restart by taking needs-human off leaves no stop label: this label is how resume finds it.
+      await post(`/issues/${n}/labels`, { labels: [RESTART_WAITING] });
+    }
     return say(`Restart #${n}: waits, the queue is paused by #${paused}`);
   }
   const issue = await api<Issue>(`/issues/${n}`);
@@ -218,10 +223,13 @@ async function resume(workflows: Set<string>) {
   const paused = await pausedIssue();
   if (paused) return say(`Still paused by #${paused}: nothing resumes`);
   const stopped = new Map<number, Issue>();
-  for (const l of [NEEDS_INFO, NEEDS_HUMAN]) for (const i of await all<Issue>(`/issues?state=open&labels=${l}`, 200)) if (!i.pull_request) stopped.set(i.number, i);
+  // RESTART_WAITING finds a restart made by taking needs-human off, which leaves no stop label.
+  for (const l of [NEEDS_INFO, NEEDS_HUMAN, RESTART_WAITING]) for (const i of await all<Issue>(`/issues?state=open&labels=${l}`, 200)) if (!i.pull_request) stopped.set(i.number, i);
   let waited = 0;
-  for (const n of [...stopped.keys()].sort((a, b) => a - b)) {
+  for (const [n, issue] of [...stopped.entries()].sort((a, b) => a[0] - b[0])) {
     const comments = await all<{ user: { login: string } | null; created_at: string; body: string | null }>(`/issues/${n}/comments`, 1000);
+    // The label has done its job either way: the restart runs now, or a later stop asked again.
+    if (labels(issue).includes(RESTART_WAITING) && !dryRun) await removeLabel(n, RESTART_WAITING);
     if (!restartsOnResume(comments)) continue;
     waited++;
     say(`Resume: #${n}'s restart waited while paused`);

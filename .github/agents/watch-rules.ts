@@ -20,7 +20,7 @@
 // from GitHub's own data; the model only names duplicates, priorities and gate
 // tickets, and the apply job checks each against GitHub before acting.
 
-import { BOT, CHANGE_REQUEST, IN_PROGRESS, NEEDS_HUMAN, NEEDS_INFO, PROJECT_MANAGER, isTrusted, roleOf, roleTitle } from './engine.ts';
+import { BOT, CHANGE_REQUEST, IN_PROGRESS, NEEDS_HUMAN, NEEDS_INFO, PROJECT_MANAGER, isTrusted, roleOf, roleTitle, roleWorkflow } from './engine.ts';
 import { quietAllMentions } from './coordinator-rules.ts';
 
 export const WATCH_FAILED = 'watch-failed';
@@ -69,9 +69,22 @@ export function latestRun(runs: RoleRun[], n: number): RoleRun | null {
   return runs.filter((r) => re.test(r.title)).sort((a, b) => b.createdAt.localeCompare(a.createdAt))[0] ?? null;
 }
 
+/**
+ * A usage-limit wait for ticket `n` still queued or sleeping (#322): its run
+ * is named `Usage limit wait: role-<role>.yml #<n>` (usage-limit-wait.yml's
+ * run-name). The ticket keeps its slot while it waits, so it isn't stalled.
+ */
+export function limitWait(runs: RoleRun[], n: number): RoleRun | null {
+  const files = SLOT_ROLES.map((r) => roleWorkflow(r).replace(/\./g, '\\.')).join('|');
+  const re = new RegExp(`^Usage limit wait: (?:${files}) #${n}$`);
+  return runs.filter((r) => re.test(r.title) && r.status !== 'completed').sort((a, b) => b.createdAt.localeCompare(a.createdAt))[0] ?? null;
+}
+
 export interface StallFacts {
   number: number;
   labels: string[];
+  /** A usage-limit wait for it still queued or sleeping (limitWait), or null. */
+  limitWait: RoleRun | null;
   /** An open agent pull request names it: it waits on review, checks or approval, not stalled. */
   openPull: boolean;
   /** A merged pull request names it: closeMerged decides it. */
@@ -95,6 +108,8 @@ export function stallVerdict(t: StallFacts, now: Date): StallVerdict {
   if (t.openPull) return { stalled: false, why: 'its pull request is open' };
   if (t.mergedPull) return { stalled: false, why: 'its pull request merged' };
   if (t.lastRun && t.lastRun.status !== 'completed') return { stalled: false, why: `its run is ${t.lastRun.status}` };
+  // #322: a waiting Role ticket keeps its slot; restarting it would only hit the limit again.
+  if (t.limitWait) return { stalled: false, why: `it waits for the usage limit (${t.limitWait.url})` };
   const since = [t.inProgressSince ?? '', t.lastRun?.updatedAt ?? ''].sort().pop();
   if (!since) return { stalled: false, why: `no time for ${IN_PROGRESS}` };
   if (now.getTime() - Date.parse(since) < STALL_HOURS * 3600_000) return { stalled: false, why: `quiet for under ${STALL_HOURS} hours` };
