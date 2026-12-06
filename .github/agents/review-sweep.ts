@@ -13,7 +13,12 @@
 //   `sweep: true`, the same path as a review by hand. The gate then checks
 //   everything again on that run.
 //
-// It never starts a second review: a head with `Agent review`, or a review run
+// A head whose only `Agent review` is a "didn't run" one (a required check was
+// red, #454) counts as unreviewed once every required check is green, so a
+// pull request held only by its `Policy check` gets a real review after it
+// clears, with no new commit.
+//
+// It never starts a second review: a head with a real `Agent review`, or a review run
 // for the pull request queued or running (read from the runs' titles), is skipped,
 // and so is a head whose CI finished under SWEEP_GRACE_MINUTES ago. A review
 // waiting for the Claude usage limit to reset (usage-limit-wait.yml, #322)
@@ -23,7 +28,7 @@
 
 import { appendFileSync } from 'node:fs';
 import { all, api, post } from './github.ts';
-import { AGENT_REVIEW, BOT_APP, POLICY_CHECK, SWEEP_GRACE_MINUTES, couldNotRunPolicy, fromPolicySource, policyRunId, reviewRunPull, sweepAction, type CheckRun, type PolicyRun, type SweepPull, unreadablePolicyRun } from './review-rules.ts';
+import { AGENT_REVIEW, BOT_APP, POLICY_CHECK, SWEEP_GRACE_MINUTES, couldNotRunPolicy, fromPolicySource, onlyDidntRun, policyRunId, reviewRunPull, sweepAction, type CheckRun, type PolicyRun, type SweepPull, unreadablePolicyRun } from './review-rules.ts';
 import { WAIT_WORKFLOW, waitRunPull } from './usage-limit.ts';
 
 const CI = 'ci.yml';
@@ -43,7 +48,7 @@ interface Run {
   display_title: string;
   updated_at: string;
 }
-type Check = { name: string; status: string; conclusion: string | null; output?: { summary?: string | null }; app?: { slug: string } | null; external_id?: string | null };
+type Check = { name: string; status: string; conclusion: string | null; output?: { title?: string | null; summary?: string | null }; app?: { slug: string } | null; external_id?: string | null };
 
 const dryRun = !!process.env.DRY_RUN;
 const say = (line: string) => {
@@ -93,12 +98,22 @@ async function look(pr: Pull, running: Set<number>): Promise<SweepPull> {
     const r = await api<Run>(`/actions/runs/${policyId}`).catch(() => null);
     policyRun = r ? { id: r.id, attempt: r.run_attempt, status: r.status, updatedAt: r.updated_at } : unreadablePolicyRun(policyId);
   }
+  // #454: `filter=latest` shows only the newest `Agent review`. When that one didn't run, every one on the head
+  // is read (one more call, only then), so an earlier real review still counts.
+  const ours = (c: Check) => c.name === AGENT_REVIEW && c.app?.slug === BOT_APP;
+  const reviews = check_runs.filter(ours);
+  let didntRun = false;
+  if (onlyDidntRun(reviews.map((c) => c.output?.title))) {
+    const every = await api<{ check_runs: Check[] }>(`/commits/${sha}/check-runs?check_name=${encodeURIComponent(AGENT_REVIEW)}&filter=all&per_page=100`);
+    didntRun = onlyDidntRun(every.check_runs.filter(ours).map((c) => c.output?.title));
+  }
   return {
     number: pr.number,
     author: pr.user?.login ?? '',
     fork: pr.head.repo?.full_name !== process.env.GITHUB_REPOSITORY,
     ci: ci ? { id: ci.id, status: ci.status, conclusion: ci.conclusion, attempt: ci.run_attempt, finishedAt: ci.updated_at } : null,
-    reviewed: check_runs.some((c) => c.name === AGENT_REVIEW && c.app?.slug === BOT_APP),
+    reviewed: reviews.length > 0,
+    didntRun,
     running: running.has(pr.number),
     checks,
     policyRun,
