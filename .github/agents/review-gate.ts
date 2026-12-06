@@ -20,7 +20,7 @@ import { appendFileSync, readFileSync } from 'node:fs';
 import { AGENT_PR, ticketOf } from './engine.ts';
 import { isDocsOnly, type ChangedFile } from './docs-only.ts';
 import { all, api, post } from './github.ts';
-import { AGENT_REVIEW, BOT_APP, REVIEWED_AUTHORS, ciGreen, fromPolicySource, redReasons, shouldRetry, type CheckRun } from './review-rules.ts';
+import { AGENT_REVIEW, BOT_APP, REVIEWED_AUTHORS, ciGreen, couldNotRunPolicy, fromPolicySource, policyAction, policyRunId, redReasons, shouldRetry, unreadablePolicyRun, type CheckRun } from './review-rules.ts';
 
 interface Pull {
   number: number;
@@ -77,10 +77,26 @@ async function main() {
     return say(`CI was ${run.conclusion} on ${sha.slice(0, 7)} (#${number}); re-ran its failed jobs once (Q7)`);
   }
 
-  const runs = await api<{ check_runs: (CheckRun & { output?: { summary?: string | null }; app?: { slug: string } })[] }>(
+  const runs = await api<{ check_runs: (CheckRun & { output?: { summary?: string | null }; app?: { slug: string }; external_id?: string | null })[] }>(
     `/commits/${sha}/check-runs?filter=latest&per_page=100`,
   );
-  const checks: CheckRun[] = runs.check_runs.filter(fromPolicySource).map((c) => ({ name: c.name, status: c.status, conclusion: c.conclusion, summary: c.output?.summary ?? '' }));
+  const checks: CheckRun[] = runs.check_runs
+    .filter(fromPolicySource)
+    .map((c) => ({ name: c.name, status: c.status, conclusion: c.conclusion, summary: c.output?.summary ?? '', externalId: c.external_id ?? null }));
+
+  // #371: a Policy check that couldn't run (a GitHub 5xx) is re-run once, as Q7 does for CI, and
+  // nothing counts until it finishes; its finish wakes review-sweep.yml. A review by hand still runs.
+  const policyId = policyRunId(couldNotRunPolicy(checks));
+  if (policyId && (!manual || String(event.inputs?.sweep) === 'true')) {
+    // GitHub failing this read too (the same outage) waits, never counts red: the next sweep reads it again.
+    const run = await api<{ id: number; run_attempt: number; status: string }>(`/actions/runs/${policyId}`).catch(() => null);
+    const action = policyAction(checks, run ? { id: run.id, attempt: Number(run.run_attempt), status: run.status } : unreadablePolicyRun(policyId));
+    if (action?.do === 'retry-policy') {
+      await post(`/actions/runs/${action.run}/rerun-failed-jobs`, {});
+      return say(`#${number} at ${sha.slice(0, 7)}: its \`Policy check\` couldn't run; re-ran Policy run ${action.run} once (#371), no review until it finishes`);
+    }
+    if (action?.do === 'wait-policy') return say(`#${number} at ${sha.slice(0, 7)}: ${action.why}; no review until it finishes (#371)`);
+  }
   const reasons = redReasons(checks);
   const cf = runs.check_runs.find((c) => c.name === 'Cloudflare Pages');
   const preview = (cf?.output?.summary ?? '').match(/https:\/\/[0-9a-f]{8}\.chesamel\.pages\.dev/)?.[0] ?? '';

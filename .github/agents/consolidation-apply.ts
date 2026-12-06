@@ -47,8 +47,8 @@ import {
   ticketsSection,
   ticketsToOpen,
 } from './consolidation-rules.ts';
-import { batchAndHistory, git, rolesOnMain, runHiccups } from './consolidation-git.ts';
-import { earlierCited } from './consolidation-earlier.ts';
+import { batchAndHistory, git, rolesOnMain, runHiccups, todayUtc } from './consolidation-git.ts';
+import { closedCitedOf, consolidationTickets } from './consolidation-earlier.ts';
 import { HttpError, all, api, post, repo } from './github.ts';
 
 const env = (k: string) => process.env[k] ?? '';
@@ -70,12 +70,15 @@ if (env('START') !== 'true') {
   summary('No new Diary entries and no new hiccups since the last run: nothing to learn, so no pull request and no hiccup ticket.');
   process.exit(0);
 }
-// main's checkout here: a hiccup closed since the model read it is dropped from its repeat (#323's Q2).
-const hiccups = runHiccups();
-
 const cap = whichCap(env('CAP'), env('RESULT'), Number(env('MINUTES') || 0), TIMEOUT_MINUTES);
 if (cap) throw new Error(`Consolidation hit its ${cap === 'turns' ? 'turn' : 'time'} cap; nothing was posted (Q99). Run: ${run}`);
 if (env('RESULT') !== 'success') throw new Error(`The Consolidate job ended ${env('RESULT') || 'without a result'}; nothing was posted (Q99). Run: ${run}`);
+
+// main's checkout here: a hiccup closed since the model read it is dropped from its repeat (#323's Q2).
+// #356: and only those that still count: no closed Consolidation ticket cites them, and none is over 30 days old.
+// One listing of the earlier tickets serves both this and the new-hiccup check below.
+const earlierTickets = await consolidationTickets();
+const hiccups = runHiccups('HEAD', { closedCited: closedCitedOf(earlierTickets), today: todayUtc() });
 const raw = existsSync(env('OUTPUT_FILE')) ? readFileSync(env('OUTPUT_FILE'), 'utf8') : '';
 const parsed = parseOutput(raw, { roles: rolesOnMain(), batch, history, hiccups });
 if (!parsed.ok) throw new Error(`Consolidation's answer doesn't validate; nothing was posted (Q99):\n- ${parsed.problems.join('\n- ')}`);
@@ -95,7 +98,7 @@ if (open) {
 
 // #177: the hiccup tickets, before the pull request so it can list them. Earlier
 // Consolidation tickets are chesamel-bot's issues (open or closed) with a marker.
-const earlier = await earlierCited();
+const earlier = earlierTickets.map((t) => t.cited);
 const pick = ticketsToOpen(output.repeats ?? [], earlier);
 const opened: { number: number; title: string }[] = [];
 for (const r of pick.open) {
