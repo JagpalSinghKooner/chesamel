@@ -4,6 +4,7 @@ import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { parse } from 'yaml';
+import { SECRETS } from '../.github/agents/apps.ts';
 import {
   autoMergeOffTarget,
   isTicketBranch,
@@ -95,15 +96,16 @@ test.describe("status.yml's auto-merge-off job (#308, #321)", () => {
     expect(status?.rules[0].parameters.allowed_events).toContain('issues');
   });
 
-  test("runs main's script with chesamel-bot's App token from the agents environment, as the status job mints it", () => {
+  test("runs main's script with chesamel-bot's App token from the agents environment", () => {
     expect(job.environment).toBe('agents');
     expect(job.permissions).toEqual({});
     const mint = job.steps.find((s: { uses?: string }) => s.uses?.startsWith('actions/create-github-app-token'));
     expect(mint.id).toBe('token');
     const statusMint = workflow.jobs.status.steps.find((s: { uses?: string }) => s.uses?.startsWith('actions/create-github-app-token'));
     expect(mint.uses).toBe(statusMint.uses);
-    expect(mint.with['app-id']).toBe(statusMint.with['app-id']);
-    expect(mint.with['private-key']).toBe(statusMint.with['private-key']);
+    // #465: the status job moved to chesamel-ops; this one stays on chesamel-bot (.github/agents/apps.ts).
+    expect(mint.with['app-id']).toBe(SECRETS.bot.appId);
+    expect(mint.with['private-key']).toBe(SECRETS.bot.privateKey);
     expect(mint.with['permission-pull-requests']).toBe('write');
     expect(mint.with['permission-issues']).toBeUndefined();
     const checkout = job.steps.find((s: { uses?: string }) => s.uses?.startsWith('actions/checkout'));

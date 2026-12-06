@@ -1,0 +1,88 @@
+// Which GitHub App each workflow job mints its token from (#465, ADR-0012).
+// tests/site-agents-apps.spec.ts fails when a job mints a token that isn't on
+// this map, or with another App's secrets than the map says.
+//
+// Four Apps (ADR-0012), each with its own 5,000 GitHub API calls an hour:
+// chesamel-bot and chesamel-ops run in workflows; chesamel-maintainer (workflow
+// pushes) and chesamel-reader (local reads) are minted only by
+// scripts/bot-token.mjs on the Mac and never in a workflow.
+//
+// The rule (#465 decision 3): a job stays on chesamel-bot when it posts a
+// required check, starts or restarts agents, adds a label agents act on, or
+// opens a pull request. Everything else that writes may use chesamel-ops
+// (Issues write, Contents write, Pull requests read).
+//
+// Until the Project Manager creates chesamel-ops and adds its two secrets to
+// the `agents` environment, an `ops` job falls back to chesamel-bot's:
+// `${{ secrets.CHESAMEL_OPS_APP_ID || secrets.CHESAMEL_BOT_APP_ID }}`, and the
+// same for the key. Its token is then chesamel-bot's, which the job's API
+// budget line names (the token step's `app-slug` output).
+
+export type App = 'bot' | 'ops';
+
+/** The logins each App posts as. */
+export const BOT_LOGIN = 'chesamel-bot[bot]';
+export const OPS_LOGIN = 'chesamel-ops[bot]';
+/** The slugs `actions/create-github-app-token` gives as `app-slug`. */
+export const BOT_SLUG = 'chesamel-bot';
+export const OPS_SLUG = 'chesamel-ops';
+
+/** The `app-id` and `private-key` a job of each App passes, exactly. */
+export const SECRETS: Record<App, { appId: string; privateKey: string }> = {
+  bot: {
+    appId: '${{ secrets.CHESAMEL_BOT_APP_ID }}',
+    privateKey: '${{ secrets.CHESAMEL_BOT_PRIVATE_KEY }}',
+  },
+  ops: {
+    appId: '${{ secrets.CHESAMEL_OPS_APP_ID || secrets.CHESAMEL_BOT_APP_ID }}',
+    privateKey: '${{ secrets.CHESAMEL_OPS_PRIVATE_KEY || secrets.CHESAMEL_BOT_PRIVATE_KEY }}',
+  },
+};
+
+/** Every job that mints a token (its `id: token` step), as `<workflow file>:<job>`. */
+export const JOBS: Record<string, App> = {
+  // Consolidation: reading the Diaries is housekeeping. Answering the Project
+  // Manager's Drop comments pushes to, edits and auto-merges the Lesson pull
+  // request, whose CI the Reviewer must accept, so it stays on chesamel-bot, as
+  // do opening that pull request, its tickets and the alert issue (#465).
+  'consolidation.yml:work': 'ops',
+  'consolidation.yml:answer': 'bot',
+  'consolidation.yml:apply': 'bot',
+  'consolidation.yml:alert': 'bot',
+  'diary.yml:record': 'ops',
+  'status.yml:status': 'ops',
+  // Turns auto-merge off: a pull request write chesamel-ops doesn't hold.
+  'status.yml:auto-merge-off': 'bot',
+  'dispatcher.yml:after-merge': 'bot',
+  'policy.yml:policy': 'bot',
+  'production-check.yml:green': 'bot',
+  'production-check.yml:rollback': 'bot',
+  'production-hold.yml:comment': 'bot',
+  'review.yml:review': 'bot',
+  'review.yml:verdict': 'bot',
+  'role-content-writer.yml:mark-rebase': 'bot',
+  'role-content-writer.yml:report': 'bot',
+  'role-content-writer.yml:work': 'bot',
+  'role-coordinator.yml:apply': 'bot',
+  'role-coordinator.yml:work': 'bot',
+  'role-designer.yml:apply': 'bot',
+  'role-designer.yml:work': 'bot',
+  'role-developer.yml:mark-rebase': 'bot',
+  'role-developer.yml:report': 'bot',
+  'role-developer.yml:work': 'bot',
+  'role-seo-specialist.yml:mark-rebase': 'bot',
+  'role-seo-specialist.yml:report': 'bot',
+  'role-seo-specialist.yml:work': 'bot',
+  'usage-limit-wait.yml:failed': 'bot',
+};
+
+/**
+ * A second token a job mints only to read an App's allowance, as
+ * `<workflow file>:<job>:<step id>`: read-only (`permission-metadata: read`),
+ * never revoked (revoking costs a call; it expires in an hour), never used to
+ * write. The status job reads chesamel-bot's allowance with it, for the
+ * status issue's API line.
+ */
+export const ALLOWANCE_TOKENS: Record<string, App> = {
+  'status.yml:status:bot-token': 'bot',
+};

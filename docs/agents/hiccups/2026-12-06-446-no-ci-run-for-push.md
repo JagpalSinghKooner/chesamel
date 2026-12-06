@@ -1,14 +1,14 @@
 ---
 date: 2026-12-06
 ticket: 446
-cost: about 5 minutes and one restart commit
+cost: about 15 minutes and a wasted restart commit
 followUp: none
 ---
 
 ## What happened
 
-The push of 8462744 to PR #571 (07:06 UTC) started `Policy` and `Status issue` (`pull_request_target`) but no `CI` run (`pull_request`): `GET /actions/runs?head_sha=8462744…` listed only those two, 5 minutes later. The two earlier pushes to the same branch, with the same kinds of files, each got their CI run. With no run there is nothing to re-run.
+The pushes of 8462744 and 54575d3 to PR #571 started `Policy` and `Status issue` (`pull_request_target`) but no `CI` run (`pull_request`). The cause: PR #573 had merged and #571 now conflicted with `main` in `docs/agents/handoff.md`, and GitHub runs no `pull_request` workflow on a pull request with a merge conflict. With no run there is nothing to re-run.
 
 ## Workaround
 
-This file was pushed as a new commit to start CI.
+Merged `main` in (the conflict resolved by hand), which started CI. Check `mergeable` first when a push gets no CI run.
