@@ -3,15 +3,22 @@
 // layouts (`layout`):
 //   split  a light band: the photos of `members` passing in a strip on the
 //          left (a Marquee with a pause button, still under reduced motion;
-//          one photo across on phones, two from 640px, three from 1024px),
-//          the heading, text and buttons on the right (Who We Are, Our Network)
+//          a photo and a bit across on phones, as live's, two from 640px,
+//          three from 1024px),
+//          the heading, text and buttons on the right (Who We Are, Our Network).
+//          As live (ticket 366): hovering a photo, over 300ms ease, turns its frame
+//          Indigo at 60% behind it, fades in the turning brand rings and the
+//          person's name and "/ role" in white at its bottom left, as the
+//          Team Member card's photo does (ticket 289)
 //   full   a dark band (`tone`) under a full-width photo, with an Indigo "+"
 //          disc, the heading, the text and a button in one row from 1024px
 //          (Careers, Culture, Our Team); `full-flush` and `full-fluid` are
 //          the same band spaced as Careers' and Our Team's below 1024px
 import { Marquee, MarqueeContent, MarqueeItem, MarqueeToggle } from '@/components/ui/marquee';
 import Band from '../../atoms/Band.astro';
+import BrandmarkRings from '../../atoms/BrandmarkRings.astro';
 import Container from '../../atoms/Container.astro';
+import Heading from '../../atoms/Heading.astro';
 import Icon from '../../atoms/Icon.astro';
 import ButtonRow from '../../molecules/ButtonRow.astro';
 import SectionHeading from '../../molecules/SectionHeading.astro';
@@ -63,12 +70,22 @@ const rows = {
   ) : (
     <Band labelledby={id} tone="muted" space={section.space} data-component="section-join-us" data-layout="split">
       <Container class="grid gap-12 lg:grid-cols-join-us-photo lg:items-center lg:gap-16">
-        <Marquee class="flex items-center gap-4" style="--marquee-gap: 1.625rem">
+        {/* Ticket 366: live's frames are 210px wide at 390 and 187px from
+            1024px, 24px apart (`measure.mjs`: lefts 20, 254 and 80, 291).
+            Each item is its frame plus the gap before it. */}
+        <Marquee class="flex items-center gap-4" style="--marquee-gap: 1.5rem">
           <MarqueeContent class="flex-1">
             {[0, 1].map((copy) =>
               members.map((member) => (
-                <MarqueeItem aria-hidden={copy === 1 ? 'true' : undefined} class="w-80 sm:w-64 lg:w-46">
-                  <img src={member.data.photo.src} alt={copy === 0 ? member.data.name : ''} loading="lazy" class="aspect-185/207 w-full border border-border object-cover p-1" />
+                <MarqueeItem aria-hidden={copy === 1 ? 'true' : undefined} class="w-58.5 sm:w-64 lg:w-52.75">
+                  <div class="group/photo relative overflow-hidden border border-border transition-colors duration-300 ease-team-photo hover:bg-team-photo-hover" data-join-us-photo>
+                    <BrandmarkRings on="photo" spin class="pointer-events-none absolute start-team-rings-start top-team-rings-top aspect-square w-team-rings opacity-0 transition-opacity duration-300 ease-team-photo group-hover/photo:opacity-100" />
+                    <img src={member.data.photo.src} alt={copy === 0 ? member.data.name : ''} loading="lazy" class="relative aspect-185/207 w-full object-cover p-1" />
+                    <div class="absolute inset-x-0 bottom-0 p-5 text-inverse opacity-0 transition-opacity duration-300 ease-team-photo group-hover/photo:opacity-100" data-join-us-caption>
+                      <Heading level={3} class="text-lg font-medium">{member.data.name}</Heading>
+                      <p class="mt-1 text-sm font-medium">/ {member.data.role}</p>
+                    </div>
+                  </div>
                 </MarqueeItem>
               )),
             )}
