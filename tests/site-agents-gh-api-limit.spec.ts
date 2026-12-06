@@ -230,6 +230,16 @@ test("CI's Preview wait polls every 60 seconds and waits at most 10 minutes for 
   expect(wait).not.toContain('sleep 15');
 });
 
+test('a failed time-cap read never writes GitHub\'s error into $GITHUB_OUTPUT (#586, PR #580)', () => {
+  const reads = found.flatMap((j) => j.steps.filter((s) => s.includes('minutes=$(gh api')).map((s) => ({ id: j.id, s })));
+  expect(reads.length).toBe(8);
+  for (const { id, s } of reads) {
+    // `x=$(gh … || echo 0)` kept gh's error body and appended 0; this drops it.
+    expect(s, id).toMatch(/minutes=\$\(gh api [^\n]*'\) \|\| minutes=0\n/);
+    expect(s, id).not.toContain('|| echo 0)');
+  }
+});
+
 test('the action installs the wrapper as gh, keeping the first real gh', () => {
   const action = readFileSync('.github/actions/gh-api-limit/action.yml', 'utf8');
   expect(action).toContain('install -m 755 "$GITHUB_ACTION_PATH/gh.sh" "$bin/gh"');

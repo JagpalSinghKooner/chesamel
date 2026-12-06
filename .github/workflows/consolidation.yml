@@ -237,7 +237,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          minutes=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/jobs" --jq '.jobs[] | select(.name == "Consolidate") | select(.started_at and .completed_at) | ((.completed_at | fromdateiso8601) - (.started_at | fromdateiso8601)) / 60 | floor' || echo 0)
+          minutes=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/jobs" --jq '.jobs[] | select(.name == "Consolidate") | select(.started_at and .completed_at) | ((.completed_at | fromdateiso8601) - (.started_at | fromdateiso8601)) / 60 | floor') || minutes=0
           echo "minutes=${minutes:-0}" >> "$GITHUB_OUTPUT"
 
       - id: token
