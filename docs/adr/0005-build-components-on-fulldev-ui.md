@@ -19,7 +19,7 @@ One tool for each job (#41). Later tickets build only with these; anything else 
 
 In `src/components/` and `src/layouts/`:
 
-- No inline `<svg>`. Use `Icon`, or a file in `src/design-system/` where it is the logo. `Icon` itself and `BrandmarkRings.astro`, whose rings animate one by one, are the exceptions.
+- No inline `<svg>`. Use `Icon`, or a file in `src/design-system/` where it is the logo. `Icon` itself and `BrandmarkRings.astro`, whose rings animate one by one, are the exceptions. So is the **world map** (#629, decided by the Project Manager on 6 Dec 2026 on #564: "Yes, one exception"): live's grey dots turn Lime on hover, which an `<img>` can't do, so the map may be drawn inline in the page, from our own 112 KB drawing (`public/images/world-map.svg`, not live's 674 KB one), in the one Component that shows it (named in `SVG_ALLOWED` by #564). No other picture gets this exception.
 - No hex colours (and, everywhere in `src/` outside `theme.css`, no `rgb()` or other colour value and no class naming a colour: ADR-0006).
 - No `@keyframes` outside `src/styles/global.css`, `BrandmarkRings.astro` and `Hero.astro`.
 - No Tailwind arbitrary value or variant (`p-[13px]`, `gap-[8%]`, `min-[1000px]:`, `[&>li]:`), in `src/pages/` too (#44). The few that no class expresses are allowed by name, each with its reason, in `ARBITRARY_ALLOWED` in `scripts/check-toolkit.ts`: state variants on an attribute (`data-[state=on]:`), `text-[length:inherit]`, named transitions, `fr` column tracks, image ratios, the 85% slide, and the two `calc()`/`min()` heights. A pseudo-element or mask that needs its own CSS is a utility in `global.css` (`mask-fade-x`).
