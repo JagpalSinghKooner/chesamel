@@ -85,7 +85,7 @@ jobs:
     needs: wait
     if: failure() && contains(fromJSON('["github-actions[bot]","JagpalSinghKooner","chesamel-bot[bot]"]'), github.actor)
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 70
     environment: agents
     permissions: {}
     steps:

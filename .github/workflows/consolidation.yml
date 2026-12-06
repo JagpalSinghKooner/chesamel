@@ -57,7 +57,7 @@ jobs:
     name: Is it due
     if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 70
     permissions:
       actions: read # the last run: this workflow's runs and their jobs
       contents: read
@@ -214,7 +214,7 @@ jobs:
       group: consolidation-apply
       cancel-in-progress: false
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 70
     environment: agents
     outputs:
       error: ${{ steps.error.outputs.text }}
@@ -309,7 +309,7 @@ jobs:
       group: consolidation-alert
       cancel-in-progress: false
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 70
     environment: agents
     permissions: {}
     steps:
@@ -364,7 +364,7 @@ jobs:
       group: consolidation-answer-${{ github.event.issue.number || github.event.workflow_run.pull_requests[0].number }}
       cancel-in-progress: false
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 70
     environment: agents
     permissions: {}
     steps:

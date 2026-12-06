@@ -188,7 +188,7 @@ jobs:
     needs: check
     if: always() && needs.check.outputs.red == 'true' && github.event_name == 'push'
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 70
     environment: agents
     permissions:
       actions: read # this workflow's past runs, for the last good deploy
@@ -264,7 +264,7 @@ jobs:
     needs: check
     if: needs.check.result == 'success' && needs.check.outputs.open != '' && github.event_name == 'push'
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 70
     environment: agents
     permissions: {}
     steps:

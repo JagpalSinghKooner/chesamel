@@ -225,7 +225,7 @@ jobs:
     runs-on: ubuntu-latest
     outputs:
       wait: ${{ steps.closeout.outputs.wait }} # #322: a WaitPayload, base64
-    timeout-minutes: 10
+    timeout-minutes: 70
     environment: agents
     permissions:
       actions: read # the work job's run time (the time cap) and its artifact
