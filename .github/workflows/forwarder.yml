@@ -39,6 +39,7 @@ jobs:
     timeout-minutes: 5
     permissions:
       contents: write # repository_dispatch only
+      issues: write # #435: a forward that still fails comments on its ticket
     steps:
       - uses: actions/checkout@v7
         with:

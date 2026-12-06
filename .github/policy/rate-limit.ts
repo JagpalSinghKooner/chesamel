@@ -12,6 +12,9 @@
 //   few seconds. At most MAX_LIMIT_WAIT_MINUTES (the limit resets hourly);
 //   further away, or no reset given, the call fails as before.
 // - One retry only: a second refusal fails as before.
+// - Each attempt is counted for the run's summary line (#466, call-count.ts).
+
+import { countedFetch } from './call-count.ts';
 
 export const MAX_LIMIT_WAIT_MINUTES = 60;
 const MARGIN_SECONDS = 5;
@@ -44,7 +47,7 @@ export interface LimitDeps {
 }
 
 const realDeps: LimitDeps = {
-  fetch: (...a) => fetch(...a),
+  fetch: (...a) => countedFetch(...a),
   sleep: (ms) => new Promise((r) => setTimeout(r, ms)),
   now: () => Date.now(),
   log: (line) => console.log(line),

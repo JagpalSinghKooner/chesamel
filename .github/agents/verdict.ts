@@ -36,6 +36,7 @@ import { diaryRole, reviewFeedback, routeFindings } from './diary-rules.ts';
 import { decode, renderBlocked } from './run-summary.ts';
 import { blockedReason } from './required-steps.ts';
 import { writeEntry } from './diary.ts';
+import { countedFetch } from './call-count.ts';
 import { waitForLimit, waitsSoFar } from './usage-limit-github.ts';
 import {
   AGENT_REVIEW,
@@ -68,7 +69,8 @@ const run = env('RUN_URL');
 if (!number || !sha || !['review', 'red'].includes(go)) throw new Error('PR_NUMBER, SHA and GO (review or red) are required');
 
 async function dispatch(payload: Payload) {
-  const res = await fetch(`https://api.github.com/repos/${repo}/dispatches`, {
+  // #466: counted in the run's summary line, as the client's calls are.
+  const res = await countedFetch(`https://api.github.com/repos/${repo}/dispatches`, {
     method: 'POST',
     headers: { authorization: `Bearer ${env('DISPATCH_TOKEN')}`, accept: 'application/vnd.github+json' },
     body: JSON.stringify({ event_type: EVENT_TYPE, client_payload: payload }),
