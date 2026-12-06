@@ -1,16 +1,17 @@
 import { test, expect } from '@playwright/test';
 import { readdirSync, readFileSync } from 'node:fs';
 import { API_WARN, apiText, readBudget, resetTime } from '../.github/actions/api-budget/budget.mjs';
-import { MARKER, body, nextBody, sections, sectionsOf, warnsApi, type Budget, type StatusInput } from '../.github/agents/status-rules.ts';
+import { MARKER, body, nextBody, pickIssue, sections, sectionsOf, warnsApi, type Budget, type OpsBudget, type StatusInput } from '../.github/agents/status-rules.ts';
 
 // #433 (part of #432): chesamel-bot's API allowance in every App-token job's
 // run summary and on the status issue.
 
 const RESET = Date.parse('2026-12-05T21:45:41Z') / 1000;
 const budget = (remaining: number): Budget => ({ limit: 5000, remaining, reset: RESET });
-const input = (api: Budget | null | undefined): StatusInput => ({
+const input = (api: Budget | null | undefined, opsApi?: OpsBudget): StatusInput => ({
   now: '2026-12-05T21:30:00Z',
   ...(api === undefined ? {} : { api }),
+  ...(opsApi === undefined ? {} : { opsApi }),
   waiting: [],
   inFlight: [],
   ready: [],
@@ -86,6 +87,50 @@ test('status edit: a changed section still rewrites, with the fresh API line', (
   const old = body(sections(input(budget(4321))), '2026-12-05T20:00:00Z', budget(4321));
   const changed = { ...input(budget(3000)), merged: [{ number: 9, title: 'Nine', mergedAt: '2026-12-05T21:00:00Z' }] };
   expect(nextBody(old, changed)).toContain('API: 3,000 of 5,000 left');
+});
+
+// #465: chesamel-ops beside chesamel-bot, one line each.
+
+test('API line: the warning names the App', () => {
+  expect(apiText(budget(499), 'chesamel-ops')).toBe("⚠️ API: 499 of 5,000 left, resets 21:45 UTC. Under 500 left: chesamel-ops's calls may soon be refused (#432).");
+  expect(apiText(budget(0), 'chesamel-ops')).toMatch(/Spent: chesamel-ops's calls are refused/);
+  expect(apiText(budget(4321), 'chesamel-ops')).toBe('API: 4,321 of 5,000 left, resets 21:45 UTC');
+});
+
+test('status body: both Apps, one line each, above the compared sections', () => {
+  const text = body(sections(input(budget(4321), budget(4990))), '2026-12-05T21:30:00Z', budget(4321), budget(4990));
+  const [head, rest] = text.split(MARKER);
+  expect(head).toContain('chesamel-bot: API: 4,321 of 5,000 left, resets 21:45 UTC  \nchesamel-ops: API: 4,990 of 5,000 left, resets 21:45 UTC\n');
+  expect(rest).not.toContain('API:');
+});
+
+test('status body: chesamel-ops not set up yet, or unread', () => {
+  const missing = body('', '2026-12-05T21:30:00Z', budget(4321), 'missing');
+  expect(missing).toContain("chesamel-ops: not set up yet: its jobs spend chesamel-bot's calls (#465).");
+  expect(warnsApi(missing)).toBe(false);
+  expect(body('', '2026-12-05T21:30:00Z', budget(4321), null)).toContain('chesamel-ops: API: the allowance could not be read.');
+});
+
+test('status edit: either App under 500 warns; a new count alone makes no edit', () => {
+  const old = body(sections(input(budget(4321), budget(4990))), '2026-12-05T20:00:00Z', budget(4321), budget(4990));
+  expect(nextBody(old, input(budget(2100), budget(3000)))).toBeNull();
+  const opsLow = nextBody(old, input(budget(4321), budget(12)));
+  expect(warnsApi(opsLow)).toBe(true);
+  expect(opsLow).toContain("chesamel-ops: ⚠️ API: 12 of 5,000 left, resets 21:45 UTC. Under 500 left: chesamel-ops's calls may soon be refused (#432).");
+  const botLow = nextBody(old, input(budget(40), budget(4990)));
+  expect(botLow).toContain("chesamel-bot: ⚠️ API: 40 of 5,000 left");
+  // While warning, a new low count makes no edit; both recovering does.
+  expect(nextBody(opsLow, input(budget(4321), budget(5)))).toBeNull();
+  expect(warnsApi(nextBody(opsLow, input(budget(4321), budget(4990))))).toBe(false);
+  // chesamel-ops appearing changes nothing on its own.
+  const before = body(sections(input(budget(4321), 'missing')), '2026-12-05T20:00:00Z', budget(4321), 'missing');
+  expect(nextBody(before, input(budget(4321), budget(4990)))).toBeNull();
+});
+
+test('status issue: one chesamel-ops opened counts as well as chesamel-bot\'s', () => {
+  expect(pickIssue([{ number: 9, author: 'chesamel-ops' }])?.number).toBe(9);
+  expect(pickIssue([{ number: 9, author: 'chesamel-ops[bot]' }, { number: 3, author: 'chesamel-bot' }])?.number).toBe(3);
+  expect(pickIssue([{ number: 9, author: 'someone' }])).toBeNull();
 });
 
 test('readBudget: reads the core allowance from GET /rate_limit with the token', async () => {
@@ -175,6 +220,8 @@ for (const job of minting) {
       expect(step).toContain(ACTION);
       expect(step).toContain("if: always() && steps.token.outputs.token != ''");
       expect(step).toContain('token: ${{ steps.token.outputs.token }}');
+      // #465: the App that minted it, from the token step's output: no call.
+      expect(step).toContain('app: ${{ steps.token.outputs.app-slug }}');
       expect(step).toContain(`when: ${when}`);
     }
     expect(job.steps.filter((s) => s.includes('/actions/api-budget@'))).toHaveLength(2);

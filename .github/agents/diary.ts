@@ -1,7 +1,7 @@
-// Writes Diary entries to the `diaries` branch as chesamel-bot (#25, decision
-// 28), through the contents API, so nothing is checked out or pushed. Called
-// by diary-run.ts and verdict.ts. GITHUB_TOKEN must be chesamel-bot's token
-// with Contents write; the commit is then authored by chesamel-bot[bot].
+// Writes Diary entries to the `diaries` branch (#25, decision 28), through the
+// contents API, so nothing is checked out or pushed. Called by diary-run.ts
+// (diary.yml, chesamel-ops's token since #465) and verdict.ts (chesamel-bot's).
+// GITHUB_TOKEN needs Contents write; the commit is authored by its App.
 
 import { DIARY_BRANCH, SKIP_PAGES, KIND_TITLES, entryPath, entryText, type Entry } from './diary-rules.ts';
 import { ticketOf } from './engine.ts';
