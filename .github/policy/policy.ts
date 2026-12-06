@@ -390,6 +390,14 @@ const WAITING: Failure['rule'][] = ['risky-path', 'awaits-review', 'role-scope',
 /** Marks a failure that only waits (an approval, or production-red closing), never a fix round; #24 reads it. */
 export const APPROVAL_ONLY_MARKER = '<!-- policy-check: approval-only -->';
 /**
+ * #371: marks a check that couldn't run (GitHub still answering 5xx after
+ * the retries, or any other error). The review gate re-runs its Policy run
+ * once, as it does a red first CI attempt, instead of counting it red.
+ */
+export const COULD_NOT_RUN_MARKER = '<!-- policy-check: could-not-run -->';
+/** The could-not-run check's summary: the marker, then the error. */
+export const couldNotRunSummary = (error: string) => `${COULD_NOT_RUN_MARKER}\n${error}`;
+/**
  * #430: also in the summary when every wait is one a green `Agent review`
  * clears, so a reader can tell it from a wait on the Project Manager.
  */
