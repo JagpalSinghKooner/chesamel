@@ -220,6 +220,15 @@
      1440px). */
   --spacing-section-text: min(2vw, 2.5rem);
   --spacing-join-text: min(2vw, 1.5rem);
+  /* Ticket 404: the header's section labels from lg to xl, live's 15px/28px
+     (16px/24px from xl is text-base), and the nav's start there. Live's nav
+     sits at 17.6% of the window (its 5% gutter, the 9.9vw logo and a 3%
+     margin of the 90% row): x 180 at 1024px, 194 at 1100px, 202 at 1149px
+     (`measure.mjs --widths=1024,1100,1149 /what-we-do/`). Ours follows our
+     24px gutter and the same 9.9vw logo, so its margin is the rest. */
+  --text-nav-label: 0.9375rem;
+  --text-nav-label--line-height: 1.75rem;
+  --spacing-header-nav: calc(7.7vw - 24px);
 }
 
 /*
