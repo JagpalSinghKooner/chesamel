@@ -40,6 +40,8 @@ import {
 import { readHold, type Hold } from './hold.ts';
 import { isContentFile, ticketOf, type ScopeInput, type Scopes } from './scope.ts';
 import { withRetry } from './retry.ts';
+// #466: every fetch() below is counted for the run's summary line, each retry included.
+import { countedFetch as fetch, printCallCountAtExit } from './call-count.ts';
 
 const token = process.env.GITHUB_TOKEN ?? '';
 const repo = process.env.GITHUB_REPOSITORY ?? '';
@@ -51,6 +53,8 @@ const checkToken = process.env.CHECK_TOKEN ?? '';
 const runId = process.env.GITHUB_RUN_ID ?? '';
 if (!token || !repo || !number) throw new Error('GITHUB_TOKEN, GITHUB_REPOSITORY and PR_NUMBER are required');
 if (!dryRun && !checkToken) throw new Error("CHECK_TOKEN (chesamel-bot's App token) is required to post the Policy check (#377)");
+// #466: the step's summary says how many GitHub calls this run made.
+printCallCountAtExit();
 
 const API = 'https://api.github.com';
 const headers = { authorization: `Bearer ${token}`, accept: 'application/vnd.github+json', 'x-github-api-version': '2022-11-28' };
