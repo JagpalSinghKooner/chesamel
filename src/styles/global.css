@@ -431,9 +431,12 @@
     44.58px/49.04px on phones; `measure.mjs
     /what-can-programmatic-marketing-do-for-your-business/`). The other
     Markdown bodies keep theirs.
+    Ticket 456: a Case Study's body headings too, as live's (`measure.mjs
+    /case-studies/the-founders-story-for-google-cloud/`: h2 "The Challenge"
+    52px/57.2px w500 at 1440px, 44.5831px/49.0414px at 390px).
   */
-  [data-blog-body] h2:not([data-look]),
-  [data-blog-body] [data-look="h2"] {
+  :is([data-blog-body], [data-case-study-body]) h2:not([data-look]),
+  :is([data-blog-body], [data-case-study-body]) [data-look="h2"] {
     font-size: var(--text-heading-2-phone);
     line-height: 1.1;
     @media (width >= 64rem) {
