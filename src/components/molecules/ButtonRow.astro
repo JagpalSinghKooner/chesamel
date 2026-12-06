@@ -2,18 +2,23 @@
 // ButtonRow: buttons side by side, wrapping onto a new line when they don't
 // fit. Pass `actions` (label, href and tone each), or Buttons in the slot.
 // Classes passed add spacing or alignment (mt-8, sm:justify-center).
+// `gap` is the space between buttons: 12px, or live's 14px in the closing
+// call to action (ticket 532).
 import Button from '../atoms/Button.astro';
 import type { ButtonAction } from '../lib/button';
 
+const gaps = { '3': 'gap-3', '3.5': 'gap-3.5' } as const;
+
 interface Props {
   actions?: ButtonAction[];
+  gap?: keyof typeof gaps;
   class?: string;
 }
 
-const { actions = [], class: className } = Astro.props;
+const { actions = [], gap = '3', class: className } = Astro.props;
 ---
 
-<div class:list={['flex flex-wrap gap-3', className]}>
+<div class:list={['flex flex-wrap', gaps[gap], className]}>
   {actions.map((a) => <Button href={a.href} tone={a.tone} size={a.size}>{a.label}</Button>)}
   <slot />
 </div>
