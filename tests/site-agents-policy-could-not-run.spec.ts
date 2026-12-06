@@ -60,7 +60,7 @@ test.describe('1. the policy job retries a 5xx', () => {
 
   test("run.ts sends both of its GitHub calls through withRetry, and every check names its run", () => {
     const src = readFileSync('.github/policy/run.ts', 'utf8');
-    expect(src.match(/await withRetry\(\(\) => fetch\(/g)).toHaveLength(2);
+    expect(src.match(/await withRetry\(\(\) => fetch(WithLimit)?\(/g)).toHaveLength(2); // #435: fetchWithLimit inside the retry
     expect(src).not.toMatch(/= await fetch\(/);
     expect(src).toContain("summary: couldNotRunSummary(String(err)) }, runId)");
     expect(src).toContain('await postCheck(headSha, result.conclusion, output, runId);');

@@ -40,6 +40,7 @@ import {
 import { readHold, type Hold } from './hold.ts';
 import { isContentFile, ticketOf, type ScopeInput, type Scopes } from './scope.ts';
 import { withRetry } from './retry.ts';
+import { fetchWithLimit } from './rate-limit.ts';
 
 const token = process.env.GITHUB_TOKEN ?? '';
 const repo = process.env.GITHUB_REPOSITORY ?? '';
@@ -56,8 +57,9 @@ const API = 'https://api.github.com';
 const headers = { authorization: `Bearer ${token}`, accept: 'application/vnd.github+json', 'x-github-api-version': '2022-11-28' };
 
 async function api<T>(path: string, init: RequestInit = {}): Promise<T> {
-  // #371: a 5xx is tried again, up to 3 tries in all.
-  const res = await withRetry(() => fetch(`${API}${path}`, { ...init, headers: { ...headers, ...(init.headers ?? {}) } }));
+  // #371: a 5xx is tried again, up to 3 tries in all. #435: a refusal for
+  // GitHub's API limit (the job token's 1,000 an hour) waits for the reset once.
+  const res = await withRetry(() => fetchWithLimit(`${API}${path}`, { ...init, headers: { ...headers, ...(init.headers ?? {}) } }));
   if (!res.ok) throw new Error(`${init.method ?? 'GET'} ${path}: ${res.status} ${await res.text()}`);
   return (res.headers.get('content-type') ?? '').includes('json') ? ((await res.json()) as T) : ((await res.text()) as T);
 }
@@ -84,7 +86,7 @@ async function graphql<T>(query: string, variables: Record<string, unknown>): Pr
  */
 async function rawStrict(path: string, ref: string): Promise<string> {
   const url = `${API}/repos/${repo}/contents/${encodeURIComponent(path).replace(/%2F/g, '/')}?ref=${encodeURIComponent(ref)}`;
-  const res = await withRetry(() => fetch(url, { headers: { ...headers, accept: 'application/vnd.github.raw+json' } }));
+  const res = await withRetry(() => fetchWithLimit(url, { headers: { ...headers, accept: 'application/vnd.github.raw+json' } }));
   if (!res.ok) throw new Error(`GET ${path}@${ref}: ${res.status} ${await res.text()}`);
   return res.text();
 }
