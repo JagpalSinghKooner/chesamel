@@ -12,7 +12,7 @@ const usesAgent = files.filter((f) =>
   /uses: anthropics\/claude-code-action@/.test(readFileSync(`.github/workflows/${f}`, 'utf8')),
 );
 
-test('allowed_bots: the seven workflows that run the agent are all found', () => {
+test('allowed_bots: the eight workflows that run the agent are all found', () => {
   for (const f of [
     'review.yml',
     'consolidation.yml',
@@ -21,6 +21,7 @@ test('allowed_bots: the seven workflows that run the agent are all found', () =>
     'role-designer.yml',
     'role-content-writer.yml',
     'role-seo-specialist.yml',
+    'role-harness-developer.yml',
   ]) {
     expect(usesAgent).toContain(f);
   }

@@ -151,3 +151,10 @@ test('the status issue updates when a Harness Developer run finishes', () => {
   const on = parse(yml('status.yml')).on.workflow_run.workflows as string[];
   expect(on).toContain(parse(yml(HARNESS)).name);
 });
+
+test('a body-only fix still commits, and the push job pushes it (#348)', () => {
+  const md = readFileSync('.github/agents/run-harness-developer.md', 'utf8');
+  const fix = md.slice(md.indexOf('### Mode `fix`'), md.indexOf('## Required steps'));
+  expect(fix).toContain('`git commit --allow-empty -m "Body-only fix: <what> (#{TICKET})"`');
+  expect(fix).not.toContain('git push origin');
+});

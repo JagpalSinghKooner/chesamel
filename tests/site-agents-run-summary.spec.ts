@@ -89,7 +89,7 @@ test.describe('the stop comment', () => {
 });
 
 test.describe('the workflows', () => {
-  const ROLES = ['developer', 'content-writer', 'seo-specialist', 'coordinator', 'designer'];
+  const ROLES = ['developer', 'content-writer', 'seo-specialist', 'harness-developer', 'coordinator', 'designer'];
   const yml = (role: string) => readFileSync(`.github/workflows/role-${role}.yml`, 'utf8');
 
   for (const role of ROLES) {

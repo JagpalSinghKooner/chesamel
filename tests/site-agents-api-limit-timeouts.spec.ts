@@ -94,7 +94,7 @@ test('the waiting scripts include the clients #435 named', () => {
 
 test('the jobs found include the ones #485 named', () => {
   const ids = found.map((j) => j.id);
-  for (const id of ['forwarder.yml:forward', 'policy.yml:policy', 'role-developer.yml:report', 'role-content-writer.yml:report', 'role-seo-specialist.yml:report', 'production-hold.yml:decide', 'status.yml:status', 'status.yml:auto-merge-off', 'dispatcher.yml:event', 'diary.yml:record']) {
+  for (const id of ['forwarder.yml:forward', 'policy.yml:policy', 'role-developer.yml:report', 'role-content-writer.yml:report', 'role-seo-specialist.yml:report', 'role-harness-developer.yml:report', 'role-harness-developer.yml:push', 'production-hold.yml:decide', 'status.yml:status', 'status.yml:auto-merge-off', 'dispatcher.yml:event', 'diary.yml:record']) {
     expect(ids).toContain(id);
   }
 });
