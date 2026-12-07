@@ -22,4 +22,4 @@ It answers in JSON (`.github/agents/designer-output.schema.json`). A workflow st
 
 ## How it knows it is done
 
-It has answered `brief` with all four sections and at least one of live's screenshots, every value copied from live, or `ask` with one question. A Brief gets no separate review (decision 34).
+It has answered `brief` with all four sections and at least one of live's screenshots, every content, colour and interaction value copied from live and every size the nearest standard Tailwind step (ADR-0015), or `ask` with one question. A Brief gets no separate review (decision 34).

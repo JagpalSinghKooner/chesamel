@@ -21,7 +21,7 @@ From: [2026-12-04-review-send-back-231-pr304-r6195762207](diary/2026-12-04-revie
 <!-- lesson 2026-12-05 L2 -->
 ### Measure every row on the Preview first
 
-Before you mark a row "matches" or write that only the listed differences remain, measure it on your own build (`measure.mjs --ours`, or on the Preview) beside live. Cover every item the ticket or Design Brief lists, not only the ones you changed on purpose. Also cover every other page or variant that uses a shared Component you changed, and any position your layout change moves. Give each one a row in the table. An item you didn't build is a follow-up, never a "matches". Your claim has to say what the command you cite actually printed.
+Before you mark a row "matches" or write that only the listed differences remain, measure it on your own build (`measure.mjs --ours`, or on the Preview) beside live. Cover every item the ticket or Design Brief lists, not only the ones you changed on purpose. Also cover every other page or variant that uses a shared Component you changed, and any position your layout change moves. Give each one a row in the table. An item you didn't build is a follow-up, never a "matches", unless it differs from live in size only, which is no follow-up (ADR-0015). Your claim has to say what the command you cite actually printed.
 
 From: [2026-12-02-review-send-back-85-pr208-r6158518553](diary/2026-12-02-review-send-back-85-pr208-r6158518553.md), [2026-12-02-review-send-back-85-pr208-r6159380717](diary/2026-12-02-review-send-back-85-pr208-r6159380717.md), [2026-12-03-review-send-back-87-pr275-r6177187741](diary/2026-12-03-review-send-back-87-pr275-r6177187741.md), [2026-12-04-review-send-back-231-pr304-r6194978724](diary/2026-12-04-review-send-back-231-pr304-r6194978724.md) (Consolidation 2026-12-05).
 <!-- /lesson -->
@@ -53,7 +53,7 @@ From: [2026-12-05-review-send-back-369-pr397-r6198691453](diary/2026-12-05-revie
 <!-- lesson 2026-12-05 L6 -->
 ### Fix your own flaky test before opening
 
-A new test that measures layout or runs axe on a page with scroll-revealed Sections must not catch them mid-animation. Set `reducedMotion: 'reduce'` before loading the page, or wait for the Section's `data-in-view`. Read related boxes in one `evaluate` so they come from the same frame. If your own repeat runs (`--repeat-each`) show the test failing even sometimes, fix it in this pull request. Logging it as a hiccup is not enough, because it can turn `Build and test` red at random.
+A new test that checks structure (beside or stacked) or runs axe on a page with scroll-revealed Sections must not catch them mid-animation. Set `reducedMotion: 'reduce'` before loading the page, or wait for the Section's `data-in-view`. Read related boxes in one `evaluate` so they come from the same frame. If your own repeat runs (`--repeat-each`) show the test failing even sometimes, fix it in this pull request. Logging it as a hiccup is not enough, because it can turn `Build and test` red at random.
 
 From: [2026-12-04-review-send-back-369-pr397-r6198495451](diary/2026-12-04-review-send-back-369-pr397-r6198495451.md) (Consolidation 2026-12-05).
 <!-- /lesson -->

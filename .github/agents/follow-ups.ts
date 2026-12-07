@@ -314,7 +314,7 @@ export function followUpBody(o: {
     '',
     '## Acceptance criteria',
     '',
-    o.briefFor ? '- [ ] A Design Brief covering the follow-up is posted on the ticket it blocks' : `- [ ] ${quietMentions(f.what)}${copyLive ? ' matches live' : " as the Project Manager's answer settles"}`,
+    o.briefFor ? '- [ ] A Design Brief covering the follow-up is posted on the ticket it blocks' : `- [ ] ${quietMentions(f.what)}${copyLive ? ' matches live in content, colours, interactions and structure' : " as the Project Manager's answer settles"}`,
     ...(o.briefFor ? [] : ['- [ ] Any `docs/changes-from-live.md` row it settles is removed or its status updated']),
     '',
     '## Out of scope',

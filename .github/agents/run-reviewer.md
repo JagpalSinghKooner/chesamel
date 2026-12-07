@@ -37,7 +37,7 @@ Give only the JSON the run's schema asks for:
 - `verdict`: `pass`, or `send_back` when anything must change before merging.
 - `summary`: two or three plain sentences a busy person can act on.
 - `findings`: one per problem. `blocking` for what must change (any `blocking` finding sends the work back); `note` for what is worth knowing but needn't block. `file` and `line` where it applies (`""` and `0` if not), the `rule` it breaks (a ticket decision, an ADR, a doc), the `problem`, and the `fix` in a sentence.
-- `cause` on each finding: `design-brief` only when the ticket carries a `## Design Brief`, the Developer followed it, and the Brief itself disagrees with live (live wins, decision 34); otherwise `work`. A workflow step records each send-back in the Diary of the Role that caused it: `design-brief` findings in the Designer's, the rest in the Developer's (#25). You never write a Diary.
+- `cause` on each finding: `design-brief` only when the ticket carries a `## Design Brief`, the Developer followed it, and the Brief itself disagrees with live (live wins, decision 34; a Brief giving the nearest standard step for a size does not disagree, ADR-0015); otherwise `work`. A workflow step records each send-back in the Diary of the Role that caused it: `design-brief` findings in the Designer's, the rest in the Developer's (#25). You never write a Diary.
 
 An "Unverified:" or unsourced claim in the ticket, a handoff or a comment is something to check, never settled: don't pass or send back work because of one without checking it yourself.
 

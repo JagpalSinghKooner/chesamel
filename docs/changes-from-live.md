@@ -1,6 +1,6 @@
 # Changes from live chesamel.com
 
-Every way the rebuild differs from the live WordPress site at chesamel.com: what was removed, changed or added, where, why, and who approved it. Compiled from merged PRs #22 to #57 (and #43's PR #60), their tickets and comments, the ADRs and the code as of 29 Nov 2026 (`main` at #44, f869d48), swept under ADR-0008 the same day. If you find a difference that isn't here, add it.
+Every way the rebuild differs from the live WordPress site at chesamel.com: what was removed, changed or added, where, why, and who approved it. Compiled from merged PRs #22 to #57 (and #43's PR #60), their tickets and comments, the ADRs and the code as of 29 Nov 2026 (`main` at #44, f869d48), swept under ADR-0008 the same day. If you find a difference that isn't here, add it, unless it is a size alone, which needs no row (ADR-0015 decision 6).
 
 ## How to read this
 
@@ -12,7 +12,8 @@ Every way the rebuild differs from the live WordPress site at chesamel.com: what
   - *Still to come* has Ticket, What it will change and Status.
   - *Project and process changes* has What and Source.
 - **What is not listed:** anything that copies live, including live's own redirects in `public/_redirects` (old Pillar and Service paths, tag archives, removed posts) and media kept at its old `/wp-content/uploads/` address. Code-only changes that visitors can't see are left out, except under *Project and process changes*.
-- **Since 29 Nov 2026** (ADR-0008) the rule is: copy live 1:1 (R1), except accessibility fixes (R2), additions (R3) and places where we use a better library or rule than live (R5), with every size and colour a theme variable (R4). Live bugs stay fixed. Every row once "Awaiting approval" or "Merged, not explicitly approved" now has one of the statuses below. A row that now simply copies live is removed (see *What is not listed*).
+- **Since 7 Dec 2026** (ADR-0015): content, brand colours, interactions and structure copy live; every size takes the standard Tailwind step nearest live's and needs no row (one row records the rule). No custom size tokens or classes.
+- **From 29 Nov to 7 Dec 2026** (ADR-0008) the rule was: copy live 1:1 (R1), except accessibility fixes (R2), additions (R3) and places where we use a better library or rule than live (R5), with every size and colour a theme variable (R4). Live bugs stay fixed. Every row once "Awaiting approval" or "Merged, not explicitly approved" now has one of the statuses below. A row that now simply copies live is removed (see *What is not listed*).
 - **Status** is one of:
   - **Approved:** the Project Manager decided or approved it (a ticket's Settled decisions, an answer to a question on the ticket, the spec #1, or a handoff recording the approval). **Approved (PM, 29 Nov: …)** names the ADR-0008 rule (R2, R3, R5) or answer it rests on. **Approved under R5 (coordinator's reading; PM may revisit)** is R5 applied by the coordinator to a case the Project Manager didn't name.
   - **Back to live: #n:** a difference ticket #n removes, copying live. The row goes when that ticket merges.

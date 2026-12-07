@@ -28,6 +28,8 @@ labels: needs-triage
 
 ## Acceptance criteria
 
+<!-- Content and behaviour only; never a pixel size (ADR-0015 decision 9). -->
+
 - [ ]
 
 ## Out of scope
