@@ -51,7 +51,8 @@ import {
   type Related,
 } from './coordinator-rules.ts';
 import { askHead } from './audience-github.ts';
-import { MODEL_JOBS, waitForApiLimit, waitForLimit, waitsSoFar } from './usage-limit-github.ts';
+import { waitForApiLimit, waitForLimit, waitsSoFar } from './usage-limit-github.ts';
+import { MODEL_JOBS } from './usage-limit.ts';
 import { HttpError, all, api, labels, post, type Issue } from './github.ts';
 
 const env = (k: string) => process.env[k] ?? '';

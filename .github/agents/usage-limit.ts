@@ -32,6 +32,18 @@ export const MARGIN_MINUTES = 5;
 export const MAX_WAIT_MINUTES = 345;
 export const WAIT_MARK = '<!-- usage-limit-wait -->';
 
+/** The job a builder's Report job closes out, by name, in this workflow run (#435). */
+export const WORK_JOB = 'Work the ticket';
+
+/**
+ * #569: the model job each other close-out reads, by name: review.yml's
+ * `verdict` closes out `Review`, role-coordinator.yml's `apply` `Coordinate`,
+ * role-designer.yml's `apply` `Design`. Kept here, not in
+ * usage-limit-github.ts, so a test can import them without loading github.ts,
+ * which throws with no GITHUB_TOKEN.
+ */
+export const MODEL_JOBS = { review: 'Review', coordinator: 'Coordinate', designer: 'Design' } as const;
+
 /** The workflows that wait (decision 5), with the modes each may be started in. */
 export const WAITING_WORKFLOWS: Record<string, readonly string[]> = {
   'role-developer.yml': ['build', 'fix', 'rebase'],

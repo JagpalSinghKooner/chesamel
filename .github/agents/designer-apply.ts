@@ -32,7 +32,8 @@
 // screenshots, the error quoted with markers and @mentions neutralised.
 
 import { existsSync, readFileSync, statSync } from 'node:fs';
-import { MODEL_JOBS, waitForApiLimit, waitForLimit, waitsSoFar } from './usage-limit-github.ts';
+import { waitForApiLimit, waitForLimit, waitsSoFar } from './usage-limit-github.ts';
+import { MODEL_JOBS } from './usage-limit.ts';
 import { BOT, IN_PROGRESS, NEEDS_HUMAN, NEEDS_INFO, PROJECT_MANAGER, parentDone, whichCap } from './engine.ts';
 import { decode, render } from './run-summary.ts';
 import { blockedAnswerText, blockedReason } from './required-steps.ts';

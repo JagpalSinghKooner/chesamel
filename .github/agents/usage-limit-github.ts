@@ -17,7 +17,7 @@
 import { appendFileSync } from 'node:fs';
 import { api, post, repo } from './github.ts';
 import { fetchWithLimit } from './rate-limit.ts';
-import { apiLimitPlan, encodeWait, limitPlan, logNamesApiLimit, waitComment, type LimitPlan, type RateResource } from './usage-limit.ts';
+import { apiLimitPlan, encodeWait, limitPlan, logNamesApiLimit, waitComment, WORK_JOB, type LimitPlan, type RateResource } from './usage-limit.ts';
 
 export interface LimitRun {
   finalMessage: string | null | undefined;
@@ -54,16 +54,6 @@ async function startWait(r: LimitRun, plan: LimitPlan): Promise<LimitPlan> {
   console.log(`${plan.reason === 'claude' ? 'Usage' : 'GitHub API'} limit: waiting until ${payload.until} (wait ${plan.wait}), then ${r.workflow} ${r.mode} #${r.subject} again`);
   return plan;
 }
-
-/** The job this Report job closes out, by name, in this workflow run. */
-export const WORK_JOB = 'Work the ticket';
-
-/**
- * #569: the model job each other close-out reads, by name: review.yml's
- * `verdict` closes out `Review`, role-coordinator.yml's `apply` `Coordinate`,
- * role-designer.yml's `apply` `Design`.
- */
-export const MODEL_JOBS = { review: 'Review', coordinator: 'Coordinate', designer: 'Design' } as const;
 
 /** The work job's log, or '' when it can't be read (no JOB_TOKEN, or an error). */
 async function workJobLog(workJob: string): Promise<string> {

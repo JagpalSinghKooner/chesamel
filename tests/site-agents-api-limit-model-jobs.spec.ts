@@ -4,8 +4,9 @@ import { spawnSync } from 'node:child_process';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { parse } from 'yaml';
-import { MAX_WAITS } from '../.github/agents/usage-limit.ts';
-import { MODEL_JOBS, WORK_JOB } from '../.github/agents/usage-limit-github.ts';
+// Only the pure usage-limit.ts: usage-limit-github.ts loads github.ts, which
+// throws with no GITHUB_TOKEN, as in CI's test job, and breaks every shard.
+import { MAX_WAITS, MODEL_JOBS, WORK_JOB } from '../.github/agents/usage-limit.ts';
 
 // #569: `Agent review`, Coordinator and Designer runs that fail on GitHub's API
 // limit wait through usage-limit-wait.yml with reason github-api, as builder

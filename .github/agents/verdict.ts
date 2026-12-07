@@ -37,7 +37,8 @@ import { decode, renderBlocked } from './run-summary.ts';
 import { blockedReason } from './required-steps.ts';
 import { writeEntry } from './diary.ts';
 import { countedFetch } from './call-count.ts';
-import { MODEL_JOBS, waitForApiLimit, waitForLimit, waitsSoFar } from './usage-limit-github.ts';
+import { waitForApiLimit, waitForLimit, waitsSoFar } from './usage-limit-github.ts';
+import { MODEL_JOBS } from './usage-limit.ts';
 import {
   AGENT_REVIEW,
   BOT_APP,
