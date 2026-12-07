@@ -40,6 +40,7 @@ import {
 import { readHold, type Hold } from './hold.ts';
 import { isContentFile, ticketOf, type ScopeInput, type Scopes } from './scope.ts';
 import { withRetry, withRetryUnlessApplied } from './retry.ts';
+import { lastPosted, samePosted, waitsOnReview, type PostedCheck } from './reuse.ts';
 import { fetchWithLimit } from './rate-limit.ts';
 // #466: fetchWithLimit() counts every attempt for the run's summary line, each retry included.
 import { printCallCountAtExit } from './call-count.ts';
@@ -159,19 +160,23 @@ async function roleScope(pr: Pull, files: ChangedFile[], mergeBase: () => Promis
   return input;
 }
 
+/** #676: the head's check runs as headChecks() read them, with their output; null when it didn't read them. */
+let headRuns: PostedCheck[] | null = null;
+
 /** #430: the head commit's check runs (every page, newest first per name is reviewCleared's job). */
 async function headChecks(sha: string): Promise<CheckRunState[]> {
   const auth: Record<string, string> = checkToken ? { authorization: `Bearer ${checkToken}` } : {};
-  const out: CheckRunState[] = [];
+  const out: PostedCheck[] = [];
   for (let page = 1; page <= 5; page++) {
-    const batch = await api<{ check_runs: CheckRunState[] }>(`/repos/${repo}/commits/${sha}/check-runs?filter=all&per_page=100&page=${page}`, {
+    const batch = await api<{ check_runs: PostedCheck[] }>(`/repos/${repo}/commits/${sha}/check-runs?filter=all&per_page=100&page=${page}`, {
       headers: auth,
     });
     const runs = batch.check_runs ?? [];
-    out.push(...runs.map((c) => ({ name: c.name, conclusion: c.conclusion, app: c.app ? { slug: c.app.slug } : null, id: c.id })));
+    out.push(...runs.map((c) => ({ name: c.name, conclusion: c.conclusion, app: c.app ? { slug: c.app.slug } : null, id: c.id, output: c.output ?? null })));
     if (runs.length < 100) break;
   }
-  return out;
+  headRuns = out;
+  return out.map(({ name, conclusion, app, id }) => ({ name, conclusion, app, id }));
 }
 
 /** #175, #218: what holds production (hold.ts), the same rule the dispatcher and the status issue read. */
@@ -218,15 +223,19 @@ async function main() {
     input.productionRed = hold?.issue ?? null;
     input.productionWaitsFor = hold && !hold.open ? hold.sha : null;
     // #430: only read when something would wait on it, to spare the App's API budget.
+    // #676: and only when a green review could change the verdict (a wait it clears is there).
     const approvedAlready = input.author === PROJECT_MANAGER;
-    if (!approvedAlready) input.agentReviewGreen = reviewCleared(await headChecks(headSha));
+    if (!approvedAlready && waitsOnReview(evaluate(input))) input.agentReviewGreen = reviewCleared(await headChecks(headSha));
 
     const result = evaluate(input);
     const output = report(result);
     console.log(`${result.conclusion}: ${output.title}\n\n${output.summary}`);
     if (dryRun) return;
 
-    await postCheck(headSha, result.conclusion, output, runId);
+    // #676: the head's checks, when read, may already carry this very result from chesamel-bot: not posted again.
+    if (headRuns && samePosted(lastPosted(headRuns), result.conclusion, output)) {
+      console.log(`::notice::The same Policy check is already on ${headSha}: not posted again (#676)`);
+    } else await postCheck(headSha, result.conclusion, output, runId);
     // #430: only the Project Manager's list asks them for an approval.
     const forPm = result.failures.find((f) => f.rule === 'risky-path');
     if (forPm) await commentOnce(forPm.files ?? []);
