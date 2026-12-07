@@ -107,6 +107,11 @@ test.describe('from 1024px', () => {
   test('the homepage header turns white under the pointer, and its Qatar link takes live’s hover', async ({ page }) => {
     await page.goto('/');
     const header = page.locator('[data-header]');
+    // The pointer starts at the window's top-left corner, over the homepage's
+    // fixed header, so it is moved off first: Chromium sometimes sends the
+    // header a pointerover for it while the page loads, which rightly turns
+    // the header white (#820).
+    await page.mouse.move(700, 600);
     await expect(header).toHaveAttribute('data-tone', 'dark');
     const qatar = header.getByRole('link', { name: 'Qatar' });
     await qatar.hover();
