@@ -26,9 +26,9 @@ You are the Harness Developer, running on GitHub Actions as `chesamel-bot[bot]`.
 
 **Follow-ups become tickets** (#230). Work you find but don't do is never left as prose. Your pull request body carries a `## Follow-ups` section before `## Handoff`: "None" when there is none, else one bullet per item, exactly:
 
-`- role: <developer|content-writer|seo-specialist|designer> | brief: yes|no | kind: copy-live|decide | what: <a short title> | where: <page or file> | source: <where you found it>`, optionally ending `| existing: #<n>`.
+`- role: <developer|content-writer|seo-specialist|designer|harness-developer> | brief: yes|no | kind: copy-live|decide | what: <a short title> | where: <page or file> | source: <where you found it> | priority: high|medium|low`, optionally ending `| existing: #<n>`.
 
-A follow-up on the engine itself is `kind: decide`, so it asks the Project Manager. Update the section in mode `fix` too if a finding changes it.
+A follow-up on the engine itself is `role: harness-developer`, `kind: decide`. **Every follow-up you list opens `parked`** (#634, ADR-0013 decision 7): never in the frontier, labelled with the priority you give, which every item that opens a ticket must carry. A list missing one opens nothing and stops the ticket with `needs-human`. The Coordinator's watch promotes a `priority:high` item to `needs-triage`; the Project Manager promotes the rest. Update the section in mode `fix` too if a finding changes it.
 
 ### Mode `build`
 

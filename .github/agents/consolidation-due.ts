@@ -2,7 +2,9 @@
 // Consolidation due? Uses only GITHUB_TOKEN (Actions, Issues and Pull
 // requests read). Writes due=, why=, batch=, entries=, diaries= (the `diaries`
 // commit this run reads, so the model and the pull request see the same
-// batch), start=, closed_hiccups= and today= (#476) to $GITHUB_OUTPUT.
+// batch), start=, closed_hiccups=, today= (#476) and open_tickets= (#635: the
+// open tickets a repeat can name as `existing`, as one line of JSON) to
+// $GITHUB_OUTPUT.
 //
 // start (#246) is whether a due run starts the model: new Diary entries, or
 // new hiccups alone (open hiccups on main no earlier Consolidation ticket
@@ -22,6 +24,7 @@ import { BOT } from './engine.ts';
 import { LABEL, addedSince, due, findLastRun, finishedSince, hiccupsOnlyWhy, newHiccups, startsModel, type Closed, type RunInfo } from './consolidation-rules.ts';
 import { batchAndHistory, diariesHead, runHiccups, todayUtc } from './consolidation-git.ts';
 import { closedCitedOf, consolidationTickets } from './consolidation-earlier.ts';
+import { openTickets } from './consolidation-earlier.ts';
 import { hiccupFilesAddedSince } from './consolidation-added.ts';
 import { all, api } from './github.ts';
 
@@ -70,4 +73,12 @@ if (start && !batch.length) {
   console.log(why);
   if (process.env.GITHUB_STEP_SUMMARY) appendFileSync(process.env.GITHUB_STEP_SUMMARY, `${why}\n\n`);
 }
-if (process.env.GITHUB_OUTPUT) appendFileSync(process.env.GITHUB_OUTPUT, `due=${verdict.due}\nwhy=${verdict.why.replace(/\n/g, ' ')}\nbatch=${name}\nentries=${batch.length}\ndiaries=${diaries}\nstart=${start}\nclosed_hiccups=${closedCited.join(' ')}\ntoday=${today}\n`);
+// #635: the open tickets the model is shown, so a repeat can name one with the same cause.
+// Read only when the model starts; one line of JSON, since the model job holds no token to read issues.
+const shown = start ? await openTickets() : [];
+if (start) console.log(`Open tickets shown to the model: ${shown.length}.`);
+if (process.env.GITHUB_OUTPUT)
+  appendFileSync(
+    process.env.GITHUB_OUTPUT,
+    `due=${verdict.due}\nwhy=${verdict.why.replace(/\n/g, ' ')}\nbatch=${name}\nentries=${batch.length}\ndiaries=${diaries}\nstart=${start}\nclosed_hiccups=${closedCited.join(' ')}\ntoday=${today}\nopen_tickets=${JSON.stringify(shown)}\n`,
+  );

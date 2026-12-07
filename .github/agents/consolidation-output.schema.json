@@ -1,5 +1,5 @@
 {
-  "$comment": "Consolidation's answer (#26). Passed to claude-code-action as --json-schema, and checked again by .github/agents/consolidation-rules.ts (parseOutput), which also checks what a schema can't: each role has a folder, each cited Diary entry exists, and each Lesson cites at least one entry from this batch; and, for repeats (#177), that each cited hiccup is open in this run and the body is in the ticket template. At run time consolidation-tools.ts replaces each role, Diary entry and hiccup id with an enum of this run's (#323). A broken answer is a red run that posts nothing (Q99); a hiccup id that isn't open in this run is dropped from its repeat instead (#323).",
+  "$comment": "Consolidation's answer (#26). Passed to claude-code-action as --json-schema, and checked again by .github/agents/consolidation-rules.ts (parseOutput), which also checks what a schema can't: each role has a folder, each cited Diary entry exists, and each Lesson cites at least one entry from this batch; and, for repeats (#177), that each cited hiccup is open in this run and the body is in the ticket template. At run time consolidation-tools.ts replaces each role, Diary entry and hiccup id with an enum of this run's (#323). A broken answer is a red run that posts nothing (Q99); a hiccup id that isn't open in this run is dropped from its repeat instead (#323). A repeat's optional existing (#635) names an open ticket with the same cause, made an enum of the open tickets shown at run time; Apply comments there once it has checked the ticket is still open.",
   "type": "object",
   "additionalProperties": false,
   "required": ["outcome", "summary", "lessons", "flagged"],
@@ -48,7 +48,8 @@
           "title": { "type": "string", "minLength": 1, "maxLength": 120 },
           "cause": { "type": "string", "minLength": 1, "maxLength": 1000 },
           "hiccups": { "type": "array", "minItems": 2, "maxItems": 20, "items": { "type": "string", "pattern": "^(docs/agents/hiccups/[A-Za-z0-9._-]+[.]md|docs/agents/hiccups[.]md#row-[1-9][0-9]{0,3})$" } },
-          "body": { "type": "string", "minLength": 1, "maxLength": 8000 }
+          "body": { "type": "string", "minLength": 1, "maxLength": 8000 },
+          "existing": { "type": "integer", "minimum": 1 }
         }
       }
     }
