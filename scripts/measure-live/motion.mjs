@@ -43,14 +43,28 @@
 // matches, stops the chain. --shots doesn't apply to a chain.
 //
 //   node scripts/measure-live/motion.mjs --select=h1 --click='span.sort-term' --click='li.dropdown-item:has-text("Old")' /careers/
+//
+// --text=<css> (#626) samples the visible text (innerText) of the first element
+// matching it every 50ms, from before it is scrolled into view until it has
+// changed (text or ::before/::after) for 5000ms, or 30000ms after it came
+// into view (the cap, which a looping effect reaches). It runs first, straight after the page wakes, so no
+// hover scrolls the element into view before it. Times are from the moment it
+// came into view (an IntersectionObserver), negative before. It prints each
+// change with its time, the element's ::before and ::after content, opacity,
+// left, width, background and transform (a cursor, or a cover sliding off the
+// text, drawn in CSS) and its class, the animations running on it or inside it (a
+// blinking cursor), the gaps between text changes, and whether the text went
+// back to an earlier value (a loop). The section is also printed to the console.
+//
+//   node scripts/measure-live/motion.mjs --select=h1 --text='.seoworks-call-to-action p' /careers/
 import { chromium } from '@playwright/test';
 import fs from 'node:fs';
 import { cli, widthsFrom } from './args.mjs';
 import { exitOnBotCheck, openPage } from './load.mjs';
 import { actAndWait, clickLabel, guardPage, offPageLink, offPathLink, pageChanges, readingOrder, reload, stayOnPage, visibleNow } from './click.mjs';
 
-// Base, tag and pages from args.mjs (#153); --select, --shots (#149), --click (#159, repeatable since #311) and --widths (#500) are this script's own.
-const { base, tag, paths, options: given } = cli(['select', 'shots', 'click+', 'widths']);
+// Base, tag and pages from args.mjs (#153); --select, --shots (#149), --click (#159, repeatable since #311), --widths (#500) and --text (#626) are this script's own.
+const { base, tag, paths, options: given } = cli(['select', 'shots', 'click+', 'widths', 'text']);
 let widths;
 try {
   widths = widthsFrom(given);
@@ -68,7 +82,12 @@ const options = {
   shots: given.shots === true,
   click: clickList.length === 1 ? clickList[0] : undefined,
   chain: clickList.length > 1 ? clickList : null,
+  text: given.text,
 };
+if (options.text !== undefined && (typeof options.text !== 'string' || !options.text.trim())) {
+  console.error('--text needs a CSS selector.');
+  process.exit(1);
+}
 if (typeof options.select !== 'string' || !options.select.trim()) {
   console.error('--select needs a CSS selector.');
   process.exit(1);
@@ -364,6 +383,127 @@ async function chain(page, lines) {
   lines.push(`(${steps} of ${options.chain.length} clicked)`);
 }
 
+// --text (#626): every 50ms, as #533 proposed.
+const TEXT_EVERY = 50;
+const TEXT_QUIET = 5000;
+const TEXT_CAP = 30000;
+
+// Runs in the page: samples the first match's text every `every` ms, scrolls
+// it into view after a few samples, and resolves once it is quiet or capped.
+function sampleText({ selector, every, quiet, cap }) {
+  return new Promise((resolve) => {
+    const matches = document.querySelectorAll(selector);
+    const el = matches[0];
+    if (!el) {
+      resolve({ count: 0 });
+      return;
+    }
+    const label = `<${el.tagName.toLowerCase()}${el.id ? '#' + el.id : ''} ${(el.getAttribute('class') ?? '').split(' ').filter(Boolean).slice(0, 3).join('.')}>`;
+    const pseudo = () =>
+      ['::before', '::after']
+        .map((p) => {
+          const c = getComputedStyle(el, p);
+          if (!c.content || c.content === 'none' || c.content === 'normal') return null;
+          // A cover that slides off the text, or a cursor, shows in its box and colour.
+          return `${p} ${c.content} opacity ${c.opacity} left ${c.left} width ${c.width} background ${c.backgroundColor}${c.transform === 'none' ? '' : ` transform ${c.transform}`}`;
+        })
+        .filter(Boolean)
+        .concat(`class "${el.getAttribute('class') ?? ''}"`)
+        .join('; ');
+    const samples = [];
+    const animations = new Map();
+    let inView = null;
+    const start = performance.now();
+    const observer = new IntersectionObserver((entries) => {
+      if (inView === null && entries.some((e) => e.isIntersecting)) inView = performance.now();
+    });
+    observer.observe(el);
+    let scrolled = false;
+    const finish = (why) => {
+      clearInterval(timer);
+      observer.disconnect();
+      resolve({ count: matches.length, label, samples, inView, start, why, animations: [...animations.values()] });
+    };
+    const tick = () => {
+      const now = performance.now();
+      samples.push({ t: now, text: el.innerText, pseudo: pseudo() });
+      for (const a of el.getAnimations({ subtree: true })) {
+        const target = a.effect?.target;
+        const where = `${target === el ? 'itself' : target ? `<${target.tagName.toLowerCase()} ${(target.getAttribute('class') ?? '').split(' ').filter(Boolean).slice(0, 3).join('.')}>` : '?'}${a.effect?.pseudoElement ?? ''}`;
+        const timing = a.effect?.getComputedTiming?.() ?? {};
+        // The easing is on the timing or the first keyframe, depending on the browser and the kind.
+        const easing = [timing.easing, a.effect?.getKeyframes?.()[0]?.easing].find((e) => e && e !== 'linear') ?? 'linear';
+        const what = `${where}: ${a.animationName ?? a.transitionProperty ?? a.constructor.name} ${Math.round(Number(timing.duration) || 0)}ms ${easing} delay ${Math.round(Number(timing.delay) || 0)}ms x${timing.iterations}`;
+        animations.set(what, what);
+      }
+      // A few samples at rest first, then into view (instantly, past any smooth scrolling).
+      if (!scrolled && now - start >= every * 4) {
+        scrolled = true;
+        el.scrollIntoView({ block: 'center', behavior: 'instant' });
+      }
+      if (inView === null) {
+        if (scrolled && now - start > every * 4 + quiet) finish('never came into view');
+        return;
+      }
+      let last = inView;
+      for (let i = samples.length - 1; i > 0; i--) {
+        if (samples[i].text !== samples[i - 1].text || samples[i].pseudo !== samples[i - 1].pseudo) {
+          last = Math.max(samples[i].t, inView);
+          break;
+        }
+      }
+      if (now - inView >= cap) finish(`cap: ${cap}ms after it came into view, still changing`);
+      else if (now - last >= quiet) finish(`no change for ${quiet}ms`);
+    };
+    const timer = setInterval(tick, every);
+    tick();
+  });
+}
+
+// Prints --text's samples: each change with its time from coming into view.
+function printText(lines, r) {
+  lines.push('', `## Text over time: ${options.text} (every ${TEXT_EVERY}ms)`);
+  if (!r.count) {
+    lines.push('nothing matches it');
+    return;
+  }
+  lines.push(`element: ${r.label}${r.count > 1 ? ` (the first of ${r.count} matches)` : ''}`);
+  const zero = r.inView ?? r.start;
+  const at = (t) => `${Math.round(t - zero)}ms`;
+  lines.push(r.inView === null ? 'never came into view; times are from the first sample' : `came into view at ${Math.round(r.inView - r.start)}ms after the first sample; times below are from then`);
+  let prev = null;
+  const changes = [];
+  for (const s of r.samples) {
+    if (prev && s.text === prev.text && s.pseudo === prev.pseudo) {
+      prev = s;
+      continue;
+    }
+    if (!prev || s.text !== prev.text) changes.push(s);
+    lines.push(`${at(s.t)} ${JSON.stringify(s.text)}${s.pseudo ? ` [${s.pseudo}]` : ''}`);
+    prev = s;
+  }
+  const last = r.samples[r.samples.length - 1];
+  lines.push(`ended at ${at(last.t)}: ${r.why} (${r.samples.length} samples)`);
+  // Gaps between text changes after it came into view: the speed per letter.
+  const after = changes.filter((s) => r.inView !== null && s.t >= r.inView);
+  const gaps = after.slice(1).map((s, i) => Math.round(s.t - after[i].t)).sort((a, b) => a - b);
+  if (gaps.length) {
+    const mid = gaps[Math.floor(gaps.length / 2)];
+    lines.push(`text changed ${after.length - 1} times after the first change in view; gap between changes min ${gaps[0]}ms, median ${mid}ms, max ${gaps[gaps.length - 1]}ms`);
+  } else lines.push(`text changed ${Math.max(changes.length - 1, 0)} times in all`);
+  const seen = new Set();
+  let back = null;
+  for (let i = 0; i < changes.length; i++) {
+    if (seen.has(changes[i].text) && changes[i].text !== changes[i - 1]?.text) {
+      back = changes[i];
+      break;
+    }
+    seen.add(changes[i].text);
+  }
+  lines.push(back ? `went back to an earlier text at ${at(back.t)}: ${JSON.stringify(back.text)} (it repeats or erases)` : 'never went back to an earlier text');
+  lines.push(r.animations.length ? `animations on it or inside it: ${r.animations.join('; ')}` : 'no animations on it or inside it');
+}
+
 const browser = await chromium.launch();
 for (const path of paths) {
   for (const width of widths) {
@@ -371,7 +511,16 @@ for (const path of paths) {
     await openPage(page, base + path).catch(exitOnBotCheck);
     await wake(page);
 
-    const lines = [`${path} @ ${width}px`, '', '## Transitions and animations'];
+    // Before anything else hovers or scrolls the element into view (#626).
+    const textLines = [];
+    if (options.text) {
+      const sampled = await page.evaluate(sampleText, { selector: options.text, every: TEXT_EVERY, quiet: TEXT_QUIET, cap: TEXT_CAP });
+      printText(textLines, sampled);
+      console.log([`${path} @ ${width}px`, ...textLines].join('\n'));
+      await page.evaluate(() => scrollTo(0, 0));
+    }
+
+    const lines = [`${path} @ ${width}px`, ...textLines, '', '## Transitions and animations'];
     const moving = await page.evaluate(() => {
       const label = (e) => `<${e.tagName.toLowerCase()}${e.id ? '#' + e.id : ''} ${(e.getAttribute('class') ?? '').split(' ').filter(Boolean).slice(0, 3).join('.')}> "${(e.textContent || '').trim().replace(/\s+/g, ' ').slice(0, 24)}"`;
       const seen = new Map();
