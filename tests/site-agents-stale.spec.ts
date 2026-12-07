@@ -242,6 +242,7 @@ test.describe('refresh-apply.ts', () => {
     writeFileSync(file, answerJson);
     return script('.github/agents/refresh-apply.ts', { TICKET: '50', RESULT: 'success', OUTPUT_FILE: file, MAIN_SHA: 'abcdef1234567', ...env }, {
       'GET /issues/50': issue(50, { labels: names('ready-for-agent', 'in-progress', STALE, 'role:developer') }),
+      'GET /issues/50/labels': names('ready-for-agent', 'in-progress', STALE, 'role:developer'),
       ...routes,
     });
   };
@@ -267,6 +268,17 @@ test.describe('refresh-apply.ts', () => {
     expect(k.indexOf('DELETE /issues/50/labels/ready-for-agent')).toBeLessThan(k.lastIndexOf('POST /issues/50/labels'));
     expect(labelled(calls, 'ready-for-agent')).toBe(true);
     expect(labelled(calls, 'needs-human')).toBe(false);
+  });
+
+  test('edit: ready-for-agent taken off, or a stop label added, while the refresh ran keeps the ticket out of the queue', () => {
+    for (const now of [names('in-progress', STALE, 'role:developer'), names('ready-for-agent', 'in-progress', STALE, 'needs-human'), names('ready-for-agent', 'in-progress', STALE, 'needs-info')]) {
+      const { calls, stdout } = apply(answer({ outcome: 'edit', edits: [] }), {}, { 'GET /issues/50/labels': now });
+      expect(labelled(calls, 'ready-for-agent')).toBe(false);
+      expect(keys(calls)).not.toContain('DELETE /issues/50/labels/ready-for-agent');
+      expect(keys(calls)).toContain('DELETE /issues/50/labels/stale');
+      expect(keys(calls)).toContain('DELETE /issues/50/labels/in-progress');
+      expect(stdout).toContain('not queued again');
+    }
   });
 
   test('edit with nothing to fix: no body change, a comment saying so, and it starts', () => {

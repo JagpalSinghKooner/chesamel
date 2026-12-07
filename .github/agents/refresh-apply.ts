@@ -58,12 +58,23 @@ type Comment = { user: { login: string } | null; body: string | null };
 const comment = (n: number, body: string) => post(`/issues/${n}/comments`, { body });
 const close = (n: number, reason: 'completed' | 'duplicate') => post(`/issues/${n}`, { state: 'closed', state_reason: reason }, 'PATCH');
 
-/** The refresh is over: `stale` and the slot off, and `ready-for-agent` off and on, so the forwarder wakes the dispatcher. */
-async function restart() {
+/**
+ * The refresh is over: `stale` and the slot off, and `ready-for-agent` off and on, so the forwarder wakes the dispatcher.
+ * The labels are read again first: if `ready-for-agent` was taken off, or a stop label arrived, while the
+ * refresh ran, the ticket isn't queued again. Returns whether it was.
+ */
+async function restart(): Promise<boolean> {
+  const now = (await api<{ name: string }[]>(`/issues/${ticket}/labels`)).map((l) => l.name);
   await removeLabel(ticket, STALE);
   await removeLabel(ticket, IN_PROGRESS);
+  const held = !now.includes(READY) ? `\`${READY}\` was taken off` : [NEEDS_HUMAN, NEEDS_INFO].find((l) => now.includes(l));
+  if (held) {
+    say(`#${ticket}: not queued again, since ${held.startsWith('`') ? held : `\`${held}\` is on`} while the refresh ran`);
+    return false;
+  }
   await removeLabel(ticket, READY);
   await post(`/issues/${ticket}/labels`, { labels: [READY] });
+  return true;
 }
 
 async function stop(why: string) {
@@ -122,8 +133,8 @@ async function main() {
     if (r.edits.length) await post(`/issues/${ticket}`, { body: edited.body }, 'PATCH');
     if (r.outcome === 'edit') {
       await comment(ticket, refreshedComment({ edits: r.edits, summary: words, sha }));
-      await restart();
-      return say(`#${ticket}: refreshed (${r.edits.length} fact${r.edits.length === 1 ? '' : 's'} fixed); it starts at the next free slot`);
+      if (await restart()) say(`#${ticket}: refreshed (${r.edits.length} fact${r.edits.length === 1 ? '' : 's'} fixed); it starts at the next free slot`);
+      return;
     }
     await post(`/issues/${ticket}/labels`, { labels: [NEEDS_INFO] });
     await comment(ticket, contradictionComment({ decision: r.decision!, main: r.main!, summary: words, edits: r.edits, sha }));
@@ -161,8 +172,7 @@ async function main() {
   await comment(other, duplicateClosedComment({ keep: ticket, summary: words }));
   await close(other, 'duplicate');
   await comment(ticket, keptComment({ closed: other, adds: bodyQuote((await api<Full>(`/issues/${other}`)).body), restarts: true }));
-  await restart();
-  say(`#${ticket}: kept, #${other} closed as its duplicate; it starts at the next free slot`);
+  if (await restart()) say(`#${ticket}: kept, #${other} closed as its duplicate; it starts at the next free slot`);
 }
 
 try {
