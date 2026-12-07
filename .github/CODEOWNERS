@@ -2,8 +2,8 @@
 # ADR-0009 decisions 7 and 13, ADR-0011, ADR-0014). GitHub's ruleset on `main`
 # requires a code-owner review, so this file lists exactly the Project
 # Manager's list in the `Policy check` (PM_ONLY_PATHS in
-# .github/policy/policy.ts): the gates, URLs and redirects, and forms and
-# HubSpot. Nothing more, or GitHub holds a pull request the `Policy check`
+# .github/policy/policy.ts): the gates, the Slack relay (worker/, #863), URLs
+# and redirects, and forms and HubSpot. Nothing more, or GitHub holds a pull request the `Policy check`
 # already cleared on a green `Agent review` (#642); nothing less, or a gate
 # could merge without the Project Manager. tests/policy-codeowners.spec.ts
 # keeps the two in step.
@@ -22,6 +22,9 @@
 /.claude/ @JagpalSinghKooner
 /AGENTS.md @JagpalSinghKooner
 /docs/adr/ @JagpalSinghKooner
+
+# The Slack relay, the front door (#863, ADR-0016 decision 4)
+/worker/ @JagpalSinghKooner
 
 # URL or redirect changes
 /public/_redirects @JagpalSinghKooner
