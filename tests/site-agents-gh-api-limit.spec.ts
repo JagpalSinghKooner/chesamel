@@ -177,6 +177,7 @@ test('every job running gh on the job token is found', () => {
     [
       'ci.yml:preview-parity',
       'consolidation.yml:apply',
+      'coordinator-watch.yml:watch',
       'policy.yml:relay',
       'production-check.yml:check',
       'production-hold.yml:lift',
