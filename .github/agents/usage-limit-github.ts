@@ -16,7 +16,8 @@
 // it with `timeCap: true` when their model job hit its time cap, so a job cut
 // off while github.ts waited for the reset waits too (apiLimitLogTest), and
 // since #844 so does a builder's Report job when its work job hit the
-// 120-minute time cap.
+// 120-minute time cap. Since #845 the Coordinator's refresh close-out
+// (refresh-apply.ts) calls it both ways too, as coordinator-apply.ts does.
 
 import { appendFileSync } from 'node:fs';
 import { api, post, repo } from './github.ts';
