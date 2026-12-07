@@ -7,8 +7,8 @@ import { checkFollowUps, followUpDepth, openFollowUps, type Client } from '../.g
 // #634 (ADR-0013 decisions 7, 8 and 9): fewer follow-ups. A Harness Developer
 // pull request's follow-ups open `parked` with the priority its line carries;
 // any follow-up three or more deep (through the `<!-- follow-up: #n … -->`
-// chain) opens `parked` too, whatever its Role; and a measured difference
-// within 2px of position or size is at parity, so nothing opens for it.
+// chain) opens `parked` too, whatever its Role; and a size that takes the
+// standard Tailwind step nearest live's is at parity (ADR-0015), so nothing opens for it.
 
 const src = (f: string) => readFileSync(f, 'utf8');
 const line = (o: Record<string, string>) =>
