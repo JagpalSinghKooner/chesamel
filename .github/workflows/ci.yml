@@ -10,6 +10,11 @@ jobs:
   # and serving the site itself (playwright.config.ts's webServer), so the
   # slowest finishes well under its cap. `Build and test` below is the one
   # result the ruleset requires; the shards are never required by name.
+  # #792: a pull request runs only the tests it touches ("What to test?"),
+  # in shard 1; shards 2 and 3 then skip their slow steps and pass. The full
+  # suite runs on every push to main, after each merge, and main-red.yml
+  # opens a ticket when it fails. ci.yml runs a pull request's own code, so it
+  # holds no secret (#791): the ticket is opened from main-red.yml instead.
   shard:
     name: Test shard ${{ matrix.shard }} of 3
     runs-on: ubuntu-latest
@@ -58,19 +63,34 @@ jobs:
         run: |
           rule=.main-rules/.github/agents/docs-only-check.ts
           if [ -f "$rule" ]; then node "$rule"; else echo "only=false" >> "$GITHUB_OUTPUT"; fi
+
+      # #792: a pull request runs only the tests it touches; main's copy of
+      # the rule decides (.github/agents/test-selection.ts), from git, with no
+      # API call. mode=list runs $SELECTION_FILE in shard 1 only; site=false
+      # needs no site build, browser=false no browser. A push to main, any
+      # doubt, or a main without the rule gives mode=full: every test, 3 shards.
+      - name: What to test?
+        id: select
+        if: steps.docs.outputs.only != 'true'
+        env:
+          SELECTION_FILE: ${{ runner.temp }}/selected-tests.txt
+        run: |
+          rule=.main-rules/.github/agents/test-selection-check.ts
+          if [ "$GITHUB_EVENT_NAME" = pull_request ] && [ -f "$rule" ]; then node "$rule"; else echo "mode=full" >> "$GITHUB_OUTPUT"; fi
           rm -rf .main-rules
 
       - run: npm ci
-        if: steps.docs.outputs.only != 'true'
+        if: steps.docs.outputs.only != 'true' && (steps.select.outputs.mode != 'list' || matrix.shard == 1)
 
-      # Whole-repo checks take seconds, so they run once, in shard 1.
+      # Whole-repo checks take seconds, so they run once, in shard 1, and
+      # only when the site may have changed (#792: not for the engine alone).
       - run: npm run check
-        if: steps.docs.outputs.only != 'true' && matrix.shard == 1
+        if: steps.docs.outputs.only != 'true' && matrix.shard == 1 && (steps.select.outputs.mode != 'list' || steps.select.outputs.site == 'true')
 
       # ADR-0005's Toolkit rules: no inline svg, hex, stray @keyframes or
       # arbitrary sizes in our Components and layouts. Prints file and line.
       - run: npm run check:toolkit
-        if: steps.docs.outputs.only != 'true' && matrix.shard == 1
+        if: steps.docs.outputs.only != 'true' && matrix.shard == 1 && (steps.select.outputs.mode != 'list' || steps.select.outputs.site == 'true')
 
       # #164 Q5: Ubuntu's mirror has served Chromium's font packages at 43 kB/s
       # (6 minutes), so the browser and the .deb files apt downloads are cached,
@@ -79,14 +99,14 @@ jobs:
       # The runner image's name and weekly version, so a new image starts afresh.
       - name: Playwright version and runner image
         id: pw
-        if: steps.docs.outputs.only != 'true'
+        if: steps.docs.outputs.only != 'true' && (steps.select.outputs.mode != 'list' || (matrix.shard == 1 && steps.select.outputs.browser == 'true'))
         run: |
           echo "version=$(npx playwright --version | awk '{print $2}')" >> "$GITHUB_OUTPUT"
           echo "image=$ImageOS-$ImageVersion" >> "$GITHUB_OUTPUT"
 
       - name: Restore the browser cache
         id: browser-cache
-        if: steps.docs.outputs.only != 'true'
+        if: steps.docs.outputs.only != 'true' && (steps.select.outputs.mode != 'list' || (matrix.shard == 1 && steps.select.outputs.browser == 'true'))
         uses: actions/cache/restore@v6
         with:
           path: |
@@ -95,7 +115,7 @@ jobs:
           key: playwright-${{ runner.os }}-${{ runner.arch }}-${{ steps.pw.outputs.image }}-${{ steps.pw.outputs.version }}
 
       - name: Hand apt the cached packages
-        if: steps.docs.outputs.only != 'true'
+        if: steps.docs.outputs.only != 'true' && (steps.select.outputs.mode != 'list' || (matrix.shard == 1 && steps.select.outputs.browser == 'true'))
         run: |
           echo 'APT::Keep-Downloaded-Packages "true";' | sudo tee /etc/apt/apt.conf.d/99keep-debs > /dev/null
           sudo rm -f /etc/apt/apt.conf.d/docker-clean
@@ -103,7 +123,7 @@ jobs:
 
       # #132 Q4: Ubuntu's package servers sometimes time out (#25), so up to 3 tries.
       - name: Install Chromium (up to 3 tries)
-        if: steps.docs.outputs.only != 'true'
+        if: steps.docs.outputs.only != 'true' && (steps.select.outputs.mode != 'list' || (matrix.shard == 1 && steps.select.outputs.browser == 'true'))
         run: |
           for try in 1 2 3; do
             npx playwright install --with-deps chromium && exit 0
@@ -112,7 +132,7 @@ jobs:
           exit 1
 
       - name: Keep the downloaded packages
-        if: steps.docs.outputs.only != 'true' && steps.browser-cache.outputs.cache-hit != 'true'
+        if: steps.docs.outputs.only != 'true' && (steps.select.outputs.mode != 'list' || (matrix.shard == 1 && steps.select.outputs.browser == 'true')) && steps.browser-cache.outputs.cache-hit != 'true'
         run: |
           mkdir -p ~/.cache/playwright-debs
           if compgen -G '/var/cache/apt/archives/*.deb' > /dev/null; then cp /var/cache/apt/archives/*.deb ~/.cache/playwright-debs/; fi
@@ -120,7 +140,7 @@ jobs:
 
       # Three shards may miss at once; the later saves only warn that it exists.
       - name: Save the browser cache
-        if: steps.docs.outputs.only != 'true' && steps.browser-cache.outputs.cache-hit != 'true'
+        if: steps.docs.outputs.only != 'true' && (steps.select.outputs.mode != 'list' || (matrix.shard == 1 && steps.select.outputs.browser == 'true')) && steps.browser-cache.outputs.cache-hit != 'true'
         uses: actions/cache/save@v6
         with:
           path: |
@@ -132,11 +152,21 @@ jobs:
       # smoke, axe and URL parity tests, with 2 workers (#145). The third is
       # every third test (#164 Q4: --shard's contiguous slices ran 10.3, 6.1
       # and 1.6 minutes); if that list can't be made, --shard instead.
+      # #792: mode=list runs only the touched tests, here in shard 1, with no
+      # build or server when site=false (NO_WEB_SERVER=1).
       - name: Run this shard's tests
-        if: steps.docs.outputs.only != 'true'
+        if: steps.docs.outputs.only != 'true' && (steps.select.outputs.mode != 'list' || matrix.shard == 1)
         env:
           SHARD: ${{ matrix.shard }}
+          MODE: ${{ steps.select.outputs.mode }}
+          SITE: ${{ steps.select.outputs.site }}
+          SELECTION_FILE: ${{ runner.temp }}/selected-tests.txt
         run: |
+          if [ "$MODE" = list ]; then
+            if ! [ -s "$SELECTION_FILE" ]; then echo "No test is touched by this pull request, so none ran (#792)."; exit 0; fi
+            if [ "$SITE" = true ]; then npm test -- --test-list="$SELECTION_FILE"; else NO_WEB_SERVER=1 npm test -- --test-list="$SELECTION_FILE"; fi
+            exit
+          fi
           list="$RUNNER_TEMP/shard-tests.txt"
           if node scripts/test-shard.ts "$SHARD" 3 "$list"; then
             npm test -- --test-list="$list"
@@ -148,6 +178,10 @@ jobs:
       - name: Docs only, so nothing to build or test
         if: steps.docs.outputs.only == 'true'
         run: echo "Only Markdown docs changed (#132), so the build and tests were skipped." >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Touched tests ran in shard 1
+        if: steps.select.outputs.mode == 'list' && matrix.shard != 1
+        run: echo "This pull request runs only the tests it touches, all in shard 1 (#792), so this shard had nothing to run." >> "$GITHUB_STEP_SUMMARY"
 
       - uses: actions/upload-artifact@v7
         if: failure()
