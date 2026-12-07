@@ -58,7 +58,9 @@ const beacon = cloudflareBeacon(CLOUDFLARE_WEB_ANALYTICS_TOKEN);
       // Marks elements as they come into view: every Section after the first fades
       // in (global.css), and the brandmark rings turn once (BrandmarkRings).
       // Inline, so it runs with the page and never leaves Sections hidden waiting
-      // for a bundle.
+      // for a bundle. global.css hides the same Sections (by place) from their
+      // first paint, so `data-reveal` arriving here changes nothing a visitor
+      // saw: a Section is never shown, then hidden, on a slow page (#718).
       {
       for (const section of document.querySelectorAll('main > :not(:first-child)')) section.dataset.reveal = '';
       const observer = new IntersectionObserver(
