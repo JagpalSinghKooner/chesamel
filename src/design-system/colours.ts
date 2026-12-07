@@ -184,7 +184,6 @@ export const roleGroups: RoleGroup[] = [
       { swatch: 'bg-team-photo-hover', use: 'The Team Member photo, hovered (ticket 289).' },
       { swatch: 'bg-rule-on-dark', use: 'Rules between rows on dark: header menu, cookie bar, hero panel.' },
       { swatch: 'bg-divider-on-dark', use: 'Rules above list items and cards on a dark band.' },
-      { swatch: 'bg-chip-border-on-dark', use: 'Country chips on "Where we are".' },
       { swatch: 'bg-control-border-on-dark', use: 'Borders of small controls on dark: Pager, Slider, hero pause, Qatar.' },
       { swatch: 'bg-control-on-dark', use: 'The header’s controls and menu links, and their hover.' },
       { swatch: 'bg-control-on-dark-hover', use: 'Those controls, hovered.' },

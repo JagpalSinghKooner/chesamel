@@ -53,7 +53,7 @@ test.describe('Team Member photo hover', () => {
 
   test('the rings turn for ever, 8 seconds a turn, linear', async ({ page }) => {
     const timings = await frame(page)
-      .locator('.brandmark-rings path')
+      .locator('[data-component="brandmark-rings"] path')
       .first()
       .evaluate((path) => path.getAnimations().map((a) => a.effect!.getComputedTiming()));
     expect(timings.length).toBe(1);
@@ -67,7 +67,7 @@ test.describe('Team Member photo rings under prefers-reduced-motion', () => {
   test('stay still', async ({ page }) => {
     await page.emulateMedia({ reducedMotion: 'reduce' });
     await page.goto('/who-we-are/our-team/');
-    const animations = await frame(page).locator('.brandmark-rings path').first().evaluate((path) => path.getAnimations().length);
+    const animations = await frame(page).locator('[data-component="brandmark-rings"] path').first().evaluate((path) => path.getAnimations().length);
     expect(animations).toBe(0);
   });
 });

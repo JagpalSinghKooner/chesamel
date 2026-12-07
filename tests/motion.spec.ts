@@ -62,7 +62,7 @@ test.describe('with motion', () => {
   test('the brandmark rings stop turning within 5 seconds', async ({ page }) => {
     await page.goto('/who-we-are/');
     const timings = await page
-      .locator('[data-component="page-hero"] .brandmark-rings path')
+      .locator('[data-component="page-hero"] [data-component="brandmark-rings"] path')
       .first()
       .evaluate((path) => path.getAnimations().map((a) => a.effect!.getComputedTiming()));
     expect(timings.length).toBeGreaterThan(0);
@@ -111,7 +111,7 @@ test.describe('under prefers-reduced-motion', () => {
 
   test('the brandmark rings stay still', async ({ page }) => {
     await page.goto('/who-we-are/');
-    const animations = await page.locator('.brandmark-rings path').first().evaluate((path) => path.getAnimations().length);
+    const animations = await page.locator('[data-component="brandmark-rings"] path').first().evaluate((path) => path.getAnimations().length);
     expect(animations).toBe(0);
   });
 });

@@ -212,22 +212,18 @@ test('every job running gh on the job token is found', () => {
       'production-hold.yml:policy',
       'review.yml:policy',
       'review.yml:usage-limit',
-      'role-content-writer.yml:report',
+      // #806: the Role workflows' Report and Apply jobs count the work job's
+      // own times, so they run no gh on the job token.
       'role-content-writer.yml:review-again', // #793
       'role-content-writer.yml:usage-limit',
-      'role-coordinator.yml:apply',
       'role-coordinator.yml:preview',
       'role-coordinator.yml:request-done',
       'role-coordinator.yml:usage-limit',
-      'role-designer.yml:apply',
       'role-designer.yml:usage-limit',
-      'role-developer.yml:report',
       'role-developer.yml:review-again', // #793
       'role-developer.yml:usage-limit',
-      'role-harness-developer.yml:report',
       'role-harness-developer.yml:review-again', // #793
       'role-harness-developer.yml:usage-limit',
-      'role-seo-specialist.yml:report',
       'role-seo-specialist.yml:review-again', // #793
       'role-seo-specialist.yml:usage-limit',
     ].sort(),
@@ -269,7 +265,8 @@ test("CI's Preview wait polls every 60 seconds and waits at most 5 minutes for a
 test('a failed time-cap read never writes GitHub\'s error into $GITHUB_OUTPUT (#586, PR #580)', () => {
   const reads = found.flatMap((j) => j.steps.filter((s) => s.includes('minutes=$(gh api')).map((s) => ({ id: j.id, s })));
   // #790: the verdict's read went; it now counts from the review job's own times.
-  expect(reads.length).toBe(7);
+  // #806: so did the six Role workflows'; only Consolidation's is left.
+  expect(reads.map((r) => r.id)).toEqual(['consolidation.yml:apply']);
   for (const { id, s } of reads) {
     // `x=$(gh … || echo 0)` kept gh's error body and appended 0; this drops it.
     expect(s, id).toMatch(/minutes=\$\(gh api [^\n]*'\) \|\| minutes=0\n/);
