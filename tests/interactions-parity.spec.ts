@@ -95,12 +95,20 @@ test.describe('"How we work" button (Pillar pages)', () => {
 });
 
 test('What We Do: Our Group Brands has its text under the heading at every width', async ({ page }) => {
+  // The band is a scroll-reveal Section: on a slow load it can still be
+  // sliding into its hidden place when the page has loaded, so two separate
+  // reads caught it 1 or 2px apart (31 or 32px, #556). Reduced motion keeps it
+  // still, and one evaluate reads both boxes from the same frame.
+  await page.emulateMedia({ reducedMotion: 'reduce' });
   for (const width of [1440, 390]) {
     await page.setViewportSize({ width, height: 900 });
     await page.goto('/what-we-do/');
     const band = page.locator('[data-component="section-brands"]');
-    const heading = await box(band.getByRole('heading', { level: 2, name: 'Our Group Brands' }));
-    const text = await box(band.getByText('Discover the brands that strengthen our network.'));
+    await expect(band.getByRole('heading', { level: 2, name: 'Our Group Brands' })).toHaveCount(1);
+    const { heading, text } = await band.evaluate((b) => {
+      const p = [...b.querySelectorAll('p')].find((e) => e.textContent?.includes('Discover the brands that strengthen our network.'))!;
+      return { heading: b.querySelector('h2')!.getBoundingClientRect().toJSON(), text: p.getBoundingClientRect().toJSON() };
+    });
     expect(text.x).toBe(heading.x);
     // Live's 30px under the heading.
     expect(Math.round(text.y - (heading.y + heading.height))).toBe(30);
