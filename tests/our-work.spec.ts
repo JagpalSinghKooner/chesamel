@@ -169,7 +169,15 @@ test.describe('Case Study slider', () => {
         if (document.readyState === 'interactive') document.documentElement.dir = 'rtl';
       });
     });
-    await page.setViewportSize({ width: 400, height: 800 });
+    // Hold the page still for the viewport checks below (#903): the whole
+    // slider band fits in the window, and it isn't still sliding in from its
+    // reveal, so clicking Next never scrolls the page first. In an 800px
+    // window, or mid-reveal, Playwright scrolled the page before clicking, by
+    // a different amount each run, and the card checked below was cut off at
+    // the top. The slides then jump instead of gliding; where they stop
+    // doesn't change.
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await page.setViewportSize({ width: 400, height: 1200 });
     await page.goto('/industries/finance/');
     const s = slider(page);
     await s.scrollIntoViewIfNeeded();

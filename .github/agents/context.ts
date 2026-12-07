@@ -10,6 +10,7 @@ import { dirname } from 'node:path';
 import { BOT, PROJECT_MANAGER, isTrusted } from './engine.ts';
 import { all, api, HttpError, type Issue } from './github.ts';
 import { parentSection, type Comment, type ParentIssue, type SubIssue } from './context-rules.ts';
+import { readWhyRed } from './red-check-github.ts';
 
 const ticket = Number(process.env.TICKET);
 const role = process.env.ROLE ?? '';
@@ -62,6 +63,7 @@ let review = '';
 // never costs a counted review. `body_before` and the review stay fix-only:
 // the Follow-ups kept check runs on fix runs alone (out of scope on #418).
 let prBody = '';
+let whyRed = '';
 if ((mode === 'fix' || mode === 'rebase') && pr) {
   const pull = await api<{ head: { sha: string }; user: { login: string } | null; body: string | null }>(`/pulls/${pr}`);
   const head = pull.head.sha;
@@ -75,6 +77,10 @@ if ((mode === 'fix' || mode === 'rebase') && pr) {
     review = latest
       ? `${latest.body.trim().replace(/^## /, `## The latest review of ${head.slice(0, 7)}: `)}`
       : `## No \`Agent review\` on ${head.slice(0, 7)} yet\n\nThis fix run comes from the Project Manager's restart (Q3): their latest comment on the ticket is your input.`;
+    // #867: a red CI check's failure itself (the failing tests and their
+    // errors, else the failed step's last log lines; a red Cloudflare Pages
+    // by its check run's title and summary), read with the job's own token.
+    whyRed = await readWhyRed(head, process.env.JOB_TOKEN);
   }
 }
 
@@ -91,6 +97,7 @@ const parts = [
   `Written by a workflow step (#17). This file is the only place to read the ticket and its comments: never use \`gh issue view\`, \`gh api\` or the web.`,
   `## Your job this run\n\n${job}`,
   ...(review ? [review] : []),
+  ...(whyRed ? [whyRed] : []),
   ...(prBody
     ? [
         `## Pull request #${pr}'s current body\n\n${bodyHow}\n\n\`\`\`\`\`markdown\n${prBody}\n\`\`\`\`\``,
