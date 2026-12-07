@@ -121,11 +121,19 @@ const arrowClass = 'size-4 rtl:-scale-x-100 group-data-[orientation=vertical]/ca
 <script>
   import type { EmblaCarouselType } from 'embla-carousel';
 
+  type SliderRoot = HTMLElement & { __fulldevCarouselApi?: EmblaCarouselType };
+
+  // Each slider is set up once, whichever of the two starts below comes first.
+  const started = new WeakSet<SliderRoot>();
+
   // Fulldev's Carousel starts Embla and hands it over on `carousel:init`; this
   // adds the counter and progress bar and shows the controls.
-  for (const slider of document.querySelectorAll<HTMLElement & { __fulldevCarouselApi?: EmblaCarouselType }>('[data-slider]')) {
-    slider.addEventListener('carousel:init', () => {
-      const api = slider.__fulldevCarouselApi!;
+  for (const slider of document.querySelectorAll<SliderRoot>('[data-slider]')) {
+    const setUp = () => {
+      const found = slider.__fulldevCarouselApi;
+      if (!found || started.has(slider)) return;
+      started.add(slider);
+      const api: EmblaCarouselType = found;
       // A slider without controls (#484): the row stops scrolling natively,
       // so its tab stop goes, and the arrow keys, drag and focus move it.
       if (!slider.querySelector('[data-controls]')) {
@@ -187,6 +195,12 @@ const arrowClass = 'size-4 rtl:-scale-x-100 group-data-[orientation=vertical]/ca
       slider.querySelector('[data-native-scroll]')?.removeAttribute('tabindex');
       slider.dataset.ready = '';
       update();
-    });
+    };
+    // If the Carousel hasn't started yet, wait for its event.
+    slider.addEventListener('carousel:init', setUp);
+    // #579: the Carousel sends `carousel:init` once, in an animation frame.
+    // When this script runs after that frame, the event has gone for good, so
+    // set up now from the Carousel's API if it is already there.
+    setUp();
   }
 </script>
