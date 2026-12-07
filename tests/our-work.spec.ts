@@ -50,7 +50,8 @@ test.describe('Our Work', () => {
     await expect(hack).toHaveAttribute('href', '/case-studies/hackathons-for-google-cloud/');
     await expect(hack).toContainText('Marketing Engine');
     await expect(hack).toContainText('/ Google Cloud');
-    expect(await hack.locator('img').evaluate((img: HTMLImageElement) => img.getAttribute('src'))).toMatch(/^\/wp-content\/uploads\//);
+    // The upload, resized to a WebP by Astro's image pipeline (#220).
+    expect(await hack.locator('img').evaluate((img: HTMLImageElement) => img.getAttribute('src'))).toMatch(/^\/_astro\/.+\.webp$/);
     await page.goto(`${OUR_WORK}?pillar=bi-data-analytics`);
     await expect(card(page, biFinance)).toBeVisible();
     await expect(card(page, biFinance)).not.toContainText('/ Google Cloud');

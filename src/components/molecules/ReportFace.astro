@@ -8,12 +8,16 @@
 import Icon from '../atoms/Icon.astro';
 import Logo from '../atoms/Logo.astro';
 import { zoomImage } from '../lib/card';
+import { servePhoto } from '../../lib/photo';
 
 interface Props {
   image: { src: string; alt: string };
 }
 
 const { image } = Astro.props;
+// A 160px circle at most (#220); a landscape cover fills it at up to about
+// 320px wide.
+const img = await servePhoto(image.src, '320px', 320);
 ---
 
 {/* The logos carry their clear space as padding; the negative margins line their marks up with the edges, as on live. */}
@@ -27,5 +31,5 @@ const { image } = Astro.props;
   <Icon name="arrow-right" class="size-5 rtl:-scale-x-100" />
 </p>
 <div class="absolute -end-5 -bottom-8 -z-10 size-36 overflow-hidden rounded-full lg:size-40">
-  <img src={image.src} alt="" loading="lazy" class={zoomImage} />
+  <img src={img.src} srcset={img.srcset} sizes={img.sizes} alt="" loading="lazy" class={zoomImage} />
 </div>

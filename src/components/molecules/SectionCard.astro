@@ -23,6 +23,7 @@ import { textLink } from '../lib/button';
 import { textOn, type OnBand } from '../lib/tone';
 import { cardIllustrations, isCardIllustration } from '../../design-system/card-icons';
 import type { Section } from '../../content/page-schemas';
+import { servePhoto } from '../../lib/photo';
 
 interface Props {
   item: Extract<Section, { type: 'cards' }>['items'][number];
@@ -67,11 +68,14 @@ const headingSize = box
       ? [looks['heading-3'], 'text-xl leading-none lg:text-2xl']
       : heading3Small;
 const textSize = benefit && 'text-sm leading-normal lg:text-base';
+// A card's picture is an icon, 128px at most (a wide one 56px tall), so never
+// wider than 256px (#220). An SVG comes back as it was.
+const img = item.image ? await servePhoto(item.image.src, '256px', 256) : undefined;
 ---
 
 <article class:list={['flex h-full', shapes[variant]]}>
   {box && <BrandmarkRings on="band" class="absolute -end-36 -bottom-56 -z-10 size-96" />}
-  {item.image && <img src={item.image.src} alt={item.image.alt} loading="lazy" class:list={[iconSize, 'shrink-0 self-start object-contain']} />}
+  {item.image && img && <img src={img.src} srcset={img.srcset} sizes={img.sizes} alt={item.image.alt} loading="lazy" class:list={[iconSize, 'shrink-0 self-start object-contain']} />}
   {illustration && <img src={illustration} alt="" aria-hidden="true" width="125" height="125" loading="lazy" class:list={[iconSize, 'shrink-0 self-start']} data-card-illustration />}
   {iconName && <Icon name={iconName} class:list={[iconSize, 'shrink-0', dark ? 'text-inverse' : 'text-heading']} stroke-width={1.25} />}
   {/* A step's heading starts 16px into the text, as live's (its h4's top margin), so it sits that far below the drawing's top. */}

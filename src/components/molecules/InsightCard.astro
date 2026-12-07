@@ -13,6 +13,7 @@ import { brandCard, brandCardContent, zoomImageSoft } from '../lib/card';
 import { heading3Small, looks, type HeadingLevel } from '../lib/heading';
 import { pillarLabels, type PillarSlug } from '../../data/taxonomy';
 import { labelAccents } from '../../data/pillars';
+import { servePhoto } from '../../lib/photo';
 
 interface Props {
   href: string;
@@ -25,14 +26,17 @@ interface Props {
 }
 
 const { href, title, image, pillar, action, headingLevel = 3 } = Astro.props;
+// A third of the 1280px column from 1024px, half from 640px, else the full
+// width (#220).
+const img = image ? await servePhoto(image.src, '(min-width: 1024px) 430px, (min-width: 640px) 50vw, 100vw', 640) : undefined;
 ---
 
 <article class="h-full">
   <Card as="a" href={href} class:list={[brandCard, focusOutline, 'group h-full border border-border bg-panel hover:border-primary transition-colors duration-300 focus-visible:outline-focus']} data-component="insight-card">
     {
-      image ? (
+      img ? (
         <div class="aspect-video overflow-hidden">
-          <img src={image.src} alt="" class={zoomImageSoft} loading="lazy" />
+          <img src={img.src} srcset={img.srcset} sizes={img.sizes} alt="" class={zoomImageSoft} loading="lazy" />
         </div>
       ) : (
         <div aria-hidden="true" class="aspect-video w-full bg-surface" />

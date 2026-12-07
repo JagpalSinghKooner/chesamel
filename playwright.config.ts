@@ -45,6 +45,8 @@ export default defineConfig({
         command: `npm run build && npm run serve -- ${PORT}`,
         url: `http://localhost:${PORT}`,
         reuseExistingServer: false,
-        timeout: 120_000,
+        // The build resizes every photo a page shows (#220): over a minute on
+        // a fresh checkout, with no image cache.
+        timeout: 360_000,
       },
 });

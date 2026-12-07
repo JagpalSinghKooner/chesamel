@@ -12,9 +12,11 @@ for (const path of ['/who-we-are/', '/who-we-are/network/']) {
   test(`${path} Join us photo of Izaac has live's alt text`, async ({ page }) => {
     await page.goto(path);
     const strip = page.locator('[data-component="section-join-us"]');
-    const photos = strip.locator('img[src="/wp-content/uploads/2024/11/Izaac-Chong.png"]');
+    // Izaac-Chong.png, resized to a WebP by Astro's image pipeline (#220).
+    const izaac = 'img[src^="/_astro/Izaac-Chong."][src$=".webp"]';
+    const photos = strip.locator(izaac);
     await expect(photos.first()).toHaveAttribute('alt', 'Izaac Chong');
     await expect(strip.locator('img[alt="Izaac Nicholas Chong"]')).toHaveCount(0);
-    await expect(strip.locator('[aria-hidden="true"] img[src="/wp-content/uploads/2024/11/Izaac-Chong.png"]')).toHaveAttribute('alt', '');
+    await expect(strip.locator(`[aria-hidden="true"] ${izaac}`)).toHaveAttribute('alt', '');
   });
 }

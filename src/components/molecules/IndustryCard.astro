@@ -11,6 +11,7 @@ import { focusOutline } from '../lib/button';
 import { brandCard, brandCardContent, zoomImageSoft } from '../lib/card';
 import { heading3Small, type HeadingLevel } from '../lib/heading';
 import { industryAddress, type Industry } from '../../content/case-studies';
+import { servePhoto } from '../../lib/photo';
 
 interface Props {
   industry: Industry;
@@ -21,6 +22,8 @@ interface Props {
 const { industry, headingLevel = 3, tone = 'light' } = Astro.props;
 const { title, card } = industry.data;
 const dark = tone === 'dark';
+// A fifth of the row from 1024px, half from 640px, else the full width (#220).
+const img = await servePhoto(card.image.src, '(min-width: 1024px) 320px, (min-width: 640px) 50vw, 100vw', 640);
 ---
 
 <article class="h-full">
@@ -31,7 +34,7 @@ const dark = tone === 'dark';
     data-component="industry-card"
   >
     <div class="aspect-4/3 overflow-hidden">
-      <img src={card.image.src} alt={card.image.alt} loading="lazy" class={zoomImageSoft} />
+      <img src={img.src} srcset={img.srcset} sizes={img.sizes} alt={card.image.alt} loading="lazy" class={zoomImageSoft} />
     </div>
     <CardContent class:list={[brandCardContent, 'block p-5']}>
       <Heading level={headingLevel} class:list={[heading3Small, 'group-hover:underline group-focus-visible:underline', dark && 'text-inverse']}>{title}</Heading>

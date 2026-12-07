@@ -160,7 +160,8 @@ test.describe('News', () => {
     await expect(flex.locator('[data-tag]')).toHaveCSS('color', 'rgb(169, 92, 56)');
     await expect(flex.locator('time')).toHaveText('October 1, 2026');
     await expect(flex).toContainText(/\d+ min/);
-    await expect(flex.locator('img')).toHaveAttribute('src', /^\/wp-content\/uploads\//);
+    // The upload, resized to a WebP by Astro's image pipeline (#220).
+    await expect(flex.locator('img')).toHaveAttribute('src', /^\/_astro\/.+\.webp$/);
   });
 
   test('combines both filters, and a filtered address can be shared', async ({ page }) => {

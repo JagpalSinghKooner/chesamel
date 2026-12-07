@@ -40,6 +40,7 @@
 import type { HTMLAttributes } from 'astro/types';
 import Band from '../atoms/Band.astro';
 import { gutters, spacing, tones, type BandTone, type Spacing } from '../lib/layout';
+import { servePhoto } from '../../lib/photo';
 
 type Props = Omit<HTMLAttributes<'section'>, 'aria-labelledby' | 'aria-label'> & {
   startTone?: BandTone;
@@ -102,6 +103,9 @@ const content = (side: 'start' | 'end') => [
 ];
 const [startBox, startInner] = content('start');
 const [endBox, endInner] = content('end');
+// The photo takes half the screen at most from 768px (1024px by default), the
+// full width below it (#220).
+const img = image ? await servePhoto(image.src, `(min-width: ${fromMd ? 768 : 1024}px) 50vw, 100vw`, 1280) : undefined;
 ---
 
 <Band {...name} space="none"class:list={narrowPhoto ? beside.row : 'grid lg:grid-cols-2'} {...rest}>
@@ -116,7 +120,7 @@ const [endBox, endInner] = content('end');
         </div>
         {/* On phones live's photo is 466px tall (here Tailwind's tallest step, ADR-0015), under the content or above it; beside it, the band's full height. */}
         <div class:list={['relative', beside.photo, photoWidths[photoWidth], photoOrder]}>
-          <img src={image.src} alt={image.alt} loading="lazy" class="absolute inset-0 size-full object-cover" />
+          <img src={img?.src} srcset={img?.srcset} sizes={img?.sizes} alt={image.alt} loading="lazy" class="absolute inset-0 size-full object-cover" />
         </div>
       </>
     ) : (

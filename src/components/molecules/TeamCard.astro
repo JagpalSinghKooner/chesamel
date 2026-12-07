@@ -23,6 +23,7 @@ import Heading from '../atoms/Heading.astro';
 import Icon from '../atoms/Icon.astro';
 import Prose from '../atoms/Prose.astro';
 import { brandCard } from '../lib/card';
+import { servePhoto } from '../../lib/photo';
 import { focusOutline } from '../lib/button';
 import type { HeadingLevel } from '../lib/heading';
 import type { TeamMember } from '../../content/pages';
@@ -35,6 +36,9 @@ interface Props {
 const { member, headingLevel = 3, bio = false } = Astro.props;
 const { name, role, photo, linkedin, email } = member.data;
 const { Content } = await render(member);
+// A quarter of the 1280px column from 1280px, a third from 1024px, half from
+// 640px, else most of the width (#220).
+const img = await servePhoto(photo.src, '(min-width: 1280px) 304px, (min-width: 1024px) 33vw, (min-width: 640px) 50vw, 85vw', 640);
 const hasBio = bio && (member.body ?? '').trim().length > 0;
 // The bio opens and closes by animating its height to and from `auto` over
 // 300ms `ease` (#94), its content shown until it has closed. A browser
@@ -52,7 +56,7 @@ const iconButton = [focusOutline, 'grid size-14 place-items-center bg-icon-butto
 <Card as="article" class:list={[brandCard, 'h-full gap-10 text-body']} data-component="team-card">
   <div class="group/photo relative overflow-hidden border border-border-strong transition-colors duration-300 ease-team-photo hover:bg-team-photo-hover" data-team-photo>
     <BrandmarkRings on="photo" spin class="pointer-events-none absolute start-1/12 top-1/6 size-7/5 opacity-0 transition-opacity duration-300 ease-team-photo group-hover/photo:opacity-100" />
-    <img src={photo.src} alt="" loading="lazy" class="relative aspect-square w-full object-cover" />
+    <img src={img.src} srcset={img.srcset} sizes={img.sizes} alt="" loading="lazy" class="relative aspect-square w-full object-cover" />
     {
       (linkedin || email) && (
         <div class="absolute start-3 bottom-3 flex gap-2.5">

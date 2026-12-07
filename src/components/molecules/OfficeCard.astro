@@ -26,6 +26,7 @@ import { focusOutline } from '../lib/button';
 import type { HeadingLevel } from '../lib/heading';
 import { qatarLink } from '../../data/site';
 import type { Office } from '../../content/pages';
+import { servePhoto } from '../../lib/photo';
 
 interface Props {
   office: Office;
@@ -33,6 +34,9 @@ interface Props {
 }
 const { office, headingLevel = 3 } = Astro.props;
 const href = office.data.countryCode === 'QA' ? qatarLink.href : undefined;
+// A third of the 1280px column from 1024px, half from 768px, else the full
+// width (#220).
+const img = office.data.image ? await servePhoto(office.data.image.src, '(min-width: 1024px) 430px, (min-width: 768px) 50vw, 100vw', 768) : undefined;
 ---
 
 <Card as="article" class:list={[brandCard, 'relative h-full bg-panel']} data-office={office.data.country} data-component="office-card" data-linked={href ? '' : undefined}>
@@ -40,7 +44,7 @@ const href = office.data.countryCode === 'QA' ? qatarLink.href : undefined;
     office.data.image && (
       <div class="aspect-21/9 overflow-hidden">
         {/* Live's 11/5 on the nearest common ratio, 21/9 (ADR-0015 decision 10, #754). */}
-        <img src={office.data.image.src} alt={office.data.image.alt} loading="lazy" class="h-52 w-full object-cover" />
+        <img src={img?.src} srcset={img?.srcset} sizes={img?.sizes} alt={office.data.image.alt} loading="lazy" class="h-52 w-full object-cover" />
       </div>
     )
   }

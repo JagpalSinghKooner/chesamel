@@ -11,12 +11,16 @@ interface Props {
   class?: string;
 }
 
+import { servePhoto } from '../../lib/photo';
+
 const { id, title, poster, class: className } = Astro.props;
+// The player is never wider than an Insight's column, about 900px (#220).
+const img = poster ? await servePhoto(poster, '(min-width: 1024px) 900px, 100vw', 1024) : undefined;
 ---
 
 <div class:list={['relative aspect-video w-full bg-band-dark', className]} data-component="video-player">
   <a href={`https://www.youtube.com/watch?v=${id}`} data-video={id} data-title={title} class="group absolute inset-0 flex items-center justify-center">
-    {poster && <img src={poster} alt="" class="absolute inset-0 size-full object-cover opacity-70 group-hover:opacity-50" />}
+    {img && <img src={img.src} srcset={img.srcset} sizes={img.sizes} alt="" class="absolute inset-0 size-full object-cover opacity-70 group-hover:opacity-50" />}
     <span class="relative inline-flex items-center gap-3 bg-primary px-5 py-3 font-semibold text-inverse" data-pagefind-ignore>
       <span aria-hidden="true">▶</span> Play video<span class="sr-only">: {title}</span>
     </span>
