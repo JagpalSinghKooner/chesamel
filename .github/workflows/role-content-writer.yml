@@ -54,7 +54,11 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 120 # Q5; hitting it ends in needs-human (report job)
     environment: agents
-    permissions: {}
+    # #867: the job's own token reads a red check's runs, annotations and log
+    # for the context step only (JOB_TOKEN there); the model never gets it.
+    permissions:
+      actions: read
+      checks: read
     outputs:
       skipped: ${{ steps.guard.outputs.skipped }}
       cap: ${{ steps.cap.outputs.cap }}
@@ -165,6 +169,7 @@ jobs:
           PR_NUMBER: ${{ steps.guard.outputs.pr }}
           BRANCH: ${{ steps.guard.outputs.branch }}
           OUT: .site-agent/context.md
+          JOB_TOKEN: ${{ github.token }} # #867: why a fix round's check is red
         run: node .github/agents/context.ts
 
       - name: Allowed commands
