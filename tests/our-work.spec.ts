@@ -129,7 +129,8 @@ test.describe('Case Study page', () => {
     await page.goto('/case-studies/business-intelligence-in-finance/');
     const img = page.locator('[data-case-study-body] img').first();
     await img.scrollIntoViewIfNeeded();
-    await expect(img).toHaveAttribute('src', /-1024x576\.png$/);
+    // Since #888 a body photo is a resized WebP copy of the upload, named after it.
+    await expect(img).toHaveAttribute('src', /^\/_astro\/Business-Intelligence-in-Finance-1-1024x576\.[^/]+\.webp$/);
     await expect.poll(() => img.evaluate((i: HTMLImageElement) => i.complete && i.naturalWidth > 0)).toBe(true);
   });
 

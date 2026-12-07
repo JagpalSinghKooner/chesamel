@@ -5,6 +5,7 @@ import { satteri } from '@astrojs/markdown-satteri';
 import tailwindcss from '@tailwindcss/vite';
 import { isNoindex } from './src/noindex.mjs';
 import { headingLevels } from './src/lib/heading-levels.ts';
+import { markdownPhotos, markdownPhotoSizes } from './src/lib/markdown-photos.ts';
 import { searchIndex } from './src/search-index.mjs';
 
 export default defineConfig({
@@ -21,8 +22,10 @@ export default defineConfig({
     // @astrojs/markdown-satteri and satteri are declared in package.json only
     // because this file and the step import them: on an Astro upgrade, move
     // their ranges to the ones the new astro depends on.
-    // Every Markdown body gets an outline below its page's h1 (#58).
-    processor: satteri({ hastPlugins: [headingLevels] }),
+    // Every Markdown body gets an outline below its page's h1 (#58), and its
+    // photos from live's uploads go through astro:assets as resized WebPs
+    // with srcset and sizes, as servePhoto() does for Components (#888).
+    processor: satteri({ mdastPlugins: [markdownPhotos], hastPlugins: [headingLevels, markdownPhotoSizes] }),
   },
   env: {
     schema: {
