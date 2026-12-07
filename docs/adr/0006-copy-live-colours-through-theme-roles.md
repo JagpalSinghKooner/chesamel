@@ -1,6 +1,6 @@
 # Copy live chesamel.com's colours 1:1, through themeable role variables
 
-Supersedes ADR-0002. Decided by the Project Manager on 26 Nov 2026 (#52). Amended by ADR-0008 (29 Nov 2026): Pillar fills in live's colours with dark text, and body text 20px.
+Supersedes ADR-0002. Decided by the Project Manager on 26 Nov 2026 (#52). Amended by ADR-0008 (29 Nov 2026): Pillar fills in live's colours with dark text, and body text 20px. Amended by ADR-0015 (7 Dec 2026): brand colours stay as Tailwind theme colours, trimmed to those in use; sizes follow Tailwind's standard scale.
 
 The site copies live chesamel.com's look **1:1, colours and fonts included**, so a visitor sees the site they know. It is coded so the brand guidelines' palette can replace it later with one change.
 

@@ -309,7 +309,7 @@ Older handoffs and PRs describe choices that were later reversed. None of these 
 | Rings only purple or white | #35, PR #40 | Pillar-coloured rings on Pillar, Service and Case Study heroes (PR #56) |
 | No Pillar colours | #9, PR #33 | Small Pillar colour touches (#41, PR #45), then live's full fills (PR #56) |
 | Pillar colour only as an outline: Report tiles, tags and hovered tiles never filled | #41, #42, PR #49 | Filled with the Pillar colour, darkened for contrast (PR #56), then live's own colour with dark text (ADR-0008, 29 Nov; built in #85, for #65) |
-| Live's sizes snapped to the nearest Tailwind step ("approved deviation: Tailwind scale") | #39 triage, #41, #43, ADR-0005, ADR-0007 | Live's exact values, through Tailwind's classes or named theme tokens (ADR-0008, R4, 29 Nov; built in #85, for #65) |
+| Live's sizes snapped to the nearest Tailwind step ("approved deviation: Tailwind scale") | #39 triage, #41, #43, ADR-0005, ADR-0007 | Sizes follow Tailwind's standard scale, the step nearest live's value (a tie takes the larger), not live's exact values; no custom size tokens or custom classes; content, brand colours, interactions and structure stay exact. Approved (PM, 7 Dec 2026, ADR-0015; converted in #752 to #756). Replaces ADR-0008 R4's exact values. |
 | Tag text in dark grey | #6, #7, PR #49 | Tag text in the Pillar colour (PR #56) |
 | DM Sans font for subheadings | ADR-0002, PR #29 | Figtree, as live (PR #56) |
 | Heading sizes 56, 40 and 28px | #5, PR #29 | 72, 52 and 30px from 1024px wide (#35, PR #40) |

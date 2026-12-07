@@ -1,6 +1,6 @@
 # Build the Components in atomic layers, with semantic HTML and no copied patterns
 
-Decided by the Project Manager on 26 and 28 Nov 2026 (#53). The site must stay easy to manage and update, so every page is built from named Components. Each Component sits in one layer, every visual pattern exists once, and the HTML says what each part is.
+Decided by the Project Manager on 26 and 28 Nov 2026 (#53). Amended by ADR-0015 (7 Dec 2026): Band `space` steps become standard Tailwind steps, and reuse comes from components, never custom classes. The site must stay easy to manage and update, so every page is built from named Components. Each Component sits in one layer, every visual pattern exists once, and the HTML says what each part is.
 
 ## Structure
 
