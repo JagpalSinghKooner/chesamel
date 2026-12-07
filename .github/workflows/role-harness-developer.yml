@@ -72,6 +72,9 @@ jobs:
       cap: ${{ steps.cap.outputs.cap }}
       summary: ${{ steps.summary.outputs.summary }}
       body_before: ${{ steps.context.outputs.body_before }} # #337: a fix run's starting body, base64
+      # #793: a fix run's pull request and its head before the run, so the Report job sees one left unchanged
+      pr: ${{ steps.guard.outputs.pr }}
+      head_before: ${{ steps.guard.outputs.head }}
       # harness-only (#630)
       # What the push job pushes.
       push: ${{ steps.bundle.outputs.push }}
@@ -126,7 +129,7 @@ jobs:
           MODE: ${{ inputs.mode }}
         run: |
           branches=$(git ls-remote --heads origin | sed 's#.*refs/heads/##' | grep -E "^${TICKET}-" | paste -sd, - || true)
-          pr=$(gh pr list --state open --limit 200 --json number,headRefName --jq "[.[] | select(.headRefName | startswith(\"${TICKET}-\"))][0] // empty")
+          pr=$(gh pr list --state open --limit 200 --json number,headRefName,headRefOid --jq "[.[] | select(.headRefName | startswith(\"${TICKET}-\"))][0] // empty")
           if [ "$MODE" = build ]; then
             if [ -n "$branches" ] || [ -n "$pr" ]; then
               echo "skipped=a pull request or branch already exists (${branches:-none})" >> "$GITHUB_OUTPUT"
@@ -136,6 +139,7 @@ jobs:
             [ -n "$pr" ] || { echo "::error::No open pull request for #$TICKET"; exit 1; }
             echo "pr=$(jq -r .number <<<"$pr")" >> "$GITHUB_OUTPUT"
             echo "branch=$(jq -r .headRefName <<<"$pr")" >> "$GITHUB_OUTPUT"
+            echo "head=$(jq -r .headRefOid <<<"$pr")" >> "$GITHUB_OUTPUT"
           fi
 
       - uses: actions/setup-node@v7
@@ -292,6 +296,7 @@ jobs:
     runs-on: ubuntu-latest
     outputs:
       wait: ${{ steps.closeout.outputs.wait }} # #322: a WaitPayload, base64
+      review_again: ${{ steps.closeout.outputs.review_again }} # #793: a fix run that left its pull request's head unchanged
     timeout-minutes: 70
     environment: agents
     permissions:
@@ -351,6 +356,8 @@ jobs:
           MINUTES: ${{ steps.time.outputs.minutes }}
           SKIPPED: ${{ needs.work.outputs.skipped }}
           BODY_BEFORE: ${{ needs.work.outputs.body_before }}
+          PR_NUMBER: ${{ needs.work.outputs.pr }} # #793
+          HEAD_BEFORE: ${{ needs.work.outputs.head_before }} # #793
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
           # #435: the work job's log, to tell GitHub's API limit from a real failure (actions: read above)
           JOB_TOKEN: ${{ github.token }}
@@ -579,3 +586,26 @@ jobs:
           WAIT: ${{ needs.report.outputs.wait }}
         run: |
           gh workflow run usage-limit-wait.yml --repo "$GITHUB_REPOSITORY" --ref main -f payload="$(printf '%s' "$WAIT" | base64 -d)"
+
+  # #793: a fix run that left its pull request's head unchanged (it only
+  # edited the description, or its merge of main was a no-op) pushed no commit,
+  # so no CI run and no review would start. This starts `Agent review` on that
+  # same head at once, with no CI re-run on an unchanged tree; the review
+  # counts as a fix round (roundsUsed in review-rules.ts). No secret: this
+  # job's own token, which may only start workflows.
+  review-again:
+    name: Review the same head again
+    needs: report
+    if: always() && needs.report.outputs.review_again != ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 70 # #586: room to wait out the job token's API limit
+    permissions:
+      actions: write # start review.yml only
+    steps:
+      - name: gh waits out the API limit (#586)
+        uses: JagpalSinghKooner/chesamel/.github/actions/gh-api-limit@main
+
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          PR: ${{ needs.report.outputs.review_again }}
+        run: gh workflow run review.yml --repo "$GITHUB_REPOSITORY" --ref main -f pr="$PR" -f unchanged=true

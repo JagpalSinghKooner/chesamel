@@ -29,11 +29,17 @@ name: Agent review
 #   `sweep: true`, which then runs the three jobs above. Rules in
 #   sweepAction (review-rules.ts).
 #
+# - unchanged (#793): a Role's fix run that left the pull request's head
+#   unchanged (a description-only fix, or a no-op merge of main) starts this
+#   workflow by `workflow_dispatch` with `unchanged: true`, so the same head is
+#   reviewed again with no CI re-run. Its `Agent review` title is marked and a
+#   failure counts as a fix round (roundsUsed), so it never loops.
+#
 # workflow_run and schedule always run main's copy of this file, and only main
 # can use the `agents` environment. Every run's title names its pull request,
 # which is how the sweep sees a review already in flight (reviewRunPull).
 
-run-name: "Agent review${{ github.event_name == 'schedule' && ': sweep' || inputs.pr && format(': #{0} {1}', inputs.pr, inputs.sweep && 'swept' || 'by hand') || github.event.workflow_run.pull_requests[0].number && format(': #{0}', github.event.workflow_run.pull_requests[0].number) || '' }}"
+run-name: "Agent review${{ github.event_name == 'schedule' && ': sweep' || inputs.pr && format(': #{0} {1}', inputs.pr, inputs.sweep && 'swept' || inputs.unchanged && 'again' || 'by hand') || github.event.workflow_run.pull_requests[0].number && format(': #{0}', github.event.workflow_run.pull_requests[0].number) || '' }}"
 
 on:
   workflow_run:
@@ -49,6 +55,11 @@ on:
         type: number
       sweep:
         description: Started by the sweep (skips a head that already has Agent review)
+        required: false
+        default: false
+        type: boolean
+      unchanged:
+        description: Started by a fix run that left the head unchanged (#793), so its verdict counts as a fix round
         required: false
         default: false
         type: boolean
@@ -119,6 +130,7 @@ jobs:
       reasons: ${{ steps.gate.outputs.reasons }}
       ci_run: ${{ steps.gate.outputs.ci_run }} # #791: the CI run preview-retry re-runs
       finished: ${{ steps.clock.outputs.at }} # #790: the review's start, if it left none
+      unchanged: ${{ steps.gate.outputs.unchanged }} # #793
     steps:
       - uses: actions/checkout@v7
         with:
@@ -432,6 +444,7 @@ jobs:
           TICKET: ${{ needs.gate.outputs.ticket }}
           AGENT_PR: ${{ needs.gate.outputs.agent_pr }}
           REASONS: ${{ needs.gate.outputs.reasons }}
+          UNCHANGED: ${{ needs.gate.outputs.unchanged }} # #793: a re-review of a head a fix run left unchanged
           RESULT: ${{ needs.review.result }}
           CAP: ${{ needs.review.outputs.cap }}
           SUMMARY: ${{ needs.review.outputs.summary }}

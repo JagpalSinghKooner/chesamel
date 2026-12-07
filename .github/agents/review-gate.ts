@@ -17,14 +17,18 @@
 // - docs_only: true when only Markdown docs changed (#132), so the review job
 //   skips its browser install. Any doubt says false.
 //
-// Writes go, pr, sha, base, ticket, agent_pr, preview, docs_only, reasons and ci_run to $GITHUB_OUTPUT.
+// - unchanged (#793): a run a fix run started with `unchanged: true` is a
+//   re-review of a head the fix left unchanged only when that head already
+//   has chesamel-bot's `Agent review` (unchangedReReview); else a normal review.
+//
+// Writes go, pr, sha, base, ticket, agent_pr, preview, docs_only, reasons, unchanged and ci_run to $GITHUB_OUTPUT.
 
 import { appendFileSync, readFileSync } from 'node:fs';
 import { AGENT_PR, ticketOf } from './engine.ts';
 import { isDocsOnly, type ChangedFile } from './docs-only.ts';
 import { all, api, post } from './github.ts';
 import { RETRY_PREVIEW, previewTimedOut, type Job } from './preview-retry.ts';
-import { AGENT_REVIEW, BOT_APP, REVIEWED_AUTHORS, alreadyRerunning, ciGreen, couldNotRunPolicy, fromPolicySource, hasRealReview, policyAction, policyRunId, redReasons, shouldRetry, unreadablePolicyRun, type CheckRun } from './review-rules.ts';
+import { AGENT_REVIEW, BOT_APP, REVIEWED_AUTHORS, alreadyRerunning, ciGreen, couldNotRunPolicy, fromPolicySource, hasRealReview, policyAction, unchangedReReview, policyRunId, redReasons, shouldRetry, unreadablePolicyRun, type CheckRun } from './review-rules.ts';
 
 interface Pull {
   number: number;
@@ -74,6 +78,12 @@ async function main() {
     // #454: a "didn't run" `Agent review` (a required check was red) isn't a review: the sweep starts one once the checks are green.
     if (hasRealReview(done.check_runs.filter((c) => c.app?.slug === BOT_APP).map((c) => c.output?.title)))
       return say(`#${number} at ${sha.slice(0, 7)} already has \`${AGENT_REVIEW}\`: the sweep starts no second review (#219)`);
+  }
+
+  // #793: a fix run that left this head unchanged asked for its review again; it counts as a round only if the head was reviewed.
+  if (manual && String(event.inputs?.unchanged) === 'true') {
+    const done = await api<{ check_runs: { app?: { slug: string } | null; output?: { title?: string | null } }[] }>(`/commits/${sha}/check-runs?check_name=${encodeURIComponent(AGENT_REVIEW)}&filter=all&per_page=100`);
+    out.unchanged = String(unchangedReReview(true, done.check_runs.filter((c) => c.app?.slug === BOT_APP).map((c) => c.output?.title ?? '')));
   }
 
   // Q7: one retry of a red first attempt, before anything counts.
