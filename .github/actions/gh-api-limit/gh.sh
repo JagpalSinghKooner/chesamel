@@ -11,7 +11,8 @@
 #   limit reads `gh api rate_limit` (free) and waits until the latest reset of
 #   whichever of core and graphql has 0 left, plus MARGIN_SECONDS. A reset
 #   that can't be read, or is further away than GH_API_LIMIT_MAX_MINUTES
-#   (default 60, the action's `max-wait-minutes`), fails at once.
+#   (default 5, the action's `max-wait-minutes`), fails at once: a job fails
+#   fast and is retried rather than sleeping until the hour (#790).
 # - One retry only: a second refusal fails.
 # - A refusal that fails says why in an ::error:: line, and its stdout (only
 #   GitHub's error body) is dropped, so `x=$(gh …)` never writes that JSON into
@@ -27,7 +28,7 @@
 set -u
 
 real="${GH_API_LIMIT_REAL:-/usr/bin/gh}"
-max_minutes="${GH_API_LIMIT_MAX_MINUTES:-60}"
+max_minutes="${GH_API_LIMIT_MAX_MINUTES:-5}"
 MARGIN_SECONDS=5
 SECONDARY_SECONDS=60
 

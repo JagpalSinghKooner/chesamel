@@ -23,7 +23,11 @@ jobs:
       contents: read
       pull-requests: read # the changed files, for "Docs only?"
     steps:
+      # #790: depth 2 holds the merge commit's parents, so "Docs only?" reads
+      # the changed files from git, with no call on the job token.
       - uses: actions/checkout@v7
+        with:
+          fetch-depth: 2
 
       - uses: actions/setup-node@v7
         with:
@@ -50,6 +54,7 @@ jobs:
           GITHUB_TOKEN: ${{ github.token }}
           PR_NUMBER: ${{ github.event.pull_request.number }}
           CHANGED_FILES: ${{ github.event.pull_request.changed_files }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
         run: |
           rule=.main-rules/.github/agents/docs-only-check.ts
           if [ -f "$rule" ]; then node "$rule"; else echo "only=false" >> "$GITHUB_OUTPUT"; fi
@@ -178,16 +183,21 @@ jobs:
       checks: read
       pull-requests: read # the changed files, for "Docs only?"
     steps:
+      # #790: depth 2 holds the merge commit's parents, so "Docs only?" reads
+      # the changed files from git, with no call on the job token.
       - uses: actions/checkout@v7
+        with:
+          fetch-depth: 2
 
       # #586: the Preview wait's gh calls wait out the job token's API limit,
       # or fail saying so. This job runs the pull request's own code anyway, so
-      # it takes its checkout's copy. At most 10 minutes, so the wait, the
-      # 20-minute poll and the parity tests stay near the 25-minute cap (#485).
+      # it takes its checkout's copy. At most 5 minutes (#790: fail fast, not
+      # sleep), so the wait, the 20-minute poll and the parity tests stay
+      # inside the 25-minute cap (#485).
       - name: gh waits out the API limit (#586)
         uses: ./.github/actions/gh-api-limit
         with:
-          max-wait-minutes: '10'
+          max-wait-minutes: '5'
 
       - uses: actions/setup-node@v7
         with:
@@ -214,6 +224,7 @@ jobs:
           GITHUB_TOKEN: ${{ github.token }}
           PR_NUMBER: ${{ github.event.pull_request.number }}
           CHANGED_FILES: ${{ github.event.pull_request.changed_files }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
         run: |
           rule=.main-rules/.github/agents/docs-only-check.ts
           if [ -f "$rule" ]; then node "$rule"; else echo "only=false" >> "$GITHUB_OUTPUT"; fi

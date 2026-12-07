@@ -17,9 +17,9 @@ inputs:
   max-wait-minutes:
     description: >-
       The longest wait for a reset; a reset further away fails at once, saying
-      so. 60 (the limit resets hourly) unless the job's own cap is shorter.
+      so, and the run is retried rather than sleeping until the hour (#790).
     required: false
-    default: '60'
+    default: '5'
 
 runs:
   using: composite

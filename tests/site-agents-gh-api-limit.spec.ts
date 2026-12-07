@@ -184,7 +184,6 @@ test('every job running gh on the job token is found', () => {
       'production-hold.yml:policy',
       'review.yml:policy',
       'review.yml:usage-limit',
-      'review.yml:verdict',
       'role-content-writer.yml:report',
       'role-content-writer.yml:usage-limit',
       'role-coordinator.yml:apply',
@@ -215,17 +214,17 @@ for (const job of found) {
     // Before it, only the checkout its local copy needs.
     for (const s of job.steps.slice(0, at)) expect(s).toMatch(/uses: actions\/(checkout|setup-node)@/);
     if (job.file !== 'ci.yml') expect(at).toBe(0);
-    const max = Number(job.steps[at].match(/max-wait-minutes: '?(\d+)'?/)?.[1] ?? 60);
+    const max = Number(job.steps[at].match(/max-wait-minutes: '?(\d+)'?/)?.[1] ?? 5);
     const timeout = Number(job.body.match(/^ {4}timeout-minutes: (\d+)/m)?.[1]);
     expect(timeout, `${job.id}: timeout-minutes must leave 10 minutes beyond a ${max}-minute wait`).toBeGreaterThanOrEqual(max + 10);
   });
 }
 
-test("CI's Preview wait polls every 60 seconds and waits at most 10 minutes for a reset, inside its 25-minute cap", () => {
+test("CI's Preview wait polls every 60 seconds and waits at most 5 minutes for a reset, inside its 25-minute cap (#790)", () => {
   const ci = found.find((j) => j.id === 'ci.yml:preview-parity')!;
   expect(ci.body).toMatch(/^ {4}timeout-minutes: 25$/m);
   const install = ci.steps.find((s) => s.includes(LOCAL))!;
-  expect(install).toMatch(/max-wait-minutes: '?10'?/);
+  expect(install).toMatch(/max-wait-minutes: '?5'?/);
   const wait = ci.steps.find((s) => s.includes('name: Wait for the Cloudflare Preview'))!;
   expect(wait).toContain('sleep 60');
   expect(wait).not.toContain('sleep 15');
@@ -233,7 +232,8 @@ test("CI's Preview wait polls every 60 seconds and waits at most 10 minutes for 
 
 test('a failed time-cap read never writes GitHub\'s error into $GITHUB_OUTPUT (#586, PR #580)', () => {
   const reads = found.flatMap((j) => j.steps.filter((s) => s.includes('minutes=$(gh api')).map((s) => ({ id: j.id, s })));
-  expect(reads.length).toBe(8);
+  // #790: the verdict's read went; it now counts from the review job's own times.
+  expect(reads.length).toBe(7);
   for (const { id, s } of reads) {
     // `x=$(gh … || echo 0)` kept gh's error body and appended 0; this drops it.
     expect(s, id).toMatch(/minutes=\$\(gh api [^\n]*'\) \|\| minutes=0\n/);
@@ -246,5 +246,6 @@ test('the action installs the wrapper as gh, keeping the first real gh', () => {
   expect(action).toContain('install -m 755 "$GITHUB_ACTION_PATH/gh.sh" "$bin/gh"');
   expect(action).toContain('real="${GH_API_LIMIT_REAL:-$(command -v gh)}"');
   expect(action).toContain('echo "$bin" >> "$GITHUB_PATH"');
-  expect(action).toMatch(/max-wait-minutes:\n[\s\S]*default: '60'/);
+  // #790: fail fast, never sleep until the hour.
+  expect(action).toMatch(/max-wait-minutes:\n[\s\S]*default: '5'/);
 });

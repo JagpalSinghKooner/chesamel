@@ -36,3 +36,23 @@ export function isDocsOnly(files: readonly ChangedFile[], changedFiles: number):
   if (!files.length || files.length !== changedFiles) return false;
   return files.every((f) => isDocsPath(f.filename) && (f.previous_filename === undefined || isDocsPath(f.previous_filename)));
 }
+
+/**
+ * #790: the changed files from `git diff --name-status -z -M <base> <merge>`,
+ * so CI's "Docs only?" spends no call on the job token. A rename or copy
+ * (`R…`, `C…`) carries its old path, as the files API does.
+ */
+export function changedFilesFromNameStatus(z: string): ChangedFile[] {
+  const parts = z.split('\0');
+  const files: ChangedFile[] = [];
+  for (let i = 0; i < parts.length && parts[i] !== ''; ) {
+    const status = parts[i++];
+    if (/^[RC]/.test(status)) {
+      files.push({ previous_filename: parts[i], filename: parts[i + 1] });
+      i += 2;
+    } else {
+      files.push({ filename: parts[i++] });
+    }
+  }
+  return files;
+}
