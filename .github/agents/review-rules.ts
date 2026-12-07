@@ -289,11 +289,18 @@ export interface SweepPull {
   policyRun?: PolicyRun | null;
   /** #805: the newest `Agent review` chesamel-bot posted on the head, or null. */
   review?: { conclusion: string | null; completedAt?: string | null } | null;
+  /**
+   * #819: a red first CI attempt's `URL parity on Preview` stopped on the marked
+   * Preview timeout (#791, previewTimedOut in preview-retry.ts). Read only for a
+   * red first attempt the sweep would re-run; unreadable is false (a plain re-run).
+   */
+  previewTimedOut?: boolean;
 }
 
 export type SweepAction =
   | { do: 'review' }
   | { do: 'retry'; run: number }
+  | { do: 'retry-preview'; run: number }
   | { do: 'retry-policy'; run: number }
   | { do: 'recheck-policy'; since: string }
   | { do: 'skip'; why: string };
@@ -336,7 +343,10 @@ export function policyRecheckedSince(runs: { display_title: string; created_at: 
  * swept pull request is treated as one reached by `workflow_run`. Only the
  * Project Manager's and chesamel-bot's own pull requests (Q1). Never a second
  * review on a head that already has `Agent review` or a run in flight. A red
- * first CI attempt is re-run once (Q7); otherwise `review` when the gate would
+ * first CI attempt is re-run once (Q7), and one whose Preview wait ran out
+ * (#791) goes to the gate's Preview retry instead (`retry-preview`, #819: the
+ * sweep starts review.yml with `sweep: true`, whose gate hands it to the
+ * `preview-retry` job); otherwise `review` when the gate would
  * say `review` or `red`, so a head still waiting on a check is left for the
  * next sweep instead of starting a run that only skips.
  */
@@ -359,7 +369,7 @@ export function sweepAction(p: SweepPull, now = Date.now()): SweepAction {
     Date.parse(p.policyRun.updatedAt) > Date.parse(p.ci.finishedAt);
   if (!policyRetried && p.ci.finishedAt && now - Date.parse(p.ci.finishedAt) < SWEEP_GRACE_MINUTES * 60_000)
     return { do: 'skip', why: `CI finished under ${SWEEP_GRACE_MINUTES} minutes ago: its own review may still be starting` };
-  if (shouldRetry(p.ci.conclusion ?? '', p.ci.attempt, false)) return { do: 'retry', run: p.ci.id };
+  if (shouldRetry(p.ci.conclusion ?? '', p.ci.attempt, false)) return p.previewTimedOut ? { do: 'retry-preview', run: p.ci.id } : { do: 'retry', run: p.ci.id };
   const policy = policyAction(p.checks, p.policyRun ?? null);
   if (policy?.do === 'wait-policy') return { do: 'skip', why: policy.why };
   if (policy?.do === 'retry-policy') return policy;

@@ -6,6 +6,9 @@
 // to retry the commit's Preview deployment with CLOUDFLARE_API_TOKEN and then
 // re-runs CI's failed jobs once. The token never reaches pull request code.
 // A second timeout (attempt 2) is red as before (Q7: one re-run only).
+// The review sweep reaches the same job (#819): for a red first attempt with
+// the marked reason it starts review.yml with `sweep: true`, and that run's
+// gate reads the head's latest CI run and says `retry-preview` (review-gate.ts).
 
 /** CI's job holding the wait, and the step that fails only when the wait ran out. Pinned by a test against ci.yml. */
 export const PREVIEW_JOB = 'URL parity on Preview';
