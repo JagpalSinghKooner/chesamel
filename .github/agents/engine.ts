@@ -471,6 +471,17 @@ export const MEASURE_SCRIPTS = ['measure.mjs', 'colours.mjs', 'shots.mjs', 'moti
  */
 export const VIDEO_TOOL = 'Bash(node scripts/compress-video.mjs:*)';
 
+/**
+ * Copies and logs inside the checkout only (#870, the Project Manager: "allow
+ * file copies and saving build logs inside the checkout only, never outside
+ * it"). `copy-in-checkout.mjs` copies several files, or a folder's files, into
+ * one folder, refusing any path outside the checkout or through `.git`;
+ * `keep-log.mjs` runs one command a Role may already run and keeps its whole
+ * output under `.site-agent/logs/`. Neither adds a command a Role couldn't
+ * already run, and `Bash(cp:*)` stays as it was.
+ */
+export const CHECKOUT_TOOLS = ['Bash(node scripts/copy-in-checkout.mjs:*)', 'Bash(node scripts/keep-log.mjs:*)'] as const;
+
 /** The Developer's allowed and banned tools (#17 item 3). A ban wins over an allow. */
 export function developerTools(ticket: number) {
   const allowed = [
@@ -496,6 +507,8 @@ export function developerTools(ticket: number) {
     // #489: a live video over Cloudflare's 25 MB limit, re-encoded under it.
     // The script takes only a live upload URL; raw ffmpeg is never allowed.
     VIDEO_TOOL,
+    // #870: copies and logs inside the checkout only.
+    ...CHECKOUT_TOOLS,
     'Bash(git:*)',
     'Bash(ls:*)',
     'Bash(mkdir:*)',

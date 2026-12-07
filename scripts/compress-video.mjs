@@ -11,7 +11,9 @@
 // failure and nothing is written. Audio is copied when it is already AAC,
 // else encoded as AAC. It then prints the sizes, the CRF used, SSIM and PSNR
 // for the whole video, and matching frames of live's file and ours at 10%,
-// 50% and 90% as PNGs, for the side-by-side check of "no visible loss".
+// 50% and 90% as PNGs, for the side-by-side check of "no visible loss". The
+// frames go under scripts/measure-live/out/compress-video/<name>/, inside the
+// checkout, so a plain cp copies them (#870).
 
 import { spawnSync } from 'node:child_process';
 import { createWriteStream, existsSync, mkdirSync, mkdtempSync, copyFileSync, rmSync, statSync } from 'node:fs';
@@ -28,6 +30,15 @@ export const CAP_BYTES = Math.floor(24.5 * 1024 * 1024);
 export const CRF_STEPS = [23, 24, 25, 26, 27, 28];
 /** Where the matching frames are taken, as a share of the duration. */
 export const FRAME_POINTS = [0.1, 0.5, 0.9];
+/**
+ * Where the matching frames go: inside the checkout (git ignores
+ * `scripts/measure-live/out/`), so a plain `cp` or `copy-in-checkout.mjs`
+ * can copy them to the `screenshots` branch. In the system temp folder a copy
+ * was refused as outside the session's working directory (#587, #870).
+ */
+export const FRAMES_DIR = 'scripts/measure-live/out/compress-video';
+/** The frames' folder for one upload path: FRAMES_DIR/<the file's name without .mp4>. */
+export const framesDir = (path) => `${FRAMES_DIR}/${String(path).split('/').at(-1).replace(/\.mp4$/i, '')}`;
 /** The largest download accepted from live. */
 const MAX_INPUT_BYTES = 500 * 1024 * 1024;
 const PATH = /^\/wp-content\/uploads\/\d{4}\/\d{2}\/[A-Za-z0-9][A-Za-z0-9._-]*\.mp4$/i;
@@ -150,12 +161,13 @@ async function main() {
   console.log(`Audio: ${info.audioCodec ?? 'none'}${info.audioCodec ? (copyAudio ? ', copied' : ', encoded as AAC 160k') : ''}.`);
   const { crf, bytes } = compress(input, encoded, copyAudio);
   if (!underCap(bytes)) throw new Error(`Refusing to write ${bytes} bytes, not under ${CAP_BYTES}`);
-  const check = sideBySide(input, encoded, info.duration, dir);
+  const frames = framesDir(path);
+  mkdirSync(frames, { recursive: true });
+  const check = sideBySide(input, encoded, info.duration, frames);
   mkdirSync(dirname(out), { recursive: true });
   copyFileSync(encoded, out);
   if (!underCap(statSync(out).size)) throw new Error(`${out} is not under ${CAP_BYTES} bytes`);
-  rmSync(input);
-  rmSync(encoded);
+  rmSync(dir, { recursive: true, force: true });
   console.log(`Wrote ${out}: ${bytes} bytes (${mib(bytes)}), CRF ${crf}, from ${inBytes} bytes.`);
   console.log(`Side-by-side check: SSIM ${check.ssim ?? 'unread'} (1 is identical), PSNR ${check.psnr ?? 'unread'} dB.`);
   for (const f of check.frames) console.log(`Frame at ${f.pct}% (${f.at}s): live ${f.live}, ours ${f.ours}`);
