@@ -3,7 +3,8 @@
 // page from 1024px, as live's capabilities, Exploratory Assessment, Mission
 // and Secret, and Work Benefits and Why Us bands. Each half has its own
 // background; its content lines up with the page's Container, on the half's
-// side of the centre line. Below 1024px the halves stack, start first.
+// side of the centre line. Below 1024px the halves stack, start first (below
+// 768px with `besideFrom` md).
 //
 // A half is either content or a photo that
 // fills it edge to edge (`image`, on `imageSide`). Two content halves go in
@@ -25,6 +26,11 @@
 //                        centre line to the page column's edge (What We Do's
 //                        "Start with an Exploratory Assessment", #667)
 //   photoFirst           the photo above the content below 1024px (under it by default)
+//   besideFrom           with a photo narrower than half: where the photo moves
+//                        beside the content, `lg` (1024px, default) or `md`
+//                        (768px: a Pillar's "Start with an Exploratory
+//                        Assessment", live's ~782px, #759), where it takes half
+//                        the row (live's 47%) until 1024px
 //   align                center (default) or start: the halves' vertical alignment
 // Other attributes (data-*) reach the <section>.
 import type { HTMLAttributes } from 'astro/types';
@@ -39,10 +45,11 @@ type Props = Omit<HTMLAttributes<'section'>, 'aria-labelledby' | 'aria-label'> &
   imageSide?: 'start' | 'end';
   photoWidth?: 'half' | 'wide' | 'narrow' | 'short';
   photoFirst?: boolean;
+  besideFrom?: 'md' | 'lg';
   align?: 'center' | 'start';
 } & ({ labelledby: string; label?: never } | { label: string; labelledby?: never });
 
-const { startTone = 'light', endTone = 'light', space = 'section', image, imageSide = 'start', photoWidth = 'half', photoFirst = false, align = 'center', labelledby, label, ...rest } = Astro.props;
+const { startTone = 'light', endTone = 'light', space = 'section', image, imageSide = 'start', photoWidth = 'half', photoFirst = false, besideFrom = 'lg', align = 'center', labelledby, label, ...rest } = Astro.props;
 // A photo narrower than half: the content half takes the rest of the row.
 const photoWidths = {
   half: '',
@@ -51,10 +58,21 @@ const photoWidths = {
   short: 'lg:w-split-photo-short xl:w-split-photo-short-wide',
 };
 const narrowPhoto = image && photoWidth !== 'half';
-// The photo's place in the row: on its side from 1024px, and first below it
-// with `photoFirst`. The content stays first in the HTML, so it is read first;
-// the photo holds no link, so Tab order doesn't change.
-const photoOrder = [photoFirst && 'order-first', imageSide === 'start' ? 'lg:order-first' : photoFirst && 'lg:order-none'];
+// Beside from 768px (`besideFrom` md): the row, the content's share of it and
+// the photo's half width and full height start at md, written out in full so
+// Tailwind sees the classes.
+const fromMd = narrowPhoto && besideFrom === 'md';
+const beside = fromMd
+  ? { row: 'flex flex-col md:flex-row', grow: 'md:flex-1', photo: 'min-h-96 md:min-h-full md:w-1/2 md:shrink-0' }
+  : { row: 'flex flex-col lg:flex-row', grow: 'lg:flex-1', photo: ['min-h-96 lg:min-h-full', narrowPhoto && 'lg:shrink-0'] };
+// The photo's place in the row: on its side from 1024px (768px with
+// `besideFrom` md), and first below it with `photoFirst`. The content stays
+// first in the HTML, so it is read first; the photo holds no link, so Tab
+// order doesn't change.
+const photoOrder = [
+  photoFirst && 'order-first',
+  imageSide === 'start' ? (fromMd ? 'md:order-first' : 'lg:order-first') : photoFirst && (fromMd ? 'md:order-none' : 'lg:order-none'),
+];
 const name = labelledby ? { labelledby } : { label: label! };
 
 // Content keeps to its half of the page column: `max-w-2xl` at most
@@ -82,18 +100,18 @@ const [startBox, startInner] = content('start');
 const [endBox, endInner] = content('end');
 ---
 
-<Band {...name} space="none"class:list={narrowPhoto ? 'flex flex-col lg:flex-row' : 'grid lg:grid-cols-2'} {...rest}>
+<Band {...name} space="none"class:list={narrowPhoto ? beside.row : 'grid lg:grid-cols-2'} {...rest}>
   {
     image ? (
       <>
-        {/* The content half first, so it is read first; the photo moves to its side from 1024px. */}
-        <div class:list={[imageSide === 'start' ? endBox : startBox, narrowPhoto && 'lg:flex-1']}>
+        {/* The content half first, so it is read first; the photo moves to its side from 1024px (768px with `besideFrom` md). */}
+        <div class:list={[imageSide === 'start' ? endBox : startBox, narrowPhoto && beside.grow]}>
           <div class:list={imageSide === 'start' ? endInner : startInner}>
             <slot />
           </div>
         </div>
-        {/* On phones live's photo is 466px tall (here Tailwind's tallest step, ADR-0015), under the content or above it. */}
-        <div class:list={['relative min-h-96 lg:min-h-full', photoWidths[photoWidth], narrowPhoto && 'lg:shrink-0', photoOrder]}>
+        {/* On phones live's photo is 466px tall (here Tailwind's tallest step, ADR-0015), under the content or above it; beside it, the band's full height. */}
+        <div class:list={['relative', beside.photo, photoWidths[photoWidth], photoOrder]}>
           <img src={image.src} alt={image.alt} loading="lazy" class="absolute inset-0 size-full object-cover" />
         </div>
       </>
