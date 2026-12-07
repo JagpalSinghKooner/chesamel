@@ -7,6 +7,7 @@
 
 import { appendFileSync, readFileSync } from 'node:fs';
 import { REVIEW_MAX_TURNS, reviewerTools } from './review-rules.ts';
+import { SESSION_TOOLS_ARG } from './session-tools.ts';
 
 const model = process.env.MODEL ?? '';
 if (!/^[a-z0-9.-]+$/.test(model)) throw new Error('MODEL (the AGENT_MODEL variable) is required');
@@ -19,7 +20,7 @@ const settings = JSON.stringify({ permissions: { allow: allowed, deny: banned } 
 const { $comment: _, ...schema } = JSON.parse(readFileSync('.github/agents/review-verdict.schema.json', 'utf8'));
 const json = JSON.stringify(schema);
 if (json.includes("'")) throw new Error('The verdict schema must not contain a single quote');
-const args = `--model ${model} --max-turns ${REVIEW_MAX_TURNS} --json-schema '${json}'`;
+const args = `--model ${model} --max-turns ${REVIEW_MAX_TURNS} ${SESSION_TOOLS_ARG} --json-schema '${json}'`;
 
 if (process.env.GITHUB_OUTPUT) appendFileSync(process.env.GITHUB_OUTPUT, `settings=${settings}\nargs=${args}\n`);
 console.log(settings);

@@ -182,7 +182,8 @@ jobs:
           bot_name: chesamel-bot[bot]
           bot_id: '362847753'
           settings: ${{ steps.tools.outputs.settings }}
-          claude_args: --model ${{ vars.AGENT_MODEL }} --max-turns 300
+          # #659: Glob and Grep are named at session start, as only that brings them back on Linux (session-tools.ts).
+          claude_args: --model ${{ vars.AGENT_MODEL }} --max-turns 300 --allowedTools Glob,Grep
           prompt: |
             Read .site-agent/context.md in full before anything else, then do the job it gives you, following its rules exactly. It is the only source for the ticket and its comments.
 
@@ -216,6 +217,7 @@ jobs:
         continue-on-error: true
         env:
           EXECUTION_FILE: ${{ steps.claude.outputs.execution_file }}
+          SETTINGS: ${{ steps.tools.outputs.settings }}
         run: node .run-summary/.github/agents/run-summary-step.ts
 
       - uses: actions/upload-artifact@v7

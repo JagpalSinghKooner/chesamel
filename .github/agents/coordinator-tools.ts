@@ -6,6 +6,7 @@
 
 import { appendFileSync, readFileSync } from 'node:fs';
 import { COORDINATOR_MAX_TURNS, coordinatorTools, type Mode } from './coordinator-rules.ts';
+import { SESSION_TOOLS_ARG } from './session-tools.ts';
 
 const model = process.env.MODEL ?? '';
 const mode = process.env.MODE as Mode | 'watch' | 'refresh';
@@ -21,7 +22,7 @@ const settings = JSON.stringify({ permissions: { allow: allowed, deny: banned } 
 const { $comment: _, ...schema } = JSON.parse(readFileSync('.github/agents/coordinator-output.schema.json', 'utf8'));
 const json = JSON.stringify(schema);
 if (json.includes("'")) throw new Error('The output schema must not contain a single quote');
-const args = `--model ${model} --max-turns ${COORDINATOR_MAX_TURNS} --json-schema '${json}'`;
+const args = `--model ${model} --max-turns ${COORDINATOR_MAX_TURNS} ${SESSION_TOOLS_ARG} --json-schema '${json}'`;
 
 if (process.env.GITHUB_OUTPUT) appendFileSync(process.env.GITHUB_OUTPUT, `settings=${settings}\nargs=${args}\n`);
 console.log(settings);

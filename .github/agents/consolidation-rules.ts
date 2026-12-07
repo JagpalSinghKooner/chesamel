@@ -14,6 +14,7 @@
 
 import { BOT, PROJECT_MANAGER, roleOf, roleTitle } from './engine.ts';
 import { quiet } from './review-rules.ts';
+import { SESSION_TOOLS_ARG } from './session-tools.ts';
 
 /** The label on every Lesson pull request; at most one is open at a time (Q95). */
 export const LABEL = 'consolidation';
@@ -958,7 +959,7 @@ export function claudeArgs(model: string, schema: Record<string, unknown>): stri
   if (!/^[a-z0-9.-]+$/.test(model)) throw new Error('MODEL (the AGENT_MODEL variable) is required');
   const json = JSON.stringify(schema);
   if (json.includes("'")) throw new Error('The output schema must not contain a single quote');
-  return `--model ${model} --max-turns ${MAX_TURNS} --json-schema '${json}'`;
+  return `--model ${model} --max-turns ${MAX_TURNS} ${SESSION_TOOLS_ARG} --json-schema '${json}'`;
 }
 
 // ---------------------------------------------------------------- a failed run's alert (#323's Q3)
