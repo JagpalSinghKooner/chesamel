@@ -46,8 +46,9 @@ const mark = accent ? 'text-pillar' : 'text-emphasis';
     </SplitBand>
   ) : (
     <Band labelledby={id} tone="dark" space={section.space ?? 'wide'} data-accent={accent} data-component="section-points">
-      <Container class="grid gap-12 lg:grid-cols-points lg:gap-24">
-        <div>
+      {/* From 1024px live's 11fr 9fr: the list seven columns of twelve, the note five (ADR-0015, #754). */}
+      <Container class="grid gap-12 lg:grid-cols-12 lg:gap-24">
+        <div class="lg:col-span-7">
           <Heading level={2} look="heading-2" id={id} class="text-inverse">{heading}</Heading>
           {paragraphs.map((p) => <p class="mt-6 text-muted-on-dark">{p}</p>)}
           <ol class:list={['mt-6 grid list-decimal gap-7 ps-5 text-muted-on-dark lg:mt-8', accent ? 'marker:text-pillar' : 'marker:text-emphasis']}>
@@ -56,7 +57,7 @@ const mark = accent ? 'text-pillar' : 'text-emphasis';
         </div>
         {
           note && (
-            <div class="lg:mt-10">
+            <div class="lg:col-span-5 lg:mt-10">
               {/* The button is written twice, each shown at its own widths, so reading and
                   Tab order follow what's seen: between the mark and the quote on phones,
                   under the quote from 1024px, as live (#89). */}
