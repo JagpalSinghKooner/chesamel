@@ -156,9 +156,25 @@ export function liftCandidates(input: HoldInput): CheckRun[] {
 /** A GET on this repository: `path` starts after `/repos/<owner>/<repo>`. */
 export type Get = <T>(path: string) => Promise<T>;
 
-/** Reads the hold's input from GitHub, each lift candidate's jobs too (#292), and decides it. With no closed red issue it reads only the issues. */
+/**
+ * Reads the hold's input from GitHub and decides it. With no closed red issue
+ * it reads only the issues. Otherwise it reads the lift candidates' jobs
+ * (#292) newest first and stops at the first that loaded its pages (#676):
+ * that one pass lifts the hold whatever the others say, so the answer is
+ * productionHold(await readCheckedHoldInput(get)) every time. Before #676 it
+ * read every candidate's jobs, one call each, and once a red issue had closed
+ * long ago every passing merge since was a candidate: about 80 of the
+ * `Policy check`'s 90 calls a run (#490). hold-run.ts keeps
+ * readCheckedHoldInput(), since liftedBy() needs every candidate marked.
+ */
 export async function readHold(get: Get): Promise<Hold | null> {
-  return productionHold(await readCheckedHoldInput(get));
+  const input = await readUncheckedHoldInput(get);
+  const newestFirst = liftCandidates(input).sort((a, b) => b.created_at.localeCompare(a.created_at));
+  for (const run of newestFirst) {
+    run.checked = pagesChecked((await get<{ jobs?: Job[] }>(jobsPath(run.id))).jobs ?? []);
+    if (run.checked) break;
+  }
+  return productionHold(input);
 }
 
 /** The jobs API path for a run's latest attempt. */
