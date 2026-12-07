@@ -11,4 +11,4 @@ The local window built #790 and posted it as two diffs in ticket comments (made 
 
 ## Workaround
 
-Applied every hunk with Edit and Write, then ran `npm run check` and the specs reading the changed files (1,279 passed, 5 skipped).
+Applied every hunk with Edit and Write, then ran `npm run check` and the specs reading the changed files (1,274 passed, 5 skipped).
