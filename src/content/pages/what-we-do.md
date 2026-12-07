@@ -1,6 +1,6 @@
 ---
 # Migrated by hand from the live page; `npm run import` doesn't touch it.
-title: What We Do
+title: What we do
 hero:
   title: What We Do
   links:
