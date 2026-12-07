@@ -4,7 +4,7 @@
   "additionalProperties": false,
   "required": ["action", "summary", "tickets"],
   "properties": {
-    "action": { "type": "string", "enum": ["ask", "split", "match", "mismatch", "blocked", "watch"] },
+    "action": { "type": "string", "enum": ["ask", "split", "match", "mismatch", "blocked", "watch", "refresh"] },
     "summary": { "type": "string", "minLength": 1, "maxLength": 4000 },
     "audience": { "description": "#176: only on ask, who the question is for. Left out, it is the Project Manager.", "type": "string", "enum": ["requester", "project-manager"] },
     "tickets": {
@@ -85,6 +85,34 @@
             }
           }
         }
+      }
+    },
+    "refresh": {
+      "$comment": "#633: only with action refresh, in mode refresh, with tickets empty. Checked again by .github/agents/stale-rules.ts (parseRefresh, applyEdits, contradictionProblem): each outcome takes only its own fields, and edits only on edit or contradiction.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["outcome", "edits"],
+      "properties": {
+        "outcome": { "type": "string", "enum": ["edit", "done", "duplicate", "contradiction"] },
+        "edits": {
+          "type": "array",
+          "maxItems": 20,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["find", "replace", "why"],
+            "properties": {
+              "find": { "type": "string", "minLength": 1, "maxLength": 2000 },
+              "replace": { "type": "string", "maxLength": 2000 },
+              "why": { "type": "string", "minLength": 1, "maxLength": 2000 }
+            }
+          }
+        },
+        "evidence": { "type": "string", "minLength": 1, "maxLength": 2000 },
+        "keep": { "type": "integer", "minimum": 1 },
+        "adds": { "type": "string", "minLength": 1, "maxLength": 2000 },
+        "decision": { "type": "string", "minLength": 1, "maxLength": 2000 },
+        "main": { "type": "string", "minLength": 1, "maxLength": 2000 }
       }
     },
     "blocked": {

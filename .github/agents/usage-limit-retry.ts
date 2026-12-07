@@ -61,8 +61,8 @@ if (step === 'check') {
 } else if (step === 'failed') {
   await post(`/issues/${p.subject}/labels`, { labels: [NEEDS_HUMAN] });
   await post(`/issues/${p.subject}/comments`, { body: waitFailedComment({ pm: PROJECT_MANAGER, p, run: process.env.RUN_URL ?? '', repo }) });
-  // A builder or the Designer kept its slot through the wait (decision 3): give it back.
-  if (p.workflow !== 'review.yml' && p.workflow !== 'role-coordinator.yml') {
+  // A builder, the Designer or a Coordinator refresh (#633) kept its slot through the wait (decision 3): give it back.
+  if (p.workflow !== 'review.yml' && (p.workflow !== 'role-coordinator.yml' || p.mode === 'refresh')) {
     await removeLabel(p.subject, IN_PROGRESS);
     await dispatch({ kind: 'freed', ticket: p.subject, actor: BOT, message: `#${p.subject} stopped: needs-human (usage limit wait failed)` });
   }

@@ -75,7 +75,8 @@ const lastEvent = (es: Event[], pred: (e: Event) => boolean) =>
 async function roleRuns(): Promise<RoleRun[]> {
   const runs: RoleRun[] = [];
   // #322: the usage-limit waits too, so a ticket waiting out the limit isn't called stalled (limitWait).
-  for (const file of [...SLOT_ROLES.map(roleWorkflow), WAIT_WORKFLOW]) {
+  // #633: and the Coordinator's, since a refresh holds its stale ticket's slot (REFRESH_RUN).
+  for (const file of [...SLOT_ROLES.map(roleWorkflow), roleWorkflow('coordinator'), WAIT_WORKFLOW]) {
     const res = await fetchWithLimit(`https://api.github.com/repos/${repo}/actions/workflows/${file}/runs?per_page=100`, {
       headers: { authorization: `Bearer ${env('JOB_TOKEN')}`, accept: 'application/vnd.github+json', 'x-github-api-version': '2022-11-28' },
     });
@@ -84,7 +85,7 @@ async function roleRuns(): Promise<RoleRun[]> {
     const body = (await res.json()) as { workflow_runs: { display_title: string; status: string; conclusion: string | null; created_at: string; updated_at: string; html_url: string }[] };
     for (const r of body.workflow_runs) runs.push({ title: r.display_title, status: r.status, conclusion: r.conclusion, createdAt: r.created_at, updatedAt: r.updated_at, url: r.html_url });
   }
-  say(`Read ${runs.length} runs of ${SLOT_ROLES.map(roleTitle).join(', ')} and the usage-limit wait`);
+  say(`Read ${runs.length} runs of ${SLOT_ROLES.map(roleTitle).join(', ')}, the Coordinator and the usage-limit wait`);
   return runs;
 }
 
