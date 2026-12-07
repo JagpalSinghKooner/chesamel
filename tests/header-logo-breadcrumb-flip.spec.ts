@@ -27,7 +27,7 @@ for (const width of [1440, 390]) {
 
     // Bring the breadcrumb's top 2px past the flip line, waiting first for its
     // reveal (it moves up as it fades in). The header turns white once the
-    // breadcrumb's top is `--spacing-header-flip` (103px) from the window's
+    // breadcrumb's top is `--spacing-header-flip` from the window's
     // top or less, at every width, as live (#493; the exact line is
     // `header-dark-flip-point.spec.ts`'s), so 2px past it is enough.
     await page.waitForTimeout(1500);

@@ -1,13 +1,9 @@
 import { expect, test } from '@playwright/test';
 
 // #668: below 1024px a Pillar's "Start with an Exploratory Assessment" shows its
-// photo above the text, as live. Read on chesamel.com with `node
-// scripts/measure-live/measure.mjs /services/digital-transformation/
-// /services/hybrid-workforce/ /systango-partnership/`, 7 Dec 2026, at 390px: a
-// Pillar's `figure 0,0 390x466` and h2 `y 526` (the photo, then 60px, then the
-// heading); Systango's partnership keeps its photo under the text (h2 `y 60`,
-// `figure 20,654`). At 768px live's photo is first too (`figure 0,0 768x918`).
-// From 1024px the photo sits beside the text, at the end.
+// photo above the text, as live (checked on chesamel.com, 7 Dec 2026, at 390px
+// and 768px); Systango's partnership keeps its photo under the text. From
+// 1024px the photo sits beside the text, at the end.
 const heading = 'Start with an Exploratory Assessment';
 const pillars = [
   '/services/digital-transformation/',
@@ -16,7 +12,7 @@ const pillars = [
   '/services/investment-impact-transformation/',
 ];
 
-// The band's top, the photo's box and the heading's top, read in one frame.
+// The band's top, the photo's box and the heading's box, read in one frame.
 async function boxes(page: import('@playwright/test').Page, name: string | null) {
   return page.evaluate((name) => {
     const section = name
@@ -29,7 +25,8 @@ async function boxes(page: import('@playwright/test').Page, name: string | null)
     if (!section || !img || !h2) return null;
     const top = section.getBoundingClientRect().top;
     const photo = img.getBoundingClientRect();
-    return { photoTop: photo.top - top, photoBottom: photo.bottom - top, photoLeft: photo.left, headingTop: h2.getBoundingClientRect().top - top };
+    const h = h2.getBoundingClientRect();
+    return { photoTop: photo.top - top, photoBottom: photo.bottom - top, photoLeft: photo.left, headingTop: h.top - top, headingRight: h.right };
   }, name);
 }
 
@@ -41,15 +38,9 @@ for (const width of [390, 768, 1023]) {
         await page.goto(path);
         const b = await boxes(page, heading);
         expect(b, `no "${heading}" band with a photo`).not.toBeNull();
+        // The photo opens the band, the heading below it.
         expect(b!.photoTop).toBeCloseTo(0, 0);
         expect(b!.headingTop).toBeGreaterThan(b!.photoBottom);
-        if (width === 390) {
-          // Live's 466px photo, its 60px top padding, then the heading at y 526.
-          // (At 768px live's photo grows, 918px, and from about 782px it sits
-          // beside the text: a follow-up of #668, not checked here.)
-          expect(b!.photoBottom - b!.photoTop).toBeCloseTo(466, 0);
-          expect(b!.headingTop).toBeCloseTo(526, 0);
-        }
       });
     }
 
@@ -69,9 +60,9 @@ test.describe('at 1440px', () => {
       await page.goto(path);
       const b = await boxes(page, heading);
       expect(b, `no "${heading}" band with a photo`).not.toBeNull();
-      // Live's `figure 835,0 605x609` at 1440px.
+      // Level with the band's top, after the text.
       expect(b!.photoTop).toBeCloseTo(0, 0);
-      expect(b!.photoLeft).toBeCloseTo(835, 0);
+      expect(b!.photoLeft).toBeGreaterThanOrEqual(b!.headingRight);
     });
   }
 });

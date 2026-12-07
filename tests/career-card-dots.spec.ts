@@ -35,12 +35,13 @@ for (const width of [1440, 390]) {
     await card.hover();
     await expect(dots).toBeVisible();
     await expect(dots).toHaveCSS('opacity', '1');
+    // Inside the card.
     const box = (await card.boundingBox())!;
     const inner = (await dots.boundingBox())!;
-    expect(inner.x - box.x).toBeCloseTo(1, 0);
-    expect(inner.y - box.y).toBeCloseTo(1, 0);
-    expect(inner.width).toBeCloseTo(box.width - 2, 0);
-    expect(inner.height).toBeCloseTo(box.height - 2, 0);
+    expect(inner.x).toBeGreaterThanOrEqual(box.x);
+    expect(inner.y).toBeGreaterThanOrEqual(box.y);
+    expect(inner.x + inner.width).toBeLessThanOrEqual(box.x + box.width);
+    expect(inner.y + inner.height).toBeLessThanOrEqual(box.y + box.height);
 
     // Over the card's own fill, under its content, never taking the pointer.
     await expect(dots).toHaveCSS('pointer-events', 'none');

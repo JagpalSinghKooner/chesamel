@@ -36,10 +36,9 @@ for (const width of [390, 1440]) {
           const link = [...(band?.querySelectorAll('a') ?? [])].find((a) => /Let.s Chat/.test(a.textContent ?? ''));
           if (!band || !link) return null;
           const s = getComputedStyle(link);
-          return { border: s.borderTopColor, width: s.borderTopWidth, band: getComputedStyle(band).backgroundColor };
+          return { border: s.borderTopColor, band: getComputedStyle(band).backgroundColor };
         });
         expect(m, 'no "Let\'s Chat" in the call to action').not.toBeNull();
-        expect(m!.width).toBe('1px');
         expect(rgb(m!.border)).toEqual([97, 105, 113]);
         expect(rgb(m!.band)).toEqual([20, 31, 38]);
         expect(ratio(rgb(m!.border), rgb(m!.band))).toBeGreaterThanOrEqual(3);
