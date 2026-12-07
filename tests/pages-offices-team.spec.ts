@@ -2,8 +2,9 @@
 // the team filter, What We Do's Pillar tabs and the open roles.
 import { test, expect } from '@playwright/test';
 
-// The Office cards show no phone, as live's (ticket 566): only the London band does.
-test('the contact page lists the UK, Qatar and Saudi Arabia offices with their address, and the UK phone', async ({ page }) => {
+// No office shows a phone, as live's: not the Office cards (ticket 566), nor
+// the London band, whose address is followed by Get Directions (ticket 814).
+test('the contact page lists the UK, Qatar and Saudi Arabia offices with their address, and no phone', async ({ page }) => {
   await page.goto('/contact/');
   const offices = page.locator('[data-office-list]');
   for (const [country, street] of [
@@ -13,7 +14,11 @@ test('the contact page lists the UK, Qatar and Saudi Arabia offices with their a
   ]) {
     await expect(offices.locator(`[data-office="${country}"]`).locator('address')).toContainText(street);
   }
-  await expect(offices.locator('[data-office="UK"]').getByRole('link', { name: '+44 203 371 8331' })).toHaveAttribute('href', /^tel:\+\d+$/);
+  const london = offices.locator('[data-office="UK"]');
+  await expect(london.locator('a[href^="tel:"]')).toHaveCount(0);
+  await expect(london.locator('[data-icon="smartphone"]')).toHaveCount(0);
+  await expect(london.getByText('+44 203 371 8331')).toHaveCount(0);
+  await expect(london.getByRole('link', { name: 'Get Directions' })).toBeVisible();
 });
 
 test('Our Team starts on Founders, filters by team and pages 8 at a time', async ({ page }) => {
