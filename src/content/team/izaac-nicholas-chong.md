@@ -1,6 +1,6 @@
 ---
 name: "Izaac Nicholas Chong"
-role: "Client Services Director - Growth"
+role: "Client Services Director – Growth"
 teams: ["growth","marketing-transformation"]
 order: 1
 photo: {"src":"/wp-content/uploads/2024/11/Izaac-Chong.png","alt":"Izaac Nicholas Chong"}
