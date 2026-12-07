@@ -9,6 +9,14 @@
 //
 // - retry: a red first CI attempt, re-run once (Q7), as the gate does. The
 //   retry finishing wakes the gate, or the next sweep.
+// - retry-preview (#819): a red first CI attempt whose Preview wait ran out
+//   (the marked step, #791). The sweep holds no Cloudflare token, so it starts
+//   review.yml by `workflow_dispatch` with `pr` and `sweep: true`, as for a
+//   review; that run's gate finds the same red first attempt and hands it to
+//   the `preview-retry` job (main only, the `agents` environment), which
+//   retries the Cloudflare deploy, then re-runs CI once. The run's title
+//   ("swept") keeps the next sweep from starting a second one, and the re-run
+//   makes it attempt 2, so it happens once per head.
 // - review: starts review.yml by `workflow_dispatch` with `pr` and
 //   `sweep: true`, the same path as a review by hand. The gate then checks
 //   everything again on that run.
@@ -36,8 +44,9 @@
 
 import { appendFileSync } from 'node:fs';
 import { all, api, post } from './github.ts';
-import { AGENT_REVIEW, BOT_APP, POLICY_CHECK, alreadyRerunning, policyRecheckedSince, SWEEP_GRACE_MINUTES, couldNotRunPolicy, fromPolicySource, onlyDidntRun, policyRunId, reviewRunPull, sweepAction, type CheckRun, type PolicyRun, type SweepPull, unreadablePolicyRun } from './review-rules.ts';
+import { AGENT_REVIEW, BOT_APP, POLICY_CHECK, alreadyRerunning, shouldRetry, policyRecheckedSince, SWEEP_GRACE_MINUTES, couldNotRunPolicy, fromPolicySource, onlyDidntRun, policyRunId, reviewRunPull, sweepAction, type CheckRun, type PolicyRun, type SweepPull, unreadablePolicyRun } from './review-rules.ts';
 import { WAIT_WORKFLOW, waitRunPull } from './usage-limit.ts';
+import { previewTimedOut, type Job } from './preview-retry.ts';
 
 const CI = 'ci.yml';
 const REVIEW = 'review.yml';
@@ -116,6 +125,14 @@ async function look(pr: Pull, running: Set<number>): Promise<SweepPull> {
     const r = await api<Run>(`/actions/runs/${policyId}`).catch(() => null);
     policyRun = r ? { id: r.id, attempt: r.run_attempt, status: r.status, updatedAt: r.updated_at } : unreadablePolicyRun(policyId);
   }
+  // #819: a red first attempt the sweep would re-run (CI past its grace, no review run in flight) has its jobs
+  // read (one call, only then): when the Preview wait ran out, it goes to the gate's Preview retry instead.
+  // An unreadable jobs list is a plain re-run, as the gate treats it.
+  let timedOut = false;
+  if (ci?.status === 'completed' && shouldRetry(ci.conclusion ?? '', ci.run_attempt, false) && !recent && !running.has(pr.number)) {
+    const jobs = await api<{ jobs?: Job[] }>(`/actions/runs/${ci.id}/jobs?filter=latest`).then((r) => r?.jobs ?? []).catch(() => []);
+    timedOut = previewTimedOut(jobs);
+  }
   // #454: `filter=latest` shows only the newest `Agent review`. When that one didn't run, every one on the head
   // is read (one more call, only then), so an earlier real review still counts.
   const ours = (c: Check) => c.name === AGENT_REVIEW && c.app?.slug === BOT_APP;
@@ -136,6 +153,7 @@ async function look(pr: Pull, running: Set<number>): Promise<SweepPull> {
     checks,
     policyRun,
     review: reviews[0] ? { conclusion: reviews[0].conclusion, completedAt: reviews[0].completed_at ?? null } : null,
+    previewTimedOut: timedOut,
   };
 }
 
@@ -178,6 +196,10 @@ async function main() {
     } else if (action.do === 'retry') {
       if (!dryRun && !(await rerun(action.run))) say(`${at}: the red first CI attempt (run ${action.run}) is already re-running (#474)`);
       else say(`${at}: ${dryRun ? '(dry run) would re-run' : 're-ran'} the red first CI attempt's failed jobs once (Q7)`);
+    } else if (action.do === 'retry-preview') {
+      // #819: the gate of the run this starts hands CI run `action.run` to `preview-retry` (#791).
+      if (!dryRun) await post(`/actions/workflows/${REVIEW}/dispatches`, { ref: 'main', inputs: { pr: String(pr.number), sweep: 'true' } });
+      say(`${at}: CI's Preview wait ran out on its first attempt (run ${action.run}); ${dryRun ? '(dry run) would start' : 'started'} review.yml, whose \`preview-retry\` job retries the Cloudflare deploy, then re-runs CI once (#791, #819)`);
     } else if (action.do === 'retry-policy') {
       if (!dryRun && !(await rerun(action.run))) say(`${at}: Policy run ${action.run}, whose check couldn't run, is already re-running (#474)`);
       else say(`${at}: ${dryRun ? '(dry run) would re-run' : 're-ran'} Policy run ${action.run}, whose check couldn't run, once (#371)`);
