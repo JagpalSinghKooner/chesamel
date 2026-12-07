@@ -15,6 +15,7 @@
 import { BOT, PROJECT_MANAGER, roleOf, roleTitle } from './engine.ts';
 import { quiet } from './review-rules.ts';
 import { SESSION_TOOLS_ARG } from './session-tools.ts';
+import { GREP_RULE } from './grep-rule.ts';
 
 /** The label on every Lesson pull request; at most one is open at a time (Q95). */
 export const LABEL = 'consolidation';
@@ -400,7 +401,7 @@ export async function mergeOnApproval(o: {
 
 /** Read only: the model reads the checkout and git history, and writes nothing (like the Coordinator, Q60). */
 export function consolidationTools() {
-  const allowed = ['Read', 'Glob', 'Grep', 'Bash(git log:*)', 'Bash(git show:*)'];
+  const allowed = ['Read', 'Glob', 'Grep', GREP_RULE, 'Bash(git log:*)', 'Bash(git show:*)'];
   const banned = [
     'Edit',
     'MultiEdit',

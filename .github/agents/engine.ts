@@ -17,6 +17,8 @@
 // The Reviewer's rules (#24) are in review-rules.ts, the Coordinator's (#79)
 // in coordinator-rules.ts.
 
+import { GREP_RULE } from './grep-rule.ts';
+
 export const PROJECT_MANAGER = 'JagpalSinghKooner';
 export const BOT = 'chesamel-bot[bot]';
 /** The only accounts whose labels, comments, merges and ticket bodies count (decision 5). */
@@ -475,6 +477,8 @@ export function developerTools(ticket: number) {
     'Read',
     'Glob',
     'Grep',
+    // #869: one plain grep with any quoted pattern; paths stay in the checkout.
+    GREP_RULE,
     'Edit',
     'MultiEdit',
     'Write',

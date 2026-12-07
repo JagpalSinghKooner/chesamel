@@ -13,6 +13,7 @@
 // Slack (#18, #19) later changes only the apply step.
 
 import { CHANGE_REQUEST, PROJECT_MANAGER } from './engine.ts';
+import { GREP_RULE } from './grep-rule.ts';
 import { blockedAnswerProblems } from './required-steps.ts';
 import { isAudience, type Audience } from './audience.ts';
 
@@ -321,7 +322,7 @@ export function sendBackAllowed(botComments: string[]): boolean {
 
 /** The Coordinator's allowed and banned tools (Q60). Read only; `check` adds measuring the Preview. A ban wins over an allow. */
 export function coordinatorTools(mode: Mode) {
-  const allowed = ['Read', 'Glob', 'Grep', 'Bash(git log:*)', 'Bash(git show:*)', 'Bash(git diff:*)'];
+  const allowed = ['Read', 'Glob', 'Grep', GREP_RULE, 'Bash(git log:*)', 'Bash(git show:*)', 'Bash(git diff:*)'];
   if (mode === 'check') {
     // #153 Q3: motion.mjs to hover on the Preview, text.mjs to read its wording.
     for (const script of ['measure.mjs', 'shots.mjs', 'motion.mjs', 'text.mjs']) {

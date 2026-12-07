@@ -193,6 +193,7 @@ test.describe('the review workflow', () => {
     expect(review).not.toMatch(/permission-[a-z-]+: write/);
     const { allowed, banned } = reviewerTools('https://0123abcd.chesamel.pages.dev');
     expect(allowed.filter((t) => t.startsWith('Bash'))).toEqual([
+      'Bash(grep:*)',
       'Bash(git diff:*)',
       'Bash(git -C pr diff:*)',
       'Bash(node tools/scripts/measure-live/measure.mjs:*)',
