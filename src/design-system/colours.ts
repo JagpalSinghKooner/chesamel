@@ -47,6 +47,8 @@ export const roleGroups: RoleGroup[] = [
       { swatch: 'bg-shortcut-text', use: 'The homepage’s Latest Insights shortcuts, Blog to News (ticket 554)' },
       { swatch: 'bg-emphasis', use: 'Indigo text and marks on light surfaces' },
       { swatch: 'bg-inverse', use: 'Text on dark and coloured fills' },
+      { swatch: 'bg-slider-count-total-on-dark', use: 'A dark Case Study slider’s counter: its " / " and total (ticket 602)' },
+      { swatch: 'bg-slider-control-on-dark', use: 'A dark Case Study slider’s arrows and current number (ticket 602)' },
       { swatch: 'bg-body-on-dark', use: 'Body text on dark bands' },
       { swatch: 'bg-muted-on-dark', use: 'Quiet text on dark bands' },
       { swatch: 'bg-emphasis-on-dark', use: 'Indigo text on dark bands: a Podcast guest’s name (#44)' },

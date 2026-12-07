@@ -47,6 +47,9 @@
   /* A light Slider's counter: its " / " and total (#392).
      AA: live's is rgb(181 186 191), 1.8:1 on its off-white at 20px. */
   --slider-count-total: rgb(108 113 118);
+  /* A dark Case Study slider's counter: its " / " and total (#602,
+     `colours.mjs /industries/finance/`: text 181,186,191 on 20,31,38). */
+  --slider-count-total-on-dark: rgb(181 186 191);
   /* The homepage's Latest Insights shortcuts, Blog to News (ticket 554).
      AA: live's is rgb(127 132 140), 3.45:1 on its off-white at 20px. */
   --shortcut-text: rgb(108 113 120);
@@ -55,6 +58,9 @@
   /* Text on dark and coloured surfaces */
   --inverse: rgb(255 255 255);
   --body-on-dark: rgb(217 219 222);
+  /* A dark Case Study slider's arrows and current number (#602,
+     `colours.mjs /industries/finance/`: svg-stroke and text 245,245,245). */
+  --slider-control-on-dark: rgb(245 245 245);
   /* AA: live uses rgb(127 132 140), 4.1:1 on the raised dark card. */
   --muted-on-dark: rgb(134 139 147);
   /* AA: live's small Lime labels on Indigo are rgb(194 240 15), 4.0:1. */
@@ -168,7 +174,8 @@
   --arrow-box: rgb(217 219 222 / 0.3);
   /* The arrow box on Case Study cards and Pillar tiles. */
   --arrow-box-strong: rgb(181 186 191 / 0.2);
-  /* Pillar tiles and the light Pager. */
+  /* Pillar tiles, the light Pager, and the track of a light Slider and a
+     dark Case Study slider (#602: live's swiper-scrollbar, 181,186,191@0.6). */
   --border-soft: rgb(181 186 191 / 0.6);
   /* The team filter buttons. */
   --filter-border: rgb(181 186 191 / 0.65);
@@ -314,12 +321,15 @@
   --subtle: #7f848c;
   /* AA: the guidelines' Medium Grey #b5bbbe, moved toward black to pass on `surface`. */
   --slider-count-total: #666c6f;
+  /* The guidelines' Medium Grey, as `muted-on-dark`. */
+  --slider-count-total-on-dark: #b5bbbe;
   /* AA: the guidelines' Grey #7f848c, moved toward black to pass on `surface` at 20px. */
   --shortcut-text: #666c73;
   --emphasis: #7342ff;
 
   --inverse: #ffffff;
   --body-on-dark: #eceded;
+  --slider-control-on-dark: #ffffff;
   --muted-on-dark: #b5bbbe;
   --label-on-indigo: #ffffff;
   --body-on-indigo: #ffffff;
@@ -537,10 +547,12 @@
   --color-body: var(--body);
   --color-subtle: var(--subtle);
   --color-slider-count-total: var(--slider-count-total);
+  --color-slider-count-total-on-dark: var(--slider-count-total-on-dark);
   --color-shortcut-text: var(--shortcut-text);
   --color-emphasis: var(--emphasis);
   --color-inverse: var(--inverse);
   --color-body-on-dark: var(--body-on-dark);
+  --color-slider-control-on-dark: var(--slider-control-on-dark);
   --color-muted-on-dark: var(--muted-on-dark);
   --color-label-on-indigo: var(--label-on-indigo);
   --color-body-on-indigo: var(--body-on-indigo);

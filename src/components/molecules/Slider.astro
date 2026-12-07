@@ -37,21 +37,40 @@ interface Props {
   // which move by touch or mouse drag, by the arrow keys and Home and End,
   // and to a slide that takes keyboard focus.
   controls?: boolean;
+  // Dark only. box: live's Case Study slider controls (#602), 10% grey boxes
+  // with no border, 20% hovered over 0.3s ease, off-white arrows, a grey
+  // track across the row with an Indigo bar, and a "1 / 2" counter in grey
+  // with the current number off-white, shown from 768px. outline (default):
+  // square outlined boxes.
+  look?: 'outline' | 'box';
   class?: string;
 }
 
-const { labelledby, label, tone = 'light', options, rowClass, orientation = 'horizontal', controls = true, class: className } = Astro.props;
+const { labelledby, label, tone = 'light', options, rowClass, orientation = 'horizontal', controls = true, look = 'outline', class: className } = Astro.props;
 const dark = tone === 'dark';
+const box = dark && look === 'box';
 // Light: live's sliders stop with a slide at the start, so five slides with
 // two in view have four positions, "1 / 4" (ticket 392). Embla's default centres
 // each slide, which gives five.
-const opts: EmblaOptionsType | undefined = dark ? options : { align: 'start', ...options };
+// Dark boxes too (#602): live's Case Study slider, three slides with two in
+// view, reads "1 / 2".
+const opts: EmblaOptionsType | undefined = dark && !box ? options : { align: 'start', ...options };
 
 // Fulldev's round, floating icon buttons become the brand's in the controls
 // row. Dark: square outlined boxes. Light: live's (ticket 392), 46px grey boxes with
 // no border and 1px corners, a shade darker on hover over 0.3s ease, that look
 // the same when there is nowhere to go.
-const control = dark
+// Dark boxes (#602, `motion.mjs /industries/finance/`): live's
+// custom-swiper-button, grey 217,219,222 at 10%, 20% hovered, over 0.3s ease,
+// the same live boxes as the Industry step slider's (ticket 506). The
+// disabled end looks the same, as live's (`shots.mjs /industries/finance/`).
+const control = box
+  ? [
+      brandButton,
+      focusOutline,
+      'static my-0 size-11 shrink-0 justify-center rounded-slider-button border-0 bg-arrow-box-on-dark text-slider-control-on-dark text-size-inherit font-normal shadow-none transition-colors duration-300 ease-card hover:bg-arrow-box-on-dark-hover focus-visible:outline-inverse disabled:cursor-default disabled:opacity-100',
+    ]
+  : dark
   ? [
       brandButton,
       focusOutline,
@@ -80,13 +99,19 @@ const arrowClass = 'size-4 rtl:-scale-x-100 group-data-[orientation=vertical]/ca
   </CarouselContent>
   {
     !controls ? null : dark ? (
-      <div class="mt-6 flex items-center justify-end gap-4" data-controls hidden>
-        <div aria-hidden="true" class="h-0.5 w-full max-w-xs bg-track-on-dark">
-          <div class="h-full bg-inverse transition-width duration-300" data-progress />
+      <div class="mt-6 flex items-center justify-end gap-4" data-controls data-look={look} hidden>
+        {/* Boxes (#602): live's grey track runs across the row up to the
+            arrows, its Indigo bar showing how much has been seen. */}
+        <div aria-hidden="true" class:list={['h-0.5', box ? 'min-w-0 flex-1 bg-border-soft' : 'w-full max-w-xs bg-track-on-dark']}>
+          <div class:list={['h-full transition-width duration-300', box ? 'bg-primary' : 'bg-inverse']} data-progress />
         </div>
-        <CarouselPrevious aria-label="Previous" class:list={control}><span aria-hidden="true" class="inline-block rtl:-scale-x-100 group-data-[orientation=vertical]/carousel:rotate-90" data-arrow>←</span></CarouselPrevious>
-        <p class="min-w-12 text-center text-sm font-semibold tabular-nums text-inverse" data-slide-count />
-        <CarouselNext aria-label="Next" class:list={control}><span aria-hidden="true" class="inline-block rtl:-scale-x-100 group-data-[orientation=vertical]/carousel:rotate-90" data-arrow>→</span></CarouselNext>
+        <CarouselPrevious aria-label="Previous" class:list={control}>
+          {box ? <Icon name="slider-previous" class={arrowClass} data-arrow /> : <span aria-hidden="true" class="inline-block rtl:-scale-x-100 group-data-[orientation=vertical]/carousel:rotate-90" data-arrow>←</span>}
+        </CarouselPrevious>
+        <p class:list={['min-w-12 text-center text-sm tabular-nums', box ? 'hidden font-medium text-slider-count-total-on-dark md:block' : 'font-semibold text-inverse']} data-slide-count />
+        <CarouselNext aria-label="Next" class:list={control}>
+          {box ? <Icon name="slider-next" class={arrowClass} data-arrow /> : <span aria-hidden="true" class="inline-block rtl:-scale-x-100 group-data-[orientation=vertical]/carousel:rotate-90" data-arrow>→</span>}
+        </CarouselNext>
       </div>
     ) : (
       // Live's controls (ticket 392): a 1px track across the rest of the row
@@ -167,7 +192,14 @@ const arrowClass = 'size-4 rtl:-scale-x-100 group-data-[orientation=vertical]/ca
         // The first slide of the current position: at the end, two slides can
         // share one position.
         const current = engine.slideRegistry[api.selectedScrollSnap()][0];
-        count.textContent = `${current + 1} / ${slides}`;
+        // Dark boxes (#602): as live's, the counter counts positions, so three
+        // slides with two in view read "1 / 2", the current number off-white
+        // and the rest grey (`colours.mjs /industries/finance/`).
+        if (slider.querySelector<HTMLElement>('[data-controls]')!.dataset.look === 'box') {
+          count.innerHTML = `<span class="text-slider-control-on-dark">${api.selectedScrollSnap() + 1}</span> / ${api.scrollSnapList().length}`;
+        } else {
+          count.textContent = `${current + 1} / ${slides}`;
+        }
         // How much of the row has been seen, as the bar's share of its track.
         const seen = view + range * at;
         progress!.style.width = `${range > 0 ? (100 * seen) / (view + range) : 100}%`;
