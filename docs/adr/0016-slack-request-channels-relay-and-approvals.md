@@ -27,12 +27,25 @@ ADR-0009 settled that Slack reaches the agents through a Cloudflare Worker calli
 17. **Setup** (accounts, keys, Slack's URLs) is done by the local window in Chrome; the Project Manager answers only Keychain prompts and 2FA codes.
 18. **Order.** #862, #863, #864, then #18, #19, #865. The CMS (#15) no longer blocks Slack; the trial (#20) still waits for both.
 
+Added by the Project Manager later on 7 Dec 2026, in the same window (Q25, Q40 to Q52):
+
+19. **Thread replies.** A reply inside a request's thread is passed on as a reply to that request, with no 👀 and no "Received"; only a new top-level message is a new request (#863).
+20. **A Request Summary before any work.** In the Project Manager's words: "there should be a confirmation of understanding from the agent to the team member so once they request, the agent confirms their understanding exactly and team member agrees to it so its built." After any clarifying questions the Coordinator posts "Here's what I'll do:", a short plain list of the exact changes, with **Confirm**, **Change something** and **Cancel request** buttons. No ticket starts until it is confirmed; a design, layout or SEO request then waits for the Project Manager's go-ahead (#18).
+21. **The Request Summary wins.** Every ticket carries the original words and the confirmed Request Summary; the Reviewer and the whole-request check compare the work against the Request Summary where the two differ.
+22. **No answer.** One reminder after 1 working day, closed after 5, with Cancel request on both messages so nothing loops.
+23. **Late changes.** An addition in the thread is read as part of the same request and gets a revised Request Summary: before work starts the tickets are rewritten; during the build it becomes a new ticket behind the running one; after it is live the request reopens with a new ticket. Something unrelated is asked to be posted as a new request.
+24. **Stricter changes.** An addition that makes the request stricter (a content change becoming a design change) brings the stricter rule from then on; the request stays in its thread.
+25. **Additions by others.** Any listed person's addition is folded into a revised Request Summary that the original Requester confirms.
+26. **Stand-ins.** In the Project Manager's words: "if original person is on holiday we need to find better way to handle otherwise it will never be done." Once a Request Summary's or a Preview's 1-working-day reminder has gone unanswered, anyone listed who has posted in that thread, or the Project Manager, may confirm, cancel, approve or ask for changes instead, and the record names them (#18, #19).
+
 ## Considered
 
 - **Socket Mode** instead of a Worker: needs a process always running, which this setup has nowhere to host.
 - **Reusing `chesamel-bot`'s key in the Worker:** one fewer App, but its key can push and merge.
 - **One channel for everything:** simpler, but the Project Manager wants each kind of request in its own place.
 - **Trusting the channel** to decide the rules: would let a design change skip the go-ahead by being posted in `#web-content`.
+- **Confirming only vague requests:** quicker for clear ones, but a quick message is often clear to its writer and not to the agent; one Confirm costs less than a wrong build.
+- **Only the original Requester confirms and approves:** simplest, but a holiday would stall the request indefinitely.
 - **Slack buttons for every approval:** would put the riskiest paths behind a Slack account rather than the Project Manager's GitHub login.
 - **A private store for attachments:** agents would need another key to read it; requests are public anyway (decision 2).
 
