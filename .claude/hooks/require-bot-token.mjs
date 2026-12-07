@@ -17,7 +17,9 @@
 // the Keychain's stored login, never GH_TOKEN, so a token in the env proves nothing.
 // `export GH_TOKEN=$(node scripts/bot-token.mjs)` and the inline
 // `GH_TOKEN=$(node scripts/bot-token.mjs) gh …` never count: a failed mint
-// doesn't stop either. Reads are never refused.
+// doesn't stop either. Reads are never refused: only the gh commands in GH_READS
+// (and `gh api` GETs) are reads, and every other gh command is a write (#588). An
+// unquoted heredoc's `$(…)` and backticks are judged with the command carrying it.
 //
 // This is a small shell reader, not a full one: on doubt it refuses a write.
 //
@@ -68,30 +70,65 @@ function substEnd(src, start) {
   return src.length + 1;
 }
 
-/** Reads `<<DELIM`, `<<-'DELIM'` or `<<"DELIM"` at i. */
+/**
+ * Reads `<<DELIM`, `<<-'DELIM'` or `<<"DELIM"` at i. A delimiter written with a
+ * quote or backslash is quoted: bash runs nothing in its body. An unquoted one's
+ * body still runs `$(…)` and backticks (#588), collected into `substs` when the
+ * body is skipped.
+ */
 function readHeredocOp(src, i) {
   let j = i + 2;
   const strip = src[j] === '-';
   if (strip) j++;
   while (src[j] === ' ' || src[j] === '\t') j++;
   let delim = '';
+  let quoted = false;
   while (j < src.length && !META.includes(src[j])) {
-    if (src[j] !== "'" && src[j] !== '"' && src[j] !== '\\') delim += src[j];
+    if (src[j] === "'" || src[j] === '"' || src[j] === '\\') quoted = true;
+    else delim += src[j];
     j++;
   }
-  return { delim, strip, end: j };
+  return { delim, strip, quoted, substs: [], end: j };
+}
+
+/** The `$(…)` and backtick substitutions an unquoted heredoc body runs. */
+function bodySubsts(body) {
+  const substs = [];
+  let i = 0;
+  while (i < body.length) {
+    const c = body[i];
+    if (c === '\\') { i += 2; continue; } // \$ and \` stay literal in an unquoted body
+    if (c === '$' && body[i + 1] === '(') {
+      const end = substEnd(body, i + 2);
+      substs.push(body.slice(i + 2, end - 1));
+      i = end;
+      continue;
+    }
+    if (c === '`') {
+      let j = i + 1;
+      while (j < body.length && body[j] !== '`') j += body[j] === '\\' ? 2 : 1;
+      substs.push(body.slice(i + 1, j));
+      i = j + 1;
+      continue;
+    }
+    i++;
+  }
+  return substs;
 }
 
 /** Skips heredoc bodies starting at i (just after a newline); returns the index after the last delimiter line. */
 function skipHeredocBodies(src, i, heredocs) {
   for (const h of heredocs) {
+    const lines = [];
     while (i < src.length) {
       let end = src.indexOf('\n', i);
       if (end === -1) end = src.length;
       const line = src.slice(i, end);
       i = end + 1;
       if ((h.strip ? line.replace(/^\t+/, '') : line) === h.delim) break;
+      lines.push(line);
     }
+    if (!h.quoted) h.substs.push(...bodySubsts(lines.join('\n')));
   }
   heredocs.length = 0;
   return Math.min(i, src.length);
@@ -184,7 +221,7 @@ function lex(src) {
     if (two === '<<' && src[i + 2] !== '<') {
       const h = readHeredocOp(src, i);
       heredocs.push(h);
-      toks.push({ t: 'redir', v: '<<', heredoc: true });
+      toks.push({ t: 'redir', v: '<<', heredoc: h });
       i = h.end;
       continue;
     }
@@ -272,25 +309,28 @@ function parse(toks) {
       p++;
       const body = list((x) => isOp(x, ')'));
       if (isOp(peek(), ')')) p++;
-      skipRedirs();
-      return { type: 'group', subshell: true, body };
+      return { type: 'group', subshell: true, body, substs: skipRedirs() };
     }
     if (isWord(t, '{')) {
       p++;
       const body = list((x) => isWord(x, '}'));
       if (isWord(peek(), '}')) p++;
-      skipRedirs();
-      return { type: 'group', subshell: false, body };
+      return { type: 'group', subshell: false, body, substs: skipRedirs() };
     }
     if (t.t === 'word' && OPENERS.has(t.text)) return compound();
     return simple(stop);
   }
 
+  // Redirects after a group or compound: returns the substitutions they run.
   function skipRedirs() {
+    const substs = [];
     while (peek() && peek().t === 'redir') {
-      p++;
-      if (peek() && peek().t === 'word') p++;
+      const r = toks[p++];
+      // `<<DELIM` took its delimiter in the lexer: the next word isn't its target (#588).
+      if (r.heredoc) { substs.push(...r.heredoc.substs); continue; }
+      if (peek() && peek().t === 'word') substs.push(...toks[p++].substs);
     }
+    return substs;
   }
 
   // if/while/until/for/case: the body's commands, keywords dropped, as one list.
@@ -324,8 +364,7 @@ function parse(toks) {
       inner.push(t);
       cmdPos = t.t === 'op';
     }
-    skipRedirs();
-    return { type: 'compound', body: parse(inner) };
+    return { type: 'compound', body: parse(inner), substs: skipRedirs() };
   }
 
   function simple(stop) {
@@ -336,6 +375,12 @@ function parse(toks) {
       if (t.t === 'op') break;
       if (t.t === 'redir') {
         p++;
+        // An unquoted heredoc's body runs its substitutions with this command (#588);
+        // the lexer already took its delimiter, so the next word is an argument.
+        if (t.heredoc) {
+          words.push({ t: 'word', raw: '', text: '', substs: t.heredoc.substs, redirTarget: true });
+          continue;
+        }
         // A redirect target is a word; keep its substitutions, drop it from the arguments.
         if (peek() && peek().t === 'word') {
           const target = toks[p++];
@@ -391,19 +436,26 @@ function dedupe(states) {
 
 const both = (states) => dedupe(states.flatMap((s) => [cloneState(s, 'ok'), cloneState(s, 'fail')]));
 
-const GH_WRITES = {
-  pr: ['create', 'new', 'merge', 'edit', 'comment', 'review', 'close', 'reopen', 'ready', 'lock', 'unlock', 'update-branch'],
-  issue: ['create', 'new', 'edit', 'comment', 'close', 'reopen', 'delete', 'transfer', 'pin', 'unpin', 'lock', 'unlock', 'develop'],
-  label: ['create', 'edit', 'delete', 'clone'],
-  release: ['create', 'edit', 'delete', 'delete-asset', 'upload'],
-  run: ['rerun', 'cancel', 'delete'],
-  workflow: ['run', 'enable', 'disable'],
-  repo: ['create', 'edit', 'delete', 'rename', 'archive', 'unarchive', 'fork', 'sync'],
-  secret: ['set', 'delete', 'remove'],
-  variable: ['set', 'delete'],
-  cache: ['delete'],
-  gist: ['create', 'edit', 'delete'],
+// Known reads (#588): any other gh subcommand counts as a write, so one gh adds
+// later, or one missing here, is refused without a token rather than let through.
+// '*' means every subcommand of that group reads.
+const GH_READS = {
+  pr: ['view', 'list', 'status', 'checks', 'diff'],
+  issue: ['view', 'list', 'status'],
+  run: ['view', 'list', 'watch', 'download'],
+  workflow: ['view', 'list'],
+  repo: ['view', 'list', 'clone'],
+  release: ['view', 'list', 'download'],
+  label: ['list'],
+  search: '*',
+  auth: ['status', 'token'],
+  cache: ['list'],
+  secret: ['list'],
+  gist: ['list', 'view'],
+  ruleset: ['list', 'view'],
+  variable: ['list', 'get'],
 };
+const GH_TOP_READS = new Set(['status', 'version', 'help', '--version', '--help']);
 
 const API_VALUE_FLAGS = new Set(['-X', '--method', '-H', '--header', '-f', '-F', '--field', '--raw-field', '--input', '-q', '--jq', '-t', '--template', '--cache', '--hostname', '-p', '--preview']);
 const API_BODY_FLAGS = new Set(['-f', '-F', '--field', '--raw-field', '--input']);
@@ -433,9 +485,15 @@ function ghApiIsWrite(args) {
 }
 
 function ghIsWrite(args) {
+  if (args.length === 0 || GH_TOP_READS.has(args[0])) return false;
   if (args[0] === 'api') return ghApiIsWrite(args.slice(1));
-  const subs = GH_WRITES[args[0]];
-  return !!subs && subs.includes(args[1]);
+  // `--help` reads only as the last word: earlier it may be a flag's value
+  // (`gh issue comment 1 --body --help` posts a comment).
+  if (args[args.length - 1] === '--help' && args[args.length - 2]?.startsWith('-') !== true) return false;
+  const reads = GH_READS[args[0]];
+  if (!reads) return true;
+  if (args.length === 1 || reads === '*') return false; // a bare group prints its help
+  return !reads.includes(args[1]);
 }
 
 const GIT_VALUE_OPTS = new Set(['-C', '-c', '--git-dir', '--work-tree', '--namespace', '--exec-path', '--config-env']);
@@ -500,6 +558,8 @@ export function judge(command, env = {}) {
 
   function evalCommand(cmd, states) {
     if (cmd.type === 'simple') return evalSimple(cmd.words, states);
+    // Substitutions in a group's or compound's redirects (an unquoted heredoc) run first.
+    for (const inner of cmd.substs ?? []) runScript(inner, states.map((s) => cloneState(s, null)));
     if (cmd.type === 'group' && cmd.subshell) {
       evalList(cmd.body, states.map((s) => cloneState(s, null)));
       return both(states);
