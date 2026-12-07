@@ -10,7 +10,7 @@
 //   MODEL=… DIARIES=<sha or empty> node .github/agents/consolidation-tools.ts   (appends settings= and args= to $GITHUB_OUTPUT when set)
 
 import { appendFileSync, readFileSync } from 'node:fs';
-import { claudeArgs, consolidationTools, runSchema } from './consolidation-rules.ts';
+import { claudeArgs, consolidationTools, openTicketsFromEnv, runSchema } from './consolidation-rules.ts';
 import { batchAndHistory, countingFromEnv, rolesOnMain, runHiccups } from './consolidation-git.ts';
 
 const model = process.env.MODEL ?? '';
@@ -20,7 +20,9 @@ const settings = JSON.stringify({ permissions: { allow: allowed, deny: banned } 
 
 const { batch, history } = batchAndHistory(process.env.DIARIES ?? '');
 const base = JSON.parse(readFileSync('.github/agents/consolidation-output.schema.json', 'utf8'));
-const schema = runSchema(base, { roles: rolesOnMain(), entries: [...batch, ...history], hiccups: runHiccups('HEAD', countingFromEnv()).map((h) => h.id) });
+// #635: `existing` names only an open ticket the context file shows (OPEN_TICKETS, from the daily check).
+const tickets = openTicketsFromEnv(process.env.OPEN_TICKETS).map((t) => t.number);
+const schema = runSchema(base, { roles: rolesOnMain(), entries: [...batch, ...history], hiccups: runHiccups('HEAD', countingFromEnv()).map((h) => h.id), tickets });
 const args = claudeArgs(model, schema);
 
 if (process.env.GITHUB_OUTPUT) appendFileSync(process.env.GITHUB_OUTPUT, `settings=${settings}\nargs=${args}\n`);
