@@ -1,0 +1,147 @@
+// The Harness Developer's push job refuses a branch whose own workflows grant
+// themselves new write permissions (#651, a follow-up from #630).
+//
+// chesamel-maintainer's token pushes the model's `<n>-<slug>` branch, and a
+// push by an App token starts workflows. A workflow file that runs on the
+// branch's own code (a `push` or `pull_request` trigger) therefore runs before
+// the Project Manager has read it, with whatever its own `permissions:` blocks
+// ask for. The repository's default workflow token is already read-only
+// (checked by the Project Manager on 6 Dec 2026, Settings > Actions > General),
+// so the only way such a run writes is a grant it gives itself.
+//
+// The rule (the ticket's Settled decisions, option A): before the key is
+// minted, refuse the bundle when any workflow file that runs on the branch's
+// own code grants a write permission (`<scope>: write`, or `write-all`) that
+// `main`'s copy of the same file doesn't already grant. A new file counts as
+// granting nothing on `main`. A file that can't be read as one YAML document
+// is refused too, since its triggers and grants can't be known.
+//
+// harness-push.ts imports this file only in its `workflows` command (the push
+// job, on a fresh checkout of main after `npm ci`), never in `bundle`, which
+// runs in the work job beside the model's own node_modules.
+//
+// Tests: tests/site-agents-harness-push-workflows.spec.ts.
+
+import { execFileSync } from 'node:child_process';
+import { parse } from 'yaml';
+
+/** The triggers that run a workflow from the branch's own copy. */
+export const BRANCH_CODE_TRIGGERS = ['push', 'pull_request'] as const;
+
+/** Everything is granted: covers every scope on `main`, and is a grant of its own on the branch. */
+export const WRITE_ALL = 'write-all';
+
+export interface WorkflowFile {
+  path: string;
+  /** The file on the branch's head. */
+  branch: string;
+  /** `main`'s copy, or null when `main` has no file at that path. */
+  main: string | null;
+}
+
+export type Refusal = { path: string; grants: string[] } | { path: string; unreadable: string };
+
+type Doc = Record<string, unknown>;
+
+/**
+ * One YAML document as an object, or throws. Merge keys (`<<`) are resolved,
+ * so a grant can't hide behind one, and a duplicate key is an error.
+ */
+function read(text: string): Doc {
+  const doc = parse(text, { merge: true, uniqueKeys: true }) as unknown;
+  if (!doc || typeof doc !== 'object' || Array.isArray(doc)) throw new Error('not a mapping');
+  return doc as Doc;
+}
+
+/** The workflow's trigger names, whichever of its three shapes `on:` takes. */
+export function triggers(doc: Doc): string[] {
+  // A `%YAML 1.1` document reads a bare `on` key as the boolean true.
+  const on = doc.on ?? doc['true'];
+  if (typeof on === 'string') return [on];
+  if (Array.isArray(on)) return on.filter((t): t is string => typeof t === 'string');
+  if (on && typeof on === 'object') return Object.keys(on);
+  return [];
+}
+
+export function runsOnBranchCode(doc: Doc): string[] {
+  return triggers(doc).filter((t) => (BRANCH_CODE_TRIGGERS as readonly string[]).includes(t));
+}
+
+function grantsOf(permissions: unknown): string[] {
+  if (typeof permissions === 'string') return permissions.trim().toLowerCase() === WRITE_ALL ? [WRITE_ALL] : [];
+  if (!permissions || typeof permissions !== 'object' || Array.isArray(permissions)) return [];
+  return Object.entries(permissions)
+    .filter(([, level]) => String(level).trim().toLowerCase() === 'write')
+    .map(([scope]) => scope);
+}
+
+/** Every write the file grants: the workflow's own `permissions:` and each job's. */
+export function writeGrants(doc: Doc): Set<string> {
+  const grants = new Set(grantsOf(doc.permissions));
+  const jobs = doc.jobs;
+  if (jobs && typeof jobs === 'object' && !Array.isArray(jobs))
+    for (const job of Object.values(jobs)) if (job && typeof job === 'object') for (const g of grantsOf((job as Doc).permissions)) grants.add(g);
+  return grants;
+}
+
+/** Null when the file may be pushed; else what it grants that `main`'s copy doesn't. */
+export function newWriteGrants(file: WorkflowFile): Refusal | null {
+  let branch: Doc;
+  try {
+    branch = read(file.branch);
+  } catch (e) {
+    return { path: file.path, unreadable: (e as Error).message.split('\n')[0] };
+  }
+  if (!runsOnBranchCode(branch).length) return null;
+  let onMain = new Set<string>();
+  if (file.main !== null) {
+    try {
+      onMain = writeGrants(read(file.main));
+    } catch {
+      // main's copy unreadable: it grants nothing we can count on.
+    }
+  }
+  if (onMain.has(WRITE_ALL)) return null;
+  const grants = [...writeGrants(branch)].filter((g) => !onMain.has(g)).sort();
+  return grants.length ? { path: file.path, grants } : null;
+}
+
+export function workflowRefusals(files: WorkflowFile[]): Refusal[] {
+  return files.map(newWriteGrants).filter((r): r is Refusal => r !== null);
+}
+
+/** The `why` for the stop comment (harness-push-rules.ts's gateComment). */
+export function refusalWhy(refusals: Refusal[]): string {
+  const each = refusals.map((r) =>
+    'grants' in r
+      ? `\`${r.path}\` runs on the branch's own code and grants ${r.grants.map((g) => (g === WRITE_ALL ? `\`${WRITE_ALL}\`` : `\`${g}: write\``)).join(', ')}, which \`main\`'s copy doesn't`
+      : `\`${r.path}\` can't be read as one YAML workflow (${r.unreadable}), so its triggers and grants can't be checked`,
+  );
+  return `${each.join('; ')}. A workflow that runs on a pushed branch runs before your review, so the push job refuses a write permission it gives itself (#651). Nothing is pushed.`;
+}
+
+/** Whether a path is a workflow file GitHub could run. */
+export const isWorkflowFile = (path: string) => /^\.github\/workflows\/.+\.ya?ml$/.test(path);
+
+/**
+ * Fetches the bundle into `refs/bundle/<branch>` (after the branch's current
+ * head, when it exists, so a fix's bundle has its base), then reads every
+ * workflow file on it beside `main`'s copy.
+ */
+export function bundleWorkflowFiles(branch: string, bundle: string, cwd = process.cwd()): WorkflowFile[] {
+  const git = (...args: string[]) => execFileSync('git', args, { cwd, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'], maxBuffer: 64 * 1024 * 1024 });
+  if (git('ls-remote', '--heads', 'origin', branch).trim() !== '') git('fetch', '-q', 'origin', `+refs/heads/${branch}:refs/remotes/origin/${branch}`);
+  git('bundle', 'verify', '-q', bundle);
+  git('fetch', '-q', bundle, `+refs/heads/${branch}:refs/bundle/${branch}`);
+  const show = (ref: string, path: string): string | null => {
+    try {
+      return git('show', `${ref}:${path}`);
+    } catch {
+      return null;
+    }
+  };
+  return git('ls-tree', '-r', '-z', '--name-only', `refs/bundle/${branch}`, '--', '.github/workflows')
+    .split('\0')
+    .filter(isWorkflowFile)
+    .map((path) => ({ path, branch: show(`refs/bundle/${branch}`, path) ?? '', main: show('refs/remotes/origin/main', path) }));
+}

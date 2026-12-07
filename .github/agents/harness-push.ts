@@ -12,6 +12,12 @@
 //            job's github.token, actions: read) and outputs ok=true only when
 //            `main` alone may use it; otherwise labels the ticket and comments
 //            with GITHUB_TOKEN (chesamel-bot's). TICKET, RUN_URL.
+//   workflows push job, after the gate, before the key (#651): outputs
+//            ok=true unless a workflow file on the bundle that runs on the
+//            branch's own code (push or pull_request) grants itself a write
+//            main's copy doesn't; otherwise labels the ticket needs-human and
+//            comments (harness-push-workflows.ts). TICKET, BRANCH, BUNDLE,
+//            RUN_URL.
 //   push     push job: verifies the bundle and pushes it as a fast-forward,
 //            never with force, to PUSH_URL (the maintainer token's URL).
 //            TICKET, BRANCH, BUNDLE.
@@ -24,7 +30,7 @@
 import { execFileSync } from 'node:child_process';
 import { appendFileSync, existsSync, mkdirSync, readFileSync } from 'node:fs';
 import { checkBranch, deploymentGate, gateComment, prProblem, type Read } from './harness-push-rules.ts';
-import { AGENT_PR } from './engine.ts';
+import { AGENT_PR, NEEDS_HUMAN } from './engine.ts';
 import { fetchWithLimit } from './rate-limit.ts';
 
 const env = (k: string) => process.env[k] ?? '';
@@ -63,6 +69,28 @@ function bundle() {
   console.log(`${count} new commit(s) on ${branch} bundled.`);
   output('branch', branch);
   output('push', 'yes');
+}
+
+// #651: after the gate, before the key. Imported here only, so `bundle` (run
+// in the work job) never loads a package from the model's node_modules.
+async function workflows() {
+  const branch = env('BRANCH');
+  const bad = checkBranch(branch, ticket);
+  if (bad) fail(`Not checked: ${bad}.`);
+  if (!existsSync(env('BUNDLE'))) fail(`Not checked: no bundle at ${env('BUNDLE')}.`);
+  const { bundleWorkflowFiles, refusalWhy, workflowRefusals } = await import('./harness-push-workflows.ts');
+  const files = bundleWorkflowFiles(branch, env('BUNDLE'));
+  const refusals = workflowRefusals(files);
+  if (!refusals.length) {
+    console.log(`${files.length} workflow file(s) on ${branch}: none that runs on the branch's own code grants itself a write main's copy doesn't.`);
+    return output('ok', 'true');
+  }
+  output('ok', 'false');
+  const why = refusalWhy(refusals);
+  console.log(`::warning::${why}`);
+  const { post } = await import('./github.ts');
+  await post(`/issues/${ticket}/labels`, { labels: [NEEDS_HUMAN] });
+  await post(`/issues/${ticket}/comments`, { body: gateComment({ stop: NEEDS_HUMAN, why }, env('RUN_URL')) });
 }
 
 async function gate() {
@@ -126,6 +154,7 @@ const command = process.argv[2];
 if (!ticket) fail('TICKET is required');
 if (command === 'bundle') bundle();
 else if (command === 'gate') await gate();
+else if (command === 'workflows') await workflows();
 else if (command === 'push') push();
 else if (command === 'open-pr') await openPr();
-else fail(`Unknown command ${JSON.stringify(command)}: bundle, gate, push or open-pr`);
+else fail(`Unknown command ${JSON.stringify(command)}: bundle, gate, workflows, push or open-pr`);
