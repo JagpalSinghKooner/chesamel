@@ -27,6 +27,8 @@ import { ctaActions, linkTones, viewAllAndTalk } from '../lib/button';
 import { getCaseStudies, summariseCaseStudy } from '../../content/case-studies';
 import type { Section } from '../../content/page-schemas';
 import type { PillarAccent } from '../../data/pillars';
+import { pillarCaseStudies } from '../../data/pillar-case-studies';
+import type { PillarSlug } from '../../data/taxonomy';
 
 interface Props {
   sections: Section[];
@@ -44,9 +46,18 @@ if (hasBody && !list.some((s) => s.type === 'body')) {
 }
 
 const caseStudies = await getCaseStudies();
-const caseStudiesFor = (pillar?: string) => {
-  const mine = pillar ? caseStudies.filter((c) => (c.data.pillars as string[]).includes(pillar)) : [];
-  return [...new Set([...mine, ...caseStudies])].slice(0, 6).map(summariseCaseStudy);
+// A Pillar shows live's own hand-picked list, in live's order (#855); a
+// Section without one (What We Do's) pads to 6, newest first.
+const caseStudiesFor = (pillar?: PillarSlug) => {
+  const picked = pillar && pillarCaseStudies[pillar];
+  if (picked) {
+    return picked.map((slug) => {
+      const found = caseStudies.find((c) => c.id === slug);
+      if (!found) throw new Error(`pillarCaseStudies names "${slug}", which has no file in src/content/case-studies/`);
+      return summariseCaseStudy(found);
+    });
+  }
+  return caseStudies.slice(0, 6).map(summariseCaseStudy);
 };
 ---
 
@@ -81,6 +92,7 @@ const caseStudiesFor = (pillar?: string) => {
             text={section.text}
             actions={section.links ? linkTones(section.links) : viewAllAndTalk('/insights/our-work/')}
             tone="light"
+            panel="dark"
             space={section.space ?? 'section'}
             caseStudies={caseStudiesFor(section.pillar)}
           />

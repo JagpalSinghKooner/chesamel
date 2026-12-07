@@ -7,7 +7,8 @@
 //   accent   the Pillar accent the tag takes (data-accent, ADR-0006); leave it
 //            out when a card around it already sets one
 //   onDark   on a Black band: the text takes the accent itself, which passes
-//            AA there, in place of the darkened `-text` role (#44)
+//            AA there, in place of the darkened `-text` role (#44); `inverse`
+//            takes white text instead, as live's Case Study card panel (#855)
 //   fillOnHover  fills with the accent when the card around it (a `group`)
 //            is hovered or focused, as the Blog Post card's tag does
 // The `-text` and `-fill` roles keep the text at WCAG AA (ADR-0006).
@@ -21,13 +22,13 @@ interface Props extends HTMLAttributes<'span'> {
   size?: 'md' | 'sm';
   accent?: PillarAccent;
   fillOnHover?: boolean;
-  onDark?: boolean;
+  onDark?: boolean | 'inverse';
 }
 
 const { variant = 'outline', size = 'md', accent, fillOnHover = false, onDark = false, class: className, ...rest } = Astro.props;
 const sizes = { md: [compactControl, 'font-medium'], sm: 'text-sm leading-normal font-semibold tracking-wider uppercase px-3 py-1' };
 const variants = {
-  outline: ['border border-pillar', onDark ? 'text-pillar' : 'text-pillar-text'],
+  outline: ['border border-pillar', onDark === 'inverse' ? 'text-inverse' : onDark ? 'text-pillar' : 'text-pillar-text'],
   filled: 'border border-pillar-fill bg-pillar-fill text-on-pillar-fill',
   new: 'bg-primary text-inverse',
 };

@@ -293,6 +293,9 @@
   /* Ticket 506: an Industry step slider's arrow boxes on Indigo, hovered
      (`motion.mjs`: rgba(217,219,222,0.2)); at rest they are `arrow-box-on-dark`. */
   --arrow-box-on-dark-hover: rgb(217 219 222 / 0.2);
+  /* #855: the arrow box on a Case Study card's dark panel at rest (live's
+     `div.link-button`, 181,186,191 at 10%); hovered it takes `primary`. */
+  --arrow-box-on-dark-card: rgb(181 186 191 / 0.1);
 
   /* Fonts. Live sets everything in Figtree. */
   --font-heading: "Figtree Variable", var(--font-arabic), Helvetica, Arial, sans-serif;
@@ -477,6 +480,7 @@
   --card-hover-on-dark: color-mix(in srgb, #ffffff 3%, #141e25);
   --arrow-box-on-dark: color-mix(in srgb, #d9dbde 10%, transparent);
   --arrow-box-on-dark-hover: color-mix(in srgb, #d9dbde 20%, transparent);
+  --arrow-box-on-dark-card: color-mix(in srgb, #b5bbbe 10%, transparent);
 
   /* The guidelines: Figtree, with DM Sans for subheadings. */
   --font-heading: "Figtree Variable", var(--font-arabic), Helvetica, Arial, sans-serif;
@@ -720,4 +724,5 @@
   --color-card-hover-on-dark: var(--card-hover-on-dark);
   --color-arrow-box-on-dark: var(--arrow-box-on-dark);
   --color-arrow-box-on-dark-hover: var(--arrow-box-on-dark-hover);
+  --color-arrow-box-on-dark-card: var(--arrow-box-on-dark-card);
 }

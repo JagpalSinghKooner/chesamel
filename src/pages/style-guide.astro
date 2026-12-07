@@ -441,7 +441,7 @@ const brand = paletteValues(themeCss, 'brand');
     </StyleGuideSample>
     <StyleGuideSample
       title="Case Study slider"
-      text="Dark, as on Industry and Case Study pages, and light, as for “Latest Work” on Our Work. One card per view on phones, two from 768px."
+      text="Dark, as on Industry and Case Study pages, light, as for “Latest Work” on Our Work, and light with dark-panel cards, as on a Pillar and What We Do. One card per view on phones, two from 768px."
     >
       <CaseStudySlider
         id="style-guide-slider-dark"
@@ -452,6 +452,14 @@ const brand = paletteValues(themeCss, 'brand');
         caseStudies={newestCaseStudies.slice(0, 3)}
       />
       <CaseStudySlider id="style-guide-slider-light" headingLevel={4} tone="light" heading="Latest Work" caseStudies={newestCaseStudies.slice(0, 3)} />
+      <CaseStudySlider
+        id="style-guide-slider-dark-panel"
+        headingLevel={4}
+        tone="light"
+        panel="dark"
+        heading="Explore our Related Case Studies"
+        caseStudies={newestCaseStudies.slice(0, 3)}
+      />
     </StyleGuideSample>
     <StyleGuideSample
       title="Insight hero"
