@@ -21,7 +21,7 @@
 // the line shows both Apps, one line each, and warns under 500 for either.
 // Until chesamel-ops exists its line says so, and its jobs spend chesamel-bot's.
 
-import { BOT, IN_PROGRESS, PRODUCTION_RED, READY, notFrontier, roleOf, roleTitle, type Ticket } from './engine.ts';
+import { BOT, IN_PROGRESS, PRODUCTION_RED, PROJECT_MANAGER, READY, notFrontier, roleOf, roleTitle, type Ticket } from './engine.ts';
 import { APPROVAL_ONLY_MARKER, MAX_ROUNDS, quiet } from './review-rules.ts';
 import { productionSection } from './production-rules.ts';
 // #433: the same words as every App-token job's run summary.
@@ -73,8 +73,12 @@ export interface Ref {
 }
 
 export interface Waiting extends Ref {
-  /** `needs-info` or `needs-human` on a ticket or pull request, or `approval` for a risky-path pull request. */
-  why: 'needs-info' | 'needs-human' | 'approval';
+  /**
+   * `needs-info` or `needs-human` on a ticket or pull request, `approval` for a
+   * risky-path pull request, or `code-owner` for one GitHub holds for a
+   * code-owner review the `Policy check` doesn't ask for (#642).
+   */
+  why: 'needs-info' | 'needs-human' | 'approval' | 'code-owner';
   pr: boolean;
   /** When the label was added, or when `Policy check` asked for the approval (ISO). */
   since: string;
@@ -191,13 +195,27 @@ export function checkState(runs: CheckRun[], name: CheckName): string {
  */
 export const awaitsApproval = (runs: CheckRun[]) => checkState(runs, 'Policy check') === '⏸ approval';
 
+/**
+ * #642 decision 2: whether GitHub holds an open pull request for a code-owner
+ * review: its `reviewDecision` is `REVIEW_REQUIRED`, or a code-owner review
+ * request is still pending and it isn't approved (#643's hiccup saw
+ * `reviewDecision` empty on a pull request waiting for one). The Project
+ * Manager's own pull requests and one already listed for its `Policy check`
+ * approval are left out, so nothing is listed twice.
+ */
+export function codeOwnerWait(p: { reviewDecision: string | null; codeOwnerRequested: boolean; author: string; listed: boolean }): boolean {
+  if (p.author === PROJECT_MANAGER || p.listed) return false;
+  if (p.reviewDecision === 'REVIEW_REQUIRED') return true;
+  return p.codeOwnerRequested && p.reviewDecision !== 'APPROVED';
+}
+
 // ---------------------------------------------------------------- sections
 
 export function needsYou(waiting: Waiting[]): string {
   const lines = [...waiting]
     .sort((a, b) => Date.parse(a.since) - Date.parse(b.since) || a.number - b.number)
     .map((w) => {
-      const what = w.why === 'approval' ? 'your approval (risky path)' : `\`${w.why}\``;
+      const what = w.why === 'approval' ? 'your approval (risky path)' : w.why === 'code-owner' ? 'your code-owner review (GitHub)' : `\`${w.why}\``;
       return `- ${ref(w)}: ${what}, waiting since ${when(w.since)}`;
     });
   return section(`Needs you (${waiting.length})`, lines, 'Nothing is waiting on you.');
@@ -390,14 +408,14 @@ export function knownSince(old: string | null | undefined, now: string): Map<str
   const out = new Map<string, string>();
   const text = sectionsOf(old);
   if (!text) return out;
-  const re = /^- #(\d+) .*: (?:`(needs-info|needs-human)`|(your approval) \(risky path\)), waiting since (\d{1,2}) (\w{3}), (\d{2}):(\d{2}) UTC$/gm;
+  const re = /^- #(\d+) .*: (?:`(needs-info|needs-human)`|(your approval) \(risky path\)|(your code-owner review) \(GitHub\)), waiting since (\d{1,2}) (\w{3}), (\d{2}):(\d{2}) UTC$/gm;
   const year = new Date(now).getUTCFullYear();
   for (const m of text.matchAll(re)) {
-    const month = MONTHS.indexOf(m[5]);
+    const month = MONTHS.indexOf(m[6]);
     if (month < 0) continue;
-    let at = Date.UTC(year, month, +m[4], +m[6], +m[7]);
-    if (at > Date.parse(now)) at = Date.UTC(year - 1, month, +m[4], +m[6], +m[7]);
-    out.set(sinceKey(+m[1], m[2] ?? 'approval'), new Date(at).toISOString());
+    let at = Date.UTC(year, month, +m[5], +m[7], +m[8]);
+    if (at > Date.parse(now)) at = Date.UTC(year - 1, month, +m[5], +m[7], +m[8]);
+    out.set(sinceKey(+m[1], m[2] ?? (m[4] ? 'code-owner' : 'approval')), new Date(at).toISOString());
   }
   return out;
 }

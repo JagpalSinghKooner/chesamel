@@ -1,11 +1,27 @@
-# Risky paths and the rules themselves wait for the Project Manager (#16,
-# ADR-0009 decisions 7 and 13). Only whole files and folders are listed here.
-# The `Policy check` (.github/policy/policy.ts) also enforces what CODEOWNERS
-# can't express: deleted or renamed pages and content files, changed lines
-# inside global.css's @theme blocks, changed or deleted tests (a new test
-# file is fine, so tests/ is not listed, decision 29), and changed, renamed or
-# deleted hiccup files (a new one is fine, so docs/agents/hiccups/ has no
-# owner below, ADR-0010 decision 3, #173).
+# What waits for the Project Manager, whatever the `Agent review` says (#16,
+# ADR-0009 decisions 7 and 13, ADR-0011, ADR-0014). GitHub's ruleset on `main`
+# requires a code-owner review, so this file lists exactly the Project
+# Manager's list in the `Policy check` (PM_ONLY_PATHS in
+# .github/policy/policy.ts): the gates, URLs and redirects, and forms and
+# HubSpot. Nothing more, or GitHub holds a pull request the `Policy check`
+# already cleared on a green `Agent review` (#642); nothing less, or a gate
+# could merge without the Project Manager. tests/policy-codeowners.spec.ts
+# keeps the two in step.
+#
+# The `Policy check` also enforces what CODEOWNERS can't express or doesn't
+# list: deleted or renamed pages and content files, design tokens (whole files
+# and global.css's @theme lines), GLOSSARY.md, docs/agents/**, the rest of
+# .github/ and changed or deleted tests and hiccup files. A green `Agent
+# review` clears those.
+
+# The gates
+/.github/workflows/ @JagpalSinghKooner
+/.github/policy/ @JagpalSinghKooner
+/.github/CODEOWNERS @JagpalSinghKooner
+/site-agents/ @JagpalSinghKooner
+/.claude/ @JagpalSinghKooner
+/AGENTS.md @JagpalSinghKooner
+/docs/adr/ @JagpalSinghKooner
 
 # URL or redirect changes
 /public/_redirects @JagpalSinghKooner
@@ -21,19 +37,3 @@
 /src/components/molecules/FormField.astro @JagpalSinghKooner
 /src/components/lib/form.ts @JagpalSinghKooner
 /src/components/lib/form-styles.ts @JagpalSinghKooner
-
-# Core Design System tokens
-/src/styles/theme.css @JagpalSinghKooner
-/src/data/theme.ts @JagpalSinghKooner
-/src/design-system/colours.ts @JagpalSinghKooner
-
-# The rules themselves. site-agents/ covers every Role folder (#23) and
-# company-knowledge.md; only the Project Manager creates or changes a Role.
-/site-agents/ @JagpalSinghKooner
-/AGENTS.md @JagpalSinghKooner
-/GLOSSARY.md @JagpalSinghKooner
-/docs/adr/ @JagpalSinghKooner
-/.github/ @JagpalSinghKooner
-/.claude/ @JagpalSinghKooner
-/docs/agents/ @JagpalSinghKooner
-/docs/agents/hiccups/

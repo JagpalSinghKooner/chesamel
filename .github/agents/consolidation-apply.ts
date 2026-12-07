@@ -12,6 +12,11 @@
 //   ticket's marker cites becomes one ticket labelled `needs-triage` only,
 //   @mentioning the Project Manager. At most 5 a run; the rest are listed and
 //   stay new for the next run. Tickets open even with no Lessons.
+// - same cause, open ticket (#635, ADR-0013 decision 10, Q12): a repeat whose
+//   `existing` names a ticket that is still open (read here, written by the
+//   Project Manager or chesamel-bot) gets a comment there, as chesamel-bot,
+//   naming the hiccups its marker didn't cite yet, and those join its marker.
+//   No new ticket. A closed one still gets a new ticket.
 // - `nothing` to learn: opens no pull request, and lists anything flagged
 //   (and the tickets) in the run's summary. The entries stay on `diaries`
 //   and are read again with the next batch.
@@ -42,10 +47,13 @@ import {
   lessonFile,
   numbered,
   parseOutput,
+  planRepeats,
   prBody,
   prTitle,
+  sameCauseComment,
   ticketsSection,
-  ticketsToOpen,
+  withHiccups,
+  type Target,
 } from './consolidation-rules.ts';
 import { batchAndHistory, git, rolesOnMain, runHiccups, todayUtc } from './consolidation-git.ts';
 import { closedCitedOf, consolidationTickets } from './consolidation-earlier.ts';
@@ -99,21 +107,43 @@ if (open) {
 // #177: the hiccup tickets, before the pull request so it can list them. Earlier
 // Consolidation tickets are chesamel-bot's issues (open or closed) with a marker.
 const earlier = earlierTickets.map((t) => t.cited);
-const pick = ticketsToOpen(output.repeats ?? [], earlier);
+// #635 (Q12): a repeat naming an open ticket with the same cause comments there
+// instead. Each named ticket is read here first: only an open issue the Project
+// Manager or chesamel-bot wrote takes the comment; a closed one gets a new ticket.
+const targets = new Map<number, Target | null>();
+for (const n of new Set((output.repeats ?? []).flatMap((r) => (r.existing === undefined ? [] : [r.existing])))) {
+  try {
+    targets.set(n, await api<Target>(`/issues/${n}`));
+  } catch (e) {
+    if ((e as HttpError).status !== 404 && (e as HttpError).status !== 410) throw e;
+    targets.set(n, null);
+  }
+}
+const pick = planRepeats(output.repeats ?? [], earlier, targets);
+for (const note of pick.notes) summary(note);
+const commented: { number: number; hiccups: string[] }[] = [];
+for (const c of pick.comment) {
+  // The comment first, then the marker, so a failure between them shows a comment rather than losing one.
+  await post(`/issues/${c.number}/comments`, { body: sameCauseComment(c, { batch: name, run }) });
+  const now = await api<Target>(`/issues/${c.number}`);
+  await post(`/issues/${c.number}`, { body: withHiccups(now.body, c.hiccups) }, 'PATCH');
+  commented.push({ number: c.number, hiccups: c.hiccups });
+  summary(`Commented on #${c.number} (same cause, #635): ${c.hiccups.join(', ')}`);
+}
 const opened: { number: number; title: string }[] = [];
 for (const r of pick.open) {
   const issue = await post<{ number: number; title: string }>('/issues', hiccupTicket(r, { batch: name, run }));
   opened.push({ number: issue.number, title: issue.title });
 }
 for (const s of pick.skipped) summary(`Repeat not ticketed, ${s.why}: **${s.repeat.title}** (${s.repeat.hiccups.join(', ')})`);
-const tickets = { opened, unopened: pick.unopened };
+const tickets = { opened, unopened: pick.unopened, commented };
 
 if (!output.lessons.length) {
   // #285: a run with no new Diary entries started for new hiccups alone; the daily check's summary names them.
   if (!batch.length) summary(HICCUPS_ONLY_SUMMARY);
   summary(`Nothing new to learn from ${batch.length} new Diary entries, so no pull request.\n\n${output.summary}`);
   for (const f of output.flagged) summary(`Flagged, not proposed: **${f.title}** (${f.role}): ${f.text}\nClashes with: ${f.clash}`);
-  summary(ticketsSection(opened, pick.unopened));
+  summary(ticketsSection(opened, pick.unopened, commented));
   process.exit(0);
 }
 
@@ -157,4 +187,4 @@ const pr = await post<{ number: number; html_url: string }>('/pulls', {
 });
 await post(`/issues/${pr.number}/labels`, { labels: [LABEL] });
 summary(`Opened ${pr.html_url} with ${lessons.length} Lesson${lessons.length === 1 ? '' : 's'} from ${batch.length} new Diary entries.`);
-summary(ticketsSection(opened, pick.unopened));
+summary(ticketsSection(opened, pick.unopened, commented));
