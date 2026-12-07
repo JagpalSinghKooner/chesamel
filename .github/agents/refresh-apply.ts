@@ -15,6 +15,10 @@
 //   kept, the other closes and this one starts;
 // - contradiction: `needs-info`, quoting the Settled decision and what `main`
 //   says now, @mentioning the Project Manager; the decision is never edited.
+// A ticket closed as done or a duplicate that was its split parent's last open
+// child closes the parent too, as after-merge.ts does (#680, parent-close.ts),
+// and the parent goes out as the step's `request-done` output, for the
+// workflow's `request-done` job to start the whole-request check.
 // A cap, a failed run, an answer that doesn't validate or edits that don't
 // apply add `needs-human`, keeping `stale`. #322: the usage limit waits and
 // runs the refresh again, keeping the slot.
@@ -28,6 +32,7 @@ import { decode, render } from './run-summary.ts';
 import { waitForLimit, waitsSoFar } from './usage-limit-github.ts';
 import { all, api, labels, post, removeLabel, type Issue } from './github.ts';
 import { duplicateSkip, keeperOf, type IssueFacts } from './watch-rules.ts';
+import { closeSplitParent, requestDoneOutput } from './parent-close.ts';
 import {
   STALE,
   applyEdits,
@@ -56,7 +61,13 @@ const say = (line: string) => {
 type Full = Issue & { created_at: string };
 type Comment = { user: { login: string } | null; body: string | null };
 const comment = (n: number, body: string) => post(`/issues/${n}/comments`, { body });
-const close = (n: number, reason: 'completed' | 'duplicate') => post(`/issues/${n}`, { state: 'closed', state_reason: reason }, 'PATCH');
+const closedParents: number[] = [];
+/** Closes `n`, then its split parent if `n` was the last open child (#680). */
+async function close(n: number, reason: 'completed' | 'duplicate') {
+  await post(`/issues/${n}`, { state: 'closed', state_reason: reason }, 'PATCH');
+  const parent = await closeSplitParent({ api, post, all }, n, say);
+  if (parent) closedParents.push(parent);
+}
 
 /**
  * The refresh is over: `stale` and the slot off, and `ready-for-agent` off and on, so the forwarder wakes the dispatcher.
@@ -178,5 +189,6 @@ async function main() {
 try {
   await main();
 } finally {
+  requestDoneOutput(closedParents);
   if (process.env.GITHUB_STEP_SUMMARY) appendFileSync(process.env.GITHUB_STEP_SUMMARY, `## Coordinator refresh #${ticket} (#633)\n\n${log.map((l) => `- ${l}`).join('\n') || '- Nothing done'}\n`);
 }
