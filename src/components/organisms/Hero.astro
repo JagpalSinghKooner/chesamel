@@ -82,7 +82,7 @@ const headingId = `${id}-heading`;
   <Container class="flex min-h-96 flex-col justify-center pt-28 pb-20 lg:min-h-svh xl:*:max-w-3xl">
     <Heading level={headingLevel} look="heading-1" id={headingId} class="text-inverse lg:text-8xl">
       {before && <>{before}{' '}</>}<span class="relative inline-block overflow-hidden bg-highlight-marker px-2 align-bottom"
-        ><span class="sr-only">{words[0].text}</span><span aria-hidden="true" class:list={['hero-word inline-block', wordColours[words[0].tone]]} data-hero-word data-pagefind-ignore>{words[0].text}</span></span
+        ><span class="sr-only">{words[0].text}</span><span aria-hidden="true" class:list={['inline-block', wordColours[words[0].tone]]} data-hero-word data-pagefind-ignore>{words[0].text}</span></span
       >{after && <><br />{after}</>}
     </Heading>
     <ButtonRow actions={actions} class="mt-10" />
@@ -127,25 +127,6 @@ const headingId = `${id}-heading`;
   </button>
 </Band>
 
-<style>
-  .hero-word.out {
-    animation: word-out 0.5s ease-in forwards;
-  }
-  .hero-word.in {
-    animation: word-in 0.5s ease-out;
-  }
-  @keyframes word-out {
-    to {
-      transform: translateY(-110%);
-    }
-  }
-  @keyframes word-in {
-    from {
-      transform: translateY(110%);
-    }
-  }
-</style>
-
 <script>
   // Starts the video and the word slider where motion is welcome, and shows
   // the one button that pauses both.
@@ -167,10 +148,14 @@ const headingId = `${id}-heading`;
       video.play().catch(() => {});
     }
 
+    // The word slides out upwards, then the next slides in from below: the
+    // animations are tokens in src/styles/global.css.
+    const OUT = 'animate-word-out';
+    const IN = 'animate-word-in';
     let index = 0;
     let timer: number | undefined;
     const next = () => {
-      word.classList.add('out');
+      word.classList.add(OUT);
       word.addEventListener(
         'animationend',
         () => {
@@ -178,7 +163,7 @@ const headingId = `${id}-heading`;
           index = (index + 1) % words.length;
           word.textContent = words[index].text;
           word.classList.add(words[index].colour);
-          word.classList.replace('out', 'in');
+          word.classList.replace(OUT, IN);
         },
         { once: true },
       );
@@ -192,7 +177,7 @@ const headingId = `${id}-heading`;
       video?.pause();
     };
     word.addEventListener('animationend', (e) => {
-      if (e.animationName.includes('word-in')) word.classList.remove('in');
+      if (e.animationName.includes('word-in')) word.classList.remove(IN);
     });
 
     if (words.length > 1 || video) {

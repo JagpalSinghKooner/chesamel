@@ -40,6 +40,13 @@
 //   - inline-style-size: no size in a style attribute (style="width: 40px");
 //     JavaScript run-time sizes in a <script> stay (decision 10).
 //
+// And ADR-0015 decision 8 (#756): Tailwind's own classes only.
+//   - custom-css: no CSS rule, @utility, @custom-variant or @keyframes in a
+//     stylesheet in src/, and no <style> block in a Component, layout or
+//     page, except what Tailwind can't express: KEPT_CSS, KEPT_KEYFRAMES and
+//     KEPT_STYLE_BLOCKS, each by name with its reason;
+//   - unused-role: theme.css keeps only the colour roles the site uses.
+//
 // Prints each violation as file:line and exits 1 if there are any. The
 // Playwright spec tests/toolkit-check.spec.ts runs the same check, so
 // `Build and test` fails on a violation too.
@@ -65,6 +72,8 @@ export interface Violation {
     | 'size-step'
     | 'aspect-ratio'
     | 'inline-style-size'
+    | 'custom-css'
+    | 'unused-role'
     | 'import-direction'
     | 'component-layer';
   text: string;
@@ -217,6 +226,149 @@ function sizeViolations(line: string, spans: [number, number][]): Violation['rul
   }
   return found;
 }
+
+// ---- Custom CSS (ADR-0015 decision 8, #756) ----
+
+// Tailwind's own classes only: no custom class, @utility or CSS rule, and no
+// <style> block. What Tailwind can't express is kept at its minimum, each
+// piece listed here by name with its reason, and marked `kept: <name>` in a
+// comment beside it. Anything else is refused.
+export const KEPT_CSS: { name: string; file: string; selectors: (string | RegExp)[]; why: string }[] = [
+  {
+    name: 'theme-roles',
+    file: 'src/styles/theme.css',
+    selectors: [/^\[data-palette(?:="(?:live|brand)")?\]$/, /^\[data-accent="[a-z]+"\]$/],
+    why: "the colour roles of each palette and each Pillar's accent, as CSS variables that the theme's colour classes read (ADR-0006)",
+  },
+  { name: 'radius', file: 'src/styles/global.css', selectors: [':root'], why: "Fulldev UI's one corner setting, --radius, which its radius tokens derive from (ADR-0005)" },
+  { name: 'border-colour', file: 'src/styles/global.css', selectors: ['*'], why: "Fulldev's base layer: every border takes the `border` role unless a class names another; a class reaches only its own element" },
+  { name: 'safari-summary-marker', file: 'src/styles/global.css', selectors: ['summary.list-none::-webkit-details-marker'], why: "hides Safari's own <summary> triangle, which no Tailwind variant reaches" },
+  { name: 'details-height', file: 'src/styles/global.css', selectors: ['[data-details-expand]'], why: 'interpolate-size, so a Team Member bio can animate its height to `auto` (#94); Tailwind has no class for it' },
+  { name: 'search-panel', file: 'src/styles/global.css', selectors: ['[data-search-panel]'], why: "Pagefind's Component UI is styled only through its own CSS variables" },
+  { name: 'reduced-motion', file: 'src/styles/global.css', selectors: ['*, ::before, ::after'], why: "Fulldev's base: motion off on every element for visitors who ask for less (ADR-0015 decision 10)" },
+  {
+    name: 'scroll-reveal',
+    file: 'src/styles/global.css',
+    selectors: ['html.motion main > :not(:first-child):not([data-in-view])', 'html.motion main > :not(:first-child)'],
+    why: "Sections fade and rise into view from their first paint, picked by place before any script runs (#718, ADR-0015 decision 10)",
+  },
+];
+// Keyframe animations, defined in global.css's @theme beside their
+// --animate-* tokens; Tailwind has none of these.
+export const KEPT_KEYFRAMES: { name: string; why: string }[] = [
+  { name: 'brandmark-turn', why: 'the brandmark rings turn once as they come into view (BrandmarkRings)' },
+  { name: 'brandmark-spin', why: "the brandmark rings turn for ever behind a hovered Team Member photo, as live's (ticket 289)" },
+  { name: 'word-out', why: "the homepage hero's word slides out upwards (Hero)" },
+  { name: 'word-in', why: "the homepage hero's next word slides in from below (Hero)" },
+];
+// <style> blocks: only these files may have one.
+export const KEPT_STYLE_BLOCKS: { name: string; file: string; why: string }[] = [
+  {
+    name: 'tabs-without-javascript',
+    file: 'src/components/organisms/sections/TabsSection.astro',
+    why: "without JavaScript every tab panel shows: a <noscript> stylesheet in Tailwind's base layer, since only an !important there beats its [hidden] rule",
+  },
+];
+// At-rules that hold rules or tokens rather than being one.
+const CONTAINER_AT_RULES = /^@(?:import|plugin|theme|layer|media|supports|container)\b/;
+
+const keptSelector = (file: string, selector: string) =>
+  KEPT_CSS.some((k) => k.file === file && k.selectors.some((s) => (typeof s === 'string' ? s === selector : s.test(selector))));
+
+// The text with every /* */ comment blanked, its line breaks kept.
+const withoutComments = (css: string) => css.replace(/\/\*[\s\S]*?\*\//g, (c) => c.replace(/[^\n]/g, ' '));
+
+// Every rule and at-rule a stylesheet opens that isn't on the kept lists:
+// a selector, an @utility or @custom-variant, or a @keyframes not listed.
+export function customCssViolations(file: string, css: string): Violation[] {
+  const found: Violation[] = [];
+  const text = withoutComments(css);
+  // What each open block is: a keyframes block's from/to aren't rules.
+  const stack: ('keyframes' | 'other')[] = [];
+  let prelude = '';
+  let line = 1;
+  let preludeLine = 1;
+  for (const c of text) {
+    if (c === '\n') line++;
+    if (c === '{') {
+      const head = prelude.trim().replace(/\s+/g, ' ');
+      const at = preludeLine;
+      prelude = '';
+      if (stack.includes('keyframes')) {
+        stack.push('other');
+        continue;
+      }
+      const keyframes = head.match(/^@keyframes\s+([\w-]+)/);
+      if (keyframes) {
+        if (!KEPT_KEYFRAMES.some((k) => k.name === keyframes[1])) found.push({ file, line: at, rule: 'custom-css', text: head });
+        stack.push('keyframes');
+        continue;
+      }
+      stack.push('other');
+      if (head.startsWith('@') ? !CONTAINER_AT_RULES.test(head) : !keptSelector(file, head)) found.push({ file, line: at, rule: 'custom-css', text: head });
+      continue;
+    }
+    if (c === '}' || c === ';') {
+      if (c === '}') stack.pop();
+      // A one-line custom variant: @custom-variant hocus (&:hover, &:focus);
+      else if (/^@(?:custom-variant|utility)\b/.test(prelude.trim())) found.push({ file, line: preludeLine, rule: 'custom-css', text: prelude.trim() });
+      prelude = '';
+      continue;
+    }
+    if (!prelude.trim() && c.trim()) preludeLine = line;
+    prelude += c;
+  }
+  return found;
+}
+
+// A <style> block in a Component, layout or page not on KEPT_STYLE_BLOCKS.
+export function styleBlockViolations(file: string, text: string): Violation[] {
+  if (!file.endsWith('.astro') || file.startsWith(VENDORED) || KEPT_STYLE_BLOCKS.some((k) => k.file === file)) return [];
+  const found: Violation[] = [];
+  text.split('\n').forEach((line, i) => {
+    if (/<style[\s>]/.test(line)) found.push({ file, line: i + 1, rule: 'custom-css', text: line.trim() });
+  });
+  return found;
+}
+
+// ---- Colour roles in use (#756) ----
+
+// theme.css's colour roles that nothing on the site uses: no colour class,
+// `var(--…)` or `--…` name in `sources` reaches them, directly or through a
+// variable that points at them (`--color-card: var(--panel)`, a Pillar's
+// `--pillar: var(--accent-digital)`). The style guide, which shows every
+// role, doesn't count. Returns each role's name.
+export function unusedRoles(theme: string, sources: string[]): string[] {
+  const css = withoutComments(theme);
+  // Each custom property and the ones its value names.
+  const points = new Map<string, Set<string>>();
+  for (const m of css.matchAll(/(--[\w-]+)\s*:([^;{}]*)/g)) {
+    const to = points.get(m[1]) ?? new Set<string>();
+    for (const v of m[2].matchAll(/var\(\s*(--[\w-]+)/g)) to.add(v[1]);
+    points.set(m[1], to);
+  }
+  const reached = new Set<string>();
+  const reach = (name: string) => {
+    if (reached.has(name)) return;
+    reached.add(name);
+    for (const next of points.get(name) ?? []) reach(next);
+  };
+  for (const source of sources) {
+    for (const m of source.matchAll(/(?:var\(\s*|(?<![\w-]))(--[\w-]+)/g)) reach(m[1]);
+    for (const token of tokens(source)) {
+      const m = utilityOf(token).match(COLOUR_UTILITY);
+      if (m) reach(`--color-${m[2].replace(/\/.*$/, '')}`);
+    }
+  }
+  // A role is a palette variable with its own class (`--color-x: var(--x)`);
+  // Fulldev's names pointing at another role (`--color-card: var(--panel)`)
+  // are the UI kit's, which stays as it is (ADR-0015 decision 10).
+  const isRole = (role: string) => points.get(`--color-${role}`)?.has(`--${role}`) ?? false;
+  return [...themeRoles(theme)].filter((role) => isRole(role) && !reached.has(`--color-${role}`) && !reached.has(`--${role}`));
+}
+
+// Files that only show the roles, so they don't count as using one.
+const ROLE_SHOWCASES = new Set([THEME, 'src/design-system/colours.ts', 'src/pages/style-guide.astro']);
 
 // ---- Colour ----
 
@@ -468,14 +620,35 @@ async function* walk(dir: string): AsyncGenerator<string> {
 // Images and fonts are not text, so they are not read.
 const TEXT = /\.(?:astro|ts|tsx|js|jsx|mjs|css|md|mdx|json|html|svg)$/;
 
+// The custom CSS rules for one file: a stylesheet's rules and a Component's,
+// layout's or page's <style> blocks (#756).
+export function customStyleViolations(file: string, text: string): Violation[] {
+  if (file.startsWith(COLOUR_CHECKED) && file.endsWith('.css')) return customCssViolations(file, text);
+  return styleBlockViolations(file, text);
+}
+
+// theme.css's roles that nothing uses, each at its `--color-` line.
+export function unusedRoleViolations(theme: string, sources: string[]): Violation[] {
+  const lines = theme.split('\n');
+  return unusedRoles(theme, sources).map((role) => {
+    const at = lines.findIndex((l) => new RegExp(`--color-${role}\\s*:`).test(l));
+    return { file: THEME, line: at + 1, rule: 'unused-role' as const, text: `${role}: no class or variable on the site uses it; remove it from both palettes, the @theme block and src/design-system/colours.ts` };
+  });
+}
+
 export async function checkRepo(): Promise<Violation[]> {
   const found: Violation[] = [];
+  const sources: string[] = [];
+  let theme = '';
   for await (const path of walk(join(ROOT, COLOUR_CHECKED))) {
     const file = relative(ROOT, path).split(sep).join('/');
     if (!TEXT.test(file)) continue;
     const text = await readFile(path, 'utf8');
-    found.push(...findViolations(file, text), ...structureViolations(file, text));
+    found.push(...findViolations(file, text), ...structureViolations(file, text), ...customStyleViolations(file, text));
+    if (file === THEME) theme = text;
+    else if (!ROLE_SHOWCASES.has(file)) sources.push(text);
   }
+  found.push(...unusedRoleViolations(theme, sources));
   return found;
 }
 

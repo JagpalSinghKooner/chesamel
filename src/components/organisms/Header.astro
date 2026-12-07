@@ -72,11 +72,11 @@ const featured = (first: boolean, phone = false) => [
 <header
   class:list={[
     // From lg, while the search panel is open (`data-search-open`, set by the
-    // script), the header stacks over it (the panel is z-index 101,
+    // script), the header stacks over it (the panel is z-40 there,
     // SiteSearch), so a mega menu opened over the panel shows on top of it, as
     // live's (ticket 497). Below lg the open phone menu would cover the panel,
-    // so the header stays under it there.
-    'group/header top-0 z-20 border-b data-menu-open:z-50 lg:data-search-open:z-102 border-header-rule text-inverse transition-all duration-300 ease-header data-[tone=light]:bg-panel data-[tone=light]:text-heading',
+    // so the header stays under it there (the panel is z-50 and comes later).
+    'group/header top-0 z-20 border-b data-menu-open:z-50 lg:data-search-open:z-50 border-header-rule text-inverse transition-all duration-300 ease-header data-[tone=light]:bg-panel data-[tone=light]:text-heading',
     variant === 'home' ? 'fixed inset-x-0 bg-header-overlay backdrop-blur-xl' : 'sticky bg-band-dark',
   ]}
   data-header

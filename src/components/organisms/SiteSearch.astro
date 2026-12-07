@@ -14,7 +14,8 @@
 // heading order starts at its own <h1>.
 //
 // The search box, count and results are Pagefind's Component UI, restyled
-// through its CSS variables, which point at theme roles (ADR-0006). Pagefind's
+// through its CSS variables, which point at theme roles (ADR-0006), in
+// src/styles/global.css (`search-panel`, the one way to reach them). Pagefind's
 // index and UI are built with the site (src/search-index.mjs) and loaded the
 // first time the panel opens, so a page carries none of it until then. They
 // exist only in a build, not under `astro dev`.
@@ -42,8 +43,13 @@ import { underHeader } from '../lib/header';
     {/*
       Fulldev's DialogContent brings its own dimming, blurring overlay and a
       centred box, so the panel is the content part written out: a see-through
-      overlay keeps the header in view, and the z-index is Fulldev's own, so
-      the panel stacks as its dialogs do. Clicks go through the overlay, so
+      overlay keeps the header in view. The panel stacks on Tailwind's z-*
+      steps (ADR-0015 decision 10): z-50 below lg, over the open phone menu
+      (the header's own z-50; the panel, moved to the end of <body> while
+      open, paints after it), and z-40 from lg, under the header's z-50
+      there, so a mega menu opens over it. Both stay over the cookie bar's
+      z-40, which comes before the panel in the page. Clicks go through the
+      overlay, so
       the header's links answer while the panel is open, as live's (ticket
       497: `elementFromPoint` on live's open panel gave each header link).
       Tab still stays in the panel (R2).
@@ -55,9 +61,8 @@ import { underHeader } from '../lib/header';
       aria-label="Search"
       class:list={[
         underHeader,
-        'fixed inset-x-0 bottom-0 overflow-y-auto bg-search-panel py-10 text-heading outline-none backdrop-blur-sm transition-opacity duration-500 data-starting-style:opacity-0 data-ending-style:opacity-0 lg:py-24',
+        'fixed inset-x-0 bottom-0 z-50 overflow-y-auto bg-search-panel py-10 text-heading outline-none backdrop-blur-sm transition-opacity duration-500 data-starting-style:opacity-0 data-ending-style:opacity-0 lg:z-40 lg:py-24',
       ]}
-      style="z-index: calc(var(--dialog-content-stack-index, 0) * 2 + 101)"
       data-search-panel
     >
       <Container>
@@ -85,48 +90,6 @@ import { underHeader } from '../lib/header';
     </div>
   </DialogPortal>
 </Dialog>
-
-<style is:global>
-  /*
-    Pagefind's Component UI, restyled through its own variables: theme roles
-    for colour and font (ADR-0006), Tailwind's scale for sizes. Live's quiet
-    grey (subtle) is too faint for text this small, so it is `body`, as
-    everywhere (ADR-0006, AA).
-  */
-  [data-search-panel] {
-    --pf-font: var(--font-body);
-    --pf-text: var(--heading);
-    --pf-text-secondary: var(--body);
-    --pf-text-muted: var(--body);
-    --pf-background: var(--page);
-    --pf-border: var(--border);
-    --pf-border-focus: var(--border-strong);
-    --pf-hover: var(--panel);
-    /* The matched words: Indigo and bold, clear against the excerpt's grey. */
-    --pf-mark: var(--emphasis);
-    --pf-skeleton: var(--border);
-    --pf-skeleton-shine: var(--page);
-    --pf-outline-focus: var(--focus);
-    --pf-error-bg: var(--page);
-    --pf-error-border: var(--error);
-    --pf-error-text: var(--heading);
-    --pf-error-text-secondary: var(--body);
-    --pf-shadow-sm: none;
-    --pf-border-radius: var(--radius);
-    --pf-input-height: calc(var(--spacing) * 10);
-    --pf-input-font-size: var(--text-lg);
-    --pf-summary-font-size: var(--text-sm);
-    --pf-result-title-font-size: var(--text-base);
-    --pf-result-excerpt-font-size: var(--text-sm);
-    --pf-results-gap: calc(var(--spacing) * 4);
-  }
-  @media (width >= 64rem) {
-    [data-search-panel] {
-      --pf-result-title-font-size: var(--text-3xl);
-      --pf-result-excerpt-font-size: var(--text-xl);
-    }
-  }
-</style>
 
 <script>
   // The first time a panel opens, load Pagefind's Component UI (its script
