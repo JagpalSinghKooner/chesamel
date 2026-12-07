@@ -18,7 +18,7 @@
 import BrandmarkRings from '../atoms/BrandmarkRings.astro';
 import Heading from '../atoms/Heading.astro';
 import Icon from '../atoms/Icon.astro';
-import { heading3Small, markedParts, type HeadingLevel } from '../lib/heading';
+import { heading3Small, looks, markedParts, type HeadingLevel } from '../lib/heading';
 import { textLink } from '../lib/button';
 import { textOn, type OnBand } from '../lib/tone';
 import { cardIllustrations, isCardIllustration } from '../../design-system/card-icons';
@@ -56,14 +56,17 @@ const iconName = item.icon && !isCardIllustration(item.icon) ? item.icon : undef
 const gaps = { ruled: 'gap-3', plain: 'gap-2', capability: 'gap-2', row: 'gap-4', benefit: 'gap-2', box: 'gap-5' };
 // A step's title is live's 30px/33px (24.44px/26.88px on phones), its text the
 // body's 20px/30px (14.44px on phones), so it adds no size of its own (ticket 274).
+// Each on Tailwind's step nearest live's (ADR-0015); Heading's `cn` lets the
+// size after Heading 3's look replace its own. `cn` drops a leading class a
+// size follows, so the look's `leading-none` is named again after it.
 const headingSize = box
-  ? 'type-heading-3'
+  ? looks['heading-3']
   : variant === 'row'
-    ? 'type-heading-3 max-lg:text-heading-3-phone'
+    ? [looks['heading-3'], 'text-2xl leading-none lg:text-3xl']
     : benefit || variant === 'capability'
-      ? 'type-heading-3 text-card-title-phone lg:text-card-title'
+      ? [looks['heading-3'], 'text-xl leading-none lg:text-2xl']
       : heading3Small;
-const textSize = benefit && 'text-small-phone lg:text-base';
+const textSize = benefit && 'text-sm leading-normal lg:text-base';
 ---
 
 <article class:list={['flex h-full', shapes[variant]]}>

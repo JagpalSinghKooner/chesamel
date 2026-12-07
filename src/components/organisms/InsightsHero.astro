@@ -11,7 +11,8 @@ import BrandmarkRings from '../atoms/BrandmarkRings.astro';
 import Container from '../atoms/Container.astro';
 import Heading from '../atoms/Heading.astro';
 import Breadcrumb from '../molecules/Breadcrumb.astro';
-import { heroTitle, type HeadingLevel } from '../lib/heading';
+import { heroTitle, looks, type HeadingLevel } from '../lib/heading';
+import { cn } from '../../lib/utils';
 import { heroRings } from '../lib/rings';
 import type { Trail } from '../lib/trails';
 
@@ -34,7 +35,7 @@ const headingId = `${id}-heading`;
   <BrandmarkRings on="brand" class={heroRings} />
   <Container>
     <Heading level={headingLevel} id={headingId} class:list={[heroTitle, 'text-inverse']}>{heading}</Heading>
-    <p class="type-subheading mt-6 max-w-2xl text-inverse lg:text-2xl">{text}</p>
+    <p class={cn(looks.subheading, 'mt-6 max-w-2xl text-inverse lg:text-2xl')}>{text}</p>
   </Container>
 </Band>
 {trail && <Breadcrumb band trail={trail} />}

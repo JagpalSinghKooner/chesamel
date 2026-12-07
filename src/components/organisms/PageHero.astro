@@ -20,7 +20,8 @@ import Button from '../atoms/Button.astro';
 import Container from '../atoms/Container.astro';
 import Heading from '../atoms/Heading.astro';
 import ButtonRow from '../molecules/ButtonRow.astro';
-import { heroTitle, type HeadingLevel } from '../lib/heading';
+import { heroTitle, looks, type HeadingLevel } from '../lib/heading';
+import { cn } from '../../lib/utils';
 import { heroRings } from '../lib/rings';
 import type { Spacing } from '../lib/layout';
 import type { ButtonTone } from '../lib/button';
@@ -76,7 +77,7 @@ const hasAside = Astro.slots.has('aside');
     <div class="max-w-4xl">
       {eyebrow && <p class="font-subheading">{eyebrow}</p>}
       <Heading level={headingLevel} id={headingId} class:list={[heroTitle, eyebrow && 'mt-3', indigo ? 'text-inverse' : accent && 'text-hero-title']}>{title}</Heading>
-      {subtitle && <p class:list={['type-subheading mt-6 text-xl lg:text-2xl', indigo && 'text-inverse']}>{subtitle}</p>}
+      {subtitle && <p class={cn(looks.subheading, 'mt-6 text-xl lg:text-2xl', indigo && 'text-inverse')}>{subtitle}</p>}
       {paragraphs.map((p, i) => <p class:list={[i === 0 ? 'mt-6 text-lg lg:text-xl' : 'mt-4', 'max-w-3xl']}>{p}</p>)}
       {details.length > 0 && <p class:list={['font-subheading mt-6 flex flex-wrap gap-x-6 gap-y-2', !indigo && 'text-body']}>{details.map((d) => <span>{d}</span>)}</p>}
       {

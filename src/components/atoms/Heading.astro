@@ -9,6 +9,7 @@
 // Any other attribute (id, data-*) reaches the element.
 import type { HTMLAttributes } from 'astro/types';
 import { looks, type HeadingLevel, type HeadingLook } from '../lib/heading';
+import { cn } from '../../lib/utils';
 
 interface Props extends HTMLAttributes<'h1'> {
   level: HeadingLevel;
@@ -17,6 +18,8 @@ interface Props extends HTMLAttributes<'h1'> {
 
 const { level, look, class: className, ...rest } = Astro.props;
 const Element = `h${level}` as const;
+// `cn` lets a passed class replace the look's own: `text-inverse` its
+// `text-heading`, `text-2xl` its size.
 ---
 
-<Element class:list={[look && looks[look], className]} {...rest}><slot /></Element>
+<Element class={cn(look && looks[look], className)} {...rest}><slot /></Element>

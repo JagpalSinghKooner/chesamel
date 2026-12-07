@@ -1,7 +1,6 @@
 import { test, expect } from '@playwright/test';
 import { readFileSync } from 'node:fs';
 import { ARBITRARY_ALLOWED, findViolations, themeTextSizes } from '../scripts/check-toolkit';
-import { typeSizes } from '../src/lib/type-sizes';
 import { cn } from '../src/lib/utils';
 
 // Theme parity (#65, #85, ADR-0008): live's Pillar fills, through Tailwind's
@@ -16,15 +15,19 @@ test('a Report tile is filled with live’s own Pillar colour under on-pillar-fi
   await expect(agile).toHaveCSS('color', 'rgb(20, 31, 38)');
 });
 
-test('every type size token in global.css is listed for cn, and no other', () => {
+// ADR-0015 (#752): type sizes are Tailwind's own steps, so global.css names
+// none, and no custom type style is left.
+test('global.css names no type size token and no type-* style', () => {
   const css = readFileSync('src/styles/global.css', 'utf8');
-  expect([...themeTextSizes(css)].sort()).toEqual([...typeSizes].sort());
+  expect([...themeTextSizes(css)]).toEqual([]);
+  expect(css).not.toMatch(/@utility\s+type-/);
 });
 
-test('cn keeps a text colour beside a theme type size, and lets the size replace another', () => {
-  expect(cn('text-inverse text-sm', 'text-quote')).toBe('text-inverse text-quote');
-  expect(cn('text-size-inherit text-inherit')).toBe('text-size-inherit text-inherit');
-  expect(cn('text-base', 'text-meta-phone lg:text-xl')).toBe('text-meta-phone lg:text-xl');
+test('cn keeps a text colour beside a type size, and lets the size replace another', () => {
+  expect(cn('text-inverse text-sm', 'text-5xl')).toBe('text-inverse text-5xl');
+  expect(cn('text-sm text-inherit')).toBe('text-sm text-inherit');
+  expect(cn('text-base', 'text-lg lg:text-xl')).toBe('text-lg lg:text-xl');
+  expect(cn('text-3xl text-heading', 'text-2xl text-inverse lg:text-3xl')).toBe('text-2xl text-inverse lg:text-3xl');
 });
 
 test('only attribute and state variants stay arbitrary; every other arbitrary value fails', () => {
@@ -34,6 +37,6 @@ test('only attribute and state variants stay arbitrary; every other arbitrary va
     expect(findViolations('src/components/Card.astro', `<div class="flex ${cls}"></div>`).map((v) => v.rule), cls).toEqual(['arbitrary-value']);
   }
   const tokens =
-    'text-size-inherit text-quote lg:text-quote text-copy-phone transition-width lg:grid-cols-cards-heading aspect-4/3 basis-slide-peek max-h-phone-menu lg:min-h-home-hero lg:w-split-photo data-[state=active]:bg-panel aria-[current=page]:bg-primary';
+    'text-sm text-5xl lg:text-7xl transition-width lg:grid-cols-cards-heading aspect-4/3 basis-slide-peek max-h-phone-menu lg:min-h-home-hero lg:w-split-photo data-[state=active]:bg-panel aria-[current=page]:bg-primary';
   expect(findViolations('src/components/Card.astro', `<div class="${tokens}"></div>`)).toEqual([]);
 });

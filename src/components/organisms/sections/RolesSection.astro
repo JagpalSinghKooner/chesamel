@@ -18,6 +18,7 @@ import Slider from '../../molecules/Slider.astro';
 import SliderItem from '../../molecules/SliderItem.astro';
 import SortMenu from '../../molecules/SortMenu.astro';
 import { linkTones } from '../../lib/button';
+import { looks } from '../../lib/heading';
 import { getRoles, pageAddress } from '../../../content/pages';
 import type { Section } from '../../../content/page-schemas';
 
@@ -42,7 +43,7 @@ const gridId = `${id}-grid`;
   {
     section.layout === 'slider' ? (
       <>
-        <p class="type-caption mt-4">
+        <p class:list={[looks.caption, 'mt-4']}>
           {roles.length} {roles.length === 1 ? 'role' : 'roles'}
         </p>
         <Slider labelledby={id} class="mt-8">

@@ -44,7 +44,7 @@ const accentOf = (pillar?: PillarSlug) => (pillar ? labelAccents[pillar] : undef
         items.map((item, i) => (
           <TabsTrigger
             value={String(i)}
-            class="h-auto flex-none whitespace-normal rounded-none border-0 border-b-2 border-transparent bg-transparent px-0 pb-2.5 font-subheading text-size-inherit font-medium text-muted-on-dark transition-none hover:text-inverse data-[state=active]:border-inverse data-[state=active]:bg-transparent data-[state=active]:text-inverse lg:text-xl group-data-[variant=default]/tabs-list:data-[state=active]:shadow-none"
+            class="h-auto flex-none whitespace-normal rounded-none border-0 border-b-2 border-transparent bg-transparent px-0 pb-2.5 font-subheading text-sm leading-normal font-medium text-muted-on-dark transition-none hover:text-inverse data-[state=active]:border-inverse data-[state=active]:bg-transparent data-[state=active]:text-inverse lg:text-xl group-data-[variant=default]/tabs-list:data-[state=active]:shadow-none"
           >
             {item.title}
           </TabsTrigger>
@@ -53,14 +53,14 @@ const accentOf = (pillar?: PillarSlug) => (pillar ? labelAccents[pillar] : undef
     </TabsList>
     {
       items.map((item, i) => (
-        <TabsContent value={String(i)} class="relative mt-12 grid flex-none pb-20 text-size-inherit lg:mt-28 lg:grid-cols-side-list lg:gap-20" data-accent={accentOf(item.pillar)}>
+        <TabsContent value={String(i)} class="relative mt-12 grid flex-none pb-20 text-sm leading-normal lg:mt-28 lg:text-xl lg:grid-cols-side-list lg:gap-20" data-accent={accentOf(item.pillar)}>
           <div aria-hidden="true" class="hidden lg:block">
             <BrandmarkRings on="band" accent={accentOf(item.pillar)} class="absolute -start-96 top-0 -z-10 size-175" />
           </div>
           <div class="text-muted-on-dark">
             <hgroup class="flex items-baseline gap-9">
               <p class="font-subheading text-2xl font-semibold" aria-hidden="true" data-pagefind-ignore>/{String(i + 1).padStart(2, '0')}</p>
-              <Heading level={3} look="heading-2" class="text-quote-phone text-inverse lg:text-quote">{item.title}</Heading>
+              <Heading level={3} look="heading-2" class="text-3xl leading-none text-inverse lg:text-5xl">{item.title}</Heading>
             </hgroup>
             {item.paragraphs.map((p) => <p class="mt-5">{p}</p>)}
             {item.list.length > 0 && (

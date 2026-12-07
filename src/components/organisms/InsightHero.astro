@@ -41,7 +41,7 @@ import Icon from '../atoms/Icon.astro';
 import PillarLabel from '../atoms/PillarLabel.astro';
 import Chip from '../atoms/Chip.astro';
 import Breadcrumb from '../molecules/Breadcrumb.astro';
-import { insightTitle, type HeadingLevel } from '../lib/heading';
+import { insightTitle, roleTitle, type HeadingLevel } from '../lib/heading';
 import { insightRings } from '../lib/rings';
 import type { Trail } from '../lib/trails';
 import type { IconName } from '../../design-system/icons';
@@ -71,10 +71,10 @@ const headingId = `${id}-heading`;
 // An open role's hero, as live's (ticket 229): a black 52px title (44.58px on
 // phones), and a 16px meta row (14.61px on phones) in the heading grey with
 // Indigo icons. An Insight's: its own title size and a 20px row (18.15px on
-// phones) with grey icons.
+// phones) with grey icons. Each size on Tailwind's nearest step (ADR-0015).
 const role = rings === 'role';
-const titleClass = role ? 'type-heading-1 text-heading-2-phone lg:text-heading-2 text-role-title' : insightTitle;
-const metaText = role ? 'text-small-phone text-heading lg:text-base' : 'text-meta-phone leading-none lg:text-xl';
+const titleClass = role ? roleTitle : insightTitle;
+const metaText = role ? 'text-sm leading-normal text-heading lg:text-base' : 'text-lg leading-none lg:text-xl';
 const iconColour = role ? 'text-emphasis' : 'text-subtle';
 ---
 

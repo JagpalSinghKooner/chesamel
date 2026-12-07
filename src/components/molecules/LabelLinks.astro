@@ -15,6 +15,8 @@ import { Button } from '@/components/ui/button';
 import Heading from '../atoms/Heading.astro';
 import SidebarHeading from '../atoms/SidebarHeading.astro';
 import { brandButton } from '../lib/button';
+import { bodyText } from '../lib/card';
+import { looks } from '../lib/heading';
 import { pillars as fourPillars } from '../../data/pillars';
 import { pillarLabels, industryLabels, type PillarSlug, type IndustrySlug } from '../../data/taxonomy';
 
@@ -56,9 +58,9 @@ const link = [brandButton, 'border-border bg-transparent text-heading hover:text
         <ul class="mt-4 grid gap-3 sm:grid-cols-2">
           {g.links.map((l) => (
             <li>
-              <Button as="a" href={l.href} class:list={[link, 'flex justify-between gap-4 px-4 py-5 text-size-inherit transition-none hover:bg-surface']}>
+              <Button as="a" href={l.href} class:list={[link, 'flex justify-between gap-4 px-4 py-5 transition-none hover:bg-surface', bodyText]}>
                 {l.label}
-                <span class="type-caption shrink-0">
+                <span class:list={[looks.caption, 'shrink-0']}>
                   {g.cta} <span aria-hidden="true">↗</span>
                 </span>
               </Button>

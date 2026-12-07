@@ -37,53 +37,10 @@
   --container-insight-text: min(35.75rem, calc(45.28vw - 1.5rem));
 
   /*
-    Live's type sizes that aren't on Tailwind's scale (ADR-0008, R4), each
-    named by its role. Live's phone type scales with the screen; these hold
-    its value at 390px and apply below 1024px (lg), and the wide value from
-    lg (the Project Manager on #85: Tailwind's breakpoints for all
-    responsive work). Measured on live, 2 Dec 2026 (#84, #85).
+    Type sizes are Tailwind's own steps, text-xs to text-9xl, with named
+    leading-* and tracking-* steps: the step nearest live's size at each
+    breakpoint (ADR-0015, #752). No type size token lives here.
   */
-  /* Body text on phones, 14.44px (20px from lg is text-xl). */
-  --text-copy-phone: 0.90234375rem;
-  --text-copy-phone--line-height: 1.5;
-  /* The homepage hero's title, 84px (48px on phones is text-5xl). */
-  --text-hero-home: 5.25rem;
-  --text-hero-home--line-height: 1;
-  /* A page, Pillar, Service or listing hero's title: 82px, 48.25px on phones. */
-  --text-hero: 5.125rem;
-  --text-hero--line-height: 1.1;
-  --text-hero-phone: 3.0159rem;
-  --text-hero-phone--line-height: 1.1;
-  /* Heading 2 on phones, 44.58px (52px from lg). */
-  --text-heading-2-phone: 2.78644375rem;
-  --text-heading-2-phone--line-height: 1.1;
-  /* Pull quotes, stat figures, What We Do's tab titles and the newsletter
-     heading: 42px, 32.73px on phones. */
-  --text-quote: 2.625rem;
-  --text-quote--line-height: 1.1;
-  --text-quote-phone: 2.0455875rem;
-  --text-quote-phone--line-height: 1.1;
-  /* An Insight's title: 51.84px, 33.45px on phones. */
-  --text-insight-title: 3.24rem;
-  --text-insight-title--line-height: 1.1;
-  --text-insight-title-phone: 2.09043125rem;
-  --text-insight-title-phone--line-height: 1.1;
-  /* An Insight's meta row and the 20px buttons, on phones: 18.15px. */
-  --text-meta-phone: 1.1341rem;
-  --text-meta-phone--line-height: 1;
-  /* A Report tile's title and a Culture benefit's title: 22px, 20.15px on phones. */
-  --text-card-title: 1.375rem;
-  --text-card-title--line-height: 1.1;
-  --text-card-title-phone: 1.2591rem;
-  --text-card-title-phone--line-height: 1.1;
-  /* A Culture benefit's text on phones, 14.61px (16px from lg is text-base). */
-  --text-small-phone: 0.91286875rem;
-  --text-small-phone--line-height: 1.5;
-  /* A form's error message, 10px (not text-error, the error colour's class). */
-  --text-form-error: 0.625rem;
-  --text-form-error--line-height: 1.45;
-  /* Keeps the size of what holds it, against a Fulldev default. */
-  --text-size-inherit: inherit;
 
   /* Live's photo widths beside text from lg: the Pillar capabilities photo,
      and the narrower "Start with an Exploratory Assessment" one. */
@@ -124,14 +81,8 @@
   --ease-card: ease;
   --transition-property-max-height: max-height;
 
-  /* #87: the header's mega menu, as live's. Its featured buttons' 15px text
-     (from lg), the header controls' 14.15px text in the phone menu, the 7%
-     gap between the featured buttons and the link grid, and the grid's 7.5px
-     top padding. */
-  --text-mega-feature: 0.9375rem;
-  --text-mega-feature--line-height: 1;
-  --text-control-phone: 0.8841rem;
-  --text-control-phone--line-height: 1;
+  /* #87: the header's mega menu, as live's. The 7% gap between the featured
+     buttons and the link grid, and the grid's 7.5px top padding. */
   --spacing-mega-menu: 7%;
   --spacing-mega-links: 0.46875rem;
   /* The open phone menu: the screen under the 73px header. */
@@ -148,29 +99,8 @@
   /* #94: "read full bio" and its chevron darken on hover on live's CSS `ease`. */
   --ease-read-more: ease;
 
-  /* #69: the Careers "Sorting" control, measured on live 2 Dec 2026, the same
-     at 1440 and 390px: "Sorting: New" 18px/21.6px, and its options 16px/17.6px. */
-  --text-sort: 1.125rem;
-  --text-sort--line-height: 1.2;
-  --text-sort-option: 1rem;
-  --text-sort-option--line-height: 1.1;
-
-  /* Ticket 229: an open role's title, live's 52px from lg (44.58px on phones
-     is Heading 2's phone size): Heading 2's size at an h1's weight. */
-  --text-heading-2: 3.25rem;
-  --text-heading-2--line-height: 1.1;
   /* Ticket 229: every button's colours change on live's CSS `ease-in-out`. */
   --ease-button: ease-in-out;
-  /* Ticket 358: an open role's side column opening ("/ about the job"), live's
-     14.61px/23.37px on phones and 16px/25.6px from lg. */
-  --text-sidebar-copy-phone: 0.91286875rem;
-  --text-sidebar-copy-phone--line-height: 1.6;
-  --text-sidebar-copy: 1rem;
-  --text-sidebar-copy--line-height: 1.6;
-  /* Ticket 274: an Our Approach step's title on phones, live's 24.44px/26.88px
-     at 390px (30px/33px from lg is Heading 3's own size). */
-  --text-heading-3-phone: 1.52734375rem;
-  --text-heading-3-phone--line-height: 1.1;
   /* Ticket 289: the Team Member photo's hover fades on live's CSS `ease`, and
      its rings sit 8% in and 16% down the photo at 144% of its size, live's
      24px, 48px and 432px of 300px at 1440 (28, 56 and 503 of 349 at 390). */
@@ -193,12 +123,6 @@
      lg, under the heading's 27.22px line (ticket 383) and live's 16px heading
      margin, the same slope as from lg, never under 0: 1.5px at 768px. */
   --spacing-role-apply: max(0px, calc(16px + (100vw - 1440px) * 9 / 416));
-  /* Ticket 383: a detail page's side column heading ("/ about the job"),
-     live's 18.15px/27.22px on phones and 20px/30px from lg. */
-  --text-sidebar-title-phone: 1.1341rem;
-  --text-sidebar-title-phone--line-height: 1.5;
-  --text-sidebar-title: 1.25rem;
-  --text-sidebar-title--line-height: 1.5;
   /* Ticket 383: the Apply button's gap from lg, under the heading's 30px line
      and live's 16px heading margin: 4px more at 1024px and 13px more at
      1440px, the line through both.
@@ -219,14 +143,11 @@
      1440px). */
   --spacing-section-text: min(2vw, 2.5rem);
   --spacing-join-text: min(2vw, 1.5rem);
-  /* Ticket 404: the header's section labels from lg to xl, live's 15px/28px
-     (16px/24px from xl is text-base), and the nav's start there. Live's nav
+  /* Ticket 404: the header nav's start from lg to xl. Live's nav
      sits at 17.6% of the window (its 5% gutter, the 9.9vw logo and a 3%
      margin of the 90% row): x 180 at 1024px, 194 at 1100px, 202 at 1149px
      (`measure.mjs --widths=1024,1100,1149 /what-we-do/`). Ours follows our
      24px gutter and the same 9.9vw logo, so its margin is the rest. */
-  --text-nav-label: 0.9375rem;
-  --text-nav-label--line-height: 1.75rem;
   --spacing-header-nav: calc(7.7vw - 24px);
   /* Ticket 400: the phone breadcrumb's button and strip change on live's CSS
      `ease` (its `duration-300` classes). */
@@ -269,11 +190,6 @@
      desktop header's height, so below lg (a 73px header) it flips 30px before
      the breadcrumb reaches the header. Read by Header.astro's script. */
   --spacing-header-flip: 103px;
-  /* Ticket 503: the header's Qatar link and "Let’s Talk" from lg grow with the
-     window up to 16px, as live's (a Playwright read of /what-we-do/: 15.4643px
-     at 1024px, 15.6224px at 1100px, 15.9968px at 1280px, 16px at 1440px). */
-  --text-header-control: min(1rem, calc(13.3344px + 0.20801vw));
-  --text-header-control--line-height: 1;
   /* Ticket 506: an Industry's "How we work" steps, live's half-image slider
      on Indigo at the start of the experience band (`measure.mjs
      --widths=390,768,800,1000,1024,1100,1200,1240,1280,1366,1440,1920
@@ -379,83 +295,12 @@
     @apply font-body;
   }
   /* Live's body text: weight 500, 14.44px on phones and 20px from 1024px,
-     line-height 1.5 (ADR-0008). Its colour stays the `body` role (R2). */
+     line-height 1.5, on Tailwind's nearest steps (ADR-0015). Its colour
+     stays the `body` role (R2). The type styles (Heading 1 to Tag) are
+     Heading's looks, in src/components/lib/heading.ts. */
   body {
-    @apply bg-background text-foreground;
-    font-size: var(--text-copy-phone);
-    font-weight: 500;
-    line-height: 1.5;
+    @apply bg-background text-foreground text-sm leading-normal font-medium lg:text-xl;
   }
-  @media (width >= 64rem) {
-    body {
-      font-size: var(--text-xl);
-    }
-  }
-}
-
-/* Type styles, from the type hierarchy on page 14 of the guidelines. */
-/*
-  The headings take live's sizes (ADR-0008): a hero's h1 82px (48.25px on
-  phones) at weight 600, h2 52px (44.58px on phones) and h3 30px, the phone
-  size below 1024px and the wide one from there.
-*/
-@utility type-heading-1 {
-  font-weight: 600;
-  font-size: var(--text-hero-phone);
-  line-height: 1.1;
-  color: var(--heading);
-  @media (width >= 64rem) {
-    font-size: var(--text-hero);
-  }
-}
-
-@utility type-heading-2 {
-  font-weight: 500;
-  font-size: var(--text-heading-2-phone);
-  line-height: 1.1;
-  color: var(--heading);
-  @media (width >= 64rem) {
-    font-size: 3.25rem;
-  }
-}
-
-@utility type-heading-3 {
-  font-weight: 500;
-  font-size: var(--text-3xl);
-  line-height: 1.1;
-  color: var(--heading);
-}
-
-@utility type-subheading {
-  font-family: var(--font-subheading);
-  font-weight: 400;
-  font-size: 1.25rem;
-  line-height: 1.45;
-  color: var(--emphasis);
-}
-
-@utility type-body {
-  font-weight: 400;
-  font-size: 1rem;
-  line-height: 1.45;
-  color: var(--body);
-}
-
-/* "Optical kerning 40" in the guidelines is 40/1000 em of tracking. */
-@utility type-tag {
-  font-weight: 600;
-  font-size: 0.875rem;
-  line-height: 1.45;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
-  color: var(--body);
-}
-
-@utility type-caption {
-  font-weight: 400;
-  font-size: 0.875rem;
-  line-height: 1.45;
-  color: var(--body);
 }
 
 /* A strip that fades out at both ends, as live's client-logo strip. The mask
@@ -493,14 +338,6 @@
   }
 }
 
-/* The subtle role is allowed here: the text is large enough to pass AA. */
-@utility type-large {
-  font-weight: 400;
-  font-size: 1.5rem;
-  line-height: 1.45;
-  color: var(--subtle);
-}
-
 /*
   Every Markdown body (Blog Posts, Case Studies, Insights, Pages, Team
   Member bios; the Prose atom): Markdown migrated from WordPress, so these
@@ -520,20 +357,21 @@
   .blog-body :is([data-look="h2"], [data-look="h3"], [data-look="h4"]) {
     margin-top: 2.5rem;
     font-weight: 500;
-    line-height: 1.15;
+    line-height: var(--leading-tight);
     color: var(--heading);
   }
+  /* Tailwind's steps nearest 28px, 22px and 18px (ADR-0015, #752). */
   .blog-body h2:not([data-look]),
   .blog-body [data-look="h2"] {
-    font-size: 1.75rem;
+    font-size: var(--text-3xl);
   }
   .blog-body h3:not([data-look]),
   .blog-body [data-look="h3"] {
-    font-size: 1.375rem;
+    font-size: var(--text-2xl);
   }
   .blog-body h4:not([data-look]),
   .blog-body [data-look="h4"] {
-    font-size: 1.125rem;
+    font-size: var(--text-lg);
   }
   /*
     Ticket 295: a Blog Post's body headings are live's Heading 2 (52px/57.2px,
@@ -546,11 +384,9 @@
   */
   :is([data-blog-body], [data-case-study-body]) h2:not([data-look]),
   :is([data-blog-body], [data-case-study-body]) [data-look="h2"] {
-    font-size: var(--text-heading-2-phone);
-    line-height: 1.1;
-    @media (width >= 64rem) {
-      font-size: var(--text-heading-2);
-    }
+    /* Heading 2's text-5xl leading-none (ADR-0015, #752). */
+    font-size: var(--text-5xl);
+    line-height: 1;
   }
   /*
     Ticket 455: a Blog Post's body headings are spaced as live's, 30px above
@@ -591,11 +427,9 @@
   .role-body [data-look="h2"] {
     margin-block: 1.875rem;
     padding-bottom: var(--spacing-section-text);
-    font-size: var(--text-heading-2-phone);
-    line-height: 1.1;
-    @media (width >= 64rem) {
-      font-size: var(--text-heading-2);
-    }
+    /* Heading 2's text-5xl leading-none (ADR-0015, #752). */
+    font-size: var(--text-5xl);
+    line-height: 1;
   }
   /*
     Ticket 386: an open role's description paragraphs sit 25px above what

@@ -28,7 +28,7 @@ const { name, text, logo, headingLevel = 3 } = Astro.props;
 >
   {logo && <img src={logo.src} alt={logo.alt} loading="lazy" class="max-w-full" />}
   <div class="absolute inset-0 bg-band-dark px-5 pt-9.75 opacity-0 transition-opacity duration-300 ease-logo-tile group-hover:opacity-100 group-focus-visible:opacity-100" data-logo-tile-panel>
-    <Heading level={headingLevel} class="type-heading-3 text-quote-phone text-inverse lg:text-quote">{name}</Heading>
+    <Heading level={headingLevel} look="heading-3" class="text-inverse lg:text-5xl">{name}</Heading>
     {text && <p class="mt-4 text-muted-on-dark">{text}</p>}
   </div>
 </article>

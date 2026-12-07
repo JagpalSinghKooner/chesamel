@@ -5,6 +5,7 @@
 // (fetched first), and classes for spacing. Other attributes (data-*) reach
 // the <figure>.
 import type { HTMLAttributes } from 'astro/types';
+import { looks } from '../lib/heading';
 
 interface Props extends HTMLAttributes<'figure'> {
   src: string;
@@ -18,5 +19,5 @@ const { src, alt, caption, priority = false, ...rest } = Astro.props;
 
 <figure {...rest}>
   <img src={src} alt={alt} class="w-full" fetchpriority={priority ? 'high' : undefined} />
-  {caption && <figcaption class="type-caption mt-2">{caption}</figcaption>}
+  {caption && <figcaption class:list={[looks.caption, 'mt-2']}>{caption}</figcaption>}
 </figure>

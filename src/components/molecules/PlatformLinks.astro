@@ -61,7 +61,7 @@ const Outer = label ? 'div' : Fragment;
 ---
 
 <Outer {...(label && { class: className })}>
-  {label && <p class:list={['text-base', dark ? 'hidden text-muted-on-dark lg:block' : 'type-caption mb-3']}>/ listen now on</p>}
+  {label && <p class:list={['text-base', dark ? 'hidden text-muted-on-dark lg:block' : 'mb-3 leading-normal font-normal text-body']}>/ listen now on</p>}
   <ul class:list={['flex flex-wrap', listClass, !label && className]} data-component="platform-links">
     {
       shown.map((p) => (

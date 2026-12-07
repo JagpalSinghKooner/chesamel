@@ -51,7 +51,7 @@ const seo = {
   <Prose class="role-body"><Content /></Prose>
   <section slot="sidebar" aria-labelledby="about-the-job" data-pagefind-ignore>
     <SidebarHeading id="about-the-job">about the job</SidebarHeading>
-    <p class="mt-4 text-sidebar-copy-phone lg:text-sidebar-copy">{excerptWords(page.body ?? '')}</p>
+    <p class="mt-4 text-sm leading-relaxed lg:text-base">{excerptWords(page.body ?? '')}</p>
   </section>
   {
     hero.links.length > 0 && (
