@@ -11,7 +11,7 @@
 //            the `actions` slot sit to the right from 768px and under it on
 //            phones. row: as live's Group Brands heading, the heading, the
 //            text and the buttons stacked 5vw apart below 768px and side by
-//            side from 768px, a column each from 1024px.
+//            side from 768px.
 //   size     heading-2 (default), or quote: the heading at live's 42px
 //            (32.73px on phones), as the newsletter band's
 //   textGap  the gap between the heading and the text under it, as live's:
@@ -48,19 +48,23 @@ const hasActions = Astro.slots.has('actions');
 // A heading written "+ Join us" shows its plus in Indigo, as live, unread.
 const { plus, text: headingText } = leadingPlus(heading);
 const row = layout === 'row';
+// A caller may pass the actions slot holding nothing (BrandsSection with no
+// links): in a row that counts as no buttons, as live's Our Network (ticket 561).
+const rowActionsHtml = row && hasActions ? (await Astro.slots.render('actions')).trim() : '';
+const rowActions = rowActionsHtml !== '';
 // With actions, or in a row, a box holds the heading and the buttons;
 // otherwise the <hgroup> stands alone. In a row the <hgroup>'s own box goes,
 // so its heading and text are each an item of the row: as live's, stacked
-// 5vw apart below 768px, side by side from 768px and spread across it, 5vw
-// (up to 48px) apart, and a column each from 1024px (ticket 483).
+// 5vw apart below 768px, then side by side from 768px at every width,
+// spread across it, 5vw (up to 48px) apart (tickets 483 and 561).
 // Their widths in the row from 768px are live's: the heading 27% and the
 // text 45% beside buttons, which never shrink; with none, the heading as
 // wide as it needs and the text 52%.
 const Row = hasActions || row ? 'div' : Fragment;
-const rowTitle = row && hasActions && 'md:basis-heading-row-title';
-const rowText = row && (hasActions ? 'md:basis-heading-row-text' : 'md:basis-heading-row-text-alone');
+const rowTitle = rowActions && 'md:basis-heading-row-title';
+const rowText = row && (rowActions ? 'md:basis-heading-row-text' : 'md:basis-heading-row-text-alone');
 const rowClass = row
-  ? 'flex flex-col gap-heading-row md:flex-row md:items-center md:justify-between lg:grid lg:grid-flow-col lg:auto-cols-fr'
+  ? 'flex flex-col gap-heading-row md:flex-row md:items-center md:justify-between'
   : 'flex flex-col gap-6 md:flex-row md:items-end md:justify-between';
 ---
 
@@ -70,6 +74,6 @@ const rowClass = row
     <Heading level={level} look="heading-2" id={id} class:list={[eyebrow && (eyebrowLook === 'caption' ? 'mt-2' : 'mt-3'), size === 'quote' && 'text-quote-phone lg:text-quote', tone !== 'light' && 'text-inverse', rowTitle]}>{plus && <span aria-hidden="true" class="text-emphasis">+{' '}</span>}{headingText}</Heading>
     {text && <p class:list={[!row && textGaps[textGap], !row && !hasActions && 'max-w-3xl', rowText, tone === 'dark' && 'text-muted-on-dark', tone === 'indigo' && 'text-body-on-indigo']}>{text}</p>}
   </hgroup>
-  {/* In a row with no buttons the empty box only keeps its column from 1024px, as before ticket 483. */}
-  {row ? <div class:list={['md:shrink-0 lg:justify-self-end', !hasActions && 'hidden lg:block']}><slot name="actions" /></div> : <slot name="actions" />}
+  {/* In a row with no buttons there is no box, so the text ends on the gutter, as live's (ticket 561). */}
+  {row ? rowActions && <div class="md:shrink-0"><Fragment set:html={rowActionsHtml} /></div> : <slot name="actions" />}
 </Row>
