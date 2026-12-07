@@ -23,6 +23,7 @@ import {
   PAUSED,
   READY,
   RESTART_WAITING,
+  STALE,
   notFrontier,
   pausedBy,
   pausedRestartComment,
@@ -263,6 +264,13 @@ async function fill(workflows: Set<string>, preferred: number | null) {
   for (const s of p.start) {
     if (!dryRun) await post(`/issues/${s.ticket}/labels`, { labels: [IN_PROGRESS] });
     try {
+      // #633: a `stale` ticket is refreshed against main first, holding its slot; the
+      // refresh takes `stale` off and puts `ready-for-agent` back, so the next fill starts it.
+      if (s.refresh && workflows.has(roleWorkflow('coordinator'))) {
+        say(`#${s.ticket} is ${STALE}: the Coordinator refreshes it before it starts (#633)`);
+        await startJob(roleWorkflow('coordinator'), { ticket: String(s.ticket), mode: 'refresh' });
+        continue;
+      }
       await startJob(roleWorkflow(s.role), { ticket: String(s.ticket), mode: 'build' });
     } catch (err) {
       if (!dryRun) await removeLabel(s.ticket, IN_PROGRESS);
