@@ -13,7 +13,9 @@
 //       stacked  the text and buttons under the heading: What We Do's opening
 //       row      heading, then each paragraph in a column of its own; the
 //                buttons under the heading with several paragraphs, last with
-//                one ("Discover our approach", "Ready to Transform")
+//                one ("Discover our approach", "Ready to Transform"). An
+//                Indigo row goes side by side from 1024px, any other (Who We
+//                Are's "By Choosing Us") from 768px, as live
 //       centred  all of it centred under the heading: "About Systango"
 // `tone` is the band: light (default), surface, dark or indigo.
 import Band from '../../atoms/Band.astro';
@@ -42,7 +44,16 @@ const actions = linkTones(links.filter((link) => !link.image), tone);
 const buttonsUnderHeading = actions.length > 0 && (layout === 'split' || (layout === 'row' && paragraphs.length > 1));
 // An Indigo row carries live's faint rings in its corner.
 const rings = tone === 'indigo' && layout === 'row';
-const columns = { split: 'lg:grid-cols-intro lg:gap-24', row: 'lg:grid-flow-col lg:auto-cols-fr lg:items-center lg:gap-12', stacked: '', centred: 'max-w-3xl justify-items-center text-center' };
+// Any other row is live's heading row (`.seoworks-horizontal-header`, Who We
+// Are's "By Choosing Us"): stacked 5vw apart, then side by side from 768px,
+// 5vw apart up to 48px (#545, from #563), as a Group Brands row.
+const headingRow = layout === 'row' && !rings;
+const columns = {
+  split: 'gap-6 lg:grid-cols-intro lg:gap-24',
+  row: headingRow ? 'gap-heading-row md:grid-flow-col md:auto-cols-fr md:items-center' : 'gap-6 lg:grid-flow-col lg:auto-cols-fr lg:items-center lg:gap-12',
+  stacked: 'gap-6',
+  centred: 'gap-6 max-w-3xl justify-items-center text-center',
+};
 ---
 
 {
@@ -76,9 +87,10 @@ const columns = { split: 'lg:grid-cols-intro lg:gap-24', row: 'lg:grid-flow-col 
       {/* A Pillar's "Start with an Exploratory Assessment" (photo at the end) sits its
           first paragraph live's 46px under the heading at every width (#482), and
           what follows each paragraph (the next one, the button) live's 43px under it
-          (#544); Systango's partnership (photo at the start) keeps its gaps. */}
+          (#544); Systango's partnership (photo at the start) sits its first paragraph
+          live's 2vw under the heading (`mt-section-text`, #545) and keeps its other gaps. */}
       {paragraphs.map((p, i) => (
-        <p class:list={[imageSide === 'start' ? 'mt-6 lg:mt-10' : i === 0 ? 'mt-11.5' : 'mt-10.75', text]}>{p}</p>
+        <p class:list={[imageSide === 'start' ? (i === 0 ? 'mt-section-text' : 'mt-6 lg:mt-10') : i === 0 ? 'mt-11.5' : 'mt-10.75', text]}>{p}</p>
       ))}
       {actions.length > 0 && <ButtonRow actions={actions} class={imageSide === 'start' ? 'mt-10 lg:mt-11' : 'mt-10.75'} />}
     </SplitBand>
@@ -88,7 +100,7 @@ const columns = { split: 'lg:grid-cols-intro lg:gap-24', row: 'lg:grid-flow-col 
   !panel && !image && (
     <Band labelledby={id} tone={bandTone} space={section.space ?? (tone === 'indigo' ? '55/70' : undefined)} layered={rings} data-component="section-intro">
       {rings && <BrandmarkRings on="brand" class="absolute -start-42 -top-20 -z-10 size-175" />}
-      <Container class:list={['grid gap-6', columns[layout]]}>
+      <Container class:list={['grid', columns[layout]]}>
         <div>
           <SectionHeading id={id} heading={heading} eyebrow={eyebrow} tone={headingTone} />
           {buttonsUnderHeading && <ButtonRow actions={actions} class="mt-8 lg:mt-10" />}
@@ -98,7 +110,7 @@ const columns = { split: 'lg:grid-cols-intro lg:gap-24', row: 'lg:grid-flow-col 
         ) : (
           paragraphs.map((p) => <p class={text}>{p}</p>)
         )}
-        {!buttonsUnderHeading && actions.length > 0 && <ButtonRow actions={actions} class:list={[layout === 'row' ? 'lg:justify-self-end' : 'mt-4 lg:mt-6']} />}
+        {!buttonsUnderHeading && actions.length > 0 && <ButtonRow actions={actions} class:list={[headingRow ? 'md:justify-self-end' : layout === 'row' ? 'lg:justify-self-end' : 'mt-4 lg:mt-6']} />}
       </Container>
     </Band>
   )
