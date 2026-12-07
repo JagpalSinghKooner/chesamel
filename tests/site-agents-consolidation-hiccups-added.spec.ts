@@ -49,7 +49,7 @@ test.describe('only hiccups added since the last applied run count (#285, item 1
 
   test("the daily check counts the new hiccups added since the last run, from main's commits", () => {
     // #356: the earlier tickets come from one listing, which also names the closed ones.
-    expect(dueSrc).toContain('addedSince(newHiccups(runHiccups(\'HEAD\', { closedCited, today: todayUtc() }), tickets.map((t) => t.cited)), await hiccupFilesAddedSince(last))');
+    expect(dueSrc).toContain('addedSince(newHiccups(runHiccups(\'HEAD\', { closedCited, today }), tickets.map((t) => t.cited)), await hiccupFilesAddedSince(last))');
     expect(dueSrc).toContain('const start = verdict.due && startsModel({ entries: batch.length, newHiccups: fresh });');
     expect(addedSrc).toContain('if (!since) return null;');
     expect(addedSrc).toContain("const DIR = 'docs/agents/hiccups';");

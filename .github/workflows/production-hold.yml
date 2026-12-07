@@ -96,11 +96,14 @@ jobs:
       group: production-hold-policy
       cancel-in-progress: false
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 70 # #586: room to wait out the job token's API limit
     permissions:
       actions: write # workflow_dispatch of policy.yml on main
       pull-requests: read
     steps:
+      - name: gh waits out the API limit (#586)
+        uses: JagpalSinghKooner/chesamel/.github/actions/gh-api-limit@main
+
       # policy.yml on main posts each check as chesamel-bot (#377), so this
       # job holds no secret: it starts one policy run per open pull request,
       # each reading the hold afresh.
@@ -123,10 +126,13 @@ jobs:
       group: production-hold-lift
       cancel-in-progress: false
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 70 # #586: room to wait out the job token's API limit
     permissions:
       contents: write # repository_dispatch
     steps:
+      - name: gh waits out the API limit (#586)
+        uses: JagpalSinghKooner/chesamel/.github/actions/gh-api-limit@main
+
       # A passing check's actor is whoever started that run: the merge's
       # author or whoever re-ran it.
       - env:

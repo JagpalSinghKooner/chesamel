@@ -58,7 +58,8 @@ jobs:
   check:
     name: Load every page on production
     runs-on: ubuntu-latest
-    timeout-minutes: 40
+    # #586: 40 minutes, plus up to 60 waiting out the job token's API limit.
+    timeout-minutes: 100
     permissions:
       contents: read
       checks: read
@@ -69,6 +70,9 @@ jobs:
       open: ${{ steps.open.outputs.issue }}
       superseded: ${{ steps.deploy.outputs.superseded }}
     steps:
+      - name: gh waits out the API limit (#586)
+        uses: JagpalSinghKooner/chesamel/.github/actions/gh-api-limit@main
+
       - uses: actions/checkout@v7
         with:
           persist-credentials: false

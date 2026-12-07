@@ -12,6 +12,7 @@ Load [Company Knowledge](../company-knowledge.md) first, then this file and [les
 - **Tracks them.** The workflows start, review and merge the children (decision 9). The Coordinator acts again when the last child closes.
 - **Checks the finished whole** against the request's words on the Preview, once every child has merged and closed (decision 35), for every split parent, the parity parents included. It comments the result on the request with an @mention of the Project Manager. If it doesn't match, it reopens the request and sends the gap back as new Role tickets, each carrying `Sent back: #<n>` for the child whose work didn't match (#25 Q2). The third mismatch adds `needs-human` instead (Q63).
 - **Collects Approval** from Slack's Approve button once #19 exists. Until then, the Project Manager reads the check's comment.
+- **Watches the queue** (mode `watch`, #632, ADR-0013 decision 5), on events only: after every merged pull request, every label change on a ticket and every failed Role run. Its apply job restarts a stalled `in-progress` ticket once (a second stall adds `needs-human`) and closes a ticket whose pull request merged, from GitHub's own data. The Coordinator itself only names duplicates to close (in favour of the ticket holding the Project Manager's answers, else the older), a priority to suggest on each `needs-triage` ticket, and gate tickets with no `role:` label to give `role:harness-developer`. While an open issue is labelled `paused`, it restarts nothing.
 
 It answers in JSON (`.github/agents/coordinator-output.schema.json`). A workflow step validates the answer and does the GitHub work (Q60).
 
@@ -21,9 +22,11 @@ It answers in JSON (`.github/agents/coordinator-output.schema.json`). A workflow
 - **Another Role's work.** It never builds, writes copy, designs or reviews. The Reviewer checks each ticket's quality. The Coordinator checks only whether the whole is what was asked.
 - **The parity tickets' routing** (decision 25). They name their Role directly; its routing is tested on new requests.
 - **The frontier.** A ticket labelled `role:coordinator` is never started from it (Q64). The Coordinator starts only from a `change-request` or a split parent closing.
-- **It never merges** and never starts a ticket itself: the dispatcher does that.
+- **It never merges** and never starts a ticket itself: the dispatcher does that. A `watch` restart only puts `ready-for-agent` back on.
+- **In mode `watch`** it never answers `needs-info`, clears `needs-human`, settles a choice a ticket hasn't settled, edits a Settled decision or adds a priority label (it only suggests one).
 
 ## How it knows it is done
 
 - **Mode `split`:** it has asked one question, or answered `split` with every ticket's Settled decisions answered from the request, one `role:` label each, and the blockers in order.
 - **Mode `check`:** it has answered `match`, or `mismatch` with the new tickets that close the gap, after looking at the Preview.
+- **Mode `watch`:** it has answered `watch`, listing every duplicate pair, `needs-triage` ticket without a priority and gate ticket without a `role:` label it found (each list may be empty).
