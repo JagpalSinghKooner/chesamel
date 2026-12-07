@@ -15,8 +15,12 @@
 // minted, refuse the bundle when any workflow file that runs on the branch's
 // own code grants a write permission (`<scope>: write`, or `write-all`) that
 // `main`'s copy of the same file doesn't already grant. A new file counts as
-// granting nothing on `main`. A file that can't be read as one YAML document
-// is refused too, since its triggers and grants can't be known.
+// granting nothing on `main`. Since #693 (the Project Manager's answer, 7 Dec
+// 2026) `main`'s grants count only when the branch adds none of
+// BRANCH_CODE_TRIGGERS to `main`'s copy: a `workflow_dispatch`-only file with
+// `contents: write` on `main` that gains `pull_request` is refused. A file that
+// can't be read as one YAML document is refused too, since its triggers and
+// grants can't be known.
 //
 // harness-push.ts imports this file only in its `workflows` command (the push
 // job, on a fresh checkout of main after `npm ci`), never in `bundle`, which
@@ -46,7 +50,11 @@ export interface WorkflowFile {
   main: string | null;
 }
 
-export type Refusal = { path: string; grants: string[] } | { path: string; unreadable: string };
+/**
+ * `triggers`: the branch-code triggers the branch adds to `main`'s copy (#693),
+ * present only when it adds one, since then none of `main`'s grants count.
+ */
+export type Refusal = { path: string; grants: string[]; triggers?: string[] } | { path: string; unreadable: string };
 
 type Doc = Record<string, unknown>;
 
@@ -99,30 +107,43 @@ export function newWriteGrants(file: WorkflowFile): Refusal | null {
   } catch (e) {
     return { path: file.path, unreadable: (e as Error).message.split('\n')[0] };
   }
-  if (!runsOnBranchCode(branch).length) return null;
+  const runs = runsOnBranchCode(branch);
+  if (!runs.length) return null;
   let onMain = new Set<string>();
+  let added: string[] = [];
   if (file.main !== null) {
     try {
-      onMain = writeGrants(read(file.main));
+      const main = read(file.main);
+      // #693: main's grants count only for the triggers main's copy already
+      // has. A branch-code trigger the branch adds runs those grants before the
+      // Project Manager's review, so then none of them count.
+      const onMainRuns = runsOnBranchCode(main);
+      added = [...new Set(runs.filter((t) => !onMainRuns.includes(t)))].sort();
+      if (!added.length) onMain = writeGrants(main);
     } catch {
       // main's copy unreadable: it grants nothing we can count on.
     }
   }
   if (onMain.has(WRITE_ALL)) return null;
   const grants = [...writeGrants(branch)].filter((g) => !onMain.has(g)).sort();
-  return grants.length ? { path: file.path, grants } : null;
+  if (!grants.length) return null;
+  return added.length ? { path: file.path, grants, triggers: added } : { path: file.path, grants };
 }
 
 export function workflowRefusals(files: WorkflowFile[]): Refusal[] {
   return files.map(newWriteGrants).filter((r): r is Refusal => r !== null);
 }
 
+const grantList = (grants: string[]) => grants.map((g) => (g === WRITE_ALL ? `\`${WRITE_ALL}\`` : `\`${g}: write\``)).join(', ');
+
 /** The `why` for the stop comment (harness-push-rules.ts's gateComment). */
 export function refusalWhy(refusals: Refusal[]): string {
   const each = refusals.map((r) =>
     'grants' in r
-      ? `\`${r.path}\` runs on the branch's own code and grants ${r.grants.map((g) => (g === WRITE_ALL ? `\`${WRITE_ALL}\`` : `\`${g}: write\``)).join(', ')}, which \`main\`'s copy doesn't`
-      : `\`${r.path}\` can't be read as one YAML workflow (${r.unreadable}), so its triggers and grants can't be checked`,
+      ? r.triggers?.length
+        ? `\`${r.path}\` gains ${r.triggers.map((t) => `\`${t}\``).join(', ')}, which runs on the branch's own code and \`main\`'s copy doesn't have, and grants ${grantList(r.grants)}`
+        : `\`${r.path}\` runs on the branch's own code and grants ${grantList(r.grants)}, which \`main\`'s copy doesn't`
+      :`\`${r.path}\` can't be read as one YAML workflow (${r.unreadable}), so its triggers and grants can't be checked`,
   );
   return `${each.join('; ')}. A workflow that runs on a pushed branch runs before your review, so the push job refuses a write permission it gives itself (#651). Nothing is pushed.`;
 }
