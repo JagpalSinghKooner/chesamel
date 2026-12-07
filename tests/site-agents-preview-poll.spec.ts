@@ -4,7 +4,8 @@ import { readFileSync } from 'node:fs';
 // #576: the Actions job token has 1,000 GitHub API calls an hour per
 // repository, and ran out on 5 and 6 Dec 2026. CI's "Wait for the Cloudflare
 // Preview" step read the `Cloudflare Pages` check run every 15 seconds with that
-// token, up to 80 calls per push. It now reads it every 60 seconds, up to 20.
+// token, up to 80 calls per push. It now reads it every 60 seconds, and since
+// #791 for at most 10 minutes, so up to 11.
 
 const ci = readFileSync('.github/workflows/ci.yml', 'utf8');
 const start = ci.indexOf('- name: Wait for the Cloudflare Preview');
@@ -17,8 +18,9 @@ test('the Preview wait polls every 60 seconds, not every 15', () => {
   expect(step).not.toMatch(/sleep 15\b/);
 });
 
-test('it still gives Cloudflare 20 minutes, inside the job\'s 25', () => {
-  expect(step).toContain('deadline=$((SECONDS + 1200))');
+test('it gives Cloudflare 10 minutes (#791), inside the job\'s 25', () => {
+  expect(step).toContain('deadline=$((SECONDS + 600))');
+  expect(step).not.toContain('1200');
   const job = ci.slice(ci.indexOf('  preview-parity:'));
   expect(job).toMatch(/timeout-minutes: 25/);
 });
