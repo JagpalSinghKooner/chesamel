@@ -1,6 +1,6 @@
 import { test, expect } from '@playwright/test';
 import { readdirSync, readFileSync } from 'node:fs';
-import { ALLOWANCE_TOKENS, JOBS, PUSH_TOKENS, SECRETS, type App } from '../.github/agents/apps.ts';
+import { ALLOWANCE_TOKENS, JOBS, PUSH_TOKENS, SECRETS, SLACK_LOGIN, SLACK_SECRETS, SLACK_SECRET_WORKFLOWS, type App } from '../.github/agents/apps.ts';
 
 // #465 (ADR-0012 decision 8): every workflow job that mints an App token is
 // on the map in .github/agents/apps.ts, with that App's secrets, so a new job
@@ -84,8 +84,26 @@ test('apps: no workflow names another App\'s secrets (chesamel-reader stays on t
   const known = new Set((['bot', 'ops'] as App[]).flatMap(secretsOf));
   const maintainerFiles = new Set(Object.keys(PUSH_TOKENS).map((k) => k.split(':')[0]));
   for (const file of files) {
-    const allowed = new Set([...known, ...(maintainerFiles.has(file) ? secretsOf('maintainer') : [])]);
+    const allowed = new Set([
+      ...known,
+      ...(maintainerFiles.has(file) ? secretsOf('maintainer') : []),
+      ...(SLACK_SECRET_WORKFLOWS.includes(file) ? SLACK_SECRETS : []),
+    ]);
     const named = readFileSync(`.github/workflows/${file}`, 'utf8').match(/secrets\.CHESAMEL_[A-Z_]+/g) ?? [];
     expect(named.map((n) => n.slice('secrets.'.length)).filter((n) => !allowed.has(n)), file).toEqual([]);
+  }
+});
+
+// #863 (ADR-0016 decision 3): chesamel-slack is the Worker's alone. One
+// workflow hands its key to the Worker; no workflow mints it.
+test('apps: chesamel-slack is never minted in a workflow, and only worker-deploy.yml names its secrets', () => {
+  expect(SLACK_LOGIN).toBe('chesamel-slack[bot]');
+  expect(SLACK_SECRET_WORKFLOWS).toEqual(['worker-deploy.yml']);
+  for (const m of mints) expect(m.step, m.job).not.toContain('CHESAMEL_SLACK_');
+  const deploy = readFileSync('.github/workflows/worker-deploy.yml', 'utf8');
+  for (const s of SLACK_SECRETS) expect(deploy).toContain(`secrets.${s}`);
+  expect(deploy).not.toContain(MINT);
+  for (const file of files.filter((f) => !SLACK_SECRET_WORKFLOWS.includes(f))) {
+    expect(readFileSync(`.github/workflows/${file}`, 'utf8'), file).not.toContain('CHESAMEL_SLACK_');
   }
 });

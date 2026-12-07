@@ -1,0 +1,21 @@
+# The Slack relay (#863, ADR-0016 decision 4). Deployed by
+# .github/workflows/worker-deploy.yml on every merge to main that changes
+# worker/**, which also puts its secrets (SLACK_SIGNING_SECRET,
+# SLACK_BOT_TOKEN, CHESAMEL_SLACK_APP_ID, CHESAMEL_SLACK_PRIVATE_KEY) with
+# `wrangler secret put`. Nothing secret lives here.
+
+name = "chesamel-slack-relay"
+main = "src/index.ts"
+compatibility_date = "2025-05-01"
+workers_dev = true
+
+[vars]
+GITHUB_REPOSITORY = "JagpalSinghKooner/chesamel"
+# #web-pm, for the relay's alerts (from #862's setup comment on #863).
+ALERT_CHANNEL = "C0CQ4R2MXMZ"
+
+# Handled events (the Project Manager, 7 Dec 2026): Slack's event_id, or a
+# button's trigger_id, each kept for 1 hour.
+[[kv_namespaces]]
+binding = "SLACK_EVENTS"
+id = "f3098352079d473483e5b4fa1590db80"

@@ -168,6 +168,14 @@ There is no manual override: to lift it by hand, re-run the production check's r
 
 **Duplicate blocker (#306).** GitHub refuses a `blocked_by` link that is already there with HTTP 422, `Validation failed: Target issue has already been taken` (checked on #175, 4 Dec 2026; hiccup `docs/agents/hiccups/2026-12-04-306-duplicate-blocked-by-422.md`). Since #306 that refusal no longer fails the run: when the blocker listing fails and each blocker is added anyway, `addBlockers` treats only a 422 whose message contains `already been taken` as already linked (`alreadyBlocks()` in `.github/agents/follow-ups-github.ts`), logs `#<b> already blocks #<n>` as a notice and adds the rest. Any other error still fails the run, and a re-run tries again. This replaced the #272 entry's "GitHub refusing one already there fails the run", and #333 corrected that entry to match. Tests in `tests/site-agents-follow-ups-duplicate-blocker.spec.ts`.
 
+**Slack messages (#863, ADR-0016).** The Slack relay (the Cloudflare Worker in `worker/`) reaches the dispatcher through the same entry point, `repository_dispatch` with event type `site-agents`, sent with `chesamel-slack`'s token, as kind `slack`:
+
+```json
+{ "event_type": "site-agents", "client_payload": { "kind": "slack", "ticket": null, "actor": "chesamel-slack[bot]", "message": "the Slack message's text", "slack": { "channel": "C…", "thread": "1765100000.000100", "user": "U…", "files": ["F…"], "reply": false } } }
+```
+
+`thread` is the request's thread: the message's own `ts` for a new top-level message, its `thread_ts` for a reply in a thread, which comes with `reply: true` (the Project Manager, 7 Dec 2026, Q25 on #863). A button click comes as a reply in its message's thread with `"action": { "id": "…", "value": "…" }`. The `slack` job in `dispatcher.yml` runs only when GitHub says `chesamel-slack[bot]` sent the dispatch (`github.event.sender.login`), whatever the payload's `actor`, and checks the shape again (`slackPayloadProblem()` in `.github/agents/slack-rules.ts`); `after-merge`, `event` and `fill` never run on anything that App sends. Until #18 it only records the message in its run summary, as data in a fence, and posts "Received" in a new request's thread; a reply or a button click gets nothing. Any workflow posts to Slack with `.github/agents/slack.ts` (`SLACK_BOT_TOKEN`, in `agents`).
+
 ## Starting a ticket
 
 1. Read the ticket with its comments. Handoffs from the tickets that blocked it are posted there.

@@ -20,6 +20,12 @@ name: Site Agents dispatcher
 #   ticket starts the Coordinator's `refresh` first, holding its slot (#633). Role jobs
 #   are started with GITHUB_TOKEN (actions: write), so the App needs no
 #   Actions permission.
+# - slack (#863, ADR-0016): kind `slack`, only when chesamel-slack (the Slack
+#   relay's App, worker/) sent the repository_dispatch. It records the message
+#   in its run summary and posts "Received" in a new request's thread with
+#   SLACK_BOT_TOKEN (slack-receive.ts); #18 replaces that with intake. The
+#   other three jobs never run on anything chesamel-slack sends, whatever its
+#   payload's actor says, so the Worker's key can start nothing else.
 
 on:
   repository_dispatch:
@@ -32,6 +38,7 @@ jobs:
     name: After merge
     if: >-
       github.event.client_payload.kind == 'merged' &&
+      github.event.sender.login != 'chesamel-slack[bot]' &&
       contains(fromJSON('["JagpalSinghKooner","chesamel-bot[bot]"]'), github.event.client_payload.actor)
     runs-on: ubuntu-latest
     timeout-minutes: 70
@@ -91,7 +98,10 @@ jobs:
   event:
     name: This event
     needs: after-merge
-    if: always()
+    if: >-
+      always() &&
+      github.event.client_payload.kind != 'slack' &&
+      github.event.sender.login != 'chesamel-slack[bot]'
     runs-on: ubuntu-latest
     timeout-minutes: 70
     permissions:
@@ -121,7 +131,10 @@ jobs:
   fill:
     name: Fill free slots
     needs: [after-merge, event]
-    if: always()
+    if: >-
+      always() &&
+      github.event.client_payload.kind != 'slack' &&
+      github.event.sender.login != 'chesamel-slack[bot]'
     runs-on: ubuntu-latest
     timeout-minutes: 70
     concurrency:
@@ -149,3 +162,27 @@ jobs:
         env:
           STEP: fill
           GITHUB_TOKEN: ${{ github.token }}
+
+  slack:
+    name: Slack message
+    if: >-
+      github.event.client_payload.kind == 'slack' &&
+      github.event.sender.login == 'chesamel-slack[bot]'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment: agents
+    permissions: {}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: main
+          persist-credentials: false
+          sparse-checkout: .github/agents
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .node-version
+
+      - run: node .github/agents/slack-receive.ts
+        env:
+          SLACK_BOT_TOKEN: ${{ secrets.SLACK_BOT_TOKEN }}
