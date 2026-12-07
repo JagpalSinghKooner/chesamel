@@ -214,14 +214,16 @@ test.describe('Blog Post page', () => {
   });
 });
 
-// The newest posts on disk, by their `date`, with their titles.
+// The newest posts on disk, by their `date`, with their titles, leaving out
+// the former `news` posts under news/, as live's homepage cards do (#553).
 const frontmatter = (file: string, key: string) => JSON.parse(readFileSync(new URL(file, blogDir), 'utf8').match(new RegExp(`^${key}: (.*)$`, 'm'))![1]) as string;
 const newestOnDisk = diskFiles
+  .filter((f) => !/^news[\\/]/.test(f))
   .map((f) => ({ title: frontmatter(f, 'title'), date: frontmatter(f, 'date') }))
   .sort((a, b) => b.date.localeCompare(a.date))
   .map((p) => p.title);
 
-test('the homepage shows the three newest Blog Posts', async ({ page }) => {
+test('the homepage shows the three newest Blog Posts, News posts left out', async ({ page }) => {
   const newest = newestOnDisk.slice(0, 3);
   await page.goto('/');
   const latest = page.getByRole('region', { name: 'Latest Insights' }).locator('[data-component="blog-post-card"]');

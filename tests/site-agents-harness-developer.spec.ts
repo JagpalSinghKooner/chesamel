@@ -37,14 +37,17 @@ test('the dispatcher starts a harness-developer ticket once its workflow exists'
 const yml = (name: string) => readFileSync(`.github/workflows/${name}`, 'utf8');
 const HARNESS = 'role-harness-developer.yml';
 
-test('role-harness-developer.yml is role-developer.yml with the Role swapped, a push job, and no auto-merge', () => {
+test('role-harness-developer.yml is role-developer.yml with the Role swapped, a push job, and no Report-job auto-merge', () => {
   const h = yml(HARNESS);
   expect(h).toMatch(/^name: Harness Developer$/m);
   expect(h).toMatch(/^permissions: \{\}$/m);
   expect(h.match(/^\s+ROLE: harness-developer$/gm)).toHaveLength(3);
   // dispatch.ts finds a running fix by `${roleTitle(role)}: fix #<n>`.
   expect(h).toContain(`run-name: "${roleTitle('harness-developer')}: \${{ inputs.mode }}`);
-  // Every Harness pull request waits for the Project Manager (ADR-0013 decision 1): no auto-merge.
+  // A Harness pull request is judged by its files (#658, ADR-0014).
+  // chesamel-bot can't merge a workflow change, so the Report job's `gh pr merge`
+  // is dropped; the push job turns auto-merge on with chesamel-maintainer's
+  // token instead (#653, tests/site-agents-harness-auto-merge.spec.ts).
   expect(h).not.toContain('gh pr merge');
   const body = (s: string) =>
     s
@@ -73,20 +76,22 @@ test('the push job: gated, then chesamel-maintainer pushes, chesamel-bot opens t
   const at = (id: string) => ids.indexOf(id);
   expect(at('token')).toBe(0);
   expect(at('gate')).toBeGreaterThan(at('token'));
-  expect(at('maintainer')).toBeGreaterThan(at('gate'));
+  expect(at('workflows')).toBeGreaterThan(at('gate'));
+  expect(at('maintainer')).toBeGreaterThan(at('workflows'));
   const maintainer = push.steps[at('maintainer')];
-  expect(maintainer.if).toBe("steps.gate.outputs.ok == 'true'");
+  expect(maintainer.if).toBe("steps.gate.outputs.ok == 'true' && steps.workflows.outputs.ok == 'true'");
   expect(maintainer.with).toEqual({
     'app-id': '${{ secrets.CHESAMEL_MAINTAINER_APP_ID }}',
     'private-key': '${{ secrets.CHESAMEL_MAINTAINER_PRIVATE_KEY }}',
     'permission-contents': 'write',
+    'permission-pull-requests': 'write', // #653: auto-merge
     'permission-workflows': 'write',
   });
   const gate = push.steps[at('gate')];
   expect(gate.run).toBe('node .github/agents/harness-push.ts gate');
   expect(gate.env.JOB_TOKEN).toBe('${{ github.token }}');
   const pushStep = push.steps.find((s: { run?: string }) => s.run === 'node .github/agents/harness-push.ts push');
-  expect(pushStep.if).toBe("steps.gate.outputs.ok == 'true'");
+  expect(pushStep.if).toBe("steps.gate.outputs.ok == 'true' && steps.workflows.outputs.ok == 'true'");
   expect(pushStep.env.PUSH_URL).toContain('${{ steps.maintainer.outputs.token }}');
   const open = push.steps.find((s: { run?: string }) => s.run === 'node .github/agents/harness-push.ts open-pr');
   expect(open.env.GITHUB_TOKEN).toBe('${{ steps.token.outputs.token }}');

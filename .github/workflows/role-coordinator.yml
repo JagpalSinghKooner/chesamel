@@ -19,6 +19,14 @@ name: Coordinator
 # (.github/agents/watch-apply.ts). A cap or bad output adds needs-human to one
 # `watch-failed` issue.
 #
+# `refresh` (#633, ADR-0013 decision 6): the dispatcher starts it instead of a
+# `stale` ticket's Role, holding the ticket's slot. The model reads the ticket
+# against main and answers one outcome (facts fixed, already done, a
+# duplicate, or a Settled decision main contradicts); the apply job checks it
+# and edits, closes or asks (.github/agents/refresh-apply.ts), then puts
+# `ready-for-agent` back so the ticket starts. A cap or bad output adds
+# needs-human to the ticket.
+#
 # Q60: the model never writes to GitHub and changes no files. Three jobs:
 # - preview (check only, no secret): waits for main's `Cloudflare Pages`
 #   check, so the Preview shows every merged child.
@@ -37,7 +45,7 @@ on:
   workflow_dispatch:
     inputs:
       ticket:
-        description: Request or split parent number (none for watch)
+        description: Request, split parent or stale ticket number (none for watch)
         required: false
         type: number
         default: 0
@@ -45,7 +53,7 @@ on:
         description: What to do
         required: true
         type: choice
-        options: [split, check, watch]
+        options: [split, check, watch, refresh]
       waits:
         description: Waits for the Claude usage limit before this run (#322, set by usage-limit-wait.yml)
         required: false
@@ -108,6 +116,7 @@ jobs:
           echo "::error::Started by $GITHUB_ACTOR"
           exit 1
 
+      # A refresh (#633) names its ticket too: any mode but watch.
       - name: A split or check names its ticket
         if: inputs.mode != 'watch' && inputs.ticket < 1
         run: |
@@ -169,7 +178,9 @@ jobs:
           OUT: .site-agent/context.md
         run: |
           echo .site-agent/ >> .git/info/exclude
-          if [ "$MODE" = watch ]; then node .github/agents/watch-context.ts; else node .github/agents/coordinator-context.ts; fi
+          if [ "$MODE" = watch ]; then node .github/agents/watch-context.ts
+          elif [ "$MODE" = refresh ]; then node .github/agents/refresh-context.ts
+          else node .github/agents/coordinator-context.ts; fi
 
       - name: Allowed commands and arguments
         id: tools
@@ -308,9 +319,13 @@ jobs:
           name: answer
           path: answer
 
+      # #633: a refresh closes out in refresh-apply.ts, through the same step,
+      # so its usage-limit wait leaves by the same `wait` output.
       - id: closeout
         if: inputs.mode != 'watch'
-        run: node .github/agents/coordinator-apply.ts
+        run: |
+          if [ "$MODE" = refresh ]; then node .github/agents/refresh-apply.ts
+          else node .github/agents/coordinator-apply.ts; fi
         env:
           WAITS: ${{ inputs.waits }} # #322
           GITHUB_TOKEN: ${{ steps.token.outputs.token }}

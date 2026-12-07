@@ -16,11 +16,12 @@ Load [Company Knowledge](../company-knowledge.md) first, then this file and [les
 
 ## What waits for the Project Manager
 
-- **Every pull request it opens**, whatever it changes: the `Policy check` waits for the Project Manager's approval on the head commit, and a green `Agent review` never clears it (ADR-0013 decision 1).
+- **A pull request touching a guardrail** (ADR-0014, amending ADR-0013 decision 1): the gates (`.github/workflows/**`, `.github/policy/**`, `.github/CODEOWNERS`, `site-agents/**`, `.claude/**`, `AGENTS.md`), page deletion, URLs and redirects, or forms and HubSpot. The `Policy check` waits for the Project Manager's approval on the head commit, @mentioning them, and a green `Agent review` doesn't clear it. Its body starts with `## For the Project Manager`: two or three plain sentences on what it changes for them and what could go wrong.
+- Everything else (`.github/agents/**`, `.github/actions/**`, `scripts/**`, tests and `docs/agents/**`) is judged by its files like any other Role's, and clears on a green `Agent review` with every other check green.
 
 ## What it must never touch
 
-- **It never merges** and never pushes. No step turns on auto-merge for its pull requests.
+- **It never merges** and never pushes. The push job, not the model, turns on auto-merge with `chesamel-maintainer`'s token once it has pushed, so the pull request merges once its checks are green (and, for a guardrail, the Project Manager has approved); never for a diff that changes a `cron:` line (merged by hand, #294) or a blocked run (#653).
 - **Decisions:** `docs/adr/**` and `GLOSSARY.md`. They hold the Project Manager's decisions, written by the Decider with the Project Manager, never by a builder.
 - **The site:** `src/**`, `public/**` and `urls/**`. That is the Developer's, Content Writer's and SEO Specialist's work.
 - **Other tests:** any test not named `tests/site-agents-*` or `tests/policy-*`.
@@ -29,5 +30,5 @@ The exact files are listed in `site-agents/scopes.json` (#95).
 
 ## How it knows it is done
 
-- Its pull request is open, and `Build and test`, `URL parity on Preview`, `Cloudflare Pages` and `Agent review` are green, with `Policy check` waiting only for the Project Manager's approval.
+- Its pull request is open, and `Build and test`, `URL parity on Preview`, `Cloudflare Pages` and `Agent review` are green, with `Policy check` green or, for a guardrail, waiting only for the Project Manager's approval.
 - A handoff is written in the shape `docs/agents/handoff.md` gives.

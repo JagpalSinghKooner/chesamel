@@ -23,8 +23,15 @@
 //   question @mentioning the Project Manager, so their answer alone starts it.
 // - At most 5 new tickets per pull request (a `brief: yes` item opens two);
 //   more opens none and adds `needs-human` to the ticket with the list.
+// - Parked (#634, ADR-0013 decisions 7 and 8): a follow-up from a Harness
+//   Developer pull request, or one three or more follow-ups deep (counted
+//   through the `<!-- follow-up: #n … -->` chain), opens labelled `parked`,
+//   never `ready-for-agent` and never asking its `decide` question, so it is
+//   never in the frontier. A Harness Developer line must carry
+//   `| priority: high|medium|low`, which becomes its `priority:` label; any
+//   other line may.
 
-import { NEEDS_INFO, PROJECT_MANAGER, READY } from './engine.ts';
+import { NEEDS_INFO, PARKED, PROJECT_MANAGER, READY } from './engine.ts';
 import { TOP_LINE } from './audience.ts';
 import { TICKET_ROLES, quietMentions } from './coordinator-rules.ts';
 
@@ -33,7 +40,16 @@ export const FOLLOW_UPS = 'Follow-ups';
 export const MAX_NEW_TICKETS = 5;
 export const KINDS = ['copy-live', 'decide'] as const;
 export type FollowUpKind = (typeof KINDS)[number];
-export type Role = (typeof TICKET_ROLES)[number];
+/** The Roles a follow-up may name: every ticket Role, plus the Harness Developer for engine work (#634). */
+export const FOLLOW_UP_ROLES = [...TICKET_ROLES, 'harness-developer'] as const;
+export type Role = (typeof FOLLOW_UP_ROLES)[number];
+/** ADR-0013 decision 4: the priority labels are `priority:<one of these>`. */
+export const PRIORITIES = ['high', 'medium', 'low'] as const;
+export type Priority = (typeof PRIORITIES)[number];
+/** ADR-0013 decision 8 (Q19): a follow-up this many follow-ups deep, or deeper, opens `parked`. */
+export const PARK_DEPTH = 3;
+/** The Role whose pull requests' follow-ups always open `parked` (ADR-0013 decision 7). */
+export const HARNESS_ROLE = 'harness-developer';
 
 export interface FollowUp {
   role: Role;
@@ -44,12 +60,14 @@ export interface FollowUp {
   source: string;
   /** Comment on this open ticket instead of opening a new one. */
   existing: number | null;
+  /** `priority:<this>` on the ticket (#634): required on a Harness Developer pull request's line, optional elsewhere. */
+  priority?: Priority | null;
 }
 
 export type Parsed = { ok: true; items: FollowUp[] } | { ok: false; problems: string[] };
 
 const FENCE = /^\s*(```|~~~)/;
-const FIELDS = ['role', 'brief', 'kind', 'what', 'where', 'source', 'existing'] as const;
+const FIELDS = ['role', 'brief', 'kind', 'what', 'where', 'source', 'existing', 'priority'] as const;
 const REQUIRED = ['role', 'brief', 'kind', 'what', 'where', 'source'] as const;
 const NONE = /^\s*(?:[-*]\s*)?\**none\**\.?\s*$/i;
 const MAX_FIELD = 500;
@@ -90,7 +108,7 @@ export function parseLine(line: string): { ok: true; item: FollowUp } | { ok: fa
   const missing = REQUIRED.filter((k) => !fields[k]);
   if (missing.length) return { ok: false, problem: `missing ${missing.join(', ')}` };
   const role = fields.role.toLowerCase();
-  if (!(TICKET_ROLES as readonly string[]).includes(role)) return { ok: false, problem: `role "${fields.role}" isn't one of ${TICKET_ROLES.join(', ')}` };
+  if (!(FOLLOW_UP_ROLES as readonly string[]).includes(role)) return { ok: false, problem: `role "${fields.role}" isn't one of ${FOLLOW_UP_ROLES.join(', ')}` };
   const brief = fields.brief.toLowerCase();
   if (brief !== 'yes' && brief !== 'no') return { ok: false, problem: `brief "${fields.brief}" isn't yes or no` };
   if (role === 'designer' && brief === 'yes') return { ok: false, problem: 'a designer follow-up is the Brief itself: brief must be no' };
@@ -104,8 +122,41 @@ export function parseLine(line: string): { ok: true; item: FollowUp } | { ok: fa
     if (!m) return { ok: false, problem: `existing "${fields.existing}" isn't #<number>` };
     existing = Number(m[1]);
   }
-  return { ok: true, item: { role: role as Role, brief: brief === 'yes', kind: kind as FollowUpKind, what: fields.what, where: fields.where, source: fields.source, existing } };
+  let priority: Priority | null = null;
+  if (fields.priority !== undefined) {
+    const p = fields.priority.toLowerCase().replace(/^priority:/, '');
+    if (!(PRIORITIES as readonly string[]).includes(p)) return { ok: false, problem: `priority "${fields.priority}" isn't one of ${PRIORITIES.join(', ')}` };
+    priority = p as Priority;
+  }
+  return {
+    ok: true,
+    item: { role: role as Role, brief: brief === 'yes', kind: kind as FollowUpKind, what: fields.what, where: fields.where, source: fields.source, existing, ...(priority ? { priority } : {}) },
+  };
 }
+
+/**
+ * #634: the items of a Harness Developer pull request that open a ticket but
+ * carry no priority, as problems. An `existing` item opens none, so needs none.
+ */
+export function missingPriorities(items: FollowUp[]): string[] {
+  return items.flatMap((f, i) => (!f.existing && !f.priority ? [`item ${i + 1}: a Harness Developer follow-up opens \`${PARKED}\` and must carry \`priority: ${PRIORITIES.join('|')}\` (#634)`] : []));
+}
+
+/** The ticket an issue body says it is a follow-up from (its `<!-- follow-up: #n … -->` marker), or null. */
+export function followUpFrom(body: string | null | undefined): number | null {
+  const m = (body ?? '').match(/<!-- follow-up: #(\d+) via /);
+  return m ? Number(m[1]) : null;
+}
+
+/** Why a follow-up opens `parked` (ADR-0013 decisions 7 and 8), or null when it opens as before. */
+export function parkReason(harness: boolean, depth: number): string | null {
+  if (harness) return 'it came from a Harness Developer pull request (ADR-0013 decision 7)';
+  if (depth >= PARK_DEPTH) return `it is ${depth} follow-ups deep, and a follow-up ${PARK_DEPTH} or more deep is parked whatever its Role (ADR-0013 decision 8)`;
+  return null;
+}
+
+/** The ticket's labels besides its Role: `parked` and its priority when parked (#634). */
+const parkLabels = (park: string | null, f: FollowUp) => (park ? [PARKED, ...(f.priority ? [`priority:${f.priority}`] : [])] : []);
 
 /** Reads the Follow-ups section of a pull request body (`##`) or a Brief (`###`). */
 export function parseFollowUps(text: string | null | undefined, level: 2 | 3 = 2): Parsed {
@@ -134,7 +185,7 @@ export const newTicketCount = (items: FollowUp[]) => items.reduce((n, f) => n + 
 
 /** The one line an item reads as in a comment. */
 export const itemLine = (f: FollowUp) =>
-  `- \`role:${f.role}\`, brief: ${f.brief ? 'yes' : 'no'}, ${f.kind}${f.existing ? `, existing: #${f.existing}` : ''}: ${quietMentions(f.what)} (where: ${quietMentions(f.where)}; source: ${quietMentions(f.source)})`;
+  `- \`role:${f.role}\`, brief: ${f.brief ? 'yes' : 'no'}, ${f.kind}${f.priority ? `, priority: ${f.priority}` : ''}${f.existing ? `, existing: #${f.existing}` : ''}: ${quietMentions(f.what)} (where: ${quietMentions(f.where)}; source: ${quietMentions(f.source)})`;
 
 /** Where the follow-ups came from: a merged pull request or a Design Brief run. */
 export type Origin = { kind: 'pr'; ticket: number; pr: number; url: string } | { kind: 'brief'; ticket: number; runId: string; url: string };
@@ -209,6 +260,8 @@ export function followUpBody(o: {
   /** Set on the Designer ticket: the follow-up ticket its Brief is for (unknown until it is opened, so described by its title). */
   briefFor?: string;
   mark: string;
+  /** Why it opens `parked` (#634), or null/undefined when it opens as before. */
+  park?: string | null;
 }): string {
   const { item: f, origin, parent } = o;
   const words = parent.body.trim().replace(/\r\n/g, '\n');
@@ -240,7 +293,9 @@ export function followUpBody(o: {
     '',
     settled ? quietMentions(settled) : `- (#${parent.number} has no Settled decisions section.)`,
     '',
-    copyLive
+    o.park
+      ? `- **Parked** (#634): ${o.park}. It opened labelled \`${PARKED}\`${f.priority ? ` and \`priority:${f.priority}\`` : ''}, so it isn't in the frontier and nothing starts it. The Coordinator's watch promotes a \`priority:high\` one to \`needs-triage\`; the Project Manager promotes the rest (ADR-0013 decision 7). Kind: ${f.kind}${f.kind === 'decide' ? ", so it needs the Project Manager's answer before it starts" : ''}.`
+      : copyLive
       ? '- **Kind: copy-live** (#230): this copies live (ADR-0008 R1, or R2 to R5 as settled above), so it started by itself. A choice the above doesn\'t settle stops it with `needs-info`.'
       : o.briefBy
         ? `- **Kind: decide** (#230): the Project Manager answers once, on the Design Brief ticket #${o.briefBy}; the Brief posted here quotes that answer, and it is a Settled decision.`
@@ -277,7 +332,7 @@ export function existingComment(f: FollowUp, o: Origin, mark: string): string {
     '',
     quote(quietMentions(`${f.what}\nWhere: ${f.where}\nSource: ${f.source}`)),
     '',
-    `Role: \`role:${f.role}\`, brief: ${f.brief ? 'yes' : 'no'}, ${f.kind}.`,
+    `Role: \`role:${f.role}\`, brief: ${f.brief ? 'yes' : 'no'}, ${f.kind}${f.priority ? `, priority: ${f.priority}` : ''}.`,
   ].join('\n');
 }
 
@@ -293,6 +348,16 @@ export interface PlannedTicket {
   /** The `decide` question, posted as a comment after it is opened. */
   question: string | null;
   mark: string;
+  /** #634: opened `parked`, so it never gets `ready-for-agent`. */
+  parked: boolean;
+}
+
+/** #634: what decides whether a list's tickets open `parked`. */
+export interface ParkInfo {
+  /** The pull request's ticket is `role:harness-developer`. */
+  harness: boolean;
+  /** How many follow-ups deep these items are: 1 for a follow-up of a ticket that is no follow-up itself. */
+  depth: number;
 }
 
 export interface Plan {
@@ -301,9 +366,10 @@ export interface Plan {
 }
 
 /** Every ticket and comment the items open, Designer tickets before the tickets they block. */
-export function planFollowUps(items: FollowUp[], origin: Origin, parent: ParentInfo): Plan {
+export function planFollowUps(items: FollowUp[], origin: Origin, parent: ParentInfo, parking: ParkInfo = { harness: false, depth: 1 }): Plan {
   const tickets: PlannedTicket[] = [];
   const existing: Plan['existing'] = [];
+  const park = parkReason(parking.harness, parking.depth);
   for (const [i, f] of items.entries()) {
     if (f.existing) {
       const mark = followUpMark(origin, i);
@@ -312,7 +378,8 @@ export function planFollowUps(items: FollowUp[], origin: Origin, parent: ParentI
     }
     const title = `${quietMentions(f.what)} (follow-up from #${origin.ticket})`;
     const key = `item-${i + 1}`;
-    const decide = f.kind === 'decide';
+    // #634: a parked ticket asks nothing yet; its question waits until it is promoted.
+    const decide = f.kind === 'decide' && !park;
     const briefKey = `${key}-brief`;
     if (f.brief) {
       const mark = followUpMark(origin, i, true);
@@ -320,11 +387,12 @@ export function planFollowUps(items: FollowUp[], origin: Origin, parent: ParentI
         key: briefKey,
         item: i,
         title: `Design Brief: ${title}`,
-        body: () => followUpBody({ item: f, origin, parent, briefFor: title, mark }),
-        labels: ['role:designer', ...(decide ? [NEEDS_INFO] : [])],
+        body: () => followUpBody({ item: f, origin, parent, briefFor: title, mark, park }),
+        labels: ['role:designer', ...(decide ? [NEEDS_INFO] : []), ...parkLabels(park, f)],
         blockedBy: [],
         question: decide ? decideQuestion(f, origin, title) : null,
         mark,
+        parked: Boolean(park),
       });
     }
     const mark = followUpMark(origin, i);
@@ -332,12 +400,13 @@ export function planFollowUps(items: FollowUp[], origin: Origin, parent: ParentI
       key,
       item: i,
       title,
-      body: (opened) => followUpBody({ item: f, origin, parent, mark, briefBy: f.brief ? opened[briefKey] : undefined }),
+      body: (opened) => followUpBody({ item: f, origin, parent, mark, briefBy: f.brief ? opened[briefKey] : undefined, park }),
       // A decide item with a Brief asks once, on the Designer ticket; the Brief carries the answer here (PM, 3 Dec 2026, on #230).
-      labels: [`role:${f.role}`, ...(decide && !f.brief ? [NEEDS_INFO] : [])],
+      labels: [`role:${f.role}`, ...(decide && !f.brief ? [NEEDS_INFO] : []), ...parkLabels(park, f)],
       blockedBy: f.brief ? [briefKey] : [],
       question: decide && !f.brief ? decideQuestion(f, origin) : null,
       mark,
+      parked: Boolean(park),
     });
   }
   return { tickets, existing };
@@ -426,6 +495,8 @@ export interface ReviewFacts {
   badExisting: { ticket: number; why: string }[];
   /** True when the register couldn't be read at the head. */
   registerUnread?: string;
+  /** #634: the ticket is the Harness Developer's, so its items open `parked` and must each carry a priority. */
+  harness?: boolean;
 }
 
 const q = (s: string) => s.replace(/@/g, '@​').replace(/<!--/g, '&lt;!--');
@@ -441,6 +512,14 @@ export function reviewSection(f: ReviewFacts): string {
         : `The \`## ${FOLLOW_UPS}\` section says "None".`,
     );
     if (newTicketCount(parsed.items) > MAX_NEW_TICKETS) parts.push(`**Over the cap:** at merge none of them would open, and the ticket would wait with \`needs-human\`.`);
+    if (f.harness) {
+      const missing = missingPriorities(parsed.items);
+      parts.push(
+        missing.length
+          ? `**Missing priorities:** this is a Harness Developer pull request, so every item opens \`${PARKED}\` and must carry a priority; at merge none of them would open, and the ticket would wait with \`needs-human\`:\n\n${missing.map((p) => `- ${q(p)}`).join('\n')}`
+          : `This is a Harness Developer pull request: every item opens \`${PARKED}\` with its priority (#634).`,
+      );
+    }
   } else parts.push(`**The \`## ${FOLLOW_UPS}\` section doesn't parse**, so nothing would open at merge:\n\n${parsed.problems.map((p) => `- ${q(p)}`).join('\n')}`);
   if (f.badExisting.length) parts.push(`**\`existing:\` tickets that can't take it:**\n\n${f.badExisting.map((b) => `- #${b.ticket}: ${b.why}`).join('\n')}`);
   if (f.registerUnread) parts.push(`The register couldn't be read at the head: ${q(f.registerUnread)}.`);

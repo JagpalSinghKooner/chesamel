@@ -12,6 +12,7 @@
 import { chromium } from '@playwright/test';
 import fs from 'node:fs';
 import { cli, widthsFrom } from './args.mjs';
+import { exitOnBotCheck, openPage } from './load.mjs';
 
 // --widths is a flag as well as WIDTHS, since a Site Agent can't put WIDTHS=… in front (#67).
 const { base, tag, paths, options } = cli(['widths']);
@@ -85,7 +86,7 @@ const browser = await chromium.launch();
 for (const path of paths) {
   for (const width of widths) {
     const page = await browser.newPage({ viewport: { width, height: 900 } });
-    await page.goto(base + path, { waitUntil: 'networkidle', timeout: 60000 }).catch(() => {});
+    await openPage(page, base + path).catch(exitOnBotCheck);
     await page.mouse.move(100, 100);
     await page.mouse.wheel(0, 50);
     await page.waitForTimeout(2500);

@@ -79,8 +79,14 @@ esac
   }
 }
 
-test('auto-merge: the three Role workflows that open a pull request are the ones that turn it on', () => {
+// #653: four Role workflows turn auto-merge on. Three with `gh pr merge` in
+// their Report job (the step tested below); the Harness Developer in its push
+// job, with chesamel-maintainer's token, through `harness-push.ts auto-merge`
+// (same needs-human skip, plus the cron rule: tests/site-agents-harness-auto-merge.spec.ts).
+test('auto-merge: the four Role workflows that open a pull request are the ones that turn it on', () => {
   expect(merging.sort()).toEqual(['role-content-writer.yml', 'role-developer.yml', 'role-seo-specialist.yml']);
+  const turnsOn = files.filter((f) => /gh pr merge|harness-push\.ts auto-merge/.test(yml(f)));
+  expect(turnsOn.sort()).toEqual(['role-content-writer.yml', 'role-developer.yml', 'role-harness-developer.yml', 'role-seo-specialist.yml']);
 });
 
 for (const file of merging) {

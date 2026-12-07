@@ -7,9 +7,12 @@
 //   review-context.ts  gathers what the Reviewer matches against the list
 
 import { appendFileSync } from 'node:fs';
-import { CHANGE_REQUEST, NEEDS_HUMAN } from './engine.ts';
+import { CHANGE_REQUEST, NEEDS_HUMAN, PARKED, roleOf } from './engine.ts';
 import {
+  HARNESS_ROLE,
   LAST_LABEL,
+  followUpFrom,
+  missingPriorities,
   MAX_NEW_TICKETS,
   addedLines,
   briefWorkKey,
@@ -125,13 +128,19 @@ async function commentOnce(gh: Client, n: number, body: string, mark: string) {
   return true;
 }
 
-/** Whether the list can be opened as it stands: it parses and opens at most 5 tickets. */
-export function checkFollowUps(text: string | null | undefined, level: 2 | 3): { ok: true; items: FollowUp[] } | { ok: false; why: 'cap' | 'invalid'; detail: string[] } {
+/**
+ * Whether the list can be opened as it stands: it parses and opens at most 5
+ * tickets. `harness` (#634): the pull request's ticket is the Harness
+ * Developer's, so every item that opens a ticket must carry a priority.
+ */
+export function checkFollowUps(text: string | null | undefined, level: 2 | 3, harness = false): { ok: true; items: FollowUp[] } | { ok: false; why: 'cap' | 'invalid'; detail: string[] } {
   // A missing section counts as none (PM, 3 Dec 2026, on #230): pull requests opened before #230 have none.
   // The Reviewer still sends back a new pull request without one; only a list that's there and broken stops.
   if (followUpsSection(text, level) === null) return { ok: true, items: [] };
   const parsed = parseFollowUps(text, level);
   if (!parsed.ok) return { ok: false, why: 'invalid', detail: parsed.problems.map((p) => `- ${p}`) };
+  const unprioritised = harness ? missingPriorities(parsed.items) : [];
+  if (unprioritised.length) return { ok: false, why: 'invalid', detail: unprioritised.map((p) => `- ${p}`) };
   const count = newTicketCount(parsed.items);
   if (count > MAX_NEW_TICKETS) return { ok: false, why: 'cap', detail: [`${count} new tickets (a \`brief: yes\` item opens two):`, '', ...parsed.items.map(itemLine)] };
   return { ok: true, items: parsed.items };
@@ -186,12 +195,43 @@ ${stopComment(origin, why, detail).replace(/#\d+ stays open with[^\n]*$/, `The B
  * `needs-human` and a comment saying why).
  */
 export async function openFollowUps(gh: Client, origin: Origin, text: string | null | undefined, level: 2 | 3): Promise<number[] | null> {
-  const checked = checkFollowUps(text, level);
+  // #634: a Harness Developer pull request's items must each carry a priority. Read only when there is a list to check.
+  const harness = followUpsSection(text, level) !== null && isHarness(await gh.api<Issue>(`/issues/${origin.ticket}`));
+  const checked = checkFollowUps(text, level, harness);
   if (!checked.ok) {
     await stopFollowUps(gh, origin, checked.why, checked.detail);
     return null;
   }
   return openItems(gh, origin, checked.items);
+}
+
+/** #634: the ticket is the Harness Developer's (its one `role:` label), so its follow-ups open `parked`. */
+const isHarness = (i: Issue) => roleOf(i.labels.map((l) => l.name)) === HARNESS_ROLE;
+
+/** How many links the `<!-- follow-up: #n … -->` chain is followed at most, so a loop in it can't run forever. */
+const MAX_CHAIN = 20;
+
+/**
+ * #634 (ADR-0013 decision 8): how many follow-ups deep a follow-up of `ticket`
+ * is: 1 when `ticket` is no follow-up itself, 2 when it is a follow-up of one
+ * that isn't, and so on, through each body's `<!-- follow-up: #n … -->` marker.
+ * A ticket in the chain that can't be read (deleted, 404) ends it there.
+ */
+export async function followUpDepth(gh: Client, ticket: Issue): Promise<number> {
+  let depth = 1;
+  const seen = new Set([ticket.number]);
+  let from = followUpFrom(ticket.body);
+  while (from !== null && !seen.has(from) && depth < MAX_CHAIN) {
+    depth++;
+    seen.add(from);
+    const next = await gh.api<Issue>(`/issues/${from}`).catch((e) => {
+      if (status(e) === 404 || status(e) === 410) return null;
+      throw e;
+    });
+    if (!next) break;
+    from = followUpFrom(next.body);
+  }
+  return depth;
 }
 
 /** #354: tells the ticket that already holds a follow-up's work about the second source, once. */
@@ -215,7 +255,9 @@ export async function openItems(gh: Client, origin: Origin, items: FollowUp[]): 
     changeRequest: parentIssue.labels.some((l) => l.name === CHANGE_REQUEST),
     isTicket: parentIssue.number === ticket.number,
   };
-  const plan = planFollowUps(items, origin, parent);
+  // #634: a Harness Developer's follow-ups, and any three or more deep, open `parked`.
+  const parking = { harness: isHarness(ticket), depth: await followUpDepth(gh, ticket) };
+  const plan = planFollowUps(items, origin, parent, parking);
   const children = await gh.all<Issue & Sibling>(`/issues/${parent.number}/sub_issues`, 100);
 
   const opened: Record<string, number> = {};
@@ -272,14 +314,16 @@ export async function openItems(gh: Client, origin: Origin, items: FollowUp[]): 
     opened[t.key] = issue.number;
     ids[t.key] = issue.id;
     const by = t.blockedBy.map((b) => `#${opened[b]}`);
-    lines.push(`- #${issue.number} \`${t.labels[0]}\`${t.question ? ', waiting for your answer (`needs-info`)' : ''}${by.length ? `, blocked by ${by.join(', ')}` : ''}`);
+    const priority = t.labels.find((l) => l.startsWith('priority:'));
+    const parkedAs = t.parked ? `, \`${PARKED}\`${priority ? ` \`${priority}\`` : ''} (#634)` : '';
+    lines.push(`- #${issue.number} \`${t.labels[0]}\`${parkedAs}${t.question ? ', waiting for your answer (`needs-info`)' : ''}${by.length ? `, blocked by ${by.join(', ')}` : ''}`);
   }
   for (const e of plan.existing) {
     if (await commentOnce(gh, e.issue, e.body, e.mark)) console.log(`Commented the follow-up on #${e.issue}`);
     lines.push(`- commented on #${e.issue} (existing)`);
   }
-  // Last, so the dispatcher never sees a follow-up before its Designer ticket blocks it.
-  for (const t of plan.tickets) if (!skipped.has(t.key)) await gh.post(`/issues/${opened[t.key]}/labels`, { labels: [LAST_LABEL] });
+  // Last, so the dispatcher never sees a follow-up before its Designer ticket blocks it. A parked one never gets it (#634).
+  for (const t of plan.tickets) if (!skipped.has(t.key) && !t.parked) await gh.post(`/issues/${opened[t.key]}/labels`, { labels: [LAST_LABEL] });
   await commentOnce(gh, origin.ticket, summaryComment(origin, lines), summaryMark(origin));
   console.log(`#${origin.ticket}: ${fresh.length} follow-up tickets opened, ${plan.tickets.length - fresh.length - skipped.size} already there, ${skipped.size} skipped as duplicates (#354), ${plan.existing.length} existing commented`);
   // #475: a Designer ticket skipped for its work's twin has no number.
@@ -301,6 +345,13 @@ export async function reviewFollowUps(gh: Client, o: { body: string | null; sha:
       if (!state.has(n)) state.set(n, await gh.api<Issue>(`/issues/${n}`).then((i) => i.state, (e) => (status(e) === 404 || status(e) === 410 ? null : Promise.reject(e))));
       return state.get(n)!;
     };
+    if (o.ticket) {
+      const t = await gh.api<Issue>(`/issues/${o.ticket}`).catch((e) => (status(e) === 404 || status(e) === 410 ? null : Promise.reject(e)));
+      if (t) {
+        state.set(o.ticket, t.state);
+        facts.harness = isHarness(t);
+      }
+    }
     const parsed = parseFollowUps(o.body, 2);
     if (parsed.ok) {
       for (const f of parsed.items.filter((i) => i.existing)) {

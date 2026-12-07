@@ -1,6 +1,6 @@
 ---
-// Latest Insights on the homepage: the three newest Blog Posts, as on the
-// live page, in a Slider that moves on narrower screens. No props.
+// Latest Insights on the homepage: the three newest Blog Posts, News posts
+// left out, as on the live page, in a Slider that moves on narrower screens. No props.
 import { Button as FulldevButton } from '@/components/ui/button';
 import Band from '../../atoms/Band.astro';
 import Button from '../../atoms/Button.astro';
@@ -10,7 +10,7 @@ import BlogPostCard from '../../molecules/BlogPostCard.astro';
 import Slider from '../../molecules/Slider.astro';
 import SliderItem from '../../molecules/SliderItem.astro';
 import { brandButton, buttonSize } from '../../lib/button';
-import { getBlogPosts, summarisePost } from '../../../content/blog';
+import { latestBlogPosts } from '../../../content/blog';
 
 // Live's shortcuts, in live's order and words (#472).
 const filters = [
@@ -21,17 +21,23 @@ const filters = [
   { label: 'News', href: '/insights/news/' },
 ];
 
-const insights = (await getBlogPosts()).slice(0, 3).map(summarisePost);
+// The three newest Blog Posts, leaving out the former `news` posts, as live's
+// cards do (#553): latestBlogPosts() is the one place that rule lives.
+const insights = await latestBlogPosts();
 ---
 
 <Band labelledby="latest-insights" tone="muted" space={{ top: '80/150', bottom: '60' }} data-pagefind-ignore>
   <Container>
     <div class="flex flex-col gap-6 lg:flex-row lg:items-center lg:justify-between">
       <Heading level={2} look="heading-2" id="latest-insights">Latest Insights</Heading>
-      <ul class="flex flex-wrap gap-2">
-        {/* Live's filter links take its bordered button's size (ticket 229). */}
-        {filters.map((f) => <li><FulldevButton as="a" href={f.href} class:list={[brandButton, buttonSize('lg', 'light'), 'flex items-center border-border bg-transparent text-inherit transition-none hover:border-border-on-dark hover:bg-transparent hover:text-inherit']}>{f.label}</FulldevButton></li>)}
-        <li><Button href="/insights/" tone="light">All Insights</Button></li>
+      <ul class="flex flex-wrap gap-4">
+        {/* Live's filter links take its bordered button's size (ticket 229),
+            16px apart in grey text and border, and live shows them only
+            from 769px, so they hide below md (ticket 554). Live's grey text
+            fails AA at 20px, so it takes the nearest grey that passes. */}
+        {filters.map((f) => <li class="hidden md:block"><FulldevButton as="a" href={f.href} class:list={[brandButton, buttonSize('lg', 'light'), 'flex items-center border-border-strong bg-transparent text-shortcut-text transition-none hover:border-border-on-dark hover:bg-transparent hover:text-shortcut-text']}>{f.label}</FulldevButton></li>)}
+        {/* Live sets All Insights 28.8px after News: 16px gap plus 12px. */}
+        <li class="md:ml-3"><Button href="/insights/" tone="light">All Insights</Button></li>
       </ul>
     </div>
     <Slider labelledby="latest-insights" class="mt-12">

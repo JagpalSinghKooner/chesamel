@@ -9,24 +9,33 @@
 //    restarted once (`in-progress` off, `ready-for-agent` put back on); a
 //    second stall adds `needs-human` and frees the slot. Never while paused.
 // 2. Tickets whose pull request merged but stayed open are closed.
-// 3. The model's answer: duplicates closed, priorities suggested, gate tickets
-//    given `role:harness-developer`. A cap, a failed run or an answer that
+// 3. Promotions (#637, Q17): each open `parked` issue with `priority:high`
+//    becomes `needs-triage` (`parked` off), for a Decider sitting.
+// 4. The model's answer: duplicates closed, priorities suggested, gate tickets
+//    given `role:harness-developer`, and circles (#637, Q21) merged into one
+//    ticket labelled `circle`. A cap, a failed run or an answer that
 //    doesn't validate adds `needs-human` to one `watch-failed` issue instead;
 //    the Claude usage limit only skips this part (the next event runs again).
 //
 //   GITHUB_TOKEN=… JOB_TOKEN=… GITHUB_REPOSITORY=owner/repo RESULT=success OUTPUT_FILE=answer/answer.json node .github/agents/watch-apply.ts
 
 import { appendFileSync, existsSync, readFileSync } from 'node:fs';
-import { AGENT_PR, BOT, IN_PROGRESS, NEEDS_HUMAN, PAUSED, PROJECT_MANAGER, READY, isTrusted, pausedBy, roleTitle, roleWorkflow, ticketOf, whichCap } from './engine.ts';
+import { AGENT_PR, BOT, IN_PROGRESS, NEEDS_HUMAN, PARKED, PAUSED, PROJECT_MANAGER, READY, isTrusted, pausedBy, roleTitle, roleWorkflow, ticketOf, whichCap } from './engine.ts';
 import { COORDINATOR_TIMEOUT_MINUTES } from './coordinator-rules.ts';
 import { decode } from './run-summary.ts';
 import { WAIT_WORKFLOW, limitHit } from './usage-limit.ts';
 import { fetchWithLimit } from './rate-limit.ts';
 import { HttpError, all, api, labels, post, removeLabel, repo, type Issue } from './github.ts';
 import {
+  CIRCLE,
   HARNESS_ROLE,
+  NEEDS_TRIAGE,
+  PROMOTE_PRIORITY,
   SLOT_ROLES,
   WATCH_FAILED,
+  circleClosedComment,
+  circleKeptComment,
+  circleSkip,
   closeMerged,
   duplicateComment,
   duplicateSkip,
@@ -39,6 +48,8 @@ import {
   parseWatch,
   priorityComment,
   prioritySkip,
+  promoteSkip,
+  promotedComment,
   restartComment,
   stallAction,
   stallVerdict,
@@ -75,7 +86,8 @@ const lastEvent = (es: Event[], pred: (e: Event) => boolean) =>
 async function roleRuns(): Promise<RoleRun[]> {
   const runs: RoleRun[] = [];
   // #322: the usage-limit waits too, so a ticket waiting out the limit isn't called stalled (limitWait).
-  for (const file of [...SLOT_ROLES.map(roleWorkflow), WAIT_WORKFLOW]) {
+  // #633: and the Coordinator's, since a refresh holds its stale ticket's slot (REFRESH_RUN).
+  for (const file of [...SLOT_ROLES.map(roleWorkflow), roleWorkflow('coordinator'), WAIT_WORKFLOW]) {
     const res = await fetchWithLimit(`https://api.github.com/repos/${repo}/actions/workflows/${file}/runs?per_page=100`, {
       headers: { authorization: `Bearer ${env('JOB_TOKEN')}`, accept: 'application/vnd.github+json', 'x-github-api-version': '2022-11-28' },
     });
@@ -84,7 +96,7 @@ async function roleRuns(): Promise<RoleRun[]> {
     const body = (await res.json()) as { workflow_runs: { display_title: string; status: string; conclusion: string | null; created_at: string; updated_at: string; html_url: string }[] };
     for (const r of body.workflow_runs) runs.push({ title: r.display_title, status: r.status, conclusion: r.conclusion, createdAt: r.created_at, updatedAt: r.updated_at, url: r.html_url });
   }
-  say(`Read ${runs.length} runs of ${SLOT_ROLES.map(roleTitle).join(', ')} and the usage-limit wait`);
+  say(`Read ${runs.length} runs of ${SLOT_ROLES.map(roleTitle).join(', ')}, the Coordinator and the usage-limit wait`);
   return runs;
 }
 
@@ -165,6 +177,22 @@ async function mergedTickets(runs: RoleRun[], openPulls: Set<number>, merged: Ma
   }
 }
 
+/** #637 (Q17): `parked` and `priority:high` become `needs-triage`, needing no judgement, so even a failed model run promotes. */
+async function promotions() {
+  for (const i of await all<Full>(`/issues?state=open&labels=${PARKED},${PROMOTE_PRIORITY}`, 100)) {
+    const why = promoteSkip({ number: i.number, open: i.state === 'open', pull: !!i.pull_request, author: i.user?.login ?? '', labels: labels(i), createdAt: i.created_at, pmComments: 0, botComments: [] });
+    if (why) {
+      say(`#${i.number}: not promoted (${why})`);
+      continue;
+    }
+    // needs-triage first, so a failure between the two never leaves it with neither.
+    await post(`/issues/${i.number}/labels`, { labels: [NEEDS_TRIAGE] });
+    await removeLabel(i.number, PARKED);
+    await comment(i.number, promotedComment());
+    say(`#${i.number}: promoted from ${PARKED} to ${NEEDS_TRIAGE}`);
+  }
+}
+
 const facts = new Map<number, IssueFacts | undefined>();
 async function factsOf(n: number): Promise<IssueFacts | undefined> {
   if (facts.has(n)) return facts.get(n);
@@ -215,7 +243,7 @@ async function modelPart() {
   if (!file || !existsSync(file)) return alert('it gave no answer.');
   const parsed = parseWatch(readFileSync(file, 'utf8'));
   if (!parsed.ok) return alert(`its answer didn't validate:\n\n${parsed.problems.map((p) => `- ${p}`).join('\n')}`);
-  const { duplicates, priorities, gates } = parsed.output.watch;
+  const { duplicates, priorities, gates, circles } = parsed.output.watch;
 
   for (const d of duplicates) {
     const why = duplicateSkip(d, await factsOf(d.close), await factsOf(d.keep));
@@ -248,6 +276,23 @@ async function modelPart() {
     await comment(g.ticket, gateComment(g.why));
     say(`#${g.ticket}: given ${HARNESS_ROLE}`);
   }
+  for (const c of circles) {
+    const ns = [c.keep, ...c.merge.map((m) => m.ticket)];
+    for (const n of ns) await factsOf(n);
+    const why = circleSkip(c, (n) => facts.get(n));
+    if (why) {
+      say(`Circle on ${c.area} (#${ns.join(', #')}): skipped (${why})`);
+      continue;
+    }
+    await post(`/issues/${c.keep}/labels`, { labels: [CIRCLE] });
+    await comment(c.keep, circleKeptComment(c));
+    for (const m of c.merge) {
+      await comment(m.ticket, circleClosedComment(c.keep, c.area));
+      await post(`/issues/${m.ticket}`, { state: 'closed', state_reason: 'duplicate' }, 'PATCH');
+      facts.get(m.ticket)!.open = false;
+    }
+    say(`#${c.keep}: a possible circle on ${c.area}, #${c.merge.map((m) => m.ticket).join(', #')} merged into it and closed, labelled ${CIRCLE}`);
+  }
 }
 
 try {
@@ -257,6 +302,7 @@ try {
   const { openPulls, merged } = await pulls();
   await stalls(paused, runs, openPulls, merged);
   await mergedTickets(runs, openPulls, merged);
+  await promotions();
   await modelPart();
 } finally {
   if (process.env.GITHUB_STEP_SUMMARY) appendFileSync(process.env.GITHUB_STEP_SUMMARY, `## Coordinator watch\n\n${log.map((l) => `- ${l}`).join('\n') || '- Nothing to do'}\n`);

@@ -6,7 +6,8 @@
 // - a `needs-info` stop: its question comment opens with its audience (#176,
 //   audience.ts), relabelled to the Project Manager when a rule says so;
 // - a build that opened its pull request: `agent-pr` is made sure of;
-// - a build that ended with neither: `needs-human`;
+// - a build that ended with neither: `needs-human`, and a comment unless the
+//   Harness Developer's push job failed and posted its own (#652);
 // - #171 Q2: a Required step whose command was refused and never ran
 //   afterwards (the run summary's `blocked`): `needs-human` on the ticket and
 //   each of its open pull requests, naming the step and quoting the refusal,
@@ -31,6 +32,7 @@ import { decode, render } from './run-summary.ts';
 import { blockedReason } from './required-steps.ts';
 import { lostComment, lostFollowUps } from './follow-ups-kept.ts';
 import { waitForApiLimit, waitForLimit, waitsSoFar, workflowFile } from './usage-limit-github.ts';
+import { pushJobStopped } from './report-rules.ts';
 
 const ticket = Number(process.env.TICKET);
 const mode = process.env.MODE ?? 'build';
@@ -109,6 +111,11 @@ async function main() {
   if (mode !== 'build') return console.log(`#${ticket}: ${mode} run finished`);
 
   const pulls = await ownPulls();
+  if (!pulls.length && pushJobStopped(process.env.PUSH_RESULT)) {
+    // #652: the push job already commented why; `needs-human` once, no second comment.
+    await post(`/issues/${ticket}/labels`, { labels: [NEEDS_HUMAN] });
+    return freeSlot(`#${ticket} stopped: the push job failed`);
+  }
   if (!pulls.length) return stop(`the build run on #${ticket} ended without a pull request or a question.`);
   for (const p of pulls) {
     if (!p.labels.some((l) => l.name === AGENT_PR)) await post(`/issues/${p.number}/labels`, { labels: [AGENT_PR] });

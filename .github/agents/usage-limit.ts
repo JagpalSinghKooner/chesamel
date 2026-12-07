@@ -51,7 +51,8 @@ export const WAITING_WORKFLOWS: Record<string, readonly string[]> = {
   'role-seo-specialist.yml': ['build', 'fix', 'rebase'],
   'role-harness-developer.yml': ['build', 'fix', 'rebase'],
   'role-designer.yml': ['build'],
-  'role-coordinator.yml': ['split', 'check'],
+  // #633: a refresh holds its stale ticket's slot while it waits.
+  'role-coordinator.yml': ['split', 'check', 'refresh'],
   'review.yml': ['review'],
 };
 

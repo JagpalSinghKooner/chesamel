@@ -10,7 +10,7 @@ import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname } from 'node:path';
 import { BOT, PROJECT_MANAGER, isTrusted } from './engine.ts';
 import { MAX_SEND_BACKS, PREVIEW } from './coordinator-rules.ts';
-import { NEEDS_TRIAGE, WATCH_MARK } from './watch-rules.ts';
+import { CIRCLE_DAYS, CIRCLE_MIN, NEEDS_TRIAGE, WATCH_MARK } from './watch-rules.ts';
 import { all, api, labels, repo, type Issue } from './github.ts';
 
 const out = process.env.OUT ?? '';
@@ -47,7 +47,7 @@ const cut = (body: string | null) => {
 const parts = [
   '# Context for the Coordinator: watch',
   'Written by a workflow step (#632). This file is the only place to read the open tickets: you have no `gh` and no web fetch.',
-  `## Your job this run\n\nLook over the open tickets below and answer \`watch\`: duplicates to close, priorities to suggest on \`${NEEDS_TRIAGE}\` tickets, and gate tickets to give \`role:harness-developer\`.`,
+  `## Your job this run\n\nLook over the open tickets below and answer \`watch\`: duplicates to close, priorities to suggest on \`${NEEDS_TRIAGE}\` tickets, gate tickets to give \`role:harness-developer\`, and circles to merge (${CIRCLE_MIN} or more tickets on one area within ${CIRCLE_DAYS} days, #637).`,
   runRules.trim(),
   '## Role and Company Knowledge',
   file('site-agents/company-knowledge.md'),

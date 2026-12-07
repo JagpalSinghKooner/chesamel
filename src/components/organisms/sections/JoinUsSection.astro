@@ -59,8 +59,13 @@ const rows = {
           below 768px; from 768px a row starting past the disc, the heading
           a fifth wide and the text two fifths, in 3vw (gaps per `rows`). */}
       <Container class:list={['relative grid py-15 md:flex md:items-center md:justify-between md:py-join-us-band md:ps-join-us-start lg:grid lg:grid-cols-join-us lg:items-center lg:py-14 lg:ps-6', rows.box]}>
-        <span aria-hidden="true" class="absolute start-5 -top-7 grid size-14 place-items-center rounded-full bg-primary text-inverse sm:start-6 lg:static lg:size-28 lg:-mt-36">
-          <Icon name="plus" class="size-6 lg:size-10" />
+        {/* The disc as live's (ticket 560, measure.mjs on /culture/,
+            /careers/ and /who-we-are/our-team/, 7 Dec 2026): 114px at the
+            end, 65px over the photo, below 768px; from 768px 164px at the
+            start, 70px over it, its "+" 36px then 56px. From 1024px it sits
+            in the grid's first column, pulled up to the same place. */}
+        <span aria-hidden="true" data-join-us-disc class="absolute end-5 -top-16.25 grid size-28.5 place-items-center rounded-full bg-primary text-inverse sm:end-6 md:end-auto md:start-6 md:-top-17.5 md:size-41 lg:static lg:-mt-31.5 lg:self-start">
+          <Icon name="plus" class="size-9 md:size-14" />
         </span>
         <SectionHeading id={id} heading={leadingPlus(heading).text} tone="dark" class="md:basis-1/5" />
         <p class="text-muted-on-dark md:basis-2/5">{text}</p>

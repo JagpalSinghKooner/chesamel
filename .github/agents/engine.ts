@@ -21,7 +21,16 @@ export const PROJECT_MANAGER = 'JagpalSinghKooner';
 export const BOT = 'chesamel-bot[bot]';
 /** The only accounts whose labels, comments, merges and ticket bodies count (decision 5). */
 export const TRUSTED = [PROJECT_MANAGER, BOT] as const;
-export const MAX_IN_FLIGHT = 3; // decision 9
+/**
+ * The dispatcher's two lanes (#631, ADR-0013 Q7): the Site lane's 3 slots
+ * (decision 9's 3) for every Role but the Harness Developer, and the Harness
+ * lane's 1 slot for `role:harness-developer`. Each lane counts its own
+ * `in-progress` tickets.
+ */
+export const LANES = { site: 3, harness: 1 } as const;
+export type Lane = keyof typeof LANES;
+/** The frontier's order (#631, ADR-0013 Q13): high first; no priority label counts as medium. */
+export const PRIORITIES = ['priority:high', 'priority:medium', 'priority:low'] as const;
 /** repository_dispatch's event type: the one entry point (decision 12). */
 export const EVENT_TYPE = 'site-agents';
 
@@ -58,6 +67,20 @@ export const PAUSED_RESTART_MARK = '<!-- dispatcher: restart-paused -->';
  * waiting ticket by this label as well as by its stop label.
  */
 export const RESTART_WAITING = 'restart-waiting';
+/**
+ * A Parked item (#634, ADR-0013 decisions 7 and 8): a follow-up from a Harness
+ * Developer pull request, or one three or more follow-ups deep. Never in the
+ * frontier, even if it gets `ready-for-agent`, until promoted (#637).
+ */
+export const PARKED = 'parked';
+/**
+ * Stale tickets (#633, ADR-0013 decision 6): after each merge a plain script
+ * (stale-mark.ts) labels every open ticket whose body names a file the merge
+ * changed. Just before the dispatcher would start one, it starts the
+ * Coordinator in mode `refresh` instead, which fixes the ticket's facts
+ * against `main` once and takes the label off (stale-rules.ts).
+ */
+export const STALE = 'stale';
 const STOPS = [NEEDS_INFO, NEEDS_HUMAN];
 
 export const isTrusted = (login: string | undefined | null) => !!login && (TRUSTED as readonly string[]).includes(login);
@@ -213,6 +236,22 @@ export const prRole = (labels: string[]): string | null => {
   return role && (PR_ROLES as readonly string[]).includes(role) ? role : null;
 };
 
+/** A ticket's lane (#631): the Harness lane for `role:harness-developer`, else the Site lane. */
+export const laneOf = (labels: string[]): Lane => (roleOf(labels) === 'harness-developer' ? 'harness' : 'site');
+
+/**
+ * A ticket's priority rank (#631): 0 for `priority:high`, 1 for
+ * `priority:medium` or none, 2 for `priority:low`. With two priority labels the
+ * higher counts.
+ */
+export function priorityOf(labels: string[]): number {
+  const ranks = PRIORITIES.map((p, i) => (labels.includes(p) ? i : -1)).filter((i) => i >= 0);
+  return ranks.length ? Math.min(...ranks) : PRIORITIES.indexOf('priority:medium');
+}
+
+/** The frontier's order (#631): priority first, then the lowest issue number. */
+export const frontierOrder = (a: Ticket, b: Ticket) => priorityOf(a.labels) - priorityOf(b.labels) || a.number - b.number;
+
 /** Why a ticket is not in the frontier, or null when it could start now. */
 export function notFrontier(t: Ticket): string | null {
   if (!t.open) return 'closed';
@@ -220,6 +259,7 @@ export function notFrontier(t: Ticket): string | null {
   if (t.labels.includes(IN_PROGRESS)) return 'already in flight';
   const stop = t.labels.find((l) => STOPS.includes(l));
   if (stop) return `waiting on the Project Manager (${stop})`;
+  if (t.labels.includes(PARKED)) return `${PARKED} (#634): promoted before it starts`;
   if (!roleOf(t.labels)) return 'not exactly one role: label';
   if (!isTrusted(t.author)) return `body written by ${t.author}, not the Project Manager or ${BOT}`;
   if (t.openBlockers.length) return `blocked by ${t.openBlockers.map((n) => `#${n}`).join(', ')}`;
@@ -227,7 +267,8 @@ export function notFrontier(t: Ticket): string | null {
 }
 
 export interface Plan {
-  start: { ticket: number; role: string }[];
+  /** `refresh` (#633): the ticket is `stale`, so the Coordinator refreshes it first, holding its slot. */
+  start: { ticket: number; role: string; refresh?: true }[];
   /** Frontier tickets whose Role has no workflow yet (Q10): left alone, no slot used. */
   skipped: { ticket: number; reason: string }[];
   inFlight: number[];
@@ -236,8 +277,12 @@ export interface Plan {
 }
 
 /**
- * Fills free slots up to 3 from the frontier, lowest issue number first
- * (Q2). `preferred` (a manual run naming a ticket) goes first if it qualifies.
+ * Fills each lane's free slots from the frontier (#631): the Site lane up to
+ * 3, the Harness lane up to 1, each counting only its own `in-progress`
+ * tickets, so a full lane never holds the other. The frontier goes
+ * `priority:high`, then `priority:medium` or none, then `priority:low`, lowest
+ * issue number first inside each (Q2, `frontierOrder`). `preferred` (a manual
+ * run naming a ticket) goes first if it qualifies, in its own lane.
  * `paused` (#632): the open `paused` issue, which starts nothing.
  */
 export function plan(
@@ -248,7 +293,8 @@ export function plan(
   waitsFor?: string | null,
   paused?: number | null,
 ): Plan {
-  const inFlight = tickets.filter((t) => t.open && t.labels.includes(IN_PROGRESS)).map((t) => t.number);
+  const flying = tickets.filter((t) => t.open && t.labels.includes(IN_PROGRESS));
+  const inFlight = flying.map((t) => t.number);
   if (paused) return { start: [], skipped: [], inFlight, held: `paused by #${paused}, so no ticket starts until it is closed or loses its \`${PAUSED}\` label (#632)` };
   // #175, Q2: while production is red only frontier starts are held. Fix
   // rounds, rebases and Coordinator runs carry on, since the Policy check
@@ -263,11 +309,12 @@ export function plan(
       held: `production-red #${productionRed} is closed, but no ticket starts until a production check passes on main's head (${waitsFor.slice(0, 7)}) (ADR-0010 decision 7)`,
     };
   if (productionRed) return { start: [], skipped: [], inFlight, held: `production is red (#${productionRed}), so no ticket starts until it is closed (ADR-0010 decision 7)` };
-  const frontier = tickets.filter((t) => notFrontier(t) === null).sort((a, b) => a.number - b.number);
+  const frontier = tickets.filter((t) => notFrontier(t) === null).sort(frontierOrder);
   if (preferred) frontier.sort((a, b) => Number(b.number === preferred) - Number(a.number === preferred));
   const start: Plan['start'] = [];
   const skipped: Plan['skipped'] = [];
-  let free = Math.max(0, MAX_IN_FLIGHT - inFlight.length);
+  const free: Record<Lane, number> = { site: 0, harness: 0 };
+  for (const lane of Object.keys(LANES) as Lane[]) free[lane] = Math.max(0, LANES[lane] - flying.filter((t) => laneOf(t.labels) === lane).length);
   for (const t of frontier) {
     const role = roleOf(t.labels)!;
     // Q64 (#79): the Coordinator starts only from `request` or `request-done`, never the frontier.
@@ -279,9 +326,10 @@ export function plan(
       skipped.push({ ticket: t.number, reason: `no ${roleWorkflow(role)} yet` });
       continue;
     }
-    if (free === 0) continue;
-    start.push({ ticket: t.number, role });
-    free--;
+    const lane = laneOf(t.labels);
+    if (free[lane] === 0) continue;
+    start.push({ ticket: t.number, role, ...(t.labels.includes(STALE) ? { refresh: true as const } : {}) });
+    free[lane]--;
   }
   return { start, skipped, inFlight };
 }
