@@ -23,8 +23,12 @@ _Avoid_: Vendor, developer
 ## Work
 
 **Change Request**:
-A single ask from a Requester to change the site, for example "publish this document as a Blog Post" or "change the hero colour". It always carries the Requester's name and their original words. Until Slack exists, a Change Request is a GitHub issue the Project Manager writes from their own account and labels `change-request` (#79).
+A single ask from a Requester to change the site, for example "publish this document as a Blog Post" or "change the hero colour". It always carries the Requester's first name and their original words. Once Slack is in use (ADR-0016), a Change Request is a new message in a Request Channel, and its thread holds the conversation; until then it is a GitHub issue the Project Manager writes from their own account and labels `change-request` (#79).
 _Avoid_: Ticket, task, job
+
+**Request Channel**:
+A Slack channel for one kind of Change Request: design, SEO, Blog Post, content or fixes (ADR-0016). The channel is only a hint: the Coordinator judges each request by what it asks and moves one posted in the wrong channel to the right one.
+_Avoid_: Inbox, queue
 
 **Site Agent**:
 An AI agent that carries out Change Requests on the site. Every Site Agent holds exactly one Role and is treated like an employee. Site Agents run on GitHub Actions and post as the `chesamel-bot` GitHub App (ADR-0009). Until Slack exists, the Change Requests they work come from the Project Manager, written as GitHub issues.
