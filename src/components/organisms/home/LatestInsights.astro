@@ -1,6 +1,6 @@
 ---
-// Latest Insights on the homepage: the three newest Blog Posts, as on the
-// live page, in a Slider that moves on narrower screens. No props.
+// Latest Insights on the homepage: the three newest Blog Posts, News posts
+// left out, as on the live page, in a Slider that moves on narrower screens. No props.
 import { Button as FulldevButton } from '@/components/ui/button';
 import Band from '../../atoms/Band.astro';
 import Button from '../../atoms/Button.astro';
@@ -10,7 +10,7 @@ import BlogPostCard from '../../molecules/BlogPostCard.astro';
 import Slider from '../../molecules/Slider.astro';
 import SliderItem from '../../molecules/SliderItem.astro';
 import { brandButton, buttonSize } from '../../lib/button';
-import { getBlogPosts, summarisePost } from '../../../content/blog';
+import { latestBlogPosts } from '../../../content/blog';
 
 // Live's shortcuts, in live's order and words (#472).
 const filters = [
@@ -21,7 +21,9 @@ const filters = [
   { label: 'News', href: '/insights/news/' },
 ];
 
-const insights = (await getBlogPosts()).slice(0, 3).map(summarisePost);
+// The three newest Blog Posts, leaving out the former `news` posts, as live's
+// cards do (#553): latestBlogPosts() is the one place that rule lives.
+const insights = await latestBlogPosts();
 ---
 
 <Band labelledby="latest-insights" tone="muted" space={{ top: '80/150', bottom: '60' }} data-pagefind-ignore>
