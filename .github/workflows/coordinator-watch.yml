@@ -29,10 +29,14 @@ jobs:
       (github.event_name == 'issues' && contains(fromJSON('["JagpalSinghKooner","chesamel-bot[bot]"]'), github.event.sender.login)) ||
       (github.event_name == 'workflow_run' && github.event.workflow_run.conclusion == 'failure')
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 70 # #586: room to wait out the job token's API limit
     permissions:
       actions: write # start role-coordinator.yml only
     steps:
+      # main's copy by its full path (#586), no checkout needed.
+      - name: gh waits out the API limit (#586)
+        uses: JagpalSinghKooner/chesamel/.github/actions/gh-api-limit@main
+
       - env:
           GH_TOKEN: ${{ github.token }}
         run: gh workflow run role-coordinator.yml --repo "$GITHUB_REPOSITORY" --ref main -f mode=watch

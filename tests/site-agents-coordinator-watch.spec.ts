@@ -518,8 +518,10 @@ test.describe('the workflows', () => {
     expect(job.permissions).toEqual({ actions: 'write' });
     expect(job.if).toContain("github.event.workflow_run.conclusion == 'failure'");
     expect(job.if).toContain('JagpalSinghKooner');
-    expect(job.steps[0].run).toContain('gh workflow run role-coordinator.yml');
-    expect(job.steps[0].run).toContain('-f mode=watch');
+    // Step 0 installs #586's API-limit wait; the gh call follows it.
+    expect(job.steps[0].uses).toBe('JagpalSinghKooner/chesamel/.github/actions/gh-api-limit@main');
+    expect(job.steps[1].run).toContain('gh workflow run role-coordinator.yml');
+    expect(job.steps[1].run).toContain('-f mode=watch');
     expect(yml('coordinator-watch.yml')).not.toMatch(/secrets\./);
   });
 
