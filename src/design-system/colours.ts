@@ -44,6 +44,7 @@ export const roleGroups: RoleGroup[] = [
       { swatch: 'bg-body', use: 'Body text, tags and captions' },
       { swatch: 'bg-subtle', use: 'Large text, icons and quiet lines only' },
       { swatch: 'bg-slider-count-total', use: 'A light Slider’s counter: its " / " and total (ticket 392)' },
+      { swatch: 'bg-shortcut-text', use: 'The homepage’s Latest Insights shortcuts, Blog to News (ticket 554)' },
       { swatch: 'bg-emphasis', use: 'Indigo text and marks on light surfaces' },
       { swatch: 'bg-inverse', use: 'Text on dark and coloured fills' },
       { swatch: 'bg-body-on-dark', use: 'Body text on dark bands' },

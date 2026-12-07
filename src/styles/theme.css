@@ -47,6 +47,9 @@
   /* A light Slider's counter: its " / " and total (#392).
      AA: live's is rgb(181 186 191), 1.8:1 on its off-white at 20px. */
   --slider-count-total: rgb(108 113 118);
+  /* The homepage's Latest Insights shortcuts, Blog to News (ticket 554).
+     AA: live's is rgb(127 132 140), 3.45:1 on its off-white at 20px. */
+  --shortcut-text: rgb(108 113 120);
   --emphasis: rgb(115 66 255);
 
   /* Text on dark and coloured surfaces */
@@ -307,6 +310,8 @@
   --subtle: #7f848c;
   /* AA: the guidelines' Medium Grey #b5bbbe, moved toward black to pass on `surface`. */
   --slider-count-total: #666c6f;
+  /* AA: the guidelines' Grey #7f848c, moved toward black to pass on `surface` at 20px. */
+  --shortcut-text: #666c73;
   --emphasis: #7342ff;
 
   --inverse: #ffffff;
@@ -526,6 +531,7 @@
   --color-body: var(--body);
   --color-subtle: var(--subtle);
   --color-slider-count-total: var(--slider-count-total);
+  --color-shortcut-text: var(--shortcut-text);
   --color-emphasis: var(--emphasis);
   --color-inverse: var(--inverse);
   --color-body-on-dark: var(--body-on-dark);

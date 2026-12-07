@@ -33,8 +33,9 @@ const insights = await latestBlogPosts();
       <ul class="flex flex-wrap gap-4">
         {/* Live's filter links take its bordered button's size (ticket 229),
             16px apart in grey text and border, and live shows them only
-            from 769px, so they hide below md (ticket 554). */}
-        {filters.map((f) => <li class="hidden md:block"><FulldevButton as="a" href={f.href} class:list={[brandButton, buttonSize('lg', 'light'), 'flex items-center border-border-strong bg-transparent text-subtle transition-none hover:border-border-on-dark hover:bg-transparent hover:text-subtle']}>{f.label}</FulldevButton></li>)}
+            from 769px, so they hide below md (ticket 554). Live's grey text
+            fails AA at 20px, so it takes the nearest grey that passes. */}
+        {filters.map((f) => <li class="hidden md:block"><FulldevButton as="a" href={f.href} class:list={[brandButton, buttonSize('lg', 'light'), 'flex items-center border-border-strong bg-transparent text-shortcut-text transition-none hover:border-border-on-dark hover:bg-transparent hover:text-shortcut-text']}>{f.label}</FulldevButton></li>)}
         {/* Live sets All Insights 28.8px after News: 16px gap plus 12px. */}
         <li class="md:ml-3"><Button href="/insights/" tone="light">All Insights</Button></li>
       </ul>
