@@ -13,7 +13,7 @@
 //   h4 h4 h3 -> h2 h2 h2     h2 h4 h3 -> h2 h3 h3
 //
 // A heading whose level changes keeps its old size: it carries
-// data-look="h<old level>", and the body styles (.blog-body in global.css)
+// data-look="h<old level>", and the body styles (the Prose atom's `**:data-[look=h3]:` classes and the like)
 // size headings by data-look first. Empty headings are removed. Text,
 // <strong> wrappers and anchor IDs are left as they are.
 import type { Element, ElementContent, Nodes } from 'hast';

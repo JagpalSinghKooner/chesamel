@@ -18,7 +18,7 @@ for (const width of [1440, 390]) {
     expect(await style(metaItem, 'color')).toBe('rgb(61, 69, 77)');
     expect(await style(`${metaItem} svg`, 'color')).toBe('rgb(115, 66, 255)');
 
-    const h2 = page.locator('.role-body h2').filter({ hasText: 'About Chesamel' });
+    const h2 = page.locator('[data-role-body] h2').filter({ hasText: 'About Chesamel' });
     expect(await h2.evaluate((el) => getComputedStyle(el).fontWeight)).toBe('500');
   });
 }

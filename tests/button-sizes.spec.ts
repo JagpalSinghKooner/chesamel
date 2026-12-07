@@ -17,7 +17,7 @@ test('an open role’s hero and headings are live’s', async ({ page }) => {
     const colour = await place.evaluate((e) => getComputedStyle(e).color);
     expect(colour, `row at ${width}`).toBe('rgb(61, 69, 77)');
     expect(await place.locator('svg').evaluate((e) => getComputedStyle(e).color)).toBe('rgb(115, 66, 255)');
-    const weight = await page.locator('.role-body h2', { hasText: 'About Chesamel' }).evaluate((e) => getComputedStyle(e).fontWeight);
+    const weight = await page.locator('[data-role-body] h2', { hasText: 'About Chesamel' }).evaluate((e) => getComputedStyle(e).fontWeight);
     expect(weight, `headings at ${width}`).toBe('500');
   }
 });

@@ -21,7 +21,7 @@ for (const { width, descriptionBelow } of widths) {
 
     if (descriptionBelow) {
       const side = (await page.locator('[data-sidebar]').boundingBox())!;
-      const body = (await page.locator('.role-body').boundingBox())!;
+      const body = (await page.locator('[data-role-body]').boundingBox())!;
       expect(body.y).toBeGreaterThanOrEqual(side.y + side.height);
     }
   });
