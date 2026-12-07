@@ -309,21 +309,15 @@ export function plan(
       held: `production-red #${productionRed} is closed, but no ticket starts until a production check passes on main's head (${waitsFor.slice(0, 7)}) (ADR-0010 decision 7)`,
     };
   if (productionRed) return { start: [], skipped: [], inFlight, held: `production is red (#${productionRed}), so no ticket starts until it is closed (ADR-0010 decision 7)` };
-  const frontier = tickets.filter((t) => notFrontier(t) === null).sort(frontierOrder);
-  if (preferred) frontier.sort((a, b) => Number(b.number === preferred) - Number(a.number === preferred));
+  const frontier = orderFrontier(tickets.filter((t) => notFrontier(t) === null), preferred);
   const start: Plan['start'] = [];
   const skipped: Plan['skipped'] = [];
-  const free: Record<Lane, number> = { site: 0, harness: 0 };
-  for (const lane of Object.keys(LANES) as Lane[]) free[lane] = Math.max(0, LANES[lane] - flying.filter((t) => laneOf(t.labels) === lane).length);
+  const free = freeSlots(tickets);
   for (const t of frontier) {
     const role = roleOf(t.labels)!;
-    // Q64 (#79): the Coordinator starts only from `request` or `request-done`, never the frontier.
-    if (role === 'coordinator') {
-      skipped.push({ ticket: t.number, reason: 'the Coordinator starts only from a change-request or a closed split parent (#79, Q64)' });
-      continue;
-    }
-    if (!workflows.has(roleWorkflow(role))) {
-      skipped.push({ ticket: t.number, reason: `no ${roleWorkflow(role)} yet` });
+    const never = neverStarts(role, workflows);
+    if (never) {
+      skipped.push({ ticket: t.number, reason: never });
       continue;
     }
     const lane = laneOf(t.labels);
@@ -332,6 +326,56 @@ export function plan(
     free[lane]--;
   }
   return { start, skipped, inFlight };
+}
+
+/** The frontier in plan()'s order: `frontierOrder`, then `preferred` (a manual run naming a ticket) first. Sorts a copy. */
+export function orderFrontier<T extends Ticket>(frontier: T[], preferred?: number | null): T[] {
+  const out = [...frontier].sort(frontierOrder);
+  if (preferred) out.sort((a, b) => Number(b.number === preferred) - Number(a.number === preferred));
+  return out;
+}
+
+/** Each lane's free slots (#631): its size less its open `in-progress` tickets. */
+export function freeSlots(tickets: Ticket[]): Record<Lane, number> {
+  const flying = tickets.filter((t) => t.open && t.labels.includes(IN_PROGRESS));
+  const free: Record<Lane, number> = { site: 0, harness: 0 };
+  for (const lane of Object.keys(LANES) as Lane[]) free[lane] = Math.max(0, LANES[lane] - flying.filter((t) => laneOf(t.labels) === lane).length);
+  return free;
+}
+
+/** Why a frontier ticket of this Role is never started from the frontier, or null. */
+export function neverStarts(role: string, workflows: Set<string>): string | null {
+  // Q64 (#79): the Coordinator starts only from `request` or `request-done`, never the frontier.
+  if (role === 'coordinator') return 'the Coordinator starts only from a change-request or a closed split parent (#79, Q64)';
+  if (!workflows.has(roleWorkflow(role))) return `no ${roleWorkflow(role)} yet`;
+  return null;
+}
+
+/**
+ * Reads blockers only where they can change what plan() starts (#677): for
+ * each frontier candidate (every test passed but blockers), in plan()'s
+ * order, while its lane still has a free slot, skipping a Role plan() never
+ * starts from the frontier. A blocked candidate leaves its slot free for the
+ * next; once a lane is full no more of its candidates are read. A candidate
+ * not read keeps `openBlockers: []`, which changes nothing: plan() reaches it
+ * only with its lane full, or skips it for its Role. So plan() on the result
+ * starts exactly the tickets it starts with every blocker read.
+ */
+export async function readNeededBlockers(
+  tickets: Ticket[],
+  workflows: Set<string>,
+  preferred: number | null | undefined,
+  blockersOf: (n: number) => Promise<number[]>,
+): Promise<Ticket[]> {
+  const free = freeSlots(tickets);
+  for (const t of orderFrontier(tickets.filter((x) => notFrontier({ ...x, openBlockers: [] }) === null), preferred)) {
+    if (neverStarts(roleOf(t.labels)!, workflows)) continue;
+    const lane = laneOf(t.labels);
+    if (free[lane] === 0) continue;
+    t.openBlockers = await blockersOf(t.number);
+    if (!t.openBlockers.length) free[lane]--;
+  }
+  return tickets;
 }
 
 /** The oldest open issue labelled `paused` (#632), or null. Pull requests don't count. */
