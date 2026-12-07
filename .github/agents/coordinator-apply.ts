@@ -142,6 +142,12 @@ async function main() {
   const limit = await waitForLimit({ finalMessage: decode(process.env.SUMMARY)?.finalMessage, waits: waitsSoFar(env('WAITS')), workflow: 'role-coordinator.yml', subject: ticket, mode, who: `The Coordinator's ${mode} run on #${ticket}`, commentOn: [ticket], run });
   if (limit.do === 'wait') return;
   if (limit.do === 'escalate') return stop(limit.why);
+  // #739: a time cap that cut off github.ts's wait for GitHub's API reset waits as the API limit.
+  if (capHit === 'time') {
+    const apiLimit = await waitForApiLimit({ waits: waitsSoFar(env('WAITS')), workflow: 'role-coordinator.yml', subject: ticket, mode, who: `The Coordinator's ${mode} run on #${ticket}`, commentOn: [ticket], run, workJob: MODEL_JOBS.coordinator, timeCap: true });
+    if (apiLimit.do === 'wait') return;
+    if (apiLimit.do === 'escalate') return stop(apiLimit.why);
+  }
   if (capHit) return stop(capHit === 'turns' ? 'it hit the turn cap (80, Q62).' : `it hit the time cap (${COORDINATOR_TIMEOUT_MINUTES} minutes, Q62).`);
   // #569: a work job that failed on GitHub's API limit waits as a builder's does (#435).
   if (env('RESULT') === 'failure') {

@@ -2,7 +2,7 @@
 date: 2026-12-06
 ticket: 569
 cost: a gap left open, and no way to file it as a follow-up ticket
-followUp: For the Project Manager: whether a 30-minute model job stopped by its time cap while github.ts waits for the API reset should count as the API limit too
+followUp: fixed in #739 (the Project Manager: retry automatically; a time cap that cut off the wait now waits as the API limit)
 ---
 
 ## What happened

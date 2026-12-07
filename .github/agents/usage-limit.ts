@@ -145,6 +145,29 @@ export function apiLimitPlan(o: { resources: RateResource[]; logHit: boolean; no
 /** Whether a log names GitHub's API limit. */
 export const logNamesApiLimit = (log: string | null | undefined) => (log ?? '').includes(API_LIMIT_LOG);
 
+/**
+ * #739: the notice rate-limit.ts's fetchWithLimit logs as it starts waiting
+ * for the reset: `… refused for GitHub's API limit (403); waiting 1805 seconds
+ * for the reset, then trying once more (#435)`. Not its warning when it won't
+ * wait (`refused for GitHub's API limit, and the reset is unknown …`).
+ */
+export const API_WAIT_LOG = /refused for GitHub's API limit \(\d{3}\); waiting \d+ seconds for the reset/;
+
+/** Whether a log shows github.ts waiting for GitHub's API reset (#739). */
+export const logShowsApiWait = (log: string | null | undefined) => API_WAIT_LOG.test(log ?? '');
+
+/**
+ * #739 (the Project Manager, 7 Dec 2026: "retry automatically"): a model job
+ * (`Review`, `Coordinate`, `Design`) stopped by its time cap while github.ts
+ * was waiting for GitHub's API reset counts as the API limit, and waits
+ * through usage-limit-wait.yml with `reason: github-api`, sharing the 3-wait
+ * cap. The log test for such a job: the wait's notice, since a wait cut off
+ * never logs `API rate limit exceeded`. Any other failure keeps that test.
+ * The reading must still show 0 left with the reset ahead (apiLimitPlan), so a
+ * wait that ended before the cap doesn't count.
+ */
+export const apiLimitLogTest = (timeCap: boolean) => (timeCap ? logShowsApiWait : logNamesApiLimit);
+
 /** What the wait workflow needs to start the same run again. */
 export interface WaitPayload {
   workflow: string;

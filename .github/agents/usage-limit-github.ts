@@ -12,12 +12,14 @@
 // Report job's own token as JOB_TOKEN; without it the log reads as no limit,
 // so the failure stays a real failure. Since #569 the review, Coordinator and
 // Designer close-outs (verdict.ts, coordinator-apply.ts, designer-apply.ts)
-// call it too, each with its own job token as JOB_TOKEN.
+// call it too, each with its own job token as JOB_TOKEN. Since #739 they call
+// it with `timeCap: true` when their model job hit its time cap, so a job cut
+// off while github.ts waited for the reset waits too (apiLimitLogTest).
 
 import { appendFileSync } from 'node:fs';
 import { api, post, repo } from './github.ts';
 import { fetchWithLimit } from './rate-limit.ts';
-import { apiLimitPlan, encodeWait, limitPlan, logNamesApiLimit, waitComment, WORK_JOB, type LimitPlan, type RateResource } from './usage-limit.ts';
+import { apiLimitLogTest, apiLimitPlan, encodeWait, limitPlan, waitComment, WORK_JOB, type LimitPlan, type RateResource } from './usage-limit.ts';
 
 export interface LimitRun {
   finalMessage: string | null | undefined;
@@ -86,14 +88,20 @@ async function workJobLog(workJob: string): Promise<string> {
  * Coordinator and Designer close-outs take the same path, naming their own
  * model job as `workJob` (MODEL_JOBS); a builder's Report job leaves it out.
  */
-export async function waitForApiLimit(r: Omit<LimitRun, 'finalMessage'> & { workJob?: string }, now = new Date()): Promise<LimitPlan> {
+export async function waitForApiLimit(r: Omit<LimitRun, 'finalMessage'> & { workJob?: string; timeCap?: boolean }, now = new Date()): Promise<LimitPlan> {
   // GET /rate_limit costs nothing against the limit.
   const reading = await api<{ resources: Record<string, RateResource> }>('https://api.github.com/rate_limit');
   const resources = Object.values(reading.resources ?? {});
   const spent = resources.some((x) => x.remaining === 0 && x.reset * 1000 > now.getTime());
   // Read the log only when the reading already agrees: it is the costlier half.
-  const logHit = spent && logNamesApiLimit(await workJobLog(r.workJob ?? WORK_JOB));
-  if (spent && !logHit) console.log("::notice::chesamel-bot's API limit is spent, but the work job's log doesn't name it: a real failure (#435)");
+  // #739: a job its time cap stopped counts only when it was waiting for the reset.
+  const logHit = spent && apiLimitLogTest(r.timeCap ?? false)(await workJobLog(r.workJob ?? WORK_JOB));
+  if (spent && !logHit)
+    console.log(
+      r.timeCap
+        ? "::notice::chesamel-bot's API limit is spent, but the model job's log doesn't show it waiting for the reset when its time cap stopped it: the time cap stands (#739)"
+        : "::notice::chesamel-bot's API limit is spent, but the work job's log doesn't name it: a real failure (#435)",
+    );
   return startWait({ ...r, finalMessage: null }, apiLimitPlan({ resources, logHit, now, waitsSoFar: r.waits }));
 }
 

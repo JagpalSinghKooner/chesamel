@@ -186,10 +186,11 @@ for (const c of CLOSEOUTS) {
       expect(r.calls.some((x) => x.includes('/rate_limit'))).toBe(false);
     });
 
-    test('a time cap stops as before, without reading the API limit', () => {
+    // #739: a time cap now reads the API limit too, but waits only when the log
+    // shows github.ts waiting for the reset (tests/site-agents-api-limit-time-cap.spec.ts).
+    test('a time cap whose log only names the limit stops as before', () => {
       const r = runScript(c.script, { ...c.env, MINUTES: '30' }, [RATE_SPENT, jobs(c.job), HIT, ...c.base]);
       expect(r.output, r.out).not.toContain('wait=');
-      expect(r.calls.some((x) => x.includes('/rate_limit'))).toBe(false);
     });
   });
 }

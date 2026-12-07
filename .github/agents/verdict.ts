@@ -132,7 +132,8 @@ function judge(): { outcome: Outcome; verdict?: Verdict; reasons?: string[]; pro
   if (go === 'red') return { outcome: 'red-check', reasons: JSON.parse(env('REASONS') || '[]') };
   const cap = whichCap(env('CAP'), env('RESULT'), Number(env('MINUTES') || 0), REVIEW_TIMEOUT_MINUTES);
   if (cap === 'turns') return { outcome: 'run-failed', problem: 'it hit the turn cap (`--max-turns 80`)' };
-  if (cap === 'time') return { outcome: 'run-failed', problem: `it hit the time cap (\`timeout-minutes: ${REVIEW_TIMEOUT_MINUTES}\`)` };
+  // #739: a time cap that cut off an API-limit wait after the last of the 3 waits names that.
+  if (cap === 'time') return { outcome: 'run-failed', problem: limitWhy || `it hit the time cap (\`timeout-minutes: ${REVIEW_TIMEOUT_MINUTES}\`)` };
   if (limitWhy) return { outcome: 'run-failed', problem: limitWhy };
   if (env('RESULT') !== 'success') return { outcome: 'run-failed', problem: `the review job ended as ${env('RESULT') || 'unknown'}` };
   // #171 Q2: a Required command refused and never run afterwards blocks, whatever the verdict says.
@@ -158,6 +159,12 @@ async function main() {
     // #569: a review job that failed on GitHub's API limit waits as a builder's does (#435).
     if (limit.do === 'none' && !whichCap(env('CAP'), env('RESULT'), Number(env('MINUTES') || 0), REVIEW_TIMEOUT_MINUTES) && env('RESULT') === 'failure') {
       const apiLimit = await waitForApiLimit({ waits: waitsSoFar(env('WAITS')), workflow: 'review.yml', subject: number, mode: 'review', head: sha, who: `The \`Agent review\` of ${sha.slice(0, 7)}`, commentOn: [number], run, workJob: MODEL_JOBS.review });
+      if (apiLimit.do === 'wait') return;
+      if (apiLimit.do === 'escalate') limitWhy = apiLimit.why;
+    }
+    // #739: a time cap that cut off github.ts's wait for GitHub's API reset waits as the API limit.
+    if (limit.do === 'none' && whichCap(env('CAP'), env('RESULT'), Number(env('MINUTES') || 0), REVIEW_TIMEOUT_MINUTES) === 'time') {
+      const apiLimit = await waitForApiLimit({ waits: waitsSoFar(env('WAITS')), workflow: 'review.yml', subject: number, mode: 'review', head: sha, who: `The \`Agent review\` of ${sha.slice(0, 7)}`, commentOn: [number], run, workJob: MODEL_JOBS.review, timeCap: true });
       if (apiLimit.do === 'wait') return;
       if (apiLimit.do === 'escalate') limitWhy = apiLimit.why;
     }
