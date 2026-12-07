@@ -59,6 +59,42 @@ test('an unchanged grant is allowed', () => {
   expect(newWriteGrants({ path: P, branch: wf(PR, '', '      contents: write\n'), main: wf(PR, '  contents: write\n') })).toBeNull();
 });
 
+// #693 (follow-up from #651): main's grants count only for the triggers main's
+// copy already has. A branch that adds a trigger running on its own code (any of
+// BRANCH_CODE_TRIGGERS, #692) to a file that grants writes is refused, since
+// those writes now run before the Project Manager's review.
+test('adding a pull_request or push trigger to a main workflow that already grants writes is refused', () => {
+  const main = wf('on: workflow_dispatch\n', '  contents: write\n');
+  expect(newWriteGrants({ path: P, branch: wf('on: [workflow_dispatch, pull_request]\n', '  contents: write\n'), main })).toEqual({ path: P, grants: ['contents'], triggers: ['pull_request'] });
+  expect(newWriteGrants({ path: P, branch: wf('on:\n  workflow_dispatch:\n  push:\n', '', '      contents: write\n'), main })).toEqual({ path: P, grants: ['contents'], triggers: ['push'] });
+  // write-all on main covers nothing once a trigger is added.
+  const mainAll = `name: X\non: workflow_dispatch\npermissions: write-all\njobs: {}\n`;
+  expect(newWriteGrants({ path: P, branch: `name: X\non: [workflow_dispatch, push]\npermissions: write-all\njobs: {}\n`, main: mainAll })).toEqual({ path: P, grants: ['write-all'], triggers: ['push'] });
+});
+
+test('every branch-code trigger counts when added, even beside one main already has', () => {
+  for (const trigger of BRANCH_CODE_TRIGGERS.filter((t) => t !== 'push')) {
+    const main = wf('on: push\n', '  issues: write\n');
+    expect(newWriteGrants({ path: P, branch: wf(`on: [push, ${trigger}]\n`, '  issues: write\n'), main }), trigger).toEqual({ path: P, grants: ['issues'], triggers: [trigger] });
+  }
+});
+
+test('an added trigger on a workflow that grants no writes, or a trigger main already has, is allowed', () => {
+  expect(newWriteGrants({ path: P, branch: wf('on: [workflow_dispatch, pull_request]\n', '  contents: read\n'), main: wf('on: workflow_dispatch\n', '  contents: read\n') })).toBeNull();
+  // Same triggers in another shape: nothing added.
+  expect(newWriteGrants({ path: P, branch: wf('on:\n  pull_request:\n    types: [opened]\n', '  contents: write\n'), main: wf('on: pull_request\n', '  contents: write\n') })).toBeNull();
+  // Dropping a trigger adds nothing.
+  expect(newWriteGrants({ path: P, branch: wf('on: push\n', '  contents: write\n'), main: wf('on: [push, pull_request]\n', '  contents: write\n') })).toBeNull();
+});
+
+test('the stop comment names an added trigger', () => {
+  const why = refusalWhy([{ path: P, grants: ['contents'], triggers: ['pull_request'] }]);
+  expect(why).toContain('`.github/workflows/x.yml`');
+  expect(why).toContain('`pull_request`');
+  expect(why).toContain('`contents: write`');
+  expect(why).toContain('Nothing is pushed');
+});
+
 test('pull_request_target and workflow_dispatch only files are ignored', () => {
   for (const on of ['on:\n  pull_request_target:\n', 'on:\n  workflow_dispatch:\n', 'on: [pull_request_target, workflow_dispatch, repository_dispatch]\n']) {
     expect(newWriteGrants({ path: P, branch: wf(on, '  contents: write\n'), main: null }), on).toBeNull();
@@ -204,5 +240,12 @@ test.describe('reading the bundle’s workflows', () => {
     git(work, 'checkout', '-qb', '651-x');
     commit(work, '.github/workflows/new.yaml', wf('on: push\n', '', '      actions: write\n'));
     expect(workflowRefusals(bundleWorkflowFiles('651-x', bundleOf(work), clone('push')))).toEqual([{ path: '.github/workflows/new.yaml', grants: ['actions'] }]);
+  });
+
+  test('a bundle adding a pull_request trigger to main’s workflow_dispatch file with issues: write is refused (#693)', () => {
+    const work = clone('work');
+    git(work, 'checkout', '-qb', '651-x');
+    commit(work, '.github/workflows/dispatch.yml', wf('on: [workflow_dispatch, pull_request]\n', '  issues: write\n'));
+    expect(workflowRefusals(bundleWorkflowFiles('651-x', bundleOf(work), clone('push')))).toEqual([{ path: '.github/workflows/dispatch.yml', grants: ['issues'], triggers: ['pull_request'] }]);
   });
 });
