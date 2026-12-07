@@ -1,8 +1,8 @@
 # Copy live chesamel.com's colours 1:1, through themeable role variables
 
-Supersedes ADR-0002. Decided by the Project Manager on 26 Nov 2026 (#52). Amended by ADR-0008 (29 Nov 2026): Pillar fills in live's colours with dark text, and body text 20px.
+Supersedes ADR-0002. Decided by the Project Manager on 26 Nov 2026 (#52). Amended by ADR-0008 (29 Nov 2026): Pillar fills in live's colours with dark text, and body text 20px. Amended by ADR-0015 (7 Dec 2026): brand colours stay as Tailwind theme colours, trimmed to those in use; sizes follow Tailwind's standard scale.
 
-The site copies live chesamel.com's look **1:1, colours and fonts included**, so a visitor sees the site they know. It is coded so the brand guidelines' palette can replace it later with one change.
+The site copies live chesamel.com's **colours and fonts 1:1** (sizes follow Tailwind's standard scale since ADR-0015), so a visitor sees the site they know. It is coded so the brand guidelines' palette can replace it later with one change.
 
 ## How
 
@@ -46,7 +46,7 @@ Also kept from before, for the same reason: Dark Grey (`body`) instead of grey f
 
 ## Carried over from ADR-0002, unchanged
 
-- Type sizes already follow live: from 1024px wide, Heading 1 72px, Heading 2 52px, Heading 3 30px; below 1024px the guidelines' sizes for now. ADR-0008 takes every type size to live's at every width, phones included, and body text to 20px from 1024px; #65 does it, and until then the sizes above stand.
+- Type sizes already follow live: from 1024px wide, Heading 1 72px, Heading 2 52px, Heading 3 30px; below 1024px the guidelines' sizes for now. ADR-0008 takes every type size to live's at every width, phones included, and body text to 20px from 1024px; #65 does it, and until then the sizes above stand. Superseded by ADR-0015: type sizes take the nearest standard `text-*` step.
 - Arabic text uses IBM Plex Sans Arabic (`--font-arabic`), which Figtree lacks. It is loaded for Arabic characters only, so it sits second in every font stack.
 - Hex values in the `brand` palette follow the RGB values printed in the guidelines: Dark Grey #3C464D, Medium Grey #B5BBBE.
 - AI & Machine Learning and BI & Data Analytics take Digital Transformation's accent, as on live (#42).

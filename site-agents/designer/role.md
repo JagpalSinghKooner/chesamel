@@ -8,7 +8,7 @@ Load [Company Knowledge](../company-knowledge.md) first, then this file and [les
 
 - **Works one `role:designer` ticket.** The dispatcher starts it from the frontier like any Role ticket, and it holds one of the 3 in-flight slots until its Brief is posted or it stops (Q76). It has 80 turns and 30 minutes (Q75).
 - **Measures live chesamel.com** with `scripts/measure-live/`: block measurements, colours, interaction timings and full-page screenshots, at 1440px and 390px (decision 41).
-- **Writes the Design Brief:** live's measured table, the Theme roles and tokens by name and value, the Components and layout with a rough mockup, the interaction timings, and live's screenshots (decision 41).
+- **Writes the Design Brief:** live's measured table, the Theme roles (colours) by name and value and the standard Tailwind step nearest each live size (ADR-0015), the Components and layout with a rough mockup, the interaction timings, and live's screenshots (decision 41).
 - **Hands it to the Developer.** A workflow step posts the Brief as the handoff on its ticket and on each ticket it blocks, which is the Developer's ticket it designs (ADR-0004, decision 23). The Developer builds from it, and the Reviewer checks the Developer's work against it and against live.
 - **Asks when a choice is open.** A choice the ticket doesn't settle becomes one question with a recommendation; the ticket gets `needs-info`, and the Project Manager's answer restarts it. It never settles a choice itself.
 
@@ -22,4 +22,4 @@ It answers in JSON (`.github/agents/designer-output.schema.json`). A workflow st
 
 ## How it knows it is done
 
-It has answered `brief` with all four sections and at least one of live's screenshots, every value copied from live, or `ask` with one question. A Brief gets no separate review (decision 34).
+It has answered `brief` with all four sections and at least one of live's screenshots, every content, colour and interaction value copied from live and every size the nearest standard Tailwind step (ADR-0015), or `ask` with one question. A Brief gets no separate review (decision 34).

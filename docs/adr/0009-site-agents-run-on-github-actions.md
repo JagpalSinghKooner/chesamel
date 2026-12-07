@@ -134,7 +134,7 @@ Why, in the Project Manager's words: one chat was doing the deciding, the runnin
       - Only the `.md` files in `src/content/`, and in them only the fields listed for it: the wording fields, the body, alt text, and the metadata a new Insight or entry needs. Plus new images under `uploads/`.
       - Never the `.ts` files there, the design or `seo*` fields, deleting or renaming.
       - A new Page needs `tests/pages.ts`, so it waits for the tap.
-    - **Designer:** no pull request and no Contents write. It runs `scripts/measure-live/` and posts a `## Design Brief` (live's measured table, token names and values, the Component choice, interaction timings, live's screenshots). A workflow step pushes its screenshots to the `screenshots` branch.
+    - **Designer:** no pull request and no Contents write. It runs `scripts/measure-live/` and posts a `## Design Brief` (live's measured table, token names and values (sizes: standard steps, ADR-0015), the Component choice, interaction timings, live's screenshots). A workflow step pushes its screenshots to the `screenshots` branch.
     - **SEO Specialist:**
       - The redirect, URL inventory, SEO data, SEO library and SEO script files, `public/images/share/**`, and the `seo*` fields.
       - Deleting a content file it redirects waits for the tap, and the SEO tests are rule paths.

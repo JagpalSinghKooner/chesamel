@@ -7,8 +7,8 @@ import { checkFollowUps, followUpDepth, openFollowUps, type Client } from '../.g
 // #634 (ADR-0013 decisions 7, 8 and 9): fewer follow-ups. A Harness Developer
 // pull request's follow-ups open `parked` with the priority its line carries;
 // any follow-up three or more deep (through the `<!-- follow-up: #n … -->`
-// chain) opens `parked` too, whatever its Role; and a measured difference
-// within 2px of position or size is at parity, so nothing opens for it.
+// chain) opens `parked` too, whatever its Role; and a size that takes the
+// standard Tailwind step nearest live's is at parity (ADR-0015), so nothing opens for it.
 
 const src = (f: string) => readFileSync(f, 'utf8');
 const line = (o: Record<string, string>) =>
@@ -244,15 +244,15 @@ test.describe('the rules say so', () => {
     expect(text).toContain('opens `parked`');
   });
 
-  test('Company Knowledge gives every Role the 2px parity tolerance; colours and text stay exact', () => {
+  test('Company Knowledge gives every Role the ADR-0015 parity rule: sizes on the standard scale, content exact', () => {
     const text = src('site-agents/company-knowledge.md');
-    expect(text).toContain('## At parity (#634, ADR-0013 decision 9)');
-    expect(text).toMatch(/within \*\*2px\*\*/);
-    expect(text).toContain('Colours and text must match exactly');
-    expect(text).toMatch(/1px[^\n]*no follow-up/);
+    expect(text).toContain('## At parity (ADR-0015, 7 Dec 2026)');
+    expect(text).toContain('**Exact, no tolerance:** content');
+    expect(text).toMatch(/standard\*\* step nearest live's measured value/);
+    expect(text).toMatch(/size difference from live is no follow-up, no send-back/);
   });
 
-  test('the Reviewer sends nothing back for a difference within the tolerance', () => {
-    expect(src('.github/agents/run-reviewer.md')).toContain('**At parity** (#634, ADR-0013 decision 9): a measured difference from live within 2px');
+  test('the Reviewer sends nothing back for a size on the nearest standard step', () => {
+    expect(src('.github/agents/run-reviewer.md')).toContain("**At parity** (ADR-0015, replacing ADR-0013 decision 9 for sizes): a size using Tailwind's standard step nearest live's value is a match");
   });
 });

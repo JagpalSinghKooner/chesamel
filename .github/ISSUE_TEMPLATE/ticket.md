@@ -20,13 +20,15 @@ labels: needs-triage
 
 ## Live measurements
 
-<!-- Live chesamel.com values measured with getComputedStyle at 1440px and 390px, next to the Tailwind class or theme token that copies it (ADR-0008: no rounding). "None needed" if no layout changes. -->
+<!-- Live chesamel.com values measured with getComputedStyle at 1440px and 390px, next to the standard Tailwind class nearest it (ADR-0015: standard steps, a tie takes the larger; no custom tokens). "None needed" if no layout changes. -->
 
 ## Approved deviations from live
 
 <!-- Where the rebuild deliberately differs from live, and why. "None" if none. -->
 
 ## Acceptance criteria
+
+<!-- Content and behaviour only; never a pixel size (ADR-0015 decision 9). -->
 
 - [ ]
 
