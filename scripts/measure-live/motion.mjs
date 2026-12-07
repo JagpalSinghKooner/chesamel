@@ -15,6 +15,17 @@
 // out/shots/<TAG>/<page>-hover-<k>_<width>_0.png (rest) and _1.png (hovered).
 // MAX=40 limits how many elements are hovered per width.
 //
+// --open=<css> (#887) first hovers the first visible element matching it (a
+// mega menu's section link), waits for what that opens, and keeps that menu
+// open while it hovers the --select elements: between them the pointer goes
+// back to that element, never off the page, so each one is read at rest with
+// the menu open, then hovered. The element itself isn't hovered again as one of
+// them. Only from 1024px wide, where live opens menus on hover; at a narrower
+// width it says so and hovers as without it. When a hover closes the menu (the
+// hovered element is gone afterwards) it says so.
+//
+//   node scripts/measure-live/motion.mjs --open='a.parent-menu-link' --select='.child-link-button' --widths=1440 /what-we-do/
+//
 // --click=<css> (#159) then clicks each element matching it (up to MAX), for
 // what live loads only on a click (a Founder's bio): what appeared and
 // disappeared on the page (box, first 200 characters of text, transition), the
@@ -61,10 +72,10 @@ import { chromium } from '@playwright/test';
 import fs from 'node:fs';
 import { cli, widthsFrom } from './args.mjs';
 import { exitOnBotCheck, openPage } from './load.mjs';
-import { actAndWait, clickLabel, guardPage, offPageLink, offPathLink, pageChanges, readingOrder, reload, stayOnPage, visibleNow } from './click.mjs';
+import { actAndWait, clickLabel, guardPage, offPageLink, offPathLink, pageChanges, readingOrder, reload, runningFor, stayOnPage, visibleNow } from './click.mjs';
 
-// Base, tag and pages from args.mjs (#153); --select, --shots (#149), --click (#159, repeatable since #311), --widths (#500) and --text (#626) are this script's own.
-const { base, tag, paths, options: given } = cli(['select', 'shots', 'click+', 'widths', 'text']);
+// Base, tag and pages from args.mjs (#153); --select, --shots (#149), --click (#159, repeatable since #311), --widths (#500), --text (#626) and --open (#887) are this script's own.
+const { base, tag, paths, options: given } = cli(['select', 'shots', 'click+', 'widths', 'text', 'open']);
 let widths;
 try {
   widths = widthsFrom(given);
@@ -83,7 +94,12 @@ const options = {
   click: clickList.length === 1 ? clickList[0] : undefined,
   chain: clickList.length > 1 ? clickList : null,
   text: given.text,
+  open: given.open,
 };
+if (options.open !== undefined && (typeof options.open !== 'string' || !options.open.trim())) {
+  console.error('--open needs a CSS selector.');
+  process.exit(1);
+}
 if (options.text !== undefined && (typeof options.text !== 'string' || !options.text.trim())) {
   console.error('--text needs a CSS selector.');
   process.exit(1);
@@ -160,6 +176,26 @@ async function wake(page) {
   await page.mouse.move(0, 0);
   await page.waitForTimeout(2500);
   await page.evaluate(() => scrollTo(0, 0));
+}
+
+// --open (#887): live opens its menus on hover only from this width.
+const OPEN_FROM = 1024;
+// A menu opened by a script on hover may wait a moment before it starts.
+const OPEN_FIRST = 300;
+
+// Hovers the --open element and waits for what that starts, at most 3000ms
+// after OPEN_FIRST. Returns the wait.
+async function hoverOpen(page, opener) {
+  await opener.hover({ timeout: 2000 }).catch(() => {});
+  await page.waitForTimeout(OPEN_FIRST);
+  const start = Date.now();
+  for (;;) {
+    const left = await page.evaluate(runningFor);
+    const spent = Date.now() - start;
+    if (!left || spent >= MAX_WAIT) break;
+    await page.waitForTimeout(Math.min(left + 50, MAX_WAIT - spent));
+  }
+  return OPEN_FIRST + Date.now() - start;
 }
 
 const CLICK_LIMIT = 15;
@@ -542,11 +578,25 @@ for (const path of paths) {
     if (!moving.length) lines.push('None');
 
     lines.push('', `## Hover (after the transition has run)${options.select === 'a, button, summary, [role="button"]' ? '' : `: ${options.select}`}`);
+    // --open (#887): the menu stays open while the --select elements are hovered.
+    let opener = null;
+    if (options.open && width < OPEN_FROM) {
+      lines.push(`--open=${options.open} not used at ${width}px: live opens menus on hover only from ${OPEN_FROM}px`);
+    } else if (options.open) {
+      opener = await firstVisible(page, options.open);
+      if (opener) {
+        const wait = await hoverOpen(page, opener);
+        lines.push(`opened by hovering ${await opener.evaluate(clickLabel)} (--open=${options.open}), kept open: waited ${wait}ms`);
+      } else lines.push(`--open=${options.open}: nothing visible matches it, so nothing was opened`);
+    }
+    // Where the pointer goes between hovers: back onto the --open element, else off every element.
+    const pointerBack = opener ? () => opener.hover({ timeout: 2000 }).catch(() => {}) : () => page.mouse.move(0, 0);
     const handles = await page.$$(options.select);
     let n = 0;
     let shots = 0;
     for (const h of handles) {
       if (n >= max) break;
+      if (opener && (await page.evaluate(([a, b]) => a === b, [h, opener]))) continue;
       const box = await h.boundingBox();
       if (!box || box.width < 4 || box.height < 4 || !(await h.isVisible())) continue;
       const before = await h.evaluate((e, props) => {
@@ -577,16 +627,22 @@ for (const path of paths) {
       }
       const details = changedIndex.length ? await nodes.evaluate(describe, changedIndex) : [];
       const hoverShot = restShot && (changed.length || changedIndex.length) ? await h.screenshot({ timeout: 5000 }).catch(() => null) : null;
+      // A menu that closed when the pointer left the --open element hides what it hovered.
+      const closed = opener && !(await h.isVisible().catch(() => false));
 
-      // Leaving runs the rest state's transitions.
-      await page.mouse.move(0, 0);
+      // Leaving runs the rest state's transitions; a closed menu is opened again.
       const leaveWait = Math.min(rest.longest, MAX_WAIT);
-      await page.waitForTimeout(leaveWait + 100);
+      if (closed) await hoverOpen(page, opener);
+      else {
+        await pointerBack();
+        await page.waitForTimeout(leaveWait + 100);
+      }
       await nodes.dispose();
       n++;
 
-      if (!changed.length && !changedIndex.length) continue;
+      if (!changed.length && !changedIndex.length && !closed) continue;
       lines.push(`${before.label}: ${changed.length ? changed.join('; ') : 'no change on the element itself'}`);
+      if (closed) lines.push(`  the menu --open=${options.open} opened closed on this hover: what changed is the menu closing`);
       lines.push(`  wait ${enterWait}ms after hover, ${leaveWait}ms after leave`);
       changedIndex.forEach((i, j) => {
         const a = rest.items[i];
@@ -608,6 +664,11 @@ for (const path of paths) {
       }
     }
     lines.push(`(${n} hovered)`);
+    // The menu closes before any click.
+    if (opener) {
+      await page.mouse.move(0, 0);
+      await page.waitForTimeout(Math.min(await page.evaluate(runningFor), MAX_WAIT) + 100);
+    }
     if (options.click) await clicks(page, path, width, lines);
     if (options.chain) await chain(page, lines);
 
