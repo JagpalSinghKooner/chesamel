@@ -19,6 +19,7 @@ import { chromium } from '@playwright/test';
 import fs from 'node:fs';
 import { cli } from './args.mjs';
 import { actAndWait, clickLabel, guardPage, offPageLink, stayOnPage } from './click.mjs';
+import { exitOnBotCheck, openPage } from './load.mjs';
 import { extractText } from './text-extract.mjs';
 
 const { base, tag, paths, options } = cli(['click']);
@@ -46,7 +47,7 @@ const browser = await chromium.launch();
 for (const path of paths) {
   const page = await browser.newPage({ viewport: { width: 1440, height: 900 }, reducedMotion: 'reduce' });
   await page.addInitScript(() => localStorage.setItem('chesamel-cookie-consent', JSON.stringify({ choice: 'rejected', at: Date.now() })));
-  await page.goto(base + path, { waitUntil: 'networkidle', timeout: 60000 }).catch(() => {});
+  await openPage(page, base + path).catch(exitOnBotCheck);
   // Live's scripts wait for the first mouse move or scroll (docs/agents/handoff.md).
   await page.mouse.move(100, 100);
   await page.mouse.wheel(0, 50);

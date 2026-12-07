@@ -46,6 +46,7 @@
 import { chromium } from '@playwright/test';
 import fs from 'node:fs';
 import { cli, widthsFrom } from './args.mjs';
+import { exitOnBotCheck, openPage } from './load.mjs';
 import { actAndWait, clickLabel, guardPage, offPageLink, offPathLink, pageChanges, readingOrder, reload, stayOnPage, visibleNow } from './click.mjs';
 
 // Base, tag and pages from args.mjs (#153); --select, --shots (#149), --click (#159, repeatable since #311) and --widths (#500) are this script's own.
@@ -367,7 +368,7 @@ const browser = await chromium.launch();
 for (const path of paths) {
   for (const width of widths) {
     const page = await browser.newPage({ viewport: { width, height: 900 } });
-    await page.goto(base + path, { waitUntil: 'networkidle', timeout: 60000 }).catch(() => {});
+    await openPage(page, base + path).catch(exitOnBotCheck);
     await wake(page);
 
     const lines = [`${path} @ ${width}px`, '', '## Transitions and animations'];
