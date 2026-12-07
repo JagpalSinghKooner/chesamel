@@ -433,6 +433,10 @@ test.describe('only known gh reads run without a token (#588)', () => {
   test('the word after <<EOF is an argument, not a redirect target', () => {
     expect(hook('cat <<EOF $(gh issue close 1)\nhello\nEOF').code).toBe(2);
   });
+  test('--help as a flag value is not a read', () => {
+    expect(hook('gh issue comment 1 --body --help').code).toBe(2);
+    expect(hook('gh pr create --help').code).toBe(0);
+  });
   test('PM_ACCOUNT=yes still passes an unlisted write', () => {
     expect(hook('PM_ACCOUNT=yes env -u GH_TOKEN gh pr revert 1').code).toBe(0);
   });

@@ -487,7 +487,9 @@ function ghApiIsWrite(args) {
 function ghIsWrite(args) {
   if (args.length === 0 || GH_TOP_READS.has(args[0])) return false;
   if (args[0] === 'api') return ghApiIsWrite(args.slice(1));
-  if (args.includes('--help')) return false;
+  // `--help` reads only as the last word: earlier it may be a flag's value
+  // (`gh issue comment 1 --body --help` posts a comment).
+  if (args[args.length - 1] === '--help' && args[args.length - 2]?.startsWith('-') !== true) return false;
   const reads = GH_READS[args[0]];
   if (!reads) return true;
   if (args.length === 1 || reads === '*') return false; // a bare group prints its help
