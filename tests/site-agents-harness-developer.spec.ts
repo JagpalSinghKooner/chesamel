@@ -157,9 +157,10 @@ test('the status issue updates when a Harness Developer run finishes', () => {
   expect(on).toContain(parse(yml(HARNESS)).name);
 });
 
-test('a body-only fix still commits, and the push job pushes it (#348)', () => {
+test('a body-only fix makes no commit, and its review starts again on the same head (#793, was #348)', () => {
   const md = readFileSync('.github/agents/run-harness-developer.md', 'utf8');
   const fix = md.slice(md.indexOf('### Mode `fix`'), md.indexOf('## Required steps'));
-  expect(fix).toContain('`git commit --allow-empty -m "Body-only fix: <what> (#{TICKET})"`');
+  expect(fix).not.toContain('--allow-empty');
+  expect(fix).toContain('the Report job starts `Agent review` again on the same head, with no CI re-run on an unchanged tree');
   expect(fix).not.toContain('git push origin');
 });
