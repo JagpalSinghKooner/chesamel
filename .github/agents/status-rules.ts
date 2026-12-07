@@ -4,7 +4,7 @@
 // .github/workflows/status.yml. A plain script, no model call.
 //
 // The sections, in order (Q1): last updated, Needs you, In flight, Next up,
-// Blocked, Merged recently, Harness. Each line links its ticket or pull
+// Blocked, Parked (#636), Merged recently, Harness. Each line links its ticket or pull
 // request with `#<n>`.
 //
 // Q116: nothing in the body depends on the clock except the Harness window
@@ -21,7 +21,14 @@
 // the line shows both Apps, one line each, and warns under 500 for either.
 // Until chesamel-ops exists its line says so, and its jobs spend chesamel-bot's.
 
-import { BOT, IN_PROGRESS, PRODUCTION_RED, PROJECT_MANAGER, READY, frontierOrder, notFrontier, roleOf, roleTitle, type Ticket } from './engine.ts';
+//
+// #636 (ADR-0013, Q18): the Project Manager's one dashboard. Needs you is
+// sorted by priority (high, then medium or none, then low), then oldest
+// first; a Parked section lists the open `parked` issues by priority and
+// number; In flight is split into the Site lane (3 slots) and the Harness lane
+// (1 slot), counted as the dispatcher counts them (`laneOf()`).
+
+import { BOT, IN_PROGRESS, LANES, PRIORITIES, PRODUCTION_RED, PROJECT_MANAGER, READY, frontierOrder, laneOf, notFrontier, priorityOf, roleOf, roleTitle, type Lane, type Ticket } from './engine.ts';
 import { APPROVAL_ONLY_MARKER, MAX_ROUNDS, quiet } from './review-rules.ts';
 import { productionSection } from './production-rules.ts';
 // #433: the same words as every App-token job's run summary.
@@ -83,6 +90,13 @@ export interface Waiting extends Ref {
   pr: boolean;
   /** When the label was added, or when `Policy check` asked for the approval (ISO). */
   since: string;
+  /** The issue's or pull request's labels, for its priority (#636). Left out, it counts as medium. */
+  labels?: string[];
+}
+
+/** An open `parked` issue (#636). */
+export interface ParkedTicket extends Ref {
+  labels: string[];
 }
 
 /** A check run as GitHub's check-runs API gives it (only the fields read here). */
@@ -96,6 +110,8 @@ export interface CheckRun {
 
 export interface Flight extends Ref {
   pr: { number: number; checks: CheckRun[]; rounds: number } | null;
+  /** The ticket's labels, for its lane (#636). Left out, it counts in the Site lane. */
+  labels?: string[];
 }
 
 export interface ReadyTicket extends Ticket, Ref {}
@@ -138,6 +154,8 @@ export interface StatusInput {
   inFlight: Flight[];
   /** Every open `ready-for-agent` ticket, with its open blockers. */
   ready: ReadyTicket[];
+  /** Every open `parked` issue (#636). status.ts always sets it; left out, the section is too. */
+  parked?: ParkedTicket[];
   merged: Merged[];
   /** Site Agent runs that failed recently, any order (status.ts asks for the past 24 hours). */
   failedRuns: Run[];
@@ -212,26 +230,45 @@ export function codeOwnerWait(p: { reviewDecision: string | null; codeOwnerReque
 
 // ---------------------------------------------------------------- sections
 
+/** The priority label a ticket carries, the highest when it has two, or null for none (#636). */
+export const priorityLabel = (labels: string[] = []): string | null => PRIORITIES.find((p) => labels.includes(p)) ?? null;
+
+/** Needs you (#636): priority first (`priorityOf()`, no label counts as medium), then oldest first. */
 export function needsYou(waiting: Waiting[]): string {
   const lines = [...waiting]
-    .sort((a, b) => Date.parse(a.since) - Date.parse(b.since) || a.number - b.number)
+    .sort((a, b) => priorityOf(a.labels ?? []) - priorityOf(b.labels ?? []) || Date.parse(a.since) - Date.parse(b.since) || a.number - b.number)
     .map((w) => {
       const what = w.why === 'approval' ? 'your approval (risky path)' : w.why === 'code-owner' ? 'your code-owner review (GitHub)' : `\`${w.why}\``;
-      return `- ${ref(w)}: ${what}, waiting since ${when(w.since)}`;
+      const priority = priorityLabel(w.labels);
+      return `- ${ref(w)}${priority ? ` (${priority})` : ''}: ${what}, waiting since ${when(w.since)}`;
     });
   return section(`Needs you (${waiting.length})`, lines, 'Nothing is waiting on you.');
 }
 
-export function inFlight(flights: Flight[], max = 3): string {
-  const lines = [...flights]
-    .sort((a, b) => a.number - b.number)
-    .map((f) => {
-      if (!f.pr) return `- ${ref(f)}: no pull request yet`;
-      const checks = CHECKS.map(([name, short]) => `${short} ${checkState(f.pr!.checks, name)}`).join(' · ');
-      const round = f.pr.rounds ? ` · fix round ${f.pr.rounds} of ${MAX_ROUNDS}` : '';
-      return `- ${ref(f)}: pull request #${f.pr.number} · ${checks}${round}`;
-    });
-  return section(`In flight (${flights.length} of ${max})`, lines, 'Nothing in flight.');
+const LANE_TITLES: Record<Lane, string> = { site: 'Site lane', harness: 'Harness lane' };
+
+/** In flight (#636): one list per lane, each with its own slots (`LANES`), counted as the dispatcher counts them (`laneOf()`). */
+export function inFlight(flights: Flight[]): string {
+  const line = (f: Flight) => {
+    if (!f.pr) return `- ${ref(f)}: no pull request yet`;
+    const checks = CHECKS.map(([name, short]) => `${short} ${checkState(f.pr!.checks, name)}`).join(' · ');
+    const round = f.pr.rounds ? ` · fix round ${f.pr.rounds} of ${MAX_ROUNDS}` : '';
+    return `- ${ref(f)}: pull request #${f.pr.number} · ${checks}${round}`;
+  };
+  const lanes = (Object.keys(LANES) as Lane[]).map((lane) => {
+    const mine = flights.filter((f) => laneOf(f.labels ?? []) === lane).sort((a, b) => a.number - b.number);
+    return `### ${LANE_TITLES[lane]} (${mine.length} of ${LANES[lane]})\n\n${mine.length ? mine.map(line).join('\n') : '_Nothing in flight._'}`;
+  });
+  const slots = Object.values(LANES).reduce((a, b) => a + b, 0);
+  return `## In flight (${flights.length} of ${slots})\n\n${lanes.join('\n\n')}`;
+}
+
+/** Parked (#636): every open `parked` issue, by priority (no label counts as medium), then number. */
+export function parked(tickets: ParkedTicket[]): string {
+  const lines = [...tickets]
+    .sort((a, b) => priorityOf(a.labels) - priorityOf(b.labels) || a.number - b.number)
+    .map((t) => `- ${ref(t)} (${priorityLabel(t.labels) ?? 'no priority: counts as medium'})`);
+  return section(`Parked (${tickets.length})`, lines, 'Nothing is parked.');
 }
 
 /** The frontier in the dispatcher's order (priority, then lowest number, #631), the Coordinator's tickets left out (#79 Q64). */
@@ -296,6 +333,8 @@ export function sections(input: StatusInput): string {
     inFlight(input.inFlight),
     nextUp(input.ready),
     blocked(input.ready),
+    // #636: left out only by a fixture; status.ts always reads it.
+    ...(input.parked ? [parked(input.parked)] : []),
     merged(input.merged),
     harness(input),
     // #175 (Q115). An absolute time, like every other line here (Q116).

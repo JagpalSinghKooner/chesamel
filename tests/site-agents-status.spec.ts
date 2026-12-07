@@ -101,7 +101,8 @@ test.describe('status issue body (#77)', () => {
   test('every section says so when it is empty', () => {
     const text = sections(EMPTY);
     expect(text).toContain('## Needs you (0)\n\n_Nothing is waiting on you._');
-    expect(text).toContain('## In flight (0 of 3)\n\n_Nothing in flight._');
+    // #636: one list per lane.
+    expect(text).toContain('## In flight (0 of 4)\n\n### Site lane (0 of 3)\n\n_Nothing in flight._\n\n### Harness lane (0 of 1)\n\n_Nothing in flight._');
     expect(text).toContain('## Next up\n\n_No ticket can start now._');
     expect(text).toContain('## Blocked (0)\n\n_Nothing is blocked._');
     expect(text).toContain('## Merged recently\n\n_Nothing merged yet._');
@@ -111,7 +112,8 @@ test.describe('status issue body (#77)', () => {
 
   test('sections come in the order answered in Q1', () => {
     const text = sections(FULL);
-    const at = ['## Needs you', '## In flight', '## Next up', '## Blocked', '## Merged recently', '## Harness'].map((h) => text.indexOf(h));
+    // At a line's start, so `### Harness lane` (#636) isn't read as `## Harness`.
+    const at = ['## Needs you', '## In flight', '## Next up', '## Blocked', '## Merged recently', '## Harness'].map((h) => text.search(new RegExp(`^${h}`, 'm')));
     expect(at.every((n) => n >= 0)).toBe(true);
     expect([...at].sort((a, b) => a - b)).toEqual(at);
   });
@@ -131,10 +133,16 @@ test.describe('status issue body (#77)', () => {
   test('In flight: the five checks, the fix round, and a ticket with no pull request yet', () => {
     expect(inFlight(FULL.inFlight)).toBe(
       [
-        '## In flight (2 of 3)',
+        '## In flight (2 of 4)',
+        '',
+        '### Site lane (2 of 3)',
         '',
         '- #91 SEO parity: alt text: no pull request yet',
         "- #92 Our Team parity: the Founders' bios: pull request #189 · Build ✅ · URL parity ⏳ · Cloudflare ✅ · Policy ⏸ approval · Review ✅ · fix round 1 of 2",
+        '',
+        '### Harness lane (0 of 1)',
+        '',
+        '_Nothing in flight._',
       ].join('\n'),
     );
   });
