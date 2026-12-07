@@ -25,15 +25,16 @@ for (const width of [1440, 390]) {
     await expect(mark).toHaveCSS('transition-timing-function', 'ease');
     await expect(mark).toHaveCSS('transition-delay', '0s');
 
-    // Bring the breadcrumb's top 40px past the header's foot, waiting first for
-    // its reveal (it moves up as it fades in). Ours flips about 30px after the
-    // foot (the observer measures the breadcrumb mid-reveal), a follow-up of
-    // #396; 40px clears that.
+    // Bring the breadcrumb's top 2px past the flip line, waiting first for its
+    // reveal (it moves up as it fades in). The header turns white once the
+    // breadcrumb's top is `--spacing-header-flip` (103px) from the window's
+    // top or less, at every width, as live (#493; the exact line is
+    // `header-dark-flip-point.spec.ts`'s), so 2px past it is enough.
     await page.waitForTimeout(1500);
     await page.evaluate(() => {
       const crumb = document.querySelector('[data-breadcrumb]')!;
-      const head = document.querySelector('[data-header]')!;
-      scrollTo({ top: crumb.getBoundingClientRect().top + scrollY - head.getBoundingClientRect().height + 40, behavior: 'instant' });
+      const line = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--spacing-header-flip'));
+      scrollTo({ top: crumb.getBoundingClientRect().top + scrollY - line + 2, behavior: 'instant' });
     });
     await expect(header).toHaveAttribute('data-tone', 'light');
     await expect(mark).toHaveCSS('filter', 'brightness(0)');
