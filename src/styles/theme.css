@@ -61,6 +61,11 @@
   /* A dark Case Study slider's arrows and current number (#602,
      `colours.mjs /industries/finance/`: svg-stroke and text 245,245,245). */
   --slider-control-on-dark: rgb(245 245 245);
+  /* The heading of an Industry's experience band and of a dark Case Study
+     slider, in live's off-white, not white (#774, `colours.mjs`
+     /industries/finance/, /case-studies/business-intelligence-in-finance/,
+     /insights/podcasts/: text 245,245,245 on 20,31,38). */
+  --heading-on-dark: rgb(245 245 245);
   /* AA: live uses rgb(127 132 140), 4.1:1 on the raised dark card. */
   --muted-on-dark: rgb(134 139 147);
   /* AA: live's small Lime labels on Indigo are rgb(194 240 15), 4.0:1. */
@@ -330,6 +335,7 @@
   --inverse: #ffffff;
   --body-on-dark: #eceded;
   --slider-control-on-dark: #ffffff;
+  --heading-on-dark: #ffffff;
   --muted-on-dark: #b5bbbe;
   --label-on-indigo: #ffffff;
   --body-on-indigo: #ffffff;
@@ -553,6 +559,7 @@
   --color-inverse: var(--inverse);
   --color-body-on-dark: var(--body-on-dark);
   --color-slider-control-on-dark: var(--slider-control-on-dark);
+  --color-heading-on-dark: var(--heading-on-dark);
   --color-muted-on-dark: var(--muted-on-dark);
   --color-label-on-indigo: var(--label-on-indigo);
   --color-body-on-indigo: var(--body-on-indigo);

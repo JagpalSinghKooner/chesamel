@@ -2,7 +2,7 @@
 // SectionBand: a page section that opens with a SectionHeading. It is a Band
 // named by that heading, with a Container inside, so the heading's id is
 // written once.
-//   id, heading, eyebrow, text, level, eyebrowLook, layout, textGap
+//   id, heading, eyebrow, text, level, eyebrowLook, layout, textGap, offWhite
 //                                                     as SectionHeading
 //   tone, space, layered                              as Band
 //   width                                             as Container
@@ -32,11 +32,12 @@ interface Props extends Omit<HTMLAttributes<'section'>, 'id'> {
   space?: Spacing;
   layered?: boolean;
   width?: Width;
+  offWhite?: boolean;
   headingClass?: string;
 }
 
-const { id, heading, eyebrow, text, level, eyebrowLook, layout, textGap, tone = 'light', space, layered, width, headingClass, class: className, ...rest } = Astro.props;
-const headingProps = { id, heading, eyebrow, text, level, eyebrowLook, layout, textGap, tone: onBand(tone), class: headingClass } as const;
+const { id, heading, eyebrow, text, level, eyebrowLook, layout, textGap, offWhite, tone = 'light', space, layered, width, headingClass, class: className, ...rest } = Astro.props;
+const headingProps = { id, heading, eyebrow, text, level, eyebrowLook, layout, textGap, offWhite, tone: onBand(tone), class: headingClass } as const;
 ---
 
 <Band labelledby={id} tone={tone} space={space} layered={layered} {...rest}>

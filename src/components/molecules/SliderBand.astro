@@ -4,7 +4,7 @@
 // Related Case Studies" and "Our Related Blog Posts" bands. The default slot
 // holds the SliderItems; each card's level is `below(level)`.
 //   id        the heading's id; the slider is named by it
-//   heading, eyebrow, text, level   as SectionHeading
+//   heading, eyebrow, text, level, offWhite   as SectionHeading
 //   actions   the buttons beside the heading
 //   tone      dark (default): a Black band with the slider's light controls;
 //             light: the off-white band
@@ -29,9 +29,10 @@ interface Props extends Omit<HTMLAttributes<'section'>, 'id'> {
   space?: Spacing;
   // As Slider's `look` (#602).
   look?: 'outline' | 'box';
+  offWhite?: boolean;
 }
 
-const { id, heading, eyebrow, text, level = 2, actions = [], tone = 'dark', space, look, ...rest } = Astro.props;
+const { id, heading, eyebrow, text, level = 2, actions = [], tone = 'dark', space, look, offWhite, ...rest } = Astro.props;
 const dark = tone === 'dark';
 ---
 
@@ -42,6 +43,7 @@ const dark = tone === 'dark';
   eyebrow={eyebrow}
   text={text}
   level={level}
+  offWhite={offWhite}
   tone={dark ? 'dark' : 'muted'}
   headingClass={eyebrow ? undefined : 'mt-3'}
   space={space}
