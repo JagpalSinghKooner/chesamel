@@ -4,9 +4,10 @@
 //     `tagline` behind a quote mark and its links with images as cards
 //   - with an image, the photo fills one half of the band (`imageSide`, end
 //     by default) and the text sits in the other: a Pillar's "Start with an
-//     Exploratory Assessment", Systango's partnership. Below 1024px a photo
-//     at the end goes above the text (a Pillar's, #668), one at the start
-//     under it (Systango's), as live
+//     Exploratory Assessment", Systango's partnership. A photo at the end
+//     sits beside the text from 768px and above it below that (a Pillar's,
+//     #668, #759); one at the start sits beside it from 1024px and under it
+//     below that (Systango's)
 //   - otherwise by `layout`:
 //       split    the heading (and buttons) on the left, the text on the
 //                right, from 1024px: most intros (the default)
@@ -80,6 +81,7 @@ const columns = {
       imageSide={imageSide}
       photoWidth="narrow"
       photoFirst={imageSide === 'end'}
+      besideFrom={imageSide === 'end' ? 'md' : 'lg'}
       {...(imageSide === 'start' ? { endTone: bandTone } : { startTone: bandTone })}
       space={section.space ?? 'feature'}
       data-component="section-intro"
