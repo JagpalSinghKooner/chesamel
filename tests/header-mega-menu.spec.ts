@@ -184,7 +184,9 @@ test.describe('on a phone', () => {
 
 test('no Qatar link is marked as Arabic, and each still goes to the Qatar page', async ({ page }) => {
   await page.goto('/');
-  const links = page.getByRole('link', { name: 'Qatar', exact: true });
+  // Hidden ones too: the phone menu's, and since #741 "Where we are"'s, which
+  // shows only below 1024px.
+  const links = page.getByRole('link', { name: 'Qatar', exact: true, includeHidden: true });
   expect(await links.count()).toBeGreaterThan(1);
   for (const link of await links.all()) {
     await expect(link).toHaveAttribute('href', '/ar/who-we-are/');

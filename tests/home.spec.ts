@@ -97,15 +97,18 @@ test.describe('homepage', () => {
     await expect(main.getByRole('heading', { name: 'Latest Insights' })).toBeVisible();
     await expect(main.getByRole('heading', { name: 'Connect with us' })).toBeVisible();
     await expect(main.getByRole('heading', { name: 'Where we are' })).toBeVisible();
-    await expect(main.getByRole('link', { name: 'Qatar', exact: true })).toHaveAttribute('href', '/ar/who-we-are/');
   });
 
-  test('does not list the countries whose links went nowhere', async ({ page }) => {
+  // #741: live's 13 countries are back on phones as plain boxes; none of the
+  // countries whose live links went nowhere is a link.
+  test('links none of the countries whose links went nowhere', async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
     await page.goto('/');
-    const text = await page.locator('body').innerText();
-    for (const country of ['France', 'Spain', 'Netherlands', 'Bulgaria', 'Turkey', 'UAE', 'Japan']) {
-      expect(text).not.toContain(country);
+    const main = page.getByRole('main');
+    for (const country of ['USA', 'UK', 'France', 'Spain', 'Netherlands', 'Bulgaria', 'Turkey', 'UAE', 'Japan']) {
+      await expect(main.getByRole('link', { name: country, exact: true })).toHaveCount(0);
     }
+    await expect(main.getByRole('link', { name: 'Qatar', exact: true })).toHaveAttribute('href', '/ar/who-we-are/');
   });
 
   test('works on a phone without sideways scrolling', async ({ page }) => {

@@ -1,8 +1,10 @@
 ---
 // "Where we are": the offices' countries and the dotted world map.
-// Only Qatar has its own page. The live site also listed France, Spain,
-// Netherlands, Bulgaria, Turkey, UAE and Japan with links to "#", and linked
-// USA and UK to addresses that 404; those links are gone (#6).
+// Below 1024px live's 13 countries sit in the text column under the button,
+// in live's order; from 1024px there is no list, as live (#741). Only Qatar
+// is a link: live linked seven of them to "#" and USA and UK to addresses
+// that 404, so those 12 are plain boxes with no link or arrow (#6; the
+// Project Manager's option A on #740).
 // The map is the live site's inline SVG, redrawn as circles (674 KB to 112 KB),
 // drawn inline from public/images/world-map.svg (ADR-0005's one picture
 // exception, #629), so each grey office-country dot turns Lime under the
@@ -12,17 +14,19 @@
 // The band pads live's 16px top and bottom, and the heading sits live's
 // 2vw up to 24px below its top (`joinTextGap`, #542).
 // No props.
-import { Button as FulldevButton } from '@/components/ui/button';
 import Band from '../../atoms/Band.astro';
 import Button from '../../atoms/Button.astro';
 import Container from '../../atoms/Container.astro';
 import Heading from '../../atoms/Heading.astro';
-import { brandButton } from '../../lib/button';
+import Icon from '../../atoms/Icon.astro';
+import { focusOutline } from '../../lib/button';
 import { joinTextGap, sectionTextGap } from '../../lib/section-heading';
 import { qatarLink, contactLink } from '../../../data/site';
 import worldMap from '../../../../public/images/world-map.svg?raw';
 
-const countries = ['USA', 'UK', 'Portugal', 'Sweden', 'Saudi Arabia'];
+// Live's 13, in live's order; Qatar is the one link.
+const countries = ['USA', 'UK', 'France', 'Spain', 'Portugal', 'Sweden', 'Netherlands', 'Bulgaria', 'Turkey', 'Saudi Arabia', qatarLink.label, 'UAE', 'Japan'];
+const box = 'border border-subtle px-6 py-4 text-base font-bold text-inverse';
 
 // The drawing's two groups of circles: the land first, then the office
 // countries. Their fills come from theme roles here, not the file's own.
@@ -32,19 +36,22 @@ if (!land || !offices) throw new Error('public/images/world-map.svg: expected tw
 
 <Band labelledby="where-we-are" tone="dark" space="map">
   <Container>
-    <div class="flex flex-col gap-8 lg:flex-row lg:justify-between">
-      <div>
-        <Heading level={2} look="heading-2" id="where-we-are" class:list={[joinTextGap, 'text-body-on-dark']}>Where<br />we are</Heading>
-        <p class:list={[joinTextGap, 'max-w-xs text-muted-on-dark']}>Explore our global presence and office locations.</p>
-        <div class={sectionTextGap}><Button href={contactLink.href} tone="primary">Get in Touch</Button></div>
-      </div>
-      <ul class="flex flex-wrap content-start gap-2 lg:max-w-md lg:justify-end">
-        {countries.map((c) => <li class="border border-chip-border-on-dark px-3 py-1.5 text-sm text-body-on-dark">{c}</li>)}
-        <li>
-          <FulldevButton as="a" href={qatarLink.href} class:list={[brandButton, 'block border-control-border-on-dark bg-transparent px-3 py-1.5 text-inverse transition-none hover:bg-panel hover:text-heading']}>
-            {qatarLink.label}{' '}<span aria-hidden="true">↗</span>
-          </FulldevButton>
-        </li>
+    <div>
+      <Heading level={2} look="heading-2" id="where-we-are" class:list={[joinTextGap, 'text-body-on-dark']}>Where<br />we are</Heading>
+      <p class:list={[joinTextGap, 'max-w-xs text-muted-on-dark']}>Explore our global presence and office locations.</p>
+      <div class={sectionTextGap}><Button href={contactLink.href} tone="primary">Get in Touch</Button></div>
+      <ul aria-label="Countries" data-countries class="mt-6 flex flex-wrap gap-4 lg:hidden">
+        {countries.map((c) =>
+          c === qatarLink.label ? (
+            <li>
+              <a href={qatarLink.href} class:list={[box, focusOutline, 'inline-flex items-center gap-3 focus-visible:outline-inverse']}>
+                {c}<Icon name="arrow-up-right" class="size-3 shrink-0 text-primary rtl:-scale-x-100" stroke-width={3} />
+              </a>
+            </li>
+          ) : (
+            <li class={box}>{c}</li>
+          ),
+        )}
       </ul>
     </div>
     <svg viewBox="0 0 1082 624" width="1082" height="624" aria-hidden="true" focusable="false" data-world-map class="mt-20 mb-2 block h-auto w-full">
