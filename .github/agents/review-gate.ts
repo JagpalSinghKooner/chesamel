@@ -7,7 +7,9 @@
 // - A red CI run's first attempt is re-run once, and nothing else happens
 //   until the retry finishes (Q7). When its Preview wait ran out (#791), it
 //   says `retry-preview` instead, and review.yml's `preview-retry` job retries
-//   the Cloudflare deploy before that one re-run.
+//   the Cloudflare deploy before that one re-run. A run the sweep started
+//   (`sweep: true`) reads the head's latest CI run and does the same (#819), so
+//   the sweep reaches the Preview retry without holding the Cloudflare token.
 // - Otherwise it says `review` (the three CI checks green) or `red` (Q2, Q8).
 // - A run the sweep started (#219, input `sweep`) skips a head that got
 //   `Agent review` since the sweep looked (a late `workflow_run`, say). A
@@ -86,9 +88,19 @@ async function main() {
     out.unchanged = String(unchangedReReview(true, done.check_runs.filter((c) => c.app?.slug === BOT_APP).map((c) => c.output?.title ?? '')));
   }
 
-  // Q7: one retry of a red first attempt, before anything counts.
-  const run = event.workflow_run;
-  if (!manual && shouldRetry(run.conclusion, Number(run.run_attempt), false)) {
+  // Q7: one retry of a red first attempt, before anything counts. #819: a run the sweep started reads the
+  // head's latest CI run (the sweep starts one for a red first attempt whose Preview wait ran out); a review by
+  // hand never retries.
+  const swept = manual && String(event.inputs?.sweep) === 'true';
+  const run: { id: number; conclusion: string | null; run_attempt: number } | undefined = !manual
+    ? event.workflow_run
+    : swept
+      ? await api<{ workflow_runs: { id: number; status: string; conclusion: string | null; run_attempt: number }[] }>(`/actions/workflows/ci.yml/runs?head_sha=${sha}&event=pull_request&per_page=1`)
+          .then((r) => r.workflow_runs?.[0])
+          .then((r) => (r?.status === 'completed' ? r : undefined))
+          .catch(() => undefined)
+      : undefined;
+  if (run && shouldRetry(run.conclusion ?? '', Number(run.run_attempt), false)) {
     // #791: the Preview wait ran out (its marked step failed), so the `preview-retry` job (main only, the
     // `agents` environment) retries the Cloudflare deploy first, then re-runs CI. An unreadable jobs list
     // is any other red: a plain re-run.

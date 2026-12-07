@@ -64,7 +64,13 @@ jobs:
       # #793: a fix run's pull request and its head before the run, so the Report job sees one left unchanged
       pr: ${{ steps.guard.outputs.pr }}
       head_before: ${{ steps.guard.outputs.head }}
+      # #806: the Report job's time cap, read without the API (as review.yml's Review job, #790).
+      started: ${{ steps.started.outputs.at }}
+      ended: ${{ steps.ended.outputs.at }}
     steps:
+      - id: started
+        run: echo "at=$(date +%s)" >> "$GITHUB_OUTPUT"
+
       - name: Only the dispatcher or the Project Manager starts a run
         if: ${{ !contains(fromJSON('["github-actions[bot]","JagpalSinghKooner","chesamel-bot[bot]"]'), github.actor) }}
         run: |
@@ -233,6 +239,11 @@ jobs:
           retention-days: 14
           if-no-files-found: ignore
 
+      # Not reached when timeout-minutes stops the job: the Report job then counts to its own start.
+      - id: ended
+        if: always()
+        run: echo "at=$(date +%s)" >> "$GITHUB_OUTPUT"
+
       - name: API budget at the end (#433)
         if: always() && steps.token.outputs.token != ''
         uses: JagpalSinghKooner/chesamel/.github/actions/api-budget@main
@@ -254,21 +265,26 @@ jobs:
     timeout-minutes: 70
     environment: agents
     permissions:
-      actions: read # the work job's run time, to name the time cap
+      actions: read # the work job's log, for GitHub's API limit (#435)
     steps:
-      # #586: plain gh calls on the job token wait out its API limit.
+      # #586: plain gh calls wait out the API limit (#806: none here reads the job token's now).
       - name: gh waits out the API limit (#586)
         uses: JagpalSinghKooner/chesamel/.github/actions/gh-api-limit@main
 
       # A job stopped by timeout-minutes may end as failure or cancelled, so
-      # the time cap is read from how long the work job ran.
+      # the time cap is read from how long the work job ran. #806: from the
+      # times it recorded (now, if it was stopped before recording its end),
+      # as review.yml's verdict does (#790), not the jobs API on the job token.
       - name: How long the work ran
         id: time
         env:
-          GH_TOKEN: ${{ github.token }}
+          STARTED: ${{ needs.work.outputs.started }}
+          ENDED: ${{ needs.work.outputs.ended }}
         run: |
-          minutes=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/jobs" --jq '.jobs[] | select(.name == "Work the ticket") | select(.started_at and .completed_at) | ((.completed_at | fromdateiso8601) - (.started_at | fromdateiso8601)) / 60 | floor') || minutes=0
-          echo "minutes=${minutes:-0}" >> "$GITHUB_OUTPUT"
+          end="${ENDED:-$(date +%s)}"
+          minutes=0
+          if [[ "$STARTED" =~ ^[0-9]+$ && "$end" =~ ^[0-9]+$ ]] && [ "$end" -ge "$STARTED" ]; then minutes=$(( (end - STARTED) / 60 )); fi
+          echo "minutes=$minutes" >> "$GITHUB_OUTPUT"
 
       - id: token
         uses: actions/create-github-app-token@v3

@@ -4,7 +4,8 @@
 //     `tagline` behind a quote mark and its links with images as cards
 //   - with an image, the photo fills one half of the band (`imageSide`, end
 //     by default) and the text sits in the other: a Pillar's "Start with an
-//     Exploratory Assessment", Systango's partnership. A photo at the end
+//     Exploratory Assessment", Systango's partnership. On a dark band its
+//     heading is live's off-white (#786). A photo at the end
 //     sits beside the text from 768px and above it below that (a Pillar's,
 //     #668, #759); one at the start sits beside it from 1024px and under it
 //     below that (Systango's)
@@ -87,7 +88,9 @@ const columns = {
       space={section.space ?? 'feature'}
       data-component="section-intro"
     >
-      <SectionHeading id={id} heading={heading} eyebrow={eyebrow} tone={headingTone} />
+      {/* On a dark band the heading is live's off-white, as a Pillar's "Start with an
+          Exploratory Assessment" (#786); a light band (Systango's) is unchanged. */}
+      <SectionHeading id={id} heading={heading} eyebrow={eyebrow} tone={headingTone} offWhite />
       {/* A Pillar's "Start with an Exploratory Assessment" (photo at the end) sits its
           first paragraph live's 46px under the heading at every width (#482), and
           what follows each paragraph (the next one, the button) live's 43px under it
