@@ -326,6 +326,17 @@
      7 Dec 2026: the text starts 31px under the 256px photo at 1024px, 40px
      at 1440px, and the band is 428px and 426px tall). */
   --spacing-join-us-row: min(3vw, 2.5rem);
+  /* Ticket 667: What We Do's "Start with an Exploratory Assessment" photo
+     stops short of the centre line, where its text starts: 3vw short from
+     lg, 8vw from xl (`measure.mjs /what-we-do/` with `--widths=1024,1280,1920`
+     and `--widths=1100,1281,1300,1366,1400,1439`, 7 Dec 2026: photo 481,
+     517, 602, 605 and 806px wide at 1024, 1100, 1280, 1440 and 1920px, text
+     at x 512, 550, 640, 720 and 960). Live makes the 8vw change at about
+     1408px (652px at 1400, 604px at 1439); ours makes it at xl (R4). */
+  --container-split-photo-short: calc(50% - 3vw);
+  --container-split-photo-short-wide: calc(50% - 8vw);
+  --spacing-split-photo-gap: 3vw;
+  --spacing-split-photo-gap-wide: 8vw;
 }
 
 /*

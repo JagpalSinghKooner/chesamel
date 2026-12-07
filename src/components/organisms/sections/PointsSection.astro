@@ -6,9 +6,10 @@
 //     the Pillar's accent, and the note's button under it (on phones between
 //     the quote mark and the quote, as live, #89)
 //   - with an image, What We Do's "Start with an Exploratory Assessment": the
-//     photo fills one half of a light band, and the heading, text and list
-//     (two across, under its "/ label", in Digital Transformation's colour as
-//     live) sit in the other
+//     photo fills the start of a light band, stopping short of the centre
+//     line, and the heading, text and list (under its "/ label", in Digital
+//     Transformation's colour as live) sit from the centre line (#667); the
+//     list's items run on in a row and wrap, as many across as fit, as live's
 // Props: `id` (the heading's), `section`, and `accent`, the Pillar of the
 // page (Indigo when the page has none).
 import Band from '../../atoms/Band.astro';
@@ -30,14 +31,15 @@ const mark = accent ? 'text-pillar' : 'text-emphasis';
 
 {
   image ? (
-    <SplitBand labelledby={id} image={image} space={section.space ?? '60/130'} data-component="section-points">
+    <SplitBand labelledby={id} image={image} photoWidth="short" space={section.space ?? '60/130'} data-component="section-points">
       <SectionHeading id={id} heading={heading} eyebrow={eyebrow} />
       {/* The first paragraph sits live's 46px under the heading at every width (#482).
           What follows a paragraph (the next one, the label) and the button after
-          the list sit live's 43px under it (#544). */}
+          the list sit live's 43px under it (#544), and the list live's 27px under
+          the label (#667). */}
       {paragraphs.map((p, i) => <p class={i === 0 ? 'mt-11.5' : 'mt-10.75'}>{p}</p>)}
       {listLabel && <p data-accent="digital" class="mt-10.75 font-subheading text-pillar-text">{listLabel}</p>}
-      <ul class="mt-6 grid list-disc gap-x-15 gap-y-2.5 ps-7 marker:text-emphasis sm:grid-cols-2">
+      <ul class="mt-6.75 flex list-disc flex-wrap gap-x-15 gap-y-2.5 ps-6.5 marker:text-emphasis">
         {items.map((item) => <li>{item}</li>)}
       </ul>
       {link && <ButtonRow actions={[{ ...link, tone: link.tone ?? 'light' }]} class="mt-10.75" />}

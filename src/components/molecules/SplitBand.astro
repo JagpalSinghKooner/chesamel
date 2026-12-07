@@ -18,8 +18,12 @@
 //   space                the content halves' vertical padding (a layout.ts step)
 //   image, imageSide     a photo in place of one half's content ('start' by default)
 //   photoWidth           the photo's width from 1024px: half (default), or
-//                        live's wide 44.03% (a Pillar's capabilities) or
-//                        narrow 42.01% ("Start with an Exploratory Assessment")
+//                        live's wide 44.03% (a Pillar's capabilities),
+//                        narrow 42.01% (a Pillar's "Start with an Exploratory
+//                        Assessment") or short: stopping 3vw short of the
+//                        centre line (8vw from 1280px), with the text from the
+//                        centre line to the page column's edge (What We Do's
+//                        "Start with an Exploratory Assessment", #667)
 //   photoFirst           the photo above the content below 1024px (under it by default)
 //   align                center (default) or start: the halves' vertical alignment
 // Other attributes (data-*) reach the <section>.
@@ -33,14 +37,19 @@ type Props = Omit<HTMLAttributes<'section'>, 'aria-labelledby' | 'aria-label'> &
   space?: Spacing;
   image?: { src: string; alt: string };
   imageSide?: 'start' | 'end';
-  photoWidth?: 'half' | 'wide' | 'narrow';
+  photoWidth?: 'half' | 'wide' | 'narrow' | 'short';
   photoFirst?: boolean;
   align?: 'center' | 'start';
 } & ({ labelledby: string; label?: never } | { label: string; labelledby?: never });
 
 const { startTone = 'light', endTone = 'light', space = '70/110', image, imageSide = 'start', photoWidth = 'half', photoFirst = false, align = 'center', labelledby, label, ...rest } = Astro.props;
 // A photo narrower than half: the content half takes the rest of the row.
-const photoWidths = { half: '', wide: 'lg:w-split-photo', narrow: 'lg:w-split-photo-narrow' };
+const photoWidths = {
+  half: '',
+  wide: 'lg:w-split-photo',
+  narrow: 'lg:w-split-photo-narrow',
+  short: 'lg:w-split-photo-short xl:w-split-photo-short-wide',
+};
 const narrowPhoto = image && photoWidth !== 'half';
 // The photo's place in the row: on its side from 1024px, and first below it
 // with `photoFirst`. The content stays first in the HTML, so it is read first;
@@ -51,10 +60,12 @@ const name = labelledby ? { labelledby } : { label: label! };
 // Content keeps to its half of the 1280px column: 640px wide at most, set
 // against the centre line on wide screens and against the gutter below.
 // Beside a photo narrower than half, the start half is wider than 640px, so
-// its content starts at the page column's edge instead (live's).
+// its content starts at the page column's edge instead (live's). Beside a
+// short photo, the end half's content starts on the centre line, past the
+// photo's gap, and ends at the page column's edge (#667).
 const half = {
   start: [narrowPhoto ? 'lg:ps-page-edge lg:pe-12' : 'lg:ms-auto lg:max-w-160 lg:pe-12', gutters],
-  end: ['lg:me-auto lg:max-w-160 lg:ps-6', gutters],
+  end: [photoWidth === 'short' ? 'lg:ps-split-photo-gap xl:ps-split-photo-gap-wide lg:pe-page-edge' : 'lg:me-auto lg:max-w-160 lg:ps-6', gutters],
 };
 const content = (side: 'start' | 'end') => [
   [tones[side === 'start' ? startTone : endTone], 'flex', align === 'center' ? 'items-center' : 'items-start'],
