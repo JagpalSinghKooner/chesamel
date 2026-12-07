@@ -285,7 +285,7 @@ export function followUpBody(o: {
     '',
     o.briefFor
       ? `The Design Brief for "${quietMentions(o.briefFor)}": measure live at ${quietMentions(f.where)} for **${quietMentions(f.what)}**. The ticket it blocks builds from it.`
-      : `${quietMentions(f.what)}, at ${quietMentions(f.where)}.${copyLive ? ' Copy live 1:1 (ADR-0008).' : " The Project Manager's answer below settles what to do."}`,
+      : `${quietMentions(f.what)}, at ${quietMentions(f.where)}.${copyLive ? " Copy live's content, colours, interactions and structure (ADR-0008 R1, ADR-0015); every size takes the standard Tailwind step nearest live's." : " The Project Manager's answer below settles what to do."}`,
     '',
     '## Settled decisions',
     '',
@@ -296,7 +296,7 @@ export function followUpBody(o: {
     o.park
       ? `- **Parked** (#634): ${o.park}. It opened labelled \`${PARKED}\`${f.priority ? ` and \`priority:${f.priority}\`` : ''}, so it isn't in the frontier and nothing starts it. The Coordinator's watch promotes a \`priority:high\` one to \`needs-triage\`; the Project Manager promotes the rest (ADR-0013 decision 7). Kind: ${f.kind}${f.kind === 'decide' ? ", so it needs the Project Manager's answer before it starts" : ''}.`
       : copyLive
-      ? '- **Kind: copy-live** (#230): this copies live (ADR-0008 R1, or R2 to R5 as settled above), so it started by itself. A choice the above doesn\'t settle stops it with `needs-info`.'
+      ? '- **Kind: copy-live** (#230): this copies live\'s content, colours, interactions or structure (ADR-0008 R1 as amended by ADR-0015, or R2 to R5 as settled above), so it started by itself. A choice the above doesn\'t settle stops it with `needs-info`.'
       : o.briefBy
         ? `- **Kind: decide** (#230): the Project Manager answers once, on the Design Brief ticket #${o.briefBy}; the Brief posted here quotes that answer, and it is a Settled decision.`
         : o.briefFor

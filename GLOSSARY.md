@@ -169,7 +169,7 @@ _Avoid_: Loop (that is `/loop`), churn
 
 **At parity**:
 A page whose content (words, images, alt text, links), brand colours, interactions and structure match live exactly, and whose sizes each use the standard Tailwind step nearest live's value (ADR-0015, replacing ADR-0013's 2px rule for sizes). A size difference opens no follow-up or send-back.
-_Avoid_: Pixel-perfect, 1:1 (the aim, ADR-0008; at parity is when it is met)
+_Avoid_: Pixel-perfect (not the aim since ADR-0015), 1:1 (ADR-0008's aim, now for content, colours, interactions and structure only)
 
 ## Brain
 
