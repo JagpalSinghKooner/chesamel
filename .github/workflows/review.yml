@@ -271,6 +271,7 @@ jobs:
         continue-on-error: true
         env:
           EXECUTION_FILE: ${{ steps.claude.outputs.execution_file }}
+          SETTINGS: ${{ steps.tools.outputs.settings }}
           ROLE: reviewer
         run: node .github/agents/run-summary-step.ts
 

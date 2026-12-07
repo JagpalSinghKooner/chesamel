@@ -8,13 +8,19 @@
 // main) whose command was refused and never ran successfully afterwards.
 // The Role is ROLE, else read from the workflow file's name.
 //
-//   EXECUTION_FILE=… [ROLE=developer] node .github/agents/run-summary-step.ts
+// #659: it also lists the tools the session started with and flags each tool
+// the Role's settings (SETTINGS, the tools step's `settings` output) allow
+// that the session lacked, Glob and Grep above all. Only the step summary
+// and the log get it, never the stop comment.
+//
+//   EXECUTION_FILE=… [ROLE=developer] [SETTINGS='{"permissions":…}'] node .github/agents/run-summary-step.ts
 
 import { appendFileSync, readFileSync } from 'node:fs';
 import { dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { encode, render, summarise } from './run-summary.ts';
 import { blockedSteps, isRequiredRole, requiredSteps, roleFromWorkflowRef } from './required-steps.ts';
+import { allowRules, missingTools, renderTools, sessionTools } from './session-tools.ts';
 
 try {
   const text = readFileSync(process.env.EXECUTION_FILE ?? '', 'utf8');
@@ -29,8 +35,19 @@ try {
     console.log(`::warning::Required steps not checked: ${(e as Error).message}`);
   }
   const markdown = render(summary);
+  let tools = '';
+  try {
+    const session = sessionTools(text);
+    const allowed = allowRules(process.env.SETTINGS);
+    tools = renderTools(session, allowed);
+    const missing = session ? missingTools(session, allowed) : [];
+    if (missing.length) console.log(`::warning::Allowed but missing from the session (#659): ${missing.join(', ')}`);
+  } catch (e) {
+    console.log(`::warning::Session tools not checked: ${(e as Error).message}`);
+  }
   console.log(markdown);
-  if (process.env.GITHUB_STEP_SUMMARY) appendFileSync(process.env.GITHUB_STEP_SUMMARY, `## Run summary\n\n${markdown}\n`);
+  if (tools) console.log(tools);
+  if (process.env.GITHUB_STEP_SUMMARY) appendFileSync(process.env.GITHUB_STEP_SUMMARY, `## Run summary\n\n${markdown}\n${tools ? `\n${tools}\n` : ''}`);
   if (process.env.GITHUB_OUTPUT) appendFileSync(process.env.GITHUB_OUTPUT, `summary=${encode(summary)}\n`);
 } catch (e) {
   console.log(`::warning::No run summary: ${(e as Error).message}`);

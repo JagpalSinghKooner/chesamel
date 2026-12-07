@@ -162,6 +162,7 @@ jobs:
         continue-on-error: true
         env:
           EXECUTION_FILE: ${{ steps.claude.outputs.execution_file }}
+          SETTINGS: ${{ steps.tools.outputs.settings }}
         run: node .run-summary/.github/agents/run-summary-step.ts
 
       # Saved as data for the apply job, which validates it; never run.
