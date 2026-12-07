@@ -42,7 +42,8 @@ for (const { width, align } of [
       expect(m!.heading).toBe('Want to transform your business?');
       expect(m!.colour).toBe('rgb(134, 139, 147)');
       expect(align === 'center' ? ['center'] : ['left', 'start']).toContain(m!.align);
-      expect(m!.labels).toEqual(['About us', "Let's Chat"]);
+      // Live's curly apostrophe since #779.
+      expect(m!.labels).toEqual(['About us', 'Let’s Chat']);
       expect(m!.hrefs).toEqual(['/who-we-are/', '/contact/']);
       expect(m!.firstFill).toBe('rgb(115, 66, 255)');
       // The buttons sit under the text, side by side.

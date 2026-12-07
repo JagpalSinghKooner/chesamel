@@ -17,7 +17,15 @@
 // phones), in `muted-on-dark`, live's grey moved to pass AA (R2, theme.css).
 // The outline button ("Let's Chat") takes `cta-outline-border` (ticket 536):
 // live's dark grey lifted just far enough for 3:1 against the band (R2).
-// The other buttons have no border, so only the outline one shows it.
+// The other buttons have no border, so only the outline one shows it, and
+// its ↗ is live's Lime (ticket 779, `arrow: 'lime'`).
+// `line` (on by default with the `lime` tone) draws live's lime line (ticket
+// 779, `motion.mjs --text` on /careers/, /, /industries/ and
+// /who-we-are/network/): a fixed "/" before the words, which a band-coloured
+// cover hides until the line comes into view (Base.astro's `data-in-view`),
+// then uncovers left to right over live's 1200ms CSS `ease`. Without
+// JavaScript, or for visitors who ask for less motion, the words simply show.
+// Live's podcast band has no "/", so the podcasts page turns it off.
 import Band from '../atoms/Band.astro';
 import BrandmarkRings from '../atoms/BrandmarkRings.astro';
 import Container from '../atoms/Container.astro';
@@ -36,18 +44,36 @@ interface Props {
   space?: Spacing;
   id?: string;
   tone?: CtaTone;
+  line?: boolean;
 }
 
 const { heading, text, headingLevel = 2, actions, id = 'cta', space = 'cta', tone = 'lime' } = Astro.props;
+const line = Astro.props.line ?? tone === 'lime';
 const headingId = `${id}-heading`;
 const textTone = tone === 'grey' ? 'leading-normal text-muted-on-dark' : 'leading-none text-cta-band-text';
+const textClasses = [sectionTextGap, 'font-subheading text-sm lg:text-xl', textTone];
+// The outline button's ↗ in live's Lime.
+const buttons = actions.map((a): ButtonAction => (a.tone === 'outline' ? { ...a, arrow: 'lime' } : a));
 ---
 
 <Band labelledby={headingId} tone="dark" space={space} layered data-component="cta" data-pagefind-ignore>
   <BrandmarkRings on="dark" class="absolute -end-40 -bottom-56 -z-10 aspect-square w-md lg:-end-24 lg:-bottom-72 lg:w-2xl" />
   <Container class="sm:text-center">
     <Heading level={headingLevel} look="heading-2" id={headingId} class="text-inverse">{heading}</Heading>
-    {text && <p class:list={[sectionTextGap, 'font-subheading text-sm lg:text-xl', textTone]}>{text}</p>}
-    <ButtonRow actions={actions} gap="3.5" class="mt-9 *:border-cta-outline-border sm:justify-center" />
+    {
+      text &&
+        (line ? (
+          <p class:list={[textClasses, 'group/line relative w-fit sm:mx-auto']} data-motion data-cta-line>
+            <span aria-hidden="true">/</span>{text}<span
+              aria-hidden="true"
+              class="absolute inset-y-0 start-2 end-0 origin-right bg-band-dark transition-transform duration-1200 ease-cta-line group-data-in-view/line:scale-x-0 motion-reduce:hidden noscript:hidden rtl:origin-left"
+              data-cta-line-cover
+            />
+          </p>
+        ) : (
+          <p class:list={textClasses}>{text}</p>
+        ))
+    }
+    <ButtonRow actions={buttons} gap="3.5" class="mt-9 *:border-cta-outline-border sm:justify-center" />
   </Container>
 </Band>

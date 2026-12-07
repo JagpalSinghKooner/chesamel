@@ -103,6 +103,11 @@
       transform: translateY(110%);
     }
   }
+
+  /* #779: the closing call to action's lime line is uncovered over live's
+     1200ms CSS `ease` (`motion.mjs --text` on /careers/: `::after left
+     1200ms ease`). */
+  --ease-cta-line: ease;
 }
 
 /*
