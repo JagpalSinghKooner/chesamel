@@ -4,12 +4,14 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'nod
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { parse } from 'yaml';
-import { bundleWorkflowFiles, newWriteGrants, refusalWhy, workflowRefusals } from '../.github/agents/harness-push-workflows';
+import { BRANCH_CODE_TRIGGERS, bundleWorkflowFiles, newWriteGrants, refusalWhy, workflowRefusals } from '../.github/agents/harness-push-workflows';
 import { gateComment } from '../.github/agents/harness-push-rules';
 
 // #651 (follow-up from #630): chesamel-maintainer pushes the Harness
 // Developer's branch, and a push by an App token starts workflows, so a
-// workflow running on the branch's own code (push or pull_request) runs before
+// workflow running on the branch's own code (push or pull_request, and since
+// #692 create, delete, pull_request_review, pull_request_review_comment and
+// merge_group) runs before
 // the Project Manager's review. The push job refuses a bundle in which such a
 // file grants itself a write main's copy of the same file doesn't.
 
@@ -32,6 +34,22 @@ test('a push trigger, in each of on:’s shapes, counts as running on the branch
   for (const on of ['on: push\n', 'on: [workflow_dispatch, push]\n', 'on:\n  push:\n    branches: [main]\n']) {
     expect(newWriteGrants({ path: P, branch: wf(on, '  contents: write\n'), main: null }), on).toEqual({ path: P, grants: ['contents'] });
   }
+});
+
+// #692: the Project Manager settled that these triggers count too, with a test
+// for each, in each of on:'s three shapes.
+for (const trigger of ['create', 'delete', 'pull_request_review', 'pull_request_review_comment', 'merge_group']) {
+  test(`a ${trigger} trigger counts as running on the branch’s own code`, () => {
+    for (const on of [`on: ${trigger}\n`, `on: [workflow_dispatch, ${trigger}]\n`, `on:\n  ${trigger}:\n    types: [x]\n`]) {
+      expect(newWriteGrants({ path: P, branch: wf(on, '  contents: write\n'), main: null }), on).toEqual({ path: P, grants: ['contents'] });
+      expect(newWriteGrants({ path: P, branch: wf(on, '', '      issues: write\n'), main: wf(on) }), on).toEqual({ path: P, grants: ['issues'] });
+      expect(newWriteGrants({ path: P, branch: wf(on, '  contents: write\n'), main: wf(on, '  contents: write\n') }), on).toBeNull();
+    }
+  });
+}
+
+test('the triggers that run on the branch’s own code are exactly the settled seven', () => {
+  expect([...BRANCH_CODE_TRIGGERS].sort()).toEqual(['create', 'delete', 'merge_group', 'pull_request', 'pull_request_review', 'pull_request_review_comment', 'push']);
 });
 
 test('an unchanged grant is allowed', () => {

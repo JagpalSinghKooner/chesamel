@@ -3,7 +3,9 @@
 //
 // chesamel-maintainer's token pushes the model's `<n>-<slug>` branch, and a
 // push by an App token starts workflows. A workflow file that runs on the
-// branch's own code (a `push` or `pull_request` trigger) therefore runs before
+// branch's own code (a `push` or `pull_request` trigger, and since #692 a
+// `create`, `delete`, `pull_request_review`, `pull_request_review_comment` or
+// `merge_group` one: BRANCH_CODE_TRIGGERS) therefore runs before
 // the Project Manager has read it, with whatever its own `permissions:` blocks
 // ask for. The repository's default workflow token is already read-only
 // (checked by the Project Manager on 6 Dec 2026, Settings > Actions > General),
@@ -25,8 +27,13 @@
 import { execFileSync } from 'node:child_process';
 import { parse } from 'yaml';
 
-/** The triggers that run a workflow from the branch's own copy. */
-export const BRANCH_CODE_TRIGGERS = ['push', 'pull_request'] as const;
+/**
+ * The triggers that count as running a workflow from the branch's own copy:
+ * `push` and `pull_request` (#651), and since #692 (the Project Manager's
+ * answer, 7 Dec 2026) `create`, `delete`, `pull_request_review`,
+ * `pull_request_review_comment` and `merge_group` too.
+ */
+export const BRANCH_CODE_TRIGGERS = ['push', 'pull_request', 'create', 'delete', 'pull_request_review', 'pull_request_review_comment', 'merge_group'] as const;
 
 /** Everything is granted: covers every scope on `main`, and is a grant of its own on the branch. */
 export const WRITE_ALL = 'write-all';
