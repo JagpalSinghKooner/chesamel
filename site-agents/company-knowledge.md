@@ -22,6 +22,12 @@ Diaries are not loaded. A workflow step writes each Role's Feedback into its Dia
 - What the pull request itself changes is sourced by the pull request (the handoff's **Landed** link). The Reviewer checks the `## Handoff` section of every agent pull request and sends back a claim with no source and no "Unverified:".
 - Deciding chats and local windows follow this too. Nothing checks their comments (ADR-0010, Consequences).
 
+## At parity (#634, ADR-0013 decision 9)
+
+- **Position and size:** a measured difference from live within **2px** (a width, height, padding, margin, gap, font size, line height or offset, at any width) is a match. 1px or 2px off opens no follow-up, is no send-back and needs no `docs/changes-from-live.md` row. 3px or more is a difference as before.
+- **Colours and text:** no tolerance. Colours and text must match exactly.
+- **Follow-ups that park** (ADR-0013 decisions 7 and 8): every follow-up from a Harness Developer pull request, and any follow-up three or more follow-ups deep, opens labelled `parked`, never in the frontier, until it is promoted (#637).
+
 ## Lessons for every Role
 
 No Lessons yet. Lessons that apply to every Role arrive here through Consolidation (#26), and only once the Project Manager approves them (ADR-0003).
