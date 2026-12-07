@@ -230,6 +230,10 @@ async function cleanup(verdict: Verdict) {
       await post(`/issues/${plan.number}/comments`, { body: plan.body });
       return console.log(`Listed the problems already on main on the cleanup ticket #${plan.number}`);
     }
+    // As watch-apply.ts does for its label: create it first, a 422 meaning it exists.
+    await post('/labels', { name: CLEANUP_LABEL, color: 'c5def5', description: 'Problems already on main the Reviewer found (#789)' }).catch((e: { status?: number }) => {
+      if (e.status !== 422) throw e;
+    });
     const issue = await post<{ number: number }>('/issues', { title: plan.title, body: plan.body, labels: plan.labels });
     console.log(`Opened the cleanup ticket #${issue.number} for the problems already on main`);
   } catch (e) {
