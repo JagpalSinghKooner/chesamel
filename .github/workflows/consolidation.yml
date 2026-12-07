@@ -22,7 +22,9 @@ name: Consolidation
 #             chesamel-bot. Its success marks a run; a red run (cap, failed
 #             run, broken answer) posts nothing and the next check tries
 #             again (Q99). A repeat's citation that isn't open in this run
-#             is dropped, never failing it (#323's Q2).
+#             is dropped, never failing it (#323's Q2). A repeat naming an
+#             open ticket with the same cause comments there instead of
+#             opening one (#635).
 #     alert:  a failed run opens one `consolidation-failed` + `needs-human`
 #             issue, or comments on the open one; a successful Apply comments
 #             on it (#323's Q3). It holds nothing and retries nothing.
@@ -75,6 +77,10 @@ jobs:
       # #476: the run's one date (YYYY-MM-DD, UTC), so the model job and Apply
       # apply #356's 30-day rule on the same day even across midnight.
       today: ${{ steps.due.outputs.today }}
+      # #635: the open tickets (the Project Manager's and chesamel-bot's) the
+      # model may name as a repeat's `existing`, as one line of JSON, since the
+      # model job holds no token to read issues.
+      open_tickets: ${{ steps.due.outputs.open_tickets }}
     steps:
       # docs/agents/hiccups (#285): the check reads the open hiccups on main.
       # Cone mode also brings the files directly in docs/agents/ (the old
@@ -148,6 +154,7 @@ jobs:
           DIARIES: ${{ needs.decide.outputs.diaries }}
           CLOSED_HICCUPS: ${{ needs.decide.outputs.closed_hiccups }}
           TODAY: ${{ needs.decide.outputs.today }}
+          OPEN_TICKETS: ${{ needs.decide.outputs.open_tickets }}
           OUT: .site-agent/context.md
         # No `diaries` branch yet (#285): DIARIES is empty, the batch is empty
         # and a run started for logged problems alone still writes its context.
@@ -164,6 +171,7 @@ jobs:
           DIARIES: ${{ needs.decide.outputs.diaries }}
           CLOSED_HICCUPS: ${{ needs.decide.outputs.closed_hiccups }}
           TODAY: ${{ needs.decide.outputs.today }}
+          OPEN_TICKETS: ${{ needs.decide.outputs.open_tickets }}
         run: node .github/agents/consolidation-tools.ts
 
       - name: Consolidation
