@@ -24,7 +24,7 @@
 // priorities, gate tickets and circles ("one area" is its judgement), and the
 // apply job checks each against GitHub before acting.
 
-import { BOT, CHANGE_REQUEST, IN_PROGRESS, NEEDS_HUMAN, NEEDS_INFO, PARKED, PROJECT_MANAGER, isTrusted, roleOf, roleTitle, roleWorkflow } from './engine.ts';
+import { AGENT_PR, BOT, CHANGE_REQUEST, IN_PROGRESS, NEEDS_HUMAN, NEEDS_INFO, PARKED, PROJECT_MANAGER, isTrusted, roleOf, roleTitle, roleWorkflow, ticketOf } from './engine.ts';
 import { quietAllMentions } from './coordinator-rules.ts';
 
 export const WATCH_FAILED = 'watch-failed';
@@ -158,6 +158,17 @@ export function stalledComment(what: string): string {
 }
 
 // ---------------------------------------------------------------- merged
+
+/**
+ * #681: the ticket a merged pull request names for `watch`, or null. Only a
+ * pull request labelled \`agent-pr\` (its \`Ticket: #<n>\` line, else its \`<n>-\`
+ * branch) or one whose body carries a \`Ticket: #<n>\` line counts: a \`<n>-\`
+ * branch name alone never closes a ticket.
+ */
+export function mergedTicketOf(p: { body: string | null; head: { ref: string }; labels?: { name: string }[] }): number | null {
+  if ((p.labels ?? []).some((l) => l.name === AGENT_PR)) return ticketOf(p.body, p.head.ref);
+  return ticketOf(p.body);
+}
 
 export interface MergedFacts {
   number: number;
