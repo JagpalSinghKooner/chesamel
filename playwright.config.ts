@@ -7,10 +7,14 @@ const PORT = Number(process.env.PORT ?? 4321);
 // Set BASE_URL to test a deployed site (a Preview) instead of a local build.
 const BASE_URL = process.env.BASE_URL;
 
+// NO_WEB_SERVER=1 runs specs that never visit the site (the engine's) with no
+// build or server: ci.yml sets it when a pull request touches only those (#792).
+const NO_WEB_SERVER = process.env.NO_WEB_SERVER === '1';
+
 // Fail at once, naming the holder, when another process holds PORT (#180), instead
 // of waiting out the web server's timeout. Only in the main process: each worker
 // loads this file too, while our own server holds the port.
-if (!BASE_URL && process.env.TEST_WORKER_INDEX === undefined) {
+if (!BASE_URL && !NO_WEB_SERVER && process.env.TEST_WORKER_INDEX === undefined) {
   const problem = portProblem(PORT);
   if (problem) {
     console.error(problem);
@@ -35,7 +39,7 @@ export default defineConfig({
   // with Cloudflare Pages' rules (_redirects, /x to /x/, 404.html) so they see
   // what a Preview will serve. Never reuse a server already on the port: it may
   // be a stale build or the dev server.
-  webServer: BASE_URL
+  webServer: BASE_URL || NO_WEB_SERVER
     ? undefined
     : {
         command: `npm run build && npm run serve -- ${PORT}`,
