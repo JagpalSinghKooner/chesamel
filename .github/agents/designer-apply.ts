@@ -32,7 +32,8 @@
 // screenshots, the error quoted with markers and @mentions neutralised.
 
 import { existsSync, readFileSync, statSync } from 'node:fs';
-import { waitForLimit, waitsSoFar } from './usage-limit-github.ts';
+import { waitForApiLimit, waitForLimit, waitsSoFar } from './usage-limit-github.ts';
+import { MODEL_JOBS } from './usage-limit.ts';
 import { BOT, IN_PROGRESS, NEEDS_HUMAN, NEEDS_INFO, PROJECT_MANAGER, parentDone, whichCap } from './engine.ts';
 import { decode, render } from './run-summary.ts';
 import { blockedAnswerText, blockedReason } from './required-steps.ts';
@@ -148,6 +149,12 @@ async function main() {
   if (limit.do === 'escalate') return stop(limit.why);
   const capHit = whichCap(env('CAP'), env('RESULT'), Number(env('MINUTES') || 0), DESIGNER_TIMEOUT_MINUTES);
   if (capHit) return stop(capHit === 'turns' ? 'it hit the turn cap (80, Q75).' : `it hit the time cap (${DESIGNER_TIMEOUT_MINUTES} minutes, Q75).`);
+  // #569: a work job that failed on GitHub's API limit waits as a builder's does (#435).
+  if (env('RESULT') === 'failure') {
+    const apiLimit = await waitForApiLimit({ waits: waitsSoFar(env('WAITS')), workflow: 'role-designer.yml', subject: ticket, mode: 'build', who: `The Designer's run on #${ticket}`, commentOn: [ticket], run, workJob: MODEL_JOBS.designer });
+    if (apiLimit.do === 'wait') return;
+    if (apiLimit.do === 'escalate') return stop(apiLimit.why);
+  }
   if (env('RESULT') !== 'success') return stop('it failed before it answered.');
   if (blocked.length) return stop(blockedReason(blocked));
   const file = env('OUTPUT_FILE');

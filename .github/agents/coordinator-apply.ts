@@ -51,7 +51,8 @@ import {
   type Related,
 } from './coordinator-rules.ts';
 import { askHead } from './audience-github.ts';
-import { waitForLimit, waitsSoFar } from './usage-limit-github.ts';
+import { waitForApiLimit, waitForLimit, waitsSoFar } from './usage-limit-github.ts';
+import { MODEL_JOBS } from './usage-limit.ts';
 import { HttpError, all, api, labels, post, type Issue } from './github.ts';
 
 const env = (k: string) => process.env[k] ?? '';
@@ -142,6 +143,12 @@ async function main() {
   if (limit.do === 'wait') return;
   if (limit.do === 'escalate') return stop(limit.why);
   if (capHit) return stop(capHit === 'turns' ? 'it hit the turn cap (80, Q62).' : `it hit the time cap (${COORDINATOR_TIMEOUT_MINUTES} minutes, Q62).`);
+  // #569: a work job that failed on GitHub's API limit waits as a builder's does (#435).
+  if (env('RESULT') === 'failure') {
+    const apiLimit = await waitForApiLimit({ waits: waitsSoFar(env('WAITS')), workflow: 'role-coordinator.yml', subject: ticket, mode, who: `The Coordinator's ${mode} run on #${ticket}`, commentOn: [ticket], run, workJob: MODEL_JOBS.coordinator });
+    if (apiLimit.do === 'wait') return;
+    if (apiLimit.do === 'escalate') return stop(apiLimit.why);
+  }
   if (env('RESULT') !== 'success') return stop('it failed before it answered.');
   // #266: Required steps belong to mode `check` only (#171 Q1), so a refused
   // Preview command in a split run (which never needed one) stops nothing.

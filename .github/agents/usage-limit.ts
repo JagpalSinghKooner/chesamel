@@ -21,7 +21,8 @@
 // as the API limit only when both agree: chesamel-bot's free `rate_limit`
 // reading shows 0 left with the reset still ahead, and the work job's log says
 // `API rate limit exceeded` (apiLimitPlan). The MAX_WAITS cap is shared
-// between both reasons: `waits` counts every wait of the run.
+// between both reasons: `waits` counts every wait of the run. #569: review,
+// Coordinator and Designer runs take the same path (usage-limit-github.ts).
 
 import { NEEDS_HUMAN, NEEDS_INFO } from './engine.ts';
 
@@ -30,6 +31,18 @@ export const MARGIN_MINUTES = 5;
 /** A GitHub-hosted job runs at most 360 minutes; the wait job needs a few for itself. */
 export const MAX_WAIT_MINUTES = 345;
 export const WAIT_MARK = '<!-- usage-limit-wait -->';
+
+/** The job a builder's Report job closes out, by name, in this workflow run (#435). */
+export const WORK_JOB = 'Work the ticket';
+
+/**
+ * #569: the model job each other close-out reads, by name: review.yml's
+ * `verdict` closes out `Review`, role-coordinator.yml's `apply` `Coordinate`,
+ * role-designer.yml's `apply` `Design`. Kept here, not in
+ * usage-limit-github.ts, so a test can import them without loading github.ts,
+ * which throws with no GITHUB_TOKEN.
+ */
+export const MODEL_JOBS = { review: 'Review', coordinator: 'Coordinate', designer: 'Design' } as const;
 
 /** The workflows that wait (decision 5), with the modes each may be started in. */
 export const WAITING_WORKFLOWS: Record<string, readonly string[]> = {

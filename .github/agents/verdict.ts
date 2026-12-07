@@ -37,7 +37,8 @@ import { decode, renderBlocked } from './run-summary.ts';
 import { blockedReason } from './required-steps.ts';
 import { writeEntry } from './diary.ts';
 import { countedFetch } from './call-count.ts';
-import { waitForLimit, waitsSoFar } from './usage-limit-github.ts';
+import { waitForApiLimit, waitForLimit, waitsSoFar } from './usage-limit-github.ts';
+import { MODEL_JOBS } from './usage-limit.ts';
 import {
   AGENT_REVIEW,
   BOT_APP,
@@ -148,6 +149,12 @@ async function main() {
     const limit = await waitForLimit({ finalMessage: decode(env('SUMMARY'))?.finalMessage, waits: waitsSoFar(env('WAITS')), workflow: 'review.yml', subject: number, mode: 'review', head: sha, who: `The \`Agent review\` of ${sha.slice(0, 7)}`, commentOn: [number], run });
     if (limit.do === 'wait') return;
     if (limit.do === 'escalate') limitWhy = limit.why;
+    // #569: a review job that failed on GitHub's API limit waits as a builder's does (#435).
+    if (limit.do === 'none' && !whichCap(env('CAP'), env('RESULT'), Number(env('MINUTES') || 0), REVIEW_TIMEOUT_MINUTES) && env('RESULT') === 'failure') {
+      const apiLimit = await waitForApiLimit({ waits: waitsSoFar(env('WAITS')), workflow: 'review.yml', subject: number, mode: 'review', head: sha, who: `The \`Agent review\` of ${sha.slice(0, 7)}`, commentOn: [number], run, workJob: MODEL_JOBS.review });
+      if (apiLimit.do === 'wait') return;
+      if (apiLimit.do === 'escalate') limitWhy = apiLimit.why;
+    }
   }
   let j = judge();
   const heads = await history();

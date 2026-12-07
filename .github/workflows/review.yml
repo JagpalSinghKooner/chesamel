@@ -368,6 +368,7 @@ jobs:
           WAITS: ${{ inputs.waits }} # #322
           GITHUB_TOKEN: ${{ steps.token.outputs.token }}
           DISPATCH_TOKEN: ${{ github.token }}
+          JOB_TOKEN: ${{ github.token }} # #569: actions read, the Review job's log for GitHub's API limit
           GO: ${{ needs.gate.outputs.go }}
           PR_NUMBER: ${{ needs.gate.outputs.pr }}
           SHA: ${{ needs.gate.outputs.sha }}
