@@ -310,6 +310,17 @@
      with the Slider's 16px row padding, so the band pads the rest. */
   --spacing-delivery-models-tiles: clamp(2rem, calc(2rem + (100vw - 48rem) * 34 / 480), 4.125rem);
   --spacing-delivery-models-end: calc(clamp(2.875rem, calc(2.875rem + (100vw - 48rem) * 59 / 480), 6.5625rem) - 1rem);
+  /* Ticket 562: Our Team's intro from 1024px, as live's (a Playwright read of
+     /who-we-are/our-team/ at 768, 1024, 1248, 1300, 1407, 1408 and 1440px,
+     7 Dec 2026). Live's heading and text are a wrapping flex row
+     (`flex-wrap: wrap; align-items: center`), the heading `flex: 0 1 48%`
+     and the text `0 1 47%`, 5vw apart up to 64px both ways (51.2px at
+     1024px, 62.4px at 1248px, 64px from 1280px). They fit on one line only
+     once the row is 1280px wide (1408px on live), centred on each other;
+     narrower, the text wraps under the heading. */
+  --container-intro-row-title: 48%;
+  --container-intro-row-text: 47%;
+  --spacing-intro-row: min(5vw, 4rem);
 }
 
 /*
