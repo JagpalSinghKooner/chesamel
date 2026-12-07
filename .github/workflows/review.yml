@@ -90,6 +90,60 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ github.token }}
 
+  # #794: a CI attempt that passed after the attempt before it failed (the
+  # gate's one re-run, Q7) had a flaky test. This job opens one role:developer
+  # ticket per test that failed there, or comments on the open one. The job's
+  # own token reads the attempts, jobs and annotations; chesamel-bot's opens
+  # the ticket and adds `ready-for-agent` last, so the forwarder starts it.
+  # Rules in flaky-rules.ts.
+  flaky:
+    name: Flaky tests
+    if: github.event_name == 'workflow_run' && github.event.workflow_run.run_attempt > 1 && github.event.workflow_run.conclusion == 'success'
+    runs-on: ubuntu-latest
+    timeout-minutes: 70
+    environment: agents
+    permissions:
+      actions: read # the run's attempts and jobs
+      checks: read # the failed jobs' annotations
+    steps:
+      - id: token
+        uses: actions/create-github-app-token@v3
+        with:
+          app-id: ${{ secrets.CHESAMEL_BOT_APP_ID }}
+          private-key: ${{ secrets.CHESAMEL_BOT_PRIVATE_KEY }}
+          permission-issues: write
+
+      - name: API budget at the start (#433)
+        if: always() && steps.token.outputs.token != ''
+        uses: JagpalSinghKooner/chesamel/.github/actions/api-budget@main
+        with:
+          token: ${{ steps.token.outputs.token }}
+          app: ${{ steps.token.outputs.app-slug }}
+          when: start
+
+      - uses: actions/checkout@v7
+        with:
+          ref: main
+          persist-credentials: false
+          sparse-checkout: .github/agents
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .node-version
+
+      - run: node .github/agents/flaky.ts
+        env:
+          GITHUB_TOKEN: ${{ steps.token.outputs.token }}
+          JOB_TOKEN: ${{ github.token }}
+
+      - name: API budget at the end (#433)
+        if: always() && steps.token.outputs.token != ''
+        uses: JagpalSinghKooner/chesamel/.github/actions/api-budget@main
+        with:
+          token: ${{ steps.token.outputs.token }}
+          app: ${{ steps.token.outputs.app-slug }}
+          when: end
+
   gate:
     name: Gate
     # The sweep starts its runs with GITHUB_TOKEN, so their actor is

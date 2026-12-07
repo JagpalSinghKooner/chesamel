@@ -20,6 +20,10 @@
 // #465: the status job writes with chesamel-ops (.github/agents/apps.ts), so
 // the line shows both Apps, one line each, and warns under 500 for either.
 // Until chesamel-ops exists its line says so, and its jobs spend chesamel-bot's.
+//
+// #794: beside it, the median push-to-merge time of the last 20 merged agent
+// pull requests, also above the compared sections, so a new median alone
+// never edits the issue; any other change writes the current one.
 
 //
 // #636 (ADR-0013, Q18): the Project Manager's one dashboard. Needs you is
@@ -175,6 +179,12 @@ export interface StatusInput {
    * sets it; left out, the line is too.
    */
   stored?: Stored;
+  /**
+   * #794: the median push-to-merge time of the last 20 merged agent pull
+   * requests (pushToMerge), null when the read failed or found none. status.ts
+   * always sets it; left out, the line is too.
+   */
+  speed?: Speed | null;
 }
 
 // ---------------------------------------------------------------- formatting
@@ -344,10 +354,50 @@ export function sections(input: StatusInput): string {
   ].join('\n\n');
 }
 
-export function body(sectionsText: string, updated: string, api?: Budget | null, opsApi?: OpsBudget, stored?: Stored): string {
+export function body(sectionsText: string, updated: string, api?: Budget | null, opsApi?: OpsBudget, stored?: Stored, speed?: Speed | null): string {
   const line = api === undefined ? '' : `${apiLine(api, opsApi)}\n\n`;
+  // #794: beside the API line, above the compared sections, so a new median alone never edits the issue.
+  const fast = speed === undefined ? '' : `${speedLine(speed)}\n\n`;
   const kept = stored === undefined ? '' : `${storedLine(stored)}\n`;
-  return `_Last updated ${when(updated)}. Kept current by \`status.yml\`; it never comments._\n\n${line}${kept}${MARKER}\n\n${sectionsText}\n`;
+  return `_Last updated ${when(updated)}. Kept current by \`status.yml\`; it never comments._\n\n${line}${fast}${kept}${MARKER}\n\n${sectionsText}\n`;
+}
+
+// ---------------------------------------------------------------- review speed (#794)
+
+/** How many merged agent pull requests the median covers. */
+export const SPEED_PRS = 20;
+
+/** A merged `agent-pr` pull request: its last push (its head commit's date) and its merge. */
+export interface SpeedPull {
+  number: number;
+  pushedAt: string;
+  mergedAt: string;
+}
+
+/** The median push-to-merge minutes and how many pull requests it covers. */
+export interface Speed {
+  minutes: number;
+  count: number;
+}
+
+/**
+ * The median minutes from last push to merge of the newest `n` merged, by
+ * merge time, rounded to a whole minute; null with none. A push dated after
+ * the merge (a clock skew) counts as 0.
+ */
+export function pushToMerge(prs: SpeedPull[], n = SPEED_PRS): Speed | null {
+  const newest = [...prs].sort((a, b) => Date.parse(b.mergedAt) - Date.parse(a.mergedAt)).slice(0, n);
+  if (!newest.length) return null;
+  const minutes = newest.map((p) => Math.max(0, (Date.parse(p.mergedAt) - Date.parse(p.pushedAt)) / 60_000)).sort((a, b) => a - b);
+  const mid = Math.floor(minutes.length / 2);
+  const median = minutes.length % 2 ? minutes[mid] : (minutes[mid - 1] + minutes[mid]) / 2;
+  return { minutes: Math.round(median), count: newest.length };
+}
+
+/** The speed line (#794). */
+export function speedLine(speed: Speed | null): string {
+  if (!speed) return 'Push to merge: no merged agent pull request read.';
+  return `Push to merge: median ${speed.minutes} min over the last ${speed.count} merged agent pull request${speed.count === 1 ? '' : 's'}.`;
 }
 
 /**
@@ -400,7 +450,7 @@ export function nextBody(old: string | null | undefined, input: StatusInput): st
   // #458: new stored values are kept even when the sections read the same, or
   // the next run would read them again.
   const kept = input.stored !== undefined && storedLineOf(old) !== storedLine(input.stored);
-  return sectionsOf(old) === now.trim() && !warning && !kept ? null : body(now, input.now, input.api, input.opsApi, input.stored);
+  return sectionsOf(old) === now.trim() && !warning && !kept ? null : body(now, input.now, input.api, input.opsApi, input.stored, input.speed);
 }
 
 // ---------------------------------------------------------------- reading less (#434)
