@@ -62,10 +62,16 @@ export interface RoleRun {
   url: string;
 }
 
-/** The newest Role run for ticket `n`, read from run names (`<Role>: <mode> #<n>`), or null. */
+/**
+ * A Coordinator `refresh` (#633) holds its stale ticket's slot too, so its runs
+ * count as the ticket's, by run name `Coordinator: refresh #<n>`.
+ */
+export const REFRESH_RUN = 'Coordinator: refresh';
+
+/** The newest Role run for ticket `n`, read from run names (`<Role>: <mode> #<n>`, or a refresh's), or null. */
 export function latestRun(runs: RoleRun[], n: number): RoleRun | null {
   const names = SLOT_ROLES.map(roleTitle).join('|');
-  const re = new RegExp(`^(?:${names}): [a-z-]+ #${n}$`);
+  const re = new RegExp(`^(?:(?:${names}): [a-z-]+|${REFRESH_RUN}) #${n}$`);
   return runs.filter((r) => re.test(r.title)).sort((a, b) => b.createdAt.localeCompare(a.createdAt))[0] ?? null;
 }
 
@@ -75,7 +81,8 @@ export function latestRun(runs: RoleRun[], n: number): RoleRun | null {
  * run-name). The ticket keeps its slot while it waits, so it isn't stalled.
  */
 export function limitWait(runs: RoleRun[], n: number): RoleRun | null {
-  const files = SLOT_ROLES.map((r) => roleWorkflow(r).replace(/\./g, '\\.')).join('|');
+  // #633: role-coordinator.yml's wait is a refresh's, the only Coordinator mode holding a slot.
+  const files = [...SLOT_ROLES, 'coordinator'].map((r) => roleWorkflow(r).replace(/\./g, '\\.')).join('|');
   const re = new RegExp(`^Usage limit wait: (?:${files}) #${n}$`);
   return runs.filter((r) => re.test(r.title) && r.status !== 'completed').sort((a, b) => b.createdAt.localeCompare(a.createdAt))[0] ?? null;
 }
