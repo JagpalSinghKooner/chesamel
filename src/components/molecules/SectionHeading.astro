@@ -29,6 +29,9 @@
 //            models", "+ Why Us", "Our values", ticket 297); join, 2vw up to 24px
 //            (`joinTextGap`), as "+ Join us"; listing, 24px, as
 //            "Key industries"; flush, none, as an Industry's "Related Posts"
+//   offWhite  on a dark band, the heading in live's off-white
+//            (`heading-on-dark`) rather than white, as an Industry's
+//            experience heading and a dark Case Study slider's (#774)
 // Classes passed go on the <hgroup>.
 import Heading from '../atoms/Heading.astro';
 import { leadingPlus } from '../lib/tone';
@@ -47,10 +50,12 @@ interface Props {
   layout?: HeadingLayout;
   size?:'heading-2' | 'quote';
   textGap?: TextGap;
+  offWhite?: boolean;
   class?: string;
 }
 
-const { id, heading, eyebrow, text, level = 2, tone = 'light', eyebrowLook = 'subheading', layout = 'stack', size = 'heading-2', textGap = 'normal', class: className } = Astro.props;
+const { id, heading, eyebrow, text, level = 2, tone = 'light', eyebrowLook = 'subheading', layout = 'stack', size = 'heading-2', textGap = 'normal', offWhite = false, class: className } = Astro.props;
+const headingColour = tone === 'light' ? undefined : tone === 'dark' && offWhite ? 'text-heading-on-dark' : 'text-inverse';
 const eyebrowColours = { light: undefined, dark: 'text-muted-on-dark', indigo: 'text-label-on-indigo' };
 const hasActions = Astro.slots.has('actions');
 // A heading written "+ Join us" shows its plus in Indigo, as live, unread.
@@ -81,7 +86,7 @@ const rowClass = row
 <Row {...((hasActions || row) && { class: rowClass })}>
   <hgroup class:list={[row && 'contents', intro && 'lg:grid lg:items-center lg:gap-16 2xl:grid-cols-2', className]}>
     {eyebrow && <p class={cn(eyebrowLook === 'caption' ? looks.caption : 'font-subheading', eyebrowColours[tone], intro && '2xl:col-span-2')}>{eyebrow}</p>}
-    <Heading level={level} look="heading-2" id={id} class:list={[eyebrow && (eyebrowLook === 'caption' ? 'mt-2' : 'mt-3'), size === 'quote' && 'text-3xl leading-none lg:text-5xl', tone !== 'light' && 'text-inverse', rowTitle]}>{plus && <span aria-hidden="true" class="text-emphasis">+{' '}</span>}{headingText}</Heading>
+    <Heading level={level} look="heading-2" id={id} class:list={[eyebrow && (eyebrowLook === 'caption' ? 'mt-2' : 'mt-3'), size === 'quote' && 'text-3xl leading-none lg:text-5xl', headingColour, rowTitle]}>{plus && <span aria-hidden="true" class="text-emphasis">+{' '}</span>}{headingText}</Heading>
     {text && <p class:list={[!row && textGaps[textGap], !row && !hasActions && 'max-w-3xl', rowText, tone === 'dark' && 'text-muted-on-dark', tone === 'indigo' && 'text-body-on-indigo']}>{text}</p>}
   </hgroup>
   {/* In a row with no buttons there is no box, so the text ends on the gutter, as live's (ticket 561). */}

@@ -6,7 +6,8 @@
 // Study pages ("Our Related Case Studies") and the Podcast page.
 //
 // Dark, its controls are live's (#602): 10% grey boxes, 20% hovered, and a
-// grey "1 / 2" counter with the current number off-white, from 768px.
+// grey "1 / 2" counter with the current number off-white, from 768px. Its
+// heading is live's off-white too, not white (#774).
 //
 // Built on SliderBand and its Slider, which works by keyboard, touch and
 // right to left, and scrolls natively without JavaScript. Other pages' cards,
@@ -39,7 +40,7 @@ interface Props {
 const { caseStudies, heading, eyebrow, text, actions, tone = 'dark', headingLevel = 2, id = 'case-study-slider', markNew = false, space } = Astro.props;
 ---
 
-<SliderBand id={`${id}-heading`} heading={heading} eyebrow={eyebrow} text={text} level={headingLevel} actions={actions} tone={tone} space={space} look="box" data-component="case-study-slider" data-pagefind-ignore>
+<SliderBand id={`${id}-heading`} heading={heading} eyebrow={eyebrow} text={text} level={headingLevel} actions={actions} tone={tone} space={space} look="box" offWhite={tone === 'dark'} data-component="case-study-slider" data-pagefind-ignore>
   {
     caseStudies.map((caseStudy) => (
       <SliderItem class="md:basis-1/2">

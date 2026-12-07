@@ -62,7 +62,7 @@ const trail = [home, { label: 'Industries', href: '/industries/' }, { label: tit
     </div>
     <div class="mx-auto max-w-7xl px-5 pt-16 pb-16 text-muted-on-dark sm:px-6 lg:pb-28 xl:mx-0 xl:max-w-none xl:ps-0 xl:pe-16 xl:pt-28">
       <div class="xl:max-w-2xl">
-        <SectionHeading id="experience" heading={experience.heading} eyebrow={experience.eyebrow} tone="dark" />
+        <SectionHeading id="experience" heading={experience.heading} eyebrow={experience.eyebrow} tone="dark" offWhite />
         {/* The first paragraph sits under the heading on Tailwind's steps nearest live's 3vw, up to 40px (#482, ADR-0015), the next 16px under it. */}
         {experience.paragraphs.map((p, i) => <p class={i === 0 ? 'mt-3 md:mt-6 lg:mt-8 xl:mt-10' : 'mt-4'}>{p}</p>)}
         <div class="mt-8"><Button href="/contact/" tone="primary">Let's Chat</Button></div>

@@ -49,6 +49,7 @@ export const roleGroups: RoleGroup[] = [
       { swatch: 'bg-inverse', use: 'Text on dark and coloured fills' },
       { swatch: 'bg-slider-count-total-on-dark', use: 'A dark Case Study slider’s counter: its " / " and total (ticket 602)' },
       { swatch: 'bg-slider-control-on-dark', use: 'A dark Case Study slider’s arrows and current number (ticket 602)' },
+      { swatch: 'bg-heading-on-dark', use: 'An Industry’s experience heading and a dark Case Study slider’s heading, live’s off-white (ticket 774)' },
       { swatch: 'bg-body-on-dark', use: 'Body text on dark bands' },
       { swatch: 'bg-muted-on-dark', use: 'Quiet text on dark bands' },
       { swatch: 'bg-emphasis-on-dark', use: 'Indigo text on dark bands: a Podcast guest’s name (#44)' },
