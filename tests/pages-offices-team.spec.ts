@@ -2,18 +2,18 @@
 // the team filter, What We Do's Pillar tabs and the open roles.
 import { test, expect } from '@playwright/test';
 
-test('the contact page lists the UK, Qatar and Saudi Arabia offices with address and phone', async ({ page }) => {
+// The Office cards show no phone, as live's (ticket 566): only the London band does.
+test('the contact page lists the UK, Qatar and Saudi Arabia offices with their address, and the UK phone', async ({ page }) => {
   await page.goto('/contact/');
   const offices = page.locator('[data-office-list]');
-  for (const [country, street, phone] of [
-    ['UK', '29 Lincoln’s Inn Fields', '+44 203 371 8331'],
-    ['Qatar', 'Burj Alfardan', '+974 40078422'],
-    ['Saudi Arabia', 'Samama Tower', '+966 011 2432 694'],
+  for (const [country, street] of [
+    ['UK', '29 Lincoln’s Inn Fields'],
+    ['Qatar', 'Burj Alfardan'],
+    ['Saudi Arabia', 'Samama Tower'],
   ]) {
-    const office = offices.locator(`[data-office="${country}"]`);
-    await expect(office.locator('address')).toContainText(street);
-    await expect(office.getByRole('link', { name: phone })).toHaveAttribute('href', /^tel:\+\d+$/);
+    await expect(offices.locator(`[data-office="${country}"]`).locator('address')).toContainText(street);
   }
+  await expect(offices.locator('[data-office="UK"]').getByRole('link', { name: '+44 203 371 8331' })).toHaveAttribute('href', /^tel:\+\d+$/);
 });
 
 test('Our Team starts on Founders, filters by team and pages 8 at a time', async ({ page }) => {

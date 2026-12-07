@@ -1,11 +1,12 @@
 ---
 // One Office card on Contact's dark "Our Other Locations" band, as on live:
-// photo, then the name with an arrow box beside it, the address by a map pin,
-// and the phone as a tap-to-call link. An <article> with an <address>.
+// photo, then the name with an arrow box beside it and the address by a map
+// pin. An <article> with an <address>. No phone row, as live's cards show none
+// (ticket 566, the Project Manager's answer of 6 Dec: "Remove, as live.").
 // As live (ticket 366, the Project Manager's answer of 29 Nov in
 // docs/changes-from-live.md): every card shows the arrow box, and only Qatar's
 // card is a link, to `qatarLink`. Its name carries the link, stretched over
-// the whole card, so the phone stays a link of its own (no link inside a link).
+// the whole card.
 // Icons as live paints them on every card, linked or not: the map pin Indigo
 // (`text-emphasis`) and the arrow dark grey (`text-heading`).
 // Sizes as live (ticket 565): the name is Heading 3 (30px/33px, 24.44px on
@@ -20,7 +21,6 @@ import Icon from '../atoms/Icon.astro';
 import { brandCard, brandCardContent } from '../lib/card';
 import { focusOutline } from '../lib/button';
 import type { HeadingLevel } from '../lib/heading';
-import { telHref } from '../lib/links';
 import { qatarLink } from '../../data/site';
 import type { Office } from '../../content/pages';
 
@@ -53,13 +53,5 @@ const href = office.data.countryCode === 'QA' ? qatarLink.href : undefined;
         {office.data.address.map((line) => <span class="block">{line}</span>)}
       </address>
     </div>
-    {
-      office.data.phone && (
-        <p class="flex gap-3 text-base">
-          <Icon name="smartphone" class="mt-0.5 size-5 shrink-0 text-emphasis" />
-          <a href={telHref(office.data.phone)} class="relative underline-offset-4 hover:underline">{office.data.phone}</a>
-        </p>
-      )
-    }
   </CardContent>
 </Card>
