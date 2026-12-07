@@ -217,6 +217,7 @@ test('every job running gh on the job token is found', () => {
       'role-content-writer.yml:usage-limit',
       'role-coordinator.yml:apply',
       'role-coordinator.yml:preview',
+      'role-coordinator.yml:request-done',
       'role-coordinator.yml:usage-limit',
       'role-designer.yml:apply',
       'role-designer.yml:usage-limit',

@@ -92,7 +92,7 @@ const rows = {
                 <MarqueeItem aria-hidden={copy === 1 ? 'true' : undefined} class="w-60 ps-6 sm:w-64 lg:w-52">
                   <div class="group/photo relative overflow-hidden border border-border transition-colors duration-300 ease-team-photo hover:bg-team-photo-hover" data-join-us-photo>
                     <BrandmarkRings on="photo" spin class="pointer-events-none absolute start-1/12 top-1/6 aspect-square w-7/5 opacity-0 transition-opacity duration-300 ease-team-photo group-hover/photo:opacity-100" />
-                    <img src={member.data.photo.src} alt={copy === 0 ? member.data.name : ''} loading="lazy" class="relative aspect-185/207 w-full object-cover p-1" />
+                    <img src={member.data.photo.src} alt={copy === 0 ? member.data.photo.alt : ''} loading="lazy" class="relative aspect-185/207 w-full object-cover p-1" />
                     <div class="absolute inset-x-0 bottom-0 p-5 text-inverse opacity-0 transition-opacity duration-300 ease-team-photo group-hover/photo:opacity-100" data-join-us-caption>
                       <Heading level={3} class="text-lg font-medium">{member.data.name}</Heading>
                       <p class="mt-1 text-sm font-medium">/ {member.data.role}</p>
