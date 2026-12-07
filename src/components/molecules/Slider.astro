@@ -45,12 +45,17 @@ interface Props {
   // with the current number off-white, shown from 768px. outline (default):
   // square outlined boxes.
   look?: 'outline' | 'box';
+  // Dark boxes only. false: no counter between the arrows, as live's Contact
+  // "Our Other Locations" slider (#815, `shots.mjs /contact/`), whose grey
+  // boxes sit side by side after the track.
+  counter?: boolean;
   class?: string;
 }
 
-const { labelledby, label, tone = 'light', options, rowClass, orientation = 'horizontal', controls = true, look = 'outline', class: className } = Astro.props;
+const { labelledby, label, tone = 'light', options, rowClass, orientation = 'horizontal', controls = true, look = 'outline', counter = true, class: className } = Astro.props;
 const dark = tone === 'dark';
 const box = dark && look === 'box';
+const showCount = !box || counter;
 // Light: live's sliders stop with a slide at the start, so five slides with
 // two in view have four positions, "1 / 4" (ticket 392). Embla's default centres
 // each slide, which gives five.
@@ -64,13 +69,15 @@ const opts: EmblaOptionsType | undefined = dark && !box ? options : { align: 'st
 // the same when there is nowhere to go.
 // Dark boxes (#602, `motion.mjs /industries/finance/`): live's
 // custom-swiper-button, grey 217,219,222 at 10%, 20% hovered, over 0.3s ease,
-// the same live boxes as the Industry step slider's (ticket 506). The
+// the same live boxes as the Industry step slider's (ticket 506). The arrows
+// stay off-white on hover, as live's (#815, `motion.mjs /contact/` and
+// `/industries/finance/`), over the Button's own hover colour. The
 // disabled end looks the same, as live's (`shots.mjs /industries/finance/`).
 const control = box
   ? [
       brandButton,
       focusOutline,
-      'static my-0 size-11 shrink-0 justify-center rounded-xs border-0 bg-arrow-box-on-dark text-slider-control-on-dark font-normal shadow-none transition-colors duration-300 ease-card hover:bg-arrow-box-on-dark-hover focus-visible:outline-inverse disabled:cursor-default disabled:opacity-100',
+      'static my-0 size-11 shrink-0 justify-center rounded-xs border-0 bg-arrow-box-on-dark text-slider-control-on-dark font-normal shadow-none transition-colors duration-300 ease-card hover:bg-arrow-box-on-dark-hover hover:text-slider-control-on-dark focus-visible:outline-inverse disabled:cursor-default disabled:opacity-100',
       bodyText,
     ]
   : dark
@@ -124,7 +131,7 @@ const arrowClass = 'size-4 rtl:-scale-x-100 group-data-[orientation=vertical]/ca
         <CarouselPrevious aria-label="Previous" class:list={control}>
           {box ? <Icon name="slider-previous" class={arrowClass} data-arrow /> : <span aria-hidden="true" class="inline-block rtl:-scale-x-100 group-data-[orientation=vertical]/carousel:rotate-90" data-arrow>←</span>}
         </CarouselPrevious>
-        <p class:list={['min-w-12 text-center text-sm tabular-nums', box ? 'hidden font-medium text-slider-count-total-on-dark md:block' : 'font-semibold text-inverse']} data-slide-count />
+        {showCount && <p class:list={['min-w-12 text-center text-sm tabular-nums', box ? 'hidden font-medium text-slider-count-total-on-dark md:block' : 'font-semibold text-inverse']} data-slide-count />}
         <CarouselNext aria-label="Next" class:list={control}>
           {box ? <Icon name="slider-next" class={arrowClass} data-arrow /> : <span aria-hidden="true" class="inline-block rtl:-scale-x-100 group-data-[orientation=vertical]/carousel:rotate-90" data-arrow>→</span>}
         </CarouselNext>
@@ -173,7 +180,8 @@ const arrowClass = 'size-4 rtl:-scale-x-100 group-data-[orientation=vertical]/ca
         slider.dataset.ready = '';
         return;
       }
-      const count = slider.querySelector<HTMLElement>('[data-slide-count]')!;
+      // Dark boxes can go without a counter (#815, live's Contact slider).
+      const count = slider.querySelector<HTMLElement>('[data-slide-count]');
       const progress = slider.querySelector<HTMLElement>('[data-progress]');
       const thumb = slider.querySelector<HTMLElement>('[data-thumb]');
       const slides = api.slideNodes().length;
@@ -189,7 +197,7 @@ const arrowClass = 'size-4 rtl:-scale-x-100 group-data-[orientation=vertical]/ca
           // slides with two in view read "1 / 4", and the thumb is a
           // scrollbar's, as wide as the view's share of the row, sliding
           // along the track.
-          count.innerHTML = `<span class="text-heading">${api.selectedScrollSnap() + 1}</span> / ${api.scrollSnapList().length}`;
+          count!.innerHTML = `<span class="text-heading">${api.selectedScrollSnap() + 1}</span> / ${api.scrollSnapList().length}`;
           const share = range > 0 ? view / (view + range) : 1;
           const rtl = getComputedStyle(slider).direction === 'rtl';
           thumb.style.width = `${100 * share}%`;
@@ -202,7 +210,9 @@ const arrowClass = 'size-4 rtl:-scale-x-100 group-data-[orientation=vertical]/ca
         // Dark boxes (#602): as live's, the counter counts positions, so three
         // slides with two in view read "1 / 2", the current number off-white
         // and the rest grey (`colours.mjs /industries/finance/`).
-        if (slider.querySelector<HTMLElement>('[data-controls]')!.dataset.look === 'box') {
+        if (!count) {
+          // No counter: the bar alone shows where the row is.
+        } else if (slider.querySelector<HTMLElement>('[data-controls]')!.dataset.look === 'box') {
           count.innerHTML = `<span class="text-slider-control-on-dark">${api.selectedScrollSnap() + 1}</span> / ${api.scrollSnapList().length}`;
         } else {
           count.textContent = `${current + 1} / ${slides}`;
