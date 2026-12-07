@@ -313,6 +313,8 @@ jobs:
       # or labels that can't be read, keeps auto-merge off.
       # #577: fix and rebase runs too, so auto-merge turned off on a conflict
       # (or by needs-human, once lifted) comes back on when the run clears it.
+      # #672: needs-info too, so a run that stopped with a question (a fix run
+      # after the Project Manager's restart) never merges before the answer.
       - name: Turn on auto-merge
         if: contains(fromJSON('["build","fix","rebase"]'), inputs.mode) && needs.work.result == 'success' && needs.work.outputs.skipped == ''
         env:
@@ -325,8 +327,8 @@ jobs:
             echo "::warning::Auto-merge stays off for #$pr: the labels of #$pr or #$TICKET couldn't be read"
             exit 0
           fi
-          if printf '%s\n%s\n' "$pr_labels" "$ticket_labels" | grep -Fxq needs-human; then
-            echo "::notice::Auto-merge stays off for #$pr: the run is blocked (needs-human on #$TICKET or #$pr)"
+          if printf '%s\n%s\n' "$pr_labels" "$ticket_labels" | grep -Fxq -e needs-human -e needs-info; then
+            echo "::notice::Auto-merge stays off for #$pr: the run is blocked (needs-human or needs-info on #$TICKET or #$pr)"
             exit 0
           fi
           if gh pr merge "$pr" --repo "$GITHUB_REPOSITORY" --auto --squash; then
