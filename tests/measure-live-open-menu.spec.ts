@@ -1,4 +1,4 @@
-import { test, expect } from '@playwright/test';
+import { test, expect, chromium } from '@playwright/test';
 import { spawn } from 'node:child_process';
 import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { createServer, type Server } from 'node:http';
@@ -41,6 +41,13 @@ writeFileSync(join(site, 'menu.html'), menu);
 let server: Server;
 let BASE = '';
 test.beforeAll(async () => {
+  // motion.mjs launches Chromium in its own process, which the test selection
+  // (.github/agents/test-selection.ts, usesBrowser) can't see. Launching it here
+  // first marks this spec as needing the browser, so CI installs it for a run
+  // that selects only the measure-live specs, and a missing browser fails here,
+  // plainly, instead of inside the script (#887).
+  const browser = await chromium.launch();
+  await browser.close();
   server = createServer((req, res) => {
     const file = join(site, (req.url ?? '/').split('?')[0]);
     if (!file.startsWith(site) || !existsSync(file)) {
