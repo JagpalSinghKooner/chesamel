@@ -279,7 +279,8 @@ export function plan(
 ): Plan {
   const flying = tickets.filter((t) => t.open && t.labels.includes(IN_PROGRESS));
   const inFlight = flying.map((t) => t.number);
-  if (paused) return { start: [], skipped: [], inFlight, held: `paused by #${paused}, so no ticket starts until it is closed or loses its \`${PAUSED}\` label (#632)` };  // #175, Q2: while production is red only frontier starts are held. Fix
+  if (paused) return { start: [], skipped: [], inFlight, held: `paused by #${paused}, so no ticket starts until it is closed or loses its \`${PAUSED}\` label (#632)` };
+  // #175, Q2: while production is red only frontier starts are held. Fix
   // rounds, rebases and Coordinator runs carry on, since the Policy check
   // already keeps their pull requests from merging. #218: a red issue closed
   // before production's check passed on main's head (`waitsFor`) still holds
