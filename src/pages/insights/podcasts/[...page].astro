@@ -51,7 +51,7 @@ const trail = insightsTrail({ label: 'Podcast' });
       </div>
     </Container>
   </Band>
-  <SectionBand id="episodes" heading="Latest episodes" eyebrow="/ explore our" tone="dark">
+  <SectionBand id="episodes" heading="Latest episodes" eyebrow="/ explore our" tone="dark" offWhite>
     <CardGrid columns="one" class="mt-16">
       {podcasts.map((p) => <li><PodcastCard podcast={p} /></li>)}
     </CardGrid>
