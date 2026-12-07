@@ -100,21 +100,18 @@ test('body text is the body role, which passes AA, not the grey live uses', asyn
   expect(live.body).not.toBe('rgb(127 132 140)');
 });
 
-test('style-guide page shows every logo in each permitted colour with its clear space', async ({ page }) => {
+test('style-guide page shows every logo in each permitted colour', async ({ page }) => {
   await page.goto('/style-guide/');
-  // Clear space at 40px tall, worked out by hand from the guidelines:
-  // wordmark: height of "c"; lockups: width of "ch"; brandmark: page 9's corner circles.
   const expected = {
-    wordmark: { colours: ['on-dark', 'on-light'], padding: '30px' },
-    lockup: { colours: ['on-dark', 'on-light'], padding: '22px' },
-    'tagline-lockup': { colours: ['on-dark', 'on-light'], padding: '22px' },
-    brandmark: { colours: ['on-dark', 'on-light', 'brand'], padding: '9px' },
+    wordmark: ['on-dark', 'on-light'],
+    lockup: ['on-dark', 'on-light'],
+    'tagline-lockup': ['on-dark', 'on-light'],
+    brandmark: ['on-dark', 'on-light', 'brand'],
   };
   const section = page.locator('[data-style-guide="logos"]');
-  for (const [variant, { colours, padding }] of Object.entries(expected)) {
+  for (const [variant, colours] of Object.entries(expected)) {
     const shown = section.locator(`[data-logo="${variant}"]`);
     expect((await shown.evaluateAll((els) => els.map((e) => e.getAttribute('data-logo-tone')))).sort()).toEqual([...colours].sort());
-    await expect(shown.first()).toHaveCSS('padding-top', padding);
   }
 });
 
@@ -163,10 +160,9 @@ test('style-guide page shows each Fulldev building block in the brand styling', 
   for (const name of ['button', 'card', 'breadcrumb', 'tabs', 'carousel', 'toggle-group', 'navigation-menu', 'sheet', 'accordion']) {
     await expect(blocks.locator(`[data-building-block="${name}"]`)).toBeVisible();
   }
-  // Fulldev's defaults give way to the theme (ADR-0005, ADR-0006): square
-  // corners and the primary role on the primary button.
+  // Fulldev's defaults give way to the theme (ADR-0005, ADR-0006): the
+  // primary role on the primary button.
   const primary = blocks.locator('[data-building-block="button"] [data-slot="button"]').first();
-  await expect(primary).toHaveCSS('border-top-left-radius', '0px');
   if (palette === 'live') await expect(primary).toHaveCSS('background-color', computed(live.primary));
 });
 

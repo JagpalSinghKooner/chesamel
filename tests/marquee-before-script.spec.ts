@@ -58,8 +58,7 @@ test.describe('with the marquee script running', () => {
     await expect(viewport).not.toHaveAttribute('data-active', '');
     await expect(viewport).toHaveAttribute('tabindex', '0');
 
-    // Wide enough to fit every logo (ten of at most 160px, 80px apart): the
-    // script drops the tab stop.
+    // Wide enough to fit every logo: the script drops the tab stop.
     await viewport.evaluate((v) => {
       v.style.flex = 'none';
       v.style.width = '6000px';

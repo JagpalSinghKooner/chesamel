@@ -116,7 +116,13 @@ test.describe('on a phone', () => {
   // Opens the menu and waits for it to finish growing, so nothing in it is still moving.
   const openMenu = async (page: Page) => {
     await page.getByRole('button', { name: 'Menu' }).click();
-    await expect(page.locator('#site-menu')).toHaveCSS('height', `${844 - 73}px`);
+    await grown(page);
+  };
+  // The menu is open and its growing transition has finished.
+  const grown = async (page: Page) => {
+    const menu = page.locator('#site-menu');
+    await expect(menu).toBeVisible();
+    await expect.poll(() => menu.evaluate((m) => m.getAnimations().length)).toBe(0);
   };
 
   test('the menu grows open over 0.5s and shrinks back, out of reach while closed; the header is white while it is open', async ({ page }) => {
@@ -133,7 +139,7 @@ test.describe('on a phone', () => {
 
     await toggle.click();
     await expect(header).toHaveAttribute('data-tone', 'light');
-    await expect(menu).toHaveCSS('height', `${844 - 73}px`);
+    await grown(page);
     await expect(page.getByRole('link', { name: 'All our Services' })).toBeVisible();
 
     await toggle.click();
