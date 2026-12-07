@@ -76,9 +76,10 @@ export interface Waiting extends Ref {
   /**
    * `needs-info` or `needs-human` on a ticket or pull request, `approval` for a
    * risky-path pull request, or `code-owner` for one GitHub holds for a
-   * code-owner review the `Policy check` doesn't ask for (#642).
+   * code-owner review the `Policy check` doesn't ask for (#642), or `circle`
+   * for the ticket the Coordinator's watch merged a possible circle into (#637).
    */
-  why: 'needs-info' | 'needs-human' | 'approval' | 'code-owner';
+  why: 'needs-info' | 'needs-human' | 'circle' | 'approval' | 'code-owner';
   pr: boolean;
   /** When the label was added, or when `Policy check` asked for the approval (ISO). */
   since: string;
@@ -408,7 +409,7 @@ export function knownSince(old: string | null | undefined, now: string): Map<str
   const out = new Map<string, string>();
   const text = sectionsOf(old);
   if (!text) return out;
-  const re = /^- #(\d+) .*: (?:`(needs-info|needs-human)`|(your approval) \(risky path\)|(your code-owner review) \(GitHub\)), waiting since (\d{1,2}) (\w{3}), (\d{2}):(\d{2}) UTC$/gm;
+  const re = /^- #(\d+) .*: (?:`(needs-info|needs-human|circle)`|(your approval) \(risky path\)|(your code-owner review) \(GitHub\)), waiting since (\d{1,2}) (\w{3}), (\d{2}):(\d{2}) UTC$/gm;
   const year = new Date(now).getUTCFullYear();
   for (const m of text.matchAll(re)) {
     const month = MONTHS.indexOf(m[6]);

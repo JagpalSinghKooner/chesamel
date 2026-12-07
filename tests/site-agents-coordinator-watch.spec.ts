@@ -329,7 +329,7 @@ test.describe("the model's answer", () => {
     expect(parseOutput(answer({}), 'split', [])).toMatchObject({ ok: false });
     const schema = JSON.parse(readFileSync('.github/agents/coordinator-output.schema.json', 'utf8'));
     expect(schema.properties.action.enum).toContain('watch');
-    expect(Object.keys(schema.properties.watch.properties)).toEqual(['duplicates', 'priorities', 'gates']);
+    expect(Object.keys(schema.properties.watch.properties)).toEqual(['duplicates', 'priorities', 'gates', 'circles']);
   });
 
   const facts = (n: number, over: Partial<IssueFacts> = {}): IssueFacts => ({
