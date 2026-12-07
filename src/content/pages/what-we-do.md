@@ -78,7 +78,7 @@ sections:
       - We diagnose before we deliver. Across every pillar, we identify where friction sits, what is slowing performance, and which actions will create the most value. Then we turn that insight into a practical roadmap and the right delivery model.
       - Clients can engage one pillar, combine several, or start with an exploratory assessment before moving into wider support.
     links:
-      - { label: Let's Chat, href: /contact/, tone: dark }
+      - { label: Let’s chat, href: /contact/, tone: dark }
   - type: cards
     heading: + Why Us
     layout: beside
