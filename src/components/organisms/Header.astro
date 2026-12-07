@@ -210,6 +210,17 @@ const featured = (first: boolean, phone = false) => [
                           </Button>
                         ))}
                       </div>
+                      {/* Each link carries live's arrow box (`child-link-button`,
+                          ticket 846): a bordered square with an Indigo up-right
+                          arrow, before the label from lg and at the row's right
+                          end below it, as live's `flex-row-reverse
+                          justify-between lg:flex-row`, the link as wide as its
+                          column at every width (live's `box 327x30` at 1440,
+                          measure.mjs /what-we-do/). Hovering the link turns
+                          its label Indigo and fills the box Indigo with a white
+                          arrow, over live's 0.3s `ease` (measured on live
+                          /what-we-do/ with the section open). The box is
+                          decorative: the label names the link (R2). */}
                       <ul class="flex flex-col gap-2 pt-5 lg:grid lg:flex-1 lg:grid-cols-3 lg:pt-2">
                         {section.links.map((link) => (
                           <li>
@@ -217,9 +228,16 @@ const featured = (first: boolean, phone = false) => [
                               href={link.href}
                               class:list={[
                                 focusOutline,
-                                'flex min-h-8 items-center text-base leading-none font-semibold text-heading transition-colors duration-300 ease-header hover:text-primary focus-visible:outline-heading lg:text-xl',
+                                'group/link flex min-h-8 w-full flex-row-reverse items-center justify-between gap-5 text-base leading-none font-semibold text-heading transition-colors duration-300 ease-header hover:text-primary focus-visible:outline-heading lg:flex-row lg:justify-start lg:text-xl',
                               ]}
                             >
+                              <span
+                                class="flex size-8 shrink-0 items-center justify-center border border-border text-primary transition-colors duration-300 ease-header group-hover/link:border-primary group-hover/link:bg-primary group-hover/link:text-inverse"
+                                aria-hidden="true"
+                                data-nav-link-arrow
+                              >
+                                <Icon name="arrow-up-right" class="size-3" stroke-width={3.5} />
+                              </span>
                               {link.label}
                             </a>
                           </li>
