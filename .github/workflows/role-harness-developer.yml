@@ -18,11 +18,13 @@ name: Harness Developer
 # fast-forward, never forced, and opens the pull request with chesamel-bot's
 # token. chesamel-bot keeps no Workflows permission.
 #
-# Every Harness Developer pull request waits for the Project Manager's
-# approval in the Policy check (PM_ONLY_ROLES in .github/policy/policy.ts).
-# The push job then turns on auto-merge with chesamel-maintainer's token
-# (#653), except for a `cron:` line (#294) or a blocked run (#247), so that
-# approval alone merges it. Caps are the Developer's. Started only by the
+# The Policy check judges a Harness Developer pull request by its files
+# (#658, ADR-0014): a green Agent review clears it, except the guardrails
+# (PM_ONLY_PATHS in .github/policy/policy.ts), which wait for the Project
+# Manager's approval. The push job then turns on auto-merge with
+# chesamel-maintainer's token (#653), except for a `cron:` line (#294) or a
+# blocked run (#247), so the green checks, and that approval where one is
+# needed, merge it. Caps are the Developer's. Started only by the
 # dispatcher (workflow_dispatch with GITHUB_TOKEN) or by hand, never by a pull
 # request event, so it always runs main's copy and only main can use the
 # `agents` environment that holds its secrets (decision 26).

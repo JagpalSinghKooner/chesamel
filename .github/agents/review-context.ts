@@ -13,6 +13,7 @@ import { unsourcedSection } from './review-rules.ts';
 import { requiredStepsSection } from './required-steps.ts';
 import { reviewFollowUps } from './follow-ups-github.ts';
 import { readOnly } from './read-only-client.ts';
+import { pmSummarySection } from './pm-summary.ts';
 
 const number = Number(process.env.PR_NUMBER);
 const sha = process.env.SHA ?? '';
@@ -33,7 +34,7 @@ let diff = await api<string>(`/pulls/${number}`, { headers: { accept: 'applicati
   if (e.status === 406 || e.status === 422) return ''; // too large for the API
   throw e;
 });
-const files = await all<{ filename: string; status: string; additions: number; deletions: number }>(`/pulls/${number}/files`, 3000);
+const files = await all<{ filename: string; status: string; previous_filename?: string; additions: number; deletions: number }>(`/pulls/${number}/files`, 3000);
 const truncated = diff.length > DIFF_LIMIT || !diff;
 if (diff.length > DIFF_LIMIT) diff = diff.slice(0, DIFF_LIMIT);
 
@@ -84,6 +85,8 @@ const parts = [
   ...(agentPr ? [requiredStepsSection(ticketRole)] : []),
   // #230: the follow-ups list and the found work to match against it; #253: through a client that can't write.
   ...(agentPr ? [await reviewFollowUps(readOnly({ api, all }), { body: pr.body, sha, ticket, diff })] : []),
+  // #658 (ADR-0014): a Harness Developer pull request touching a guardrail opens with `## For the Project Manager`.
+  ...(agentPr ? [pmSummarySection(ticketRole, files, pr.body)].filter((s): s is string => !!s) : []),
   `### Files changed (${files.length})\n\n${files.map((f) => `- \`${f.filename}\` ${f.status} +${f.additions} -${f.deletions}`).join('\n')}`,
   `### Diff${truncated ? ` (cut short: read the rest with \`git -C pr diff ${base}...HEAD -- <file>\`)` : ''}\n\n\`\`\`\`diff\n${diff}\n\`\`\`\``,
   ticketPart,
