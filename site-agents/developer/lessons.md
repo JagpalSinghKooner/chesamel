@@ -81,3 +81,19 @@ Before you push, read the pull request body, the handoff and any hiccup file you
 
 From: [2026-12-05-review-send-back-408-pr428-r6206296854](diary/2026-12-05-review-send-back-408-pr428-r6206296854.md), [2026-12-05-review-send-back-296-pr461-r6206688980](diary/2026-12-05-review-send-back-296-pr461-r6206688980.md) (Consolidation 2026-12-06).
 <!-- /lesson -->
+
+<!-- lesson 2026-12-07 L2 -->
+### Cover stale register rows before opening
+
+Before you open or update a pull request, look for register rows on main that name a ticket already done, even rows you never touched. Search docs/changes-from-live.md for "Back to live: #" and other ticket numbers, and check each one with `git log origin/main --oneline --grep "#<n>"` and the ticket list in your context file. The Reviewer counts every row at your head that names a closed ticket as found work. For each one, fix the row if it is in your scope and the answer is clear. Otherwise add one `## Follow-ups` item for it (kind `decide`, or `existing: #<n>` when an open ticket already covers it). Writing "None" while such a row is there gets the pull request sent back.
+
+From: [2026-12-07-review-send-back-602-pr769-r6219677492](diary/2026-12-07-review-send-back-602-pr769-r6219677492.md), [2026-12-07-review-send-back-624-pr766-r6219396878](diary/2026-12-07-review-send-back-624-pr766-r6219396878.md), [2026-12-07-review-send-back-626-pr770-r6219979231](diary/2026-12-07-review-send-back-626-pr770-r6219979231.md), [2026-12-07-review-send-back-644-pr778-r6220444558](diary/2026-12-07-review-send-back-644-pr778-r6220444558.md), [2026-12-07-review-send-back-667-pr696-r6215109410](diary/2026-12-07-review-send-back-667-pr696-r6215109410.md), [2026-12-07-review-send-back-668-pr695-r6215105743](diary/2026-12-07-review-send-back-668-pr695-r6215105743.md), [2026-12-07-review-send-back-698-pr781-r6220725616](diary/2026-12-07-review-send-back-698-pr781-r6220725616.md), [2026-12-07-review-send-back-706-pr784-r6221022756](diary/2026-12-07-review-send-back-706-pr784-r6221022756.md), [2026-12-07-review-send-back-707-pr788-r6221306190](diary/2026-12-07-review-send-back-707-pr788-r6221306190.md), [2026-12-07-review-send-back-752-pr795-r6221398431](diary/2026-12-07-review-send-back-752-pr795-r6221398431.md) (Consolidation 2026-12-07).
+<!-- /lesson -->
+
+<!-- lesson 2026-12-07 L3 -->
+### Keep follow-up items honest
+
+Check each `## Follow-ups` item before you push. An `existing: #<n>` must name a ticket that is still open. If that ticket closed, its work is lost: remove `existing:` so a new ticket opens, or point it at an open one. Do the same for any register row or handoff line that names that ticket. Use `kind: copy-live` only when the work copies something from live. Fixing a race, a flaky test or a rule doesn't copy live, so it is `decide`, because a `copy-live` item starts by itself without asking the Project Manager.
+
+From: [2026-12-07-review-send-back-667-pr696-r6215296844](diary/2026-12-07-review-send-back-667-pr696-r6215296844.md), [2026-12-07-review-send-back-667-pr696-r6215380534](diary/2026-12-07-review-send-back-667-pr696-r6215380534.md), [2026-12-07-review-send-back-555-pr708-r6215865514](diary/2026-12-07-review-send-back-555-pr708-r6215865514.md) (Consolidation 2026-12-07).
+<!-- /lesson -->
