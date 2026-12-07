@@ -10,7 +10,7 @@
 
 import { appendFileSync, readFileSync } from 'node:fs';
 import { setTimeout as sleep } from 'node:timers/promises';
-import { IN_PROGRESS, NEEDS_HUMAN, NEEDS_INFO, PROJECT_MANAGER, READY, isTrusted, ticketOf } from './engine.ts';
+import { IN_PROGRESS, NEEDS_HUMAN, NEEDS_INFO, PARKED, PROJECT_MANAGER, READY, isTrusted, ticketOf } from './engine.ts';
 import { AGENT_REVIEW, BOT_APP, REBASE, fromPolicySource, roundsUsed, type Head } from './review-rules.ts';
 import {
   FAILED_WINDOW_HOURS,
@@ -54,9 +54,13 @@ interface Pull {
   body: string | null;
   user: { login: string } | null;
   head: { ref: string; sha: string };
+  labels?: { name: string }[];
   updated_at: string;
   merged_at?: string | null;
 }
+
+/** A pull request's label names (#636: Needs you sorts by priority). */
+const pullLabels = (p: Pull) => (p.labels ?? []).map((l) => l.name);
 
 interface Review {
   reviewDecision: string | null;
@@ -104,14 +108,15 @@ async function gather(oldBody: string | undefined): Promise<StatusInput> {
   const waiting: Waiting[] = [];
   for (const label of [NEEDS_INFO, NEEDS_HUMAN, CIRCLE] as const) {
     for (const i of await all<Issue & { updated_at: string }>(`/issues?state=open&labels=${label}`, 200)) {
-      waiting.push({ number: i.number, title: i.title, why: label, pr: !!i.pull_request, since: known.get(sinceKey(i.number, label)) ?? i.updated_at });
+      // #636: its labels, so Needs you sorts by priority.
+      waiting.push({ number: i.number, title: i.title, why: label, pr: !!i.pull_request, labels: labels(i), since: known.get(sinceKey(i.number, label)) ?? i.updated_at });
     }
   }
   for (const p of openPulls.filter((p) => p.user?.login !== PROJECT_MANAGER)) {
     const runs = await checks(p.head.sha);
     if (!awaitsApproval(runs)) continue;
     const policy = runs.filter((r) => r.name === 'Policy check').sort((a, b) => b.id - a.id)[0];
-    waiting.push({ number: p.number, title: p.title, why: 'approval', pr: true, since: policy.completed_at ?? policy.started_at });
+    waiting.push({ number: p.number, title: p.title, why: 'approval', pr: true, labels: pullLabels(p), since: policy.completed_at ?? policy.started_at });
   }
   // #642: a pull request GitHub holds for a code-owner review the Policy check
   // doesn't ask for, read in one GraphQL query. A failed read never stops the
@@ -125,14 +130,15 @@ async function gather(oldBody: string | undefined): Promise<StatusInput> {
     if (!r) continue;
     const listed = waiting.some((w) => w.number === p.number && w.why === 'approval');
     if (!codeOwnerWait({ ...r, author: p.user?.login ?? '', listed })) continue;
-    waiting.push({ number: p.number, title: p.title, why: 'code-owner', pr: true, since: known.get(sinceKey(p.number, 'code-owner')) ?? p.updated_at });
+    waiting.push({ number: p.number, title: p.title, why: 'code-owner', pr: true, labels: pullLabels(p), since: known.get(sinceKey(p.number, 'code-owner')) ?? p.updated_at });
   }
 
-  // In flight: tickets carrying `in-progress`, each with its open pull request.
+  // In flight: tickets carrying `in-progress`, each with its open pull request,
+  // and its labels for its lane (#636).
   const inFlight: Flight[] = [];
   for (const i of (await all<Issue>(`/issues?state=open&labels=${IN_PROGRESS}`, 100)).filter((i) => !i.pull_request)) {
     const p = openPulls.find((p) => ticketOf(p.body, p.head.ref) === i.number);
-    inFlight.push({ number: i.number, title: i.title, pr: p ? { number: p.number, checks: await checks(p.head.sha), rounds: await rounds(p.number) } : null });
+    inFlight.push({ number: i.number, title: i.title, labels: labels(i), pr: p ? { number: p.number, checks: await checks(p.head.sha), rounds: await rounds(p.number) } : null });
   }
 
   // Next up and Blocked: every open `ready-for-agent` ticket with its open
@@ -141,6 +147,11 @@ async function gather(oldBody: string | undefined): Promise<StatusInput> {
   const { blockers, via } = await readBlockers({ tickets: readyIssues.map((i) => i.number), repo, graphql, perTicket: openBlockers });
   console.log(`Blockers of ${readyIssues.length} ready tickets read ${via === 'graphql' ? 'in one query' : 'one ticket at a time'} (#458).`);
   const ready: ReadyTicket[] = readyIssues.map((i) => ({ number: i.number, title: i.title, open: true, author: i.user?.login ?? '', labels: labels(i), openBlockers: blockers.get(i.number) ?? [] }));
+
+  // Parked (#636): every open `parked` issue, with its labels for its priority.
+  const parked = (await all<Issue>(`/issues?state=open&labels=${PARKED}`, 300))
+    .filter((i) => !i.pull_request)
+    .map((i) => ({ number: i.number, title: i.title, labels: labels(i) }));
 
   const merged = (await api<Pull[]>('/pulls?state=closed&sort=updated&direction=desc&per_page=100'))
     .filter((p) => p.merged_at)
@@ -196,7 +207,7 @@ async function gather(oldBody: string | undefined): Promise<StatusInput> {
   const budget = await read(process.env.BOT_TOKEN || process.env.GITHUB_TOKEN || '', BOT_SLUG);
   const opsApi: OpsBudget | undefined = !slug ? undefined : slug === OPS_SLUG ? await read(process.env.GITHUB_TOKEN ?? '', OPS_SLUG) : 'missing';
 
-  return { now, api: budget, ...(opsApi === undefined ? {} : { opsApi }), waiting, inFlight, ready, merged, failedRuns, consolidation, production, stored: looked.stored };
+  return { now, api: budget, ...(opsApi === undefined ? {} : { opsApi }), waiting, inFlight, ready, parked, merged, failedRuns, consolidation, production, stored: looked.stored };
 }
 
 async function graphql<T>(query: string, variables: Record<string, unknown>): Promise<T> {
