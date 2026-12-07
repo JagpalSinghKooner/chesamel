@@ -1,7 +1,7 @@
 ---
 date: 2026-12-07
 ticket: 846
-cost: about 15 minutes and three throwaway Playwright specs
+cost: about 15 minutes and two throwaway Playwright specs
 followUp: a `decide` follow-up item in #846's pull request (a motion.mjs option that keeps a menu open while it hovers)
 ---
 
