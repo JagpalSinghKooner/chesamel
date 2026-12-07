@@ -41,6 +41,6 @@ const meta = [
   sidebarLabel={isNewsPost(post) ? 'News Post details' : 'Blog Post details'}
 >
   {hero && <Figure src={hero.src} alt={hero.alt} priority class="mb-10" data-hero />}
-  <Prose data-blog-body><Content /></Prose>
+  <Prose data-blog-body headings="large"><Content /></Prose>
   <LabelLinks slot="sidebar" industries={industries} pillars={pillars} placement="column" />
 </InsightPage>

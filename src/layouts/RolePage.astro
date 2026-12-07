@@ -48,7 +48,7 @@ const seo = {
 ---
 
 <InsightPage title={title} seo={seo} trail={trail} chips={chips} meta={meta} rings="role" sidebarLabel="About the role" related={await latestBlogPosts()}>
-  <Prose class="role-body"><Content /></Prose>
+  <Prose data-role-body headings="large" lists="spaced"><Content /></Prose>
   <section slot="sidebar" aria-labelledby="about-the-job" data-pagefind-ignore>
     <SidebarHeading id="about-the-job">about the job</SidebarHeading>
     <p class="mt-4 text-sm leading-relaxed lg:text-base">{excerptWords(page.body ?? '')}</p>

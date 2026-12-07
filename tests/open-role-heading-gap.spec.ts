@@ -14,7 +14,7 @@ for (const { path, heading, next } of pages) {
     test(`an open role's ${next === 'UL' ? 'list' : 'text'} starts under "${heading}" at ${width}px (#412)`, async ({ page }) => {
       await page.setViewportSize({ width, height: 900 });
       await page.goto(path);
-      const h2 = page.locator('.role-body h2', { hasText: heading });
+      const h2 = page.locator('[data-role-body] h2', { hasText: heading });
       // The heading's foot and the top of what follows, read in one frame.
       const measured = await h2.evaluate((h) => {
         const after = h.nextElementSibling!;

@@ -1,13 +1,52 @@
 ---
-// Prose: Markdown rendered from a content file (a Blog Post's body, a Page's
-// body, a Team Member's bio), styled by `.blog-body` in global.css, which
-// styles plain elements rather than classes.
-// Classes passed add spacing or size; other attributes (data-*) reach it.
+// Prose: Markdown rendered from a content file (a Blog Post's, Case Study's,
+// Insight's or Page's body, an open role's description, a Team Member's bio),
+// styled with Tailwind's Typography plugin (`prose` and its element
+// modifiers, ADR-0015 decision 8), since the Markdown carries no classes.
+//
+// Headings are styled by their look, not their element: the build moves body
+// headings to new levels (src/lib/heading-levels.ts, #58), and a moved one
+// keeps its old level in data-look, which the `**:data-[look=h3]:` classes and the like
+// size. The h1 and h5 looks read as the body's text, as before.
+//
+// `headings="large"`: h2s take Heading 2's look, spaced as live's
+// (Blog Posts #295 #455, Case Studies #456 #525, open roles #229 #412).
+// `lists="spaced"`: list items further apart (open roles #386, Case Studies
+// #526).
+// `markers="emphasis"`: list bullets in the emphasis colour (a Page's body).
+// Classes passed add spacing; other attributes (data-*) reach it.
 import type { HTMLAttributes } from 'astro/types';
 
-type Props = HTMLAttributes<'div'>;
+type Props = HTMLAttributes<'div'> & { headings?: 'large'; lists?: 'spaced'; markers?: 'emphasis' };
 
-const { class: className, ...rest } = Astro.props;
+const { class: className, headings, lists, markers, ...rest } = Astro.props;
+
+const base = [
+  // Text keeps the page's colour, size and weight.
+  'prose max-w-none text-inherit text-sm leading-normal font-medium lg:text-xl',
+  'prose-headings:mt-10 prose-headings:mb-0 prose-headings:font-medium prose-headings:leading-tight prose-headings:text-heading',
+  'prose-h2:text-3xl prose-h3:text-2xl prose-h4:text-lg',
+  // A moved heading keeps its old look (data-look).
+  '**:data-[look]:mb-0 **:data-[look]:pb-0',
+  // The first heading has no space above it (#525).
+  'prose-headings:first:mt-0 **:data-[look]:first:mt-0',
+  '**:data-[look=h3]:mt-10 **:data-[look=h3]:text-2xl **:data-[look=h3]:leading-tight',
+  '**:data-[look=h4]:mt-10 **:data-[look=h4]:text-lg **:data-[look=h4]:leading-tight',
+  '**:data-[look=h1]:mt-5 **:data-[look=h1]:text-inherit **:data-[look=h1]:text-sm **:data-[look=h1]:leading-normal lg:**:data-[look=h1]:text-xl',
+  '**:data-[look=h5]:mt-5 **:data-[look=h5]:text-inherit **:data-[look=h5]:text-sm **:data-[look=h5]:leading-normal lg:**:data-[look=h5]:text-xl',
+  'prose-a:font-medium prose-a:text-emphasis',
+  'prose-strong:font-bold prose-strong:text-inherit',
+  // Live's quotes carry their own quote marks: the plugin adds none.
+  'prose-blockquote:border-s-4 prose-blockquote:border-emphasis prose-blockquote:ps-5 prose-blockquote:text-xl prose-blockquote:font-medium prose-blockquote:not-italic prose-blockquote:text-heading',
+  'prose-blockquote:**:before:content-none prose-blockquote:**:after:content-none',
+  'prose-hr:border-border prose-thead:border-border prose-tr:border-border',
+  markers === 'emphasis' ? 'prose-li:marker:text-emphasis' : 'prose-li:marker:text-inherit',
+];
+
+const large = 'prose-h2:my-8 prose-h2:pb-2 prose-h2:text-5xl prose-h2:leading-none md:prose-h2:pb-4 lg:prose-h2:pb-5 xl:prose-h2:pb-6 2xl:prose-h2:pb-8';
+
+// An embedded video (raw HTML in the Markdown) fills the column at 16:9.
+const html = (await Astro.slots.render('default')).replaceAll('<iframe ', '<iframe class="aspect-video h-auto w-full" ');
 ---
 
-<div class:list={['blog-body', className]} {...rest}><slot /></div>
+<div class:list={[base, headings === 'large' && large, lists === 'spaced' && 'prose-li:my-7', className]} {...rest}><Fragment set:html={html} /></div>

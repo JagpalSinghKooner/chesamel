@@ -16,7 +16,7 @@ test('read full bio opens and closes by mouse, with no turn of the chevron', asy
   const emma = card(page, 'Emma Cofie');
   const details = emma.locator('details');
   const summary = details.locator('summary');
-  const bio = details.locator('.blog-body');
+  const bio = details.locator('.prose');
   await expect(details).not.toHaveAttribute('open');
   await expect(bio).toBeHidden();
   await summary.click();
@@ -40,7 +40,7 @@ test('read full bio opens and closes by keyboard, with a focus outline', async (
   await expect(summary).toHaveAccessibleName('read full bio of John Cofie');
   await page.keyboard.press('Enter');
   await expect(details).toHaveAttribute('open', '');
-  await expect(details.locator('.blog-body')).toBeVisible();
+  await expect(details.locator('.prose')).toBeVisible();
   await page.keyboard.press('Space');
   await expect(details).not.toHaveAttribute('open');
   await page.keyboard.press('Tab');
@@ -96,13 +96,13 @@ for (const width of [1440, 390]) {
     await expect(summary).toHaveCSS('color', 'rgb(20, 31, 38)');
     await expect(chevron).toHaveCSS('color', 'rgb(20, 31, 38)');
     await summary.click();
-    const p = details.locator('.blog-body p').first();
+    const p = details.locator('.prose p').first();
     await expect(p).toHaveCSS('font-weight', '500');
     // The bio's first line opens under the label, inside the part that opens.
-    await expect.poll(() => height(details.locator('.blog-body'))).toBeGreaterThan(50);
+    await expect.poll(() => height(details.locator('.prose'))).toBeGreaterThan(50);
     const gap = await details.evaluate((el) => {
       const label = el.querySelector('summary')!.getBoundingClientRect();
-      return el.querySelector('.blog-body p')!.getBoundingClientRect().y - label.bottom;
+      return el.querySelector('.prose p')!.getBoundingClientRect().y - label.bottom;
     });
     expect(gap).toBeGreaterThanOrEqual(0);
   });

@@ -30,7 +30,7 @@ const { trail, seo } = insightSeo(caseStudy, [{ label: 'Our Work', href: OUR_WOR
 
 <InsightPage title={title} seo={seo} trail={trail} pillar={primaryPillar(caseStudy.data)} sidebarLabel="Case Study details" share="Share Case Study" back={{ label: 'Back to Case Studies', href: OUR_WORK }}>
   <p slot="hero" class="mt-1 max-w-3xl text-lg font-medium lg:text-xl">{excerpt}</p>
-  <Prose data-case-study-body><Content /></Prose>
+  <Prose data-case-study-body headings="large" lists="spaced"><Content /></Prose>
   <dl slot="sidebar" class="flex flex-col gap-16">
     <div data-pagefind-ignore>
       <dt class={sidebarHeading}><span aria-hidden="true">/ </span>date</dt>
