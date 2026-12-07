@@ -11,8 +11,12 @@
 //            the `actions` slot sit to the right from 768px and under it on
 //            phones. row: as live's Group Brands heading, the heading, the
 //            text and the buttons stacked 5vw apart below 768px and side by
-//            side from 768px.
-//   size     heading-2 (default), or quote: the heading at live's 42px
+//            side from 768px. intro: as live's
+//            Our Team intro, stacked below 1024px and from 1024px a
+//            wrapping row, the heading 48% and the text 47%, 5vw (up to
+//            64px) apart, so they sit side by side only once the row is
+//            1280px wide (ticket 562).
+//   size    heading-2 (default), or quote: the heading at live's 42px
 //            (32.73px on phones), as the newsletter band's
 //   textGap  the gap between the heading and the text under it, as live's:
 //            normal (default, 16px), as the Insights and case study bands;
@@ -26,7 +30,7 @@
 import Heading from '../atoms/Heading.astro';
 import { leadingPlus } from '../lib/tone';
 import type { HeadingLevel } from '../lib/heading';
-import { textGaps, type TextGap } from '../lib/section-heading';
+import { textGaps, type HeadingLayout, type TextGap } from '../lib/section-heading';
 
 interface Props {
   id: string;
@@ -36,8 +40,8 @@ interface Props {
   level?: HeadingLevel;
   tone?: 'light' | 'dark' | 'indigo';
   eyebrowLook?: 'subheading' | 'caption';
-  layout?: 'stack' | 'row';
-  size?: 'heading-2' | 'quote';
+  layout?: HeadingLayout;
+  size?:'heading-2' | 'quote';
   textGap?: TextGap;
   class?: string;
 }
@@ -48,6 +52,7 @@ const hasActions = Astro.slots.has('actions');
 // A heading written "+ Join us" shows its plus in Indigo, as live, unread.
 const { plus, text: headingText } = leadingPlus(heading);
 const row = layout === 'row';
+const intro = layout === 'intro';
 // A caller may pass the actions slot holding nothing (BrandsSection with no
 // links): in a row that counts as no buttons, as live's Our Network (ticket 561).
 const rowActionsHtml = row && hasActions ? (await Astro.slots.render('actions')).trim() : '';
@@ -69,10 +74,10 @@ const rowClass = row
 ---
 
 <Row {...((hasActions || row) && { class: rowClass })}>
-  <hgroup class:list={[row && 'contents', className]}>
-    {eyebrow && <p class:list={[eyebrowLook === 'caption' ? 'type-caption' : 'font-subheading', eyebrowColours[tone]]}>{eyebrow}</p>}
-    <Heading level={level} look="heading-2" id={id} class:list={[eyebrow && (eyebrowLook === 'caption' ? 'mt-2' : 'mt-3'), size === 'quote' && 'text-quote-phone lg:text-quote', tone !== 'light' && 'text-inverse', rowTitle]}>{plus && <span aria-hidden="true" class="text-emphasis">+{' '}</span>}{headingText}</Heading>
-    {text && <p class:list={[!row && textGaps[textGap], !row && !hasActions && 'max-w-3xl', rowText, tone === 'dark' && 'text-muted-on-dark', tone === 'indigo' && 'text-body-on-indigo']}>{text}</p>}
+  <hgroup class:list={[row && 'contents', intro && 'lg:flex lg:flex-wrap lg:items-center lg:gap-intro-row', className]}>
+    {eyebrow && <p class:list={[eyebrowLook === 'caption' ? 'type-caption' : 'font-subheading', eyebrowColours[tone], intro && 'lg:basis-full']}>{eyebrow}</p>}
+    <Heading level={level} look="heading-2" id={id} class:list={[eyebrow && (eyebrowLook === 'caption' ? 'mt-2' : 'mt-3'), size === 'quote' && 'text-quote-phone lg:text-quote', tone !== 'light' && 'text-inverse', rowTitle, intro && 'lg:basis-intro-row-title']}>{plus && <span aria-hidden="true" class="text-emphasis">+{' '}</span>}{headingText}</Heading>
+    {text && <p class:list={[!row && textGaps[textGap], !row && !hasActions && 'max-w-3xl', rowText, intro && 'lg:basis-intro-row-text', tone === 'dark' && 'text-muted-on-dark', tone === 'indigo' && 'text-body-on-indigo']}>{text}</p>}
   </hgroup>
   {/* In a row with no buttons there is no box, so the text ends on the gutter, as live's (ticket 561). */}
   {row ? rowActions && <div class="md:shrink-0"><Fragment set:html={rowActionsHtml} /></div> : <slot name="actions" />}
