@@ -12,13 +12,13 @@ import Band from '../../atoms/Band.astro';
 import Container from '../../atoms/Container.astro';
 import Heading from '../../atoms/Heading.astro';
 import Icon from '../../atoms/Icon.astro';
-import ButtonRow from '../../molecules/ButtonRow.astro';
 import OfficeCard from '../../molecules/OfficeCard.astro';
 import Slider from '../../molecules/Slider.astro';
 import SliderItem from '../../molecules/SliderItem.astro';
 import { getOffices } from '../../../content/pages';
 import type { Section } from '../../../content/page-schemas';
 import { servePhoto } from '../../../lib/photo';
+import { focusOutline } from '../../lib/button';
 
 type Props = { id: string; section: Extract<Section, { type: 'offices' }> };
 const { id, section } = Astro.props;
@@ -43,8 +43,23 @@ const map = head.data.image ? await servePhoto(head.data.image.src, '100vw', 192
           <Icon name="map-pin" class="mt-1 size-5 shrink-0" />
           <address class="not-italic">{head.data.address.join(', ')}</address>
         </div>
+        {/* Live's Get Directions (#873's Brief, #874): a full-width box with a
+            grey border, the label and Google's five-colour Maps pin, no arrow
+            and no hover; the pin beside the label from md, under it and
+            centred below. Ours stays a link (approved, #43), with a focus
+            outline (R2). */}
         {head.data.directions && (
-          <ButtonRow actions={[{ label: 'Get Directions', href: head.data.directions, tone: 'outline' }]} class="mt-14" />
+          <a
+            href={head.data.directions}
+            data-directions
+            class:list={[
+              focusOutline,
+              'mt-14 flex w-full flex-col items-center gap-4 border border-border-strong bg-transparent p-4 text-sm font-medium text-heading-on-dark sm:text-base md:flex-row md:justify-start lg:text-lg xl:text-xl focus-visible:outline-inverse',
+            ]}
+          >
+            Get Directions
+            <img src="/images/google-maps-pin.svg" alt="" width="15" height="22" class="h-6 w-auto" data-directions-pin />
+          </a>
         )}
       </div>
     </Container>
