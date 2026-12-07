@@ -2,6 +2,8 @@
 
 Decided by the Project Manager on 29 Nov 2026, given directly to the coordinator. Supersedes the "snap live px to the nearest Tailwind step" rule in ADR-0005 (Toolkit › Layout), ADR-0007 (Band's `space` steps) and the handoff's measuring table, and amends ADR-0006 (Pillar fills). ADR-0010 (decision 8, 2 Dec 2026) ends R1 ("copy live") when the last parity ticket closes; R2 to R5 and R4 stand.
 
+**Amended by ADR-0015 (7 Dec 2026):** sizes now follow Tailwind's standard scale, not live's exact values, and custom size tokens are removed. R1 now means content, brand colours, interactions and page structure match live exactly; sizes do not. Read R4 and "What on Tailwind's scale means" below as history.
+
 The Project Manager's words:
 
 > everything needs to be copied and functionality, interactions etc. once we have a 1-1 copy we will go through it properly for design and functionality. keep in mind to never hardcode values of color or sizing it should be variables and mainly using the tailwind responsive design

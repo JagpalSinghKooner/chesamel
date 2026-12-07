@@ -197,12 +197,12 @@ A criterion marked **"verified after merge"** can only pass once the PR is on `m
 
 Every PR that changes, removes or adds anything relative to live chesamel.com adds its rows to `docs/changes-from-live.md` in the same PR: what, where, why, source and status. When an approval arrives, including one given as a comment on a ticket, the next PR (or whoever records the approval) updates that row's status and names where the approval was given.
 
-Every PR that changes layout or colour lists each changed Section with live chesamel.com's measured values (at 1440px and 390px wide) next to the Tailwind classes or theme roles chosen, and marks each one "matches" or "approved deviation: <which>". Copy live's value (ADR-0008): a size on Tailwind's scale uses its class, any other size a named theme token. Rounding to the nearest step is no longer a deviation anyone approves. For example:
+Every PR that changes layout or colour lists each changed Section with live chesamel.com's measured values (at 1440px and 390px wide) next to the Tailwind classes or theme roles chosen, and marks each one "matches" or "approved deviation: <which>". Sizes take the standard Tailwind step nearest live's value (ADR-0015, replacing ADR-0008's exact copies): no custom size token, no in-between step, no arbitrary value, and a size that rounds counts as "matches". Content, colours, interactions and structure still copy live exactly. For example:
 
 | Section | Property | Live 1440 | Live 390 | Classes | |
 | --- | --- | --- | --- | --- | --- |
-| Page hero | padding-top | 120px | 80px | `pt-20 lg:pt-30` | matches |
-| Blog Post card | title size | 22px | 22px | `text-card-title` (token, 22px) | matches |
+| Page hero | padding-top | 120px | 80px | `pt-20 lg:pt-28` (80px, 112px: nearest standard steps) | matches |
+| Blog Post card | title size | 22px | 22px | `text-xl` (20px, nearest standard step) | matches |
 
 ### Measuring live
 
