@@ -14,8 +14,9 @@
 // names; from 1024px the cards move to its left, as on live (#43). Its text
 // sits live's 2vw up to 40px under the heading (`sectionTextGap`, #481).
 // From 1024px the cards take live's 58% of the row and the text its 35%,
-// the 7% left between them (`grid-cols-pillars` and `justify-between`, #543),
-// so the text starts at live's x (912px at 1440px).
+// the 7% left between them (#543). Here on a 12-column grid (ADR-0015,
+// #754): the cards seven columns, the text the last four, Tailwind's
+// fractions nearest live's.
 //
 // Props: `headingLevel` for the introduction's heading (2 by default; the
 // cards' names sit one level below) and `id` for that heading.
@@ -41,8 +42,8 @@ const { headingLevel = 2, id = 'how-we-add-value' } = Astro.props;
 ---
 
 <Band labelledby={id} tone="muted" space="pillars" data-component="pillar-cards">
-  <Container class="grid gap-12 lg:grid-cols-pillars lg:items-center lg:justify-between">
-    <div>
+  <Container class="grid gap-12 lg:grid-cols-12 lg:items-center">
+    <div class="lg:col-span-4 lg:col-start-9">
       <Heading level={headingLevel} look="heading-2" id={id}>How we add value</Heading>
       <p class:list={[sectionTextGap, 'max-w-md']}>
         We’re a Business Transformation Consultancy providing end-to-end solutions through human ingenuity and advanced
@@ -53,7 +54,7 @@ const { headingLevel = 2, id = 'how-we-add-value' } = Astro.props;
         <Button href="/insights/" tone="light">Our Insights</Button>
       </ButtonRow>
     </div>
-    <ul aria-label="Pillars" class="grid gap-5 md:grid-cols-2 lg:order-first">
+    <ul aria-label="Pillars" class="grid gap-5 md:grid-cols-2 lg:order-first lg:col-span-7 lg:col-start-1 lg:row-start-1">
       {
         pillars.map((p) => (
           <li>

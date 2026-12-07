@@ -50,7 +50,8 @@ const rings = tone === 'indigo' && layout === 'row';
 // 5vw apart up to 48px (#545, from #563), as a Group Brands row.
 const headingRow = layout === 'row' && !rings;
 const columns = {
-  split: 'gap-6 lg:grid-cols-intro lg:gap-24',
+  // Live's 4fr 6fr: the heading two fifths, the text three (ADR-0015, #754).
+  split: 'gap-6 lg:grid-cols-5 lg:gap-24',
   row: headingRow ? `${headingRowGap} md:grid-flow-col md:auto-cols-fr md:items-center` : 'gap-6 lg:grid-flow-col lg:auto-cols-fr lg:items-center lg:gap-12',
   stacked: 'gap-6',
   centred: 'gap-6 max-w-3xl justify-items-center text-center',
@@ -103,12 +104,12 @@ const columns = {
     <Band labelledby={id} tone={bandTone} space={section.space ?? (tone === 'indigo' ? 'indigo' : undefined)} layered={rings} data-component="section-intro">
       {rings && <BrandmarkRings on="brand" class="absolute -start-44 -top-20 -z-10 aspect-square w-2xl" />}
       <Container class:list={['grid', columns[layout]]}>
-        <div>
+        <div class:list={[layout === 'split' && 'lg:col-span-2']}>
           <SectionHeading id={id} heading={heading} eyebrow={eyebrow} tone={headingTone} />
           {buttonsUnderHeading && <ButtonRow actions={actions} class="mt-8 lg:mt-10" />}
         </div>
         {layout === 'split' ? (
-          <div class:list={['grid gap-6 lg:pt-3', text]}>{paragraphs.map((p) => <p>{p}</p>)}</div>
+          <div class:list={['grid gap-6 lg:col-span-3 lg:pt-3', text]}>{paragraphs.map((p) => <p>{p}</p>)}</div>
         ) : (
           paragraphs.map((p) => <p class={text}>{p}</p>)
         )}

@@ -86,7 +86,9 @@ export type BandTone = keyof typeof tones;
 
 // Content widths, each with the site's side gutters (20px, 24px from 640px).
 export const widths = {
-  // 1280px of content plus the gutters: most sections.
+  // 1280px with the gutters, Tailwind's own max-w-7xl: most sections. Live's
+  // column is 1280px of content plus the gutters (1328px); max-w-7xl is the
+  // nearest named container (ADR-0015, #754).
   wide: 'max-w-7xl',
   // 1024px: the Podcast listing and the style guide.
   medium: 'max-w-5xl',

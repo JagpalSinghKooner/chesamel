@@ -102,13 +102,10 @@ const typeStyles: { look: HeadingLook; spec: string; sample: string }[] = [
   { look: 'caption', spec: 'Caption: body font, Regular, text-sm, body', sample: 'Photo: the Chesamel team in London.' },
   { look: 'large', spec: 'Large: body font, Regular, text-2xl, subtle. The subtle role only at this size or larger.', sample: 'Be compassionate. Be brave. Be brilliant.' },
 ];
-// The other named sizes: widths, heights, column tracks and transitions.
+// The other named tokens: transitions only. Widths, column tracks and every
+// other size are Tailwind's own steps, fractions, max-w-* containers and
+// grid-cols-* / col-span-* (ADR-0015, #754).
 const sizeTokens = [
-  { name: '--container-split-photo', use: 'w-split-photo: 44.03%, a Pillar’s capabilities photo from 1024px' },
-  { name: '--container-split-photo-narrow', use: 'w-split-photo-narrow: 42.01%, a Pillar’s “Start with an Exploratory Assessment”' },
-  { name: '--container-split-photo-short(-wide)', use: 'w-split-photo-short, -short-wide: 50% less 3vw from 1024px, 8vw from 1280px, What We Do’s “Start with an Exploratory Assessment”' },
-  { name: '--container-slide-peek', use: 'basis-slide-peek: 85%, a slide with the next one peeking in' },
-  { name: '--grid-template-columns-*', use: 'grid-cols-approach, -intro, -join-us, -join-us-photo, -cards-heading, -cards-heading-wide, -side-list, -points, -pillars: live’s column proportions' },
   { name: '--transition-property-*', use: 'transition-padding, transition-header, transition-width: named properties only' },
 ];
 // Both palettes' values, read from theme.css, the only place colours live.
@@ -263,10 +260,11 @@ const brand = paletteValues(themeCss, 'brand');
     <Heading level={3} look="heading-3" class="mt-16">Theme sizes</Heading>
     <p class:list={[looks.body, 'mt-3 max-w-2xl']}>
       Type sizes are Tailwind’s own, <code>text-xs</code> to <code>text-9xl</code> with named <code>leading-*</code> and
-      <code>tracking-*</code> steps: the step nearest live’s size at each breakpoint (ADR-0015). The other named sizes in
-      <code>global.css</code>:
+      <code>tracking-*</code> steps: the step nearest live’s size at each breakpoint (ADR-0015). So are spacing, radius,
+      widths (fractions and <code>max-w-*</code> containers), column tracks (<code>grid-cols-*</code> and
+      <code>col-span-*</code>) and aspect ratios. The only other named tokens in <code>global.css</code>:
     </p>
-    <dl class:list={[looks.body, 'mt-10 grid gap-3']} data-style-guide="size-tokens">
+    <dl class:list={[looks.body, 'mt-10 grid gap-3']} data-style-guide="theme-tokens">
       {
         sizeTokens.map((t) => (
           <div>
@@ -563,13 +561,13 @@ const brand = paletteValues(themeCss, 'brand');
           { type: 'stats', items: [{ value: '150+', label: '/ People' }, { value: '17+', label: '/ Operating Countries' }, { value: '16+', label: '/ Years in business' }] },
           { type: 'intro', heading: 'An intro, split', paragraphs: ['The heading on the left, the text on the right from 1024px.'], imageSide: 'end', links: [], tone: 'light', layout: 'split' },
           { type: 'intro', heading: 'An intro in a row', paragraphs: ['Each paragraph takes a column.', 'As live’s Discover our approach.'], imageSide: 'end', links: [{ label: 'Let’s chat', href: '/contact/', tone: 'dark' }], tone: 'indigo', layout: 'row' },
-          { type: 'intro', heading: 'An intro beside a photo', paragraphs: ['From 1024px the photo takes live’s 42.01% of the band (split-photo-narrow).'], image: { src: '/wp-content/uploads/2024/10/pexels-cookiecutter-19353800-scaled.jpg', alt: '' }, imageSide: 'end', links: [{ label: 'Book an assessment', href: '/contact/', tone: 'outline' }], tone: 'dark', layout: 'split' },
+          { type: 'intro', heading: 'An intro beside a photo', paragraphs: ['From 1024px the photo takes five twelfths of the band (live’s 42.01%).'], image: { src: '/wp-content/uploads/2024/10/pexels-cookiecutter-19353800-scaled.jpg', alt: '' }, imageSide: 'end', links: [{ label: 'Book an assessment', href: '/contact/', tone: 'outline' }], tone: 'dark', layout: 'split' },
           {
             type: 'pair',
             start: { type: 'intro', heading: 'A Pair: Mission', tagline: 'Think Global. Build Local.', paragraphs: ['Each half has its own background.'], imageSide: 'end', links: [{ label: 'What we do', href: '/what-we-do/', tone: 'dark' }], tone: 'indigo', layout: 'split' },
             end: { type: 'cards', heading: 'Why Us?', tone: 'dark', layout: 'vertical', links: [], items: [{ heading: 'Recognition', text: 'We recognise and reward our people.' }, { heading: 'Support', text: 'Private healthcare.' }, { heading: 'Celebrate', text: 'Birthdays and cultural days.' }, { heading: 'Balance', text: 'Three days in the office.' }] },
           },
-          { type: 'cards', heading: 'Cards beside a photo', text: 'As a Pillar’s capabilities: from 1024px the photo takes live’s 44.03% of the band (split-photo).', image: { src: '/wp-content/uploads/2024/10/image-213.png', alt: '' }, tone: 'surface', layout: 'grid', links: [], items: [{ heading: 'Research & Data', text: 'A card under the heading.' }, { heading: 'Branding', text: 'One under another.' }] },
+          { type: 'cards', heading: 'Cards beside a photo', text: 'As a Pillar’s capabilities: from 1024px the photo takes five twelfths of the band (live’s 44.03%).', image: { src: '/wp-content/uploads/2024/10/image-213.png', alt: '' }, tone: 'surface', layout: 'grid', links: [], items: [{ heading: 'Research & Data', text: 'A card under the heading.' }, { heading: 'Branding', text: 'One under another.' }] },
           { type: 'cards', heading: 'Cards as a grid', tone: 'surface', layout: 'grid', links: [], items: [{ heading: 'Planning', text: 'Gearing up for growth.' }, { heading: 'Teamwork', text: 'Finding the right collaborators.' }, { heading: 'Collaboration', text: 'Syncing our values.' }] },
           { type: 'cards', heading: '+ Cards beside a Slider', text: 'As What We Do’s Why Us.', tone: 'light', layout: 'beside', links: [{ label: 'Get in touch', href: '/contact/' }], items: [{ heading: 'We lead with knowledge', text: 'Strategic thinking.' }, { heading: 'We think people first', text: 'Designed around people.' }, { heading: 'We find the way', text: 'Focused on outcomes.' }, { heading: 'A fourth', text: 'So the Slider moves.' }] },
           { type: 'cards', heading: 'Cards in a Slider', text: 'As Who We Are’s Our Approach: live’s 125px drawings, over the text on phones and beside it from 600px.', tone: 'light', layout: 'slider', links: [], items: [{ heading: 'Planning', text: 'Gearing up for growth.', icon: 'planning' }, { heading: 'Teamwork', text: 'Finding the right collaborators.', icon: 'teamwork' }, { heading: 'Collaboration', text: 'Syncing our values.', icon: 'collaboration' }, { heading: 'Opportunity', text: 'Always seeking transformation.', icon: 'opportunity' }, { heading: 'Business goal', text: 'Sharing in our successes.', icon: 'business-goal' }] },
@@ -577,7 +575,7 @@ const brand = paletteValues(themeCss, 'brand');
           { type: 'cards', heading: 'Cards as boxes', tone: 'dark', layout: 'boxes', links: [], items: [{ heading: 'We work as a *Community.*', text: 'Marked words stand out.' }, { heading: 'We operate with *Momentum.*', text: 'With the brandmark in the corner.' }] },
           { type: 'cards', heading: 'Logo Tiles, four or nine to a page', text: 'As Our Network’s partners: the heading on a Black band, then Logo Tiles, four to a page on phones and nine from 768px. Hover or focus a tile for its name and line.', tone: 'light', layout: 'paged', links: [], items: Array.from({ length: 10 }, (_, i) => ({ heading: `Partner ${i + 1}`, text: 'A partner brand.', image: { src: '/images/partners/google-cloud.svg', alt: '' } })) },
           { type: 'points', heading: 'How we work', paragraphs: [], items: ['We help organisations find the right focus.', 'We connect research and strategy.'], note: 'Need clarity fast? A pull-quote, its mark in the Pillar’s accent.', link: { label: 'Book an assessment', href: '/contact/' } },
-          { type: 'points', heading: 'Points beside a photo', paragraphs: ['As What We Do’s Exploratory Assessment: from 1024px the photo stops short of the centre line (split-photo-short) and the text starts on it; the list wraps, as many across as fit.'], listLabel: '/ services & sub services', items: ['Marketing Audit', 'Workforce Audit'], image: { src: '/wp-content/uploads/2024/10/pexels-cookiecutter-19353800-scaled.jpg', alt: '' } },
+          { type: 'points', heading: 'Points beside a photo', paragraphs: ['As What We Do’s Exploratory Assessment: from 1024px the photo stops short of the centre line from 1280px and the text starts on it; the list wraps, as many across as fit.'], listLabel: '/ services & sub services', items: ['Marketing Audit', 'Workforce Audit'], image: { src: '/wp-content/uploads/2024/10/pexels-cookiecutter-19353800-scaled.jpg', alt: '' } },
           { type: 'deliveryModels', heading: 'Our Delivery Models' },
           {
             type: 'deliveryModels',

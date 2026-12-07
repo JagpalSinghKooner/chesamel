@@ -23,7 +23,11 @@
 //                        Assessment") or short: stopping 3vw short of the
 //                        centre line (8vw from 1280px), with the text from the
 //                        centre line to the page column's edge (What We Do's
-//                        "Start with an Exploratory Assessment", #667)
+//                        "Start with an Exploratory Assessment", #667). Each
+//                        on Tailwind's fraction nearest it (ADR-0015, #754):
+//                        wide and narrow five twelfths; short a half at
+//                        1024px (live's 47%) and five twelfths from 1280px
+//                        (live's 42%)
 //   photoFirst           the photo above the content below 1024px (under it by default)
 //   align                center (default) or start: the halves' vertical alignment
 // Other attributes (data-*) reach the <section>.
@@ -46,9 +50,9 @@ const { startTone = 'light', endTone = 'light', space = 'section', image, imageS
 // A photo narrower than half: the content half takes the rest of the row.
 const photoWidths = {
   half: '',
-  wide: 'lg:w-split-photo',
-  narrow: 'lg:w-split-photo-narrow',
-  short: 'lg:w-split-photo-short xl:w-split-photo-short-wide',
+  wide: 'lg:w-5/12',
+  narrow: 'lg:w-5/12',
+  short: 'lg:w-1/2 xl:w-5/12',
 };
 const narrowPhoto = image && photoWidth !== 'half';
 // The photo's place in the row: on its side from 1024px, and first below it

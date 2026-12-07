@@ -53,11 +53,12 @@ const accentOf = (pillar?: PillarSlug) => (pillar ? labelAccents[pillar] : undef
     </TabsList>
     {
       items.map((item, i) => (
-        <TabsContent value={String(i)} class="relative mt-12 grid flex-none pb-20 text-sm leading-normal lg:mt-28 lg:text-xl lg:grid-cols-side-list lg:gap-20" data-accent={accentOf(item.pillar)}>
+        <TabsContent value={String(i)} class="relative mt-12 grid flex-none pb-20 text-sm leading-normal lg:mt-28 lg:text-xl lg:grid-cols-4 lg:gap-20" data-accent={accentOf(item.pillar)}>
+          {/* From 1024px live's 1fr 3fr: the rings' column a quarter, the text three (ADR-0015, #754). */}
           <div aria-hidden="true" class="hidden lg:block">
             <BrandmarkRings on="band" accent={accentOf(item.pillar)} class="absolute -start-96 top-0 -z-10 aspect-square w-2xl" />
           </div>
-          <div class="text-muted-on-dark">
+          <div class="text-muted-on-dark lg:col-span-3">
             <hgroup class="flex items-baseline gap-9">
               <p class="font-subheading text-2xl font-semibold" aria-hidden="true" data-pagefind-ignore>/{String(i + 1).padStart(2, '0')}</p>
               <Heading level={3} look="heading-2" class="text-3xl leading-none text-inverse lg:text-5xl">{item.title}</Heading>

@@ -37,6 +37,6 @@ test('only attribute and state variants stay arbitrary; every other arbitrary va
     expect(findViolations('src/components/Card.astro', `<div class="flex ${cls}"></div>`).map((v) => v.rule), cls).toEqual(['arbitrary-value']);
   }
   const tokens =
-    'text-sm text-5xl lg:text-7xl transition-width lg:grid-cols-cards-heading aspect-4/3 basis-slide-peek max-h-phone-menu lg:min-h-home-hero lg:w-split-photo data-[state=active]:bg-panel aria-[current=page]:bg-primary';
+    'text-sm text-5xl lg:text-7xl transition-width lg:grid-cols-10 aspect-4/3 basis-5/6 max-h-screen lg:min-h-svh lg:w-5/12 data-[state=active]:bg-panel aria-[current=page]:bg-primary';
   expect(findViolations('src/components/Card.astro', `<div class="${tokens}"></div>`)).toEqual([]);
 });

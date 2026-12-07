@@ -80,19 +80,20 @@ const rows = {
     </Band>
   ) : (
     <Band labelledby={id} tone="muted" space={section.space} data-component="section-join-us" data-layout="split">
-      <Container class="grid gap-12 lg:grid-cols-join-us-photo lg:items-center lg:gap-16">
+      {/* From 1024px live's 7fr 5fr: the photos seven columns of twelve, the text five (ADR-0015, #754). */}
+      <Container class="grid gap-12 lg:grid-cols-12 lg:items-center lg:gap-16">
         {/* Ticket 366: live's frames are 210px wide at 390 and 187px from
             1024px, 24px apart (`measure.mjs`: lefts 20, 254 and 80, 291).
             Each item is its frame plus the gap before it, on Tailwind's
             nearest step (ADR-0015). */}
-        <Marquee class="flex items-center gap-4">
+        <Marquee class="flex items-center gap-4 lg:col-span-7">
           <MarqueeContent class="flex-1 *:-ms-6">
             {[0, 1].map((copy) =>
               members.map((member) => (
                 <MarqueeItem aria-hidden={copy === 1 ? 'true' : undefined} class="w-60 ps-6 sm:w-64 lg:w-52">
                   <div class="group/photo relative overflow-hidden border border-border transition-colors duration-300 ease-team-photo hover:bg-team-photo-hover" data-join-us-photo>
                     <BrandmarkRings on="photo" spin class="pointer-events-none absolute start-1/12 top-1/6 aspect-square w-7/5 opacity-0 transition-opacity duration-300 ease-team-photo group-hover/photo:opacity-100" />
-                    <img src={member.data.photo.src} alt={copy === 0 ? member.data.name : ''} loading="lazy" class="relative aspect-185/207 w-full object-cover p-1" />
+                    <img src={member.data.photo.src} alt={copy === 0 ? member.data.name : ''} loading="lazy" class="relative aspect-4/5 w-full object-cover p-1" />
                     <div class="absolute inset-x-0 bottom-0 p-5 text-inverse opacity-0 transition-opacity duration-300 ease-team-photo group-hover/photo:opacity-100" data-join-us-caption>
                       <Heading level={3} class="text-lg font-medium">{member.data.name}</Heading>
                       <p class="mt-1 text-sm font-medium">/ {member.data.role}</p>
@@ -104,7 +105,7 @@ const rows = {
           </MarqueeContent>
           <MarqueeToggle playLabel="Play the team photos" pauseLabel="Pause the team photos" class:list={marqueeToggle(false)} data-pagefind-ignore />
         </Marquee>
-        <div class="lg:border-s lg:border-border lg:ps-14">
+        <div class="lg:col-span-5 lg:border-s lg:border-border lg:ps-14">
           <SectionHeading id={id} heading={heading} text={text} textGap="join" />
           <ButtonRow actions={linkTones(links)} class="mt-8" />
         </div>

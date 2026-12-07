@@ -91,8 +91,12 @@ const iconColour = role ? 'text-emphasis' : 'text-subtle';
   <Container class="w-full">
     {/* The text keeps clear of the rings, so none of it sits on them (AA): on
         phones it stops 112px short of the edge, where the rings begin; from
-        1024px its column ends where live's rings begin at 1440px. */}
-    <div class="pe-28 lg:max-w-insight-text lg:pe-0" data-hero-text>
+        1024px its column ends before the rings begin: live's 45.28vw less
+        24px (440px at 1024px), up to 572px, on Tailwind's containers
+        (ADR-0015, #754): from 1280px max-w-xl (576px), the nearest; at
+        1024px max-w-sm (384px), the step under the nearest, since
+        max-w-md's 448px put a Case Study title on the rings there. */}
+    <div class="pe-28 lg:max-w-sm lg:pe-0 xl:max-w-xl" data-hero-text>
       <Heading level={headingLevel} id={headingId} class={titleClass}>{title}</Heading>
       {pillar && <PillarLabel pillar={pillar} class="mt-4" />}
       <slot />
