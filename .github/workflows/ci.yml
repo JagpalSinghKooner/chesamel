@@ -159,12 +159,14 @@ jobs:
         env:
           SHARD: ${{ matrix.shard }}
           MODE: ${{ steps.select.outputs.mode }}
-          SITE: ${{ steps.select.outputs.site }}
+          # Not SITE: Astro reads SITE as the site's own URL, and an empty one
+          # breaks the build (new URL('') in share-image.ts).
+          NEEDS_SITE: ${{ steps.select.outputs.site }}
           SELECTION_FILE: ${{ runner.temp }}/selected-tests.txt
         run: |
           if [ "$MODE" = list ]; then
             if ! [ -s "$SELECTION_FILE" ]; then echo "No test is touched by this pull request, so none ran (#792)."; exit 0; fi
-            if [ "$SITE" = true ]; then npm test -- --test-list="$SELECTION_FILE"; else NO_WEB_SERVER=1 npm test -- --test-list="$SELECTION_FILE"; fi
+            if [ "$NEEDS_SITE" = true ]; then npm test -- --test-list="$SELECTION_FILE"; else NO_WEB_SERVER=1 npm test -- --test-list="$SELECTION_FILE"; fi
             exit
           fi
           list="$RUNNER_TEMP/shard-tests.txt"

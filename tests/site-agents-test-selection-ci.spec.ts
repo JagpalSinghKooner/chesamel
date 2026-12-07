@@ -119,18 +119,18 @@ test.describe('the shard steps by mode', () => {
   }
 
   test('a list with no site runs only the list, with no web server', () => {
-    const out = runStep({ MODE: 'list', SITE: 'false', SHARD: '1' }, 'site-agents-bar.spec.ts\n');
+    const out = runStep({ MODE: 'list', NEEDS_SITE: 'false', SHARD: '1' }, 'site-agents-bar.spec.ts\n');
     expect(out).toMatch(/^npm test -- --test-list=.*selected\.txt NO_WEB_SERVER=1$/m);
     expect(out).not.toContain('--shard');
   });
 
   test('a list with the site runs the list against the built site', () => {
-    const out = runStep({ MODE: 'list', SITE: 'true', SHARD: '1' }, 'smoke.spec.ts › / loads without errors\n');
+    const out = runStep({ MODE: 'list', NEEDS_SITE: 'true', SHARD: '1' }, 'smoke.spec.ts › / loads without errors\n');
     expect(out).toMatch(/^npm test -- --test-list=.*selected\.txt NO_WEB_SERVER=unset$/m);
   });
 
   test('an empty list runs nothing, green', () => {
-    expect(runStep({ MODE: 'list', SITE: 'false', SHARD: '1' }, '')).toContain('No test is touched');
+    expect(runStep({ MODE: 'list', NEEDS_SITE: 'false', SHARD: '1' }, '')).toContain('No test is touched');
   });
 
   test('the full suite (or no mode at all) runs the shard as before', () => {
@@ -195,4 +195,9 @@ test.describe('the full suite on main, and its ticket when red', () => {
   test('no rollback', () => {
     expect(JSON.stringify(red)).not.toMatch(/rollback|CLOUDFLARE/i);
   });
+});
+
+test("the shard step never sets SITE, which Astro reads as the site's own URL (#792)", () => {
+  const yml = readFileSync('.github/workflows/ci.yml', 'utf8');
+  expect(yml).not.toMatch(/^\s+SITE:/m);
 });
