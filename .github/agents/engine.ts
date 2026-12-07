@@ -58,6 +58,12 @@ export const PAUSED_RESTART_MARK = '<!-- dispatcher: restart-paused -->';
  * waiting ticket by this label as well as by its stop label.
  */
 export const RESTART_WAITING = 'restart-waiting';
+/**
+ * A Parked item (#634, ADR-0013 decisions 7 and 8): a follow-up from a Harness
+ * Developer pull request, or one three or more follow-ups deep. Never in the
+ * frontier, even if it gets `ready-for-agent`, until promoted (#637).
+ */
+export const PARKED = 'parked';
 const STOPS = [NEEDS_INFO, NEEDS_HUMAN];
 
 export const isTrusted = (login: string | undefined | null) => !!login && (TRUSTED as readonly string[]).includes(login);
@@ -220,6 +226,7 @@ export function notFrontier(t: Ticket): string | null {
   if (t.labels.includes(IN_PROGRESS)) return 'already in flight';
   const stop = t.labels.find((l) => STOPS.includes(l));
   if (stop) return `waiting on the Project Manager (${stop})`;
+  if (t.labels.includes(PARKED)) return `${PARKED} (#634): promoted before it starts`;
   if (!roleOf(t.labels)) return 'not exactly one role: label';
   if (!isTrusted(t.author)) return `body written by ${t.author}, not the Project Manager or ${BOT}`;
   if (t.openBlockers.length) return `blocked by ${t.openBlockers.map((n) => `#${n}`).join(', ')}`;
