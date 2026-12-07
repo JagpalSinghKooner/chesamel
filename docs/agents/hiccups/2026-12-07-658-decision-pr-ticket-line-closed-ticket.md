@@ -11,4 +11,4 @@ The local window wrote ADR-0014 (the Project Manager's answer on #658) in PR #66
 
 ## Workaround
 
-A pull request that only records a decision (an ADR, GLOSSARY.md) for a ticket whose work is still to be built names it as `Refs #<n>`, never `Ticket: #<n>`: `watch` and the after-merge job read `Ticket:` as "this pull request does the ticket".
+A pull request that only records a decision (an ADR, GLOSSARY.md) for a ticket whose work is still to be built must not name that ticket in either place `ticketOf()` reads (`.github/agents/engine.ts:126-131`): no `Ticket: #<n>` line, and a branch that doesn't start with `<n>-` (for example `decision-<n>-<slug>`). Refer to it as `Refs #<n>` in the body. `watch`, the after-merge job and the dispatcher all read the ticket through `ticketOf()`, which falls back to the branch name when there is no `Ticket:` line, so either one counts as "this pull request does the ticket".
