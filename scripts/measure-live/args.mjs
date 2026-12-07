@@ -95,6 +95,34 @@ export function widthsFrom(options, env = process.env) {
   return widths;
 }
 
+/**
+ * Whether shots.mjs keeps motion on: --motion (in `options`), else a
+ * non-empty MOTION. A flag as well as MOTION, since a Site Agent can't put
+ * MOTION=1 in front of a command (#771). --motion takes no value.
+ */
+export function motionFrom(options, env = process.env) {
+  if (typeof options.motion === 'string') throw new Error('Bad motion: give it as --motion, with no value.');
+  return options.motion === true || Boolean(env.MOTION);
+}
+
+/**
+ * The 2000px segments shots.mjs saves, numbered from 0: --only=… (in
+ * `options`), else ONLY, else null (every segment). A flag as well as ONLY,
+ * since a Site Agent can't put ONLY=0,1 in front of a command (#771). A bad
+ * list throws.
+ */
+export function onlyFrom(options, env = process.env) {
+  if (options.only === true) throw new Error('Bad segments: give them as --only=0,1.');
+  const flag = typeof options.only === 'string';
+  const list = flag ? options.only : env.ONLY;
+  if (!flag && !list) return null;
+  const only = list.split(',').map((n) => (/^\d+$/.test(n) ? Number(n) : NaN));
+  if (only.some((n) => !Number.isInteger(n))) {
+    throw new Error(`Bad segments ${JSON.stringify(list)}: whole numbers from 0, comma-separated.`);
+  }
+  return only;
+}
+
 /** parse(), for a script: a bad argument prints its reason and exits 1. */
 export function cli(known = [], argv = process.argv.slice(2), env = process.env) {
   try {
