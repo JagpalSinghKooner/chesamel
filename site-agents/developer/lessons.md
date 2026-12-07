@@ -81,3 +81,11 @@ Before you push, read the pull request body, the handoff and any hiccup file you
 
 From: [2026-12-05-review-send-back-408-pr428-r6206296854](diary/2026-12-05-review-send-back-408-pr428-r6206296854.md), [2026-12-05-review-send-back-296-pr461-r6206688980](diary/2026-12-05-review-send-back-296-pr461-r6206688980.md) (Consolidation 2026-12-06).
 <!-- /lesson -->
+
+<!-- lesson 2026-12-07 L3 -->
+### Keep follow-up items honest
+
+Check each `## Follow-ups` item before you push. An `existing: #<n>` must name a ticket that is still open. If that ticket closed, its work is lost: remove `existing:` so a new ticket opens, or point it at an open one. Do the same for any register row or handoff line that names that ticket. Use `kind: copy-live` only when the work copies something from live. Fixing a race, a flaky test or a rule doesn't copy live, so it is `decide`, because a `copy-live` item starts by itself without asking the Project Manager.
+
+From: [2026-12-07-review-send-back-667-pr696-r6215296844](diary/2026-12-07-review-send-back-667-pr696-r6215296844.md), [2026-12-07-review-send-back-667-pr696-r6215380534](diary/2026-12-07-review-send-back-667-pr696-r6215380534.md), [2026-12-07-review-send-back-555-pr708-r6215865514](diary/2026-12-07-review-send-back-555-pr708-r6215865514.md) (Consolidation 2026-12-07).
+<!-- /lesson -->
