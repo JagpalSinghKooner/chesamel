@@ -34,7 +34,7 @@ sections:
     paragraphs:
       - Let's discuss how our partnership can help accelerate your digital transformation journey with solutions that prioritise both technology excellence and human adoption.
     links:
-      - { label: Let's Chat, href: /contact/, tone: dark }
+      - { label: Let’s chat, href: /contact/, tone: dark }
   - type: intro
     heading: About Systango
     layout: centred
@@ -42,7 +42,7 @@ sections:
     paragraphs:
       - A digital engineering consultancy that has helped over 450 companies rapidly build and scale secure, enterprise-grade software solutions.
     links:
-      - { label: Visit Systango, href: "https://www.systango.com/", tone: partner }
+      - { label: Learn More, href: "https://www.systango.com/", tone: partner }
   - type: cta
     heading: Want to get involved?
     text: Connect with us.
