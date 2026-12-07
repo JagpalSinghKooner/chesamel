@@ -8,8 +8,9 @@
 // A half is either content or a photo that
 // fills it edge to edge (`image`, on `imageSide`). Two content halves go in
 // the `start` and `end` slots; beside a photo, the content is the default
-// slot. On phones the photo goes
-// under the content, as on live.
+// slot. Below 1024px the photo goes under the content, as on live, or above
+// it with `photoFirst` (a Pillar's "Start with an Exploratory Assessment",
+// #668).
 //
 // Props:
 //   labelledby | label   names the section (Band)
@@ -23,6 +24,7 @@
 //                        centre line (8vw from 1280px), with the text from the
 //                        centre line to the page column's edge (What We Do's
 //                        "Start with an Exploratory Assessment", #667)
+//   photoFirst           the photo above the content below 1024px (under it by default)
 //   align                center (default) or start: the halves' vertical alignment
 // Other attributes (data-*) reach the <section>.
 import type { HTMLAttributes } from 'astro/types';
@@ -36,10 +38,11 @@ type Props = Omit<HTMLAttributes<'section'>, 'aria-labelledby' | 'aria-label'> &
   image?: { src: string; alt: string };
   imageSide?: 'start' | 'end';
   photoWidth?: 'half' | 'wide' | 'narrow' | 'short';
+  photoFirst?: boolean;
   align?: 'center' | 'start';
 } & ({ labelledby: string; label?: never } | { label: string; labelledby?: never });
 
-const { startTone = 'light', endTone = 'light', space = '70/110', image, imageSide = 'start', photoWidth = 'half', align = 'center', labelledby, label, ...rest } = Astro.props;
+const { startTone = 'light', endTone = 'light', space = '70/110', image, imageSide = 'start', photoWidth = 'half', photoFirst = false, align = 'center', labelledby, label, ...rest } = Astro.props;
 // A photo narrower than half: the content half takes the rest of the row.
 const photoWidths = {
   half: '',
@@ -48,6 +51,10 @@ const photoWidths = {
   short: 'lg:w-split-photo-short xl:w-split-photo-short-wide',
 };
 const narrowPhoto = image && photoWidth !== 'half';
+// The photo's place in the row: on its side from 1024px, and first below it
+// with `photoFirst`. The content stays first in the HTML, so it is read first;
+// the photo holds no link, so Tab order doesn't change.
+const photoOrder = [photoFirst && 'order-first', imageSide === 'start' ? 'lg:order-first' : photoFirst && 'lg:order-none'];
 const name = labelledby ? { labelledby } : { label: label! };
 
 // Content keeps to its half of the 1280px column: 640px wide at most, set
@@ -78,8 +85,8 @@ const [endBox, endInner] = content('end');
             <slot />
           </div>
         </div>
-        {/* On phones live's photo is 466px tall under the content. */}
-        <div class:list={['relative min-h-116.5 lg:min-h-full', photoWidths[photoWidth], narrowPhoto && 'lg:shrink-0', imageSide === 'start' && 'lg:order-first']}>
+        {/* On phones live's photo is 466px tall, under the content or above it. */}
+        <div class:list={['relative min-h-116.5 lg:min-h-full', photoWidths[photoWidth], narrowPhoto && 'lg:shrink-0', photoOrder]}>
           <img src={image.src} alt={image.alt} loading="lazy" class="absolute inset-0 size-full object-cover" />
         </div>
       </>
