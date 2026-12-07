@@ -77,7 +77,7 @@ const rowClass = row
 <Row {...((hasActions || row) && { class: rowClass })}>
   <hgroup class:list={[row && 'contents', intro && 'lg:flex lg:flex-wrap lg:items-center lg:gap-intro-row', className]}>
     {eyebrow && <p class={cn(eyebrowLook === 'caption' ? looks.caption : 'font-subheading', eyebrowColours[tone], intro && 'lg:basis-full')}>{eyebrow}</p>}
-    <Heading level={level} look="heading-2" id={id} class:list={[eyebrow && (eyebrowLook === 'caption' ? 'mt-2' : 'mt-3'), size === 'quote' && 'text-3xl lg:text-5xl', tone !== 'light' && 'text-inverse', rowTitle, intro && 'lg:basis-intro-row-title']}>{plus && <span aria-hidden="true" class="text-emphasis">+{' '}</span>}{headingText}</Heading>
+    <Heading level={level} look="heading-2" id={id} class:list={[eyebrow && (eyebrowLook === 'caption' ? 'mt-2' : 'mt-3'), size === 'quote' && 'text-3xl leading-none lg:text-5xl', tone !== 'light' && 'text-inverse', rowTitle, intro && 'lg:basis-intro-row-title']}>{plus && <span aria-hidden="true" class="text-emphasis">+{' '}</span>}{headingText}</Heading>
     {text && <p class:list={[!row && textGaps[textGap], !row && !hasActions && 'max-w-3xl', rowText, intro && 'lg:basis-intro-row-text', tone === 'dark' && 'text-muted-on-dark', tone === 'indigo' && 'text-body-on-indigo']}>{text}</p>}
   </hgroup>
   {/* In a row with no buttons there is no box, so the text ends on the gutter, as live's (ticket 561). */}
