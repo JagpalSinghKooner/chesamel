@@ -36,6 +36,7 @@ Copying live's exact sizes (ADR-0008 R4) filled the theme with about 113 custom 
    - Component `<style>` blocks and custom CSS rules become Tailwind classes. Only what Tailwind can't express (for example a keyframe animation live has) stays, at its minimum, each listed by name with its reason in the style check.
    - **Brand colours stay** as Tailwind theme colours (live's exact colours, ADR-0006), trimmed to the ones in use. Motion tokens stay.
    - The style check fails any new custom class or CSS rule not on that list.
+9. **Tests check content and functionality, not pixels** (Project Manager, 7 Dec 2026: "Tests need to be updated to functionality and content & tests for measuring pixels etc will fail so will need to be removed"). A test asserts what must match live (decision 1): words, images, alt text, links, colours, interactions, structure (order, and whether things sit beside each other or stack, checked relatively, never by pixel values), accessibility, SEO and behaviour. Every assertion of a measured size, spacing, position in px, font size or line height is removed, and a spec left with nothing else is deleted. This happens first, before the conversion tickets, so they don't break tests that are going anyway. A new test never asserts a pixel size.
 
 ## Considered options
 
