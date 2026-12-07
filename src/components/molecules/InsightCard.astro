@@ -10,7 +10,7 @@ import Heading from '../atoms/Heading.astro';
 import Tag from '../atoms/Tag.astro';
 import { focusOutline } from '../lib/button';
 import { brandCard, brandCardContent, zoomImageSoft } from '../lib/card';
-import { heading3Small, type HeadingLevel } from '../lib/heading';
+import { heading3Small, looks, type HeadingLevel } from '../lib/heading';
 import { pillarLabels, type PillarSlug } from '../../data/taxonomy';
 import { labelAccents } from '../../data/pillars';
 
@@ -41,7 +41,7 @@ const { href, title, image, pillar, action, headingLevel = 3 } = Astro.props;
     <CardContent class:list={[brandCardContent, 'grow p-5']}>
       {pillar && <Tag size="sm" accent={labelAccents[pillar]} class="self-start">{pillarLabels[pillar]}</Tag>}
       <Heading level={headingLevel} class:list={[heading3Small, 'mt-5 leading-tight group-hover:underline group-focus-visible:underline']}>{title}</Heading>
-      <p class="type-caption mt-auto pt-6">{action} <span aria-hidden="true">→</span></p>
+      <p class:list={[looks.caption, 'mt-auto pt-6']}>{action} <span aria-hidden="true">→</span></p>
     </CardContent>
   </Card>
 </article>

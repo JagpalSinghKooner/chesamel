@@ -76,7 +76,7 @@ const headingId = `${id}-heading`;
   {video && <template data-hero-video><video src={video} muted loop playsinline preload="auto" aria-hidden="true" class="absolute inset-0 -z-10 size-full object-cover"></video></template>}
   <div aria-hidden="true" class="absolute inset-0 -z-10 bg-gradient-to-r from-hero-shade-start via-hero-shade-middle to-hero-shade-end"></div>
   <Container class="flex min-h-136 flex-col justify-center pt-28 pb-20 lg:min-h-home-hero xl:pe-120">
-    <Heading level={headingLevel} look="heading-1" id={headingId} class="text-5xl text-inverse lg:text-hero-home">
+    <Heading level={headingLevel} look="heading-1" id={headingId} class="text-5xl text-inverse lg:text-8xl">
       {before && <>{before}{' '}</>}<span class="relative inline-block overflow-hidden bg-highlight-marker px-2 align-bottom"
         ><span class="sr-only">{words[0].text}</span><span aria-hidden="true" class:list={['hero-word inline-block', wordColours[words[0].tone]]} data-hero-word data-pagefind-ignore>{words[0].text}</span></span
       >{after && <><br />{after}</>}

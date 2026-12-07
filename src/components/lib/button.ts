@@ -12,13 +12,14 @@ export const focusOutline = 'focus-visible:outline-2 focus-visible:outline-offse
 
 // The header's controls (Header, SiteSearch), as live's (#87): 48px tall,
 // text from lg growing with the window to 16px (ticket 503; 14.15px in the
-// phone menu), changing over 0.3s ease-in-out.
-export const headerControl = [brandButton, focusOutline, 'h-12 text-control-phone lg:text-header-control transition-all duration-300 ease-header-control'];
+// phone menu), on Tailwind's nearest steps (ADR-0015), changing over 0.3s
+// ease-in-out.
+export const headerControl = [brandButton, focusOutline, 'h-12 text-sm leading-none lg:text-base transition-all duration-300 ease-header-control'];
 
 // The Menu button: translucent on the dark header, grey on the white one
 // (its `data-tone`). Live's "Menu" is 14.44px bold.
 export const headerTint =
-  'gap-2 rounded-md border-0 bg-control-on-dark px-4 text-copy-phone font-bold text-inverse hover:bg-control-on-dark-hover focus-visible:outline-inverse group-data-[tone=light]/header:bg-control-on-light group-data-[tone=light]/header:text-heading group-data-[tone=light]/header:hover:bg-header-control-on-light-hover group-data-[tone=light]/header:focus-visible:outline-heading';
+  'gap-2 rounded-md border-0 bg-control-on-dark px-4 text-sm font-bold text-inverse hover:bg-control-on-dark-hover focus-visible:outline-inverse group-data-[tone=light]/header:bg-control-on-light group-data-[tone=light]/header:text-heading group-data-[tone=light]/header:hover:bg-header-control-on-light-hover group-data-[tone=light]/header:focus-visible:outline-heading';
 
 // The Qatar link and the search button: grey in the phone menu (always
 // light) and on the white header, translucent on the dark header from lg.
@@ -79,7 +80,7 @@ export type ButtonSize = 'lg' | 'lg-compact';
 // leading-none follows the sizes: `cn` drops a leading class a size follows.
 export const buttonSize = (size: ButtonSize, tone: ButtonTone) => [
   'h-14',
-  size === 'lg' ? 'text-meta-phone lg:text-xl leading-none' : 'text-small-phone lg:text-base leading-none',
+  size === 'lg' ? 'text-lg lg:text-xl leading-none' : 'text-sm lg:text-base leading-none',
   tone === 'light' || tone === 'outline' ? 'px-4.5 py-4.25' : 'px-4.75 py-4.5',
 ];
 

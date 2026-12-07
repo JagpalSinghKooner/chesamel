@@ -42,7 +42,7 @@ const href = office.data.countryCode === 'QA' ? qatarLink.href : undefined;
   }
   <CardContent class:list={[brandCardContent, 'flex-1 gap-4 p-6 lg:px-10 lg:py-8']}>
     <div class="flex items-start justify-between gap-4">
-      <Heading level={headingLevel} class="type-heading-3 max-lg:text-heading-3-phone">
+      <Heading level={headingLevel} look="heading-3" class="text-2xl lg:text-3xl">
         {href ? <a href={href} class:list={[focusOutline, 'after:absolute after:inset-0 focus-visible:outline-focus']}>{office.data.name}</a> : office.data.name}
       </Heading>
       <ArrowBox size="large" class="text-heading" />

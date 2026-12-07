@@ -45,7 +45,7 @@ const textTone = tone === 'grey' ? 'leading-normal text-muted-on-dark' : 'leadin
   <BrandmarkRings on="dark" class="absolute -end-40 -bottom-56 -z-10 size-112 lg:-end-24 lg:-bottom-72 lg:size-160" />
   <Container class="sm:text-center">
     <Heading level={headingLevel} look="heading-2" id={headingId} class="text-inverse">{heading}</Heading>
-    {text && <p class:list={['mt-section-text font-subheading text-copy-phone lg:text-xl', textTone]}>{text}</p>}
+    {text && <p class:list={['mt-section-text font-subheading text-sm lg:text-xl', textTone]}>{text}</p>}
     <ButtonRow actions={actions} gap="3.5" class="mt-8.5 *:border-cta-outline-border sm:justify-center" />
   </Container>
 </Band>

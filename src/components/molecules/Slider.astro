@@ -16,6 +16,7 @@ import { Carousel, CarouselContent, CarouselNext, CarouselPrevious } from '@/com
 import type { EmblaOptionsType } from 'embla-carousel';
 import Icon from '../atoms/Icon.astro';
 import { brandButton, focusOutline } from '../lib/button';
+import { bodyText } from '../lib/card';
 
 interface Props {
   // The id of the heading that names this slider, or a name of its own.
@@ -68,13 +69,15 @@ const control = box
   ? [
       brandButton,
       focusOutline,
-      'static my-0 size-11 shrink-0 justify-center rounded-slider-button border-0 bg-arrow-box-on-dark text-slider-control-on-dark text-size-inherit font-normal shadow-none transition-colors duration-300 ease-card hover:bg-arrow-box-on-dark-hover focus-visible:outline-inverse disabled:cursor-default disabled:opacity-100',
+      'static my-0 size-11 shrink-0 justify-center rounded-slider-button border-0 bg-arrow-box-on-dark text-slider-control-on-dark font-normal shadow-none transition-colors duration-300 ease-card hover:bg-arrow-box-on-dark-hover focus-visible:outline-inverse disabled:cursor-default disabled:opacity-100',
+      bodyText,
     ]
   : dark
   ? [
       brandButton,
       focusOutline,
-      'static my-0 size-11 shrink justify-center rounded-md bg-transparent text-size-inherit font-normal shadow-none transition-colors duration-300 disabled:cursor-default disabled:opacity-40',
+      'static my-0 size-11 shrink justify-center rounded-md bg-transparent font-normal shadow-none transition-colors duration-300 disabled:cursor-default disabled:opacity-40',
+      bodyText,
       'border-control-border-on-dark text-inverse hover:border-inverse hover:bg-panel hover:text-heading focus-visible:outline-inverse',
     ]
   : [
@@ -125,7 +128,7 @@ const arrowClass = 'size-4 rtl:-scale-x-100 group-data-[orientation=vertical]/ca
         </div>
         <div class="flex items-center gap-3.5">
           <CarouselPrevious aria-label="Previous" class:list={control}><Icon name="slider-previous" class={arrowClass} data-arrow /></CarouselPrevious>
-          <p class="hidden text-xl leading-7.5 font-medium text-slider-count-total md:block" data-slide-count />
+          <p class="hidden text-xl leading-8 font-medium text-slider-count-total md:block" data-slide-count />
           <CarouselNext aria-label="Next" class:list={control}><Icon name="slider-next" class={arrowClass} data-arrow /></CarouselNext>
         </div>
       </div>

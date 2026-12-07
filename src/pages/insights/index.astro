@@ -8,6 +8,7 @@ import Heading from '../../components/atoms/Heading.astro';
 import InsightsHero from '../../components/organisms/InsightsHero.astro';
 import GetStartedCta from '../../components/organisms/GetStartedCta.astro';
 import { brandCard } from '../../components/lib/card';
+import { looks } from '../../components/lib/heading';
 import { home } from '../../components/lib/trails';
 import { pageMeta } from '../../lib/seo';
 import CardGrid from '../../components/molecules/CardGrid.astro';
@@ -33,7 +34,7 @@ const trail = [home, { label: 'Insights' }];
             <article class="h-full">
               <Card as="a" href={t.href} class:list={[brandCard, 'group h-full min-h-48 border border-border p-6 hover:border-primary']}>
                 <Heading level={3} look="heading-3" class="group-hover:underline">{t.title}</Heading>
-                <p class="type-caption mt-3">{t.eyebrow}</p>
+                <p class:list={[looks.caption, 'mt-3']}>{t.eyebrow}</p>
                 <p class="mt-auto pt-6 text-sm font-semibold text-heading">
                   discover insights <span aria-hidden="true">↗</span>
                 </p>

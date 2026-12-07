@@ -77,7 +77,7 @@ test('style-guide page renders every colour role in the live palette', async ({ 
 
 test('style-guide page renders every type style', async ({ page }) => {
   await page.goto('/style-guide/');
-  for (const style of ['type-heading-1', 'type-heading-2', 'type-heading-3', 'type-subheading', 'type-body', 'type-tag', 'type-caption', 'type-large', 'arabic']) {
+  for (const style of ['heading-1', 'heading-2', 'heading-3', 'subheading', 'body', 'tag', 'caption', 'large', 'arabic']) {
     await expect(page.locator(`[data-type-style="${style}"] p`).nth(1)).toBeVisible();
   }
 });

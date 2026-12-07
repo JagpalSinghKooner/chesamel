@@ -23,5 +23,5 @@ export const formTones: Record<FormTone, { input: string; error: string; consent
 
 // The forms' small print: consent text and notes.
 export const smallText = 'text-xs font-medium';
-// An error message: live's 10px.
-export const errorText = 'text-form-error font-medium';
+// An error message: live's 10px, on Tailwind's smallest step (ADR-0015).
+export const errorText = 'text-xs leading-normal font-medium';

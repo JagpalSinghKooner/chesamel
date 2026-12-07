@@ -45,7 +45,7 @@ const chosen = options.find((o) => o.value === current);
     data-sort-toggle
   >
     <span
-      class="flex h-14 grow items-center justify-center gap-1 border border-border-soft py-4 pr-7.5 pl-5 text-sort font-semibold text-body transition-all duration-300 group-hover:border-sort-fill group-hover:bg-sort-fill md:grow-0"
+      class="flex h-14 grow items-center justify-center gap-1 border border-border-soft py-4 pr-7.5 pl-5 text-lg leading-tight font-semibold text-body transition-all duration-300 group-hover:border-sort-fill group-hover:bg-sort-fill md:grow-0"
     >
       {label}
       <span class="text-heading" data-sort-term>{chosen?.label}</span>
@@ -64,7 +64,7 @@ const chosen = options.find((o) => o.value === current);
           <a
             href={`?${param}=${o.value}`}
             aria-current={o.value === chosen?.value ? 'true' : undefined}
-            class:list={[focusOutline, 'block p-2.5 text-sort-option font-semibold text-heading outline-focus transition-colors duration-300 hover:bg-sort-option-hover']}
+            class:list={[focusOutline, 'block p-2.5 text-base leading-none font-semibold text-heading outline-focus transition-colors duration-300 hover:bg-sort-option-hover']}
             data-sort-option={o.value}
           >
             {o.label}

@@ -13,6 +13,7 @@ import Tag from '../components/atoms/Tag.astro';
 import Logo from '../components/atoms/Logo.astro';
 import StyleGuideSample from '../components/organisms/StyleGuideSample.astro';
 import { contained, tones as bandTones, type BandTone } from '../components/lib/layout';
+import { looks, type HeadingLook } from '../components/lib/heading';
 import Icon from '../components/atoms/Icon.astro';
 import { brandIcons, interfaceIcons, type IconName } from '../design-system/icons';
 import Header from '../components/organisms/Header.astro';
@@ -89,34 +90,17 @@ const logoExamples = [
   { variant: 'tagline-lockup', title: 'Logo with tagline', note: 'Clear space: the width of “ch”. Used in the footer.' },
 ] as const;
 
-const typeStyles = [
-  { cls: 'type-heading-1', spec: 'Heading 1: heading font, SemiBold, 48.25px (82px from 1024px), leading 110%, heading', sample: 'Believe it’s possible' },
-  { cls: 'type-heading-2', spec: 'Heading 2: heading font, Medium, 44.58px (52px from 1024px), leading 110%, heading', sample: 'Believe it’s possible' },
-  { cls: 'type-heading-3', spec: 'Heading 3: heading font, Medium, 30px, leading 110%, heading', sample: 'Believe it’s possible' },
-  { cls: 'type-subheading', spec: 'Subheading: subheading font (DM Sans in the brand palette), Regular, 20px, leading 145%, emphasis', sample: 'An agile collective of experts driving extraordinary growth.' },
-  { cls: 'type-body', spec: 'Body: body font, Regular, 16px, leading 145%, body', sample: 'We create innovative, bespoke solutions that fuel positive change. Together we challenge accepted ways of thinking to deliver transformative business outcomes.' },
-  { cls: 'type-tag', spec: 'Tag: body font, SemiBold, 14px, tracking 0.04em, uppercase, body', sample: 'Digital Transformation' },
-  { cls: 'type-caption', spec: 'Caption: body font, Regular, 14px, body', sample: 'Photo: the Chesamel team in London.' },
-  { cls: 'type-large', spec: 'Large: body font, Regular, 24px, subtle. The subtle role only at this size or larger.', sample: 'Be compassionate. Be brave. Be brilliant.' },
-];
-// Live's sizes that aren't on Tailwind's scale, as named theme tokens in
-// global.css (ADR-0008, R4), each shown at its own size.
-const typeTokens = [
-  { cls: 'text-copy-phone', spec: 'Body text on phones: 14.44px, leading 150% (20px, text-xl, from 1024px)' },
-  { cls: 'text-hero-home', spec: 'The homepage hero’s title: 84px, leading 100% (48px, text-5xl, on phones)' },
-  { cls: 'text-hero', spec: 'A page hero’s title: 82px, leading 110% (type-heading-1 from 1024px)' },
-  { cls: 'text-hero-phone', spec: 'A page hero’s title on phones: 48.25px, leading 110%' },
-  { cls: 'text-heading-2-phone', spec: 'Heading 2 on phones: 44.58px, leading 110%' },
-  { cls: 'text-heading-2', spec: 'An open role’s title: 52px, leading 110% (Heading 2’s size at an h1’s weight)' },
-  { cls: 'text-quote', spec: 'Pull quotes, stat figures, What We Do’s tab titles, the newsletter heading: 42px' },
-  { cls: 'text-quote-phone', spec: 'The same on phones: 32.73px' },
-  { cls: 'text-insight-title', spec: 'An Insight’s title: 51.84px, leading 110%' },
-  { cls: 'text-insight-title-phone', spec: 'An Insight’s title on phones: 33.45px' },
-  { cls: 'text-meta-phone', spec: 'An Insight’s meta row and the large buttons on phones: 18.15px (20px, text-xl, from 1024px)' },
-  { cls: 'text-card-title', spec: 'A Report tile’s and a Culture benefit’s title: 22px' },
-  { cls: 'text-card-title-phone', spec: 'The same on phones: 20.15px' },
-  { cls: 'text-small-phone', spec: 'A Culture benefit’s text on phones: 14.61px (16px, text-base, from 1024px)' },
-  { cls: 'text-form-error', spec: 'A form’s error message: 10px' },
+// Heading's looks (src/components/lib/heading.ts): Tailwind's own classes,
+// each size the standard step nearest live's (ADR-0015).
+const typeStyles: { look: HeadingLook; spec: string; sample: string }[] = [
+  { look: 'heading-1', spec: 'Heading 1: heading font, SemiBold, text-5xl (text-7xl from 1024px), leading-none, heading', sample: 'Believe it’s possible' },
+  { look: 'heading-2', spec: 'Heading 2: heading font, Medium, text-5xl, leading-none, heading', sample: 'Believe it’s possible' },
+  { look: 'heading-3', spec: 'Heading 3: heading font, Medium, text-3xl, leading-none, heading', sample: 'Believe it’s possible' },
+  { look: 'subheading', spec: 'Subheading: subheading font (DM Sans in the brand palette), Regular, text-xl, leading-normal, emphasis', sample: 'An agile collective of experts driving extraordinary growth.' },
+  { look: 'body', spec: 'Body: body font, Regular, text-base, leading-normal, body', sample: 'We create innovative, bespoke solutions that fuel positive change. Together we challenge accepted ways of thinking to deliver transformative business outcomes.' },
+  { look: 'tag', spec: 'Tag: body font, SemiBold, text-sm, tracking-wider, uppercase, body', sample: 'Digital Transformation' },
+  { look: 'caption', spec: 'Caption: body font, Regular, text-sm, body', sample: 'Photo: the Chesamel team in London.' },
+  { look: 'large', spec: 'Large: body font, Regular, text-2xl, subtle. The subtle role only at this size or larger.', sample: 'Be compassionate. Be brave. Be brilliant.' },
 ];
 // The other named sizes: widths, heights, column tracks and transitions.
 const sizeTokens = [
@@ -130,7 +114,6 @@ const sizeTokens = [
   { name: '--spacing-home-hero', use: 'min-h-home-hero: live’s 896px, or the screen’s height' },
   { name: '--grid-template-columns-*', use: 'grid-cols-approach, -intro, -join-us, -join-us-photo, -cards-heading, -cards-heading-wide, -side-list, -points, -pillars: live’s column proportions' },
   { name: '--transition-property-*', use: 'transition-padding, transition-header, transition-width: named properties only' },
-  { name: '--text-size-inherit', use: 'text-size-inherit: keeps the size of what holds it, against a Fulldev default' },
 ];
 // Both palettes' values, read from theme.css, the only place colours live.
 const live = paletteValues(themeCss, 'live');
@@ -141,14 +124,14 @@ const brand = paletteValues(themeCss, 'brand');
   <Band labelledby="style-guide" space="64/80">
     <Container width="medium">
       <Heading level={1} look="heading-1" id="style-guide">Style guide</Heading>
-      <p class="type-subheading mt-4">Every colour and type style in the Chesamel Design System.</p>
+      <p class:list={[looks.subheading, 'mt-4']}>Every colour and type style in the Chesamel Design System.</p>
     </Container>
   </Band>
 
   <Band labelledby="colours" space="64/80">
     <Container width="medium">
     <Heading level={2} look="heading-2" id="colours">Colours</Heading>
-    <p class="type-body mt-3 max-w-3xl">
+    <p class:list={[looks.body, 'mt-3 max-w-3xl']}>
       Every colour is a role in <code>src/styles/theme.css</code> (ADR-0006), filled by the palette that
       <code>src/data/theme.ts</code> picks: <code>{palette}</code> now. Components name roles, never colours. Each
       swatch shows the role in the palette in use, with both palettes' values.
@@ -161,12 +144,12 @@ const brand = paletteValues(themeCss, 'brand');
             {group.roles.map((r) => (
               <li data-role={roleOf(r)}>
                 <div data-swatch aria-hidden="true" class:list={['h-24 rounded-lg border border-border', r.swatch]} />
-                <p class="type-body mt-2 font-semibold text-heading">
+                <p class="mt-2 text-base leading-normal font-semibold text-heading">
                   <code>{roleOf(r)}</code>
                 </p>
-                <p class="type-caption">{r.use}</p>
-                <p class="type-caption">live: {live[roleOf(r)]}</p>
-                <p class="type-caption">brand: {brand[roleOf(r)]}</p>
+                <p class={looks.caption}>{r.use}</p>
+                <p class={looks.caption}>live: {live[roleOf(r)]}</p>
+                <p class={looks.caption}>brand: {brand[roleOf(r)]}</p>
               </li>
             ))}
           </ul>
@@ -175,7 +158,7 @@ const brand = paletteValues(themeCss, 'brand');
     }
     <div class="mt-10">
       <Heading level={3} look="heading-3">Pillar accents</Heading>
-      <p class="type-body mt-3 max-w-2xl">
+      <p class:list={[looks.body, 'mt-3 max-w-2xl']}>
         Each Pillar, and its Services, has one accent role, from <code>accent</code> in <code>src/data/pillars.ts</code>.
         Set it as <code>data-accent</code> and the <code>pillar</code>, <code>pillar-text</code> and <code>pillar-fill</code> utilities
         inside take that Pillar's colours.
@@ -185,7 +168,7 @@ const brand = paletteValues(themeCss, 'brand');
           <li data-pillar-accent={p.name} class="flex items-center gap-3 border border-border p-4 font-semibold text-heading">
             <span data-accent-bar data-accent={p.accent} aria-hidden="true" class="h-8 w-1 bg-pillar" />
             {p.name}
-            <code class="type-caption ms-auto font-normal">{p.accent}</code>
+            <code class:list={[looks.caption, 'ms-auto']}>{p.accent}</code>
           </li>
         ))}
       </ul>
@@ -196,7 +179,7 @@ const brand = paletteValues(themeCss, 'brand');
   <Band labelledby="logos" space="64/80" data-style-guide="logos">
     <Container width="medium">
     <Heading level={2} look="heading-2" id="logos">Logo</Heading>
-    <p class="type-body mt-3 max-w-2xl">
+    <p class:list={[looks.body, 'mt-3 max-w-2xl']}>
       <code>Logo</code> Component. White on Indigo or Black, Black on white; the brandmark may also be Indigo on white.
       Clear space is built in, so never add your own margin to squeeze it.
     </p>
@@ -204,7 +187,7 @@ const brand = paletteValues(themeCss, 'brand');
       logoExamples.map((l) => (
         <div class="mt-10">
           <Heading level={3} look="heading-3">{l.title}</Heading>
-          <p class="type-caption mt-2">{l.note}</p>
+          <p class:list={[looks.caption, 'mt-2']}>{l.note}</p>
           <div class="mt-4 flex flex-wrap gap-4">
             <div class="rounded-lg bg-band-dark p-4"><span class="block outline-1 outline-dashed outline-border-strong"><Logo variant={l.variant} tone="on-dark" height={40} /></span></div>
             <div class="rounded-lg border border-border bg-panel p-4"><span class="block outline-1 outline-dashed outline-border-strong"><Logo variant={l.variant} tone="on-light" height={40} /></span></div>
@@ -214,7 +197,7 @@ const brand = paletteValues(themeCss, 'brand');
     }
     <div class="mt-10">
       <Heading level={3} look="heading-3">Brandmark</Heading>
-      <p class="type-caption mt-2">Clear space: the corner circles on page 9 of the guidelines, about a quarter of its height.</p>
+      <p class:list={[looks.caption, 'mt-2']}>Clear space: the corner circles on page 9 of the guidelines, about a quarter of its height.</p>
       <div class="mt-4 flex flex-wrap gap-4">
         <div class="rounded-lg bg-primary p-4"><span class="block outline-1 outline-dashed outline-inverse"><Logo variant="brandmark" tone="on-dark" height={40} /></span></div>
         <div class="rounded-lg border border-border bg-panel p-4"><span class="block outline-1 outline-dashed outline-border-strong"><Logo variant="brandmark" tone="on-light" height={40} /></span></div>
@@ -227,7 +210,7 @@ const brand = paletteValues(themeCss, 'brand');
   <Band labelledby="icons" space="64/80" data-style-guide="icons">
     <Container width="medium">
     <Heading level={2} look="heading-2" id="icons">Icons</Heading>
-    <p class="type-body mt-3 max-w-2xl">
+    <p class:list={[looks.body, 'mt-3 max-w-2xl']}>
       <code>Icon</code> Component, the only way to show an icon. Interface icons from Lucide, brand logos from Simple
       Icons. They take the text colour, and are hidden from screen readers unless given a <code>label</code>.
     </p>
@@ -242,14 +225,14 @@ const brand = paletteValues(themeCss, 'brand');
             {group.names.map((name) => (
               <li class="flex flex-col items-center gap-2 border border-border p-4 text-heading">
                 <Icon name={name as IconName} class="size-6" />
-                <code class="type-caption">{name}</code>
+                <code class={looks.caption}>{name}</code>
               </li>
             ))}
           </ul>
         </div>
       ))
     }
-    <p class="type-caption mt-6 flex items-center gap-2">
+    <p class:list={[looks.caption, 'mt-6 flex items-center gap-2']}>
       With a label, for an icon that carries meaning on its own:
       <Icon name="linkedin" label="LinkedIn" class="size-6 text-emphasis" />
     </p>
@@ -259,7 +242,7 @@ const brand = paletteValues(themeCss, 'brand');
   <Band labelledby="typography" space="64/80">
     <Container width="medium">
     <Heading level={2} look="heading-2" id="typography">Typography</Heading>
-    <p class="type-body mt-3 max-w-2xl">
+    <p class:list={[looks.body, 'mt-3 max-w-2xl']}>
       Font families are roles too (<code>--font-heading</code>, <code>--font-body</code>, <code>--font-subheading</code>,
       <code>--font-arabic</code>): Figtree throughout in the live palette, DM Sans for subheadings in the brand palette,
       IBM Plex Sans Arabic for Arabic. Helvetica, then Arial, when they can't load. Body text is the <code>body</code> role,
@@ -268,37 +251,26 @@ const brand = paletteValues(themeCss, 'brand');
     <ul class="mt-10 space-y-10">
       {
         typeStyles.map((t) => (
-          <li data-type-style={t.cls}>
-            <p class="type-caption">
-              <code>{t.cls}</code>: {t.spec}
+          <li data-type-style={t.look}>
+            <p class={looks.caption}>
+              <code>look="{t.look}"</code>: {t.spec}
             </p>
-            <p class:list={[t.cls, 'mt-2']}>{t.sample}</p>
+            <p class:list={[looks[t.look], 'mt-2']}>{t.sample}</p>
           </li>
         ))
       }
       <li data-type-style="arabic">
-        <p class="type-caption">Arabic: IBM Plex Sans Arabic, right to left</p>
-        <p lang="ar" dir="rtl" class="type-body mt-2 text-xl">آمن بأن كل شيء ممكن</p>
+        <p class={looks.caption}>Arabic: IBM Plex Sans Arabic, right to left</p>
+        <p lang="ar" dir="rtl" class="mt-2 text-xl leading-normal font-normal text-body">آمن بأن كل شيء ممكن</p>
       </li>
     </ul>
     <Heading level={3} look="heading-3" class="mt-16">Theme sizes</Heading>
-    <p class="type-body mt-3 max-w-2xl">
-      Live’s sizes that aren’t on Tailwind’s scale, as named tokens in <code>global.css</code> (ADR-0008). Below 1024px
-      a phone size applies, from 1024px the wide one.
+    <p class:list={[looks.body, 'mt-3 max-w-2xl']}>
+      Type sizes are Tailwind’s own, <code>text-xs</code> to <code>text-9xl</code> with named <code>leading-*</code> and
+      <code>tracking-*</code> steps: the step nearest live’s size at each breakpoint (ADR-0015). The other named sizes in
+      <code>global.css</code>:
     </p>
-    <ul class="mt-8 space-y-8" data-style-guide="type-tokens">
-      {
-        typeTokens.map((t) => (
-          <li data-type-token={t.cls}>
-            <p class="type-caption">
-              <code>{t.cls}</code>: {t.spec}
-            </p>
-            <p class:list={[t.cls, 'mt-2 font-medium text-heading']}>Believe it’s possible</p>
-          </li>
-        ))
-      }
-    </ul>
-    <dl class="type-body mt-10 grid gap-3" data-style-guide="size-tokens">
+    <dl class:list={[looks.body, 'mt-10 grid gap-3']} data-style-guide="size-tokens">
       {
         sizeTokens.map((t) => (
           <div>
@@ -314,7 +286,7 @@ const brand = paletteValues(themeCss, 'brand');
   <Band labelledby="components" space="64/80" data-style-guide="components">
     <Container width="medium">
       <Heading level={2} look="heading-2" id="components">Components</Heading>
-      <p class="type-body mt-3 max-w-2xl">
+      <p class:list={[looks.body, 'mt-3 max-w-2xl']}>
         Shown full width, as they appear on the site. They are built in layers (ADR-0007): atoms, then molecules made of
         atoms, then organisms made of both.
       </p>
@@ -325,7 +297,7 @@ const brand = paletteValues(themeCss, 'brand');
     </StyleGuideSample>
     <StyleGuideSample
       title="Button"
-      text="A link as live's square button with its ↗ arrow, 56px tall, as live’s. Every content button is lg: 20px text, 18.15px on phones, on light bands dark, primary and bordered light; on dark bands cta and bordered outline. An open role's “Apply for this role” is lg-compact: the same box with 16px text, 14.61px on phones."
+      text="A link as live's square button with its ↗ arrow, 56px tall, as live’s. Every content button is lg: text-xl, text-lg on phones, on light bands dark, primary and bordered light; on dark bands cta and bordered outline. An open role's “Apply for this role” is lg-compact: the same box with text-base, text-sm on phones."
       contained
     >
       <div class="flex flex-wrap gap-3" data-style-guide="buttons">
@@ -353,7 +325,7 @@ const brand = paletteValues(themeCss, 'brand');
       (Object.keys(bandTones) as BandTone[]).map((tone) => (
         <Band label={`Band tone ${tone}`} tone={tone} space="40" data-band-sample={tone}>
           <Container width="medium">
-            <p class={tone === 'dark' || tone === 'indigo' || tone === 'deep' ? 'text-inverse' : 'type-body'}><code>tone="{tone}"</code></p>
+            <p class={tone === 'dark' || tone === 'indigo' || tone === 'deep' ? 'text-inverse' : looks.body}><code>tone="{tone}"</code></p>
           </Container>
         </Band>
       ))
@@ -458,7 +430,7 @@ const brand = paletteValues(themeCss, 'brand');
       </div>
     </StyleGuideSample>
     <StyleGuideSample title="Pager" contained>
-      <p class="type-body max-w-2xl">
+      <p class:list={[looks.body, 'max-w-2xl']}>
         Under News, Our Work, Podcast and Our Team. Links on a static listing, buttons where the listing pages in the
         browser. Page 1 of 34, page 5 of 34 and the last page:
       </p>
@@ -468,7 +440,7 @@ const brand = paletteValues(themeCss, 'brand');
       <div class="mt-10 bg-band-dark px-6 pb-10">
         <Pager last={11} current={2} href={(n) => `#page-${n}`} label="Sample pager on Black" tone="dark" class="pt-10" />
       </div>
-      <p class="type-body mt-10 max-w-2xl">
+      <p class:list={[looks.body, 'mt-10 max-w-2xl']}>
         The arrows look, under Our Network’s partners: previous and next always show, disabled at the ends. Page 1 of 3:
       </p>
       <Pager last={3} current={1} label="Sample arrows pager, page 1" look="arrows" />
@@ -519,7 +491,7 @@ const brand = paletteValues(themeCss, 'brand');
       contained
     >
       <SidebarColumns label="Sample details">
-        <p class="type-body">The body of the Insight sits here, at most 794px wide on a wide screen.</p>
+        <p class={looks.body}>The body of the Insight sits here, at most 794px wide on a wide screen.</p>
         <InsightClose share="Share Post" title="Style guide" back={{ label: 'Back to Blog Posts', href: '/insights/blog/' }} />
         <LabelLinks slot="sidebar" industries={['technology']} pillars={['hybrid-workforce']} placement="column" />
       </SidebarColumns>
@@ -574,7 +546,7 @@ const brand = paletteValues(themeCss, 'brand');
       <Container width="medium">
         <Slider label="Sample slider">
           {['One', 'Two', 'Three', 'Four', 'Five'].map((n) => (
-            <SliderItem class="sm:basis-1/2 lg:basis-1/3"><div class="flex h-40 items-center justify-center bg-surface type-heading-3">{n}</div></SliderItem>
+            <SliderItem class="sm:basis-1/2 lg:basis-1/3"><div class="flex h-40 items-center justify-center bg-surface text-3xl leading-none font-medium text-heading">{n}</div></SliderItem>
           ))}
         </Slider>
       </Container>
@@ -661,7 +633,7 @@ const brand = paletteValues(themeCss, 'brand');
       <Footer />
     </StyleGuideSample>
     <StyleGuideSample title="Cookie banner">
-      <p class:list={['type-body mb-4', contained('medium')]}>Fixed to the bottom of the screen until the visitor chooses; the footer’s Cookie settings link reopens it.</p>
+      <p class:list={[looks.body, 'mb-4', contained('medium')]}>Fixed to the bottom of the screen until the visitor chooses; the footer’s Cookie settings link reopens it.</p>
       <CookieBanner preview />
     </StyleGuideSample>
   </Band>
@@ -669,7 +641,7 @@ const brand = paletteValues(themeCss, 'brand');
   <Band labelledby="building-blocks" space="64/80" data-style-guide="building-blocks">
     <Container width="medium">
       <Heading level={2} look="heading-2" id="building-blocks">Fulldev building blocks</Heading>
-      <p class="type-body mt-3 max-w-2xl">
+      <p class:list={[looks.body, 'mt-3 max-w-2xl']}>
         The Fulldev UI pieces the Components above are built from (ADR-0005), shown with Fulldev's own styling under the
         brand tokens: brand colours, square corners, no dark mode. The Components pass their own classes on top.
       </p>

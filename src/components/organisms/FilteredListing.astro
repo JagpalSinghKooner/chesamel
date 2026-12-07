@@ -24,6 +24,8 @@
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
 import Pager from '../molecules/Pager.astro';
 import { toggleButton } from '../lib/button';
+import { looks } from '../lib/heading';
+import { cn } from '../../lib/utils';
 import { pillarLabels, industryLabels } from '../../data/taxonomy';
 
 interface Props {
@@ -63,7 +65,7 @@ const filterButton = [
     {
       filters.map((g) => (
         <div class="flex flex-col gap-2 sm:flex-row sm:items-baseline">
-          <p class:list={['type-tag w-24 shrink-0', dark && 'text-body-on-dark']} aria-hidden="true">
+          <p class={cn(looks.tag, 'w-24 shrink-0', dark && 'text-body-on-dark')} aria-hidden="true">
             {g.label}
           </p>
           <ToggleGroup aria-label={g.label} defaultValue="all" data-filter={g.key} class="w-auto flex-wrap rounded-none">
@@ -80,7 +82,7 @@ const filterButton = [
       ))
     }
   </div>
-  <p role="status" tabindex="-1" class:list={['type-caption mt-8 scroll-mt-28', dark && 'text-body-on-dark']} data-count>
+  <p role="status" tabindex="-1" class={cn(looks.caption, 'mt-8 scroll-mt-28', dark && 'text-body-on-dark')} data-count>
     {`${total} ${total === 1 ? noun[0] : noun[1]}`}
   </p>
   {/* Says "Page n of m" when the filtered Pager changes the page. */}

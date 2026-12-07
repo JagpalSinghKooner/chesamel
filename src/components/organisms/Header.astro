@@ -161,12 +161,13 @@ const featured = (first: boolean, phone = false) => [
                     </button>
                   </div>
                   {/* Live's labels are 15px/28px with 10px either side from lg,
-                      16px/24px with 20px from xl (ticket 404). */}
+                      16px/24px with 20px from xl (ticket 404); 16px on
+                      Tailwind's nearest step from lg (ADR-0015). */}
                   <button
                     type="button"
                     class:list={[
                       focusOutline,
-                      'group hidden cursor-pointer items-center gap-1.25 border-b-2 border-transparent px-2.5 text-nav-label font-bold xl:px-5 xl:text-base xl:leading-6 transition-all duration-300 ease-header focus-visible:-outline-offset-2 focus-visible:outline-inverse group-data-[tone=light]/header:focus-visible:outline-heading lg:flex',
+                      'group hidden cursor-pointer items-center gap-1.25 border-b-2 border-transparent px-2.5 text-base leading-7 font-bold xl:px-5 xl:leading-6 transition-all duration-300 ease-header focus-visible:-outline-offset-2 focus-visible:outline-inverse group-data-[tone=light]/header:focus-visible:outline-heading lg:flex',
                       'hover:border-primary hover:text-primary aria-expanded:border-primary aria-expanded:text-primary',
                     ]}
                     aria-expanded="false"
@@ -188,7 +189,7 @@ const featured = (first: boolean, phone = false) => [
                     <div class="lg:mx-auto lg:flex lg:max-w-7xl lg:gap-mega-menu lg:px-6 lg:py-10">
                       <div class="hidden lg:flex lg:w-48 lg:shrink-0 lg:flex-col lg:gap-2.5">
                         {section.featured.map((link, k) => (
-                          <Button as="a" href={link.href} class:list={[...featured(k === 0), 'border border-border px-6 py-4 text-mega-feature font-bold']}>
+                          <Button as="a" href={link.href} class:list={[...featured(k === 0), 'border border-border px-6 py-4 text-base leading-none font-bold']}>
                             {link.label}
                             <Icon name="arrow-up-right" class="size-3 shrink-0" stroke-width={3} />
                           </Button>
@@ -222,7 +223,7 @@ const featured = (first: boolean, phone = false) => [
         <div class="flex flex-col gap-2.5 lg:hidden">
           {
             phoneMenuLinks.map((link, k) => (
-              <Button as="a" href={link.href} class:list={[...featured(k === 1, true), 'p-4', k === 0 ? 'border border-border text-small-phone' : 'border-0 text-control-phone', 'font-semibold']}>
+              <Button as="a" href={link.href} class:list={[...featured(k === 1, true), 'p-4', k === 0 ? 'border border-border' : 'border-0', 'text-sm font-semibold']}>
                 {link.label}
                 <Icon name="arrow-up-right" class:list={['h-5 w-3 shrink-0', k === 0 && 'text-emphasis']} stroke-width={3} />
               </Button>

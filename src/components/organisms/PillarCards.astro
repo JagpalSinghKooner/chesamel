@@ -72,7 +72,7 @@ const { headingLevel = 2, id = 'how-we-add-value' } = Astro.props;
                 <img src={p.icon} alt="" width="100" height="100" loading="lazy" class="m-2.5 size-12 shrink-0 md:m-3 md:size-19" />
                 <hgroup class="grow md:grow-0">
                   <Heading level={below(headingLevel)} class="text-lg font-semibold">{p.label}</Heading>
-                  <p class="type-caption text-current sr-only md:group-hover:not-sr-only md:group-hover:mt-2 md:group-focus-visible:not-sr-only md:group-focus-visible:mt-2">{p.summary}</p>
+                  <p class="text-sm leading-normal font-normal text-current sr-only md:group-hover:not-sr-only md:group-hover:mt-2 md:group-focus-visible:not-sr-only md:group-focus-visible:mt-2">{p.summary}</p>
                 </hgroup>
                 <ArrowBox tone="strong" show="phone" />
               </Card>

@@ -57,7 +57,7 @@ const arrow = 'size-4 rtl:-scale-x-100';
         <li class="flex w-full shrink-0 snap-start flex-col transition-opacity duration-300 ease-step-fade group-data-ready/steps:col-start-1 group-data-ready/steps:row-start-1 data-inactive:pointer-events-none data-inactive:opacity-0 motion-reduce:transition-none" data-step>
           <img src={step.image.src} alt={step.image.alt} loading="lazy" class="h-75 w-full object-cover md:h-87.25 lg:h-81.75 xl:h-89.75" />
           <div class:list={[inset, 'pt-10 md:pt-15']}>
-            <Heading level={level} class="type-heading-3 mb-step-text text-inverse max-lg:text-heading-3-phone">
+            <Heading level={level} look="heading-3" class="mb-step-text text-2xl text-inverse lg:text-3xl">
               <span aria-hidden="true" class="me-3 text-xl leading-none font-medium text-label-on-indigo" data-pagefind-ignore>
                 /&nbsp;{String(i + 1).padStart(2, '0')}
               </span>

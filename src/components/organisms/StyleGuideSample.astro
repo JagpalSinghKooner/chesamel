@@ -7,6 +7,7 @@
 import Container from '../atoms/Container.astro';
 import Heading from '../atoms/Heading.astro';
 import { contained as containedAt } from '../lib/layout';
+import { looks } from '../lib/heading';
 
 interface Props {
   title: string;
@@ -21,12 +22,12 @@ const { title, text, contained = false } = Astro.props;
 {
   contained ? (
     <Container width="medium">
-      {text && <p class="type-body mb-6 max-w-2xl">{text}</p>}
+      {text && <p class:list={[looks.body, 'mb-6 max-w-2xl']}>{text}</p>}
       <slot />
     </Container>
   ) : (
     <>
-      {text && <p class:list={['type-body mb-6', containedAt('medium')]}>{text}</p>}
+      {text && <p class:list={[looks.body, 'mb-6', containedAt('medium')]}>{text}</p>}
       <slot />
     </>
   )

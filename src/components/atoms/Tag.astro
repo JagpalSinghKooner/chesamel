@@ -25,7 +25,7 @@ interface Props extends HTMLAttributes<'span'> {
 }
 
 const { variant = 'outline', size = 'md', accent, fillOnHover = false, onDark = false, class: className, ...rest } = Astro.props;
-const sizes = { md: [compactControl, 'font-medium'], sm: 'type-tag px-3 py-1' };
+const sizes = { md: [compactControl, 'font-medium'], sm: 'text-sm leading-normal font-semibold tracking-wider uppercase px-3 py-1' };
 const variants = {
   outline: ['border border-pillar', onDark ? 'text-pillar' : 'text-pillar-text'],
   filled: 'border border-pillar-fill bg-pillar-fill text-on-pillar-fill',

@@ -4,7 +4,10 @@
 // padding, gaps and small text. The brand card is a flat bordered box that
 // keeps the text size and colour of where it sits, so those defaults are
 // switched off here and each card sets its own border, background and padding.
-export const brandCard = 'gap-0 overflow-visible bg-transparent py-0 text-size-inherit text-inherit shadow-none ring-0';
+// Its text takes the body's size and leading (global.css), Tailwind's own
+// classes, as Tailwind has no class for an inherited size (ADR-0015).
+export const bodyText = 'text-sm leading-normal lg:text-xl';
+export const brandCard = `gap-0 overflow-visible bg-transparent py-0 ${bodyText} text-inherit shadow-none ring-0`;
 
 // For CardContent: the card's own padding replaces Fulldev's spacing.
 export const brandCardContent = 'gap-0';
@@ -23,4 +26,4 @@ export const zoomImageSoft = 'size-full object-cover transition-transform durati
 // ReportCover set data-accent on it.
 export const reportTile = 'group relative isolate flex h-full min-h-65 flex-col gap-11 overflow-hidden bg-pillar-fill pt-4 pe-4 pb-5.5 ps-7 text-on-pillar-fill';
 // The Report's title on its tile: live's 22px, 20.15px on phones.
-export const reportTitle = 'w-1/2 text-card-title-phone leading-tight font-medium text-on-pillar-fill lg:text-card-title';
+export const reportTitle = 'w-1/2 text-xl leading-tight font-medium text-on-pillar-fill lg:text-2xl';

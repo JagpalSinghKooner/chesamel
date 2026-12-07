@@ -42,7 +42,7 @@ const listId = 'breadcrumb-trail';
   <div class:list={[band && contained()]}>
     <div class:list={[band && 'relative']}>
       {/* Text keeps the colour of whatever holds it (white on a dark hero). */}
-      <BreadcrumbList id={band ? listId : undefined} class:list={['gap-4 text-size-inherit text-inherit sm:gap-4', band && 'py-5 max-lg:pe-10']}>
+      <BreadcrumbList id={band ? listId : undefined} class:list={['gap-4 text-lg text-inherit sm:gap-4', band && 'py-5 max-lg:pe-10']}>
         {
           trail.map((step, i) => (
             <>
