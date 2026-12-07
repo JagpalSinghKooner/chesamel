@@ -102,8 +102,9 @@ export const ALLOWANCE_TOKENS: Record<string, App> = {
 /**
  * #630 (ADR-0013 decision 2): the one step that mints chesamel-maintainer's
  * key, as `<workflow file>:<job>:<step id>`, with Contents and Workflows
- * write only, to push a Harness Developer branch that may change
- * .github/workflows/**. It mints only after the job has read that the
+ * write, to push a Harness Developer branch that may change
+ * .github/workflows/**, and Pull requests write, to turn on its auto-merge
+ * (#653). It mints only after the job has read that the
  * `agents` environment lets `main` alone deploy (harness-push-rules.ts).
  */
 export const PUSH_TOKENS: Record<string, App> = {

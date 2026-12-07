@@ -19,8 +19,10 @@ name: Harness Developer
 # token. chesamel-bot keeps no Workflows permission.
 #
 # Every Harness Developer pull request waits for the Project Manager's
-# approval in the Policy check (PM_ONLY_ROLES in .github/policy/policy.ts), so
-# there is no auto-merge step. Caps are the Developer's. Started only by the
+# approval in the Policy check (PM_ONLY_ROLES in .github/policy/policy.ts).
+# The push job then turns on auto-merge with chesamel-maintainer's token
+# (#653), except for a `cron:` line (#294) or a blocked run (#247), so that
+# approval alone merges it. Caps are the Developer's. Started only by the
 # dispatcher (workflow_dispatch with GITHUB_TOKEN) or by hand, never by a pull
 # request event, so it always runs main's copy and only main can use the
 # `agents` environment that holds its secrets (decision 26).
@@ -495,6 +497,7 @@ jobs:
           app-id: ${{ secrets.CHESAMEL_MAINTAINER_APP_ID }}
           private-key: ${{ secrets.CHESAMEL_MAINTAINER_PRIVATE_KEY }}
           permission-contents: write
+          permission-pull-requests: write # #653: turns on auto-merge
           permission-workflows: write
 
       # A fast-forward only, never forced, and only to `<n>-<slug>`.
@@ -516,6 +519,20 @@ jobs:
           TITLE_FILE: ${{ runner.temp }}/harness-push/pr-title.txt
           BODY_FILE: ${{ runner.temp }}/harness-push/pr.md
         run: node .github/agents/harness-push.ts open-pr
+
+      # #653: chesamel-maintainer's token (Workflows write) turns on auto-merge,
+      # so the Project Manager's approval alone merges it. Never for a `cron:`
+      # line (#294: comments, merged by hand) or a blocked run (#247). Every
+      # mode; it never fails the job, and sits before the stop step.
+      - name: Turn on auto-merge
+        if: steps.gate.outputs.ok == 'true' && steps.workflows.outputs.ok == 'true'
+        continue-on-error: true
+        env:
+          GITHUB_TOKEN: ${{ steps.token.outputs.token }}
+          MAINTAINER_TOKEN: ${{ steps.maintainer.outputs.token }}
+          TICKET: ${{ inputs.ticket }}
+          BRANCH: ${{ needs.work.outputs.branch }}
+        run: node .github/agents/harness-push.ts auto-merge
 
       - name: A failed push stops the ticket
         if: failure()

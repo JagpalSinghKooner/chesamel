@@ -20,7 +20,7 @@ Load [Company Knowledge](../company-knowledge.md) first, then this file and [les
 
 ## What it must never touch
 
-- **It never merges** and never pushes. No step turns on auto-merge for its pull requests.
+- **It never merges** and never pushes. The push job, not the model, turns on auto-merge with `chesamel-maintainer`'s token once it has pushed, so the Project Manager's approval alone merges the pull request; never for a diff that changes a `cron:` line (merged by hand, #294) or a blocked run (#653).
 - **Decisions:** `docs/adr/**` and `GLOSSARY.md`. They hold the Project Manager's decisions, written by the Decider with the Project Manager, never by a builder.
 - **The site:** `src/**`, `public/**` and `urls/**`. That is the Developer's, Content Writer's and SEO Specialist's work.
 - **Other tests:** any test not named `tests/site-agents-*` or `tests/policy-*`.

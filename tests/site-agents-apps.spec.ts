@@ -70,12 +70,13 @@ for (const m of extra.filter((x) => `${x.job}:${x.id}` in ALLOWANCE_TOKENS)) {
 
 // #630 (ADR-0013 decision 2): chesamel-maintainer's key is minted in one
 // step, the Harness Developer's push step; chesamel-reader stays on the Mac.
-test('apps: chesamel-maintainer is minted only by the Harness Developer\'s push step, to push', () => {
+// #653: and to turn on auto-merge for the pull request it pushed (Pull requests write).
+test('apps: chesamel-maintainer is minted only by the Harness Developer\'s push step, to push and turn on auto-merge', () => {
   expect(PUSH_TOKENS).toEqual({ 'role-harness-developer.yml:push:maintainer': 'maintainer' });
   const push = extra.filter((m) => `${m.job}:${m.id}` in PUSH_TOKENS);
   expect(push).toHaveLength(1);
   const permissions = push[0].step.match(/^ {10}permission-[a-z-]+: .*$/gm)?.map((l) => l.trim().replace(/\s+#.*$/, ''));
-  expect(permissions).toEqual(['permission-contents: write', 'permission-workflows: write']);
+  expect(permissions).toEqual(['permission-contents: write', 'permission-pull-requests: write', 'permission-workflows: write']);
 });
 
 test('apps: no workflow names another App\'s secrets (chesamel-reader stays on the Mac; chesamel-maintainer only where PUSH_TOKENS says)', () => {

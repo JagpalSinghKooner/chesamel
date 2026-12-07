@@ -37,14 +37,17 @@ test('the dispatcher starts a harness-developer ticket once its workflow exists'
 const yml = (name: string) => readFileSync(`.github/workflows/${name}`, 'utf8');
 const HARNESS = 'role-harness-developer.yml';
 
-test('role-harness-developer.yml is role-developer.yml with the Role swapped, a push job, and no auto-merge', () => {
+test('role-harness-developer.yml is role-developer.yml with the Role swapped, a push job, and no Report-job auto-merge', () => {
   const h = yml(HARNESS);
   expect(h).toMatch(/^name: Harness Developer$/m);
   expect(h).toMatch(/^permissions: \{\}$/m);
   expect(h.match(/^\s+ROLE: harness-developer$/gm)).toHaveLength(3);
   // dispatch.ts finds a running fix by `${roleTitle(role)}: fix #<n>`.
   expect(h).toContain(`run-name: "${roleTitle('harness-developer')}: \${{ inputs.mode }}`);
-  // Every Harness pull request waits for the Project Manager (ADR-0013 decision 1): no auto-merge.
+  // Every Harness pull request waits for the Project Manager (ADR-0013 decision 1).
+  // chesamel-bot can't merge a workflow change, so the Report job's `gh pr merge`
+  // is dropped; the push job turns auto-merge on with chesamel-maintainer's
+  // token instead (#653, tests/site-agents-harness-auto-merge.spec.ts).
   expect(h).not.toContain('gh pr merge');
   const body = (s: string) =>
     s
@@ -81,6 +84,7 @@ test('the push job: gated, then chesamel-maintainer pushes, chesamel-bot opens t
     'app-id': '${{ secrets.CHESAMEL_MAINTAINER_APP_ID }}',
     'private-key': '${{ secrets.CHESAMEL_MAINTAINER_PRIVATE_KEY }}',
     'permission-contents': 'write',
+    'permission-pull-requests': 'write', // #653: auto-merge
     'permission-workflows': 'write',
   });
   const gate = push.steps[at('gate')];

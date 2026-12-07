@@ -75,6 +75,55 @@ export function checkBranch(branch: string, ticket: number): string | null {
   return `the branch \`${branch || '(none)'}\` isn't \`${ticket}-<slug>\` (lower case letters, digits and hyphens)`;
 }
 
+// #653: the push job turns on auto-merge (squash) with chesamel-maintainer's
+// token, so the Project Manager's approval alone merges a Harness Developer
+// pull request. Never for a diff that adds, changes or removes a `cron:` line
+// (AGENTS.md, Schedules, #294) and never on a blocked run (#247).
+
+/** Opens the push job's comment on a pull request it won't auto-merge for a `cron:` line, so it posts once. */
+export const CRON_MARKER = '<!-- harness-auto-merge: cron -->';
+
+/** A file header of a unified diff, never a changed line. */
+const HEADER = /^(?:\+\+\+|---) (?:a\/|b\/|\/dev\/null)/;
+/** A YAML `cron:` key, as a list item or a plain key, its name optionally quoted. */
+const CRON = /^\s*(?:-\s+)?["']?cron["']?\s*:/;
+
+/** Each line a unified diff adds (`+`) or removes (`-`) that is a YAML `cron:` key. */
+export function cronLines(diff: string): string[] {
+  return diff.split('\n').filter((l) => /^[+-]/.test(l) && !HEADER.test(l) && CRON.test(l.slice(1)));
+}
+
+export type AutoMerge = { on: true } | { on: false; why: string; cron?: string[] };
+
+/**
+ * Whether the push job turns on auto-merge for pull request `pr`. Labels and
+ * the diff are null when they couldn't be read. A `cron:` line wins over every
+ * other reason, so its comment is always posted and auto-merge turned off.
+ */
+export function autoMergePlan(input: { pr: number; ticket: number; prLabels: string[] | null; ticketLabels: string[] | null; diff: string | null }): AutoMerge {
+  const { pr, ticket, prLabels, ticketLabels, diff } = input;
+  const cron = diff === null ? [] : cronLines(diff);
+  if (cron.length) return { on: false, why: `its diff adds, changes or removes a \`cron:\` line, so the Project Manager merges it by hand (#294)`, cron };
+  if (prLabels === null || ticketLabels === null) return { on: false, why: `the labels of #${pr} or #${ticket} couldn't be read` };
+  if ([...prLabels, ...ticketLabels].includes(NEEDS_HUMAN)) return { on: false, why: `the run is blocked (${NEEDS_HUMAN} on #${ticket} or #${pr})` };
+  if (diff === null) return { on: false, why: `the diff of #${pr} against main couldn't be read, so a \`cron:\` line can't be ruled out` };
+  return { on: true };
+}
+
+/** The push job's comment on a pull request it won't auto-merge for a `cron:` line. */
+export function cronComment(pr: number, lines: string[]): string {
+  const shown = lines.slice(0, 10);
+  const more = lines.length > shown.length ? `\n\n…and ${lines.length - shown.length} more.` : '';
+  return [
+    CRON_MARKER,
+    `@${PROJECT_MANAGER}, auto-merge stays off for #${pr}: its diff adds, changes or removes a \`cron:\` line, so you merge it by hand from your own account once you've approved it and every check is green. A scheduled run belongs to whoever last changed its \`cron:\` line, so it is never auto-merged and never merged by a bot (AGENTS.md, Schedules, #294).`,
+    '',
+    '~~~diff',
+    ...shown,
+    '~~~',
+  ].join('\n') + more;
+}
+
 /**
  * Null when the model's pull request files may open the pull request: a
  * title, and a body with the `Ticket: #<n>` line and a `## Handoff` section
