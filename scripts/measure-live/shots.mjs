@@ -9,6 +9,7 @@
 import { chromium } from '@playwright/test';
 import fs from 'node:fs';
 import { cli, widthsFrom } from './args.mjs';
+import { exitOnBotCheck, openPage } from './load.mjs';
 
 // --widths is a flag as well as WIDTHS, since a Site Agent can't put WIDTHS=… in front (#405, as measure.mjs since #67).
 const { base, tag, paths, options } = cli(['widths']);
@@ -29,7 +30,7 @@ for (const path of paths) {
     const page = await browser.newPage({ viewport: { width, height: 900 }, reducedMotion: process.env.MOTION ? 'no-preference' : 'reduce' });
     // A cookie choice already made, so our consent bar doesn't cover the page.
     await page.addInitScript(() => localStorage.setItem('chesamel-cookie-consent', JSON.stringify({ choice: 'rejected', at: Date.now() })));
-    await page.goto(base + path, { waitUntil: 'networkidle', timeout: 60000 }).catch(() => {});
+    await openPage(page, base + path).catch(exitOnBotCheck);
     await page.mouse.move(100, 100);
     await page.mouse.wheel(0, 50);
     // Scroll through so lazy images and reveals load.

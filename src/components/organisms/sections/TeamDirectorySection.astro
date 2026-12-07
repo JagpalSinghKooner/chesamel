@@ -29,7 +29,7 @@ const DEFAULT_TEAM: TeamSlug = 'founders';
 const filterButton = [toggleButton, compactControl, 'border-filter-border text-body transition-colors hover:border-primary hover:bg-transparent hover:text-emphasis'];
 ---
 
-<SectionBand id={id} heading={section.heading} eyebrow={section.eyebrow} text={section.text} textGap="intro" data-team-directory data-per-page={PER_PAGE}>
+<SectionBand id={id} heading={section.heading} eyebrow={section.eyebrow} text={section.text} layout="intro" textGap="intro" data-team-directory data-per-page={PER_PAGE}>
   <ToggleGroup aria-label="Filter by team" defaultValue={DEFAULT_TEAM} class="mt-8 hidden w-auto flex-wrap gap-3 rounded-none" data-team-filter>
     {
       teams.map(([slug, label]) => (

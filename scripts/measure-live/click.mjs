@@ -7,6 +7,8 @@
 // inside, a link to another page is skipped and named (offPageLink), and any
 // navigation of the page itself is aborted and undone as a backstop.
 
+import { exitOnBotCheck, openPage } from './load.mjs';
+
 export const MAX_WAIT = 3000;
 const NETWORK_WAIT = 5000;
 const QUIET = 300;
@@ -74,7 +76,8 @@ export async function stayOnPage(page, state) {
 /** Loads the page again at its own address: to undo a click that left it or won't close. */
 export async function reload(page, state) {
   state.allow = true;
-  await page.goto(state.url, { waitUntil: 'networkidle', timeout: 60000 }).catch(() => {});
+  // Past live's bot check, as the first load (#557).
+  await openPage(page, state.url).catch(exitOnBotCheck);
   state.allow = false;
 }
 
