@@ -310,6 +310,10 @@
      with the Slider's 16px row padding, so the band pads the rest. */
   --spacing-delivery-models-tiles: clamp(2rem, calc(2rem + (100vw - 48rem) * 34 / 480), 4.125rem);
   --spacing-delivery-models-end: calc(clamp(2.875rem, calc(2.875rem + (100vw - 48rem) * 59 / 480), 6.5625rem) - 1rem);
+  /* #564: a grey dot on the "Where we are" world map turns Lime under the
+     pointer over live's 0.3s CSS `ease` (`motion.mjs --select=path.USA /`:
+     `transition fill 0.3s ease`). */
+  --ease-map-dot: ease;
 }
 
 /*
