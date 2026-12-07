@@ -1,0 +1,11 @@
+{
+  "$comment": [
+    "Who may start anything from Slack (#863, ADR-0009 decision 11, ADR-0016 decision 6). On the Project Manager's list: only they change it.",
+    "The Slack relay (worker/) reads this file from main on every message. Anyone not here gets one thread reply, \"Please ask the Project Manager to add you\", and nothing is dispatched.",
+    "Each person: slack (their Slack member ID), name (first name only: the repo is public, ADR-0016 decision 2) and kind (Requester, Content Editor or Project Manager).",
+    "It starts with the Project Manager only; Requesters are added once every channel has been tried."
+  ],
+  "people": [
+    { "slack": "U0CQALB9XJM", "name": "Jagpal", "kind": "Project Manager" }
+  ]
+}

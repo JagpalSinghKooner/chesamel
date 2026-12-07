@@ -115,7 +115,8 @@
         "docs/agents/**",
         "scripts/**",
         "tests/site-agents-*",
-        "tests/policy-*"
+        "tests/policy-*",
+        "worker/**"
       ],
       "fields": []
     },

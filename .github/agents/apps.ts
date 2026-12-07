@@ -2,7 +2,8 @@
 // tests/site-agents-apps.spec.ts fails when a job mints a token that isn't on
 // this map, or with another App's secrets than the map says.
 //
-// Four Apps (ADR-0012), each with its own 5,000 GitHub API calls an hour:
+// Four Apps (ADR-0012), each with its own 5,000 GitHub API calls an hour,
+// and a fifth, chesamel-slack, held only by the Slack relay (#863, below):
 // chesamel-bot and chesamel-ops run in workflows; chesamel-reader (local
 // reads) is minted only by scripts/bot-token.mjs on the Mac. chesamel-maintainer
 // (workflow pushes) is minted on the Mac too, and in one workflow step: the
@@ -114,3 +115,20 @@ export const ALLOWANCE_TOKENS: Record<string, App> = {
 export const PUSH_TOKENS: Record<string, App> = {
   'role-harness-developer.yml:push:maintainer': 'maintainer',
 };
+
+/**
+ * #863 (ADR-0016 decision 3): a fifth App, chesamel-slack (Contents write,
+ * Metadata read), held only by the Slack relay, the Cloudflare Worker in
+ * worker/. The Worker mints its token to read the people list and send
+ * `repository_dispatch` kind `slack`; no workflow job ever mints it, so it
+ * isn't an `App` above. The dispatcher accepts kind `slack` only from this
+ * login, and nothing else from it.
+ */
+export const SLACK_LOGIN = 'chesamel-slack[bot]';
+/** chesamel-slack's two secrets in the `agents` environment. */
+export const SLACK_SECRETS = ['CHESAMEL_SLACK_APP_ID', 'CHESAMEL_SLACK_PRIVATE_KEY'] as const;
+/**
+ * The one workflow that names them: it hands them to the Worker with
+ * `wrangler secret put` on each deploy, and mints nothing.
+ */
+export const SLACK_SECRET_WORKFLOWS = ['worker-deploy.yml'];

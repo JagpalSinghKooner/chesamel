@@ -1,0 +1,383 @@
+// The Slack relay (#863, ADR-0009 decision 12, ADR-0016 decisions 3 to 7
+// and 13): a Cloudflare Worker that takes in Slack's messages and button
+// clicks and passes them to GitHub as `repository_dispatch` kind `slack`.
+// No Coordinator logic: the dispatcher's `slack` job records each one and
+// answers a new request with "Received" (#18 replaces that with intake).
+//
+// For each request Slack sends:
+//   1. Slack's signature is checked with SLACK_SIGNING_SECRET; anything else is refused (401).
+//   2. Slack gets its answer at once (well inside its 3 seconds); the rest runs after, in waitUntil.
+//   3. An event already handled (its `event_id`, a button's `trigger_id`, kept 1 hour in
+//      the SLACK_EVENTS KV namespace) is skipped, so a resend never makes a second request.
+//   4. The bot's own messages (anything with a `bot_id`), edits and other subtypes are ignored.
+//   5. A direct message gets one reply pointing to the #web- channels; nothing is dispatched.
+//   6. Someone not in .github/policy/people.json (read from main each time) gets one thread
+//      reply asking them to ask the Project Manager; nothing is dispatched.
+//   7. A new top-level message gets 👀; a reply in a thread and a button click get none.
+//   8. It is dispatched with chesamel-slack's token. If GitHub can't be reached (the people
+//      list or the dispatch), the thread gets "Couldn't take this in, please post it again"
+//      and #web-pm (ALERT_CHANNEL) gets an alert.
+
+import { appJwt } from './github-app.ts';
+
+export const SLACK_ACTOR = 'chesamel-slack[bot]';
+export const EVENT_TYPE = 'site-agents';
+export const PEOPLE_PATH = '.github/policy/people.json';
+/** How long a handled event is remembered (the Project Manager, 7 Dec 2026). */
+export const HANDLED_TTL_SECONDS = 3600;
+/** Slack's own replay window for a signed request. */
+export const MAX_AGE_SECONDS = 300;
+
+export const REPLIES = {
+  notListed: 'Please ask the Project Manager to add you',
+  directMessage: 'Please post your request in one of the #web- channels',
+  couldNotTakeIn: "Couldn't take this in, please post it again",
+} as const;
+
+export interface Kv {
+  get(key: string): Promise<string | null>;
+  put(key: string, value: string, options?: { expirationTtl?: number }): Promise<void>;
+}
+
+export interface Env {
+  SLACK_SIGNING_SECRET: string;
+  SLACK_BOT_TOKEN: string;
+  CHESAMEL_SLACK_APP_ID: string;
+  CHESAMEL_SLACK_PRIVATE_KEY: string;
+  SLACK_EVENTS: Kv;
+  /** `owner/repo`, from wrangler.toml's [vars]. */
+  GITHUB_REPOSITORY: string;
+  /** #web-pm's channel ID, from wrangler.toml's [vars]. */
+  ALERT_CHANNEL: string;
+}
+
+export interface Ctx {
+  waitUntil(promise: Promise<unknown>): void;
+}
+
+export type Fetch = (url: string, init?: { method?: string; headers?: Record<string, string>; body?: string }) => Promise<Response>;
+
+export interface Deps {
+  fetch: Fetch;
+  /** Seconds since the epoch. */
+  now: () => number;
+  log: (line: string) => void;
+}
+
+export interface Person {
+  slack: string;
+  name: string;
+  kind: 'Requester' | 'Content Editor' | 'Project Manager';
+}
+
+// ---- 1. Slack's signature ----
+
+const encoder = new TextEncoder();
+
+function hex(bytes: ArrayBuffer): string {
+  return [...new Uint8Array(bytes)].map((b) => b.toString(16).padStart(2, '0')).join('');
+}
+
+function sameText(a: string, b: string): boolean {
+  if (a.length !== b.length) return false;
+  let diff = 0;
+  for (let i = 0; i < a.length; i++) diff |= a.charCodeAt(i) ^ b.charCodeAt(i);
+  return diff === 0;
+}
+
+/**
+ * Slack's v0 signature: HMAC-SHA256 of `v0:<timestamp>:<raw body>` with the
+ * signing secret, as `v0=<hex>`. A timestamp more than 5 minutes off is refused.
+ */
+export async function verifySlack(secret: string, timestamp: string | null, signature: string | null, raw: string, nowSeconds: number): Promise<boolean> {
+  if (!secret || !timestamp || !signature) return false;
+  if (!/^\d+$/.test(timestamp) || Math.abs(nowSeconds - Number(timestamp)) > MAX_AGE_SECONDS) return false;
+  const key = await crypto.subtle.importKey('raw', encoder.encode(secret), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);
+  const mac = await crypto.subtle.sign('HMAC', key, encoder.encode(`v0:${timestamp}:${raw}`));
+  return sameText(`v0=${hex(mac)}`, signature);
+}
+
+// ---- 4 and 5. What one event or click asks for ----
+
+export interface SlackEvent {
+  type?: string;
+  subtype?: string;
+  bot_id?: string;
+  user?: string;
+  text?: string;
+  channel?: string;
+  channel_type?: string;
+  ts?: string;
+  thread_ts?: string;
+  files?: { id?: string }[];
+}
+
+export interface BlockActions {
+  type?: string;
+  trigger_id?: string;
+  user?: { id?: string };
+  channel?: { id?: string };
+  container?: { channel_id?: string; message_ts?: string; thread_ts?: string };
+  message?: { ts?: string; thread_ts?: string; text?: string };
+  actions?: { action_id?: string; value?: string }[];
+}
+
+export interface Take {
+  do: 'take';
+  channel: string;
+  /** The request's thread: the message's own `ts` for a new request. */
+  thread: string;
+  /** The message itself, for the 👀. */
+  ts: string;
+  user: string;
+  text: string;
+  files: string[];
+  /** A reply in a request's thread (Q25), or a button click: no 👀, no "Received". */
+  reply: boolean;
+  action?: { id: string; value: string };
+}
+
+export type Step = { do: 'ignore'; why: string } | { do: 'direct'; channel: string; thread: string | null } | Take;
+
+/** Subtypes that are still a person's own new message (a file posted with it). */
+const PERSON_SUBTYPES = new Set([undefined, 'file_share']);
+
+export function classifyEvent(e: SlackEvent | undefined): Step {
+  if (!e || e.type !== 'message') return { do: 'ignore', why: `not a message (${e?.type ?? 'no event'})` };
+  if (e.bot_id || e.subtype === 'bot_message') return { do: 'ignore', why: "a bot's message (the bot's own included)" };
+  if (e.subtype === 'message_changed') return { do: 'ignore', why: 'an edit' };
+  if (!PERSON_SUBTYPES.has(e.subtype)) return { do: 'ignore', why: `subtype ${e.subtype}` };
+  if (!e.user || !e.channel || !e.ts) return { do: 'ignore', why: 'no user, channel or ts' };
+  if (e.channel_type === 'im') return { do: 'direct', channel: e.channel, thread: e.thread_ts ?? null };
+  const reply = !!e.thread_ts && e.thread_ts !== e.ts;
+  return {
+    do: 'take',
+    channel: e.channel,
+    thread: reply ? e.thread_ts! : e.ts,
+    ts: e.ts,
+    user: e.user,
+    text: e.text ?? '',
+    files: (e.files ?? []).map((f) => f.id ?? '').filter(Boolean),
+    reply,
+  };
+}
+
+/** A button click: always a reply in its message's thread. */
+export function classifyAction(p: BlockActions | undefined): Step {
+  if (!p || p.type !== 'block_actions') return { do: 'ignore', why: `not a button click (${p?.type ?? 'no payload'})` };
+  const action = p.actions?.[0];
+  const channel = p.channel?.id ?? p.container?.channel_id;
+  const ts = p.message?.ts ?? p.container?.message_ts;
+  const user = p.user?.id;
+  if (!action?.action_id || !channel || !ts || !user) return { do: 'ignore', why: 'no action, channel, message or user' };
+  return {
+    do: 'take',
+    channel,
+    thread: p.message?.thread_ts ?? p.container?.thread_ts ?? ts,
+    ts,
+    user,
+    text: p.message?.text ?? '',
+    files: [],
+    reply: true,
+    action: { id: action.action_id, value: action.value ?? '' },
+  };
+}
+
+/** The `repository_dispatch` body; .github/agents/slack-rules.ts checks the same shape. */
+export function dispatchBody(t: Take) {
+  return {
+    event_type: EVENT_TYPE,
+    client_payload: {
+      kind: 'slack',
+      ticket: null,
+      actor: SLACK_ACTOR,
+      message: t.text,
+      slack: {
+        channel: t.channel,
+        thread: t.thread,
+        user: t.user,
+        files: t.files,
+        reply: t.reply,
+        ...(t.action ? { action: t.action } : {}),
+      },
+    },
+  };
+}
+
+// ---- 6. The people list ----
+
+const KINDS = new Set(['Requester', 'Content Editor', 'Project Manager']);
+
+/** people.json's `people`, each checked; anything malformed throws. */
+export function parsePeople(text: string): Person[] {
+  const data = JSON.parse(text) as { people?: unknown };
+  if (!Array.isArray(data.people)) throw new Error('people.json has no people list');
+  return data.people.map((p, i) => {
+    const q = p as Partial<Person>;
+    if (typeof q.slack !== 'string' || !/^[UW][A-Z0-9]{2,}$/.test(q.slack)) throw new Error(`people.json entry ${i + 1}: bad Slack member ID`);
+    if (typeof q.name !== 'string' || !q.name.trim()) throw new Error(`people.json entry ${i + 1}: no first name`);
+    if (typeof q.kind !== 'string' || !KINDS.has(q.kind)) throw new Error(`people.json entry ${i + 1}: bad kind`);
+    return { slack: q.slack, name: q.name, kind: q.kind as Person['kind'] };
+  });
+}
+
+// ---- Calls out ----
+
+const GITHUB = 'https://api.github.com';
+
+function githubHeaders(auth: string): Record<string, string> {
+  return {
+    accept: 'application/vnd.github+json',
+    authorization: auth,
+    'user-agent': 'chesamel-slack-relay',
+    'x-github-api-version': '2022-11-28',
+  };
+}
+
+async function github(deps: Deps, path: string, auth: string, init: { method?: string; body?: unknown; accept?: string } = {}): Promise<Response> {
+  const headers = githubHeaders(auth);
+  if (init.accept) headers.accept = init.accept;
+  if (init.body !== undefined) headers['content-type'] = 'application/json';
+  const res = await deps.fetch(`${GITHUB}${path}`, { method: init.method ?? 'GET', headers, body: init.body === undefined ? undefined : JSON.stringify(init.body) });
+  if (!res.ok) throw new Error(`GitHub ${init.method ?? 'GET'} ${path}: HTTP ${res.status}`);
+  return res;
+}
+
+/** chesamel-slack's installation token for the repo. */
+export async function installationToken(env: Env, deps: Deps): Promise<string> {
+  const jwt = await appJwt(env.CHESAMEL_SLACK_APP_ID, env.CHESAMEL_SLACK_PRIVATE_KEY, deps.now());
+  const installation = (await (await github(deps, `/repos/${env.GITHUB_REPOSITORY}/installation`, `Bearer ${jwt}`)).json()) as { id: number };
+  const token = (await (await github(deps, `/app/installations/${installation.id}/access_tokens`, `Bearer ${jwt}`, { method: 'POST', body: {} })).json()) as { token: string };
+  return token.token;
+}
+
+export async function readPeople(env: Env, deps: Deps, token: string): Promise<Person[]> {
+  const res = await github(deps, `/repos/${env.GITHUB_REPOSITORY}/contents/${PEOPLE_PATH}?ref=main`, `Bearer ${token}`, { accept: 'application/vnd.github.raw+json' });
+  return parsePeople(await res.text());
+}
+
+async function slack(env: Env, deps: Deps, method: string, body: Record<string, unknown>): Promise<void> {
+  const res = await deps.fetch(`https://slack.com/api/${method}`, {
+    method: 'POST',
+    headers: { authorization: `Bearer ${env.SLACK_BOT_TOKEN}`, 'content-type': 'application/json; charset=utf-8' },
+    body: JSON.stringify(body),
+  });
+  const data = (await res.json().catch(() => ({}))) as { ok?: boolean; error?: string };
+  if (!data.ok) throw new Error(`Slack ${method}: ${data.error ?? `HTTP ${res.status}`}`);
+}
+
+const post = (env: Env, deps: Deps, channel: string, text: string, thread: string | null) =>
+  slack(env, deps, 'chat.postMessage', { channel, text, unfurl_links: false, unfurl_media: false, ...(thread ? { thread_ts: thread } : {}) });
+
+/** Never lets one failed Slack call stop the rest. */
+async function quietly(deps: Deps, what: string, call: () => Promise<unknown>) {
+  try {
+    await call();
+  } catch (err) {
+    deps.log(`${what} failed: ${(err as Error).message}`);
+  }
+}
+
+// ---- 3. Handled once ----
+
+/** True the first time this key is seen within the hour; false for a resend. */
+export async function firstTime(kv: Kv, key: string | undefined): Promise<boolean> {
+  if (!key) return true;
+  const k = `handled:${key}`;
+  if ((await kv.get(k)) !== null) return false;
+  await kv.put(k, '1', { expirationTtl: HANDLED_TTL_SECONDS });
+  return true;
+}
+
+// ---- The work after Slack has its answer ----
+
+export async function relay(step: Step, env: Env, deps: Deps): Promise<string> {
+  if (step.do === 'ignore') return `ignored: ${step.why}`;
+  if (step.do === 'direct') {
+    await quietly(deps, 'Direct message reply', () => post(env, deps, step.channel, REPLIES.directMessage, step.thread));
+    return 'direct message: pointed to the channels';
+  }
+  let token: string;
+  let people: Person[];
+  try {
+    token = await installationToken(env, deps);
+    people = await readPeople(env, deps, token);
+  } catch (err) {
+    return couldNotTakeIn(step, env, deps, err as Error);
+  }
+  if (!people.some((p) => p.slack === step.user)) {
+    await quietly(deps, 'Not-listed reply', () => post(env, deps, step.channel, REPLIES.notListed, step.thread));
+    return `not listed: ${step.user}`;
+  }
+  if (!step.reply) await quietly(deps, '👀', () => slack(env, deps, 'reactions.add', { channel: step.channel, timestamp: step.ts, name: 'eyes' }));
+  try {
+    await github(deps, `/repos/${env.GITHUB_REPOSITORY}/dispatches`, `Bearer ${token}`, { method: 'POST', body: dispatchBody(step) });
+  } catch (err) {
+    return couldNotTakeIn(step, env, deps, err as Error);
+  }
+  return `dispatched: ${step.reply ? 'a reply' : 'a new request'} in ${step.channel} thread ${step.thread}`;
+}
+
+async function couldNotTakeIn(step: Take, env: Env, deps: Deps, err: Error): Promise<string> {
+  await quietly(deps, 'Retry reply', () => post(env, deps, step.channel, REPLIES.couldNotTakeIn, step.thread));
+  await quietly(deps, 'Alert', () =>
+    post(env, deps, env.ALERT_CHANNEL, `Slack relay: couldn't reach GitHub for a message in <#${step.channel}> (thread ${step.thread}). ${err.message}`, null),
+  );
+  return `could not take in: ${err.message}`;
+}
+
+// ---- The Worker's fetch handler ----
+
+const ok = (body = '', type = 'text/plain') => new Response(body, { status: 200, headers: { 'content-type': type } });
+
+export async function handle(request: Request, env: Env, ctx: Ctx, deps: Deps): Promise<Response> {
+  if (request.method !== 'POST') return new Response('Method not allowed', { status: 405 });
+  const raw = await request.text();
+  const signed = await verifySlack(env.SLACK_SIGNING_SECRET, request.headers.get('x-slack-request-timestamp'), request.headers.get('x-slack-signature'), raw, deps.now());
+  if (!signed) return new Response('Bad signature', { status: 401 });
+
+  let key: string | undefined;
+  let step: Step;
+  if ((request.headers.get('content-type') ?? '').includes('application/x-www-form-urlencoded')) {
+    // A button click: `payload=<JSON>`.
+    let payload: BlockActions | undefined;
+    try {
+      payload = JSON.parse(new URLSearchParams(raw).get('payload') ?? 'null') ?? undefined;
+    } catch {
+      return new Response('Bad payload', { status: 400 });
+    }
+    key = payload?.trigger_id;
+    step = classifyAction(payload);
+  } else {
+    let body: { type?: string; challenge?: string; event_id?: string; event?: SlackEvent };
+    try {
+      body = JSON.parse(raw);
+    } catch {
+      return new Response('Bad payload', { status: 400 });
+    }
+    // Slack's check of the URL, when #864 sets it.
+    if (body.type === 'url_verification') return ok(JSON.stringify({ challenge: body.challenge ?? '' }), 'application/json');
+    if (body.type !== 'event_callback') return ok();
+    key = body.event_id;
+    step = classifyEvent(body.event);
+  }
+
+  ctx.waitUntil(
+    (async () => {
+      try {
+        let first = true;
+        try {
+          first = await firstTime(env.SLACK_EVENTS, key);
+        } catch (err) {
+          // KV itself failing never drops a request: it goes on, unremembered.
+          deps.log(`handled-events store failed, carrying on: ${(err as Error).message}`);
+        }
+        if (!first) return deps.log(`skipped: ${key} already handled`);
+        deps.log(await relay(step, env, deps));
+      } catch (err) {
+        deps.log(`failed: ${(err as Error).message}`);
+      }
+    })(),
+  );
+  return ok();
+}

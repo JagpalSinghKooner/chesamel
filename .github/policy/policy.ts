@@ -124,6 +124,8 @@ const RISKY_PATHS: string[] = [
   '.github/**',
   '.claude/**',
   'docs/agents/**',
+  // The Slack relay, the front door (#863, ADR-0016 decision 4)
+  'worker/**',
 ];
 
 // ADR-0010 decision 3 (#173): a new file here doesn't wait. Changing, renaming
@@ -134,7 +136,8 @@ export const NEW_FILE_PATHS: string[] = ['docs/agents/hiccups/*.md'];
 const GLOBAL_CSS = 'src/styles/global.css';
 
 // #430 Q3 (ADR-0011): what still waits for the Project Manager after a green
-// `Agent review`. The gates, URLs and redirects, and forms and HubSpot, plus
+// `Agent review`. The gates, the Slack relay (worker/**, #863), URLs and
+// redirects, and forms and HubSpot, plus
 // a deleted or renamed page or content file (riskyReason's own reasons).
 export const PM_ONLY_PATHS: string[] = [
   // The gates
@@ -145,6 +148,8 @@ export const PM_ONLY_PATHS: string[] = [
   '.claude/**',
   'AGENTS.md',
   'docs/adr/**',
+  // The Slack relay, the front door (#863, ADR-0016 decision 4)
+  'worker/**',
   // URL or redirect changes
   'public/_redirects',
   'public/_headers',
