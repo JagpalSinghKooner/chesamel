@@ -243,9 +243,12 @@ test.describe('fail fast on the job token', () => {
     expect(logs.join('\n')).toContain('over 5 minutes away');
   });
 
-  test("gh-api-limit waits at most 5 minutes by default, and CI's URL parity no longer", () => {
+  test("gh-api-limit waits at most 5 minutes by default on the job token, an App token its hour, and CI's URL parity no longer", () => {
     expect(readFileSync('.github/actions/gh-api-limit/action.yml', 'utf8')).toMatch(/max-wait-minutes:\n[\s\S]*default: '5'/);
-    expect(readFileSync('.github/actions/gh-api-limit/gh.sh', 'utf8')).toContain('max_minutes="${GH_API_LIMIT_MAX_MINUTES:-5}"');
+    const sh = readFileSync('.github/actions/gh-api-limit/gh.sh', 'utf8');
+    expect(sh).toContain('job_max_minutes="${GH_API_LIMIT_MAX_MINUTES:-5}"');
+    expect(sh).toContain(`APP_MAX_MINUTES=${MAX_LIMIT_WAIT_MINUTES}`);
+    expect(sh).toContain(`JOB_TOKEN_LIMIT=${JOB_TOKEN_LIMIT}`);
     const parity = workflow('ci.yml').jobs['preview-parity'].steps.find((s) => s.uses === './.github/actions/gh-api-limit')!;
     expect(Number(parity.with?.['max-wait-minutes'] ?? 5)).toBeLessThanOrEqual(5);
   });

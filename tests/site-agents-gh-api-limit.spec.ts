@@ -18,7 +18,9 @@ interface Attempt {
 }
 
 /** Runs the wrapper against a fake gh that answers each attempt in turn. */
-function run(args: string[], attempts: Attempt[], opts: { reset?: number | 'unreadable'; maxMinutes?: number; input?: string } = {}) {
+// `limit` is the token's core limit the rate_limit read prints: 1,000 (the job
+// token) unless a test says otherwise; null prints none (#790).
+function run(args: string[], attempts: Attempt[], opts: { reset?: number | 'unreadable'; limit?: number | null; maxMinutes?: number; input?: string } = {}) {
   const dir = mkdtempSync(join(tmpdir(), 'gh-api-limit-'));
   const bin = join(dir, 'bin');
   spawnSync('mkdir', ['-p', bin]);
@@ -27,7 +29,8 @@ function run(args: string[], attempts: Attempt[], opts: { reset?: number | 'unre
     writeFileSync(join(dir, `${i + 1}.out`), a.out ?? '');
     writeFileSync(join(dir, `${i + 1}.err`), a.err ?? '');
   });
-  if (opts.reset !== undefined && opts.reset !== 'unreadable') writeFileSync(join(dir, 'reset'), `${opts.reset}\n`);
+  const limit = opts.limit === undefined ? 1000 : opts.limit;
+  if (opts.reset !== undefined && opts.reset !== 'unreadable') writeFileSync(join(dir, 'reset'), `${opts.reset}${limit === null ? '' : ` ${limit}`}\n`);
   const fakeGh = join(dir, 'gh-real');
   writeFileSync(
     fakeGh,
@@ -97,7 +100,31 @@ test('the API limit: waits until the reset plus 5 seconds, then tries once more 
 
 test('the API limit: the rate_limit read takes the latest exhausted reset of core and graphql', () => {
   const r = run(['api', 'graphql'], [PRIMARY, {}], { reset: NOW + 10 });
-  expect(r.calls[1]).toBe("api rate_limit --jq [.resources.core, .resources.graphql] | map(select(.remaining == 0) | .reset) | max // 0");
+  expect(r.calls[1]).toBe('api rate_limit --jq "\\([.resources.core, .resources.graphql] | map(select(.remaining == 0) | .reset) | max // 0) \\(.resources.core.limit // "")"');
+});
+
+// #790: the wrapper serves every token in the job, so it tells them apart by
+// the same free read's core limit, as maxWaitMinutes() in rate-limit.ts does.
+test('the job token (a limit of 1,000) waits at most max-wait-minutes, 5 by default', () => {
+  expect(run(['api', 'x'], [PRIMARY, {}], { reset: NOW + 4 * 60, maxMinutes: 5 }).slept).toEqual([245]);
+  const r = run(['api', 'x'], [PRIMARY], { reset: NOW + 6 * 60, maxMinutes: 5 });
+  expect(r.code).toBe(1);
+  expect(r.slept).toEqual([]);
+  expect(r.stderr).toContain('it resets in 7 minutes, more than the 5 this job waits, so not waiting');
+});
+
+test("an App token (chesamel-bot's 5,000) keeps its hour, whatever max-wait-minutes says", () => {
+  const r = run(['pr', 'merge', '804'], [PRIMARY, { out: 'merged\n' }], { reset: NOW + 40 * 60, limit: 5000, maxMinutes: 5 });
+  expect(r.code).toBe(0);
+  expect(r.stdout).toBe('merged\n');
+  expect(r.slept).toEqual([40 * 60 + 5]);
+  const far = run(['pr', 'merge', '804'], [PRIMARY], { reset: NOW + 61 * 60, limit: 5000, maxMinutes: 5 });
+  expect(far.slept).toEqual([]);
+  expect(far.stderr).toContain('more than the 60 this job waits');
+});
+
+test('a limit that can\'t be read counts as an App token: the hour, as maxWaitMinutes() with no header', () => {
+  expect(run(['api', 'x'], [PRIMARY, {}], { reset: NOW + 30 * 60, limit: null, maxMinutes: 5 }).slept).toEqual([30 * 60 + 5]);
 });
 
 test('the API limit: a reset already past (or nothing at 0) waits only the 5-second margin', () => {
@@ -214,7 +241,10 @@ for (const job of found) {
     // Before it, only the checkout its local copy needs.
     for (const s of job.steps.slice(0, at)) expect(s).toMatch(/uses: actions\/(checkout|setup-node)@/);
     if (job.file !== 'ci.yml') expect(at).toBe(0);
-    const max = Number(job.steps[at].match(/max-wait-minutes: '?(\d+)'?/)?.[1] ?? 5);
+    // The job token's wait is max-wait-minutes (5 by default); a job that also
+    // mints an App token can wait that token's hour (#790).
+    const jobMax = Number(job.steps[at].match(/max-wait-minutes: '?(\d+)'?/)?.[1] ?? 5);
+    const max = job.body.includes('create-github-app-token') ? Math.max(jobMax, 60) : jobMax;
     const timeout = Number(job.body.match(/^ {4}timeout-minutes: (\d+)/m)?.[1]);
     expect(timeout, `${job.id}: timeout-minutes must leave 10 minutes beyond a ${max}-minute wait`).toBeGreaterThanOrEqual(max + 10);
   });

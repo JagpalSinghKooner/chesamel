@@ -10,9 +10,14 @@
 # - The wait: a secondary limit (or 429) waits SECONDARY_SECONDS. A primary
 #   limit reads `gh api rate_limit` (free) and waits until the latest reset of
 #   whichever of core and graphql has 0 left, plus MARGIN_SECONDS. A reset
-#   that can't be read, or is further away than GH_API_LIMIT_MAX_MINUTES
-#   (default 5, the action's `max-wait-minutes`), fails at once: a job fails
-#   fast and is retried rather than sleeping until the hour (#790).
+#   that can't be read, or is further away than the token's cap, fails at once.
+# - The cap tells the two tokens apart by the same free read's core `limit`,
+#   as maxWaitMinutes() in rate-limit.ts does by `x-ratelimit-limit` (#790):
+#   the Actions job token (a limit of JOB_TOKEN_LIMIT, 1,000, or less) waits at
+#   most GH_API_LIMIT_MAX_MINUTES (default 5, the action's `max-wait-minutes`),
+#   so a job fails fast and is retried rather than sleeping until the hour; an
+#   App token (chesamel-bot's 5,000), or a limit that can't be read, keeps
+#   APP_MAX_MINUTES (60, the limit resets hourly).
 # - One retry only: a second refusal fails.
 # - A refusal that fails says why in an ::error:: line, and its stdout (only
 #   GitHub's error body) is dropped, so `x=$(gh …)` never writes that JSON into
@@ -28,7 +33,10 @@
 set -u
 
 real="${GH_API_LIMIT_REAL:-/usr/bin/gh}"
-max_minutes="${GH_API_LIMIT_MAX_MINUTES:-5}"
+job_max_minutes="${GH_API_LIMIT_MAX_MINUTES:-5}"
+APP_MAX_MINUTES=60
+JOB_TOKEN_LIMIT=1000
+max_minutes=$APP_MAX_MINUTES
 MARGIN_SECONDS=5
 SECONDARY_SECONDS=60
 
@@ -80,8 +88,12 @@ if [ "$code" = 0 ] || ! limited; then pass "$code"; fi
 if grep -qiE 'secondary rate limit|HTTP 429' "$tmp/err"; then
   wait=$SECONDARY_SECONDS
 else
-  reset=$("$real" api rate_limit --jq '[.resources.core, .resources.graphql] | map(select(.remaining == 0) | .reset) | max // 0' 2>/dev/null) || reset=""
+  read_out=$("$real" api rate_limit --jq '"\([.resources.core, .resources.graphql] | map(select(.remaining == 0) | .reset) | max // 0) \(.resources.core.limit // "")"' 2>/dev/null) || read_out=""
+  reset="" limit=""
+  read -r reset limit <<<"$read_out"
   if ! [[ "$reset" =~ ^[0-9]+$ ]]; then refused "$code" "couldn't read when it resets, so not waiting"; fi
+  # The job token fails fast (#790); an App token keeps its hour.
+  if [[ "$limit" =~ ^[0-9]+$ ]] && [ "$limit" -gt 0 ] && [ "$limit" -le "$JOB_TOKEN_LIMIT" ]; then max_minutes=$job_max_minutes; fi
   now="${GH_API_LIMIT_NOW:-$(date +%s)}"
   wait=$((reset - now))
   [ "$wait" -lt 0 ] && wait=0
