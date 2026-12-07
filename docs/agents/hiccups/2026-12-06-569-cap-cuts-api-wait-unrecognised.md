@@ -7,7 +7,7 @@ followUp: For the Project Manager: whether a 30-minute model job stopped by its 
 
 ## What happened
 
-#569's settled test (the builder's, #435: chesamel-bot's `rate_limit` at 0 with the reset ahead, and `API rate limit exceeded` in the model job's log) is now applied by the review, Coordinator and Designer close-outs, after the turn and time caps as for builders. The case the ticket's "Why" names, a context script's wait in `rate-limit.ts` (up to 60 minutes) cut off by the 30-minute cap, still stops for a person: the time cap is checked first, and while it waits `fetchWithLimit` logs "refused for GitHub's API limit", not `API rate limit exceeded` (`.github/agents/rate-limit.ts`). The `## Follow-ups` shape has no `harness-developer` role (`TICKET_ROLES` in `.github/agents/coordinator-rules.ts`), so the question couldn't be filed as a follow-up for the engine.
+#569's settled test (the builder's, #435: chesamel-bot's `rate_limit` at 0 with the reset ahead, and `API rate limit exceeded` in the model job's log) is now applied by the review, Coordinator and Designer close-outs, after the turn and time caps as for builders. The case the ticket's "Why" names, a context script's wait in `rate-limit.ts` (up to 60 minutes) cut off by the 30-minute cap, still stops for a person: the time cap is checked first, and while it waits `fetchWithLimit` logs "refused for GitHub's API limit", not `API rate limit exceeded` (`.github/agents/rate-limit.ts`). The question is filed as a `decide` follow-up for the Harness Developer in #669's `## Follow-ups` (`FOLLOW_UP_ROLES` in `.github/agents/follow-ups.ts`).
 
 ## Workaround
 

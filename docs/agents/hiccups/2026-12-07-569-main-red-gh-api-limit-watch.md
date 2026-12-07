@@ -2,7 +2,7 @@
 date: 2026-12-07
 ticket: 569
 cost: a rebase run that can't leave its pull request green, because main itself fails 2 tests
-followUp: For the Project Manager: a ticket to give `coordinator-watch.yml`'s `watch` job the `gh-api-limit` step (#586) and add it to the list in `tests/site-agents-gh-api-limit.spec.ts`
+followUp: Fixed on main in 024d48a (#633)
 ---
 
 ## What happened
