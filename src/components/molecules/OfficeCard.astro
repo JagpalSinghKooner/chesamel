@@ -1,7 +1,9 @@
 ---
 // One Office card on Contact's dark "Our Other Locations" band, as on live:
 // photo, then the name with an arrow box beside it and the address by a map
-// pin. An <article> with an <address>. No phone row, as live's cards show none
+// pin. From `md` the name is centred against the arrow box beside it; below
+// `md` they stack, centred, and the pin sits over the address, as live
+// (ticket 728). An <article> with an <address>. No phone row, as live's cards show none
 // (ticket 566, the Project Manager's answer of 6 Dec: "Remove, as live.").
 // As live (ticket 366, the Project Manager's answer of 29 Nov in
 // docs/changes-from-live.md): every card shows the arrow box, and only Qatar's
@@ -40,14 +42,14 @@ const href = office.data.countryCode === 'QA' ? qatarLink.href : undefined;
       </div>
     )
   }
-  <CardContent class:list={[brandCardContent, 'flex-1 gap-4 p-6 lg:px-10 lg:py-8']}>
-    <div class="flex items-start justify-between gap-4">
+  <CardContent class:list={[brandCardContent, 'flex-1 gap-5 p-8 lg:p-10']}>
+    <div class="flex flex-col items-center md:flex-row md:justify-between md:gap-4" data-office-name-row>
       <Heading level={headingLevel} look="heading-3" class="text-2xl leading-none lg:text-3xl">
         {href ? <a href={href} class:list={[focusOutline, 'after:absolute after:inset-0 focus-visible:outline-focus']}>{office.data.name}</a> : office.data.name}
       </Heading>
       <ArrowBox size="large" class="text-heading" />
     </div>
-    <div class="flex gap-3">
+    <div class="flex flex-col gap-3 md:flex-row" data-office-address-row>
       <Icon name="map-pin" class="mt-0.5 size-5 shrink-0 text-emphasis" />
       <address class="not-italic">
         {office.data.address.map((line) => <span class="block">{line}</span>)}

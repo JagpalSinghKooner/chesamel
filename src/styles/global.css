@@ -535,13 +535,20 @@
   on the live site. The `motion` class is set by the script in Base.astro only
   when JavaScript runs and the visitor has not asked for less motion, so
   without either, everything simply shows.
+
+  It picks the Sections by place (every child of <main> after the first, as
+  the script's `data-reveal` does), not by `data-reveal`, so a Section is
+  hidden from its first paint. The script runs only at the end of <body>: on a
+  slow page a Section painted before then would otherwise slide from shown to
+  hidden once it gained `data-reveal` (#718). `data-in-view` is never taken
+  off, so a Section once shown stays shown.
 */
 @media screen {
-  html.motion [data-reveal]:not([data-in-view]) {
+  html.motion main > :not(:first-child):not([data-in-view]) {
     opacity: 0;
     translate: 0 2rem;
   }
-  html.motion [data-reveal] {
+  html.motion main > :not(:first-child) {
     transition:
       opacity 0.7s ease-out,
       translate 0.7s ease-out;
