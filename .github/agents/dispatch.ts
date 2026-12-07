@@ -24,13 +24,13 @@ import {
   READY,
   RESTART_WAITING,
   STALE,
-  notFrontier,
   pausedBy,
   pausedRestartComment,
   payloadProblem,
   plan,
   restartsOnResume,
   prRole,
+  readNeededBlockers,
   roleTitle,
   roleWorkflow,
   ticketOf,
@@ -247,16 +247,15 @@ async function fill(workflows: Set<string>, preferred: number | null) {
   }
   const paused = await pausedIssue();
   if (paused) return say(`Held: ${plan([], workflows, preferred, null, null, paused).held}`);
-  const ready = (await all<Issue>(`/issues?state=open&labels=${READY}`, 500)).filter((i) => !i.pull_request);
-  const flying = (await all<Issue>(`/issues?state=open&labels=${IN_PROGRESS}`, 100)).filter((i) => !i.pull_request);
+  // #677: one listing of every open issue, labels included, gives the frontier
+  // and the in-flight slots (it was one listing for each label).
+  const open = (await all<Issue>('/issues?state=open', 1000)).filter((i) => !i.pull_request);
+  const ready = open.filter((i) => labels(i).includes(READY));
+  const flying = open.filter((i) => labels(i).includes(IN_PROGRESS));
   const byNumber = new Map<number, Issue>([...ready, ...flying].map((i) => [i.number, i]));
-  const tickets: Ticket[] = [];
-  for (const i of byNumber.values()) {
-    const t: Ticket = { number: i.number, open: i.state === 'open', author: i.user?.login ?? '', labels: labels(i), openBlockers: [] };
-    // Only look up blockers for tickets that pass every other test.
-    if (notFrontier(t) === null) t.openBlockers = await openBlockers(i.number);
-    tickets.push(t);
-  }
+  const tickets: Ticket[] = [...byNumber.values()].map((i) => ({ number: i.number, open: i.state === 'open', author: i.user?.login ?? '', labels: labels(i), openBlockers: [] }));
+  // #677: blockers only for frontier candidates whose lane still has a slot, stopping once the slots are full.
+  await readNeededBlockers(tickets, workflows, preferred, openBlockers);
   const p = plan(tickets, workflows, preferred);
   say(`In flight: ${p.inFlight.map((n) => `#${n}`).join(', ') || 'none'}`);
   for (const s of p.skipped) say(`Skipped #${s.ticket}: ${s.reason}`);
