@@ -18,6 +18,14 @@
 // pull request held only by its `Policy check` gets a real review after it
 // clears, with no new commit.
 //
+// - recheck-policy (#805): a head with a green `Agent review` whose newest
+//   `Policy check` isn't green and finished before that review. review.yml's
+//   "Re-run the Policy check" job should have started it again; when that
+//   start failed fast on the job token, or the verdict job failed after
+//   posting, the sweep starts policy.yml on main by `workflow_dispatch` with
+//   the pull request's number (as that job does), once per head: never when a
+//   Policy run for the pull request was started since the review.
+//
 // It never starts a second review: a head with a real `Agent review`, or a review run
 // for the pull request queued or running (read from the runs' titles), is skipped,
 // and so is a head whose CI finished under SWEEP_GRACE_MINUTES ago. A review
@@ -28,11 +36,12 @@
 
 import { appendFileSync } from 'node:fs';
 import { all, api, post } from './github.ts';
-import { AGENT_REVIEW, BOT_APP, POLICY_CHECK, alreadyRerunning, SWEEP_GRACE_MINUTES, couldNotRunPolicy, fromPolicySource, onlyDidntRun, policyRunId, reviewRunPull, sweepAction, type CheckRun, type PolicyRun, type SweepPull, unreadablePolicyRun } from './review-rules.ts';
+import { AGENT_REVIEW, BOT_APP, POLICY_CHECK, alreadyRerunning, policyRecheckedSince, SWEEP_GRACE_MINUTES, couldNotRunPolicy, fromPolicySource, onlyDidntRun, policyRunId, reviewRunPull, sweepAction, type CheckRun, type PolicyRun, type SweepPull, unreadablePolicyRun } from './review-rules.ts';
 import { WAIT_WORKFLOW, waitRunPull } from './usage-limit.ts';
 
 const CI = 'ci.yml';
 const REVIEW = 'review.yml';
+const POLICY = 'policy.yml';
 const IN_FLIGHT = ['queued', 'in_progress', 'waiting', 'requested', 'pending'];
 
 interface Pull {
@@ -47,8 +56,17 @@ interface Run {
   run_attempt: number;
   display_title: string;
   updated_at: string;
+  created_at: string;
 }
-type Check = { name: string; status: string; conclusion: string | null; output?: { title?: string | null; summary?: string | null }; app?: { slug: string } | null; external_id?: string | null };
+type Check = {
+  name: string;
+  status: string;
+  conclusion: string | null;
+  completed_at?: string | null;
+  output?: { title?: string | null; summary?: string | null };
+  app?: { slug: string } | null;
+  external_id?: string | null;
+};
 
 const dryRun = !!process.env.DRY_RUN;
 const say = (line: string) => {
@@ -88,7 +106,7 @@ async function look(pr: Pull, running: Set<number>): Promise<SweepPull> {
   const { check_runs } = await api<{ check_runs: Check[] }>(`/commits/${sha}/check-runs?filter=latest&per_page=100`);
   const checks: CheckRun[] = check_runs
     .filter(fromPolicySource)
-    .map((c) => ({ name: c.name, status: c.status, conclusion: c.conclusion, summary: c.output?.summary ?? '', externalId: c.external_id ?? null }));
+    .map((c) => ({ name: c.name, status: c.status, conclusion: c.conclusion, summary: c.output?.summary ?? '', externalId: c.external_id ?? null, completedAt: c.completed_at ?? null }));
   // #371: the Policy run is read only when it matters: its check couldn't run, or CI finished within the grace
   // (a Policy re-run already finished lifts the grace), so the sweep spends no call on every other head.
   const recent = !!ci?.updated_at && Date.now() - Date.parse(ci.updated_at) < SWEEP_GRACE_MINUTES * 60_000;
@@ -117,7 +135,20 @@ async function look(pr: Pull, running: Set<number>): Promise<SweepPull> {
     running: running.has(pr.number),
     checks,
     policyRun,
+    review: reviews[0] ? { conclusion: reviews[0].conclusion, completedAt: reviews[0].completed_at ?? null } : null,
   };
+}
+
+/**
+ * #805: whether a Policy run for the pull request was started since its green
+ * review (one call, only for a head whose `Policy check` is older than that
+ * review), so the sweep starts it at most once per head.
+ */
+async function policyRechecked(pr: number, since: string): Promise<boolean> {
+  const { workflow_runs } = await api<{ workflow_runs: Run[] }>(
+    `/actions/workflows/${POLICY}/runs?event=workflow_dispatch&created=${encodeURIComponent(`>=${since}`)}&per_page=100`,
+  );
+  return policyRecheckedSince(workflow_runs, pr, since);
 }
 
 /**
@@ -150,6 +181,12 @@ async function main() {
     } else if (action.do === 'retry-policy') {
       if (!dryRun && !(await rerun(action.run))) say(`${at}: Policy run ${action.run}, whose check couldn't run, is already re-running (#474)`);
       else say(`${at}: ${dryRun ? '(dry run) would re-run' : 're-ran'} Policy run ${action.run}, whose check couldn't run, once (#371)`);
+    } else if (action.do === 'recheck-policy') {
+      if (await policyRechecked(pr.number, action.since)) console.log(`${at}: skip, a Policy run was already started since its green \`Agent review\` (#805)`);
+      else {
+        if (!dryRun) await post(`/actions/workflows/${POLICY}/dispatches`, { ref: 'main', inputs: { pr: String(pr.number) } });
+        say(`${at}: ${dryRun ? '(dry run) would start' : 'started'} the \`Policy check\` again: it finished before its green \`Agent review\` and nothing re-ran it (#805)`);
+      }
     } else {
       if (!dryRun) await post(`/actions/workflows/${REVIEW}/dispatches`, { ref: 'main', inputs: { pr: String(pr.number), sweep: 'true' } });
       say(`${at}: ${dryRun ? '(dry run) would start' : 'started'} the review its \`workflow_run\` missed`);
