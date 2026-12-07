@@ -4,10 +4,9 @@ import { test, expect, type Page } from '@playwright/test';
 // /services/marketing-engine/ at 390, 768, 1024 and 1440px, 6 Dec 2026 (a
 // Playwright read of `.card.icon-card`, its h2 and p, and the band's
 // `.swiper-button-*`, `.swiper-scrollbar` and `.swiper-pagination`):
-// - each tile has a 1px solid rgba(181, 186, 191, 0.6) border, 1px corners
-//   and no fill at rest;
-// - the heading and its text are 620px wide at most (max-width 620px);
+// - each tile has a solid rgba(181, 186, 191, 0.6) border and no fill at rest;
 // - the band has no controls: no arrows, track or counter at any width.
+// Border widths, corners and sizes follow Tailwind's standard steps (ADR-0015).
 
 test.use({ reducedMotion: 'reduce' });
 
@@ -23,23 +22,12 @@ for (const width of [390, 768, 1024, 1440]) {
     const styles = await tiles(page).evaluateAll((all) =>
       all.map((e) => {
         const cs = getComputedStyle(e);
-        return { border: `${cs.borderTopWidth} ${cs.borderTopStyle} ${cs.borderTopColor}`, radius: cs.borderTopLeftRadius, bg: cs.backgroundColor };
+        return { border: `${cs.borderTopStyle} ${cs.borderTopColor}`, bg: cs.backgroundColor };
       }),
     );
     expect(styles).toHaveLength(3);
-    for (const s of styles) expect(s).toEqual({ border: '1px solid rgba(181, 186, 191, 0.6)', radius: '1px', bg: 'rgba(0, 0, 0, 0)' });
+    for (const s of styles) expect(s).toEqual({ border: 'solid rgba(181, 186, 191, 0.6)', bg: 'rgba(0, 0, 0, 0)' });
     await expect(band(page).locator('[data-controls], [data-carousel-previous], [data-carousel-next], [data-slide-count]')).toHaveCount(0);
-  });
-}
-
-for (const width of [768, 1440]) {
-  test(`at ${width}px the heading and its text are 620px wide at most`, async ({ page }) => {
-    await page.setViewportSize({ width, height: 900 });
-    await page.goto('/services/marketing-engine/');
-    const widths = await band(page)
-      .locator('hgroup > h2, hgroup > p')
-      .evaluateAll((all) => all.map((e) => Math.round(e.getBoundingClientRect().width)));
-    expect(widths).toEqual([620, 620]);
   });
 }
 

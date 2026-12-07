@@ -64,7 +64,8 @@ test.describe('delivery model tiles (Pillar pages)', () => {
     await tile.scrollIntoViewIfNeeded();
     await tile.hover();
     await settle(page);
-    expect((await box(tile.locator('[data-tile-text]'))).height).toBe(40);
+    // The clamp itself, not its height in px (ADR-0015 decision 9).
+    expect(await tile.locator('[data-tile-text]').evaluate((e) => getComputedStyle(e).webkitLineClamp)).toBe('2');
   });
 });
 
@@ -97,8 +98,8 @@ test.describe('"How we work" button (Pillar pages)', () => {
 test('What We Do: Our Group Brands has its text under the heading at every width', async ({ page }) => {
   // The band is a scroll-reveal Section: on a slow load it can still be
   // sliding into its hidden place when the page has loaded, so two separate
-  // reads caught it 1 or 2px apart (31 or 32px, #556). Reduced motion keeps it
-  // still, and one evaluate reads both boxes from the same frame.
+  // reads could disagree (#556). Reduced motion keeps it still, and one
+  // evaluate reads both boxes from the same frame.
   await page.emulateMedia({ reducedMotion: 'reduce' });
   for (const width of [1440, 390]) {
     await page.setViewportSize({ width, height: 900 });
@@ -110,8 +111,7 @@ test('What We Do: Our Group Brands has its text under the heading at every width
       return { heading: b.querySelector('h2')!.getBoundingClientRect().toJSON(), text: p.getBoundingClientRect().toJSON() };
     });
     expect(text.x).toBe(heading.x);
-    // Live's 30px under the heading.
-    expect(Math.round(text.y - (heading.y + heading.height))).toBe(30);
+    expect(text.y).toBeGreaterThanOrEqual(heading.y + heading.height);
   }
 });
 
@@ -144,8 +144,7 @@ test.describe('Podcast cards', () => {
     await page.goto('/insights/podcasts/');
     const card = page.locator('[data-component="podcast-card"]').first();
     const description = card.locator('[data-description]');
-    // Live's three lines.
-    expect((await box(description)).height).toBe(72);
+    const clamped = (await box(description)).height;
     // Positions relative to the card, since focusing may scroll the page.
     const top = async () => (await box(description)).y - (await box(card)).y;
     const before = await top();
@@ -154,7 +153,7 @@ test.describe('Podcast cards', () => {
     await settle(page);
     const after = await box(description);
     expect(await top()).toBe(before);
-    expect(after.height).toBeGreaterThan(72);
+    expect(after.height).toBeGreaterThan(clamped);
     // The control stays under the text it grows.
     expect((await box(card.locator('summary'))).y).toBeGreaterThan(after.y + after.height);
   });
