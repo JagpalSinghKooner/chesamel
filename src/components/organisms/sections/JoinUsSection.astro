@@ -24,6 +24,7 @@ import ButtonRow from '../../molecules/ButtonRow.astro';
 import SectionHeading from '../../molecules/SectionHeading.astro';
 import { linkTones, marqueeToggle } from '../../lib/button';
 import { leadingPlus } from '../../lib/tone';
+import { headingRowGap } from '../../lib/section-heading';
 import { getTeamMembers } from '../../../content/pages';
 import type { Section } from '../../../content/page-schemas';
 
@@ -47,27 +48,29 @@ const full = layout !== 'split';
 // Our Team's 48px.
 const rows = {
   full: { box: 'gap-8 md:flex-wrap lg:flex-nowrap', button: 'lg:shrink-0' },
-  'full-flush': { box: 'md:gap-heading-row', button: 'md:shrink-0' },
-  'full-fluid': { box: 'gap-heading-row', button: 'md:shrink-0' },
+  'full-flush': { box: 'md:gap-10 lg:gap-12', button: 'md:shrink-0' },
+  'full-fluid': { box: headingRowGap, button: 'md:shrink-0' },
   split: { box: '', button: '' },
 }[layout];
 ---
 
 {
   full ? (
-    <Band labelledby={id} tone={tone} space="0" class="relative" data-component="section-join-us" data-layout={layout}>
+    <Band labelledby={id} tone={tone} space="none" class="relative" data-component="section-join-us" data-layout={layout}>
       <img src="/wp-content/uploads/2024/12/join-us.jpg" alt="" loading="lazy" class="h-64 w-full object-cover" />
-      {/* As live's (tickets 483 and 561): stacked in 60px of padding
+      {/* As live's (tickets 483 and 561): stacked in live's 60px of padding
           below 768px; from 768px a row starting 219px past the gutter, past
           the disc, the heading a fifth wide and the text two fifths, spread
           across it (gaps per `rows`), in 3vw of padding, up to 40px from
-          1024px. */}
-      <Container class:list={['relative grid py-15 md:flex md:items-center md:justify-between md:py-join-us-band md:ps-join-us-start lg:py-join-us-row', rows.box]}>
+          1024px. Each on Tailwind's nearest step at each breakpoint
+          (ADR-0015). */}
+      <Container class:list={['relative grid py-16 md:flex md:items-center md:justify-between md:py-6 md:ps-60 lg:py-8 xl:py-10', rows.box]}>
         {/* The disc as live's (ticket 560, measure.mjs on /culture/,
             /careers/ and /who-we-are/our-team/, 7 Dec 2026): 114px at the
             end, 65px over the photo, below 768px; from 768px 164px at the
-            start, 70px over it, its "+" 36px then 56px. */}
-        <span aria-hidden="true" data-join-us-disc class="absolute end-5 -top-16.25 grid size-28.5 place-items-center rounded-full bg-primary text-inverse sm:end-6 md:end-auto md:start-6 md:-top-17.5 md:size-41">
+            start, 70px over it, its "+" 36px then 56px; sizes on Tailwind's
+            nearest steps (ADR-0015). */}
+        <span aria-hidden="true" data-join-us-disc class="absolute end-5 -top-16 grid size-28 place-items-center rounded-full bg-primary text-inverse sm:end-6 md:end-auto md:start-6 md:size-40">
           <Icon name="plus" class="size-9 md:size-14" />
         </span>
         <SectionHeading id={id} heading={leadingPlus(heading).text} tone="dark" class="md:basis-1/5" />
@@ -80,14 +83,15 @@ const rows = {
       <Container class="grid gap-12 lg:grid-cols-join-us-photo lg:items-center lg:gap-16">
         {/* Ticket 366: live's frames are 210px wide at 390 and 187px from
             1024px, 24px apart (`measure.mjs`: lefts 20, 254 and 80, 291).
-            Each item is its frame plus the gap before it. */}
-        <Marquee class="flex items-center gap-4" style="--marquee-gap: 1.5rem">
-          <MarqueeContent class="flex-1">
+            Each item is its frame plus the gap before it, on Tailwind's
+            nearest step (ADR-0015). */}
+        <Marquee class="flex items-center gap-4">
+          <MarqueeContent class="flex-1 *:-ms-6">
             {[0, 1].map((copy) =>
               members.map((member) => (
-                <MarqueeItem aria-hidden={copy === 1 ? 'true' : undefined} class="w-58.5 sm:w-64 lg:w-52.75">
+                <MarqueeItem aria-hidden={copy === 1 ? 'true' : undefined} class="w-60 ps-6 sm:w-64 lg:w-52">
                   <div class="group/photo relative overflow-hidden border border-border transition-colors duration-300 ease-team-photo hover:bg-team-photo-hover" data-join-us-photo>
-                    <BrandmarkRings on="photo" spin class="pointer-events-none absolute start-team-rings-start top-team-rings-top aspect-square w-team-rings opacity-0 transition-opacity duration-300 ease-team-photo group-hover/photo:opacity-100" />
+                    <BrandmarkRings on="photo" spin class="pointer-events-none absolute start-1/12 top-1/6 aspect-square w-7/5 opacity-0 transition-opacity duration-300 ease-team-photo group-hover/photo:opacity-100" />
                     <img src={member.data.photo.src} alt={copy === 0 ? member.data.name : ''} loading="lazy" class="relative aspect-185/207 w-full object-cover p-1" />
                     <div class="absolute inset-x-0 bottom-0 p-5 text-inverse opacity-0 transition-opacity duration-300 ease-team-photo group-hover/photo:opacity-100" data-join-us-caption>
                       <Heading level={3} class="text-lg font-medium">{member.data.name}</Heading>

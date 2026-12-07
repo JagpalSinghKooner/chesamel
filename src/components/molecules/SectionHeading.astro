@@ -15,23 +15,24 @@
 //            Our Team intro, stacked below 1024px and from 1024px a
 //            wrapping row, the heading 48% and the text 47%, 5vw (up to
 //            64px) apart, so they sit side by side only once the row is
-//            1280px wide (ticket 562).
+//            1280px wide (ticket 562); here 64px from 1024px (Tailwind's
+//            step nearest at 1248px, ADR-0015), which keeps that wrap.
 //   size    heading-2 (default), or quote: the heading at live's 42px
 //            (32.73px on phones), as the newsletter band's
 //   textGap  the gap between the heading and the text under it, as live's:
 //            normal (default, 16px), as the Insights and case study bands;
 //            wide, 30px, as What We Do's "Our Group Brands" (#89);
-//            section, 2vw up to 40px (`--spacing-section-text`), live's
+//            section, 2vw up to 40px (`sectionTextGap`), live's
 //            padding under most stacked Section headings ("Our delivery
 //            models", "+ Why Us", "Our values", ticket 297); join, 2vw up to 24px
-//            (`--spacing-join-text`), as "+ Join us"; listing, 24px, as
+//            (`joinTextGap`), as "+ Join us"; listing, 24px, as
 //            "Key industries"; flush, none, as an Industry's "Related Posts"
 // Classes passed go on the <hgroup>.
 import Heading from '../atoms/Heading.astro';
 import { leadingPlus } from '../lib/tone';
 import { looks, type HeadingLevel } from '../lib/heading';
 import { cn } from '../../lib/utils';
-import { textGaps, type HeadingLayout, type TextGap } from '../lib/section-heading';
+import { headingRowGap, textGaps, type HeadingLayout, type TextGap } from '../lib/section-heading';
 
 interface Props {
   id: string;
@@ -70,12 +71,12 @@ const Row = hasActions || row ? 'div' : Fragment;
 const rowTitle = rowActions && 'md:basis-heading-row-title';
 const rowText = row && (rowActions ? 'md:basis-heading-row-text' : 'md:basis-heading-row-text-alone');
 const rowClass = row
-  ? 'flex flex-col gap-heading-row md:flex-row md:items-center md:justify-between'
+  ? `flex flex-col ${headingRowGap} md:flex-row md:items-center md:justify-between`
   : 'flex flex-col gap-6 md:flex-row md:items-end md:justify-between';
 ---
 
 <Row {...((hasActions || row) && { class: rowClass })}>
-  <hgroup class:list={[row && 'contents', intro && 'lg:flex lg:flex-wrap lg:items-center lg:gap-intro-row', className]}>
+  <hgroup class:list={[row && 'contents', intro && 'lg:flex lg:flex-wrap lg:items-center lg:gap-16', className]}>
     {eyebrow && <p class={cn(eyebrowLook === 'caption' ? looks.caption : 'font-subheading', eyebrowColours[tone], intro && 'lg:basis-full')}>{eyebrow}</p>}
     <Heading level={level} look="heading-2" id={id} class:list={[eyebrow && (eyebrowLook === 'caption' ? 'mt-2' : 'mt-3'), size === 'quote' && 'text-3xl leading-none lg:text-5xl', tone !== 'light' && 'text-inverse', rowTitle, intro && 'lg:basis-intro-row-title']}>{plus && <span aria-hidden="true" class="text-emphasis">+{' '}</span>}{headingText}</Heading>
     {text && <p class:list={[!row && textGaps[textGap], !row && !hasActions && 'max-w-3xl', rowText, intro && 'lg:basis-intro-row-text', tone === 'dark' && 'text-muted-on-dark', tone === 'indigo' && 'text-body-on-indigo']}>{text}</p>}

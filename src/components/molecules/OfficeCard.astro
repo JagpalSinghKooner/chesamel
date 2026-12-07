@@ -13,8 +13,9 @@
 // (`text-emphasis`) and the arrow dark grey (`text-heading`).
 // Sizes as live (ticket 565): the name is Heading 3 (30px/33px, 24.44px on
 // phones), the address body text (20px/30px, 14.44px on phones), and the photo
-// shows in an 11:5 box (live's 413x188, 351x160 on phones) cut from a 200px
-// tall image, as live's figure clips its 200px image.
+// shows in an 11:5 box (live's 413x188, 351x160 on phones) cut from a 208px
+// tall image (Tailwind's step nearest live's 200px, ADR-0015), as live's
+// figure clips its image.
 // Props: `office` and `headingLevel` for its name (3 by default).
 import { Card, CardContent } from '@/components/ui/card';
 import ArrowBox from '../atoms/ArrowBox.astro';
@@ -38,7 +39,7 @@ const href = office.data.countryCode === 'QA' ? qatarLink.href : undefined;
   {
     office.data.image && (
       <div class="aspect-11/5 overflow-hidden">
-        <img src={office.data.image.src} alt={office.data.image.alt} loading="lazy" class="h-50 w-full object-cover" />
+        <img src={office.data.image.src} alt={office.data.image.alt} loading="lazy" class="h-52 w-full object-cover" />
       </div>
     )
   }

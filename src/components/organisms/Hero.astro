@@ -58,7 +58,7 @@ const headingId = `${id}-heading`;
 <Band
   labelledby={headingId}
   tone="dark"
-  space="0"
+  space="none"
   layered
   data-component="hero"
   data-hero
@@ -75,7 +75,11 @@ const headingId = `${id}-heading`;
   />
   {video && <template data-hero-video><video src={video} muted loop playsinline preload="auto" aria-hidden="true" class="absolute inset-0 -z-10 size-full object-cover"></video></template>}
   <div aria-hidden="true" class="absolute inset-0 -z-10 bg-gradient-to-r from-hero-shade-start via-hero-shade-middle to-hero-shade-end"></div>
-  <Container class="flex min-h-136 flex-col justify-center pt-28 pb-20 lg:min-h-home-hero xl:pe-120">
+  {/* Live's 544px tall on phones and 896px (or the screen's height) from
+      1024px, on Tailwind's tallest height step and the screen's height
+      (ADR-0015). From 1280px the heading and buttons keep clear of the
+      "/ solutions" panel, as live's 480px end padding does. */}
+  <Container class="flex min-h-96 flex-col justify-center pt-28 pb-20 lg:min-h-svh xl:*:max-w-3xl">
     <Heading level={headingLevel} look="heading-1" id={headingId} class="text-inverse lg:text-8xl">
       {before && <>{before}{' '}</>}<span class="relative inline-block overflow-hidden bg-highlight-marker px-2 align-bottom"
         ><span class="sr-only">{words[0].text}</span><span aria-hidden="true" class:list={['hero-word inline-block', wordColours[words[0].tone]]} data-hero-word data-pagefind-ignore>{words[0].text}</span></span
@@ -88,7 +92,7 @@ const headingId = `${id}-heading`;
     solutions && (
       <nav
         aria-label="Solutions"
-        class="absolute inset-y-0 end-0 hidden w-111 flex-col bg-overlay-on-image pt-28 backdrop-blur-xl xl:flex"
+        class="absolute inset-y-0 end-0 hidden w-md flex-col bg-overlay-on-image pt-28 backdrop-blur-xl xl:flex"
       >
         <p class="px-8 pb-6 text-hero-eyebrow">/ solutions</p>
         <ul class="flex flex-1 flex-col">
@@ -113,7 +117,7 @@ const headingId = `${id}-heading`;
     type="button"
     hidden
     aria-pressed="false"
-    class="absolute end-5 bottom-5 flex size-10 items-center justify-center border border-control-border-on-dark bg-overlay-control text-inverse transition-colors hover:bg-panel hover:text-heading focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-inverse sm:end-6 xl:end-115"
+    class="absolute end-5 bottom-5 flex size-10 items-center justify-center border border-control-border-on-dark bg-overlay-control text-inverse transition-colors hover:bg-panel hover:text-heading focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-inverse sm:end-6 xl:end-2/5"
     data-hero-pause
     data-pagefind-ignore
   >

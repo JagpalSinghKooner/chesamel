@@ -46,8 +46,8 @@ const tone = formTones[indigo ? 'indigo' : 'light'];
 // The newsletter's submit is the dark Button on Indigo, so its outline is
 // white; the contact form's is the primary Button.
 const submitClass = indigo
-  ? [buttonFills.dark, 'w-full justify-between gap-4 px-6.5 py-4 text-base leading-6 focus-visible:outline-inverse lg:text-lg lg:leading-7']
-  : [buttonTones.primary, 'w-full justify-center px-6.5 py-3.5 text-base leading-6 sm:w-56 sm:shrink-0 sm:text-lg sm:leading-7'];
+  ? [buttonFills.dark, 'w-full justify-between gap-4 px-7 py-4 text-base leading-6 focus-visible:outline-inverse lg:text-lg lg:leading-7']
+  : [buttonTones.primary, 'w-full justify-center px-7 py-3.5 text-base leading-6 sm:w-56 sm:shrink-0 sm:text-lg sm:leading-7'];
 ---
 
 <form
@@ -79,7 +79,7 @@ const submitClass = indigo
           name={form.consent.name}
           type="checkbox"
           value="true"
-          class:list={['size-5.5 shrink-0', focusOutline, tone.checkbox]}
+          class:list={['size-6 shrink-0', focusOutline, tone.checkbox]}
         />
         <label for={`${idPrefix}-consent`}>
           <LinkedText text={form.consent.label} linkClass={tone.link} />

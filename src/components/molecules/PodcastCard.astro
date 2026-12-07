@@ -30,7 +30,7 @@ const { opening, rest } = readMore(podcast.body ?? '');
 ---
 
 <article
-  class="flex flex-col gap-7 border border-border-on-dark px-8.5 pt-10 pb-7.5 transition-colors duration-300 ease-card hover:bg-card-hover-on-dark lg:flex-row lg:gap-26 lg:px-15 lg:py-12.5"
+  class="flex flex-col gap-7 border border-border-on-dark px-9 pt-10 pb-8 transition-colors duration-300 ease-card hover:bg-card-hover-on-dark lg:flex-row lg:gap-28 lg:px-16 lg:py-12"
   data-component="podcast-card"
 >
   <div class="lg:w-1/3 lg:shrink-0">
@@ -48,7 +48,7 @@ const { opening, rest } = readMore(podcast.body ?? '');
             href={listen.spotify}
             target="_blank"
             rel="noopener"
-            class:list={[focusOutline, 'grid size-6.5 place-items-center bg-play-on-dark text-inverse transition-colors duration-300 hover:bg-primary focus-visible:outline-inverse']}
+            class:list={[focusOutline, 'grid size-7 place-items-center bg-play-on-dark text-inverse transition-colors duration-300 hover:bg-primary focus-visible:outline-inverse']}
           >
             <Icon name="play" class="size-3 rtl:-scale-x-100" />
             <span class="sr-only">Play {title} on Spotify (opens in a new tab)</span>
@@ -61,8 +61,10 @@ const { opening, rest } = readMore(podcast.body ?? '');
     </p>
   </div>
   <div class="group/description text-base text-muted-on-dark lg:flex-1">
-    {/* Live's three lines (72px) at rest; "Read more" grows them in place. */}
-    <p class:list={[rest && 'max-h-18 overflow-hidden transition-max-height duration-300 ease-card group-has-open/description:max-h-400']} data-description>
+    {/* Live's three lines at rest: Tailwind's nearest height step holds three
+        `leading-relaxed` lines and hides the fourth (ADR-0015); "Read more"
+        grows them in place, up to the screen's height. */}
+    <p class:list={[rest && 'max-h-20 overflow-hidden leading-relaxed transition-max-height duration-300 ease-card group-has-open/description:max-h-screen']} data-description>
       {rest ? `${opening} ${rest}` : opening}
     </p>
     {

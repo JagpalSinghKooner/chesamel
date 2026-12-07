@@ -8,7 +8,7 @@ hero:
 sections:
   - type: intro
     heading: We have a wide array of Global Clients
-    space: { top: 70/110, bottom: "60" }
+    space: { top: section, bottom: short }
     paragraphs:
       - Our client base stretches across many continents and industries, from fast-growing startups to established multinationals. The Chesamel group work with organisations in technology, retail, finance, healthcare, and education. Adapting to the special challenges and goals of each sector.
       - By partnering closely with our clients, we deliver solutions that inspire them to grow and lead in their markets.
@@ -35,7 +35,7 @@ sections:
   - type: cards
     heading: Our Partner Brands
     layout: paged
-    space: { top: 52/168, bottom: 20/64 }
+    space: { top: partners, bottom: hero-foot }
     text: Want to navigate the complex world of business within a dynamic partnership which fosters new opportunities for expansion and growth? We work with incredible forward-thinking brands because together we challenge accepted ways of thinking to deliver transformative business outcomes.
     items:
       - { heading: Google Cloud, text: Leading cloud technology to help businesses scale., image: { src: /images/partners/google-cloud.svg, alt: "" } }

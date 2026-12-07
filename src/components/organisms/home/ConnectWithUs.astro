@@ -27,11 +27,11 @@ const order = ['linkedin', 'youtube', 'instagram'];
 const links = [...socialLinks].sort((a, b) => order.indexOf(a.icon) - order.indexOf(b.icon));
 ---
 
-<Band labelledby={headingId} tone="indigo" space="55/70" layered>
-  <BrandmarkRings on="brand" class="absolute -start-42 -top-20 -z-10 size-175" />
+<Band labelledby={headingId} tone="indigo" space="indigo" layered>
+  <BrandmarkRings on="brand" class="absolute -start-44 -top-20 -z-10 aspect-square w-2xl" />
   <Container class="flex flex-col gap-5 lg:flex-row lg:items-center lg:justify-between lg:gap-10">
-    {/* Live: the newsletter's heading is 42px (32.73px on phones) in a 329px column; Culture's "Join our Community" is Heading 2 in a 512px one. */}
-    <SectionHeading id={headingId} heading={heading} eyebrow={eyebrow} tone="indigo" size={social ? 'heading-2' : 'quote'} class={social ? 'lg:w-lg lg:shrink-0' : 'lg:w-82.25 lg:shrink-0'} />
+    {/* Live: the newsletter's heading is 42px (32.73px on phones) in a 329px column (Tailwind's nearest step, ADR-0015); Culture's "Join our Community" is Heading 2 in a 512px one. */}
+    <SectionHeading id={headingId} heading={heading} eyebrow={eyebrow} tone="indigo" size={social ? 'heading-2' : 'quote'} class={social ? 'lg:w-lg lg:shrink-0' : 'lg:w-80 lg:shrink-0'} />
     {
       social ? (
         <ul class="flex flex-wrap gap-5">

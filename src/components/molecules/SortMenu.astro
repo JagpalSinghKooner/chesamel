@@ -45,13 +45,13 @@ const chosen = options.find((o) => o.value === current);
     data-sort-toggle
   >
     <span
-      class="flex h-14 grow items-center justify-center gap-1 border border-border-soft py-4 pr-7.5 pl-5 text-lg leading-tight font-semibold text-body transition-all duration-300 group-hover:border-sort-fill group-hover:bg-sort-fill md:grow-0"
+      class="flex h-14 grow items-center justify-center gap-1 border border-border-soft py-4 pr-8 pl-5 text-lg leading-tight font-semibold text-body transition-all duration-300 group-hover:border-sort-fill group-hover:bg-sort-fill md:grow-0"
     >
       {label}
       <span class="text-heading" data-sort-term>{chosen?.label}</span>
     </span>
     <span class="flex size-14 shrink-0 items-center justify-center bg-arrow-box transition-all duration-300 group-hover:bg-arrow-box-hover">
-      <Icon name="sort-arrow" class="h-1.25 w-2 text-heading transition-transform duration-300 group-aria-expanded:rotate-180" />
+      <Icon name="sort-arrow" class="h-1.5 w-2 text-heading transition-transform duration-300 group-aria-expanded:rotate-180" />
     </span>
   </button>
   <ul

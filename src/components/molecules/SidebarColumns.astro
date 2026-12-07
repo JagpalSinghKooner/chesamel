@@ -1,6 +1,7 @@
 ---
-// SidebarColumns: live's detail layout (#44): from 1024px a 384px side
-// column on the start side, divided from the content by a rule, as on Blog
+// SidebarColumns: live's detail layout (#44): from 1024px a side column on
+// the start side (live's 428px, `w-md` on Tailwind's scale, ADR-0015),
+// divided from the content by a rule, as on Blog
 // Post, Webinar, Report, Case Study and open-role pages. Below 1024px the
 // side column stacks above the content (live hides it there). It comes first
 // in the page's order too, as on live, so its headings lead into the body's.
@@ -9,8 +10,8 @@
 // `sidebar` slot fills it; the default slot is the content. Classes passed go
 // on the row. `spacing`: insight (default) puts the side column's groups 64px
 // apart, and 64px above the content on phones, as live's Blog Post; role
-// copies live's open role (ticket 342): its groups 60px apart, 40px on phones, and
-// 60px above the content on phones.
+// copies live's open role (ticket 342): its groups live's 60px apart (64px, Tailwind's
+// nearest step, ADR-0015), 40px on phones, and as far above the content on phones.
 interface Props {
   label: string;
   spacing?: 'insight' | 'role';
@@ -20,12 +21,12 @@ interface Props {
 const { label, spacing = 'insight', class: className } = Astro.props;
 const gaps = {
   insight: { row: 'gap-16', aside: 'gap-16' },
-  role: { row: 'gap-15', aside: 'gap-10 lg:gap-15' },
+  role: { row: 'gap-16', aside: 'gap-10 lg:gap-16' },
 }[spacing];
 ---
 
 <div class:list={['flex flex-col lg:flex-row lg:items-start lg:gap-0', gaps.row, className]} data-component="sidebar-columns">
-  <aside aria-label={label} class:list={['flex flex-col lg:w-107 lg:shrink-0 lg:border-e lg:border-border lg:pe-11', gaps.aside]} data-sidebar>
+  <aside aria-label={label} class:list={['flex flex-col lg:w-md lg:shrink-0 lg:border-e lg:border-border lg:pe-11', gaps.aside]} data-sidebar>
     <slot name="sidebar" />
   </aside>
   <div class="min-w-0 lg:flex-1 lg:ps-14"><slot /></div>

@@ -9,11 +9,12 @@
 //
 // The clear space each variant needs is built in as padding, so wherever the
 // logo goes it keeps its safe area:
-//   wordmark: the height of its "c"
-//   lockup and tagline lockup: the width of "ch"
+//   wordmark: the height of its "c" (0.74 of its height)
+//   lockup and tagline lockup: the width of "ch" (0.55 of their height)
 //   brandmark: the corner circles on page 9, about 0.225 of its height
 // The factors are those sizes measured in each SVG's own units, divided by
-// the SVG's height.
+// the SVG's height; each padding is Tailwind's step nearest the factor times
+// the height (ADR-0015), written out below for each height in use.
 //
 // The wordmark, lockup and brandmark paths come from the live site's
 // chesamel-logo-white.svg and chesamel-c.svg. The live site has no tagline
@@ -28,44 +29,48 @@ import TaglineLockup from '../../design-system/logos/tagline-lockup.svg';
 // on-light (dark, on a light surface) or, for the brandmark only, brand
 // (Indigo, on a light surface).
 //
-// Size it with `height` (px, clear space built in), or with `size`: Tailwind
-// width classes, responsive ones included, the height following the logo's
-// own proportions. A `size` logo has no built-in clear space: the caller keeps
-// the space around it clear, as the header's row does (ticket 271: live's
-// header logo is sized by width, with nothing around it).
-type Size = { height: number; size?: never } | { size: string; height?: never };
+// Size it with `height` (px, a Tailwind height step, clear space built in),
+// or with `size`: Tailwind width classes, responsive ones included, the
+// height following the logo's own proportions. A `size` logo has no built-in
+// clear space: the caller keeps the space around it clear, as the header's
+// row does (ticket 271: live's header logo is sized by width, with nothing
+// around it).
+type Height = 14 | 40 | 48;
+type Size = { height: Height; size?: never } | { size: string; height?: never };
 type Props =
-  | ({ variant: 'wordmark' | 'lockup' | 'tagline-lockup'; tone: 'on-dark' | 'on-light' } & Size)
-  | ({ variant: 'brandmark'; tone: 'on-dark' | 'on-light' | 'brand' } & Size);
+  | ({ variant: 'wordmark'; tone: 'on-dark' | 'on-light' } & Size)
+  | ({ variant: 'lockup' | 'tagline-lockup'; tone: 'on-dark' | 'on-light' } & ({ height: 40; size?: never } | { size: string; height?: never }))
+  | ({ variant: 'brandmark'; tone: 'on-dark' | 'on-light' | 'brand' } & ({ height: 40 | 48; size?: never } | { size: string; height?: never }));
 
+const heights: Record<Height, string> = { 14: 'h-3.5', 40: 'h-10', 48: 'h-12' };
+
+// Each variant's drawing and its clear space at each height in use.
 const variants = {
-  wordmark: { Svg: Wordmark, clearSpace: 13.276 / 17.933 },
+  wordmark: { Svg: Wordmark, clearSpace: { 14: 'p-2.5', 40: 'p-7' } },
   // The lockup keeps live's own frame, 162 × 47 (chesamel-logo-white.svg's
   // viewBox), so the header logo is as tall as live's at every width (#492).
-  lockup: { Svg: Lockup, clearSpace: 25.661 / 47 },
-  'tagline-lockup': { Svg: TaglineLockup, clearSpace: 25.661 / 46.258 },
-  brandmark: { Svg: Brandmark, clearSpace: 0.225 },
-};
+  lockup: { Svg: Lockup, clearSpace: { 40: 'p-5' } },
+  'tagline-lockup': { Svg: TaglineLockup, clearSpace: { 40: 'p-6' } },
+  brandmark: { Svg: Brandmark, clearSpace: { 40: 'p-2.5', 48: 'p-2.5' } },
+} satisfies Record<string, { Svg: unknown; clearSpace: Partial<Record<Height, string>> }>;
 
 // Theme roles (ADR-0006).
 const colours = { 'on-dark': 'text-logo-on-dark', 'on-light': 'text-logo-on-light', brand: 'text-logo-brand' };
 
 const { variant, tone, height, size } = Astro.props;
 const { Svg, clearSpace } = variants[variant];
-const padding = height === undefined ? 0 : Math.round(clearSpace * height);
+const padding = height === undefined ? undefined : (clearSpace as Partial<Record<Height, string>>)[height];
 ---
 
 <span
-  class:list={['inline-block leading-none', colours[tone]]}
-  style={padding ? `padding: ${padding}px` : undefined}
+  class:list={['inline-block leading-none', colours[tone], padding]}
   data-logo={variant}
   data-logo-tone={tone}
-  data-clear-space={padding}
 >
   {/* Decorative: wherever the logo links home, the link carries the name. */}
   {
     size === undefined ? (
-      <Svg aria-hidden="true" class="block" style={`height: ${height}px`} />
+      <Svg aria-hidden="true" class:list={['block', heights[height]]} />
     ) : (
       <Svg aria-hidden="true" class={`block h-auto ${size}`} />
     )

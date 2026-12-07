@@ -29,8 +29,9 @@ interface Props {
   options?: EmblaOptionsType;
   // Classes for the row of slides, such as a grid where the slider is off.
   rowClass?: string;
-  // vertical: from 1024px the slides move up and down in a window 460px high
-  // (live's Culture "Why Us?" list), the arrows pointing up and down. Below
+  // vertical: from 1024px the slides move up and down in a window 384px high
+  // (live's 460px on Tailwind's tallest height step, ADR-0015; live's Culture
+  // "Why Us?" list), the arrows pointing up and down. Below
   // 1024px, as on live, the window grows to show every slide, one under
   // another, so there is nothing to move and the controls stay hidden.
   orientation?: 'horizontal' | 'vertical';
@@ -58,8 +59,8 @@ const box = dark && look === 'box';
 const opts: EmblaOptionsType | undefined = dark && !box ? options : { align: 'start', ...options };
 
 // Fulldev's round, floating icon buttons become the brand's in the controls
-// row. Dark: square outlined boxes. Light: live's (ticket 392), 46px grey boxes with
-// no border and 1px corners, a shade darker on hover over 0.3s ease, that look
+// row. Dark: square outlined boxes. Light: live's (ticket 392), grey boxes (48px, nearest live's 46px) with
+// no border and live's 1px corners (`rounded-xs`, Tailwind's nearest radius), a shade darker on hover over 0.3s ease, that look
 // the same when there is nowhere to go.
 // Dark boxes (#602, `motion.mjs /industries/finance/`): live's
 // custom-swiper-button, grey 217,219,222 at 10%, 20% hovered, over 0.3s ease,
@@ -69,7 +70,7 @@ const control = box
   ? [
       brandButton,
       focusOutline,
-      'static my-0 size-11 shrink-0 justify-center rounded-slider-button border-0 bg-arrow-box-on-dark text-slider-control-on-dark font-normal shadow-none transition-colors duration-300 ease-card hover:bg-arrow-box-on-dark-hover focus-visible:outline-inverse disabled:cursor-default disabled:opacity-100',
+      'static my-0 size-11 shrink-0 justify-center rounded-xs border-0 bg-arrow-box-on-dark text-slider-control-on-dark font-normal shadow-none transition-colors duration-300 ease-card hover:bg-arrow-box-on-dark-hover focus-visible:outline-inverse disabled:cursor-default disabled:opacity-100',
       bodyText,
     ]
   : dark
@@ -83,7 +84,7 @@ const control = box
   : [
       brandButton,
       focusOutline,
-      'static my-0 size-11.5 shrink-0 justify-center rounded-slider-button border-0 bg-arrow-box text-heading font-normal shadow-none transition-colors duration-300 ease-card hover:bg-slider-button-hover focus-visible:outline-heading disabled:cursor-default disabled:opacity-100',
+      'static my-0 size-12 shrink-0 justify-center rounded-xs border-0 bg-arrow-box text-heading font-normal shadow-none transition-colors duration-300 ease-card hover:bg-slider-button-hover focus-visible:outline-heading disabled:cursor-default disabled:opacity-100',
     ];
 // Live's 16px arrows, mirrored right to left and turned for a vertical slider.
 const arrowClass = 'size-4 rtl:-scale-x-100 group-data-[orientation=vertical]/carousel:rotate-90';
@@ -101,7 +102,7 @@ const arrowClass = 'size-4 rtl:-scale-x-100 group-data-[orientation=vertical]/ca
     class:list={['pb-4 transition-none group-data-[orientation=horizontal]/carousel:-ms-6', rowClass]}
     viewportProps={{
       tabindex: 0,
-      class: 'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus lg:group-data-[orientation=vertical]/carousel:h-115',
+      class: 'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus lg:group-data-[orientation=vertical]/carousel:h-96',
       'data-native-scroll': '',
     }}
   >
@@ -126,10 +127,11 @@ const arrowClass = 'size-4 rtl:-scale-x-100 group-data-[orientation=vertical]/ca
     ) : (
       // Live's controls (ticket 392): a 1px track across the rest of the row
       // with a 4px Indigo thumb that slides along it, then the arrows 14px
-      // apart with "1 / 4" between them from 768px. The row's gaps are 15px,
-      // 20px from 768px and 27px from 1280px, and it starts 48px under the
+      // apart with "1 / 4" between them from 768px. The row's gaps are live's 15px,
+      // 20px from 768px and 27px from 1280px, on Tailwind's nearest steps
+      // (ADR-0015), and it starts 48px under the
       // slides (32px under the row's own 16px).
-      <div class="mt-8 flex items-center gap-3.75 md:gap-5 xl:gap-6.75" data-controls hidden>
+      <div class="mt-8 flex items-center gap-4 md:gap-5 xl:gap-7" data-controls hidden>
         <div aria-hidden="true" class="relative h-px min-w-0 flex-1 bg-border-soft" data-track>
           <div class="absolute start-0 top-1/2 h-1 -translate-y-1/2 bg-primary transition-transform duration-300 ease-card motion-reduce:transition-none" data-thumb />
         </div>

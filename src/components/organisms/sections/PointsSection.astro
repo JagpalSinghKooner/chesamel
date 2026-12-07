@@ -31,22 +31,22 @@ const mark = accent ? 'text-pillar' : 'text-emphasis';
 
 {
   image ? (
-    <SplitBand labelledby={id} image={image} photoWidth="short" space={section.space ?? '60/130'} data-component="section-points">
+    <SplitBand labelledby={id} image={image} photoWidth="short" space={section.space ?? 'feature'} data-component="section-points">
       <SectionHeading id={id} heading={heading} eyebrow={eyebrow} />
       {/* The first paragraph sits live's 46px under the heading at every width (#482).
           What follows a paragraph (the next one, the label) and the button after
           the list sit live's 43px under it (#544), and the list live's 27px under
-          the label (#667). */}
-      {paragraphs.map((p, i) => <p class={i === 0 ? 'mt-11.5' : 'mt-10.75'}>{p}</p>)}
-      {listLabel && <p data-accent="digital" class="mt-10.75 font-subheading text-pillar-text">{listLabel}</p>}
-      <ul class="mt-6.75 flex list-disc flex-wrap gap-x-15 gap-y-2.5 ps-6.5 marker:text-emphasis">
+          the label (#667), each on Tailwind's nearest step (ADR-0015). */}
+      {paragraphs.map((p, i) => <p class={i === 0 ? 'mt-12' : 'mt-11'}>{p}</p>)}
+      {listLabel && <p data-accent="digital" class="mt-11 font-subheading text-pillar-text">{listLabel}</p>}
+      <ul class="mt-7 flex list-disc flex-wrap gap-x-16 gap-y-2.5 ps-7 marker:text-emphasis">
         {items.map((item) => <li>{item}</li>)}
       </ul>
-      {link && <ButtonRow actions={[{ ...link, tone: link.tone ?? 'light' }]} class="mt-10.75" />}
+      {link && <ButtonRow actions={[{ ...link, tone: link.tone ?? 'light' }]} class="mt-11" />}
     </SplitBand>
   ) : (
-    <Band labelledby={id} tone="dark" space={section.space ?? '80/150'} data-accent={accent} data-component="section-points">
-      <Container class="grid gap-12 lg:grid-cols-points lg:gap-22">
+    <Band labelledby={id} tone="dark" space={section.space ?? 'wide'} data-accent={accent} data-component="section-points">
+      <Container class="grid gap-12 lg:grid-cols-points lg:gap-24">
         <div>
           <Heading level={2} look="heading-2" id={id} class="text-inverse">{heading}</Heading>
           {paragraphs.map((p) => <p class="mt-6 text-muted-on-dark">{p}</p>)}
@@ -70,7 +70,7 @@ const mark = accent ? 'text-pillar' : 'text-emphasis';
               </QuoteLine>
               {link && (
                 <div class="hidden lg:block">
-                  <ButtonRow actions={[{ ...link, tone: link.tone ?? 'outline' }]} class="mt-8 ps-27" />
+                  <ButtonRow actions={[{ ...link, tone: link.tone ?? 'outline' }]} class="mt-8 ps-28" />
                 </div>
               )}
             </div>

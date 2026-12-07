@@ -31,7 +31,7 @@ const { heading, text, trail, headingLevel = 1, id = 'insights-hero' } = Astro.p
 const headingId = `${id}-heading`;
 ---
 
-<Band labelledby={headingId} tone="indigo" space={{ top: '166/136', bottom: '60/130' }} layered class="text-inverse" data-component="insights-hero">
+<Band labelledby={headingId} tone="indigo" space={{ top: 'hero-tall', bottom: 'feature' }} layered class="text-inverse" data-component="insights-hero">
   <BrandmarkRings on="brand" class={heroRings} />
   <Container>
     <Heading level={headingLevel} id={headingId} class:list={[heroTitle, 'text-inverse']}>{heading}</Heading>

@@ -9,7 +9,7 @@
 //   ruled  a rule above (the default)
 //   plain  none: What We Do's Why Us
 //   capability  plain, with live's 22px title (20.15px on phones): a Pillar's capabilities
-//   row    live's 125px drawing over the text on phones, beside it from 600px:
+//   row    live's drawing (128px, Tailwind's nearest step) over the text on phones, beside it from 600px:
 //          a slider's steps (Who We Are's Our Approach), with live's 30px
 //          title (24.44px on phones) 16px over body-size text
 //   benefit  a row with live's 22px title and 16px text (20.15px and 14.61px
@@ -43,11 +43,11 @@ const shapes = {
   plain: 'flex-col gap-2',
   capability: 'flex-col gap-2',
   // Live's Our Approach step: the drawing over the text on phones, beside it from 600px (sm).
-  row: 'flex-col gap-card-icon-phone sm:flex-row sm:items-start lg:gap-6',
+  row: 'flex-col gap-2 sm:flex-row sm:items-start lg:gap-6',
   benefit: 'flex-row items-start gap-6 lg:gap-10',
   box: 'relative isolate flex-col gap-5 overflow-hidden border border-border-on-dark p-8 lg:p-11',
 };
-const iconSize = variant === 'row' ? 'size-31.25' : benefit ? 'size-16 lg:size-22' : 'h-14 w-auto';
+const iconSize = variant === 'row' ? 'size-32' : benefit ? 'size-16 lg:size-24' : 'h-14 w-auto';
 // One of live's drawings in several colours (card-icons.ts) shows as an image; any other `icon` is from the Icon set.
 const illustration = item.icon && isCardIllustration(item.icon) ? cardIllustrations[item.icon] : undefined;
 const iconName = item.icon && !isCardIllustration(item.icon) ? item.icon : undefined;
@@ -70,7 +70,7 @@ const textSize = benefit && 'text-sm leading-normal lg:text-base';
 ---
 
 <article class:list={['flex h-full', shapes[variant]]}>
-  {box && <BrandmarkRings on="band" class="absolute -end-36 -bottom-56 -z-10 size-100" />}
+  {box && <BrandmarkRings on="band" class="absolute -end-36 -bottom-56 -z-10 size-96" />}
   {item.image && <img src={item.image.src} alt={item.image.alt} loading="lazy" class:list={[iconSize, 'shrink-0 self-start object-contain']} />}
   {illustration && <img src={illustration} alt="" aria-hidden="true" width="125" height="125" loading="lazy" class:list={[iconSize, 'shrink-0 self-start']} data-card-illustration />}
   {iconName && <Icon name={iconName} class:list={[iconSize, 'shrink-0', dark ? 'text-inverse' : 'text-heading']} stroke-width={1.25} />}

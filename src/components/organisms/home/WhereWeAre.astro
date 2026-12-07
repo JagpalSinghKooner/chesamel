@@ -8,9 +8,9 @@
 // exception, #629), so each grey office-country dot turns Lime under the
 // pointer as live's (#564). It sits live's 80px under the text and 8px over
 // the band's padding, and the button sits live's 2vw under the text (#647).
-// The text sits live's 2vw up to 24px under the heading (`mt-join-text`, #481).
+// The text sits live's 2vw up to 24px under the heading (`joinTextGap`, #481).
 // The band pads live's 16px top and bottom, and the heading sits live's
-// 2vw up to 24px below its top (`mt-join-text`, #542).
+// 2vw up to 24px below its top (`joinTextGap`, #542).
 // No props.
 import { Button as FulldevButton } from '@/components/ui/button';
 import Band from '../../atoms/Band.astro';
@@ -18,6 +18,7 @@ import Button from '../../atoms/Button.astro';
 import Container from '../../atoms/Container.astro';
 import Heading from '../../atoms/Heading.astro';
 import { brandButton } from '../../lib/button';
+import { joinTextGap, sectionTextGap } from '../../lib/section-heading';
 import { qatarLink, contactLink } from '../../../data/site';
 import worldMap from '../../../../public/images/world-map.svg?raw';
 
@@ -29,13 +30,13 @@ const [land, offices] = [...worldMap.matchAll(/<g fill="[^"]*">([\s\S]*?)<\/g>/g
 if (!land || !offices) throw new Error('public/images/world-map.svg: expected two <g fill> groups of circles');
 ---
 
-<Band labelledby="where-we-are" tone="dark" space="16">
+<Band labelledby="where-we-are" tone="dark" space="map">
   <Container>
     <div class="flex flex-col gap-8 lg:flex-row lg:justify-between">
       <div>
-        <Heading level={2} look="heading-2" id="where-we-are" class="mt-join-text text-body-on-dark">Where<br />we are</Heading>
-        <p class="mt-join-text max-w-xs text-muted-on-dark">Explore our global presence and office locations.</p>
-        <div class="mt-section-text"><Button href={contactLink.href} tone="primary">Get in Touch</Button></div>
+        <Heading level={2} look="heading-2" id="where-we-are" class:list={[joinTextGap, 'text-body-on-dark']}>Where<br />we are</Heading>
+        <p class:list={[joinTextGap, 'max-w-xs text-muted-on-dark']}>Explore our global presence and office locations.</p>
+        <div class={sectionTextGap}><Button href={contactLink.href} tone="primary">Get in Touch</Button></div>
       </div>
       <ul class="flex flex-wrap content-start gap-2 lg:max-w-md lg:justify-end">
         {countries.map((c) => <li class="border border-chip-border-on-dark px-3 py-1.5 text-sm text-body-on-dark">{c}</li>)}

@@ -62,7 +62,7 @@ const gridId = `${id}-grid`;
             Query Found: <span class="text-emphasis">{roles.length} results</span>
           </p>
         </div>
-        <CardGrid columns="three-from-md" class="mt-15" id={gridId} data-roles-grid>
+        <CardGrid columns="three-from-md" class="mt-16" id={gridId} data-roles-grid>
           {roles.map((role) => (
             <li data-title={role.data.title}>
               <CareerCard href={pageAddress(role)} title={role.data.title} details={role.data.hero.details} employer={role.data.employer} posted={role.data.posted} />

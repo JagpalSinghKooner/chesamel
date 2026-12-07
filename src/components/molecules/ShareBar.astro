@@ -29,12 +29,12 @@ const networks: { name: string; icon: IconName; href: string }[] = [
 ];
 // Named by its own label, so each bar on a page has its own id.
 const id = `share-${label.toLowerCase().replace(/[^a-z]+/g, '-')}`;
-const control = [focusOutline, 'grid size-7.5 place-items-center text-heading transition-colors duration-300 hover:text-emphasis focus-visible:outline-focus'];
+const control = [focusOutline, 'grid size-8 place-items-center text-heading transition-colors duration-300 hover:text-emphasis focus-visible:outline-focus'];
 ---
 
 <aside
   aria-labelledby={id}
-  class="mt-14 mb-4 flex flex-wrap items-center justify-between gap-x-8 gap-y-3 border border-border p-3 sm:px-5 sm:py-4 md:mb-9 md:px-6.5"
+  class="mt-14 mb-4 flex flex-wrap items-center justify-between gap-x-8 gap-y-3 border border-border p-3 sm:px-5 sm:py-4 md:mb-9 md:px-7"
   data-component="share-bar"
   data-pagefind-ignore
 >
@@ -46,14 +46,14 @@ const control = [focusOutline, 'grid size-7.5 place-items-center text-heading tr
   <ul class="flex flex-wrap items-center gap-3 md:gap-5">
     <li>
       <button type="button" class:list={[control, 'cursor-pointer']} aria-label="Copy link" data-copy={url}>
-        <Icon name="link" class="size-5.5" />
+        <Icon name="link" class="size-6" />
       </button>
     </li>
     {
       networks.map((n) => (
         <li>
           <a href={n.href} target="_blank" rel="noopener" aria-label={`Share on ${n.name} (opens in a new tab)`} class:list={control}>
-            <Icon name={n.icon} class="size-4.5" />
+            <Icon name={n.icon} class="size-5" />
           </a>
         </li>
       ))

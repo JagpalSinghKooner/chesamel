@@ -19,7 +19,7 @@ const text = 'Dive into our curated reports and get the latest marketing, ESG, w
 
 <Base seo={{ ...pageMeta('/insights/reports/'), breadcrumb: trail }}>
   <InsightsHero heading="Reports" text={text} trail={trail} />
-  <SectionBand id="reports" heading="Chesamel Reports" space="64/80">
+  <SectionBand id="reports" heading="Chesamel Reports" space="listing">
     <CardGrid columns="three-from-md" class="mt-10">
       {
         reports.map((r) => (

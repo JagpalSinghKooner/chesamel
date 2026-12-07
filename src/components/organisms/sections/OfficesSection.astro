@@ -27,10 +27,10 @@ const headId = `${id}-head`;
 ---
 
 <div data-office-list data-component="office-list">
-  <Band labelledby={headId} tone="dark" space={{ top: '90/160', bottom: '52/168' }} layered data-office={head.data.country}>
+  <Band labelledby={headId} tone="dark" space={{ top: 'why-us', bottom: 'partners' }} layered data-office={head.data.country}>
     {head.data.image && <img src={head.data.image.src} alt="" loading="lazy" class="absolute inset-0 -z-10 size-full object-cover" />}
     <Container>
-      <div class="max-w-155">
+      <div class="max-w-xl">
         <hgroup>
           <p class="font-subheading text-muted-on-dark">/ our {head.data.country} office location</p>
           <Heading level={2} look="heading-2" id={headId} class="mt-4 text-inverse">{head.data.name}</Heading>
@@ -52,7 +52,7 @@ const headId = `${id}-head`;
       </div>
     </Container>
   </Band>
-  <Band labelledby={id} tone="dark" space="20/64" class="border-t border-border-on-dark">
+  <Band labelledby={id} tone="dark" space="hero-foot" class="border-t border-border-on-dark">
     <Container>
       <div class="flex flex-col gap-6 lg:flex-row-reverse lg:items-end lg:justify-between">
         <hgroup class="text-end">

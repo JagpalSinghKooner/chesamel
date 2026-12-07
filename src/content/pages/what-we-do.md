@@ -9,14 +9,14 @@ sections:
   - type: intro
     heading: Four transformation pillars. One integrated model.
     layout: stacked
-    space: { top: 42/85, bottom: "0" }
+    space: { top: intro-top, bottom: none }
     paragraphs:
       - We help organisations solve challenges across marketing, digital, workforce, and investment and impact. Chesamel combines strategy, delivery, and AI-enabled embedded talent programs so businesses can shift from insights to delivery with knowledge, speed, and control. Need a concise path to identify where to focus?
       - Our exploratory assessments can uncover gaps, priorities, and concrete recommendations on how to unlock capabilities for your business or project across any of our four pillars.
     links:
       - { label: Talk to Chesamel, href: /contact/, tone: light }
   - type: stats
-    space: 46/105
+    space: intro
     items:
       - { value: 140+, label: / Experts }
       - { value: 17+, label: / Countries }
@@ -82,7 +82,7 @@ sections:
   - type: cards
     heading: + Why Us
     layout: beside
-    space: 90/160
+    space: why-us
     links:
       - { label: Get in touch, href: /contact/ }
       - { label: Our Work, href: /insights/our-work/ }
@@ -96,7 +96,7 @@ sections:
     text: We tailor our delivery model to your priorities, internal capacity, and pace of change.
   - type: caseStudies
     heading: Our work
-    space: { top: 60/130, bottom: 20/48 }
+    space: { top: feature, bottom: gutter }
     links:
       - { label: See all, href: /insights/our-work/, tone: light }
       - { label: Get in touch, href: /contact/, tone: primary }

@@ -36,7 +36,7 @@ import { underHeader } from '../lib/header';
     class:list={[...headerControl, headerMenuTint, 'size-12 justify-center p-0']}
     aria-label="Search"
   >
-    <Icon name="search" class="size-4 xl:size-4.5" stroke-width={2.5} />
+    <Icon name="search" class="size-4 xl:size-5" stroke-width={2.5} />
   </DialogTrigger>
   <DialogPortal>
     {/*
@@ -66,7 +66,7 @@ import { underHeader } from '../lib/header';
           <DialogClose
             class:list={[
               focusOutline,
-              'h-auto shrink-0 gap-3.5 rounded-none border-0 bg-transparent px-4.5 py-4 text-sm leading-5 font-medium text-body transition-colors duration-300 hover:bg-control-on-light-hover focus-visible:outline-focus lg:text-xl lg:leading-5',
+              'h-auto shrink-0 gap-3.5 rounded-none border-0 bg-transparent px-5 py-4 text-sm leading-5 font-medium text-body transition-colors duration-300 hover:bg-control-on-light-hover focus-visible:outline-focus lg:text-xl lg:leading-5',
             ]}
           >
             <Icon name="close" class="size-3 text-emphasis" stroke-width={3.5} />
@@ -79,7 +79,7 @@ import { underHeader } from '../lib/header';
         </p>
         {/* Pagefind's styles reset its own elements, so the spacing sits on wrappers. */}
         <div class="mt-7"><pagefind-input placeholder="search..."></pagefind-input></div>
-        <div class="mt-4.5"><pagefind-summary></pagefind-summary></div>
+        <div class="mt-5"><pagefind-summary></pagefind-summary></div>
         <div class="mt-10"><pagefind-results hide-sub-results></pagefind-results></div>
       </Container>
     </div>

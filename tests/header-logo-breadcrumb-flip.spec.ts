@@ -27,13 +27,13 @@ for (const width of [1440, 390]) {
 
     // Bring the breadcrumb's top 2px past the flip line, waiting first for its
     // reveal (it moves up as it fades in). The header turns white once the
-    // breadcrumb's top is `--spacing-header-flip` from the window's
+    // breadcrumb's top is 103px (Header.astro's `flipLine`) from the window's
     // top or less, at every width, as live (#493; the exact line is
     // `header-dark-flip-point.spec.ts`'s), so 2px past it is enough.
     await page.waitForTimeout(1500);
     await page.evaluate(() => {
       const crumb = document.querySelector('[data-breadcrumb]')!;
-      const line = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--spacing-header-flip'));
+      const line = 103;
       scrollTo({ top: crumb.getBoundingClientRect().top + scrollY - line + 2, behavior: 'instant' });
     });
     await expect(header).toHaveAttribute('data-tone', 'light');

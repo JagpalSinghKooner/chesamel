@@ -86,11 +86,11 @@ const darkHovered = (classes: string) => hoveredOnDark[classes];
       </Heading>
       <p class="mt-auto flex justify-between gap-4 pt-12 text-sm leading-none font-semibold">
         <span class="flex items-center gap-1.5">
-          <Icon name="calendar" class:list={['size-4.5', dark ? ['text-inverse', darkHovered('text-subtle')] : 'text-subtle']} />
+          <Icon name="calendar" class:list={['size-5', dark ? ['text-inverse', darkHovered('text-subtle')] : 'text-subtle']} />
           <time datetime={isoDate(post.date)}>{formatDate(post.date)}</time>
         </span>
         <span class="flex items-center gap-1.5">
-          <Icon name="clock" class:list={['size-4.5', dark ? ['text-inverse', darkHovered('text-subtle')] : 'text-subtle']} />
+          <Icon name="clock" class:list={['size-5', dark ? ['text-inverse', darkHovered('text-subtle')] : 'text-subtle']} />
           {post.minutes} min
         </span>
       </p>

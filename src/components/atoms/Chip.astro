@@ -17,4 +17,4 @@ const { kind = 'card', class: className } = Astro.props;
 const text = kind === 'hero' ? 'text-sm font-medium lg:text-base' : 'text-base font-semibold';
 ---
 
-<li class:list={['border bg-chip px-5.5 py-4 leading-none', text, className]} data-chip={kind}><slot /></li>
+<li class:list={['border bg-chip px-6 py-4 leading-none', text, className]} data-chip={kind}><slot /></li>
