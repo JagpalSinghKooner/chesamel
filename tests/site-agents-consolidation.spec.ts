@@ -183,7 +183,7 @@ test.describe("the model's answer (Q99, Q100, Q101)", () => {
 
   test('the model only reads: no writes, no gh, no web', () => {
     const { allowed, banned } = consolidationTools();
-    expect(allowed).toEqual(['Read', 'Glob', 'Grep', 'Bash(git log:*)', 'Bash(git show:*)']);
+    expect(allowed).toEqual(['Read', 'Glob', 'Grep', 'Bash(grep:*)', 'Bash(git log:*)', 'Bash(git show:*)']);
     for (const t of ['Edit', 'Write', 'WebFetch', 'Bash(gh:*)', 'Bash(git push:*)', 'Bash(git commit:*)']) expect(banned).toContain(t);
     expect(MAX_TURNS).toBe(80);
     expect(yml).toContain('timeout-minutes: 30 # Q99');

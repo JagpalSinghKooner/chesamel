@@ -18,6 +18,7 @@
 // `action` says, the apply job adds `needs-human` and posts no Brief.
 
 import { blockedAnswerProblems } from './required-steps.ts';
+import { GREP_RULE } from './grep-rule.ts';
 
 import { isAudience, type Audience } from './audience.ts';
 
@@ -175,7 +176,7 @@ export function briefComment(o: {
 
 /** The Designer's allowed and banned tools: read only, and measuring live chesamel.com (decision 41). A ban wins over an allow. */
 export function designerTools() {
-  const allowed = ['Read', 'Glob', 'Grep', 'Bash(git log:*)', 'Bash(git show:*)', 'Bash(git diff:*)'];
+  const allowed = ['Read', 'Glob', 'Grep', GREP_RULE, 'Bash(git log:*)', 'Bash(git show:*)', 'Bash(git diff:*)'];
   // No BASE: live only. The Developer measures ours and re-measures live.
   for (const script of ['measure.mjs', 'colours.mjs', 'shots.mjs', 'motion.mjs']) allowed.push(`Bash(node scripts/measure-live/${script}:*)`);
   const banned = [
