@@ -10,7 +10,7 @@
 
 import { appendFileSync, readFileSync } from 'node:fs';
 import { setTimeout as sleep } from 'node:timers/promises';
-import { IN_PROGRESS, NEEDS_HUMAN, NEEDS_INFO, PARKED, PROJECT_MANAGER, READY, isTrusted, ticketOf } from './engine.ts';
+import { AGENT_PR, IN_PROGRESS, NEEDS_HUMAN, NEEDS_INFO, PARKED, PROJECT_MANAGER, READY, isTrusted, ticketOf } from './engine.ts';
 import { AGENT_REVIEW, BOT_APP, REBASE, fromPolicySource, roundsUsed, type Head } from './review-rules.ts';
 import {
   FAILED_WINDOW_HOURS,
@@ -24,6 +24,7 @@ import {
   knownSince,
   nextBody,
   pickIssue,
+  pushToMerge,
   sinceKey,
   storedOf,
   type CheckRun,
@@ -31,6 +32,7 @@ import {
   type OpsBudget,
   type ReadyTicket,
   type Run,
+  type Speed,
   type StatusInput,
   type Trigger,
   type Waiting,
@@ -78,6 +80,27 @@ async function readReviews(): Promise<Map<number, Review>> {
   );
   return new Map(repository.pullRequests.nodes.map((n) => [n.number, { reviewDecision: n.reviewDecision, codeOwnerRequested: n.reviewRequests.nodes.some((r) => r.asCodeOwner) }]));
 }
+/**
+ * #794: the median push-to-merge time of the last 20 merged `agent-pr` pull
+ * requests, in one GraphQL query: the 50 most recently updated merged ones
+ * (a comment after the merge can reorder them), each head commit's date as
+ * its last push. pushToMerge keeps the newest 20 by merge time.
+ */
+async function readSpeed(): Promise<Speed | null> {
+  const [owner, name] = repo.split('/');
+  type Node = { number: number; mergedAt: string | null; commits: { nodes: { commit: { committedDate: string } }[] } };
+  const { repository } = await graphql<{ repository: { pullRequests: { nodes: Node[] } } }>(
+    `query($owner:String!,$name:String!,$label:String!){repository(owner:$owner,name:$name){
+      pullRequests(first:50,states:MERGED,labels:[$label],orderBy:{field:UPDATED_AT,direction:DESC}){nodes{number mergedAt commits(last:1){nodes{commit{committedDate}}}}}}}`,
+    { owner, name, label: AGENT_PR },
+  );
+  return pushToMerge(
+    repository.pullRequests.nodes
+      .filter((n) => n.mergedAt && n.commits.nodes[0])
+      .map((n) => ({ number: n.number, pushedAt: n.commits.nodes[0].commit.committedDate, mergedAt: n.mergedAt! })),
+  );
+}
+
 type Check = CheckRun & { started_at: string; completed_at: string | null; app: { slug: string } | null; output: { title: string | null; summary: string | null } | null };
 
 const checksCache = new Map<string, Check[]>();
@@ -207,7 +230,13 @@ async function gather(oldBody: string | undefined): Promise<StatusInput> {
   const budget = await read(process.env.BOT_TOKEN || process.env.GITHUB_TOKEN || '', BOT_SLUG);
   const opsApi: OpsBudget | undefined = !slug ? undefined : slug === OPS_SLUG ? await read(process.env.GITHUB_TOKEN ?? '', OPS_SLUG) : 'missing';
 
-  return { now, api: budget, ...(opsApi === undefined ? {} : { opsApi }), waiting, inFlight, ready, parked, merged, failedRuns, consolidation, production, stored: looked.stored };
+  // #794: a failed read never stops the rewrite; the line then says none was read.
+  const speed = await readSpeed().catch((e: Error) => {
+    console.log(`::warning::Couldn't read the merged agent pull requests' push-to-merge times (#794): ${e.message}`);
+    return null;
+  });
+
+  return { now, api: budget, ...(opsApi === undefined ? {} : { opsApi }), speed, waiting, inFlight, ready, parked, merged, failedRuns, consolidation, production, stored: looked.stored };
 }
 
 async function graphql<T>(query: string, variables: Record<string, unknown>): Promise<T> {

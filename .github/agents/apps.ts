@@ -64,6 +64,8 @@ export const JOBS: Record<string, App> = {
   'production-check.yml:green': 'bot',
   'production-check.yml:rollback': 'bot',
   'production-hold.yml:comment': 'bot',
+  // #794: opens a flaky-test ticket and adds `ready-for-agent`, a label agents act on.
+  'review.yml:flaky': 'bot',
   'review.yml:review': 'bot',
   'review.yml:verdict': 'bot',
   'role-content-writer.yml:mark-rebase': 'bot',
