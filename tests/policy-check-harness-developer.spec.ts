@@ -1,10 +1,13 @@
-// #630 (ADR-0013 decision 1): every pull request whose ticket carries
-// `role:harness-developer` waits for the Project Manager's approval, whatever
-// it changes. A green `Agent review` never clears it.
+// #658 (ADR-0014, amending ADR-0013 decision 1): a Harness Developer pull
+// request is judged by its files, like any other Role's. A green
+// `Agent review` clears it, except the guardrails (the gates, page deletion,
+// URLs and redirects, forms and HubSpot: PM_ONLY_PATHS), which wait for the
+// Project Manager. #630's PM_ONLY_ROLES is gone.
 
 import { test, expect } from '@playwright/test';
 import { readFileSync } from 'node:fs';
-import { APPROVAL_ONLY_MARKER, PM_ONLY_ROLES, PROJECT_MANAGER, evaluate, report, type ChangedFile, type PolicyInput } from '../.github/policy/policy';
+import * as policy from '../.github/policy/policy';
+import { APPROVAL_ONLY_MARKER, PROJECT_MANAGER, evaluate, report, type ChangedFile, type PolicyInput } from '../.github/policy/policy';
 import { outOfScope, type Scopes } from '../.github/policy/scope';
 
 const HEAD = 'head0000';
@@ -24,51 +27,77 @@ const pr = (role: string, files: ChangedFile[], over: Partial<PolicyInput> = {})
   ...over,
 });
 
-// Files that, under another Role, would wait for no one or only for a green review.
-const QUIET: [string, ChangedFile[]][] = [
+// Harness work off the Project Manager's list: it clears on a green review.
+const CLEARS: [string, ChangedFile[]][] = [
   ['a script', [file('scripts/x.mjs')]],
+  ['an engine rule', [file('.github/agents/engine.ts')]],
+  ['an action', [file('.github/actions/api-budget/budget.mjs')]],
+  ['a changed engine test', [file('tests/site-agents-engine.spec.ts')]],
   ['a new engine test', [file('tests/site-agents-new.spec.ts', 'added')]],
+  ['a handoff doc', [file('docs/agents/handoff.md')]],
   ['a new hiccup file', [file('docs/agents/hiccups/2026-12-06-700-x.md', 'added')]],
 ];
 
-test('the Harness Developer is the one Role whose every pull request waits for the Project Manager', () => {
-  expect(PM_ONLY_ROLES).toEqual(['harness-developer']);
+// The guardrails: still the Project Manager's, whatever the Role.
+const GUARDRAILS = ['.github/workflows/x.yml', '.github/policy/policy.ts', '.github/CODEOWNERS', 'site-agents/scopes.json', '.claude/settings.json', 'AGENTS.md'];
+
+test('PM_ONLY_ROLES is gone: no Role waits for the Project Manager whatever it changes (ADR-0014)', () => {
+  expect('PM_ONLY_ROLES' in policy).toBe(false);
+  const source = readFileSync('.github/policy/policy.ts', 'utf8');
+  // Named only in a comment saying it went.
+  expect(source).not.toMatch(/PM_ONLY_ROLES\s*[:.=[]|PM_ONLY_ROLE_REASON/);
+  expect(readFileSync('.github/policy/run.ts', 'utf8')).not.toContain('or is a Harness Developer pull request');
 });
 
-for (const [what, files] of QUIET) {
-  test(`harness developer: ${what} still waits for the Project Manager with a green Agent review`, () => {
+for (const [what, files] of CLEARS) {
+  test(`harness developer: ${what} passes with a green Agent review and every other check green`, () => {
     const result = evaluate(pr('harness-developer', files));
-    expect(result.conclusion).toBe('failure');
-    expect(result.failures.map((f) => f.rule)).toEqual(['risky-path']);
-    expect(result.approvalOnly).toBe(true);
-    const named = result.failures[0].files!;
-    for (const f of files) expect(named).toContain(`${f.filename} (a Harness Developer pull request, ADR-0013)`);
-    const out = report(result);
-    expect(out.title).toBe("Waiting for the Project Manager's approval (approval only)");
-    expect(out.summary).toContain(APPROVAL_ONLY_MARKER);
+    expect(result.conclusion).toBe('success');
+    expect(result.failures).toEqual([]);
   });
 
-  test(`harness developer: ${what} passes with the Project Manager's approval on the head`, () => {
-    const reviews = [{ user: PROJECT_MANAGER, state: 'APPROVED', commit_id: HEAD, submitted_at: '2026-12-06T10:00:00Z' }];
-    expect(evaluate(pr('harness-developer', files, { reviews })).conclusion).toBe('success');
-    // An approval of an older commit doesn't count.
-    const old = [{ ...reviews[0], commit_id: 'old00000' }];
-    expect(evaluate(pr('harness-developer', files, { reviews: old })).conclusion).toBe('failure');
-  });
-
-  test(`control: ${what} under role:developer passes with a green Agent review`, () => {
-    expect(evaluate(pr('developer', files)).conclusion).toBe('success');
+  test(`harness developer: ${what} never waits for the Project Manager without a review`, () => {
+    const result = evaluate(pr('harness-developer', files, { agentReviewGreen: false }));
+    expect(result.failures.map((f) => f.rule)).not.toContain('risky-path');
   });
 }
 
-test('harness developer: a gate it changes is named once, for its own reason', () => {
-  const result = evaluate(pr('harness-developer', [file('.github/workflows/x.yml'), file('scripts/x.mjs')]));
-  expect(result.failures.map((f) => f.rule)).toEqual(['risky-path']);
-  expect(result.failures[0].files).toEqual(['.github/workflows/x.yml (a rule or risky path)', 'scripts/x.mjs (a Harness Developer pull request, ADR-0013)']);
+for (const guardrail of GUARDRAILS) {
+  test(`harness developer: ${guardrail} waits for the Project Manager, even with a green Agent review`, () => {
+    const result = evaluate(pr('harness-developer', [file(guardrail), file('scripts/x.mjs')]));
+    expect(result.conclusion).toBe('failure');
+    expect(result.failures.map((f) => f.rule)).toEqual(['risky-path']);
+    expect(result.approvalOnly).toBe(true);
+    // Only the guardrail is named for the Project Manager; the script isn't.
+    expect(result.failures[0].files).toEqual([`${guardrail} (a rule or risky path)`]);
+    const out = report(result);
+    expect(out.title).toBe("Waiting for the Project Manager's approval (approval only)");
+    expect(out.summary).toContain(APPROVAL_ONLY_MARKER);
+    expect(out.summary).not.toContain('ADR-0013 decision 1');
+  });
+
+  test(`harness developer: ${guardrail} passes with the Project Manager's approval on the head`, () => {
+    const reviews = [{ user: PROJECT_MANAGER, state: 'APPROVED', commit_id: HEAD, submitted_at: '2026-12-06T10:00:00Z' }];
+    expect(evaluate(pr('harness-developer', [file(guardrail)], { reviews })).conclusion).toBe('success');
+    // An approval of an older commit doesn't count.
+    const old = [{ ...reviews[0], commit_id: 'old00000' }];
+    expect(evaluate(pr('harness-developer', [file(guardrail)], { reviews: old })).conclusion).toBe('failure');
+  });
+}
+
+test('harness developer and developer are judged alike on the same files', () => {
+  for (const files of [...CLEARS.map(([, f]) => f), ...GUARDRAILS.map((g) => [file(g)])]) {
+    for (const green of [true, false]) {
+      const ours = evaluate(pr('harness-developer', files, { agentReviewGreen: green }));
+      const theirs = evaluate(pr('developer', files, { agentReviewGreen: green }));
+      // Role scope differs between the two Roles; the Project Manager's waits never do.
+      expect(ours.failures.filter((f) => f.rule === 'risky-path')).toEqual(theirs.failures.filter((f) => f.rule === 'risky-path'));
+    }
+  }
 });
 
 test("harness developer: the Project Manager's own pull request passes", () => {
-  expect(evaluate(pr('harness-developer', [file('scripts/x.mjs')], { author: PROJECT_MANAGER })).conclusion).toBe('success');
+  expect(evaluate(pr('harness-developer', [file('.github/workflows/x.yml')], { author: PROJECT_MANAGER })).conclusion).toBe('success');
 });
 
 test('harness developer scope: the gates, the engine and its tests; never the site, ADRs or the glossary', () => {

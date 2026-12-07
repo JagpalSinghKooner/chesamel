@@ -44,7 +44,7 @@ test('role-harness-developer.yml is role-developer.yml with the Role swapped, a 
   expect(h.match(/^\s+ROLE: harness-developer$/gm)).toHaveLength(3);
   // dispatch.ts finds a running fix by `${roleTitle(role)}: fix #<n>`.
   expect(h).toContain(`run-name: "${roleTitle('harness-developer')}: \${{ inputs.mode }}`);
-  // Every Harness pull request waits for the Project Manager (ADR-0013 decision 1).
+  // A Harness pull request is judged by its files (#658, ADR-0014).
   // chesamel-bot can't merge a workflow change, so the Report job's `gh pr merge`
   // is dropped; the push job turns auto-merge on with chesamel-maintainer's
   // token instead (#653, tests/site-agents-harness-auto-merge.spec.ts).
