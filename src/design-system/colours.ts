@@ -138,6 +138,7 @@ export const roleGroups: RoleGroup[] = [
       { swatch: 'bg-step-2', use: 'Second step’s closing words' },
       { swatch: 'bg-step-3', use: 'Third step’s closing words' },
       { swatch: 'bg-step-underline', use: 'The line under them' },
+      { swatch: 'bg-map-land', use: '“Where we are”: the world map’s land dots (ticket 564)' },
     ],
   },
   {

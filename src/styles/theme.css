@@ -142,6 +142,10 @@
   --step-2: rgb(28 178 128);
   --step-3: rgb(223 115 240);
   --step-underline: transparent;
+  /* "Where we are": the world map's 2,546 land dots (#564, `colours.mjs /`:
+     svg-fill 37,55,65 x2546). Its 360 office-country dots are `subtle`,
+     and turn `detail` hovered. */
+  --map-land: rgb(37 55 65);
 
   /* The brandmark rings drawn large as a watermark (BrandmarkRings). */
   --rings-on-indigo: rgb(255 255 255 / 0.05);
@@ -385,6 +389,8 @@
   --step-2: #ffffff;
   --step-3: #ffffff;
   --step-underline: #7342ff;
+  /* The guidelines have no map colour, so the brand palette keeps live's. */
+  --map-land: #253741;
 
   --rings-on-indigo: color-mix(in srgb, #ffffff 15%, transparent);
   --rings-on-light: color-mix(in srgb, #7342ff 25%, transparent);
@@ -602,6 +608,7 @@
   --color-step-2: var(--step-2);
   --color-step-3: var(--step-3);
   --color-step-underline: var(--step-underline);
+  --color-map-land: var(--map-land);
 
   --color-rings-on-indigo: var(--rings-on-indigo);
   --color-rings-on-light: var(--rings-on-light);

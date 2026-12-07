@@ -50,7 +50,9 @@ const THEME = 'src/styles/theme.css';
 // The Fulldev copies stay as delivered (ADR-0005), so no rule applies to them.
 const VENDORED = 'src/components/ui/';
 // Icon draws every icon; BrandmarkRings animates each ring, so it stays inline.
-const SVG_ALLOWED = new Set(['src/components/atoms/Icon.astro', 'src/components/atoms/BrandmarkRings.astro']);
+// WhereWeAre draws the world map inline, so its grey dots can turn Lime on
+// hover as live's (ADR-0005's one picture exception, #629, #564).
+const SVG_ALLOWED = new Set(['src/components/atoms/Icon.astro', 'src/components/atoms/BrandmarkRings.astro', 'src/components/organisms/home/WhereWeAre.astro']);
 // global.css is outside the checked folders, so it needs no entry here.
 const KEYFRAMES_ALLOWED = new Set(['src/components/atoms/BrandmarkRings.astro', 'src/components/organisms/Hero.astro']);
 // Code and styles, where classes live. Content (Markdown) is prose, so only

@@ -337,6 +337,10 @@
   --container-split-photo-short-wide: calc(50% - 8vw);
   --spacing-split-photo-gap: 3vw;
   --spacing-split-photo-gap-wide: 8vw;
+  /* #564: a grey dot on the "Where we are" world map turns Lime under the
+     pointer over live's 0.3s CSS `ease` (`motion.mjs --select=path.USA /`:
+     `transition fill 0.3s ease`). */
+  --ease-map-dot: ease;
 }
 
 /*
