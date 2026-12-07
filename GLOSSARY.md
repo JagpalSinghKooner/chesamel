@@ -31,7 +31,7 @@ An AI agent that carries out Change Requests on the site. Every Site Agent holds
 _Avoid_: Bot, AI, assistant
 
 **Design Brief**:
-The Designer's written spec for a change (which Components, which Theme roles, what layout, plus a rough mockup), posted in the ticket notes for the Developer to build from. Since #81 it is a `## Design Brief` section in the handoff a workflow step posts on the Designer's ticket and each ticket it blocks: live's measured table at 1440px and 390px, the token names and values, the Component choice and layout, the interaction timings, and live's screenshots from the `screenshots` branch (ADR-0009 decision 41). Live wins over it, and it gets no separate review (decision 34).
+The Designer's written spec for a change (which Components, which Theme roles, what layout, plus a rough mockup), posted in the ticket notes for the Developer to build from. Since #81 it is a `## Design Brief` section in the handoff a workflow step posts on the Designer's ticket and each ticket it blocks: live's measured table at 1440px and 390px, the Theme roles (colours) and the standard Tailwind step for each live size (ADR-0015), the Component choice and layout, the interaction timings, and live's screenshots from the `screenshots` branch (ADR-0009 decision 41). Live wins over it, and it gets no separate review (decision 34).
 _Avoid_: Mockup, design spec, handoff
 
 **Direct Edit**:
@@ -168,8 +168,8 @@ Three or more tickets on one area (a page or component and its widths) within 7 
 _Avoid_: Loop (that is `/loop`), churn
 
 **At parity**:
-A page whose measured differences from live are all within 2px of position or size, with colours and text exact. Nothing within the tolerance opens a follow-up or a send-back (ADR-0013).
-_Avoid_: Pixel-perfect, 1:1 (the aim, ADR-0008; at parity is when it is met)
+A page whose content (words, images, alt text, links), brand colours, interactions and structure match live exactly, and whose sizes each use the standard Tailwind step nearest live's value (ADR-0015, replacing ADR-0013's 2px rule for sizes). A size difference opens no follow-up or send-back.
+_Avoid_: Pixel-perfect (not the aim since ADR-0015), 1:1 (ADR-0008's aim, now for content, colours, interactions and structure only)
 
 ## Brain
 
