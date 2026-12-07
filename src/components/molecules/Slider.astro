@@ -87,8 +87,15 @@ const arrowClass = 'size-4 rtl:-scale-x-100 group-data-[orientation=vertical]/ca
 ---
 
 <Carousel role="group" aria-labelledby={labelledby} aria-label={label} opts={opts} orientation={orientation} class:list={['slider', className]} data-component="slider" data-slider>
+  {/* transition-none (#706): Embla moves the row by its transform and clears
+      that transform before it measures again on a resize. Under
+      prefers-reduced-motion the global rule gives every property a 0.01ms
+      transition, so the cleared transform was still animating when Embla
+      measured: the row stayed the slides' offset parent, Embla read a
+      24px gap at the start, and three slides that fit at 1440px read
+      "1 / 2" with the controls showing, where live hides them. */}
   <CarouselContent
-    class:list={['pb-4 group-data-[orientation=horizontal]/carousel:-ms-6', rowClass]}
+    class:list={['pb-4 transition-none group-data-[orientation=horizontal]/carousel:-ms-6', rowClass]}
     viewportProps={{
       tabindex: 0,
       class: 'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus lg:group-data-[orientation=vertical]/carousel:h-115',
