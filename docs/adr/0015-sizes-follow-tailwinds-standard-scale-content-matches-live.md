@@ -1,4 +1,4 @@
-# Sizes follow Tailwind's standard scale; content matches live exactly
+# Sizes and styling follow Tailwind's standard system; content matches live exactly
 
 Decided by the Project Manager on 7 Dec 2026, in a local window, answering the parked parity tickets (#715, #722, #723, #727, #729). Amends ADR-0008 (R1 and R4), ADR-0005 (Toolkit › Layout), ADR-0007 (Band `space` steps) and ADR-0013 decision 9 (at parity).
 
@@ -30,6 +30,12 @@ Copying live's exact sizes (ADR-0008 R4) filled the theme with about 113 custom 
 5. **Existing custom sizes are all converted now**, as `priority:high` tickets that run before other site work, and the check (`npm run check:toolkit`) then fails any new custom size token or in-between step.
 6. **At parity** (replaces ADR-0013 decision 9 for sizes): a size that uses the standard step nearest live's value at that breakpoint matches. A size difference from live opens no follow-up, is no send-back and needs no `docs/changes-from-live.md` row of its own; one register row records this rule. Content, colours, interactions and structure have no tolerance.
 7. **Open pixel-only tickets close.** A ticket whose only aim is matching live's pixel size or spacing closes as not planned, citing this record; the conversion sets those sizes. A ticket that also fixes content, colour, interaction or structure keeps that part only.
+8. **No custom styling or custom class names** (Project Manager, 7 Dec 2026: "cleanup means removing all the custom styling and the class names"). Markup uses Tailwind's own utility classes only:
+   - The custom text styles (`type-heading-1` … `type-caption`, `type-large`) and other `@utility` classes (`mask-fade-x`, `details-expand`) go. Each place uses plain Tailwind classes; reuse comes from shared components (the Heading atom, ADR-0007), never a custom class.
+   - Markdown bodies (Blog Posts, Case Studies, Insights, Pages, role descriptions, bios) use Tailwind's official Typography plugin (`@plugin "@tailwindcss/typography"`, `prose` with element modifiers such as `prose-h2:`), replacing `.blog-body`, `.role-body` and the `[data-blog-body]`/`[data-case-study-body]` rules.
+   - Component `<style>` blocks and custom CSS rules become Tailwind classes. Only what Tailwind can't express (for example a keyframe animation live has) stays, at its minimum, each listed by name with its reason in the style check.
+   - **Brand colours stay** as Tailwind theme colours (live's exact colours, ADR-0006), trimmed to the ones in use. Motion tokens stay.
+   - The style check fails any new custom class or CSS rule not on that list.
 
 ## Considered options
 
@@ -42,3 +48,5 @@ Copying live's exact sizes (ADR-0008 R4) filled the theme with about 113 custom 
 - Reviewers and the Designer check content, colours, interactions and structure against live, and sizes against the standard scale.
 - Pages will differ from live by a few pixels wherever live's size falls between two steps. That is intended.
 - ADR-0007's Band `space` steps become standard steps in the conversion.
+- The `@tailwindcss/typography` plugin becomes a dev dependency.
+- Amends ADR-0006 (colours stay as theme colours, trimmed) and ADR-0007 (reuse through components, not custom classes).
