@@ -5,10 +5,10 @@
 //   - with an image, the photo fills one half of the band (`imageSide`, end
 //     by default) and the text sits in the other: a Pillar's "Start with an
 //     Exploratory Assessment", Systango's partnership. On a dark band its
-//     heading is live's off-white (#786). A photo at the end
-//     sits beside the text from 768px and above it below that (a Pillar's,
-//     #668, #759); one at the start sits beside it from 1024px and under it
-//     below that (Systango's)
+//     heading is live's off-white (#786). The photo
+//     sits beside the text from 768px (live's ~782px): at the end it goes
+//     above the text below that (a Pillar's, #668, #759), at the start under
+//     it (Systango's, #861)
 //   - otherwise by `layout`:
 //       split    the heading (and buttons) on the left, the text on the
 //                right, from 1024px: most intros (the default)
@@ -83,7 +83,7 @@ const columns = {
       imageSide={imageSide}
       photoWidth="narrow"
       photoFirst={imageSide === 'end'}
-      besideFrom={imageSide === 'end' ? 'md' : 'lg'}
+      besideFrom="md"
       {...(imageSide === 'start' ? { endTone: bandTone } : { startTone: bandTone })}
       space={section.space ?? 'feature'}
       data-component="section-intro"
