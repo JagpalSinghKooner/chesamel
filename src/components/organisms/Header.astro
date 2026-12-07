@@ -38,7 +38,7 @@
 // only (ADR-0005).
 import { Button } from '@/components/ui/button';
 import { brandButton, focusOutline, headerControl, headerMenuTint, headerTint } from '../lib/button';
-import { headerRow } from '../lib/header';
+import { headerGutter, headerInner, headerRow } from '../lib/header';
 import Container from '../atoms/Container.astro';
 import Logo from '../atoms/Logo.astro';
 import Icon from '../atoms/Icon.astro';
@@ -83,7 +83,8 @@ const featured = (first: boolean, phone = false) => [
   data-variant={variant}
   data-tone={variant === 'white' ? 'light' : 'dark'}
 >
-  <Container class:list={[headerRow, 'flex items-center justify-between gap-4 lg:justify-start lg:gap-0']}>
+  <Container class={headerGutter}>
+  <div class:list={[headerRow, headerInner, 'flex items-center justify-between gap-4 lg:justify-start lg:gap-0']}>
     {/* From xl the logo sits in a column as wide as the mega panel's featured
         column, and the nav starts the panel's gap after it (the same steps),
         so the nav lines up with the panel's link grid, as live's (#87). From
@@ -192,10 +193,18 @@ const featured = (first: boolean, phone = false) => [
                     class="invisible max-h-0 overflow-hidden transition-all duration-300 ease-header data-open:visible lg:absolute lg:inset-x-0 lg:top-full lg:max-h-none lg:overflow-visible lg:bg-panel lg:opacity-0 lg:duration-100 lg:data-open:opacity-100 lg:data-open:duration-700"
                     data-nav-panel
                   >
-                    <div class="lg:mx-auto lg:flex lg:max-w-7xl lg:gap-16 lg:px-6 lg:py-10 xl:gap-20 2xl:gap-24">
+                    {/* From lg the panel's inner lines up with the header's row,
+                        in live's `alignwide` box (ticket 764, `headerGutter`). */}
+                    <div class:list={[headerGutter, 'lg:py-10']}>
+                    <div class:list={[headerInner, 'lg:flex lg:gap-16 xl:gap-20 2xl:gap-24']}>
                       <div class="hidden lg:flex lg:w-48 lg:shrink-0 lg:flex-col lg:gap-2.5">
+                        {/* Each featured link's label and arrow keep to one
+                            line, as live's (ticket 764: `measure.mjs
+                            --widths=1440,1024 /what-we-do/` printed "View
+                            Industries" `box 184x49` at 1024px, one line, where
+                            ours wrapped to `box 192x66`). */}
                         {section.featured.map((link, k) => (
-                          <Button as="a" href={link.href} class:list={[...featured(k === 0), 'border border-border px-6 py-4 text-base leading-none font-bold']}>
+                          <Button as="a" href={link.href} class:list={[...featured(k === 0), 'border border-border px-6 py-4 text-base leading-none font-bold whitespace-nowrap']}>
                             {link.label}
                             <Icon name="arrow-up-right" class="size-3 shrink-0" stroke-width={3} />
                           </Button>
@@ -216,6 +225,7 @@ const featured = (first: boolean, phone = false) => [
                           </li>
                         ))}
                       </ul>
+                    </div>
                     </div>
                   </div>
                 </li>
@@ -262,6 +272,7 @@ const featured = (first: boolean, phone = false) => [
       </div>
       </div>
     </div>
+  </div>
   </Container>
 </header>
 
