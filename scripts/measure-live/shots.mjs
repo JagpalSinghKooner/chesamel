@@ -4,19 +4,24 @@
 //   node scripts/measure-live/shots.mjs /what-we-do/                 (live)
 //   node scripts/measure-live/shots.mjs --ours /what-we-do/
 //   node scripts/measure-live/shots.mjs --widths=1024,1280 /what-we-do/   (other widths, #405)
+//   node scripts/measure-live/shots.mjs --motion --only=0,1 /what-we-do/  (motion on, first two segments, #771)
 //
-// --widths= (or WIDTHS=1440 by hand) sets the widths, ONLY=0,1 the segments, MOTION=1 keeps motion on.
+// --widths= (or WIDTHS=1440 by hand) sets the widths, --only= (or ONLY=0,1) the
+// segments, --motion (or MOTION=1) keeps motion on. The flag wins over its prefix.
 import { chromium } from '@playwright/test';
 import fs from 'node:fs';
-import { cli, widthsFrom } from './args.mjs';
+import { cli, motionFrom, onlyFrom, widthsFrom } from './args.mjs';
 import { exitOnBotCheck, openPage } from './load.mjs';
 
-// --widths is a flag as well as WIDTHS, since a Site Agent can't put WIDTHS=… in front (#405, as measure.mjs since #67).
-const { base, tag, paths, options } = cli(['widths']);
+// --widths is a flag as well as WIDTHS, since a Site Agent can't put WIDTHS=… in front (#405, as measure.mjs since #67);
+// --motion and --only likewise for MOTION and ONLY (#771).
+const { base, tag, paths, options } = cli(['widths', 'motion', 'only']);
 
-let widths;
+let widths, motion, only;
 try {
   widths = widthsFrom(options);
+  motion = motionFrom(options);
+  only = onlyFrom(options);
 } catch (e) {
   console.error(e.message);
   process.exit(1);
@@ -27,7 +32,7 @@ fs.mkdirSync(dir, { recursive: true });
 const browser = await chromium.launch();
 for (const path of paths) {
   for (const width of widths) {
-    const page = await browser.newPage({ viewport: { width, height: 900 }, reducedMotion: process.env.MOTION ? 'no-preference' : 'reduce' });
+    const page = await browser.newPage({ viewport: { width, height: 900 }, reducedMotion: motion ? 'no-preference' : 'reduce' });
     // A cookie choice already made, so our consent bar doesn't cover the page.
     await page.addInitScript(() => localStorage.setItem('chesamel-cookie-consent', JSON.stringify({ choice: 'rejected', at: Date.now() })));
     await openPage(page, base + path).catch(exitOnBotCheck);
@@ -46,7 +51,6 @@ for (const path of paths) {
     await page.waitForTimeout(1200);
     const full = await page.evaluate(() => document.documentElement.scrollHeight);
     const name = (path.replace(/\//g, '_').replace(/^_|_$/g, '') || 'home') + '_' + width;
-    const only = process.env.ONLY ? process.env.ONLY.split(',').map(Number) : null;
     for (let i = 0, y = 0; y < full; i++, y += seg) {
       if (only && !only.includes(i)) continue;
       await page.screenshot({ path: new URL(`${name}_${i}.png`, dir).pathname, fullPage: true, clip: { x: 0, y, width, height: Math.min(seg, full - y) } });

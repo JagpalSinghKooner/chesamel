@@ -13,9 +13,9 @@
 //       stacked  the text and buttons under the heading: What We Do's opening
 //       row      heading, then each paragraph in a column of its own; the
 //                buttons under the heading with several paragraphs, last with
-//                one ("Discover our approach", "Ready to Transform"). An
-//                Indigo row goes side by side from 1024px, any other (Who We
-//                Are's "By Choosing Us") from 768px, as live
+//                one ("Discover our approach", "Ready to Transform"). Every
+//                row goes side by side from 768px, as live: an Indigo one
+//                (#760) and any other (Who We Are's "By Choosing Us")
 //       centred  all of it centred under the heading: "About Systango"
 // `tone` is the band: light (default), surface, dark or indigo.
 import Band from '../../atoms/Band.astro';
@@ -52,7 +52,7 @@ const headingRow = layout === 'row' && !rings;
 const columns = {
   // Live's 4fr 6fr: the heading two fifths, the text three (ADR-0015, #754).
   split: 'gap-6 lg:grid-cols-5 lg:gap-24',
-  row: headingRow ? `${headingRowGap} md:grid-flow-col md:auto-cols-fr md:items-center` : 'gap-6 lg:grid-flow-col lg:auto-cols-fr lg:items-center lg:gap-12',
+  row: headingRow ? `${headingRowGap} md:grid-flow-col md:auto-cols-fr md:items-center` : 'gap-6 md:grid-flow-col md:auto-cols-fr md:items-center md:gap-12',
   stacked: 'gap-6',
   centred: 'gap-6 max-w-3xl justify-items-center text-center',
 };
@@ -113,7 +113,7 @@ const columns = {
         ) : (
           paragraphs.map((p) => <p class={text}>{p}</p>)
         )}
-        {!buttonsUnderHeading && actions.length > 0 && <ButtonRow actions={actions} class:list={[headingRow ? 'md:justify-self-end' : layout === 'row' ? 'lg:justify-self-end' : 'mt-4 lg:mt-6']} />}
+        {!buttonsUnderHeading && actions.length > 0 && <ButtonRow actions={actions} class:list={[layout === 'row' ? 'md:justify-self-end' : 'mt-4 lg:mt-6']} />}
       </Container>
     </Band>
   )

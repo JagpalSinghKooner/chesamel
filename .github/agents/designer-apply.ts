@@ -34,7 +34,7 @@
 import { existsSync, readFileSync, statSync } from 'node:fs';
 import { waitForApiLimit, waitForLimit, waitsSoFar } from './usage-limit-github.ts';
 import { MODEL_JOBS } from './usage-limit.ts';
-import { BOT, IN_PROGRESS, NEEDS_HUMAN, NEEDS_INFO, PROJECT_MANAGER, parentDone, whichCap } from './engine.ts';
+import { BOT, IN_PROGRESS, NEEDS_HUMAN, NEEDS_INFO, PROJECT_MANAGER, whichCap } from './engine.ts';
 import { decode, render } from './run-summary.ts';
 import { blockedAnswerText, blockedReason } from './required-steps.ts';
 import { quietAllMentions, quietMentions } from './coordinator-rules.ts';
@@ -53,6 +53,7 @@ import {
 } from './designer-rules.ts';
 import { askHead } from './audience-github.ts';
 import { checkFollowUps, flagBriefFollowUps, openItems } from './follow-ups-github.ts';
+import { closeSplitParent, requestDone } from './parent-close.ts';
 import { HttpError, all, api, dispatch, post, removeLabel, repo, type Issue } from './github.ts';
 
 const env = (k: string) => process.env[k] ?? '';
@@ -130,16 +131,8 @@ async function postBriefOnce(n: number, body: string) {
 
 /** Decision 40: a split parent closes with its last child, which starts the Coordinator's whole-request check. */
 async function closeParent() {
-  const parent = await api<Issue>(`/issues/${ticket}/parent`).catch((e: HttpError) => {
-    if (e.status === 404) return null;
-    throw e;
-  });
-  if (!parent || parent.state !== 'open') return;
-  const children = await all<Issue>(`/issues/${parent.number}/sub_issues`, 100);
-  if (!parentDone(children.map((c) => ({ open: c.state === 'open' })))) return console.log(`Parent #${parent.number} still has open children`);
-  await post(`/issues/${parent.number}`, { state: 'closed', state_reason: 'completed' }, 'PATCH');
-  console.log(`Closed parent #${parent.number}`);
-  await dispatch({ kind: 'request-done', ticket: parent.number, actor: BOT, message: `last child #${ticket} closed` });
+  const parent = await closeSplitParent({ api, post, all }, ticket);
+  if (parent) await dispatch(requestDone(parent, ticket));
 }
 
 async function main() {

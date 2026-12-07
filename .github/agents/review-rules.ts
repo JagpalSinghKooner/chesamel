@@ -156,6 +156,8 @@ export interface CheckRun {
   app?: string;
   /** The check run's `external_id`: on a `Policy check`, its Policy workflow run's id (#371). */
   externalId?: string | null;
+  /** When the check run finished (`completed_at`): the sweep compares the `Policy check`'s with the review's (#805). */
+  completedAt?: string | null;
 }
 
 const RED = ['failure', 'cancelled', 'timed_out', 'action_required', 'startup_failure', 'stale'];
@@ -285,9 +287,49 @@ export interface SweepPull {
   checks: CheckRun[];
   /** #371: the Policy run the head's `Policy check` names, read only when it couldn't run or CI finished within the grace. */
   policyRun?: PolicyRun | null;
+  /** #805: the newest `Agent review` chesamel-bot posted on the head, or null. */
+  review?: { conclusion: string | null; completedAt?: string | null } | null;
 }
 
-export type SweepAction = { do: 'review' } | { do: 'retry'; run: number } | { do: 'retry-policy'; run: number } | { do: 'skip'; why: string };
+export type SweepAction =
+  | { do: 'review' }
+  | { do: 'retry'; run: number }
+  | { do: 'retry-policy'; run: number }
+  | { do: 'recheck-policy'; since: string }
+  | { do: 'skip'; why: string };
+
+/**
+ * #805: a head with a green `Agent review` whose newest `Policy check` isn't
+ * green and finished before that review. review.yml's "Re-run the Policy
+ * check" job starts the Policy check again after every verdict, so it can
+ * read the review and clear its waits (#430); when that start fails fast on
+ * the job token, or the verdict job fails after posting, nothing else re-runs
+ * it. The sweep then starts it by `workflow_dispatch`, once per head: the
+ * sweep script skips the head when a Policy run for the pull request was
+ * started since the review (policyRecheckedSince). `since` is the review's
+ * finish. Null when none of this applies, so the sweep goes on as before.
+ */
+export function stalePolicyAction(p: SweepPull, now = Date.now()): SweepAction | null {
+  const review = p.review;
+  if (!review || review.conclusion !== 'success' || !review.completedAt) return null;
+  const policy = p.checks.find((c) => c.name === POLICY_CHECK);
+  if (!policy || policy.status !== 'completed' || policy.conclusion === 'success' || !policy.completedAt) return null;
+  if (Date.parse(policy.completedAt) >= Date.parse(review.completedAt)) return null;
+  if (p.running) return { do: 'skip', why: 'its `Policy check` finished before its green `Agent review`, and a review run (which re-runs it) is already queued or running' };
+  if (now - Date.parse(review.completedAt) < SWEEP_GRACE_MINUTES * 60_000)
+    return { do: 'skip', why: `its \`Policy check\` finished before its green \`Agent review\`, which finished under ${SWEEP_GRACE_MINUTES} minutes ago: the review's own Policy re-run may still be starting` };
+  return { do: 'recheck-policy', since: review.completedAt };
+}
+
+/**
+ * #805: whether a Policy run for pull request `pr` was started since `since`
+ * (the green review's finish), from policy.yml's `workflow_dispatch` runs:
+ * review.yml's re-run, production-hold.yml's, an approval's relay or an earlier
+ * sweep's. Any status counts, so the sweep starts it at most once per head.
+ */
+export function policyRecheckedSince(runs: { display_title: string; created_at: string }[], pr: number, since: string): boolean {
+  return runs.some((r) => r.display_title === `Policy: #${pr}` && Date.parse(r.created_at) >= Date.parse(since));
+}
 
 /**
  * What the sweep does for one open pull request (#219): the gate's rules, so a
@@ -301,7 +343,7 @@ export type SweepAction = { do: 'review' } | { do: 'retry'; run: number } | { do
 export function sweepAction(p: SweepPull, now = Date.now()): SweepAction {
   if (!(REVIEWED_AUTHORS as readonly string[]).includes(p.author)) return { do: 'skip', why: `opened by ${p.author}: not reviewed (Q1)` };
   if (p.fork) return { do: 'skip', why: 'comes from a fork' };
-  if (p.reviewed && !p.didntRun) return { do: 'skip', why: 'already has `Agent review` on its head' };
+  if (p.reviewed && !p.didntRun) return stalePolicyAction(p, now) ?? { do: 'skip', why: 'already has `Agent review` on its head' };
   if (p.running) return { do: 'skip', why: 'a review run is already queued or running' };
   if (!p.ci) return { do: 'skip', why: 'CI has not run on its head' };
   if (p.ci.status !== 'completed') return { do: 'skip', why: `CI is ${p.ci.status}` };

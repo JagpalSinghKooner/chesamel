@@ -15,9 +15,10 @@
 //
 //   GITHUB_TOKEN=… GITHUB_REPOSITORY=owner/repo PR_NUMBER=123 node .github/agents/after-merge.ts
 
-import { AGENT_PR, BOT, IN_PROGRESS, PROJECT_MANAGER, extractHandoff, handoffComment, parentDone, ticketOf } from './engine.ts';
-import { HttpError, all, api, dispatch, post, removeLabel, type Issue } from './github.ts';
+import { AGENT_PR, IN_PROGRESS, PROJECT_MANAGER, extractHandoff, handoffComment, ticketOf } from './engine.ts';
+import { all, api, dispatch, post, removeLabel, type Issue } from './github.ts';
 import { openFollowUps } from './follow-ups-github.ts';
+import { closeSplitParent, requestDone } from './parent-close.ts';
 
 const number = Number(process.env.PR_NUMBER);
 if (!number) throw new Error('PR_NUMBER is required');
@@ -73,16 +74,8 @@ async function main() {
 
   // Decision 40: a split parent closes with its last child, which starts the
   // Coordinator's whole-request check (decision 35) through the entry point.
-  const parent = await api<Issue>(`/issues/${ticket}/parent`).catch((e: HttpError) => {
-    if (e.status === 404) return null;
-    throw e;
-  });
-  if (!parent || parent.state !== 'open') return;
-  const children = await all<Issue>(`/issues/${parent.number}/sub_issues`, 100);
-  if (!parentDone(children.map((c) => ({ open: c.state === 'open' })))) return console.log(`Parent #${parent.number} still has open children`);
-  await post(`/issues/${parent.number}`, { state: 'closed', state_reason: 'completed' }, 'PATCH');
-  console.log(`Closed parent #${parent.number}`);
-  await dispatch({ kind: 'request-done', ticket: parent.number, actor: BOT, message: `last child #${ticket} closed` });
+  const parent = await closeSplitParent({ api, post, all }, ticket);
+  if (parent) await dispatch(requestDone(parent, ticket));
 }
 
 await main();

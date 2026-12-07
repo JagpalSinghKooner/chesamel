@@ -8,7 +8,11 @@
 // 1. Stalls (Q16): each `in-progress` ticket with no Role run for 2 hours is
 //    restarted once (`in-progress` off, `ready-for-agent` put back on); a
 //    second stall adds `needs-human` and frees the slot. Never while paused.
-// 2. Tickets whose pull request merged but stayed open are closed.
+// 2. Tickets whose pull request merged but stayed open are closed, and a
+//    split parent with its last child, as after-merge.ts does (#680,
+//    parent-close.ts): this job can't fire `request-done` (no Contents
+//    write), so the parent goes out as the step's `request-done` output and
+//    the workflow's `request-done` job starts the whole-request check.
 // 3. Promotions (#637, Q17): each open `parked` issue with `priority:high`
 //    becomes `needs-triage` (`parked` off), for a Decider sitting.
 // 4. The model's answer: duplicates closed, priorities suggested, gate tickets
@@ -26,6 +30,7 @@ import { decode } from './run-summary.ts';
 import { WAIT_WORKFLOW, limitHit } from './usage-limit.ts';
 import { fetchWithLimit } from './rate-limit.ts';
 import { HttpError, all, api, labels, post, removeLabel, repo, type Issue } from './github.ts';
+import { closeSplitParent, requestDoneOutput } from './parent-close.ts';
 import {
   CIRCLE,
   HARNESS_ROLE,
@@ -45,6 +50,7 @@ import {
   latestRun,
   limitWait,
   mergedComment,
+  mergedTicketOf,
   parseWatch,
   priorityComment,
   prioritySkip,
@@ -66,11 +72,12 @@ const say = (line: string) => {
   console.log(line);
   log.push(line);
 };
+const closedParents: number[] = [];
 
 type Full = Issue & { created_at: string };
 type Comment = { user: { login: string } | null; created_at: string; body: string | null };
 type Event = { event: string; label?: { name: string }; created_at: string };
-type Pull = { number: number; body: string | null; head: { ref: string }; user: { login: string } | null; merged_at: string | null };
+type Pull = { number: number; body: string | null; head: { ref: string }; user: { login: string } | null; merged_at: string | null; labels?: { name: string }[] };
 
 const comment = (n: number, body: string) => post(`/issues/${n}/comments`, { body });
 const comments = (n: number) => all<Comment>(`/issues/${n}/comments`, 1000);
@@ -100,7 +107,7 @@ async function roleRuns(): Promise<RoleRun[]> {
   return runs;
 }
 
-/** Tickets named by an open agent pull request, and by merged pull requests from the Project Manager or chesamel-bot. */
+/** Tickets named by an open agent pull request, and by merged pull requests from the Project Manager or chesamel-bot (#681: `agent-pr` or a `Ticket:` line). */
 async function pulls() {
   const openPulls = new Set<number>();
   for (const i of (await all<Issue>(`/issues?state=open&labels=${AGENT_PR}`, 200)).filter((i) => i.pull_request)) {
@@ -111,7 +118,7 @@ async function pulls() {
   const merged = new Map<number, { number: number; mergedAt: string }[]>();
   for (const p of await all<Pull>('/pulls?state=closed&sort=updated&direction=desc', 300)) {
     if (!p.merged_at || !isTrusted(p.user?.login)) continue;
-    const t = ticketOf(p.body, p.head.ref);
+    const t = mergedTicketOf(p); // #681: agent-pr or a Ticket: line, never a branch name alone
     if (t) merged.set(t, [...(merged.get(t) ?? []), { number: p.number, mergedAt: p.merged_at }]);
   }
   return { openPulls, merged };
@@ -174,6 +181,8 @@ async function mergedTickets(runs: RoleRun[], openPulls: Set<number>, merged: Ma
     await removeLabel(n, IN_PROGRESS);
     await post(`/issues/${n}`, { state: 'closed', state_reason: 'completed' }, 'PATCH');
     say(`#${n}: closed, #${verdict.pull} merged`);
+    const parent = await closeSplitParent({ api, post, all }, n, say);
+    if (parent) closedParents.push(parent);
   }
 }
 
@@ -305,5 +314,6 @@ try {
   await promotions();
   await modelPart();
 } finally {
+  requestDoneOutput(closedParents);
   if (process.env.GITHUB_STEP_SUMMARY) appendFileSync(process.env.GITHUB_STEP_SUMMARY, `## Coordinator watch\n\n${log.map((l) => `- ${l}`).join('\n') || '- Nothing to do'}\n`);
 }

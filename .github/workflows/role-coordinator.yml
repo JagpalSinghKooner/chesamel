@@ -36,6 +36,9 @@ name: Coordinator
 # - apply: never runs the model's output. The only job with Issues write
 #   (no Contents write, decision 41): validates the answer and asks, splits,
 #   or comments the check (.github/agents/coordinator-apply.ts).
+# - request-done (#680, no secret): a split parent the watch or a refresh
+#   closed with its last child gets its whole-request check, started here as
+#   the dispatcher starts it on `request-done`, since apply can't fire one.
 #
 # Q61: no in-flight slot. Q62: 80 turns, 30 minutes; a cap adds needs-human.
 
@@ -268,6 +271,8 @@ jobs:
     runs-on: ubuntu-latest
     outputs:
       wait: ${{ steps.closeout.outputs.wait }} # #322: a WaitPayload, base64
+      # #680: split parents a watch or refresh closed with their last child, space-separated
+      request-done: ${{ steps.closeout.outputs.request-done || steps.watch.outputs.request-done }}
     timeout-minutes: 70
     environment: agents
     permissions:
@@ -345,6 +350,7 @@ jobs:
       # the model's duplicates, priorities and gate tickets, each checked.
       # JOB_TOKEN (actions: read) lists the Role runs a stall is read from.
       - name: Watch
+        id: watch
         if: inputs.mode == 'watch'
         run: node .github/agents/watch-apply.ts
         env:
@@ -385,3 +391,32 @@ jobs:
           WAIT: ${{ needs.apply.outputs.wait }}
         run: |
           gh workflow run usage-limit-wait.yml --repo "$GITHUB_REPOSITORY" --ref main -f payload="$(printf '%s' "$WAIT" | base64 -d)"
+
+  # #680: a ticket the watch or a refresh closed was its split parent's last
+  # open child, so apply closed the parent too (parent-close.ts, as
+  # after-merge.ts does). After a merge the dispatcher starts the parent's
+  # whole-request check on `request-done`; apply can't fire that (no Contents
+  # write, decision 41), so this job starts the same check. No secret: this
+  # job's own token, which may only start workflows (never Contents write, so
+  # the Coordinator's rule holds).
+  request-done:
+    name: Start the whole-request check
+    needs: apply
+    if: always() && needs.apply.outputs.request-done != ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 70 # #586: room to wait out the job token's API limit
+    permissions:
+      actions: write # start role-coordinator.yml mode check only
+    steps:
+      - name: gh waits out the API limit (#586)
+        uses: JagpalSinghKooner/chesamel/.github/actions/gh-api-limit@main
+
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          PARENTS: ${{ needs.apply.outputs.request-done }}
+        run: |
+          for n in $PARENTS; do
+            case "$n" in ''|*[!0-9]*) echo "::error::Not an issue number: $n"; exit 1 ;; esac
+            gh workflow run role-coordinator.yml --repo "$GITHUB_REPOSITORY" --ref main -f mode=check -f ticket="$n"
+            echo "Started the whole-request check of #$n"
+          done
