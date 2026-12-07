@@ -24,13 +24,21 @@
 //   open-pr  push job, build mode: opens the pull request with chesamel-bot's
 //            token (GITHUB_TOKEN), labelled agent-pr. TICKET, BRANCH,
 //            TITLE_FILE, BODY_FILE.
+//   auto-merge push job, every mode, after the push (#653): turns on
+//            auto-merge (squash) for the branch's pull request with
+//            MAINTAINER_TOKEN (chesamel-maintainer's, which may merge a
+//            workflow change), unless its diff against main changes a `cron:`
+//            line (then turns it off and comments once, #294) or the ticket or
+//            pull request carries needs-human or can't be read (#247). Never
+//            fails. TICKET, BRANCH, MAINTAINER_TOKEN, GITHUB_TOKEN.
 //
 // The rules are in harness-push-rules.ts.
 
 import { execFileSync } from 'node:child_process';
 import { appendFileSync, existsSync, mkdirSync, readFileSync } from 'node:fs';
-import { checkBranch, deploymentGate, gateComment, prProblem, type Read } from './harness-push-rules.ts';
-import { AGENT_PR, NEEDS_HUMAN } from './engine.ts';
+import { autoMergePlan, checkBranch, CRON_MARKER, cronComment, deploymentGate, gateComment, prProblem, type Read } from './harness-push-rules.ts';
+import { AGENT_PR, BOT, NEEDS_HUMAN } from './engine.ts';
+import type { Issue } from './github.ts';
 import { fetchWithLimit } from './rate-limit.ts';
 
 const env = (k: string) => process.env[k] ?? '';
@@ -150,6 +158,62 @@ async function openPr() {
   console.log(`Opened ${pr.html_url} on ${repo}.`);
 }
 
+// #653: after the push, every mode. Never fails: whatever goes wrong leaves
+// auto-merge off with a warning, and the Project Manager merges by hand.
+async function graphql(token: string, query: string, variables: Record<string, unknown>) {
+  const res = await fetchWithLimit('https://api.github.com/graphql', {
+    method: 'POST',
+    headers: { authorization: `Bearer ${token}`, accept: 'application/vnd.github+json' },
+    body: JSON.stringify({ query, variables }),
+  });
+  const json = (await res.json().catch(() => ({}))) as { errors?: { message?: string }[] };
+  if (!res.ok || json.errors?.length) throw new Error(`${res.status} ${(json.errors ?? []).map((e) => e.message).join('; ')}`.trim());
+}
+
+async function autoMerge() {
+  const branch = env('BRANCH');
+  const bad = checkBranch(branch, ticket);
+  if (bad) return console.log(`::warning::Auto-merge stays off: ${bad}.`);
+  const token = env('MAINTAINER_TOKEN');
+  if (!token) return console.log('::warning::Auto-merge stays off: MAINTAINER_TOKEN is not set.');
+  const { all, api, labels, post } = await import('./github.ts');
+  type Pull = { number: number; node_id: string; head: { ref: string }; auto_merge: unknown };
+  const pr = (await all<Pull>('/pulls?state=open', 500)).find((p) => p.head.ref === branch);
+  if (!pr) return console.log(`No open pull request for ${branch}: auto-merge not turned on.`);
+  const labelsOf = (n: number) => api<Issue>(`/issues/${n}`).then(labels, () => null);
+  let diff: string | null = null;
+  try {
+    // The pull request's own diff: from where it left main (three dots).
+    diff = execFileSync('git', ['diff', '--unified=0', '--no-color', '--no-ext-diff', `refs/remotes/origin/main...refs/bundle/${branch}`], {
+      encoding: 'utf8',
+      stdio: ['ignore', 'pipe', 'pipe'],
+      maxBuffer: 512 * 1024 * 1024,
+    });
+  } catch (e) {
+    console.log(`::warning::git diff failed: ${(e as Error).message.split('\n')[0]}`);
+  }
+  const plan = autoMergePlan({ pr: pr.number, ticket, prLabels: await labelsOf(pr.number), ticketLabels: await labelsOf(ticket), diff });
+  if (plan.on) {
+    try {
+      await graphql(token, 'mutation($id: ID!) { enablePullRequestAutoMerge(input: { pullRequestId: $id, mergeMethod: SQUASH }) { clientMutationId } }', { id: pr.node_id });
+      return console.log(`Auto-merge on for #${pr.number}: the Project Manager's approval merges it once every check is green.`);
+    } catch (e) {
+      return console.log(`::notice::Auto-merge isn't on for #${pr.number}: ${(e as Error).message}`);
+    }
+  }
+  console.log(`::notice::Auto-merge stays off for #${pr.number}: ${plan.why}.`);
+  if (!plan.cron) return;
+  // A fix that added the cron line after an earlier run turned auto-merge on.
+  if (pr.auto_merge)
+    await graphql(token, 'mutation($id: ID!) { disablePullRequestAutoMerge(input: { pullRequestId: $id }) { clientMutationId } }', { id: pr.node_id }).then(
+      () => console.log(`Auto-merge turned off for #${pr.number}.`),
+      (e: Error) => console.log(`::warning::Auto-merge couldn't be turned off for #${pr.number}: ${e.message}`),
+    );
+  const comments = await all<{ body?: string; user?: { login?: string } }>(`/issues/${pr.number}/comments`, 1000);
+  if (comments.some((c) => c.user?.login === BOT && (c.body ?? '').startsWith(CRON_MARKER))) return console.log(`#${pr.number} already says it is merged by hand.`);
+  await post(`/issues/${pr.number}/comments`, { body: cronComment(pr.number, plan.cron) });
+}
+
 const command = process.argv[2];
 if (!ticket) fail('TICKET is required');
 if (command === 'bundle') bundle();
@@ -157,4 +221,6 @@ else if (command === 'gate') await gate();
 else if (command === 'workflows') await workflows();
 else if (command === 'push') push();
 else if (command === 'open-pr') await openPr();
-else fail(`Unknown command ${JSON.stringify(command)}: bundle, gate, workflows, push or open-pr`);
+else if (command === 'auto-merge')
+  await autoMerge().catch((e: Error) => console.log(`::warning::Auto-merge stays off: ${e.message.split('\n')[0]}`));
+else fail(`Unknown command ${JSON.stringify(command)}: bundle, gate, workflows, push, open-pr or auto-merge`);
