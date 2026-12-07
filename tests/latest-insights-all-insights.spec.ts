@@ -78,5 +78,9 @@ test('at 390px a square link to All Insights sits at the heading’s right', asy
   expect(box.x).toBeGreaterThanOrEqual(heading!.x + heading!.width);
   expect(box.y).toBeLessThan(heading!.y + heading!.height);
   expect(box.width).toBe(box.height);
+  // Live's square is an svg <rect> stroked rgb(181 186 191) and its ↗ is
+  // Indigo (`colours.mjs --widths=390 /`, `shots.mjs --widths=390 /`).
+  await expect(icon).toHaveCSS('border-top-color', 'rgb(181, 186, 191)');
+  await expect(icon.locator('[aria-hidden="true"]')).toHaveCSS('color', INDIGO);
   await expect(band(page).getByRole('link', { name: /^All Insights/ })).toHaveCount(1);
 });
