@@ -212,6 +212,7 @@ test('every job running gh on the job token is found', () => {
       'review.yml:policy',
       'review.yml:usage-limit',
       'role-content-writer.yml:report',
+      'role-content-writer.yml:review-again', // #793
       'role-content-writer.yml:usage-limit',
       'role-coordinator.yml:apply',
       'role-coordinator.yml:preview',
@@ -219,10 +220,13 @@ test('every job running gh on the job token is found', () => {
       'role-designer.yml:apply',
       'role-designer.yml:usage-limit',
       'role-developer.yml:report',
+      'role-developer.yml:review-again', // #793
       'role-developer.yml:usage-limit',
       'role-harness-developer.yml:report',
+      'role-harness-developer.yml:review-again', // #793
       'role-harness-developer.yml:usage-limit',
       'role-seo-specialist.yml:report',
+      'role-seo-specialist.yml:review-again', // #793
       'role-seo-specialist.yml:usage-limit',
     ].sort(),
   );

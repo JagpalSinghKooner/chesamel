@@ -55,7 +55,7 @@ import {
   posted,
   quiet,
   onlyUrlParityRed,
-  roundsUsed,
+  roundsBefore as roundsBeforeReview,
   urlCommitsMissing,
   type Head,
   type MainCommit,
@@ -71,6 +71,8 @@ const go = env('GO'); // review | red
 const ticket = Number(env('TICKET')) || null;
 const agentPr = env('AGENT_PR') === 'true';
 const run = env('RUN_URL');
+// #793: a re-review of a head a fix run left unchanged (the gate checked it had a review): its failure is a round.
+const unchanged = env('UNCHANGED') === 'true';
 if (!number || !sha || !['review', 'red'].includes(go)) throw new Error('PR_NUMBER, SHA and GO (review or red) are required');
 
 async function dispatch(payload: Payload) {
@@ -169,12 +171,13 @@ async function main() {
     const reviewsOnHead = heads.find((h) => h.sha === sha)?.reviews ?? [];
     if (behindMain({ outcome: j.outcome, reasons: j.reasons!, agentPr, urlCommits, reviewsOnHead })) j = { ...j, outcome: 'behind' };
   }
-  const rebaseHead = heads.find((h) => h.sha === sha)?.rebase ?? false;
-  const roundsBefore = roundsUsed(heads, sha);
+  // #793: an unchanged re-review always counts, even on a rebase head, so it can't wake uncounted forever.
+  const rebaseHead = !unchanged && (heads.find((h) => h.sha === sha)?.rebase ?? false);
+  const roundsBefore = roundsBeforeReview(heads, sha, unchanged);
   const action = nextAction({ outcome: j.outcome, agentPr: agentPr && !!ticket, rebaseHead, roundsBefore });
   const role = (action.do === 'wake' || action.do === 'rebase') && ticket ? prRole(labels(await api<Issue>(`/issues/${ticket}`))) : null;
-  const p = posted({ ...j, urlCommits, action, run, role });
-  console.log(`#${number} ${sha.slice(0, 7)}: ${p.title}; rounds before ${roundsBefore}; rebase head ${rebaseHead}; next ${JSON.stringify(action)}`);
+  const p = posted({ ...j, urlCommits, action, run, role, unchanged });
+  console.log(`#${number} ${sha.slice(0, 7)}: ${p.title}; rounds before ${roundsBefore}; rebase head ${rebaseHead}; unchanged ${unchanged}; next ${JSON.stringify(action)}`);
 
   await post('/check-runs', {
     name: AGENT_REVIEW,
