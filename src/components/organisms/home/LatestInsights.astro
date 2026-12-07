@@ -9,7 +9,7 @@ import Heading from '../../atoms/Heading.astro';
 import BlogPostCard from '../../molecules/BlogPostCard.astro';
 import Slider from '../../molecules/Slider.astro';
 import SliderItem from '../../molecules/SliderItem.astro';
-import { brandButton, buttonSize } from '../../lib/button';
+import { brandButton, buttonSize, focusOutline } from '../../lib/button';
 import { latestBlogPosts } from '../../../content/blog';
 
 // Live's shortcuts, in live's order and words (#472).
@@ -28,16 +28,31 @@ const insights = await latestBlogPosts();
 
 <Band labelledby="latest-insights" tone="muted" space={{ top: 'wide', bottom: 'short' }} data-pagefind-ignore>
   <Container>
-    <div class="flex flex-col gap-6 lg:flex-row lg:items-center lg:justify-between">
+    {/* The heading beside its links at every width, as live's (#796): on
+        phones only live's square ↗ link to All Insights at the heading's
+        right; from md the shortcuts, wrapping where they must, with All
+        Insights beside them. */}
+    <div class="flex items-start justify-between gap-10">
       <Heading level={2} look="heading-2" id="latest-insights">Latest Insights</Heading>
-      <ul class="flex flex-wrap gap-4">
+      <ul class="flex items-start gap-5 lg:gap-7">
         {/* Live's filter links take its bordered button's size (ticket 229),
             16px apart in grey text and border, and live shows them only
             from 769px, so they hide below md (ticket 554). Live's grey text
-            fails AA at 20px, so it takes the nearest grey that passes. */}
-        {filters.map((f) => <li class="hidden md:block"><FulldevButton as="a" href={f.href} class:list={[brandButton, buttonSize('lg', 'light'), 'flex items-center border-border-strong bg-transparent text-shortcut-text transition-none hover:border-border-on-dark hover:bg-transparent hover:text-shortcut-text']}>{f.label}</FulldevButton></li>)}
-        {/* Live sets All Insights 28.8px after News: 16px gap plus 12px. */}
-        <li class="md:ml-3"><Button href="/insights/" tone="light">All Insights</Button></li>
+            fails AA at 20px, so it takes the nearest grey that passes. On
+            hover they fill Indigo with white text over live's 0.3s
+            ease-in-out (#796). */}
+        <li class="hidden min-w-0 md:block">
+          <ul class="flex flex-wrap gap-4">
+            {filters.map((f) => <li><FulldevButton as="a" href={f.href} class:list={[brandButton, focusOutline, buttonSize('lg', 'light'), 'flex items-center border-border-strong bg-transparent text-shortcut-text duration-300 ease-button hover:border-primary hover:bg-primary hover:text-primary-foreground focus-visible:outline-heading']}>{f.label}</FulldevButton></li>)}
+          </ul>
+        </li>
+        {/* All Insights in the shortcuts' grey, filled dark on hover, as
+            live's (#796); on phones live's square ↗ link in its place, which
+            doesn't change on hover. */}
+        <li class="shrink-0">
+          <a href="/insights/" class:list={[focusOutline, 'flex size-14 items-center justify-center border border-border-strong text-xl text-emphasis focus-visible:outline-heading md:hidden']} data-pagefind-ignore><span class="sr-only">All Insights</span><span aria-hidden="true" class="inline-block rtl:-scale-x-100">↗</span></a>
+          <div class="hidden md:block"><Button href="/insights/" tone="shortcut">All Insights</Button></div>
+        </li>
       </ul>
     </div>
     <Slider labelledby="latest-insights" class="mt-12">

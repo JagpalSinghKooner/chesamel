@@ -33,7 +33,9 @@ export const headerMenuTint =
 // accent: filled with a Pillar's accent (Button's `accent` prop), as on
 // live's Pillar and Service heroes
 // partner: Systango's orange, on its partnership page
-export type ButtonTone = 'cta' | 'primary' | 'dark' | 'light' | 'outline' | 'partner' | 'accent';
+// shortcut: bordered, in the homepage Latest Insights shortcuts' grey, filled
+// dark on hover, as live's "All Insights" (#796)
+export type ButtonTone = 'cta' | 'primary' | 'dark' | 'light' | 'outline' | 'partner' | 'accent' | 'shortcut';
 
 // Each tone's fill, text and hover, all theme roles (ADR-0006), without the
 // focus outline. A control on a background of its own (the newsletter's
@@ -48,6 +50,7 @@ export const buttonFills: Record<ButtonTone, string> = {
   // The fill is the Pillar's, from the Button's data-accent (theme.css).
   partner: 'border-0 bg-partner text-inverse hover:bg-button-dark hover:text-button-dark-foreground',
   accent: 'border-0 bg-pillar-fill text-on-pillar-fill hover:bg-button-dark hover:text-button-dark-foreground',
+  shortcut: 'border-border-strong bg-transparent text-shortcut-text hover:border-button-dark hover:bg-button-dark hover:text-button-dark-foreground',
 };
 
 // The focus outline's colour for each tone, on the background it is made for.
@@ -59,6 +62,7 @@ const focusColours: Record<ButtonTone, string> = {
   outline: 'focus-visible:outline-inverse',
   partner: 'focus-visible:outline-heading',
   accent: 'focus-visible:outline-heading',
+  shortcut: 'focus-visible:outline-heading',
 };
 
 // Each tone's colours, hover and focus outline (see Button.astro). Shared so
@@ -80,7 +84,7 @@ export type ButtonSize = 'lg' | 'lg-compact';
 export const buttonSize = (size: ButtonSize, tone: ButtonTone) => [
   'h-14',
   size === 'lg' ? 'text-lg lg:text-xl leading-none' : 'text-sm lg:text-base leading-none',
-  tone === 'light' || tone === 'outline' ? 'px-5 py-4' : 'px-5 py-5',
+  tone === 'light' || tone === 'outline' || tone === 'shortcut' ? 'px-5 py-4' : 'px-5 py-5',
 ];
 
 export interface ButtonAction {
