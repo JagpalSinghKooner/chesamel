@@ -47,12 +47,13 @@ function reverseIcon(src: string): string | undefined {
   text={text}
   textGap="section"
   tone={own ? 'light' : 'dark'}
-  space={section.space ?? (own ? '70/110' : { top: '60/130', bottom: '60' })}
+  space={section.space ?? (own ? { top: '70/110', bottom: '0' } : { top: '60/130', bottom: '60' })}
   headingClass={own ? 'max-w-155' : undefined}
+  class={own ? 'pb-delivery-models-end' : undefined}
   data-component="section-delivery-models"
 >
-  {/* A Pillar's own tiles sit 20px apart, as live's at every width (#478), not the Slider's 24px. They have no controls row, as live's (#484). */}
-  <Slider labelledby={id} tone={own ? 'light' : 'dark'} controls={!own} class="mt-10 lg:mt-24" rowClass={own ? 'group-data-[orientation=horizontal]/carousel:-ms-5' : undefined}>
+  {/* A Pillar's own tiles sit 20px apart, as live's at every width (#478), not the Slider's 24px. They have no controls row, as live's (#484). They sit live's 32px (to 768px) to 66px (from 1248px) under the text, and the band ends live's 46px to 105px under them, less the Slider's 16px row padding (#555). */}
+  <Slider labelledby={id} tone={own ? 'light' : 'dark'} controls={!own} class={own ? 'mt-delivery-models-tiles' : 'mt-10 lg:mt-24'} rowClass={own ? 'group-data-[orientation=horizontal]/carousel:-ms-5' : undefined}>
     {
       own
         ? items.map((item) => {
