@@ -5,7 +5,9 @@
 //   names), and skips it unless it is open, still on that head, from this
 //   repo, and by the Project Manager or chesamel-bot (Q1, decision 16).
 // - A red CI run's first attempt is re-run once, and nothing else happens
-//   until the retry finishes (Q7).
+//   until the retry finishes (Q7). When its Preview wait ran out (#791), it
+//   says `retry-preview` instead, and review.yml's `preview-retry` job retries
+//   the Cloudflare deploy before that one re-run.
 // - Otherwise it says `review` (the three CI checks green) or `red` (Q2, Q8).
 // - A run the sweep started (#219, input `sweep`) skips a head that got
 //   `Agent review` since the sweep looked (a late `workflow_run`, say). A
@@ -15,12 +17,13 @@
 // - docs_only: true when only Markdown docs changed (#132), so the review job
 //   skips its browser install. Any doubt says false.
 //
-// Writes go, pr, sha, base, ticket, agent_pr, preview, docs_only and reasons to $GITHUB_OUTPUT.
+// Writes go, pr, sha, base, ticket, agent_pr, preview, docs_only, reasons and ci_run to $GITHUB_OUTPUT.
 
 import { appendFileSync, readFileSync } from 'node:fs';
 import { AGENT_PR, ticketOf } from './engine.ts';
 import { isDocsOnly, type ChangedFile } from './docs-only.ts';
 import { all, api, post } from './github.ts';
+import { RETRY_PREVIEW, previewTimedOut, type Job } from './preview-retry.ts';
 import { AGENT_REVIEW, BOT_APP, REVIEWED_AUTHORS, alreadyRerunning, ciGreen, couldNotRunPolicy, fromPolicySource, hasRealReview, policyAction, policyRunId, redReasons, shouldRetry, unreadablePolicyRun, type CheckRun } from './review-rules.ts';
 
 interface Pull {
@@ -76,6 +79,14 @@ async function main() {
   // Q7: one retry of a red first attempt, before anything counts.
   const run = event.workflow_run;
   if (!manual && shouldRetry(run.conclusion, Number(run.run_attempt), false)) {
+    // #791: the Preview wait ran out (its marked step failed), so the `preview-retry` job (main only, the
+    // `agents` environment) retries the Cloudflare deploy first, then re-runs CI. An unreadable jobs list
+    // is any other red: a plain re-run.
+    const jobs = await api<{ jobs?: Job[] }>(`/actions/runs/${run.id}/jobs?filter=latest`).then((r) => r?.jobs ?? []).catch(() => []);
+    if (previewTimedOut(jobs)) {
+      Object.assign(out, { go: RETRY_PREVIEW, pr: String(number), sha, ci_run: String(run.id) });
+      return say(`#${number} at ${sha.slice(0, 7)}: CI's Preview wait ran out; retrying the Cloudflare deploy, then re-running CI once (#791)`);
+    }
     try {
       await post(`/actions/runs/${run.id}/rerun-failed-jobs`, {});
     } catch (e) {

@@ -192,7 +192,7 @@ jobs:
       # #586: the Preview wait's gh calls wait out the job token's API limit,
       # or fail saying so. This job runs the pull request's own code anyway, so
       # it takes its checkout's copy. At most 5 minutes (#790: fail fast, not
-      # sleep), so the wait, the 20-minute poll and the parity tests stay
+      # sleep), so the wait, the 10-minute poll (#791) and the parity tests stay
       # inside the 25-minute cap (#485).
       - name: gh waits out the API limit (#586)
         uses: ./.github/actions/gh-api-limit
@@ -239,14 +239,15 @@ jobs:
       # review.yml's gate fires only when CI finishes and needs Cloudflare
       # green by then, so a CI run that ended first would never be reviewed.
       # Every 60 seconds (#576, #586: every 15 spent up to 80 of the job
-      # token's 1,000 calls an hour per run).
+      # token's 1,000 calls an hour per run), for at most 10 minutes (#791):
+      # then the next step fails, the marked reason review.yml's gate reads.
       - name: Wait for the Cloudflare Preview
         id: preview
         env:
           GH_TOKEN: ${{ github.token }}
           SHA: ${{ github.event.pull_request.head.sha }}
         run: |
-          deadline=$((SECONDS + 1200))
+          deadline=$((SECONDS + 600))
           while :; do
             run=$(gh api "repos/$GITHUB_REPOSITORY/commits/$SHA/check-runs?check_name=Cloudflare%20Pages" --jq '.check_runs[0] // {}')
             status=$(jq -r '.status // "not started"' <<<"$run")
@@ -259,10 +260,26 @@ jobs:
               echo "url=$url" >> "$GITHUB_OUTPUT"
               exit 0
             fi
-            [ "$SECONDS" -lt "$deadline" ] || { echo "::error::Timed out waiting for Cloudflare Pages"; exit 1; }
+            if [ "$SECONDS" -ge "$deadline" ]; then
+              echo "Cloudflare Pages: still $status after 10 minutes"
+              echo "timed_out=true" >> "$GITHUB_OUTPUT"
+              exit 0
+            fi
             echo "Cloudflare Pages: $status"
             sleep 60
           done
+
+      # #791: the marked reason. This step's name is PREVIEW_TIMEOUT_STEP in
+      # .github/agents/preview-retry.ts: on a first attempt, review.yml's gate
+      # sees it failed and its `preview-retry` job (main only) retries the
+      # Cloudflare deploy, then re-runs this CI once. A second one is red.
+      - name: Preview not up after 10 minutes
+        if: steps.preview.outputs.timed_out == 'true'
+        env:
+          SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          echo "::error::Cloudflare Pages didn't deploy the Preview for ${SHA:0:7} within 10 minutes. On a first attempt the review gate retries the deploy once and re-runs this CI (#791)."
+          exit 1
 
       # Also checks the Preview sends noindex, so it never reaches search (#54).
       - name: Check URL parity against the Preview

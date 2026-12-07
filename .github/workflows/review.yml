@@ -6,7 +6,10 @@ name: Agent review
 #
 # - gate: no secret. Finds the pull request a finished CI run was for, skips
 #   anyone but the Project Manager or chesamel-bot, re-runs a red first
-#   attempt once (Q7), and says `review` or `red`.
+#   attempt once (Q7), and says `review` or `red`. When that red first
+#   attempt is CI's Preview wait running out (#791), it says `retry-preview`.
+# - preview-retry (#791): main's code only, the `agents` environment. Retries
+#   the commit's Cloudflare Preview deployment, then re-runs CI once.
 # - review: the Reviewer (claude-code-action) with a read-only token. Its
 #   working directory is main's checkout; the pull request's head sits read
 #   only in pr/, with its CLAUDE.md files, .claude/ and .mcp.json deleted, and
@@ -114,6 +117,7 @@ jobs:
       preview: ${{ steps.gate.outputs.preview }}
       docs_only: ${{ steps.gate.outputs.docs_only }}
       reasons: ${{ steps.gate.outputs.reasons }}
+      ci_run: ${{ steps.gate.outputs.ci_run }} # #791: the CI run preview-retry re-runs
       finished: ${{ steps.clock.outputs.at }} # #790: the review's start, if it left none
     steps:
       - uses: actions/checkout@v7
@@ -133,6 +137,42 @@ jobs:
 
       - id: clock
         run: echo "at=$(date +%s)" >> "$GITHUB_OUTPUT"
+
+  # #791: CI's Preview wait ran out after 10 minutes on a first attempt (its
+  # marked step failed), so the gate said `retry-preview`. This job asks
+  # Cloudflare to retry the commit's Preview deployment, then re-runs CI's
+  # failed jobs once (Q7). It runs main's code only, never the pull request's,
+  # and is the second and only other use of the Cloudflare token.
+  preview-retry:
+    name: Retry the Cloudflare Preview
+    needs: gate
+    if: needs.gate.outputs.go == 'retry-preview'
+    runs-on: ubuntu-latest
+    timeout-minutes: 70
+    environment: agents
+    permissions:
+      actions: write # re-run CI's failed jobs once, after the deploy retry
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: main
+          persist-credentials: false
+          sparse-checkout: .github/agents
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .node-version
+
+      - name: Retry the deploy, then re-run CI once
+        run: node .github/agents/preview-retry-run.ts
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          SHA: ${{ needs.gate.outputs.sha }}
+          CI_RUN: ${{ needs.gate.outputs.ci_run }}
+          PR: ${{ needs.gate.outputs.pr }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID || vars.CLOUDFLARE_ACCOUNT_ID }}
+          CLOUDFLARE_PAGES_PROJECT: ${{ secrets.CLOUDFLARE_PAGES_PROJECT || vars.CLOUDFLARE_PAGES_PROJECT }}
 
   review:
     name: Review
