@@ -2,14 +2,6 @@
 
 Lessons arrive here through Consolidation (#26), and only once the Project Manager approves them. A Harness Developer acts on what is here; it never edits this file itself.
 
-<!-- lesson 2026-12-07 L4 -->
-### Cover stale register rows before opening
-
-docs/changes-from-live.md is outside your scope, but the Reviewer still sends your pull request back when a row on main names a closed ticket ("Back to live: #<n>") and your `## Follow-ups` says "None". Before you write the body, search that file for ticket numbers and check each with `git log origin/main --oneline --grep "#<n>"`. For each stale row, add one item: `role: developer`, `kind: decide`, with a `priority`, or `existing: #<n>` when an open ticket covers it. Every item of yours needs a priority, and it opens parked.
-
-From: [2026-12-07-review-send-back-633-pr683-r6214170096](diary/2026-12-07-review-send-back-633-pr683-r6214170096.md), [2026-12-07-review-send-back-634-pr682-r6214373889](diary/2026-12-07-review-send-back-634-pr682-r6214373889.md), [2026-12-07-review-send-back-634-pr682-r6214500907](diary/2026-12-07-review-send-back-634-pr682-r6214500907.md), [2026-12-07-review-send-back-637-pr691-r6214811606](diary/2026-12-07-review-send-back-637-pr691-r6214811606.md), [2026-12-07-review-send-back-651-pr690-r6214607949](diary/2026-12-07-review-send-back-651-pr690-r6214607949.md), [2026-12-07-review-send-back-659-pr767-r6219531608](diary/2026-12-07-review-send-back-659-pr767-r6219531608.md) (Consolidation 2026-12-07).
-<!-- /lesson -->
-
 <!-- lesson 2026-12-07 L5 -->
 ### File every piece of found work
 
