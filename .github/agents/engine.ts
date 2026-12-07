@@ -22,6 +22,12 @@ export const BOT = 'chesamel-bot[bot]';
 /** The only accounts whose labels, comments, merges and ticket bodies count (decision 5). */
 export const TRUSTED = [PROJECT_MANAGER, BOT] as const;
 /**
+ * The App that pushes workflow files and turns on the Harness Developer's
+ * auto-merge (#630, #653). It is not TRUSTED: only its merges are forwarded
+ * (#807), since GitHub names it the sender of a merge its auto-merge made.
+ */
+export const MAINTAINER = 'chesamel-maintainer[bot]';
+/**
  * The dispatcher's two lanes (#631, ADR-0013 Q7): the Site lane's 3 slots
  * (decision 9's 3) for every Role but the Harness Developer, and the Harness
  * lane's 1 slot for `role:harness-developer`. Each lane counts its own
@@ -133,7 +139,8 @@ export function ticketOf(body: string | null | undefined, branch?: string): numb
 /**
  * Turns one GitHub event into the payload, or null when it must not reach the
  * dispatcher. Anyone other than the Project Manager or chesamel-bot is ignored
- * (decision 5), and only the Project Manager restarts a ticket (decision 15).
+ * (decision 5), but for a merge by chesamel-maintainer (#807), and only the
+ * Project Manager restarts a ticket (decision 15).
  */
 export function toPayload(eventName: string, event: GitHubEvent, actor?: string): Payload | null {
   const sender = event.sender?.login ?? actor ?? '';
@@ -170,7 +177,12 @@ export function toPayload(eventName: string, event: GitHubEvent, actor?: string)
     case 'pull_request_target':
     case 'pull_request': {
       const pr = event.pull_request;
-      if (event.action !== 'closed' || !pr?.merged || !isTrusted(sender)) return null;
+      if (event.action !== 'closed' || !pr?.merged) return null;
+      // #807: a merge by chesamel-maintainer's auto-merge counts, sent as
+      // chesamel-bot's: GitHub records a merge only after its checks and
+      // approvals pass, so who pressed it adds no trust question.
+      if (sender === MAINTAINER) return { kind: 'merged', ticket: ticketOf(pr.body, pr.head?.ref), actor: BOT, message: String(pr.number) };
+      if (!isTrusted(sender)) return null;
       return { kind: 'merged', ticket: ticketOf(pr.body, pr.head?.ref), actor: sender, message: String(pr.number) };
     }
     case 'workflow_dispatch': {

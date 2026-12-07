@@ -256,11 +256,12 @@ export const SWEEP_GRACE_MINUTES = 10;
 
 /**
  * Every review run's title names its pull request (review.yml's `run-name`):
- * `Agent review: #12`, `Agent review: #12 by hand`, `Agent review: #12 swept`.
+ * `Agent review: #12`, `Agent review: #12 by hand`, `Agent review: #12 swept`,
+ * and `Agent review: #12 again` for a head a fix run left unchanged (#793).
  * The sweep's own runs are `Agent review: sweep`. Returns the number, or null.
  */
 export function reviewRunPull(title: string | null | undefined): number | null {
-  const m = (title ?? '').match(/^Agent review: #(\d+)(?: by hand| swept)?$/);
+  const m = (title ?? '').match(/^Agent review: #(\d+)(?: by hand| swept| again)?$/);
   return m ? Number(m[1]) : null;
 }
 
@@ -412,15 +413,54 @@ export function behindMain(o: { outcome: Outcome; reasons: string[]; agentPr: bo
   return !o.reviewsOnHead.some((t) => outcomeOf(t) === 'behind');
 }
 
+// ---------------------------------------------------------------------------
+// A fix round that left the head unchanged (#793)
+//
+// A fix run that only edited the pull request's description, or whose merge
+// of `main` was a no-op, pushes no commit. Its Report job starts the review
+// again on the same head (review.yml, `unchanged: true`) instead of an empty
+// commit re-running CI on an unchanged tree. That review's `Agent review` title
+// carries UNCHANGED_MARK, and each marked failure counts as one more fix round,
+// so re-reviews of an unchanged head stop at the same cap as any other.
+
+/** Ends the title of an `Agent review` of a head a fix run left unchanged (#793). */
+export const UNCHANGED_MARK = ' (head unchanged)';
+export const isUnchangedReview = (title: string | null | undefined) => (title ?? '').endsWith(UNCHANGED_MARK);
+
+/**
+ * #793: whether the gate treats a review as an unchanged re-review: only when
+ * it was started with `unchanged: true` and the head already has
+ * chesamel-bot's `Agent review` (any). A head with none gets a normal review.
+ */
+export const unchangedReReview = (asked: boolean, titlesOnHead: string[]) => asked && titlesOnHead.length > 0;
+
+const counted = (t: string) => ['send-back', 'red-check'].includes(outcomeOf(t) ?? '');
+
 /**
  * Fix rounds used so far, from the `Agent review` history (never labels,
  * which the bot can edit): head commits with a send-back or a red check. A
  * rebase head never counts (decision 17, Q5), nor does a failed review run
- * (Q6) or a head only behind `main`'s redirects (#221). A head counts once however often it was reviewed.
+ * (Q6) or a head only behind `main`'s redirects (#221). A head counts once however often it was reviewed,
+ * plus one for each failed review marked as a re-review of an unchanged head (#793), rebase head or not.
  */
 export function roundsUsed(heads: Head[], except?: string): number {
-  return heads.filter((h) => h.sha !== except && !h.rebase && h.reviews.some((t) => ['send-back', 'red-check'].includes(outcomeOf(t) ?? ''))).length;
+  let rounds = 0;
+  for (const h of heads) {
+    if (h.sha === except) continue;
+    const failures = h.reviews.filter(counted);
+    const again = failures.filter(isUnchangedReview).length;
+    rounds += (!h.rebase && failures.length > again ? 1 : 0) + again;
+  }
+  return rounds;
 }
+
+/**
+ * The rounds before the review now being posted on `sha`. A normal review
+ * leaves its own head out (its earlier reviews are the same round). An
+ * unchanged re-review (#793) counts the head's earlier failures, since the
+ * fix run between them was a round.
+ */
+export const roundsBefore = (heads: Head[], sha: string, unchanged: boolean) => roundsUsed(heads, unchanged ? undefined : sha);
 
 export type Action =
   | { do: 'none' }
@@ -484,6 +524,8 @@ export function posted(o: {
   problem?: string;
   /** For `behind`: the commits on `main` the branch is missing that touched redirects or `urls/**` (#221). */
   urlCommits?: string[];
+  /** #793: a review of a head a fix run left unchanged: its title is marked, and a failure counts as a fix round. */
+  unchanged?: boolean;
   action: Action;
   run: string;
   role?: string | null;
@@ -512,10 +554,14 @@ export function posted(o: {
     body = `Only \`${URL_PARITY}\` is red, and this branch is missing ${commits || 'a commit'} on \`main\`, which changed \`public/_redirects\` or \`urls/**\`. URL parity compares the Preview, built from this branch, with \`main\`'s URL inventory (#221 Q6), so this red isn't this pull request's work and doesn't count as a fix round. If it is still red on this head, it counts as normal (Q16).`;
   }
   else body = `${quiet(o.verdict!.summary)}\n\n${findingsList(o.verdict!.findings)}`;
-  const text = [body, next, `Run: ${o.run}`].filter(Boolean).join('\n\n');
+  const again = o.unchanged
+    ? "The fix run left this head unchanged (it changed no file, only the pull request's description or nothing), so CI wasn't re-run and this review counts as a fix round (#793)."
+    : '';
+  const text = [body, again, next, `Run: ${o.run}`].filter(Boolean).join('\n\n');
+  const plain = o.outcome === 'red-check' ? `${title}: ${(o.reasons ?? []).length} failing` : title;
   return {
     conclusion: o.outcome === 'pass' ? 'success' : 'failure',
-    title: o.outcome === 'red-check' ? `${title}: ${(o.reasons ?? []).length} failing` : title,
+    title: o.unchanged ? `${plain}${UNCHANGED_MARK}` : plain,
     summary: text,
     comment: `## ${AGENT_REVIEW}: ${title.toLowerCase()}\n\n${text}`,
   };

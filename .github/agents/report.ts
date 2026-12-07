@@ -18,6 +18,11 @@
 //
 // - #322: a run that ended on the Claude usage limit waits for the reset and
 //   runs again (usage-limit-github.ts): no `needs-human`, the slot kept.
+// - #793: a fix run that left its pull request's head unchanged (no commit
+//   pushed: a description-only fix, or a no-op merge of `main`) writes
+//   `review_again=<pull request>` to $GITHUB_OUTPUT, and the workflow's
+//   `review-again` job starts `Agent review` on that same head (reviewAgain in
+//   report-rules.ts), so CI isn't re-run on an unchanged tree.
 // - #435: a failed work job that both chesamel-bot's `rate_limit` reading and
 //   its log say hit GitHub's API limit waits the same way (reason
 //   `github-api`, the 3-wait cap shared).
@@ -32,7 +37,8 @@ import { decode, render } from './run-summary.ts';
 import { blockedReason } from './required-steps.ts';
 import { lostComment, lostFollowUps } from './follow-ups-kept.ts';
 import { waitForApiLimit, waitForLimit, waitsSoFar, workflowFile } from './usage-limit-github.ts';
-import { pushJobStopped } from './report-rules.ts';
+import { appendFileSync } from 'node:fs';
+import { pushJobStopped, reviewAgain } from './report-rules.ts';
 
 const ticket = Number(process.env.TICKET);
 const mode = process.env.MODE ?? 'build';
@@ -67,6 +73,17 @@ async function stop(text: string) {
 async function ownPulls() {
   const pulls = await all<{ number: number; html_url: string; head: { ref: string }; labels: { name: string }[] }>(`/pulls?state=open`, 500);
   return pulls.filter((p) => p.head.ref.startsWith(`${ticket}-`));
+}
+
+/** #793: a fix run that pushed nothing gets its review again on the same head; one that pushed is left to CI. */
+async function fixFinished(ticketLabels: string[]) {
+  const pr = Number(process.env.PR_NUMBER);
+  const headBefore = process.env.HEAD_BEFORE ?? '';
+  const now = pr ? await api<{ head: { sha: string }; labels: { name: string }[] }>(`/pulls/${pr}`).catch(() => null) : null;
+  const again = reviewAgain({ mode, pr, headBefore, headNow: now?.head.sha, labels: [...ticketLabels, ...(now?.labels.map((l) => l.name) ?? [])] });
+  if (!again) return console.log(`#${ticket}: fix run finished${now && now.head.sha !== headBefore ? `; #${pr} moved to ${now.head.sha.slice(0, 7)}, so CI runs and then its review` : ''}`);
+  if (process.env.GITHUB_OUTPUT) appendFileSync(process.env.GITHUB_OUTPUT, `review_again=${again}\n`);
+  console.log(`#${ticket}: fix run left #${again} at ${headBefore.slice(0, 7)}, so its review starts again on that head without a CI re-run (#793)`);
 }
 
 async function main() {
@@ -108,6 +125,7 @@ async function main() {
     if (labels(issue).includes(NEEDS_INFO)) await labelStopQuestion(ticket);
     return freeSlot(`#${ticket} stopped to ask`);
   }
+  if (mode === 'fix') return fixFinished(labels(issue));
   if (mode !== 'build') return console.log(`#${ticket}: ${mode} run finished`);
 
   const pulls = await ownPulls();

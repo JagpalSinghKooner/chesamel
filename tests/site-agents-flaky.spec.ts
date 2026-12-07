@@ -93,4 +93,13 @@ test.describe('flaky tests (#794)', () => {
     expect(job).toContain('permission-issues: write');
     expect(JOBS['review.yml:flaky']).toBe('bot');
   });
+
+  test("the flaky job acts only on this repository's own CI runs, one run at a time", () => {
+    const yml = readFileSync('.github/workflows/review.yml', 'utf8');
+    const job = yml.slice(yml.indexOf('\n  flaky:\n'), yml.indexOf('\n  gate:\n'));
+    const ifLine = job.split('\n').find((l) => l.trim().startsWith('if:')) ?? '';
+    // A fork's re-run would put its own test names and errors into a ticket chesamel-bot starts.
+    expect(ifLine).toContain('github.event.workflow_run.head_repository.full_name == github.repository');
+    expect(job).toMatch(/concurrency:\n\s+group: flaky-tests\n\s+cancel-in-progress: false/);
+  });
 });
