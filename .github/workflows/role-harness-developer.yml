@@ -348,6 +348,10 @@ jobs:
           # #435: the work job's log, to tell GitHub's API limit from a real failure (actions: read above)
           JOB_TOKEN: ${{ github.token }}
           ROLE: harness-developer
+          # harness-only (#630)
+          # #652: a failed push job posts its own stop, so no second comment.
+          PUSH_RESULT: ${{ needs.push.result }}
+          # end harness-only
 
       - name: API budget at the end (#433)
         if: always() && steps.token.outputs.token != ''
