@@ -26,6 +26,10 @@
 // - #435: a failed work job that both chesamel-bot's `rate_limit` reading and
 //   its log say hit GitHub's API limit waits the same way (reason
 //   `github-api`, the 3-wait cap shared).
+// - #844: a work job its 120-minute time cap stopped while github.ts waited
+//   for GitHub's API reset (the reading spent, and rate-limit.ts's "waiting …
+//   seconds for the reset" notice in its log) waits the same way, checked
+//   before the cap stops it, as #739 does for the model jobs.
 //
 // Freeing a slot removes `in-progress` and fires `freed`, so the dispatcher
 // starts the next frontier ticket. It never checks out the pull request.
@@ -96,6 +100,12 @@ async function main() {
 
   const capHit = whichCap(cap, result, minutes);
 
+  // #844 (as #739 for the model jobs): a time cap that cut off github.ts's wait for GitHub's API reset waits as the API limit.
+  if (capHit === 'time') {
+    const apiLimit = await waitForApiLimit({ waits: waitsSoFar(process.env.WAITS), workflow: workflowFile(), subject: ticket, mode, who: `The ${role}'s ${mode} run on #${ticket}`, commentOn: [ticket], run, timeCap: true });
+    if (apiLimit.do === 'wait') return;
+    if (apiLimit.do === 'escalate') return stop(`the ${mode} run on #${ticket} stopped: ${apiLimit.why}`);
+  }
   if (capHit) return stop(`the ${mode} run on #${ticket} stopped at ${CAPS[capHit]} (Q5).`);
   if (result === 'failure') {
     const apiLimit = await waitForApiLimit({ waits: waitsSoFar(process.env.WAITS), workflow: workflowFile(), subject: ticket, mode, who: `The ${role}'s ${mode} run on #${ticket}`, commentOn: [ticket], run });

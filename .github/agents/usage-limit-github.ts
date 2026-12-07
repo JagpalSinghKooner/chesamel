@@ -14,7 +14,9 @@
 // Designer close-outs (verdict.ts, coordinator-apply.ts, designer-apply.ts)
 // call it too, each with its own job token as JOB_TOKEN. Since #739 they call
 // it with `timeCap: true` when their model job hit its time cap, so a job cut
-// off while github.ts waited for the reset waits too (apiLimitLogTest).
+// off while github.ts waited for the reset waits too (apiLimitLogTest), and
+// since #844 so does a builder's Report job when its work job hit the
+// 120-minute time cap.
 
 import { appendFileSync } from 'node:fs';
 import { api, post, repo } from './github.ts';
