@@ -12,15 +12,19 @@
 // - close a duplicate in favour of the ticket holding the Project Manager's
 //   answers (else the older one), copying what the closed one adds;
 // - suggest a priority on each `needs-triage` ticket;
-// - give an open gate ticket `role:harness-developer`.
+// - give an open gate ticket `role:harness-developer`;
+// - merge a circle, 3 or more open tickets on one area within 7 days, into
+//   one ticket labelled `circle`, listed under Needs you (#637, Q21);
+// - promote a `parked` `priority:high` issue to `needs-triage` (#637, Q17).
 // It never answers `needs-info`, clears `needs-human`, settles a choice or
 // edits a Settled decision: its answer has no field that could.
 //
-// Stalls and merged tickets need no judgement, so the apply job finds them
-// from GitHub's own data; the model only names duplicates, priorities and gate
-// tickets, and the apply job checks each against GitHub before acting.
+// Stalls, merged tickets and promotions need no judgement, so the apply job
+// finds them from GitHub's own data; the model only names duplicates,
+// priorities, gate tickets and circles ("one area" is its judgement), and the
+// apply job checks each against GitHub before acting.
 
-import { BOT, CHANGE_REQUEST, IN_PROGRESS, NEEDS_HUMAN, NEEDS_INFO, PROJECT_MANAGER, isTrusted, roleOf, roleTitle, roleWorkflow } from './engine.ts';
+import { BOT, CHANGE_REQUEST, IN_PROGRESS, NEEDS_HUMAN, NEEDS_INFO, PARKED, PROJECT_MANAGER, isTrusted, roleOf, roleTitle, roleWorkflow } from './engine.ts';
 import { quietAllMentions } from './coordinator-rules.ts';
 
 export const WATCH_FAILED = 'watch-failed';
@@ -37,6 +41,18 @@ export const MAX_DUPLICATES = 20;
 export const MAX_PRIORITIES = 30;
 export const MAX_GATES = 20;
 export const MAX_TEXT = 1000;
+/** #637 (Q21): an area with this many open tickets or more… */
+export const CIRCLE_MIN = 3;
+/** …all opened within this many days of each other is a possible circle. */
+export const CIRCLE_DAYS = 7;
+/** The label the kept ticket of a merged circle gets; the status issue lists it under Needs you. */
+export const CIRCLE = 'circle';
+export const MAX_CIRCLES = 10;
+/** At most this many tickets in one circle, the kept one included. */
+export const MAX_CIRCLE_TICKETS = 10;
+export const MAX_AREA = 200;
+/** #637 (Q17): the one priority `watch` promotes from `parked`; medium and low wait for the Project Manager. */
+export const PROMOTE_PRIORITY = 'priority:high';
 
 export const WATCH_MARK = {
   restart: '<!-- coordinator-watch: restart -->',
@@ -46,6 +62,9 @@ export const WATCH_MARK = {
   kept: '<!-- coordinator-watch: kept -->',
   priority: '<!-- coordinator-watch: priority -->',
   gate: '<!-- coordinator-watch: gate -->',
+  circle: '<!-- coordinator-watch: circle -->',
+  circleClosed: '<!-- coordinator-watch: circle-closed -->',
+  promoted: '<!-- coordinator-watch: promoted -->',
 } as const;
 
 type Comment = { user: { login: string } | null; body: string | null };
@@ -196,11 +215,24 @@ export interface Gate {
   ticket: number;
   why: string;
 }
+/** #637 (Q21): one ticket of a circle to close into the kept one, and what it adds that the kept one lacks. */
+export interface CircleMerge {
+  ticket: number;
+  adds: string;
+}
+/** #637 (Q21): 3 or more open tickets on one area (a page or component and the widths it names) within 7 days. */
+export interface Circle {
+  area: string;
+  keep: number;
+  merge: CircleMerge[];
+  why: string;
+}
 export interface WatchOutput {
   action: 'watch';
   summary: string;
   tickets: [];
-  watch: { duplicates: Duplicate[]; priorities: PrioritySuggestion[]; gates: Gate[] };
+  /** `circles` is filled in as an empty list when the answer leaves it out (#637). */
+  watch: { duplicates: Duplicate[]; priorities: PrioritySuggestion[]; gates: Gate[]; circles: Circle[] };
 }
 
 const whole = (v: unknown) => typeof v === 'number' && Number.isInteger(v) && v > 0;
@@ -223,7 +255,9 @@ export function parseWatch(raw: string): { ok: true; output: WatchOutput } | { o
   if (!Array.isArray(o.tickets) || o.tickets.length) problems.push('watch takes no tickets (an empty list)');
   const w = o.watch as Record<string, unknown> | undefined;
   if (!w || typeof w !== 'object' || Array.isArray(w)) return { ok: false, problems: [...problems, 'watch must be an object'] };
-  const wExtra = Object.keys(w).filter((k) => !['duplicates', 'priorities', 'gates'].includes(k));
+  // #637: an answer from before circles existed has none.
+  if (w.circles === undefined) w.circles = [];
+  const wExtra = Object.keys(w).filter((k) => !['duplicates', 'priorities', 'gates', 'circles'].includes(k));
   if (wExtra.length) problems.push(`watch: unknown fields ${wExtra.join(', ')}`);
   const list = (k: string, max: number, fields: string[], check: (x: Record<string, unknown>, at: string) => void) => {
     const v = w[k];
@@ -251,6 +285,26 @@ export function parseWatch(raw: string): { ok: true; output: WatchOutput } | { o
     if (!whole(x.ticket)) problems.push(`${at}: ticket must be an issue number`);
     if (!text(x.why)) problems.push(`${at}: why must be 1 to ${MAX_TEXT} characters`);
   });
+  list('circles', MAX_CIRCLES, ['area', 'keep', 'merge', 'why'], (x, at) => {
+    if (typeof x.area !== 'string' || !x.area.trim() || x.area.length > MAX_AREA) problems.push(`${at}: area must be 1 to ${MAX_AREA} characters`);
+    if (!whole(x.keep)) problems.push(`${at}: keep must be an issue number`);
+    if (!text(x.why)) problems.push(`${at}: why must be 1 to ${MAX_TEXT} characters`);
+    const m = x.merge;
+    if (!Array.isArray(m) || m.length < CIRCLE_MIN - 1 || m.length > MAX_CIRCLE_TICKETS - 1) {
+      problems.push(`${at}: merge must list ${CIRCLE_MIN - 1} to ${MAX_CIRCLE_TICKETS - 1} tickets besides the kept one (a circle is ${CIRCLE_MIN} or more)`);
+      return;
+    }
+    m.forEach((y, j) => {
+      const at2 = `${at} merge ${j + 1}`;
+      if (!y || typeof y !== 'object' || Array.isArray(y)) return problems.push(`${at2} isn't an object`);
+      const bad = Object.keys(y).filter((f) => !['ticket', 'adds'].includes(f));
+      if (bad.length) problems.push(`${at2}: unknown fields ${bad.join(', ')}`);
+      if (!whole(y.ticket)) problems.push(`${at2}: ticket must be an issue number`);
+      if (!text(y.adds)) problems.push(`${at2}: adds must be 1 to ${MAX_TEXT} characters`);
+    });
+    const ns = [x.keep, ...m.map((y: { ticket?: unknown }) => y?.ticket)];
+    if (new Set(ns).size !== ns.length) problems.push(`${at}: a ticket listed twice (the kept one included)`);
+  });
   if (!problems.length) {
     const dups = w.duplicates as Duplicate[];
     const closed = dups.map((d) => d.close);
@@ -260,6 +314,11 @@ export function parseWatch(raw: string): { ok: true; output: WatchOutput } | { o
       const ns = (w[k] as { ticket: number }[]).map((x) => x.ticket);
       if (new Set(ns).size !== ns.length) problems.push(`watch.${k}: a ticket listed twice`);
     }
+    // #637: a ticket in two circles, or in a circle and a duplicate, would be closed or kept twice.
+    const inCircles = (w.circles as Circle[]).flatMap((c) => [c.keep, ...c.merge.map((y) => y.ticket)]);
+    if (new Set(inCircles).size !== inCircles.length) problems.push('watch.circles: a ticket in two circles');
+    const inDups = new Set(dups.flatMap((d) => [d.close, d.keep]));
+    if (inCircles.some((n) => inDups.has(n))) problems.push('watch.circles: a ticket also in watch.duplicates');
   }
   return problems.length ? { ok: false, problems } : { ok: true, output: o as unknown as WatchOutput };
 }
@@ -321,6 +380,55 @@ export function gateSkip(g: Gate, i: IssueFacts | undefined): string | null {
   return null;
 }
 
+/**
+ * #637: the ticket a circle is merged into, by the duplicates' rule (Q5): the
+ * tickets holding the Project Manager's answers, else all of them; of those,
+ * the older (lower number).
+ */
+export function keeperOfAll(list: IssueFacts[]): number {
+  const answered = list.filter((i) => i.pmComments);
+  return Math.min(...(answered.length ? answered : list).map((i) => i.number));
+}
+
+/**
+ * Why a proposed circle isn't merged, or null when it is (#637, Q21). The
+ * model judges "one area"; this checks the rest against GitHub: every ticket
+ * open, an issue and written by the Project Manager or chesamel-bot, all
+ * opened within CIRCLE_DAYS of each other, none to close in progress or a
+ * request, and the kept one chosen by the duplicates' rule. Any problem skips
+ * the whole circle: never half merged.
+ */
+export function circleSkip(c: Circle, factsOf: (n: number) => IssueFacts | undefined): string | null {
+  const ns = [c.keep, ...c.merge.map((m) => m.ticket)];
+  const list: IssueFacts[] = [];
+  for (const n of ns) {
+    const f = factsOf(n);
+    const p = ticketProblem(f, n);
+    if (p) return p;
+    list.push(f!);
+  }
+  if (list.length < CIRCLE_MIN) return `only ${list.length} tickets; a circle is ${CIRCLE_MIN} or more`;
+  const times = list.map((i) => Date.parse(i.createdAt)).sort((a, b) => a - b);
+  if (times.at(-1)! - times[0] > CIRCLE_DAYS * 86_400_000) return `opened more than ${CIRCLE_DAYS} days apart`;
+  for (const m of c.merge) {
+    const f = factsOf(m.ticket)!;
+    if (f.labels.includes(IN_PROGRESS)) return `#${m.ticket} is in progress`;
+    if (f.labels.includes(CHANGE_REQUEST)) return `#${m.ticket} is a change request`;
+  }
+  const keeper = keeperOfAll(list);
+  if (keeper !== c.keep) return `#${keeper} is the one to keep (${list.some((i) => i.pmComments) ? "it holds the Project Manager's answers" : 'the oldest'})`;
+  return null;
+}
+
+/** Why a parked issue isn't promoted to `needs-triage`, or null when it is (#637, Q17). */
+export function promoteSkip(i: IssueFacts): string | null {
+  const p = ticketProblem(i, i.number);
+  if (p) return p;
+  if (!i.labels.includes(PARKED)) return `#${i.number} isn't ${PARKED}`;
+  if (!i.labels.includes(PROMOTE_PRIORITY)) return `#${i.number} isn't ${PROMOTE_PRIORITY}: medium and low wait for the Project Manager`;
+  return null;
+}
+
 /** The model's words, safe to post: no @mention pings anyone and no marker can be forged. */
 export const safe = (t: string) => quietAllMentions(t.trim()).replace(/<!--/g, '&lt;!--');
 
@@ -340,6 +448,23 @@ export function gateComment(why: string): string {
   return `${WATCH_MARK.gate}\nThe Coordinator's watch gave this gate ticket \`${HARNESS_ROLE}\` (#632, ADR-0013): ${safe(why)}`;
 }
 
+export function circleKeptComment(c: Circle): string {
+  const others = c.merge.map((m) => `#${m.ticket}`).join(', ');
+  return [
+    `${WATCH_MARK.circle}\nThe Coordinator's watch found a possible circle (#637, ADR-0013 decision 11): ${c.merge.length + 1} open tickets on one area, **${safe(c.area)}**, opened within ${CIRCLE_DAYS} days. It merged ${others} into this ticket (the one holding the Project Manager's answers, else the oldest, as for duplicates), closed them, and labelled this one \`${CIRCLE}\`, so it is listed under Needs you on the status issue. Take \`${CIRCLE}\` off once you have looked at it.`,
+    `Why one area: ${safe(c.why)}`,
+    `What each closed ticket adds:\n\n${c.merge.map((m) => `- #${m.ticket}: ${safe(m.adds)}`).join('\n')}`,
+  ].join('\n\n');
+}
+
+export function circleClosedComment(keep: number, area: string): string {
+  return `${WATCH_MARK.circleClosed}\nClosed by the Coordinator's watch: this is one of ${CIRCLE_MIN} or more tickets on one area, ${safe(area)}, within ${CIRCLE_DAYS} days, a possible circle (#637, ADR-0013 decision 11). They are merged into #${keep}, labelled \`${CIRCLE}\`, and anything this one added is copied there. Reopen it if it differs.`;
+}
+
+export function promotedComment(): string {
+  return `${WATCH_MARK.promoted}\nPromoted by the Coordinator's watch (#637, ADR-0013 decision 7): a \`${PARKED}\` item with \`${PROMOTE_PRIORITY}\` becomes \`needs-triage\`, so \`${PARKED}\` is off. It waits for a Decider sitting to settle it. Medium and low stay parked until the Project Manager picks one.`;
+}
+
 // ---------------------------------------------------------------- the watch-failed issue
 
 type AlertCandidate = { number: number; user: { login: string } | null; labels: { name: string }[]; pull_request?: unknown };
@@ -356,7 +481,7 @@ export function watchAlertPlan(open: AlertCandidate[], why: string, run: string)
   return {
     kind: 'open',
     title: "The Coordinator's watch failed",
-    body: `@${PROJECT_MANAGER}, a run of the Coordinator's watch failed (#632): ${why}\n\nRun: ${run}\n\nNothing retries by itself: the next label change, merge or failed Role run starts another watch. Its stalls and merged tickets were still handled; only the model's part (duplicates, priorities, gate tickets) was skipped. Close this when you are done; a later failure comments here.\n`,
+    body: `@${PROJECT_MANAGER}, a run of the Coordinator's watch failed (#632): ${why}\n\nRun: ${run}\n\nNothing retries by itself: the next label change, merge or failed Role run starts another watch. Its stalls, merged tickets and promotions were still handled; only the model's part (duplicates, priorities, gate tickets, circles) was skipped. Close this when you are done; a later failure comments here.\n`,
     labels: [WATCH_FAILED, NEEDS_HUMAN],
   };
 }

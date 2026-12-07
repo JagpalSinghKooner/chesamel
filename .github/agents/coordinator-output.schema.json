@@ -39,10 +39,10 @@
       }
     },
     "watch": {
-      "$comment": "#632: only with action watch, in mode watch, with tickets empty. Checked again by .github/agents/watch-rules.ts (parseWatch), and each item against GitHub before the apply job acts on it.",
+      "$comment": "#632: only with action watch, in mode watch, with tickets empty. Checked again by .github/agents/watch-rules.ts (parseWatch, which reads a missing circles as none), and each item against GitHub before the apply job acts on it. #637: circles.",
       "type": "object",
       "additionalProperties": false,
-      "required": ["duplicates", "priorities", "gates"],
+      "required": ["duplicates", "priorities", "gates", "circles"],
       "properties": {
         "duplicates": {
           "type": "array",
@@ -81,6 +81,35 @@
             "required": ["ticket", "why"],
             "properties": {
               "ticket": { "type": "integer", "minimum": 1 },
+              "why": { "type": "string", "minLength": 1, "maxLength": 1000 }
+            }
+          }
+        },
+        "circles": {
+          "$comment": "#637 (Q21): 3 or more open tickets on one area (a page or component and the widths it names) opened within 7 days. The apply job checks each against GitHub (circleSkip) and merges the rest into keep, labelled circle.",
+          "type": "array",
+          "maxItems": 10,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["area", "keep", "merge", "why"],
+            "properties": {
+              "area": { "type": "string", "minLength": 1, "maxLength": 200 },
+              "keep": { "type": "integer", "minimum": 1 },
+              "merge": {
+                "type": "array",
+                "minItems": 2,
+                "maxItems": 9,
+                "items": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": ["ticket", "adds"],
+                  "properties": {
+                    "ticket": { "type": "integer", "minimum": 1 },
+                    "adds": { "type": "string", "minLength": 1, "maxLength": 1000 }
+                  }
+                }
+              },
               "why": { "type": "string", "minLength": 1, "maxLength": 1000 }
             }
           }
