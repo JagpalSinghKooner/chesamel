@@ -487,8 +487,16 @@ export function nextTicketField(body: string | null | undefined): string | null 
 /** What review-context.ts found for the Reviewer to judge (#230 item 2). */
 export interface ReviewFacts {
   body: string | null;
-  /** Rows at the pull request's head naming a ticket that is closed, or that this merge closes. */
+  /** Rows at the pull request's head naming a ticket that is closed, or that this merge closes, that are the pull request's own (#789). */
   staleRows: { ref: RegisterRef; why: string }[];
+  /**
+   * #789: rows naming a closed ticket that are already on `main` word for word
+   * and that the pull request leaves as they are. Never the pull request's to
+   * fix: the Reviewer gives each a `note` with `cause: on-main`.
+   */
+  onMainRows?: { ref: RegisterRef; why: string }[];
+  /** #789: `main`'s register couldn't be read, so every stale row counts as the pull request's own. */
+  mainUnread?: string;
   /** Register lines the pull request adds with "Status unclear". */
   unclearRows: string[];
   /** `existing: #<n>` tickets that are closed or missing. */
@@ -525,9 +533,15 @@ export function reviewSection(f: ReviewFacts): string {
   if (f.registerUnread) parts.push(`The register couldn't be read at the head: ${q(f.registerUnread)}.`);
   parts.push(
     f.staleRows.length
-      ? `**Register rows naming a ticket that is closed or closes with this merge** (\`docs/changes-from-live.md\` at the head):\n\n${f.staleRows.map((s) => `- line ${s.ref.line}, ${s.ref.status}: #${s.ref.ticket} (${s.why}): ${q(s.ref.row.slice(0, 300))}`).join('\n')}`
-      : 'No register row at the head names a ticket that is closed or closes with this merge.',
+      ? `**Register rows naming a ticket that is closed or closes with this merge** (\`docs/changes-from-live.md\` at the head; rows this pull request adds or changes, and rows naming a ticket this merge closes, #789):\n\n${f.staleRows.map((s) => `- line ${s.ref.line}, ${s.ref.status}: #${s.ref.ticket} (${s.why}): ${q(s.ref.row.slice(0, 300))}`).join('\n')}`
+      : 'No register row this pull request adds or changes names a ticket that is closed or closes with this merge.',
   );
+  // #789: only the pull request's own lines can block; a problem already on main is a note and goes to the cleanup ticket.
+  if (f.mainUnread) parts.push(`\`main\`'s register couldn't be read (${q(f.mainUnread)}), so every row above counts as this pull request's own.`);
+  if (f.onMainRows?.length)
+    parts.push(
+      `**Register rows already on \`main\` naming a closed ticket** (#789: the pull request leaves them as they are, so each is a \`note\` with \`cause: on-main\`, never \`blocking\`, and needs no follow-up item):\n\n${f.onMainRows.map((s) => `- line ${s.ref.line}, ${s.ref.status}: #${s.ref.ticket} (${s.why}): ${q(s.ref.row.slice(0, 300))}`).join('\n')}`,
+    );
   parts.push(
     f.unclearRows.length
       ? `**Register rows this pull request adds or changes with "Status unclear":**\n\n${f.unclearRows.map((r) => `- ${q(r.trim().slice(0, 300))}`).join('\n')}`

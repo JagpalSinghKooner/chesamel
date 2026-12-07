@@ -138,15 +138,18 @@ export interface Route {
  * Where a Reviewer send-back's findings go (Q1, decision 34): a finding whose
  * `cause` is `design-brief` goes to the Designer's Diary when a Designer
  * ticket blocks the work's ticket; everything else, and every finding when no
- * Designer ticket blocks it, stays with the Role that did the work.
+ * Designer ticket blocks it, stays with the Role that did the work. An
+ * `on-main` finding (#789) goes to no Diary.
  */
 export function routeFindings(o: { findings: Finding[]; workRole: string; workTicket: number; blockers: { number: number; labels: string[] }[] }): Route[] {
   const designers = o.blockers
     .filter((b) => roleOf(b.labels) === 'designer')
     .map((b) => b.number)
     .sort((a, b) => a - b);
-  const brief = designers.length ? o.findings.filter((f) => f.cause === 'design-brief') : [];
-  const work = o.findings.filter((f) => !brief.includes(f));
+  // #789: a problem already on main isn't this work's, so it goes to the cleanup ticket, never a Diary.
+  const findings = o.findings.filter((f) => f.cause !== 'on-main');
+  const brief = designers.length ? findings.filter((f) => f.cause === 'design-brief') : [];
+  const work = findings.filter((f) => !brief.includes(f));
   const routes: Route[] = [];
   if (work.length || !brief.length) routes.push({ role: o.workRole, ticket: o.workTicket, findings: work, briefs: [] });
   if (brief.length) routes.push({ role: 'designer', ticket: designers[0], findings: brief, briefs: designers });

@@ -330,9 +330,14 @@ export async function openItems(gh: Client, origin: Origin, items: FollowUp[]): 
   return plan.tickets.filter((t) => opened[t.key] !== undefined).map((t) => opened[t.key]);
 }
 
+/** #789: each line of a register, trimmed, as `registerRefs` gives a row. */
+const rowSet = (markdown: string) => new Set(markdown.replace(/\r\n/g, '\n').split('\n').map((l) => l.trim()));
+
 /**
  * What the Reviewer matches against the list (#230 item 2): register rows at
- * the head naming a ticket that is closed or closes with this merge, the
+ * the head naming a ticket that is closed or closes with this merge (#789: a
+ * row naming a closed ticket that is already on `main` word for word is listed
+ * apart, as a problem on main the pull request didn't make), the
  * "Status unclear" rows the pull request adds, and `existing` tickets that
  * can't take a comment. Never throws: a failure is named in the section.
  */
@@ -369,16 +374,39 @@ export async function reviewFollowUps(gh: Client, o: { body: string | null; sha:
         if (kids.every((k) => k.number === o.ticket || k.state !== 'open')) closing.set(parent.number, "the ticket's parent, which closes with this merge");
       }
     }
-    let register = '';
-    try {
-      const file = await gh.api<{ content?: string; encoding?: string }>(`/contents/docs/changes-from-live.md?ref=${o.sha}`);
-      register = file.encoding === 'base64' && file.content ? Buffer.from(file.content, 'base64').toString('utf8') : '';
-    } catch (e) {
-      if (status(e) !== 404) throw e;
-    }
-    for (const ref of registerRefs(register)) {
-      const why = closing.get(ref.ticket) ?? ((await stateOf(ref.ticket)) === 'closed' ? 'closed' : null);
-      if (why) facts.staleRows.push({ ref, why });
+    const registerAt = async (ref: string) => {
+      try {
+        const file = await gh.api<{ content?: string; encoding?: string }>(`/contents/docs/changes-from-live.md?ref=${ref}`);
+        return file.encoding === 'base64' && file.content ? Buffer.from(file.content, 'base64').toString('utf8') : '';
+      } catch (e) {
+        if (status(e) !== 404) throw e;
+        return '';
+      }
+    };
+    const register = await registerAt(o.sha);
+    const refs = registerRefs(register);
+    // #789: a row already on main word for word, left as it is, isn't the pull request's work. Read only when a row
+    // names a closed ticket this merge doesn't close; a failed read keeps every row the pull request's, as before.
+    let onMain: Set<string> | null = null;
+    const mainRows = async () => {
+      if (onMain) return onMain;
+      try {
+        onMain = rowSet(await registerAt('main'));
+      } catch (e) {
+        facts.mainUnread = (e as Error).message.slice(0, 200);
+        onMain = new Set();
+      }
+      return onMain;
+    };
+    for (const ref of refs) {
+      const closes = closing.get(ref.ticket);
+      if (closes) {
+        facts.staleRows.push({ ref, why: closes });
+        continue;
+      }
+      if ((await stateOf(ref.ticket)) !== 'closed') continue;
+      if ((await mainRows()).has(ref.row)) (facts.onMainRows ??= []).push({ ref, why: 'closed' });
+      else facts.staleRows.push({ ref, why: 'closed' });
     }
   } catch (e) {
     facts.registerUnread = (e as Error).message.slice(0, 200);

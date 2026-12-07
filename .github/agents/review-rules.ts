@@ -39,6 +39,9 @@ export const COULD_NOT_RUN_MARKER = '<!-- policy-check: could-not-run -->';
 // ---------------------------------------------------------------------------
 // The verdict and its schema (Q1)
 
+/** #789: the `cause` of a problem already on `main` that the pull request doesn't add or change. */
+export const ON_MAIN = 'on-main';
+
 export interface Finding {
   severity: 'blocking' | 'note';
   file: string;
@@ -46,8 +49,12 @@ export interface Finding {
   rule: string;
   problem: string;
   fix: string;
-  /** `design-brief` when the Developer followed the Design Brief and the Brief disagrees with live (#25 Q1, decision 34); else `work`. */
-  cause: 'work' | 'design-brief';
+  /**
+   * `design-brief` when the Developer followed the Design Brief and the Brief disagrees with live (#25 Q1, decision 34);
+   * `on-main` when the problem is already on `main` on lines the pull request doesn't add or change (#789: always a
+   * note, and it goes to the one cleanup ticket); else `work`.
+   */
+  cause: 'work' | 'design-brief' | 'on-main';
 }
 export interface Verdict {
   verdict: 'pass' | 'send_back';
@@ -126,11 +133,16 @@ export function parseVerdict(raw: string | null | undefined, schema: Schema): Pa
   }
   const problems = schemaProblems(value, schema);
   if (problems.length) return { ok: false, problem: `the Reviewer’s output doesn't match the schema: ${problems.slice(0, 5).join('; ')}` };
-  const verdict = value as Verdict;
+  const given = value as Verdict;
+  // #789: a problem already on main is never the pull request's to fix, so an `on-main` finding is always a note.
+  const demoted = given.findings.some((f) => f.cause === ON_MAIN && f.severity === 'blocking');
+  const verdict: Verdict = { ...given, findings: given.findings.map((f) => (f.cause === ON_MAIN ? { ...f, severity: 'note' } : f)) };
   // #171 Q3: a Reviewer that couldn't do a Required step never passes.
   if (verdict.blocked) return { ok: true, verdict, outcome: 'blocked' };
   const blocking = verdict.findings.some((f) => f.severity === 'blocking');
-  return { ok: true, verdict, outcome: verdict.verdict === 'send_back' || blocking ? 'send-back' : 'pass' };
+  // A send_back whose only blocking findings were on main passes (#789); one with no blocking finding at all still sends back.
+  const sendBack = blocking || (verdict.verdict === 'send_back' && !demoted);
+  return { ok: true, verdict, outcome: sendBack ? 'send-back' : 'pass' };
 }
 
 // ---------------------------------------------------------------------------
@@ -451,7 +463,7 @@ export function findingsList(findings: Finding[]): string {
       const where = f.file ? ` \`${quiet(f.file)}${f.line ? `:${f.line}` : ''}\`` : '';
       const rule = f.rule ? ` (${quiet(f.rule)})` : '';
       const fix = f.fix ? `\n  Fix: ${quiet(f.fix)}` : '';
-      const brief = f.cause === 'design-brief' ? ' [caused by the Design Brief]' : '';
+      const brief = f.cause === 'design-brief' ? ' [caused by the Design Brief]' : f.cause === ON_MAIN ? ' [already on main: goes to the cleanup ticket, #789]' : '';
       return `- **${f.severity}**${brief}${where}${rule}: ${quiet(f.problem)}${fix}`;
     })
     .join('\n');
