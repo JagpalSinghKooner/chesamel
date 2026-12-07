@@ -38,6 +38,13 @@ Copying live's exact sizes (ADR-0008 R4) filled the theme with about 113 custom 
    - **Brand colours stay** as Tailwind theme colours (live's exact colours, ADR-0006), trimmed to the ones in use. Motion tokens stay.
    - The style check fails any new custom class or CSS rule not on that list.
 9. **Tests check content and functionality, not pixels** (Project Manager, 7 Dec 2026: "Tests need to be updated to functionality and content & tests for measuring pixels etc will fail so will need to be removed"). A test asserts what must match live (decision 1): words, images, alt text, links, colours, interactions, structure (order, and whether things sit beside each other or stack, checked relatively, never by pixel values), accessibility, SEO and behaviour. Every assertion of a measured size, spacing, position in px, font size or line height is removed, and a spec left with nothing else is deleted. This happens first, before the conversion tickets, so they don't break tests that are going anyway. A new test never asserts a pixel size.
+10. **Edges of the rule** (Project Manager, 7 Dec 2026):
+   - **The Fulldev UI kit** in `src/components/ui/` (ADR-0005) stays as it is, exempt from the rule and the style check, so it can still be updated from upstream. Our own code follows the rule.
+   - **The kit's add-on stylesheets** (`tw-animate-css` and shadcn's base CSS) stay: the kit's menus and dialogs animate with them.
+   - **Aspect ratios** take the nearest common ratio (`aspect-square`, `aspect-video`, `aspect-4/3`, `aspect-3/2`, `aspect-3/4` and the like), not live's exact shapes; images may crop slightly differently from live.
+   - **Stacking order** uses Tailwind's `z-*` steps (`z-0` … `z-50`, `z-auto`), not custom values.
+   - **Inline `style=""` sizes** count as custom styling: they become classes. Sizes JavaScript sets at run time (sliders, the header, the cookie banner) are behaviour, not styling, and stay.
+   - **The scroll reveal and the reduced-motion reset** in `global.css` are interactions live has: they stay, on the style check's named list.
 
 ## Considered options
 
