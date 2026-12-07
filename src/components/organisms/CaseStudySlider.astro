@@ -34,17 +34,20 @@ interface Props {
   id?: string;
   // Marks every card "New", as Our Work's "Latest Work" does (#42).
   markNew?: boolean;
+  // The cards' text panel: light (white, default) or dark (live's Black panel
+  // under white text, on a Pillar and What We Do, #855).
+  panel?: 'light' | 'dark';
   space?: Spacing;
 }
 
-const { caseStudies, heading, eyebrow, text, actions, tone = 'dark', headingLevel = 2, id = 'case-study-slider', markNew = false, space } = Astro.props;
+const { caseStudies, heading, eyebrow, text, actions, tone = 'dark', headingLevel = 2, id = 'case-study-slider', markNew = false, panel = 'light', space } = Astro.props;
 ---
 
 <SliderBand id={`${id}-heading`} heading={heading} eyebrow={eyebrow} text={text} level={headingLevel} actions={actions} tone={tone} space={space} look="box" offWhite={tone === 'dark'} data-component="case-study-slider" data-pagefind-ignore>
   {
     caseStudies.map((caseStudy) => (
       <SliderItem class="md:basis-1/2">
-        <CaseStudyCard caseStudy={caseStudy} headingLevel={below(headingLevel)} tone={tone} isNew={markNew} />
+        <CaseStudyCard caseStudy={caseStudy} headingLevel={below(headingLevel)} tone={tone} panel={panel} isNew={markNew} />
       </SliderItem>
     ))
   }

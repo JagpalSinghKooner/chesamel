@@ -1,40 +1,39 @@
 ---
 // ArrowBox: the square with a ↗ arrow in the corner of a linked card, as on
 // live (#42). Decorative: the card's link carries the name.
-//   tone   soft (default), strong, or on-dark (a dark Blog Post card's, #89),
-//          the box's fill
+//   tone   soft (default), strong, on-dark (a dark Blog Post card's, #89) or
+//          on-dark-card (a Case Study card's dark panel, #855), the box's fill
 //   accentOnHover  takes the card's Pillar accent when the card around it
 //          (a `group` with data-accent) is hovered or focused
+//   primaryOnHover  takes Indigo (`primary`) instead when the card around it
+//          is hovered or focused, as live's Case Study card on a Pillar (#855)
 //   show   always (default), phone (below 768px only) or wide (from 768px only)
 //   size   base (default, 44px) or large (48px, Tailwind's step nearest live's Office card box, ticket 366, ADR-0015)
 //   class  classes for the box, such as the arrow's colour on a dark card
 import Icon from './Icon.astro';
 
 interface Props {
-  tone?: 'soft' | 'strong' | 'on-dark';
+  tone?: 'soft' | 'strong' | 'on-dark' | 'on-dark-card';
   accentOnHover?: boolean;
+  primaryOnHover?: boolean;
   show?: 'always' | 'phone' | 'wide';
   size?: 'base' | 'large';
   class?: string;
 }
 
-const { tone = 'soft', accentOnHover = false, show = 'always', size = 'base', class: className } = Astro.props;
-const tones = { soft: 'bg-arrow-box', strong: 'bg-arrow-box-strong', 'on-dark': 'bg-arrow-box-on-dark' };
+const { tone = 'soft', accentOnHover = false, primaryOnHover = false, show = 'always', size = 'base', class: className } = Astro.props;
+const tones = { soft: 'bg-arrow-box', strong: 'bg-arrow-box-strong', 'on-dark': 'bg-arrow-box-on-dark', 'on-dark-card': 'bg-arrow-box-on-dark-card' };
 const shows = { always: 'grid', phone: 'grid md:hidden', wide: 'hidden md:grid' };
 const sizes = { base: 'size-11', large: 'size-12' };
+const hovers = primaryOnHover
+  ? 'transition-colors duration-300 group-hover:bg-primary group-focus-visible:bg-primary'
+  : accentOnHover && 'transition-colors duration-300 group-hover:bg-pillar group-focus-visible:bg-pillar';
 ---
 
 <span
   aria-hidden="true"
-  class:list={[
-    sizes[size],
-    'shrink-0 place-items-center',
-    shows[show],
-    tones[tone],
-    accentOnHover && 'transition-colors duration-300 group-hover:bg-pillar group-focus-visible:bg-pillar',
-    className,
-  ]}
-  data-arrow-box={accentOnHover ? '' : undefined}
+  class:list={[sizes[size], 'shrink-0 place-items-center', shows[show], tones[tone], hovers, className]}
+  data-arrow-box={accentOnHover || primaryOnHover ? '' : undefined}
 >
   <Icon name="arrow-up-right" class="size-4 rtl:-scale-x-100" />
 </span>

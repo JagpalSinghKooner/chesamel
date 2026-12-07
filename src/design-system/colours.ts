@@ -159,6 +159,7 @@ export const roleGroups: RoleGroup[] = [
       { swatch: 'bg-card-hover-on-dark', use: 'A Podcast card on the dark episode list, hovered (#89)' },
       { swatch: 'bg-arrow-box-on-dark', use: 'The arrow box on a dark Blog Post card at rest (#89), and an Industry step slider’s arrow boxes (ticket 506)' },
       { swatch: 'bg-arrow-box-on-dark-hover', use: 'An Industry step slider’s arrow boxes, hovered (ticket 506)' },
+      { swatch: 'bg-arrow-box-on-dark-card', use: 'The arrow box on a Case Study card’s dark panel at rest (ticket 855); hovered it takes primary' },
     ],
   },
   {
