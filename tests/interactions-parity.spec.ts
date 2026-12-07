@@ -144,9 +144,17 @@ test.describe('Podcast cards', () => {
     await page.goto('/insights/podcasts/');
     const card = page.locator('[data-component="podcast-card"]').first();
     const description = card.locator('[data-description]');
+    // The episodes are a scroll-reveal Section (global.css): while it rises
+    // into place, the card and its text move between two reads, which read
+    // the text 248.18px below the card's top instead of 250 (#817). So bring
+    // it into view, let it finish rising, and read both boxes in one frame.
+    await card.scrollIntoViewIfNeeded();
+    await expect(page.locator('main > *').filter({ has: card })).toHaveAttribute('data-in-view', '');
+    await settle(page);
     const clamped = (await box(description)).height;
     // Positions relative to the card, since focusing may scroll the page.
-    const top = async () => (await box(description)).y - (await box(card)).y;
+    const top = () =>
+      card.evaluate((c) => c.querySelector('[data-description]')!.getBoundingClientRect().top - c.getBoundingClientRect().top);
     const before = await top();
     await card.locator('summary').focus();
     await page.keyboard.press('Enter');
