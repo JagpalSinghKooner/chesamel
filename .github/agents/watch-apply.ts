@@ -45,6 +45,7 @@ import {
   latestRun,
   limitWait,
   mergedComment,
+  mergedTicketOf,
   parseWatch,
   priorityComment,
   prioritySkip,
@@ -70,7 +71,7 @@ const say = (line: string) => {
 type Full = Issue & { created_at: string };
 type Comment = { user: { login: string } | null; created_at: string; body: string | null };
 type Event = { event: string; label?: { name: string }; created_at: string };
-type Pull = { number: number; body: string | null; head: { ref: string }; user: { login: string } | null; merged_at: string | null };
+type Pull = { number: number; body: string | null; head: { ref: string }; user: { login: string } | null; merged_at: string | null; labels?: { name: string }[] };
 
 const comment = (n: number, body: string) => post(`/issues/${n}/comments`, { body });
 const comments = (n: number) => all<Comment>(`/issues/${n}/comments`, 1000);
@@ -100,7 +101,7 @@ async function roleRuns(): Promise<RoleRun[]> {
   return runs;
 }
 
-/** Tickets named by an open agent pull request, and by merged pull requests from the Project Manager or chesamel-bot. */
+/** Tickets named by an open agent pull request, and by merged pull requests from the Project Manager or chesamel-bot (#681: `agent-pr` or a `Ticket:` line). */
 async function pulls() {
   const openPulls = new Set<number>();
   for (const i of (await all<Issue>(`/issues?state=open&labels=${AGENT_PR}`, 200)).filter((i) => i.pull_request)) {
@@ -111,7 +112,7 @@ async function pulls() {
   const merged = new Map<number, { number: number; mergedAt: string }[]>();
   for (const p of await all<Pull>('/pulls?state=closed&sort=updated&direction=desc', 300)) {
     if (!p.merged_at || !isTrusted(p.user?.login)) continue;
-    const t = ticketOf(p.body, p.head.ref);
+    const t = mergedTicketOf(p); // #681: agent-pr or a Ticket: line, never a branch name alone
     if (t) merged.set(t, [...(merged.get(t) ?? []), { number: p.number, mergedAt: p.merged_at }]);
   }
   return { openPulls, merged };
