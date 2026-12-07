@@ -24,9 +24,11 @@ import type { PillarAccent } from '../../data/pillars';
 
 // The `accent` tone needs its Pillar; no other tone takes one. `size` is lg
 // (default) or lg-compact (button.ts).
-type Props = { href: string; back?: boolean; size?: ButtonSize } & ({ tone?: Exclude<ButtonTone, 'accent'>; accent?: never } | { tone: 'accent'; accent: PillarAccent });
+// `arrow="lime"` gives the ↗ live's Lime until hovered, whatever the tone
+// (the closing call to action's outline button, ticket 779).
+type Props = { href: string; back?: boolean; size?: ButtonSize; arrow?: 'lime' } &({ tone?: Exclude<ButtonTone, 'accent'>; accent?: never } | { tone: 'accent'; accent: PillarAccent });
 
-const { href, tone = 'dark', accent, back = false, size = 'lg' } = Astro.props;
+const { href, tone = 'dark', accent, back = false, size = 'lg', arrow: arrowColour } = Astro.props;
 // A label too long for the width wraps rather than pushing the page sideways.
 const brand = ['max-w-full gap-4 duration-300 ease-button', buttonSize(size, tone)];
 // The arrow's colour: live's Lime on the dark and Indigo buttons (the Indigo one's since #44, as live's "Apply for this role" and "Get in Touch"), until hovered.
@@ -43,7 +45,7 @@ const arrows = {
 // before it (order-first) in Indigo, nudging up and left.
 const arrow = back
   ? ['order-first text-emphasis group-hover/button:-translate-x-0.5 group-hover/button:text-current group-focus-visible/button:-translate-x-0.5']
-  : ['group-hover/button:translate-x-0.5 group-focus-visible/button:translate-x-0.5', arrows[tone]];
+  : ['group-hover/button:translate-x-0.5 group-focus-visible/button:translate-x-0.5', arrowColour === 'lime' ? 'text-detail group-hover/button:text-current' : arrows[tone]];
 ---
 
 <Button as="a" href={href} class:list={[brandButton, focusOutline, brand, buttonTones[tone]]} data-accent={accent} data-pagefind-ignore>

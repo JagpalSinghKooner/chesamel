@@ -19,6 +19,6 @@ const { actions = [], gap = '3', class: className } = Astro.props;
 ---
 
 <div class:list={['flex flex-wrap', gaps[gap], className]}>
-  {actions.map((a) => <Button href={a.href} tone={a.tone} size={a.size}>{a.label}</Button>)}
+  {actions.map((a) => <Button href={a.href} tone={a.tone} size={a.size} arrow={a.arrow}>{a.label}</Button>)}
   <slot />
 </div>

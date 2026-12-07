@@ -88,6 +88,9 @@ export interface ButtonAction {
   href: string;
   tone: Exclude<ButtonTone, 'accent'>;
   size?: ButtonSize;
+  // `lime`: the ↗ in live's Lime until hovered, as the closing call to
+  // action's outline button (ticket 779); else the tone's own arrow colour.
+  arrow?: 'lime';
 }
 
 // A content Section's links as buttons. A link may name its own tone, as
@@ -105,10 +108,11 @@ export const viewAllAndTalk = (href: string): ButtonAction[] => [
   { label: 'Let’s Talk', href: '/contact/', tone: 'primary' },
 ];
 
-// The two buttons every closing call to action offers.
+// The two buttons every closing call to action offers, "Let’s Chat" with
+// live's curly apostrophe (ticket 779).
 export const closingActions: ButtonAction[] = [
   { label: 'What We Do', href: '/what-we-do/', tone: 'cta' },
-  { label: "Let's Chat", href: '/contact/', tone: 'outline' },
+  { label: 'Let’s Chat', href: '/contact/', tone: 'outline' },
 ];
 
 // A closing call to action's look (CtaBlock's `tone`): `lime`, live's usual,

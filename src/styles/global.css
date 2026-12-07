@@ -59,6 +59,10 @@
      pointer over live's 0.3s CSS `ease` (`motion.mjs --select=path.USA /`:
      `transition fill 0.3s ease`). */
   --ease-map-dot: ease;
+  /* #779: the closing call to action's lime line is uncovered over live's
+     1200ms CSS `ease` (`motion.mjs --text` on /careers/: `::after left
+     1200ms ease`). */
+  --ease-cta-line: ease;
 }
 
 /*
