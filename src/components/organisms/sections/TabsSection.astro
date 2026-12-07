@@ -83,8 +83,11 @@ const accentOf = (pillar?: PillarSlug) => (pillar ? labelAccents[pillar] : undef
 <noscript>
   <style is:global>
     /*
-      In Tailwind's base layer: its rule hiding [hidden] is !important there,
-      and a layered !important beats any unlayered one.
+      kept: tabs-without-javascript (scripts/check-toolkit.ts). Without
+      JavaScript every panel shows and the tab buttons are left out. In
+      Tailwind's base layer: its rule hiding [hidden] is !important there, and
+      an !important in an earlier layer beats one in a later layer, so a
+      class (in the utilities layer) can't show a hidden panel.
     */
     @layer base {
       [data-tabs] [data-slot='tabs-list'] {

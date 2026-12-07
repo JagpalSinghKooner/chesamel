@@ -214,8 +214,6 @@
   --rule-on-dark: rgb(255 255 255 / 0.1);
   /* Rules above list items and cards on a dark band. */
   --divider-on-dark: rgb(255 255 255 / 0.2);
-  /* Country chips on "Where we are". */
-  --chip-border-on-dark: rgb(255 255 255 / 0.15);
   /* Borders of small controls on dark: Pager, Slider, hero pause, Qatar. */
   --control-border-on-dark: rgb(255 255 255 / 0.4);
   /* The header's controls and menu links, and their hover. */
@@ -437,7 +435,6 @@
   --team-photo-hover: color-mix(in srgb, #7342ff 60%, transparent);
   --rule-on-dark: color-mix(in srgb, #ffffff 10%, transparent);
   --divider-on-dark: color-mix(in srgb, #ffffff 20%, transparent);
-  --chip-border-on-dark: color-mix(in srgb, #ffffff 15%, transparent);
   --control-border-on-dark: color-mix(in srgb, #ffffff 40%, transparent);
   --control-on-dark: color-mix(in srgb, #ffffff 10%, transparent);
   --control-on-dark-hover: color-mix(in srgb, #ffffff 20%, transparent);
@@ -656,7 +653,6 @@
   --color-team-photo-hover: var(--team-photo-hover);
   --color-rule-on-dark: var(--rule-on-dark);
   --color-divider-on-dark: var(--divider-on-dark);
-  --color-chip-border-on-dark: var(--chip-border-on-dark);
   --color-control-border-on-dark: var(--control-border-on-dark);
   --color-control-on-dark: var(--control-on-dark);
   --color-control-on-dark-hover: var(--control-on-dark-hover);

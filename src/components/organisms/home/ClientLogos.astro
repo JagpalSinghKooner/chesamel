@@ -48,9 +48,11 @@ const clients = dark
   <Container class="flex h-32 items-center">
     {/* The logos sit live's 3rem to 5rem apart (6vw between), on Tailwind's
         nearest steps: each item's start padding, and the row pulled back by
-        the same at its start (ADR-0015, no inline style). */}
+        the same at its start (ADR-0015, no inline style). The strip fades out
+        at both ends, as live's: clear at the edges, solid from 8% in to 8%
+        from the end (`mask-x-from-92%`). */}
     <Marquee class="flex w-full items-center gap-4">
-      <MarqueeContent class="mask-fade-x flex-1 *:-ms-12 lg:*:-ms-16 xl:*:-ms-20">
+      <MarqueeContent class="mask-x-from-92% flex-1 *:-ms-12 lg:*:-ms-16 xl:*:-ms-20">
         {
           [0, 1].map((copy) =>
             clients.map((c) => (

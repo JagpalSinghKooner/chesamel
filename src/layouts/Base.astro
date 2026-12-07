@@ -27,10 +27,15 @@ interface Props {
 const { seo } = Astro.props;
 // Cookieless, so it runs for every visitor without consent (#12).
 const beacon = cloudflareBeacon(CLOUDFLARE_WEB_ANALYTICS_TOKEN);
+// <body>'s classes are live's body text: weight 500, 14.44px on phones and
+// 20px from 1024px, line-height 1.5, on Tailwind's nearest steps (ADR-0015).
+// Its colour is the `body` role, which passes WCAG AA at body size in both
+// palettes (ADR-0006). The type styles (Heading 1 to Tag) are Heading's
+// looks, in src/components/lib/heading.ts.
 ---
 
 <!doctype html>
-<html lang="en" data-palette={palette} class={clearOfHeader}>
+<html lang="en" data-palette={palette} class:list={[clearOfHeader, 'font-body']}>
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
@@ -42,7 +47,7 @@ const beacon = cloudflareBeacon(CLOUDFLARE_WEB_ANALYTICS_TOKEN);
       if (!matchMedia('(prefers-reduced-motion: reduce)').matches) document.documentElement.classList.add('motion');
     </script>
   </head>
-  <body>
+  <body class="bg-background text-sm leading-normal font-medium text-foreground lg:text-xl">
     <a
       href="#main"
       class="sr-only z-50 rounded-md bg-panel px-4 py-2 font-semibold text-heading focus:not-sr-only focus:fixed focus:left-4 focus:top-4"

@@ -59,10 +59,54 @@
      pointer over live's 0.3s CSS `ease` (`motion.mjs --select=path.USA /`:
      `transition fill 0.3s ease`). */
   --ease-map-dot: ease;
+
+  /* #94: a Team Member's bio opens and closes by its height, over 300ms
+     `ease` (`ease-read-more`), its content shown until it has closed. */
+  --transition-property-details: block-size, content-visibility;
+
+  /* The brandmark rings (BrandmarkRings): each ring turns once as it comes
+     into view, or (`spin`) for ever, one turn every 8 seconds, every other
+     ring the other way. */
+  --animate-brandmark-turn: brandmark-turn 4.5s cubic-bezier(0.25, 0.6, 0.3, 1) both;
+  --animate-brandmark-turn-reverse: brandmark-turn 4.5s cubic-bezier(0.25, 0.6, 0.3, 1) reverse both;
+  --animate-brandmark-spin: brandmark-spin 8s linear infinite;
+  --animate-brandmark-spin-reverse: brandmark-spin 8s linear infinite reverse;
+
+  /* The homepage hero's sliding word (Hero): out upwards, the next in from
+     below, 0.5s each. */
+  --animate-word-out: word-out 0.5s ease-in forwards;
+  --animate-word-in: word-in 0.5s ease-out;
+
+  @keyframes brandmark-spin {
+    from {
+      transform: rotate(0deg);
+    }
+    to {
+      transform: rotate(360deg);
+    }
+  }
+  @keyframes brandmark-turn {
+    from {
+      transform: rotate(-360deg);
+    }
+    to {
+      transform: rotate(0deg);
+    }
+  }
+  @keyframes word-out {
+    to {
+      transform: translateY(-110%);
+    }
+  }
+  @keyframes word-in {
+    from {
+      transform: translateY(110%);
+    }
+  }
 }
 
 /*
-  Fulldev UI's corners (ADR-0005). --radius is the one setting: 0 keeps every
+  kept: radius. Fulldev UI's corners (ADR-0005). --radius is the one setting: 0 keeps every
   Fulldev building block square. Raise it here to round them all at once.
   Its colour tokens point at roles, in theme.css. There is no .dark theme.
 */
@@ -81,66 +125,84 @@
 }
 
 /*
-  Body text is the `body` role, which passes WCAG AA at body size in both
-  palettes (ADR-0006); `subtle` is only for large text.
+  Everything below is CSS that Tailwind's own classes can't express (ADR-0015
+  decision 8). Each rule is on KEPT_CSS in scripts/check-toolkit.ts, by name
+  and with its reason, and `npm run check:toolkit` refuses any other.
 
-  The rest is Fulldev's base layer (from `add @fulldev/init`), less its
-  a half-strength ring outline on every element: that would swap the browser's focus
-  outline for a faint Indigo one everywhere, which is a visible change and
-  hard to see on Black.
+  The body text's look (the `body` role, weight 500, Tailwind's text-sm and
+  lg:text-xl) is classes on <body>, in src/layouts/Base.astro.
 */
+
+/* kept: border-colour. Fulldev's base layer (from `add @fulldev/init`): every
+   border takes the `border` role unless a class names another. A class
+   reaches only the element it is on, so this can't be one. Fulldev's
+   half-strength ring outline on every element is left out: it would swap the
+   browser's focus outline for a faint Indigo one everywhere. */
 @layer base {
   * {
     @apply border-border;
   }
-  html {
-    @apply font-body;
-  }
-  /* Live's body text: weight 500, 14.44px on phones and 20px from 1024px,
-     line-height 1.5, on Tailwind's nearest steps (ADR-0015). Its colour
-     stays the `body` role (R2). The type styles (Heading 1 to Tag) are
-     Heading's looks, in src/components/lib/heading.ts. */
-  body {
-    @apply bg-background text-foreground text-sm leading-normal font-medium lg:text-xl;
-  }
 }
 
-/* A strip that fades out at both ends, as live's client-logo strip. The mask
-   only uses the gradient's opacity, so black here is not a colour on screen. */
-@utility mask-fade-x {
-  mask-image: linear-gradient(to right, transparent, black 8%, black 92%, transparent);
-}
-
-/* A <details> whose content opens and closes by animating its height, as
-   live's "read full bio" (#94: max-height, 300ms ease). A browser without
-   ::details-content opens it at once. The sitewide reduced-motion rule
-   doesn't reach this pseudo-element, so it turns the transition off itself. */
-@utility details-expand {
-  interpolate-size: allow-keywords;
-  &::details-content {
-    block-size: 0;
-    overflow: hidden;
-    transition: block-size 300ms ease, content-visibility 300ms ease allow-discrete;
-  }
-  &[open]::details-content {
-    block-size: auto;
-  }
-  @media (prefers-reduced-motion: reduce) {
-    &::details-content {
-      transition: none;
-    }
-  }
-}
-
-/* A <summary> drawing its own marker: `list-none` hides the triangle in most
-   browsers, and this hides Safari's (Team Member bio, Podcast "Read more"). */
+/* kept: safari-summary-marker. A <summary> drawing its own marker: `list-none`
+   hides the triangle in most browsers, and this hides Safari's (Team Member
+   bio, Podcast "Read more"). No Tailwind variant reaches
+   ::-webkit-details-marker. */
 @layer base {
   summary.list-none::-webkit-details-marker {
     display: none;
   }
 }
 
-/* Fulldev's base: motion off for visitors who ask for less (from @fulldev/init). */
+/* kept: details-height. A Team Member's bio opens and closes by animating its
+   height to and from `auto` (#94, TeamCard's classes), which needs
+   interpolate-size, a property Tailwind has no class for. */
+@layer base {
+  [data-details-expand] {
+    interpolate-size: allow-keywords;
+  }
+}
+
+/* kept: search-panel. Pagefind's Component UI (SiteSearch) is styled only
+   through its own CSS variables: theme roles for colour and font (ADR-0006),
+   Tailwind's scale for sizes. Live's quiet grey (subtle) is too faint for
+   text this small, so it is `body`, as everywhere (ADR-0006, AA). */
+[data-search-panel] {
+  --pf-font: var(--font-body);
+  --pf-text: var(--heading);
+  --pf-text-secondary: var(--body);
+  --pf-text-muted: var(--body);
+  --pf-background: var(--page);
+  --pf-border: var(--border);
+  --pf-border-focus: var(--border-strong);
+  --pf-hover: var(--panel);
+  /* The matched words: Indigo and bold, clear against the excerpt's grey. */
+  --pf-mark: var(--emphasis);
+  --pf-skeleton: var(--border);
+  --pf-skeleton-shine: var(--page);
+  --pf-outline-focus: var(--focus);
+  --pf-error-bg: var(--page);
+  --pf-error-border: var(--error);
+  --pf-error-text: var(--heading);
+  --pf-error-text-secondary: var(--body);
+  --pf-shadow-sm: none;
+  --pf-border-radius: var(--radius);
+  --pf-input-height: calc(var(--spacing) * 10);
+  --pf-input-font-size: var(--text-lg);
+  --pf-summary-font-size: var(--text-sm);
+  --pf-result-title-font-size: var(--text-base);
+  --pf-result-excerpt-font-size: var(--text-sm);
+  --pf-results-gap: calc(var(--spacing) * 4);
+}
+@media (width >= 64rem) {
+  [data-search-panel] {
+    --pf-result-title-font-size: var(--text-3xl);
+    --pf-result-excerpt-font-size: var(--text-xl);
+  }
+}
+
+/* kept: reduced-motion. Fulldev's base: motion off for visitors who ask for
+   less (from @fulldev/init), on every element at once (ADR-0015 decision 10). */
 @media (prefers-reduced-motion: reduce) {
   *, ::before, ::after {
     animation-duration: 0.01ms !important;
@@ -151,7 +213,7 @@
 }
 
 /*
-  Scroll reveal: Sections fade and rise into place as they come into view, as
+  kept: scroll-reveal (ADR-0015 decision 10). Scroll reveal: Sections fade and rise into place as they come into view, as
   on the live site. The `motion` class is set by the script in Base.astro only
   when JavaScript runs and the visitor has not asked for less motion, so
   without either, everything simply shows.

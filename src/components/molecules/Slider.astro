@@ -86,11 +86,16 @@ const control = box
       focusOutline,
       'static my-0 size-12 shrink-0 justify-center rounded-xs border-0 bg-arrow-box text-heading font-normal shadow-none transition-colors duration-300 ease-card hover:bg-slider-button-hover focus-visible:outline-heading disabled:cursor-default disabled:opacity-100',
     ];
+// Until the carousel starts (the root's `data-ready`, set by the script below,
+// or without JavaScript), the row scrolls natively: sideways, or, in a
+// vertical slider, up and down only.
+const viewportScroll =
+  'group-not-data-ready/carousel:overflow-x-auto group-not-data-ready/carousel:group-data-[orientation=vertical]/carousel:overflow-x-hidden group-not-data-ready/carousel:group-data-[orientation=vertical]/carousel:overflow-y-auto';
 // Live's 16px arrows, mirrored right to left and turned for a vertical slider.
 const arrowClass = 'size-4 rtl:-scale-x-100 group-data-[orientation=vertical]/carousel:rotate-90';
 ---
 
-<Carousel role="group" aria-labelledby={labelledby} aria-label={label} opts={opts} orientation={orientation} class:list={['slider', className]} data-component="slider" data-slider>
+<Carousel role="group" aria-labelledby={labelledby} aria-label={label} opts={opts} orientation={orientation} class={className} data-component="slider" data-slider>
   {/* transition-none (#706): Embla moves the row by its transform and clears
       that transform before it measures again on a resize. Under
       prefers-reduced-motion the global rule gives every property a 0.01ms
@@ -102,7 +107,7 @@ const arrowClass = 'size-4 rtl:-scale-x-100 group-data-[orientation=vertical]/ca
     class:list={['pb-4 transition-none group-data-[orientation=horizontal]/carousel:-ms-6', rowClass]}
     viewportProps={{
       tabindex: 0,
-      class: 'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus lg:group-data-[orientation=vertical]/carousel:h-96',
+      class: ['focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus lg:group-data-[orientation=vertical]/carousel:h-96', viewportScroll].join(' '),
       'data-native-scroll': '',
     }}
   >
@@ -144,16 +149,6 @@ const arrowClass = 'size-4 rtl:-scale-x-100 group-data-[orientation=vertical]/ca
     )
   }
 </Carousel>
-
-<style>
-  /* Until the carousel starts (or without JavaScript), the row scrolls natively. */
-  [data-slider]:not([data-ready]) :global([data-carousel-viewport]) {
-    overflow-x: auto;
-  }
-  [data-slider][data-orientation='vertical']:not([data-ready]) :global([data-carousel-viewport]) {
-    overflow: hidden auto;
-  }
-</style>
 
 <script>
   import type { EmblaCarouselType } from 'embla-carousel';
