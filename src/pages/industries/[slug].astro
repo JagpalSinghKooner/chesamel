@@ -48,17 +48,20 @@ const trail = [home, { label: 'Industries', href: '/industries/' }, { label: tit
     /* Live's one Black band (ticket 506): the "How we work" steps slider at
        its start, the experience text at its end. Stacked below 1280px, the
        slider first; from 1280px side by side, the slider reaching the
-       screen's edge and the text starting at the centre. */
+       screen's edge and the text starting at the centre. Below 1280px the
+       slider starts live's 640px less 45vw in, on Tailwind's step nearest it
+       at each breakpoint (ADR-0015); live's 704px less 50vw from 1280px is 0
+       at 1440px, where live is measured, so it reaches the edge from xl. */
   }
-  <Band labelledby="experience" tone="dark" space="0" class="xl:grid xl:grid-cols-2">
+  <Band labelledby="experience" tone="dark" space="none" class="xl:grid xl:grid-cols-2">
     <div class="flex">
-      <StepSlider label="How we work" steps={steps} class="w-full md:ms-step-slider-start md:w-step-slider xl:ms-step-slider-start-wide xl:w-step-slider-wide" />
+      <StepSlider label="How we work" steps={steps} class="w-full md:ms-72 md:w-step-slider lg:ms-44 xl:ms-0 xl:w-step-slider-wide" />
     </div>
-    <div class="mx-auto max-w-7xl px-5 pt-17.5 pb-17.5 text-muted-on-dark sm:px-6 lg:pb-27.5 xl:mx-0 xl:max-w-none xl:ps-0 xl:pe-16 xl:pt-27.5">
-      <div class="xl:max-w-160">
+    <div class="mx-auto max-w-7xl px-5 pt-16 pb-16 text-muted-on-dark sm:px-6 lg:pb-28 xl:mx-0 xl:max-w-none xl:ps-0 xl:pe-16 xl:pt-28">
+      <div class="xl:max-w-2xl">
         <SectionHeading id="experience" heading={experience.heading} eyebrow={experience.eyebrow} tone="dark" />
-        {/* The first paragraph sits live's 3vw (up to 40px) under the heading (#482), the next 16px under it. */}
-        {experience.paragraphs.map((p, i) => <p class={i === 0 ? 'mt-experience-text' : 'mt-4'}>{p}</p>)}
+        {/* The first paragraph sits under the heading on Tailwind's steps nearest live's 3vw, up to 40px (#482, ADR-0015), the next 16px under it. */}
+        {experience.paragraphs.map((p, i) => <p class={i === 0 ? 'mt-3 md:mt-6 lg:mt-8 xl:mt-10' : 'mt-4'}>{p}</p>)}
         <div class="mt-8"><Button href="/contact/" tone="primary">Let's Chat</Button></div>
       </div>
     </div>

@@ -74,7 +74,7 @@ const link = [brandButton, 'border-border bg-transparent text-heading hover:text
         <ul class="mt-5 grid gap-5">
           {g.links.map((l) => (
             <li>
-              <Button as="a" href={l.href} class:list={[link, 'flex min-h-21.5 items-center gap-5 px-4 py-5 transition-colors hover:bg-panel']}>
+              <Button as="a" href={l.href} class:list={[link, 'flex min-h-20 items-center gap-5 px-4 py-5 transition-colors hover:bg-panel']}>
                 {l.icon && <img src={l.icon} alt="" class="size-11 shrink-0" />}
                 <span class="flex flex-col gap-1">
                   <span class="text-lg leading-snug">{l.label}</span>

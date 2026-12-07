@@ -34,11 +34,11 @@ const beside = !panel && (layout === 'beside' || layout === 'rows');
 
 {
   layout === 'paged' && !panel ? (
-    <Band labelledby={id} tone={bandToneOf[tone]} space="0" data-component="section-cards" data-layout={layout}>
+    <Band labelledby={id} tone={bandToneOf[tone]} space="none" data-component="section-cards" data-layout={layout}>
       {/* Live's partners: the heading, text and buttons on a Black band of their own above the tiles (#67). */}
       <div class={tones.dark}>
         {/* From 768px, as live, the heading and its buttons take 48% and the text the other 52%, centred on each other. */}
-        <Container space="70/110" class="grid md:grid-cols-partners-heading md:items-center">
+        <Container space="section" class="grid md:grid-cols-partners-heading md:items-center">
           <div class="md:pe-12">
             {eyebrow && <p class="mb-3 font-subheading text-muted-on-dark">{eyebrow}</p>}
             <Heading level={2} look="heading-2" id={id} class="text-inverse">{heading}</Heading>
@@ -52,7 +52,7 @@ const beside = !panel && (layout === 'beside' || layout === 'rows');
       </Container>
     </Band>
   ) : image ? (
-    <SplitBand labelledby={id} image={image} photoWidth="wide" endTone={bandToneOf[tone]} space={section.space ?? '60/130'} data-component="section-cards">
+    <SplitBand labelledby={id} image={image} photoWidth="wide" endTone={bandToneOf[tone]} space={section.space ?? 'feature'} data-component="section-cards">
       <SectionHeading id={id} heading={heading} eyebrow={eyebrow} text={text} tone={onTone} textGap="section" />
       <ul class="mt-10 grid gap-10 lg:mt-14">
         {items.map((item) => (
@@ -70,14 +70,14 @@ const beside = !panel && (layout === 'beside' || layout === 'rows');
     </Fragment>
   ) : (
     <Band labelledby={id} tone={bandToneOf[tone]} space={section.space} data-component="section-cards" data-layout={layout}>
-      <Container class:list={[beside && 'grid gap-12 lg:items-center', layout === 'beside' && 'lg:grid-cols-cards-heading lg:gap-22', layout === 'rows' && 'lg:grid-cols-cards-heading-wide lg:gap-36']}>
+      <Container class:list={[beside && 'grid gap-12 lg:items-center', layout === 'beside' && 'lg:grid-cols-cards-heading lg:gap-24', layout === 'rows' && 'lg:grid-cols-cards-heading-wide lg:gap-36']}>
         <div>
           <SectionHeading id={id} heading={heading} eyebrow={eyebrow} text={text} tone={onTone} textGap="section" />
           {actions.length > 0 && <ButtonRow actions={actions} class="mt-8 lg:mt-14" />}
         </div>
         {/* min-w-0: a Slider inside a grid column must not widen it. */}
-        {/* Live's Our Approach steps (`slider`) start 78px under the heading on phones and 139px from 1024px (ticket 274). */}
-        <div class:list={['min-w-0', !beside && (layout === 'slider' ? 'mt-19.5 lg:mt-34.75' : 'mt-10 lg:mt-14')]}>
+        {/* Live's Our Approach steps (`slider`) start 78px under the heading on phones and 139px from 1024px (ticket 274); here Tailwind's nearest steps (ADR-0015). */}
+        <div class:list={['min-w-0', !beside && (layout === 'slider' ? 'mt-20 lg:mt-36' : 'mt-10 lg:mt-14')]}>
           <CardList items={items} layout={layout} tone={onTone} labelledby={id} pagerLabel={`${heading} pages`} />
         </div>
       </Container>

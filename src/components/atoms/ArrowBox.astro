@@ -6,7 +6,7 @@
 //   accentOnHover  takes the card's Pillar accent when the card around it
 //          (a `group` with data-accent) is hovered or focused
 //   show   always (default), phone (below 768px only) or wide (from 768px only)
-//   size   base (default, 44px) or large (46px, live's Office card box, ticket 366)
+//   size   base (default, 44px) or large (48px, Tailwind's step nearest live's Office card box, ticket 366, ADR-0015)
 //   class  classes for the box, such as the arrow's colour on a dark card
 import Icon from './Icon.astro';
 
@@ -21,7 +21,7 @@ interface Props {
 const { tone = 'soft', accentOnHover = false, show = 'always', size = 'base', class: className } = Astro.props;
 const tones = { soft: 'bg-arrow-box', strong: 'bg-arrow-box-strong', 'on-dark': 'bg-arrow-box-on-dark' };
 const shows = { always: 'grid', phone: 'grid md:hidden', wide: 'hidden md:grid' };
-const sizes = { base: 'size-11', large: 'size-11.5' };
+const sizes = { base: 'size-11', large: 'size-12' };
 ---
 
 <span

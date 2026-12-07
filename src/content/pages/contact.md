@@ -8,7 +8,7 @@ title: Get in touch
 hero:
   title: Get in touch
   subtitle: Curious about working with us? We'd love to chat.
-  space: { top: 166/136, bottom: 32/104 }
+  space: { top: hero-tall, bottom: article }
 sections:
   - type: offices
     eyebrow: / our worldwide office locations

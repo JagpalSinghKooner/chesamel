@@ -25,15 +25,12 @@
   */
   --container-7xl: 83rem;
   /*
-    An Insight hero's rings and text from 1024px (#44). At 1440px and wider,
-    live's: rings 920px, 132px past the page's edge and 544px below the
-    hero, and the text column 572px, ending where the rings begin. Between
-    1024 and 1440px the rings scale with the screen (63.89vw is 920px at
-    1440px) and the text column narrows with them, so no text sits on a ring.
+    An Insight hero's text column from 1024px (#44): live's 572px at 1440px
+    and wider, ending where the rings begin; between 1024 and 1440px it
+    narrows with the screen, so no text sits on a ring. Spacing and radius
+    take Tailwind's standard steps (ADR-0015, #753): no spacing or radius
+    token lives here.
   */
-  --spacing-insight-rings: min(57.5rem, 63.89vw);
-  --spacing-insight-rings-out: min(8.25rem, 9.17vw);
-  --spacing-insight-rings-below: min(34rem, 37.78vw);
   --container-insight-text: min(35.75rem, calc(45.28vw - 1.5rem));
 
   /*
@@ -48,13 +45,6 @@
   --container-split-photo-narrow: 42.01%;
   /* A slide that shows the next one peeking in. */
   --container-slide-peek: 85%;
-  /* The page column's left edge from the screen's: the 1280px column
-     centred, or the 24px gutter on narrower screens. */
-  --spacing-page-edge: max(1.5rem, calc((100vw - 80rem) / 2));
-  /* The phone menu: the screen less the header. */
-  --spacing-phone-menu: calc(100vh - 5rem);
-  /* The homepage hero from lg: live's height, or the screen's. */
-  --spacing-home-hero: min(56rem, 100svh);
 
   /* Columns in live's proportions, named by where they're used. */
   --grid-template-columns-approach: 1fr 2fr;
@@ -81,178 +71,45 @@
   --ease-card: ease;
   --transition-property-max-height: max-height;
 
-  /* #87: the header's mega menu, as live's. The 7% gap between the featured
-     buttons and the link grid, and the grid's 7.5px top padding. */
-  --spacing-mega-menu: 7%;
-  --spacing-mega-links: 0.46875rem;
-  /* The open phone menu: the screen under the 73px header. */
-  --spacing-phone-menu-open: calc(100dvh - 4.5625rem);
   /* The header's items, controls and look change on live's CSS `ease` and
      `ease-in-out`. */
   --ease-header: ease;
   --ease-header-control: ease-in-out;
-
-  /* #68: the space between an Our Approach drawing and its text on phones,
-     live's 7.8px at 390px (24px from lg is gap-6). */
-  --spacing-card-icon-phone: 0.4875rem;
 
   /* #94: "read full bio" and its chevron darken on hover on live's CSS `ease`. */
   --ease-read-more: ease;
 
   /* Ticket 229: every button's colours change on live's CSS `ease-in-out`. */
   --ease-button: ease-in-out;
-  /* Ticket 289: the Team Member photo's hover fades on live's CSS `ease`, and
-     its rings sit 8% in and 16% down the photo at 144% of its size, live's
-     24px, 48px and 432px of 300px at 1440 (28, 56 and 503 of 349 at 390). */
+  /* Ticket 289: the Team Member photo's hover fades on live's CSS `ease`. */
   --ease-team-photo: ease;
-  --spacing-team-rings: 144%;
-  --spacing-team-rings-start: 8%;
-  --spacing-team-rings-top: 16%;
-  /* Ticket 381: the header logo's width from lg, which grows with the window
-     as live's: 11% of live's header row (the window less its 5% gutters)
-     below xl, 12.5% of it from xl, where live's gutters stop at 64px, up to
-     160px (`measure.mjs --widths=1024,1100,1280,1366,1440 /what-we-do/`:
-     101, 109, 144, 155 and 160px wide). */
-  --spacing-header-logo: 9.9vw;
-  --spacing-header-logo-wide: min(calc((100vw - 128px) / 8), 160px);
-  /* Ticket 384: the gap above an open role's Apply button, under "/ get
-     started now". Live's grows with the window: the button's top is 43 to 45px
-     under the heading's top to 768px, then 50px at 1024px and 59px at 1440px
-     (`measure.mjs --widths=768,1024,1100,1248,1280,1440,1600,1920
-     /careers/account-director/`: 45, 50, 51, 55, 56, 59, 62 and 67px). Below
-     lg, under the heading's 27.22px line (ticket 383) and live's 16px heading
-     margin, the same slope as from lg, never under 0: 1.5px at 768px. */
-  --spacing-role-apply: max(0px, calc(16px + (100vw - 1440px) * 9 / 416));
-  /* Ticket 383: the Apply button's gap from lg, under the heading's 30px line
-     and live's 16px heading margin: 4px more at 1024px and 13px more at
-     1440px, the line through both.
-     Ticket 408: live's stops growing at 67px from about 1820px
-     (`measure.mjs --widths=1700,1750,1800,1820,1840,1920,2200,2560
-     /careers/account-director/`: 64, 65, 66, 67, 67, 67, 67 and 67px), so
-     the line stops at 21px (30px + 16px + 21px = 67px). */
-  --spacing-role-apply-wide: min(calc(13px + (100vw - 1440px) * 9 / 416), 21px);
-  /* Ticket 392: a light Slider's arrow buttons have live's 1px corners
-     (`border-radius: 1px` on `.custom-swiper-button-next` at 1440 and 390). */
-  --radius-slider-button: 1px;
-  /* Ticket 297: the text under a stacked Section heading. Live pads its h2
-     2vw at the bottom, up to 40px: 7.8px at 390px, 15.36px at 768px,
-     20.48px at 1024px, 28.8px at 1440px, 38.4px at 1920px and 40px at
-     2560px (a Playwright read of the h2's padding-bottom on
-     /services/marketing-engine/, "Our delivery models"). "+ Join us" stops
-     at 24px instead (its h2's margin-bottom: 7.8px at 390px, 24px from
-     1440px). */
-  --spacing-section-text: min(2vw, 2.5rem);
-  --spacing-join-text: min(2vw, 1.5rem);
-  /* Ticket 404: the header nav's start from lg to xl. Live's nav
-     sits at 17.6% of the window (its 5% gutter, the 9.9vw logo and a 3%
-     margin of the 90% row): x 180 at 1024px, 194 at 1100px, 202 at 1149px
-     (`measure.mjs --widths=1024,1100,1149 /what-we-do/`). Ours follows our
-     24px gutter and the same 9.9vw logo, so its margin is the rest. */
-  --spacing-header-nav: calc(7.7vw - 24px);
   /* Ticket 400: the phone breadcrumb's button and strip change on live's CSS
      `ease` (its `duration-300` classes). */
   --ease-breadcrumb: ease;
-  /* Ticket 482: an Industry's experience band ("Helping finance grow") pads
-     its h2 3vw at the bottom, up to 40px: 11.7px at 390px, 23.04px at 768px,
-     30.72px at 1024px and 40px from 1334px (`measure.mjs
-     --widths=390,768,1024,1440,1920 /industries/finance/`, and
-     /industries/energy/ at 390 and 1440). */
-  --spacing-experience-text: min(3vw, 2.5rem);
-  /* Ticket 484: a Pillar's delivery model tile has live's 1px corners
-     (`border-radius: 1px` on `.card.icon-card` at 390, 768, 1024 and 1440). */
-  --radius-delivery-tile: 1px;
-  /* Ticket 483: live's heading rows below 1024px (`measure.mjs
-     --widths=390,640,700,767,768,782,900,1023,1024 /who-we-are/
-     /who-we-are/network/ /who-we-are/our-team/ /culture/`, 6 Dec 2026).
-     A Group Brands heading row (`.seoworks-horizontal-header`) stacks its
-     heading, text and buttons below 768px and puts them side by side from
-     768px, 5vw apart up to 48px: 19.5px at 390px, 32px at 640px, 38.4px at
-     768px, 48px at 1023px. Our Team's intro text sits 5vw under its heading
-     (19.5px, 32px, 38.4px and 51.15px at 390, 640, 768 and 1023px). The
-     full "Join us" band's padding is 60px below 768px and 3vw from 768px
-     (23.5px at 782px, 27px at 900px, 30.7px at 1023px), and from 768px its
-     heading starts 219px in from the gutter, past the disc. In a Group
-     Brands row from 768px live's heading is 27% of the row and its text
-     45% with buttons (162px and 270px at 768px, after shrinking for the
-     183px button; 346px and 576px at 1440px on /who-we-are/), and with no
-     buttons the heading keeps its width and the text is 52% (339px and
-     314px at 768px, 422px and 666px at 1440px on /who-we-are/network/). */
+  /* Ticket 483: in a Group Brands row from 768px live's heading is 27% of the
+     row and its text 45% with buttons; with no buttons the heading keeps its
+     width and the text is 52% (`measure.mjs` on /who-we-are/ and
+     /who-we-are/network/, 6 Dec 2026). */
   --container-heading-row-title: 27%;
   --container-heading-row-text: 45%;
   --container-heading-row-text-alone: 52%;
-  --spacing-heading-row: min(5vw, 3rem);
-  --spacing-intro-text: 5vw;
-  --spacing-join-us-band: 3vw;
-  --spacing-join-us-start: calc(1.5rem + 219px);
-  /* Ticket 493: the dark-look header turns white once the breadcrumb's top is
-     this far from the window's top or less, at every width, as live's script
-     (`getBoundingClientRect().top<=103` on `.seoworks-breadcrumbs`): its
-     desktop header's height, so below lg (a 73px header) it flips 30px before
-     the breadcrumb reaches the header. Read by Header.astro's script. */
-  --spacing-header-flip: 103px;
-  /* Ticket 506: an Industry's "How we work" steps, live's half-image slider
-     on Indigo at the start of the experience band (`measure.mjs
-     --widths=390,768,800,1000,1024,1100,1200,1240,1280,1366,1440,1920
-     /industries/finance/`, 6 Dec 2026). Live stacks the band below 1280px:
-     to 768px the slider is the screen's width; from 800px it is 47.5% of
-     live's 90vw row (42.75vw), 640px - 45vw from the screen's start (x 280
-     and 342px wide at 800px, 179 and 438 at 1024, 100 and 514 at 1200, 82
-     and 531 at 1240). From 1280px it is the start of a row, starting at
-     the screen's edge from 1408px, live's 64px gutter less half of what
-     passes 1280px below that, and 548px wide at 1280px, growing 7px for
-     every 16px to 618px at 1440px, then ending 8% of 1280px (102.4px)
-     short of the centre (x 64 and 548px wide at 1280, 21 and 584 at 1366,
-     0 and 618 at 1440, 0 and 858 at 1920). Its
-     step heading sits 2vw (up to 24px) over the text: 7.8px at 390px,
-     15.36 at 768, 20.48 at 1024, 24 from 1200. The steps fade into each
-     other over live's 0.3s CSS `ease-out` (`motion.mjs --click` on its
-     next arrow: `half-half-slide … transition opacity 300ms ease-out`). */
-  --spacing-step-slider-start: calc(640px - 45vw);
+  /* Ticket 506: an Industry's "How we work" steps slider: from 768px 42.75vw
+     wide, from 1280px the start of a row ending short of the centre
+     (`measure.mjs /industries/finance/`, 6 Dec 2026). The steps fade into
+     each other over live's 0.3s CSS `ease-out`. */
   --container-step-slider: 42.75vw;
-  --spacing-step-slider-start-wide: max(0px, calc(704px - 50vw));
   --container-step-slider-wide: max(calc(43.75vw - 12px), calc(50vw - 6.4rem));
-  --spacing-step-text: min(2vw, 1.5rem);
   --ease-step-fade: ease-out;
-  /* Ticket 555: a Pillar's delivery models band, as live's (a Playwright read
-     of /services/marketing-engine/ at 390, 600, 640, 767, 768, 900, 1000,
-     1023, 1024, 1200, 1280, 1440 and 1600px, 7 Dec 2026). Live's slider
-     (`section.default-color-slider`) sits 32px under the text to 768px,
-     growing evenly to 66px at 1248px (41.35px at 900px, 48.43px at 1000px,
-     50.13px at 1024px, 62.6px at 1200px, 66px from 1280px). The band ends
-     with the tiles and leaves 46px under them to 768px, growing evenly to
-     105px at 1248px (62.21px at 900px, 74.5px at 1000px, 77.45px at 1024px,
-     99.08px at 1200px, 105px from 1280px): its `margin-bottom`. Ours ends
-     with the Slider's 16px row padding, so the band pads the rest. */
-  --spacing-delivery-models-tiles: clamp(2rem, calc(2rem + (100vw - 48rem) * 34 / 480), 4.125rem);
-  --spacing-delivery-models-end: calc(clamp(2.875rem, calc(2.875rem + (100vw - 48rem) * 59 / 480), 6.5625rem) - 1rem);
-  /* Ticket 562: Our Team's intro from 1024px, as live's (a Playwright read of
-     /who-we-are/our-team/ at 768, 1024, 1248, 1300, 1407, 1408 and 1440px,
-     7 Dec 2026). Live's heading and text are a wrapping flex row
-     (`flex-wrap: wrap; align-items: center`), the heading `flex: 0 1 48%`
-     and the text `0 1 47%`, 5vw apart up to 64px both ways (51.2px at
-     1024px, 62.4px at 1248px, 64px from 1280px). They fit on one line only
-     once the row is 1280px wide (1408px on live), centred on each other;
-     narrower, the text wraps under the heading. */
+  /* Ticket 562: Our Team's intro from 1024px, a wrapping row, the heading
+     48% and the text 47% (a Playwright read of /who-we-are/our-team/,
+     7 Dec 2026). */
   --container-intro-row-title: 48%;
   --container-intro-row-text: 47%;
-  --spacing-intro-row: min(5vw, 4rem);
-  /* Ticket 561: from 1024px the full "Join us" band's row keeps live's 3vw
-     of padding above and below, up to 40px (`measure.mjs
-     --widths=1024,1248,1440 /culture/ /careers/ /who-we-are/our-team/`,
-     7 Dec 2026: the text starts 31px under the 256px photo at 1024px, 40px
-     at 1440px, and the band is 428px and 426px tall). */
-  --spacing-join-us-row: min(3vw, 2.5rem);
   /* Ticket 667: What We Do's "Start with an Exploratory Assessment" photo
-     stops short of the centre line, where its text starts: 3vw short from
-     lg, 8vw from xl (`measure.mjs /what-we-do/` with `--widths=1024,1280,1920`
-     and `--widths=1100,1281,1300,1366,1400,1439`, 7 Dec 2026: photo 481,
-     517, 602, 605 and 806px wide at 1024, 1100, 1280, 1440 and 1920px, text
-     at x 512, 550, 640, 720 and 960). Live makes the 8vw change at about
-     1408px (652px at 1400, 604px at 1439); ours makes it at xl (R4). */
+     stops 3vw short of the centre line from lg, 8vw from xl (`measure.mjs
+     /what-we-do/`, 7 Dec 2026). */
   --container-split-photo-short: calc(50% - 3vw);
   --container-split-photo-short-wide: calc(50% - 8vw);
-  --spacing-split-photo-gap: 3vw;
-  --spacing-split-photo-gap-wide: 8vw;
   /* #564: a grey dot on the "Where we are" world map turns Lime under the
      pointer over live's 0.3s CSS `ease` (`motion.mjs --select=path.USA /`:
      `transition fill 0.3s ease`). */
@@ -390,8 +247,9 @@
   }
   /*
     Ticket 455: a Blog Post's body headings are spaced as live's, 30px above
-    and below, and padded 2vw at the bottom, up to 40px, as every live h2
-    (`--spacing-section-text`), so the text after one starts 58.8px under its
+    and below, and padded 2vw at the bottom, up to 40px, as every live h2,
+    each on Tailwind's nearest step at each breakpoint (`sectionTextGap`'s
+    steps, ADR-0015, #753). Live's text after one starts 58.8px under its
     line at 1440px (`measure.mjs --widths=1440,390,1920
     /what-can-programmatic-marketing-do-for-your-business/`: h2 mt 30px mb
     30px; the next text 116px under the heading's top at 1440px,
@@ -403,8 +261,7 @@
   */
   :is([data-blog-body], [data-case-study-body]) h2:not([data-look]),
   :is([data-blog-body], [data-case-study-body]) [data-look="h2"] {
-    margin-block: calc(var(--spacing) * 7.5);
-    padding-bottom: var(--spacing-section-text);
+    @apply my-8 pb-2 md:pb-4 lg:pb-5 xl:pb-6 2xl:pb-8;
   }
   /*
     Ticket 525: a Case Study's first body heading has no space above it, so
@@ -418,15 +275,15 @@
     Ticket 229: an open role's description headings are live's Heading 2 (52px,
     44.58px on phones) with 30px above and below. Blog Posts keep theirs.
     Ticket 412: live pads them 2vw at the bottom, up to 40px, as every h2
-    (`--spacing-section-text`), so the text after one starts 59px under it at
+    (here on `sectionTextGap`'s steps, and 30px on Tailwind's nearest step,
+    ADR-0015, #753), so live's text after one starts 59px under it at
     1440px and 38px at 390px (`measure.mjs --widths=600,768,1024,1280,1920,2560
     /careers/account-director/`: 42, 45.5, 50, 56, 69 and 70px under the
     heading's line).
   */
   .role-body h2:not([data-look]),
   .role-body [data-look="h2"] {
-    margin-block: 1.875rem;
-    padding-bottom: var(--spacing-section-text);
+    @apply my-8 pb-2 md:pb-4 lg:pb-5 xl:pb-6 2xl:pb-8;
     /* Heading 2's text-5xl leading-none (ADR-0015, #752). */
     font-size: var(--text-5xl);
     line-height: 1;
@@ -436,10 +293,10 @@
     follows them, at every width, as live's (`measure.mjs
     /careers/account-director/`: p mb 25px; its list items: below).
     Headings keep their 30px above (the rule before wins). Blog Posts keep
-    theirs.
+    theirs. Here on Tailwind's nearest step (ADR-0015, #753).
   */
   .role-body > p + * {
-    margin-top: calc(var(--spacing) * 6.25);
+    @apply mt-6;
   }
   /*
     Ticket 523: a Blog Post's body paragraphs sit 25px from what comes before
@@ -451,10 +308,11 @@
     Ticket 526: a Case Study's body paragraphs too (`measure.mjs
     /case-studies/the-founders-story-for-google-cloud/`: p mt 25px mb 25px at
     1440px and 390px, its lists starting 25px under the paragraph before).
+    Here on Tailwind's nearest step (ADR-0015, #753).
   */
   :is([data-blog-body], [data-case-study-body]) > p + *,
   :is([data-blog-body], [data-case-study-body]) > * + p {
-    margin-top: calc(var(--spacing) * 6.25);
+    @apply mt-6;
   }
   /*
     Ticket 411: a paragraph after a list sits right under it, as live's

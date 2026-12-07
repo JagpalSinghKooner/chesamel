@@ -48,7 +48,7 @@ const hasSidebar = Astro.slots.has('sidebar');
 <Base seo={seo}>
   <article>
     <InsightHero title={title} pillar={pillar} trail={trail} meta={meta} chips={chips} rings={rings}><slot name="hero" /></InsightHero>
-    <Container width={hasSidebar ? 'wide' : 'narrow'} space="32/104">
+    <Container width={hasSidebar ? 'wide' : 'narrow'} space="article">
       {
         hasSidebar ? (
           <SidebarColumns label={sidebarLabel} spacing={rings === 'role' ? 'role' : 'insight'}>

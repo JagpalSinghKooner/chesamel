@@ -22,12 +22,12 @@ const { name, text, logo, headingLevel = 3 } = Astro.props;
   tabindex="0"
   class:list={[
     focusOutline,
-    'group relative grid h-52.5 place-items-center overflow-hidden border border-border transition-colors duration-300 ease-logo-tile hover:border-inverse focus-visible:border-inverse focus-visible:outline-focus',
+    'group relative grid h-52 place-items-center overflow-hidden border border-border transition-colors duration-300 ease-logo-tile hover:border-inverse focus-visible:border-inverse focus-visible:outline-focus',
   ]}
   data-component="logo-tile"
 >
   {logo && <img src={logo.src} alt={logo.alt} loading="lazy" class="max-w-full" />}
-  <div class="absolute inset-0 bg-band-dark px-5 pt-9.75 opacity-0 transition-opacity duration-300 ease-logo-tile group-hover:opacity-100 group-focus-visible:opacity-100" data-logo-tile-panel>
+  <div class="absolute inset-0 bg-band-dark px-5 pt-10 opacity-0 transition-opacity duration-300 ease-logo-tile group-hover:opacity-100 group-focus-visible:opacity-100" data-logo-tile-panel>
     <Heading level={headingLevel} look="heading-3" class="text-inverse lg:text-5xl">{name}</Heading>
     {text && <p class="mt-4 text-muted-on-dark">{text}</p>}
   </div>

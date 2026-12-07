@@ -37,17 +37,18 @@ const variants = { grid: 'ruled', slider: 'row', beside: 'plain', rows: 'benefit
 const variant = variants[layout];
 // Live's Our Approach steps (`slider`): one at a time 20px apart on phones,
 // one and a half 60px apart from 768px, and two 90px apart from 1024px, so
-// two 595px steps fill its 1280px column (ticket 274). The row is pulled back by
+// two 595px steps fill its 1280px column (ticket 274), here on Tailwind's
+// nearest steps (ADR-0015). The row is pulled back by
 // the same space the slides are pushed in by; `cn` replaces the Slider's own 24px.
 const stepRow =
-  'group-data-[orientation=horizontal]/carousel:-ms-5 md:group-data-[orientation=horizontal]/carousel:-ms-15 lg:group-data-[orientation=horizontal]/carousel:-ms-22.5';
+  'group-data-[orientation=horizontal]/carousel:-ms-5 md:group-data-[orientation=horizontal]/carousel:-ms-16 lg:group-data-[orientation=horizontal]/carousel:-ms-24';
 // Live's Our Approach band ends 8px under its arrow buttons before its own
 // padding starts (158px at 1440px, 88px at 390px, with 150px and 80px of
 // padding), so the steps' Slider carries 8px of its own under the controls
 // (ticket 425). Other light sliders keep theirs flush.
 const stepEnd = 'pb-2';
 const stepSlide =
-  'md:basis-2/3 lg:basis-1/2 group-data-[orientation=horizontal]/carousel:ps-5 md:group-data-[orientation=horizontal]/carousel:ps-15 lg:group-data-[orientation=horizontal]/carousel:ps-22.5';
+  'md:basis-2/3 lg:basis-1/2 group-data-[orientation=horizontal]/carousel:ps-5 md:group-data-[orientation=horizontal]/carousel:ps-16 lg:group-data-[orientation=horizontal]/carousel:ps-24';
 ---
 
 {

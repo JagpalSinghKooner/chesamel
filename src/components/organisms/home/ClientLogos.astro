@@ -44,14 +44,17 @@ const clients = dark
     ];
 ---
 
-<Band label="Clients" tone={dark ? 'light' : 'muted'} space="0" class:list={[dark ? 'bg-logo-strip' : 'border-y border-border']} data-component="client-logos" data-tone={tone}>
-  <Container class="flex h-30 items-center">
-    <Marquee class="flex w-full items-center gap-4" style="--marquee-gap: clamp(3rem, 6vw, 5rem)">
-      <MarqueeContent class="mask-fade-x flex-1">
+<Band label="Clients" tone={dark ? 'light' : 'muted'} space="none" class:list={[dark ? 'bg-logo-strip' : 'border-y border-border']} data-component="client-logos" data-tone={tone}>
+  <Container class="flex h-32 items-center">
+    {/* The logos sit live's 3rem to 5rem apart (6vw between), on Tailwind's
+        nearest steps: each item's start padding, and the row pulled back by
+        the same at its start (ADR-0015, no inline style). */}
+    <Marquee class="flex w-full items-center gap-4">
+      <MarqueeContent class="mask-fade-x flex-1 *:-ms-12 lg:*:-ms-16 xl:*:-ms-20">
         {
           [0, 1].map((copy) =>
             clients.map((c) => (
-              <MarqueeItem aria-hidden={copy === 1 ? 'true' : undefined} class="flex items-center">
+              <MarqueeItem aria-hidden={copy === 1 ? 'true' : undefined} class="flex items-center ps-12 lg:ps-16 xl:ps-20">
                 <img src={c.src} alt={copy === 0 ? c.name : ''} class="h-10 w-auto max-w-40 object-contain" loading="lazy" />
               </MarqueeItem>
             )),

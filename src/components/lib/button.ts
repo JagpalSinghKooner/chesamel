@@ -71,9 +71,8 @@ export const buttonTones = Object.fromEntries(
 // The cookie banner's buttons, the Our Team filter and the Pillar tag.
 export const compactControl = 'px-5 py-3 text-base leading-none';
 
-// A button's size, as on live (ticket 229). Both are 56px tall, padded 18px by
-// 19px, or 17px by 18px inside a 1px border (the `light` and `outline`
-// tones). lg, every content button: 20px text, 18.15px on phones.
+// A button's size, as on live (ticket 229): 56px tall, padded on Tailwind's
+// steps nearest live's (ADR-0015). lg, every content button: 20px text, 18.15px on phones.
 // lg-compact, an open role's "Apply for this role": 16px text, 14.61px on
 // phones.
 export type ButtonSize = 'lg' | 'lg-compact';
@@ -81,7 +80,7 @@ export type ButtonSize = 'lg' | 'lg-compact';
 export const buttonSize = (size: ButtonSize, tone: ButtonTone) => [
   'h-14',
   size === 'lg' ? 'text-lg lg:text-xl leading-none' : 'text-sm lg:text-base leading-none',
-  tone === 'light' || tone === 'outline' ? 'px-4.5 py-4.25' : 'px-4.75 py-4.5',
+  tone === 'light' || tone === 'outline' ? 'px-5 py-4' : 'px-5 py-5',
 ];
 
 export interface ButtonAction {

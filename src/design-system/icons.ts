@@ -111,7 +111,7 @@ export const interfaceIcons = {
   smartphone: outline(Smartphone),
   sun: outline(Sun),
   // Live's own arrow on the Careers "Sorting" control (#69), copied from its
-  // inline SVG: an 8 x 5 chevron, stroked 1.75. Size it w-2 h-1.25.
+  // inline SVG: an 8 x 5 chevron, stroked 1.75. Size it w-2 h-1.5.
   'sort-arrow': outline(SortArrow),
   // Live's own arrows on a light Slider's buttons (ticket 392), copied from
   // its inline SVGs: 16 x 16, stroked 1.75. Size them size-4.

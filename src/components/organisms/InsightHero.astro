@@ -81,9 +81,9 @@ const iconColour = role ? 'text-emphasis' : 'text-subtle';
 <Band
   labelledby={headingId}
   tone="muted"
-  space={{ top: role ? '99/181' : '86/173', bottom: hasMeta ? '40' : '128' }}
+  space={{ top: role ? 'role-hero' : 'insight-hero', bottom: hasMeta ? 'strip' : 'pillars' }}
   layered
-  class="flex min-h-112 flex-col lg:min-h-104"
+  class="flex min-h-96 flex-col"
   data-component="insight-hero"
 >
   {role ? <BrandmarkRings on="role" class={insightRings} /> : pillar && <BrandmarkRings accent={labelAccents[pillar]} class={insightRings} />}

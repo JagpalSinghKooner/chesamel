@@ -20,7 +20,7 @@ const pull = size === 'pull';
 const Text = pull ? 'blockquote' : 'p';
 ---
 
-<div class:list={['flex', pull ? 'flex-col gap-5 lg:relative lg:block lg:ps-26.75' : 'items-start gap-6', className]} data-component="quote-line">
+<div class:list={['flex', pull ? 'flex-col gap-5 lg:relative lg:block lg:ps-28' : 'items-start gap-6', className]} data-component="quote-line">
   <Icon name="quote" class:list={['h-12 w-20 shrink-0', pull && 'lg:absolute lg:start-0 lg:top-0', markClass]} />
   <slot name="lead" />
   <Text class:list={[pull ? 'text-3xl leading-none font-medium lg:text-5xl' : 'pt-1 font-subheading text-xl leading-tight lg:text-2xl']}><slot /></Text>

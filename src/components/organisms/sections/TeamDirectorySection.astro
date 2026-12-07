@@ -44,7 +44,7 @@ const filterButton = [toggleButton, compactControl, 'border-filter-border text-b
   <p class:list={[looks.caption, 'mt-6 scroll-mt-28']} aria-live="polite" tabindex="-1" data-team-count>{members.length} people</p>
   {/* Says "Page n of m" when the Pager changes the page. */}
   <p aria-live="polite" class="sr-only" data-page-status></p>
-  <ul class="mt-6 grid gap-x-6 gap-y-17.5 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+  <ul class="mt-6 grid gap-x-6 gap-y-16 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
     {
       members.map((member) => (
         <li data-teams={member.data.teams.join(' ')}>

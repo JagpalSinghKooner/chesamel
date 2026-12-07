@@ -85,16 +85,19 @@ const featured = (first: boolean, phone = false) => [
 >
   <Container class:list={[headerRow, 'flex items-center justify-between gap-4 lg:justify-start lg:gap-0']}>
     {/* From xl the logo sits in a column as wide as the mega panel's featured
-        column, and the nav starts the panel's 7% gap after it, so the nav lines
-        up with the panel's link grid at x 362, as live's (#87). From lg to xl
-        the nav starts at live's 17.6% of the window instead, x 180 at 1024px
-        (ticket 404, `--spacing-header-nav` in global.css). */}
+        column, and the nav starts the panel's gap after it (the same steps),
+        so the nav lines up with the panel's link grid, as live's (#87). From
+        lg to xl the nav starts near live's 17.6% of the window instead (ticket
+        404). Live's 7% gap and 7.7vw less 24px start, on Tailwind's steps
+        nearest them at each breakpoint (ADR-0015). */}
     <div class="flex shrink-0 xl:w-48">
-      {/* Live's logo: 160px wide (46px tall), 120px (about 35px) below lg,
+      {/* Live's logo: 160px wide (46px tall), 120px (about 35px) below lg
+          (here Tailwind's nearest step, ADR-0015),
           flush with the row's left edge and nothing around it (ticket 271,
           measure.mjs /what-we-do/: `img 80,28 160x46` and `img 20,19 120x35`).
           From lg it grows with the window, as live's, reaching 160px at
-          1408px (ticket 381, the header-logo tokens in global.css). */}
+          1408px (ticket 381), here in Tailwind's steps nearest live's width
+          at each breakpoint (ADR-0015). */}
       {/* Live has one white logo that turns black when its header turns white,
           over the header's 0.3s ease (ticket 291, ticket 290's Brief: `filter:
           brightness(0)`). Every look follows `data-tone`, so the logo fades
@@ -104,13 +107,13 @@ const featured = (first: boolean, phone = false) => [
           chesamel-logo-white.svg). */}
       <a href="/" aria-label="Chesamel home" class="flex shrink-0 rounded-sm focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-inverse group-data-[tone=light]/header:focus-visible:outline-heading">
         <span class="flex transition-all duration-300 ease-header group-data-[tone=light]/header:brightness-0" data-header-logo>
-          <Logo variant="lockup" tone="on-dark" size="w-30 lg:w-header-logo xl:w-header-logo-wide" />
+          <Logo variant="lockup" tone="on-dark" size="w-32 lg:w-24 xl:w-36 2xl:w-40" />
         </span>
       </a>
     </div>
 
-    {/* 17px each side makes it live's 94px wide (measure.mjs / at 390: `widths 120,94`). */}
-    <Button class:list={[...headerControl, headerTint, 'px-4.25 lg:hidden']} aria-expanded="false" aria-controls={menuId} data-menu-toggle>
+    {/* Live's is 94px wide with 17px each side (measure.mjs / at 390: `widths 120,94`); here Tailwind's nearest step (ADR-0015). */}
+    <Button class:list={[...headerControl, headerTint, 'px-4 lg:hidden']} aria-expanded="false" aria-controls={menuId} data-menu-toggle>
       <Icon name="menu" class="size-4" stroke-width={3} />
       Menu
     </Button>
@@ -121,14 +124,17 @@ const featured = (first: boolean, phone = false) => [
         transition height 500ms ease"). Closed, it is invisible, so it is out
         of the tab order and the accessibility tree (R2); visibility waits for
         the shrink to end. Its padding sits on the inner box, so nothing shows
-        at height 0. From lg both boxes are `contents`. */}
+        at height 0. Open, it is the screen's height, so it runs the header's
+        height past the window's foot; the inner box's bottom padding (live's
+        36px plus that 80px, on Tailwind's nearest step, ADR-0015) keeps its
+        last item in view. From lg both boxes are `contents`. */}
     <div
       id={menuId}
-      class="invisible absolute inset-x-0 top-full mt-px h-0 overflow-y-auto bg-surface transition-all duration-500 ease-header data-open:visible data-open:h-phone-menu-open lg:visible lg:contents"
+      class="invisible absolute inset-x-0 top-full mt-px h-0 overflow-y-auto bg-surface transition-all duration-500 ease-header data-open:visible data-open:h-dvh lg:visible lg:contents"
       data-menu
     >
-      <div class="flex min-h-full flex-col justify-between gap-10 px-5 pt-10 pb-9 sm:px-6 lg:contents">
-      <nav aria-label="Main" class="lg:ml-header-nav lg:self-stretch xl:ml-mega-menu">
+      <div class="flex min-h-full flex-col justify-between gap-10 px-5 pt-10 pb-28 sm:px-6 lg:contents">
+      <nav aria-label="Main" class="lg:ml-14 lg:self-stretch xl:ml-20 2xl:ml-24">
         <ul class="flex flex-col gap-5 pr-6 lg:h-full lg:flex-row lg:gap-0 lg:pr-0">
           {
             mainNav.map((section, i) => {
@@ -150,7 +156,7 @@ const featured = (first: boolean, phone = false) => [
                       type="button"
                       class:list={[
                         focusOutline,
-                        'flex size-7.5 shrink-0 cursor-pointer items-center justify-center border border-border text-emphasis transition-colors duration-300 ease-header group-hover/item:border-primary group-hover/item:bg-primary group-hover/item:text-inverse focus-visible:outline-heading',
+                        'flex size-8 shrink-0 cursor-pointer items-center justify-center border border-border text-emphasis transition-colors duration-300 ease-header group-hover/item:border-primary group-hover/item:bg-primary group-hover/item:text-inverse focus-visible:outline-heading',
                       ]}
                       aria-label={section.label}
                       aria-expanded="false"
@@ -167,7 +173,7 @@ const featured = (first: boolean, phone = false) => [
                     type="button"
                     class:list={[
                       focusOutline,
-                      'group hidden cursor-pointer items-center gap-1.25 border-b-2 border-transparent px-2.5 text-base leading-7 font-bold xl:px-5 xl:leading-6 transition-all duration-300 ease-header focus-visible:-outline-offset-2 focus-visible:outline-inverse group-data-[tone=light]/header:focus-visible:outline-heading lg:flex',
+                      'group hidden cursor-pointer items-center gap-1.5 border-b-2 border-transparent px-2.5 text-base leading-7 font-bold xl:px-5 xl:leading-6 transition-all duration-300 ease-header focus-visible:-outline-offset-2 focus-visible:outline-inverse group-data-[tone=light]/header:focus-visible:outline-heading lg:flex',
                       'hover:border-primary hover:text-primary aria-expanded:border-primary aria-expanded:text-primary',
                     ]}
                     aria-expanded="false"
@@ -186,7 +192,7 @@ const featured = (first: boolean, phone = false) => [
                     class="invisible max-h-0 overflow-hidden transition-all duration-300 ease-header data-open:visible lg:absolute lg:inset-x-0 lg:top-full lg:max-h-none lg:overflow-visible lg:bg-panel lg:opacity-0 lg:duration-100 lg:data-open:opacity-100 lg:data-open:duration-700"
                     data-nav-panel
                   >
-                    <div class="lg:mx-auto lg:flex lg:max-w-7xl lg:gap-mega-menu lg:px-6 lg:py-10">
+                    <div class="lg:mx-auto lg:flex lg:max-w-7xl lg:gap-16 lg:px-6 lg:py-10 xl:gap-20 2xl:gap-24">
                       <div class="hidden lg:flex lg:w-48 lg:shrink-0 lg:flex-col lg:gap-2.5">
                         {section.featured.map((link, k) => (
                           <Button as="a" href={link.href} class:list={[...featured(k === 0), 'border border-border px-6 py-4 text-base leading-none font-bold']}>
@@ -195,14 +201,14 @@ const featured = (first: boolean, phone = false) => [
                           </Button>
                         ))}
                       </div>
-                      <ul class="flex flex-col gap-2 pt-5 lg:grid lg:flex-1 lg:grid-cols-3 lg:pt-mega-links">
+                      <ul class="flex flex-col gap-2 pt-5 lg:grid lg:flex-1 lg:grid-cols-3 lg:pt-2">
                         {section.links.map((link) => (
                           <li>
                             <a
                               href={link.href}
                               class:list={[
                                 focusOutline,
-                                'flex min-h-7.5 items-center text-base leading-none font-semibold text-heading transition-colors duration-300 ease-header hover:text-primary focus-visible:outline-heading lg:text-xl',
+                                'flex min-h-8 items-center text-base leading-none font-semibold text-heading transition-colors duration-300 ease-header hover:text-primary focus-visible:outline-heading lg:text-xl',
                               ]}
                             >
                               {link.label}
@@ -234,9 +240,9 @@ const featured = (first: boolean, phone = false) => [
             link and "Let’s Talk" 16px either side; from xl 12px apart and 19px
             either side, 285px (ticket 503: live's `navigation-extras` is `gap
             4px`, Qatar `pad 14px 16px` at 1024px and `gap 12px`, `pad 14px
-            19px` at 1280px). */}
+            19px` at 1280px; padding on Tailwind's nearest step, ADR-0015). */}
         <div class="flex items-center justify-end gap-5 lg:ml-auto lg:gap-1 xl:gap-3">
-          <Button as="a" href={qatarLink.href} class:list={[...headerControl, headerMenuTint, 'gap-5 px-4.75 font-semibold lg:px-4 xl:px-4.75']}>
+          <Button as="a" href={qatarLink.href} class:list={[...headerControl, headerMenuTint, 'gap-5 px-5 font-semibold lg:px-4 xl:px-5']}>
             {qatarLink.label}
             <Icon name="arrow-up-right" class="size-3 shrink-0" stroke-width={3} />
           </Button>
@@ -246,7 +252,7 @@ const featured = (first: boolean, phone = false) => [
             href={contactLink.href}
             class:list={[
               ...headerControl,
-              'rounded-md border-0 bg-primary px-4.75 font-semibold lg:px-4 xl:px-4.75 text-inverse hover:bg-transparent hover:text-heading focus-visible:bg-transparent focus-visible:text-heading focus-visible:outline-focus',
+              'rounded-md border-0 bg-primary px-5 font-semibold lg:px-4 xl:px-5 text-inverse hover:bg-transparent hover:text-heading focus-visible:bg-transparent focus-visible:text-heading focus-visible:outline-focus',
               'lg:group-data-[tone=dark]/header:hover:bg-panel lg:group-data-[tone=dark]/header:focus-visible:bg-panel lg:group-data-[tone=dark]/header:focus-visible:outline-inverse',
             ]}
           >
@@ -394,10 +400,12 @@ const featured = (first: boolean, phone = false) => [
       });
     }
 
-    // Dark: white once the breadcrumb's top is `--spacing-header-flip` (103px)
-    // from the window's top or less, at every width, as live's script does
-    // (ticket 493): at lg and up that is the header's foot; below lg, under
-    // the 73px header, it is 30px before the breadcrumb reaches the header.
+    // Dark: white once the breadcrumb's top is `flipLine` (103px) from the
+    // window's top or less, at every width, as live's script does (ticket
+    // 493): live's desktop header's height, so below lg it flips before the
+    // breadcrumb reaches the header. A run-time size, so it lives here, not in
+    // the theme (ADR-0015 decision 10).
+    const flipLine = '103px';
     // An IntersectionObserver, not a scroll listener, watches a still marker
     // running from the top of the page to the breadcrumb: while any of it
     // shows below that line the header is dark. The marker is in view when
@@ -422,8 +430,7 @@ const featured = (first: boolean, phone = false) => [
       let watched = '';
       const watch = () => {
         const height = `${layoutTop(breadcrumb)}px`;
-        const line = getComputedStyle(document.documentElement).getPropertyValue('--spacing-header-flip').trim();
-        const margin = `-${line} 0px 0px 0px`;
+        const margin = `-${flipLine} 0px 0px 0px`;
         if (height + margin === watched) return;
         watched = height + margin;
         marker.style.height = height;

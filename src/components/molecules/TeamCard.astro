@@ -41,14 +41,14 @@ const iconButton = [focusOutline, 'grid size-14 place-items-center bg-icon-butto
 
 <Card as="article" class:list={[brandCard, 'h-full gap-10 text-body']} data-component="team-card">
   <div class="group/photo relative overflow-hidden border border-border-strong transition-colors duration-300 ease-team-photo hover:bg-team-photo-hover" data-team-photo>
-    <BrandmarkRings on="photo" spin class="pointer-events-none absolute start-team-rings-start top-team-rings-top size-team-rings opacity-0 transition-opacity duration-300 ease-team-photo group-hover/photo:opacity-100" />
+    <BrandmarkRings on="photo" spin class="pointer-events-none absolute start-1/12 top-1/6 size-7/5 opacity-0 transition-opacity duration-300 ease-team-photo group-hover/photo:opacity-100" />
     <img src={photo.src} alt="" loading="lazy" class="relative aspect-square w-full object-cover" />
     {
       (linkedin || email) && (
         <div class="absolute start-3 bottom-3 flex gap-2.5">
           {linkedin && (
             <a href={linkedin} rel="noopener" target="_blank" aria-label={`LinkedIn profile of ${name} (opens in a new tab)`} class:list={iconButton}>
-              <Icon name="linkedin" class="size-5.5" />
+              <Icon name="linkedin" class="size-6" />
             </a>
           )}
           {email && (
@@ -66,9 +66,9 @@ const iconButton = [focusOutline, 'grid size-14 place-items-center bg-icon-butto
     {
       hasBio && (
         <details class="details-expand mt-5">
-          <summary class:list={[focusOutline, 'group/summary flex w-fit cursor-pointer list-none items-center gap-3.75 text-base leading-none font-medium transition-colors duration-300 ease-read-more hover:text-button-light-hover-foreground focus-visible:outline-focus']}>
+          <summary class:list={[focusOutline, 'group/summary flex w-fit cursor-pointer list-none items-center gap-4 text-base leading-none font-medium transition-colors duration-300 ease-read-more hover:text-button-light-hover-foreground focus-visible:outline-focus']}>
             read full bio<span class="sr-only"> of {name}</span>
-            <Icon name="bio-chevron" class="h-1.25 w-2 text-subtle transition-colors duration-300 ease-read-more group-hover/summary:text-button-light-hover-foreground" />
+            <Icon name="bio-chevron" class="h-1.5 w-2 text-subtle transition-colors duration-300 ease-read-more group-hover/summary:text-button-light-hover-foreground" />
           </summary>
           <Prose class="pt-4"><Content /></Prose>
         </details>

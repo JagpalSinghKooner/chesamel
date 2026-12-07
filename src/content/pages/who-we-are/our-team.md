@@ -18,7 +18,7 @@ sections:
       - { label: Careers, href: /careers/ }
   - type: insights
     heading: Latest Insights
-    space: { top: 80/150, bottom: "60" }
+    space: { top: wide, bottom: short }
   - type: logos
   - type: cta
     heading: Want to transform your business?

@@ -19,7 +19,7 @@
 // 62px, 84px and 95px apart with the counter centred between, centred
 // on phones and in line with the text from 768px, 25px (17px from 768px)
 // under the tallest step's text, and 40px (60px from 768px) above the
-// slider's foot.
+// slider's foot. Each is drawn on Tailwind's nearest step (ADR-0015).
 //
 // Props:
 //   label    names the slider, a group
@@ -40,12 +40,12 @@ interface Props {
 
 const { label, steps, level = 3, class: className } = Astro.props;
 // The text and the controls start the same distance in from the slide's edge.
-const inset = 'px-10 md:px-15 lg:px-20 xl:px-23.75';
+const inset = 'px-10 md:px-16 lg:px-20 xl:px-24';
 // Live's boxes: 10% grey at rest, 20% hovered, over 0.3s `ease`. The disabled
 // end looks the same, as live's.
 const control = [
   focusOutline,
-  'grid size-8.75 shrink-0 place-items-center rounded-slider-button bg-arrow-box-on-dark text-inverse transition-colors duration-300 ease-card hover:bg-arrow-box-on-dark-hover focus-visible:outline-inverse disabled:cursor-default md:size-10 lg:size-11.5',
+  'grid size-9 shrink-0 place-items-center rounded-xs bg-arrow-box-on-dark text-inverse transition-colors duration-300 ease-card hover:bg-arrow-box-on-dark-hover focus-visible:outline-inverse disabled:cursor-default md:size-10 lg:size-12',
 ];
 const arrow = 'size-4 rtl:-scale-x-100';
 ---
@@ -55,9 +55,9 @@ const arrow = 'size-4 rtl:-scale-x-100';
     {
       steps.map((step, i) => (
         <li class="flex w-full shrink-0 snap-start flex-col transition-opacity duration-300 ease-step-fade group-data-ready/steps:col-start-1 group-data-ready/steps:row-start-1 data-inactive:pointer-events-none data-inactive:opacity-0 motion-reduce:transition-none" data-step>
-          <img src={step.image.src} alt={step.image.alt} loading="lazy" class="h-75 w-full object-cover md:h-87.25 lg:h-81.75 xl:h-89.75" />
-          <div class:list={[inset, 'pt-10 md:pt-15']}>
-            <Heading level={level} look="heading-3" class="mb-step-text text-2xl leading-none text-inverse lg:text-3xl">
+          <img src={step.image.src} alt={step.image.alt} loading="lazy" class="h-72 w-full object-cover md:h-80 xl:h-96" />
+          <div class:list={[inset, 'pt-10 md:pt-16']}>
+            <Heading level={level} look="heading-3" class="mb-2 text-2xl md:mb-4 lg:mb-5 xl:mb-6 leading-none text-inverse lg:text-3xl">
               <span aria-hidden="true" class="me-3 text-xl leading-none font-medium text-label-on-indigo" data-pagefind-ignore>
                 /&nbsp;{String(i + 1).padStart(2, '0')}
               </span>
@@ -69,9 +69,9 @@ const arrow = 'size-4 rtl:-scale-x-100';
       ))
     }
   </ol>
-  <div class:list={[inset, 'mt-6.25 flex items-center justify-center pb-10 md:mt-4.25 md:justify-start md:pb-15']} data-controls hidden>
+  <div class:list={[inset, 'mt-6 flex items-center justify-center pb-10 md:mt-4 md:justify-start md:pb-16']} data-controls hidden>
     <button type="button" aria-label="Previous" class:list={control} data-previous><Icon name="slider-previous" class={arrow} /></button>
-    <p class="w-15.5 text-center text-base leading-none font-medium text-body-on-indigo tabular-nums md:w-21 lg:w-23.75 lg:text-xl" aria-live="polite" data-slide-count data-pagefind-ignore></p>
+    <p class="w-16 text-center text-base leading-none font-medium text-body-on-indigo tabular-nums md:w-20 lg:w-24 lg:text-xl" aria-live="polite" data-slide-count data-pagefind-ignore></p>
     <button type="button" aria-label="Next" class:list={control} data-next><Icon name="slider-next" class={arrow} /></button>
   </div>
 </div>

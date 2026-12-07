@@ -11,11 +11,11 @@
 // clicks.
 //
 // First and previous are left out on page 1, next and last on the last page,
-// and the current page carries aria-current="page". Square 42px controls (live's) with
+// and the current page carries aria-current="page". Square 44px controls (Tailwind's step nearest live's 42px, ADR-0015) with
 // a 60% Medium Grey border; the current page is Indigo.
 //
 // `look="arrows"` (#67) is live's Our Partner Brands Pager, for a button
-// Pager only: previous, the page numbers and next, square 46px controls with
+// Pager only: previous, the page numbers and next, square 48px controls (nearest live's 46px) with
 // the body's size of number and a light border, 48px under the list. Previous and next
 // always show, and are disabled on the first and last page.
 import Icon from '../atoms/Icon.astro';
@@ -45,7 +45,7 @@ const control = [
   focusOutline,
   'grid place-items-center border transition-colors duration-300',
   // The arrows look's numbers take the body's size: 14.44px on phones, 20px from 1024px.
-  arrows ? 'size-11.5 font-medium' : 'size-10.5 text-base font-semibold',
+  arrows ? 'size-12 font-medium' : 'size-11 text-base font-semibold',
   arrows
     ? 'aria-[current=page]:border-primary aria-[current=page]:bg-primary aria-[current=page]:text-page'
     : 'aria-[current=page]:border-primary aria-[current=page]:bg-primary aria-[current=page]:text-inverse',

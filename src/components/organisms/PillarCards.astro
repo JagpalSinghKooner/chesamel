@@ -12,7 +12,7 @@
 //
 // The introduction comes first in the page, so its heading leads the cards'
 // names; from 1024px the cards move to its left, as on live (#43). Its text
-// sits live's 2vw up to 40px under the heading (`mt-section-text`, #481).
+// sits live's 2vw up to 40px under the heading (`sectionTextGap`, #481).
 // From 1024px the cards take live's 58% of the row and the text its 35%,
 // the 7% left between them (`grid-cols-pillars` and `justify-between`, #543),
 // so the text starts at live's x (912px at 1440px).
@@ -29,6 +29,7 @@ import ButtonRow from '../molecules/ButtonRow.astro';
 import { brandCard } from '../lib/card';
 import { focusOutline } from '../lib/button';
 import { below, type HeadingLevel } from '../lib/heading';
+import { sectionTextGap } from '../lib/section-heading';
 import { pillars } from '../../data/pillars';
 
 interface Props {
@@ -39,11 +40,11 @@ interface Props {
 const { headingLevel = 2, id = 'how-we-add-value' } = Astro.props;
 ---
 
-<Band labelledby={id} tone="muted" space="126" data-component="pillar-cards">
+<Band labelledby={id} tone="muted" space="pillars" data-component="pillar-cards">
   <Container class="grid gap-12 lg:grid-cols-pillars lg:items-center lg:justify-between">
     <div>
       <Heading level={headingLevel} look="heading-2" id={id}>How we add value</Heading>
-      <p class="mt-section-text max-w-md">
+      <p class:list={[sectionTextGap, 'max-w-md']}>
         We’re a Business Transformation Consultancy providing end-to-end solutions through human ingenuity and advanced
         technology to drive positive change for a better future.
       </p>
@@ -63,13 +64,13 @@ const { headingLevel = 2, id = 'how-we-add-value' } = Astro.props;
                 class:list={[
                   brandCard,
                   focusOutline,
-                  'group h-full flex-row items-center gap-5 border border-border-soft px-4 py-4.5 text-heading transition-colors duration-300 focus-visible:outline-focus md:aspect-square md:flex-col md:justify-center md:text-center',
+                  'group h-full flex-row items-center gap-5 border border-border-soft px-4 py-5 text-heading transition-colors duration-300 focus-visible:outline-focus md:aspect-square md:flex-col md:justify-center md:text-center',
                   'hover:border-pillar-fill hover:bg-pillar-fill hover:text-on-pillar-fill focus-visible:border-pillar-fill focus-visible:bg-pillar-fill focus-visible:text-on-pillar-fill',
                 ]}
                 data-component="pillar-card"
                 data-accent={p.accent}
               >
-                <img src={p.icon} alt="" width="100" height="100" loading="lazy" class="m-2.5 size-12 shrink-0 md:m-3 md:size-19" />
+                <img src={p.icon} alt="" width="100" height="100" loading="lazy" class="m-2.5 size-12 shrink-0 md:m-3 md:size-20" />
                 <hgroup class="grow md:grow-0">
                   <Heading level={below(headingLevel)} class="text-lg font-semibold">{p.label}</Heading>
                   <p class="text-sm leading-normal font-normal text-current sr-only md:group-hover:not-sr-only md:group-hover:mt-2 md:group-focus-visible:not-sr-only md:group-focus-visible:mt-2">{p.summary}</p>

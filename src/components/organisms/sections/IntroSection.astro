@@ -27,6 +27,7 @@ import QuoteLine from '../../molecules/QuoteLine.astro';
 import SectionHeading from '../../molecules/SectionHeading.astro';
 import SplitBand from '../../molecules/SplitBand.astro';
 import { bandToneOf } from '../../lib/layout';
+import { headingRowGap, sectionTextGap } from '../../lib/section-heading';
 import { linkTones } from '../../lib/button';
 import { onBand, textOn } from '../../lib/tone';
 import type { Section } from '../../../content/page-schemas';
@@ -50,7 +51,7 @@ const rings = tone === 'indigo' && layout === 'row';
 const headingRow = layout === 'row' && !rings;
 const columns = {
   split: 'gap-6 lg:grid-cols-intro lg:gap-24',
-  row: headingRow ? 'gap-heading-row md:grid-flow-col md:auto-cols-fr md:items-center' : 'gap-6 lg:grid-flow-col lg:auto-cols-fr lg:items-center lg:gap-12',
+  row: headingRow ? `${headingRowGap} md:grid-flow-col md:auto-cols-fr md:items-center` : 'gap-6 lg:grid-flow-col lg:auto-cols-fr lg:items-center lg:gap-12',
   stacked: 'gap-6',
   centred: 'gap-6 max-w-3xl justify-items-center text-center',
 };
@@ -80,7 +81,7 @@ const columns = {
       photoWidth="narrow"
       photoFirst={imageSide === 'end'}
       {...(imageSide === 'start' ? { endTone: bandTone } : { startTone: bandTone })}
-      space={section.space ?? '60/130'}
+      space={section.space ?? 'feature'}
       data-component="section-intro"
     >
       <SectionHeading id={id} heading={heading} eyebrow={eyebrow} tone={headingTone} />
@@ -88,18 +89,19 @@ const columns = {
           first paragraph live's 46px under the heading at every width (#482), and
           what follows each paragraph (the next one, the button) live's 43px under it
           (#544); Systango's partnership (photo at the start) sits its first paragraph
-          live's 2vw under the heading (`mt-section-text`, #545) and keeps its other gaps. */}
+          live's 2vw under the heading (`sectionTextGap`, #545) and keeps its other gaps.
+          The px gaps sit on Tailwind's nearest steps (ADR-0015). */}
       {paragraphs.map((p, i) => (
-        <p class:list={[imageSide === 'start' ? (i === 0 ? 'mt-section-text' : 'mt-6 lg:mt-10') : i === 0 ? 'mt-11.5' : 'mt-10.75', text]}>{p}</p>
+        <p class:list={[imageSide === 'start' ? (i === 0 ? sectionTextGap : 'mt-6 lg:mt-10') : i === 0 ? 'mt-12' : 'mt-11', text]}>{p}</p>
       ))}
-      {actions.length > 0 && <ButtonRow actions={actions} class={imageSide === 'start' ? 'mt-10 lg:mt-11' : 'mt-10.75'} />}
+      {actions.length > 0 && <ButtonRow actions={actions} class={imageSide === 'start' ? 'mt-10 lg:mt-11' : 'mt-11'} />}
     </SplitBand>
   )
 }
 {
   !panel && !image && (
-    <Band labelledby={id} tone={bandTone} space={section.space ?? (tone === 'indigo' ? '55/70' : undefined)} layered={rings} data-component="section-intro">
-      {rings && <BrandmarkRings on="brand" class="absolute -start-42 -top-20 -z-10 size-175" />}
+    <Band labelledby={id} tone={bandTone} space={section.space ?? (tone === 'indigo' ? 'indigo' : undefined)} layered={rings} data-component="section-intro">
+      {rings && <BrandmarkRings on="brand" class="absolute -start-44 -top-20 -z-10 aspect-square w-2xl" />}
       <Container class:list={['grid', columns[layout]]}>
         <div>
           <SectionHeading id={id} heading={heading} eyebrow={eyebrow} tone={headingTone} />

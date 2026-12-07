@@ -42,7 +42,7 @@ type Props = Omit<HTMLAttributes<'section'>, 'aria-labelledby' | 'aria-label'> &
   align?: 'center' | 'start';
 } & ({ labelledby: string; label?: never } | { label: string; labelledby?: never });
 
-const { startTone = 'light', endTone = 'light', space = '70/110', image, imageSide = 'start', photoWidth = 'half', photoFirst = false, align = 'center', labelledby, label, ...rest } = Astro.props;
+const { startTone = 'light', endTone = 'light', space = 'section', image, imageSide = 'start', photoWidth = 'half', photoFirst = false, align = 'center', labelledby, label, ...rest } = Astro.props;
 // A photo narrower than half: the content half takes the rest of the row.
 const photoWidths = {
   half: '',
@@ -57,15 +57,22 @@ const narrowPhoto = image && photoWidth !== 'half';
 const photoOrder = [photoFirst && 'order-first', imageSide === 'start' ? 'lg:order-first' : photoFirst && 'lg:order-none'];
 const name = labelledby ? { labelledby } : { label: label! };
 
-// Content keeps to its half of the 1280px column: 640px wide at most, set
-// against the centre line on wide screens and against the gutter below.
-// Beside a photo narrower than half, the start half is wider than 640px, so
-// its content starts at the page column's edge instead (live's). Beside a
-// short photo, the end half's content starts on the centre line, past the
-// photo's gap, and ends at the page column's edge (#667).
+// Content keeps to its half of the page column: `max-w-2xl` at most
+// (live's 640px on Tailwind's scale, ADR-0015), set against the centre line
+// on wide screens and against the gutter below. Beside a photo narrower than
+// half, the start half is wider than that, so its content starts near the
+// page column's edge instead (live's). Beside a short photo, the end half's
+// content starts on the centre line, past the photo's gap, and ends near the
+// page column's edge (#667). Live's edge (the 24px gutter, or half of what
+// passes 1280px) and gap (3vw, 8vw from 1280px) are fluid; here each is
+// Tailwind's step nearest it at each breakpoint, the edge from xl at 1440px,
+// the width live is measured at (80px), so the list beside What We Do's
+// short photo still wraps two to a row there (#667).
+const pageEdgeStart = 'lg:ps-6 xl:ps-20 2xl:ps-32';
+const pageEdgeEnd = 'lg:pe-6 xl:pe-20 2xl:pe-32';
 const half = {
-  start: [narrowPhoto ? 'lg:ps-page-edge lg:pe-12' : 'lg:ms-auto lg:max-w-160 lg:pe-12', gutters],
-  end: [photoWidth === 'short' ? 'lg:ps-split-photo-gap xl:ps-split-photo-gap-wide lg:pe-page-edge' : 'lg:me-auto lg:max-w-160 lg:ps-6', gutters],
+  start: [narrowPhoto ? [pageEdgeStart, 'lg:pe-12'] : 'lg:ms-auto lg:max-w-2xl lg:pe-12', gutters],
+  end: [photoWidth === 'short' ? ['lg:ps-8 xl:ps-24', pageEdgeEnd] : 'lg:me-auto lg:max-w-2xl lg:ps-6', gutters],
 };
 const content = (side: 'start' | 'end') => [
   [tones[side === 'start' ? startTone : endTone], 'flex', align === 'center' ? 'items-center' : 'items-start'],
@@ -75,7 +82,7 @@ const [startBox, startInner] = content('start');
 const [endBox, endInner] = content('end');
 ---
 
-<Band {...name} space="0" class:list={narrowPhoto ? 'flex flex-col lg:flex-row' : 'grid lg:grid-cols-2'} {...rest}>
+<Band {...name} space="none"class:list={narrowPhoto ? 'flex flex-col lg:flex-row' : 'grid lg:grid-cols-2'} {...rest}>
   {
     image ? (
       <>
@@ -85,8 +92,8 @@ const [endBox, endInner] = content('end');
             <slot />
           </div>
         </div>
-        {/* On phones live's photo is 466px tall, under the content or above it. */}
-        <div class:list={['relative min-h-116.5 lg:min-h-full', photoWidths[photoWidth], narrowPhoto && 'lg:shrink-0', photoOrder]}>
+        {/* On phones live's photo is 466px tall (here Tailwind's tallest step, ADR-0015), under the content or above it. */}
+        <div class:list={['relative min-h-96 lg:min-h-full', photoWidths[photoWidth], narrowPhoto && 'lg:shrink-0', photoOrder]}>
           <img src={image.src} alt={image.alt} loading="lazy" class="absolute inset-0 size-full object-cover" />
         </div>
       </>

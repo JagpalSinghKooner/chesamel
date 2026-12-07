@@ -10,11 +10,11 @@ hero:
 sections:
   - type: intro
     heading: We don’t follow trends, we create them.
-    space: { top: 52/168, bottom: "0" }
+    space: { top: partners, bottom: none }
     paragraphs:
       - Chesamel is more than a consultancy, we’re a hub for innovation, bringing together brilliant minds, bold ideas and bespoke solutions to accelerate total digital transformation for businesses around the globe. Think agile, creative, optimised strategies and solutions that deliver impact at scale.
   - type: stats
-    space: { top: 46/105, bottom: 52/168 }
+    space: { top: intro, bottom: partners }
     items:
       - { value: 150+, label: / People }
       - { value: 17+, label: / Operating Countries }
@@ -23,7 +23,7 @@ sections:
       - { value: "3", label: / Solution Models }
       - { value: 16+, label: / Years in Business }
   - type: pair
-    space: 60/130
+    space: feature
     start:
       type: intro
       heading: Our Mission
@@ -45,7 +45,7 @@ sections:
   - type: cards
     heading: Our Approach
     layout: slider
-    space: 80/150
+    space: wide
     items:
       - { heading: Planning, text: "Gearing up for growth. With the right plan in place, we turn potential into progress with measurable results.", icon: planning }
       - { heading: Teamwork, text: "Finding the right collaborators. Together, we bring out the best in each other, creating solutions that transform businesses.", icon: teamwork }

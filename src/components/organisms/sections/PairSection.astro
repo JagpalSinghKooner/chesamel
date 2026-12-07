@@ -18,7 +18,7 @@ const startId = `${id}-start`;
 const endId = `${id}-end`;
 ---
 
-<SplitBand labelledby={`${startId} ${endId}`} startTone={bandToneOf[start.tone]} endTone={bandToneOf[end.tone]} space={section.space ?? '70/110'} align="start" data-component="section-pair">
+<SplitBand labelledby={`${startId} ${endId}`} startTone={bandToneOf[start.tone]} endTone={bandToneOf[end.tone]} space={section.space ?? 'section'} align="start" data-component="section-pair">
   <Fragment slot="start">
     {start.type === 'intro' ? <IntroSection id={startId} section={start} panel /> : <CardsSection id={startId} section={start} panel />}
   </Fragment>

@@ -8,7 +8,7 @@ export const formTones: Record<FormTone, { input: string; error: string; consent
   indigo: {
     input: 'border-2 border-transparent bg-field-on-indigo py-3.5 text-base leading-6 text-inverse placeholder:text-inverse aria-invalid:border-detail lg:text-lg lg:leading-7 focus-visible:outline-inverse',
     error: 'bg-error-fill px-2 py-1 text-inverse',
-    consent: 'bg-field-on-indigo px-4.5 py-3.5 text-inverse',
+    consent: 'bg-field-on-indigo px-5 py-3.5 text-inverse',
     checkbox: 'accent-checkbox-on-indigo focus-visible:outline-inverse',
     link: 'text-inverse',
   },

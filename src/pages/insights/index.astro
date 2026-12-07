@@ -26,7 +26,7 @@ const trail = [home, { label: 'Insights' }];
 
 <Base seo={{ ...pageMeta('/insights/'), breadcrumb: trail }}>
   <InsightsHero heading="Insights" text="Check out our latest thoughts, business updates, and original content." trail={trail} />
-  <SectionBand id="collection" heading="Our Insights Collection" eyebrow="/ delve deeper into our full range of insights" eyebrowLook="caption" space="64/80">
+  <SectionBand id="collection" heading="Our Insights Collection" eyebrow="/ delve deeper into our full range of insights" eyebrowLook="caption" space="listing">
     <CardGrid columns="three" class="mt-10">
       {
         tiles.map((t) => (

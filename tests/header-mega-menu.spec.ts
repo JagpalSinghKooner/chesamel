@@ -150,12 +150,13 @@ test.describe('on a phone', () => {
     await page.getByRole('button', { name: 'Menu' }).click();
     const menu = page.locator('#site-menu');
     // It grows over live's 0.5s (ticket 319), so its box is read once it has:
-    // the window's full width, from under the Menu button to the window's foot.
+    // the window's full width, from under the Menu button to the window's foot
+    // (it is the screen's height, so it runs on past the foot, #753).
     const viewport = page.viewportSize()!;
     await expect
       .poll(async () => {
         const m = (await menu.boundingBox())!;
-        return m.x === 0 && Math.abs(m.width - viewport.width) <= 1 && m.y >= toggle.y + toggle.height && Math.abs(m.y + m.height - viewport.height) <= 1;
+        return m.x === 0 && Math.abs(m.width - viewport.width) <= 1 && m.y >= toggle.y + toggle.height && m.y + m.height >= viewport.height - 1;
       })
       .toBe(true);
     await expect(menu).toHaveCSS('background-color', 'rgb(245, 245, 245)');
