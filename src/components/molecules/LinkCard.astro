@@ -5,6 +5,7 @@
 import ArrowBox from '../atoms/ArrowBox.astro';
 import { focusOutline } from '../lib/button';
 import { zoomImage } from '../lib/card';
+import { servePhoto } from '../../lib/photo';
 
 interface Props {
   label: string;
@@ -12,11 +13,14 @@ interface Props {
   image: { src: string; alt: string };
 }
 const { label, href, image } = Astro.props;
+// Two fifths of the card, at most 192px wide; a landscape photo covers the
+// card's height at up to about 320px (#220).
+const img = await servePhoto(image.src, '320px', 320);
 ---
 
 <a href={href} class:list={['group flex items-stretch border border-border bg-panel', focusOutline, 'focus-visible:outline-focus']} data-component="link-card">
   <span class="block w-2/5 max-w-48 shrink-0 overflow-hidden">
-    <img src={image.src} alt={image.alt} loading="lazy" class={zoomImage} />
+    <img src={img.src} srcset={img.srcset} sizes={img.sizes} alt={image.alt} loading="lazy" class={zoomImage} />
   </span>
   <span class="flex flex-1 items-center justify-between gap-5 px-6 py-5 font-subheading text-xl font-semibold text-heading lg:text-2xl">
     {label}

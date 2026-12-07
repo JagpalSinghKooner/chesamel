@@ -6,6 +6,7 @@
 // the <figure>.
 import type { HTMLAttributes } from 'astro/types';
 import { looks } from '../lib/heading';
+import { servePhoto } from '../../lib/photo';
 
 interface Props extends HTMLAttributes<'figure'> {
   src: string;
@@ -15,9 +16,12 @@ interface Props extends HTMLAttributes<'figure'> {
 }
 
 const { src, alt, caption, priority = false, ...rest } = Astro.props;
+// An Insight's column is never wider than about 900px; on phones it is the
+// full width (#220).
+const img = await servePhoto(src, '(min-width: 1024px) 900px, 100vw', 1024);
 ---
 
 <figure {...rest}>
-  <img src={src} alt={alt} class="w-full" fetchpriority={priority ? 'high' : undefined} />
+  <img src={img.src} srcset={img.srcset} sizes={img.sizes} alt={alt} class="w-full" fetchpriority={priority ? 'high' : undefined} />
   {caption && <figcaption class:list={[looks.caption, 'mt-2']}>{caption}</figcaption>}
 </figure>

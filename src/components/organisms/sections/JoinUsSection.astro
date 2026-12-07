@@ -27,6 +27,7 @@ import { leadingPlus } from '../../lib/tone';
 import { headingRowGap } from '../../lib/section-heading';
 import { getTeamMembers } from '../../../content/pages';
 import type { Section } from '../../../content/page-schemas';
+import { servePhoto } from '../../../lib/photo';
 
 type Props = { id: string; section: Extract<Section, { type: 'joinUs' }> };
 const { id, section } = Astro.props;
@@ -52,12 +53,16 @@ const rows = {
   'full-fluid': { box: headingRowGap, button: 'md:shrink-0' },
   split: { box: '', button: '' },
 }[layout];
+// The full band's photo spans the screen; the strip's photos are 256px wide
+// at most (#220).
+const bandPhoto = full ? await servePhoto('/wp-content/uploads/2024/12/join-us.jpg', '100vw', 1920) : undefined;
+const memberPhotos = full ? [] : await Promise.all(members.map((member) => servePhoto(member.data.photo.src, '256px', 256)));
 ---
 
 {
   full ? (
     <Band labelledby={id} tone={tone} space="none" class="relative" data-component="section-join-us" data-layout={layout}>
-      <img src="/wp-content/uploads/2024/12/join-us.jpg" alt="" loading="lazy" class="h-64 w-full object-cover" />
+      <img src={bandPhoto?.src} srcset={bandPhoto?.srcset} sizes={bandPhoto?.sizes} alt="" loading="lazy" class="h-64 w-full object-cover" />
       {/* As live's (tickets 483 and 561): stacked in live's 60px of padding
           below 768px; from 768px a row starting 219px past the gutter, past
           the disc, the heading a fifth wide and the text two fifths, spread
@@ -89,11 +94,11 @@ const rows = {
         <Marquee class="flex items-center gap-4 lg:col-span-7">
           <MarqueeContent class="flex-1 *:-ms-6">
             {[0, 1].map((copy) =>
-              members.map((member) => (
+              members.map((member, i) => (
                 <MarqueeItem aria-hidden={copy === 1 ? 'true' : undefined} class="w-60 ps-6 sm:w-64 lg:w-52">
                   <div class="group/photo relative overflow-hidden border border-border transition-colors duration-300 ease-team-photo hover:bg-team-photo-hover" data-join-us-photo>
                     <BrandmarkRings on="photo" spin class="pointer-events-none absolute start-1/12 top-1/6 aspect-square w-7/5 opacity-0 transition-opacity duration-300 ease-team-photo group-hover/photo:opacity-100" />
-                    <img src={member.data.photo.src} alt={copy === 0 ? member.data.photo.alt : ''} loading="lazy" class="relative aspect-4/5 w-full object-cover p-1" />
+                    <img src={memberPhotos[i].src} srcset={memberPhotos[i].srcset} sizes={memberPhotos[i].sizes} alt={copy === 0 ? member.data.photo.alt : ''} loading="lazy" class="relative aspect-4/5 w-full object-cover p-1" />
                     <div class="absolute inset-x-0 bottom-0 p-5 text-inverse opacity-0 transition-opacity duration-300 ease-team-photo group-hover/photo:opacity-100" data-join-us-caption>
                       <Heading level={3} class="text-lg font-medium">{member.data.name}</Heading>
                       <p class="mt-1 text-sm font-medium">/ {member.data.role}</p>

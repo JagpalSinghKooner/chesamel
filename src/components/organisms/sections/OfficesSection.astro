@@ -18,17 +18,20 @@ import Slider from '../../molecules/Slider.astro';
 import SliderItem from '../../molecules/SliderItem.astro';
 import { getOffices } from '../../../content/pages';
 import type { Section } from '../../../content/page-schemas';
+import { servePhoto } from '../../../lib/photo';
 
 type Props = { id: string; section: Extract<Section, { type: 'offices' }> };
 const { id, section } = Astro.props;
 const [head, ...others] = await getOffices();
 if (!head) throw new Error('No Office files in src/content/offices/');
 const headId = `${id}-head`;
+// The head office's map spans the screen (#220).
+const map = head.data.image ? await servePhoto(head.data.image.src, '100vw', 1920) : undefined;
 ---
 
 <div data-office-list data-component="office-list">
   <Band labelledby={headId} tone="dark" space={{ top: 'why-us', bottom: 'partners' }} layered data-office={head.data.country}>
-    {head.data.image && <img src={head.data.image.src} alt="" loading="lazy" class="absolute inset-0 -z-10 size-full object-cover" />}
+    {map && <img src={map.src} srcset={map.srcset} sizes={map.sizes} alt="" loading="lazy" class="absolute inset-0 -z-10 size-full object-cover" />}
     <Container>
       <div class="max-w-xl">
         <hgroup>

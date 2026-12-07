@@ -17,11 +17,16 @@ import { linkTones, textLink } from '../../lib/button';
 import { onBand } from '../../lib/tone';
 import { brands } from '../../../data/brands';
 import type { Section } from '../../../content/page-schemas';
+import { servePhoto } from '../../../lib/photo';
 
 type Props = { id: string; section: Extract<Section, { type: 'brands' }> };
 const { id, section } = Astro.props;
 const { heading, eyebrow, text, links, tone } = section;
 const actions = linkTones(links, tone);
+// Each banner is a third of the screen from 768px; each logo 96px tall, never
+// wider than its 400px column (#220).
+const banners = await Promise.all(brands.map((brand) => servePhoto(brand.image, '33vw', 800)));
+const logos = await Promise.all(brands.map((brand) => servePhoto(brand.logo, '400px', 400)));
 ---
 
 <Band labelledby={id} tone={bandToneOf[tone]} space="none" data-component="section-brands">
@@ -32,13 +37,13 @@ const actions = linkTones(links, tone);
   </Container>
   <ul class="grid border-b border-border bg-panel md:grid-cols-3">
     {
-      brands.map((brand) => (
+      brands.map((brand, i) => (
         <li class="border-border not-last:border-b md:not-last:border-e md:not-last:border-b-0">
           <article class="flex h-full flex-col pb-10 lg:pb-12">
-            <img src={brand.image} alt="" loading="lazy" class="hidden h-44 w-full object-cover md:block" />
+            <img src={banners[i].src} srcset={banners[i].srcset} sizes={banners[i].sizes} alt="" loading="lazy" class="hidden h-44 w-full object-cover md:block" />
             <div class="px-7 pt-12 lg:px-14 lg:pt-11">
               <Heading level={below(2)} class="sr-only">{brand.name}</Heading>
-              <img src={brand.logo} alt="" loading="lazy" class="h-24 w-auto max-w-full object-contain object-left" />
+              <img src={logos[i].src} srcset={logos[i].srcset} sizes={logos[i].sizes} alt="" loading="lazy" class="h-24 w-auto max-w-full object-contain object-left" />
               <p class="mt-4 font-subheading text-body">
                 / click to{' '}
                 <a href={brand.href} rel="noopener" target="_blank" class:list={[textLink, 'text-emphasis']}>

@@ -102,7 +102,8 @@ test.describe('Reports', () => {
     await expect(page.getByRole('heading', { level: 1 })).toHaveText('Agile Marketing');
     await expect(main(page)).toContainText('Dive into our latest white paper');
     await expect(main(page).getByText('Marketing Engine').first()).toBeVisible();
-    await expect(main(page).locator('img[src="/wp-content/uploads/2024/11/Agile-Marketing.jpg"]')).toBeVisible();
+    // The cover, Agile-Marketing.jpg, resized to a WebP by Astro's image pipeline (#220).
+    await expect(main(page).locator('img[src^="/_astro/Agile-Marketing."][src$=".webp"]')).toBeVisible();
     await expect(main(page).getByRole('link', { name: 'Download Full Report' })).toHaveAttribute('href', '/contact/');
     await expect(page.getByRole('navigation', { name: 'Breadcrumb' }).getByRole('link', { name: 'Reports' })).toHaveAttribute('href', '/insights/reports/');
   });
