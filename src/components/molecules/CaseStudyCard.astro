@@ -12,7 +12,8 @@
 // live site's "Financial Services Community Inaugural Event" only looks bare
 // until its lazy image loads). Hover and keyboard focus follow the Blog Post
 // card: the arrow box takes the accent and the image grows (not under
-// reduced motion).
+// reduced motion). The image carries the Case Study's own alt text, empty
+// where live's is (#802).
 //
 // Props: `caseStudy`, `headingLevel` for its title (3 by default), `tone`
 // (the background it sits on) and `isNew`. An <article> around one link.
@@ -56,7 +57,7 @@ const dark = tone === 'dark';
     data-accent={accent}
   >
     <div class="aspect-2/1 shrink-0 overflow-hidden md:aspect-auto md:w-1/3">
-      <img src={caseStudy.image.src} alt="" loading="lazy" class={zoomImage} />
+      <img src={caseStudy.image.src} alt={caseStudy.image.alt} loading="lazy" class={zoomImage} />
     </div>
     <div class="flex grow flex-col justify-between gap-20 bg-panel p-8">
       <p class="flex flex-wrap items-start gap-3">
