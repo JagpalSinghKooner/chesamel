@@ -188,16 +188,28 @@ const featured = (first: boolean, phone = false) => [
                       `ease` and shrink back the same way (ticket 319, motion.mjs
                       on /what-we-do/ at 390: `child-menu-container` "max-height
                       0.3s ease"); the script sets the open height. */}
+                  {/* From lg the open panel is filled with the page grey
+                      (`page`), where live's `child-menu-inner` is transparent
+                      (R2 row in the register; the Project Manager's option A
+                      on ticket 885). */}
                   <div
                     id={panelId}
-                    class="invisible max-h-0 overflow-hidden transition-all duration-300 ease-header data-open:visible lg:absolute lg:inset-x-0 lg:top-full lg:max-h-none lg:overflow-visible lg:bg-panel lg:opacity-0 lg:duration-100 lg:data-open:opacity-100 lg:data-open:duration-700"
+                    class="invisible max-h-0 overflow-hidden transition-all duration-300 ease-header data-open:visible lg:absolute lg:inset-x-0 lg:top-full lg:max-h-none lg:overflow-visible lg:bg-page lg:opacity-0 lg:duration-100 lg:data-open:opacity-100 lg:data-open:duration-700"
                     data-nav-panel
                   >
                     {/* From lg the panel's inner lines up with the header's row,
                         in live's `alignwide` box (ticket 764, `headerGutter`). */}
                     <div class:list={[headerGutter, 'lg:py-10']}>
                     <div class:list={[headerInner, 'lg:flex lg:gap-16 xl:gap-20 2xl:gap-24']}>
-                      <div class="hidden lg:flex lg:w-48 lg:shrink-0 lg:flex-col lg:gap-2.5">
+                      {/* Live's 1px grey divider (`.child-menu-inner::before`,
+                          the strong border role, live's exact colour, ticket 886) sits halfway across
+                          the gap between this column and the links: half of
+                          each gap step, from the column's right edge. Live's
+                          runs from the top to the foot of the columns row
+                          (`top: 40px; bottom: 40px` inside the 40px padding),
+                          so ours spans this column, which the row stretches.
+                          It is decorative, so screen readers skip it. */}
+                      <div class="hidden lg:relative lg:flex lg:w-48 lg:shrink-0 lg:flex-col lg:gap-2.5 lg:after:absolute lg:after:inset-y-0 lg:after:-right-8 lg:after:w-px lg:after:bg-border-strong xl:after:-right-10 2xl:after:-right-12" data-nav-featured>
                         {/* Each featured link's label and arrow keep to one
                             line, as live's (ticket 764: `measure.mjs
                             --widths=1440,1024 /what-we-do/` printed "View
