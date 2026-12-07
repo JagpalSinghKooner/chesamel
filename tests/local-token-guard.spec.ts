@@ -372,3 +372,68 @@ process.stdout.write(value + '\\n');
     expect(source).toMatch(/127\\\.0\\\.0\\\.1\|localhost/);
   });
 });
+
+// #588: only known reads run without a token; every other gh command counts as a
+// write, and an unquoted heredoc's body runs its substitutions.
+test.describe('only known gh reads run without a token (#588)', () => {
+  const unlisted = ['gh project item-add 1 --owner x --url y', 'gh repo deploy-key add key.pub', 'gh ssh-key add key.pub', 'gh pr revert 1', 'gh some-future-command do-it'];
+  for (const command of unlisted) {
+    test(`an unlisted write is refused without a token: ${command}`, () => {
+      const r = hook(command);
+      expect(r.code, r.stderr).toBe(2);
+      expect(r.stderr).toContain('PM_ACCOUNT=yes');
+    });
+    test(`the same write passes after the guarded mint: ${command}`, () => {
+      const r = hook(`${GUARD} && ${command}`);
+      expect(r.code, r.stderr).toBe(0);
+    });
+  }
+
+  const reads = [
+    'gh', 'gh status', 'gh version', 'gh help', 'gh --version', 'gh --help', 'gh pr', 'gh pr create --help',
+    'gh pr view 3', 'gh pr list', 'gh pr status', 'gh pr checks 3', 'gh pr diff 3',
+    'gh issue view 3', 'gh issue list', 'gh issue status',
+    'gh run view 1', 'gh run list', 'gh run watch 1', 'gh run download 1',
+    'gh workflow view x.yml', 'gh workflow list',
+    'gh repo view', 'gh repo list', 'gh repo clone o/r',
+    'gh release view v1', 'gh release list', 'gh release download v1',
+    'gh label list', 'gh search issues x', 'gh search prs x', 'gh auth status', 'gh auth token',
+    'gh cache list', 'gh secret list', 'gh gist list', 'gh gist view 1', 'gh ruleset list', 'gh ruleset view 1',
+    'gh variable list', 'gh variable get X',
+  ];
+  for (const command of reads) {
+    test(`a known read passes without a token: ${command}`, () => {
+      const r = hook(command);
+      expect(r.code, r.stderr).toBe(0);
+    });
+  }
+
+  test('a gh call inside an unquoted heredoc is refused without a token', () => {
+    const r = hook('cat <<EOF\n$(gh issue close 1)\nEOF');
+    expect(r.code, r.stderr).toBe(2);
+  });
+  test('the backtick form inside an unquoted heredoc is refused too', () => {
+    expect(hook('cat <<-EOF\n\t`gh issue close 1`\n\tEOF').code).toBe(2);
+  });
+  test('a quoted heredoc stays inert', () => {
+    for (const op of [`<<'EOF'`, '<<"EOF"', '<<\\EOF']) {
+      const r = hook(`cat ${op}\n$(gh issue close 1)\nEOF`);
+      expect(r.code, `${op}: ${r.stderr}`).toBe(0);
+    }
+  });
+  test('an escaped substitution in an unquoted heredoc stays literal', () => {
+    expect(hook('cat <<EOF\n\\$(gh issue close 1)\nEOF').code).toBe(0);
+  });
+  test('an unquoted heredoc on a group is read too', () => {
+    expect(hook('{ cat; } <<EOF\n$(gh issue close 1)\nEOF').code).toBe(2);
+  });
+  test('an unquoted heredoc after the guarded mint passes', () => {
+    expect(hook(`${GUARD} && cat <<EOF\n$(gh issue close 1)\nEOF`).code).toBe(0);
+  });
+  test('the word after <<EOF is an argument, not a redirect target', () => {
+    expect(hook('cat <<EOF $(gh issue close 1)\nhello\nEOF').code).toBe(2);
+  });
+  test('PM_ACCOUNT=yes still passes an unlisted write', () => {
+    expect(hook('PM_ACCOUNT=yes env -u GH_TOKEN gh pr revert 1').code).toBe(0);
+  });
+});
