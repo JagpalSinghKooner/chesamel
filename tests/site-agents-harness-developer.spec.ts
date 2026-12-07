@@ -73,9 +73,10 @@ test('the push job: gated, then chesamel-maintainer pushes, chesamel-bot opens t
   const at = (id: string) => ids.indexOf(id);
   expect(at('token')).toBe(0);
   expect(at('gate')).toBeGreaterThan(at('token'));
-  expect(at('maintainer')).toBeGreaterThan(at('gate'));
+  expect(at('workflows')).toBeGreaterThan(at('gate'));
+  expect(at('maintainer')).toBeGreaterThan(at('workflows'));
   const maintainer = push.steps[at('maintainer')];
-  expect(maintainer.if).toBe("steps.gate.outputs.ok == 'true'");
+  expect(maintainer.if).toBe("steps.gate.outputs.ok == 'true' && steps.workflows.outputs.ok == 'true'");
   expect(maintainer.with).toEqual({
     'app-id': '${{ secrets.CHESAMEL_MAINTAINER_APP_ID }}',
     'private-key': '${{ secrets.CHESAMEL_MAINTAINER_PRIVATE_KEY }}',
@@ -86,7 +87,7 @@ test('the push job: gated, then chesamel-maintainer pushes, chesamel-bot opens t
   expect(gate.run).toBe('node .github/agents/harness-push.ts gate');
   expect(gate.env.JOB_TOKEN).toBe('${{ github.token }}');
   const pushStep = push.steps.find((s: { run?: string }) => s.run === 'node .github/agents/harness-push.ts push');
-  expect(pushStep.if).toBe("steps.gate.outputs.ok == 'true'");
+  expect(pushStep.if).toBe("steps.gate.outputs.ok == 'true' && steps.workflows.outputs.ok == 'true'");
   expect(pushStep.env.PUSH_URL).toContain('${{ steps.maintainer.outputs.token }}');
   const open = push.steps.find((s: { run?: string }) => s.run === 'node .github/agents/harness-push.ts open-pr');
   expect(open.env.GITHUB_TOKEN).toBe('${{ steps.token.outputs.token }}');

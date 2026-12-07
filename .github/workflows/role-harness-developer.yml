@@ -11,8 +11,9 @@ name: Harness Developer
 # keeps no credentials). It commits on `<n>-<slug>` and writes the pull
 # request's title and body to .site-agent/. The work job bundles the new
 # commits (main's .github/agents/harness-push.ts) into a one-day artifact. The
-# `push` job checks that the `agents` environment lets only `main` deploy,
-# then mints chesamel-maintainer's key (the one place in this repository that
+# `push` job checks that the `agents` environment lets only `main` deploy and
+# that no workflow running on the branch's own code grants itself a write
+# main's copy doesn't (#651), then mints chesamel-maintainer's key (the one place in this repository that
 # names its secrets, ADR-0013 decision 2), pushes the branch as a
 # fast-forward, never forced, and opens the pull request with chesamel-bot's
 # token. chesamel-bot keeps no Workflows permission.
@@ -468,8 +469,27 @@ jobs:
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
         run: node .github/agents/harness-push.ts gate
 
-      - id: maintainer
+      # #651: main's lockfile only (the `yaml` reader), never the model's.
+      - name: Install the workflow reader
         if: steps.gate.outputs.ok == 'true'
+        run: npm ci --ignore-scripts --no-audit --no-fund
+
+      # #651: a workflow that runs on the branch's own code (push or
+      # pull_request) may not grant itself a write main's copy doesn't, or
+      # stop (needs-human) before the key is minted. Nothing is pushed.
+      - name: Branch workflows grant no new writes
+        id: workflows
+        if: steps.gate.outputs.ok == 'true'
+        env:
+          GITHUB_TOKEN: ${{ steps.token.outputs.token }}
+          TICKET: ${{ inputs.ticket }}
+          BRANCH: ${{ needs.work.outputs.branch }}
+          BUNDLE: ${{ runner.temp }}/harness-push/push.bundle
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: node .github/agents/harness-push.ts workflows
+
+      - id: maintainer
+        if: steps.gate.outputs.ok == 'true' && steps.workflows.outputs.ok == 'true'
         uses: actions/create-github-app-token@v3
         with:
           app-id: ${{ secrets.CHESAMEL_MAINTAINER_APP_ID }}
@@ -479,7 +499,7 @@ jobs:
 
       # A fast-forward only, never forced, and only to `<n>-<slug>`.
       - name: Push the branch
-        if: steps.gate.outputs.ok == 'true'
+        if: steps.gate.outputs.ok == 'true' && steps.workflows.outputs.ok == 'true'
         env:
           TICKET: ${{ inputs.ticket }}
           BRANCH: ${{ needs.work.outputs.branch }}
@@ -488,7 +508,7 @@ jobs:
         run: node .github/agents/harness-push.ts push
 
       - name: Open the pull request
-        if: steps.gate.outputs.ok == 'true' && inputs.mode == 'build'
+        if: steps.gate.outputs.ok == 'true' && steps.workflows.outputs.ok == 'true' && inputs.mode == 'build'
         env:
           GITHUB_TOKEN: ${{ steps.token.outputs.token }}
           TICKET: ${{ inputs.ticket }}
