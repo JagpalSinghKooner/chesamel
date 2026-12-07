@@ -1,7 +1,7 @@
 ---
 date: 2026-12-07
 ticket: 792
-cost: a fix round spent without knowing which test failed
+cost: two fix rounds spent without knowing which test failed
 followUp: none
 ---
 
@@ -14,3 +14,7 @@ Locally, on the branch with `main` merged in, `npm run check` reported 0 errors.
 ## Workaround
 
 Merged `main` (bringing in #817) and let CI run the full suite again on the new head. Unverified: that the red was #817's test. If CI is red again, the context file for the next fix round should name the failing tests, for example from the run's annotations the way the `flaky` job reads them (#794).
+
+## Fix round 2
+
+It happened again: `Agent review` on 82379bb said only "`Build and test` is failure", with no test named. On a pull request, "What to test?" runs `main`'s copy of the rule, and `main` has none yet, so this branch's CI ran the full suite as before (`ci.yml`: no rule gives `mode=full`). A red therefore comes from a site test, not from the selection. Since 82379bb, `main` has fixed another timing-dependent site test: b324836 (#820), "Homepage header hover test moves the pointer off the header", whose hiccup says that test failed 2 of 40 runs before the fix. Merged `main` again (bringing in #820). Locally, `npm run check` reported 0 errors. The new and changed specs, every spec that reads `ci.yml`, `playwright.config.ts` or `.github/` outside `tests/site-agents-*`, and `tests/header-mega-menu.spec.ts` gave 398 + 315 passed. Unverified: that the red was #820's test. This was the last fix round. If CI is red again, the ticket stops with `needs-human`, and someone who can read the run's log needs to look at it.
