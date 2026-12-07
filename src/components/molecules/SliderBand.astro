@@ -27,9 +27,11 @@ interface Props extends Omit<HTMLAttributes<'section'>, 'id'> {
   actions?: ButtonAction[];
   tone?: 'light' | 'dark';
   space?: Spacing;
+  // As Slider's `look` (#602).
+  look?: 'outline' | 'box';
 }
 
-const { id, heading, eyebrow, text, level = 2, actions = [], tone = 'dark', space, ...rest } = Astro.props;
+const { id, heading, eyebrow, text, level = 2, actions = [], tone = 'dark', space, look, ...rest } = Astro.props;
 const dark = tone === 'dark';
 ---
 
@@ -46,7 +48,7 @@ const dark = tone === 'dark';
   {...rest}
 >
   {actions.length > 0 && <ButtonRow slot="actions" actions={actions} />}
-  <Slider labelledby={id} tone={tone} class="mt-12">
+  <Slider labelledby={id} tone={tone} look={look} class="mt-12">
     <slot />
   </Slider>
 </SectionBand>
