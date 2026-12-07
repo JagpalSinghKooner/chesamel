@@ -18,53 +18,18 @@
   keeps the sizes and the rest of the Design System.
 
   "static" keeps every token as a CSS variable even when no utility uses it.
+
+  No size token lives here (ADR-0015): type sizes, spacing, radius,
+  containers, widths, column tracks and aspect ratios are Tailwind's own
+  standard steps, fractions, max-w-* containers and grid-cols-* / col-span-*
+  (#752, #753, #754). `npm run check:toolkit` refuses a new one.
 */
 @theme static {
-  /*
-    The live site's content column is 1280px wide. max-w-7xl wraps a 24px
-    gutter on each side, so it is 1280px plus both gutters.
-  */
-  --container-7xl: 83rem;
-  /*
-    An Insight hero's text column from 1024px (#44): live's 572px at 1440px
-    and wider, ending where the rings begin; between 1024 and 1440px it
-    narrows with the screen, so no text sits on a ring. Spacing and radius
-    take Tailwind's standard steps (ADR-0015, #753): no spacing or radius
-    token lives here.
-  */
-  --container-insight-text: min(35.75rem, calc(45.28vw - 1.5rem));
-
-  /*
-    Type sizes are Tailwind's own steps, text-xs to text-9xl, with named
-    leading-* and tracking-* steps: the step nearest live's size at each
-    breakpoint (ADR-0015, #752). No type size token lives here.
-  */
-
-  /* Live's photo widths beside text from lg: the Pillar capabilities photo,
-     and the narrower "Start with an Exploratory Assessment" one. */
-  --container-split-photo: 44.03%;
-  --container-split-photo-narrow: 42.01%;
-  /* A slide that shows the next one peeking in. */
-  --container-slide-peek: 85%;
-
-  /* Columns in live's proportions, named by where they're used. */
-  --grid-template-columns-approach: 1fr 2fr;
-  --grid-template-columns-intro: 4fr 6fr;
-  --grid-template-columns-join-us-photo: 7fr 5fr;
-  --grid-template-columns-cards-heading: 3fr 7fr;
-  --grid-template-columns-cards-heading-wide: 2fr 3fr;
-  --grid-template-columns-side-list: 1fr 3fr;
-  --grid-template-columns-points: 11fr 9fr;
-  --grid-template-columns-pillars: 58% 35%;
-
   /* Transitions of named properties only. */
   --transition-property-padding: padding;
   --transition-property-header: background-color, padding;
   --transition-property-width: width;
 
-  /* #67: Our Partner Brands' heading band from 768px, the heading in live's
-     48% and its text in the other 52%. */
-  --grid-template-columns-partners-heading: 48% 52%;
   /* #67: the Logo Tile's hover panel fades in on live's CSS `ease`. */
   --ease-logo-tile: ease;
   /* #89: live's CSS `ease` on the delivery tiles, the dark Blog Post card's
@@ -87,30 +52,9 @@
   /* Ticket 400: the phone breadcrumb's button and strip change on live's CSS
      `ease` (its `duration-300` classes). */
   --ease-breadcrumb: ease;
-  /* Ticket 483: in a Group Brands row from 768px live's heading is 27% of the
-     row and its text 45% with buttons; with no buttons the heading keeps its
-     width and the text is 52% (`measure.mjs` on /who-we-are/ and
-     /who-we-are/network/, 6 Dec 2026). */
-  --container-heading-row-title: 27%;
-  --container-heading-row-text: 45%;
-  --container-heading-row-text-alone: 52%;
-  /* Ticket 506: an Industry's "How we work" steps slider: from 768px 42.75vw
-     wide, from 1280px the start of a row ending short of the centre
-     (`measure.mjs /industries/finance/`, 6 Dec 2026). The steps fade into
-     each other over live's 0.3s CSS `ease-out`. */
-  --container-step-slider: 42.75vw;
-  --container-step-slider-wide: max(calc(43.75vw - 12px), calc(50vw - 6.4rem));
+  /* Ticket 506: an Industry's "How we work" steps fade into each other over
+     live's 0.3s CSS `ease-out`. */
   --ease-step-fade: ease-out;
-  /* Ticket 562: Our Team's intro from 1024px, a wrapping row, the heading
-     48% and the text 47% (a Playwright read of /who-we-are/our-team/,
-     7 Dec 2026). */
-  --container-intro-row-title: 48%;
-  --container-intro-row-text: 47%;
-  /* Ticket 667: What We Do's "Start with an Exploratory Assessment" photo
-     stops 3vw short of the centre line from lg, 8vw from xl (`measure.mjs
-     /what-we-do/`, 7 Dec 2026). */
-  --container-split-photo-short: calc(50% - 3vw);
-  --container-split-photo-short-wide: calc(50% - 8vw);
   /* #564: a grey dot on the "Where we are" world map turns Lime under the
      pointer over live's 0.3s CSS `ease` (`motion.mjs --select=path.USA /`:
      `transition fill 0.3s ease`). */

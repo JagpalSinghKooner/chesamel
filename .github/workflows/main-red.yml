@@ -1,0 +1,103 @@
+name: Main red
+
+# #792: pull requests run only the tests they touch, so the full suite runs on
+# every push to main, after each merge (ci.yml's push run). When that run
+# fails, this opens one `role:developer` `priority:high` ticket naming the
+# failing tests (the shards' failure annotations, read with the job's own
+# token) and the merged pull request, as chesamel-bot, `ready-for-agent` added
+# last; with one open, it comments there, once per commit (main-red.ts, rules
+# in main-red-rules.ts). No rollback: the production check covers the site.
+#
+# Its own workflow, not a job in ci.yml: ci.yml runs a pull request's own code
+# and holds no secret (#791). workflow_run always runs main's copy of this
+# file, and only main may use the `agents` environment. No pull_request_target,
+# so no Actions policy (#264). GitHub sometimes drops a workflow_run event
+# (#219); the next red push to main names its own commit.
+
+on:
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
+    branches: [main]
+
+permissions: {}
+
+jobs:
+  main-red:
+    name: Ticket a red full suite on main
+    if: github.event.workflow_run.event == 'push' && github.event.workflow_run.head_branch == 'main' && github.event.workflow_run.conclusion == 'failure'
+    runs-on: ubuntu-latest
+    timeout-minutes: 70
+    environment: agents
+    # One at a time, so two red merges never open two tickets.
+    concurrency:
+      group: main-red
+      cancel-in-progress: false
+    permissions:
+      actions: read # CI's failed shard jobs
+      checks: read # their annotations: the failing tests
+      contents: read # main's rules
+    steps:
+      - name: gh waits out the API limit (#586)
+        uses: JagpalSinghKooner/chesamel/.github/actions/gh-api-limit@main
+
+      # main's own code: workflow_run runs on the default branch.
+      - uses: actions/checkout@v7
+        with:
+          ref: main
+          persist-credentials: false
+          sparse-checkout: .github/agents
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .node-version
+
+      # GitHub keeps at most 10 failure annotations a step, so a long list is
+      # cut short; the ticket links the run and its report artifacts.
+      - name: Read the failing tests
+        env:
+          GH_TOKEN: ${{ github.token }}
+          CI_RUN_ID: ${{ github.event.workflow_run.id }}
+          CI_RUN_ATTEMPT: ${{ github.event.workflow_run.run_attempt }}
+        run: |
+          gh api "repos/$GITHUB_REPOSITORY/actions/runs/$CI_RUN_ID/attempts/$CI_RUN_ATTEMPT/jobs?per_page=100" \
+            --jq '[.jobs[] | select(.conclusion == "failure" and (.name | startswith("Test shard"))) | {id, name, url: .html_url}]' > jobs.json
+          jq -c '.[]' jobs.json | while read -r job; do
+            id=$(jq -r .id <<<"$job")
+            annotations=$(gh api "repos/$GITHUB_REPOSITORY/check-runs/$id/annotations?per_page=100") || annotations='[]'
+            jq -c --argjson a "$annotations" '{name, url, annotations: $a}' <<<"$job"
+          done | jq -s . > failed-jobs.json
+          cat failed-jobs.json
+
+      - id: token
+        uses: actions/create-github-app-token@v3
+        with:
+          app-id: ${{ secrets.CHESAMEL_BOT_APP_ID }}
+          private-key: ${{ secrets.CHESAMEL_BOT_PRIVATE_KEY }}
+          permission-contents: read # the merged pull request behind the commit
+          permission-issues: write
+          permission-pull-requests: read
+
+      - name: API budget at the start (#433)
+        if: always() && steps.token.outputs.token != ''
+        uses: JagpalSinghKooner/chesamel/.github/actions/api-budget@main
+        with:
+          token: ${{ steps.token.outputs.token }}
+          app: ${{ steps.token.outputs.app-slug }}
+          when: start
+
+      - name: Open or update the main-red ticket
+        env:
+          GITHUB_TOKEN: ${{ steps.token.outputs.token }}
+          SHA: ${{ github.event.workflow_run.head_sha }}
+          RUN_URL: ${{ github.event.workflow_run.html_url }}
+          FAILURES_FILE: failed-jobs.json
+        run: node .github/agents/main-red.ts
+
+      - name: API budget at the end (#433)
+        if: always() && steps.token.outputs.token != ''
+        uses: JagpalSinghKooner/chesamel/.github/actions/api-budget@main
+        with:
+          token: ${{ steps.token.outputs.token }}
+          app: ${{ steps.token.outputs.app-slug }}
+          when: end

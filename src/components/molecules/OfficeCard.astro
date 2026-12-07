@@ -38,7 +38,8 @@ const href = office.data.countryCode === 'QA' ? qatarLink.href : undefined;
 <Card as="article" class:list={[brandCard, 'relative h-full bg-panel']} data-office={office.data.country} data-component="office-card" data-linked={href ? '' : undefined}>
   {
     office.data.image && (
-      <div class="aspect-11/5 overflow-hidden">
+      <div class="aspect-21/9 overflow-hidden">
+        {/* Live's 11/5 on the nearest common ratio, 21/9 (ADR-0015 decision 10, #754). */}
         <img src={office.data.image.src} alt={office.data.image.alt} loading="lazy" class="h-52 w-full object-cover" />
       </div>
     )

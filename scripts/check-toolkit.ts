@@ -25,6 +25,21 @@
 //     molecule also molecules; an organism also organisms. Nothing in
 //     src/components/ imports a page or a layout.
 //
+// And ADR-0015's sizes (#754): Tailwind's own standard steps only.
+//   - size-token: no custom size token in a stylesheet in src/ (--text-*,
+//     --spacing, --spacing-*, --container-*, --grid-*, --aspect-*,
+//     --breakpoint-*, and --radius-* beyond Tailwind's own names, which the
+//     Fulldev corners set from --radius);
+//   - size-step: in Components, layouts and pages, a spacing or sizing class
+//     (p-, m-, gap-, w-, h-, size-, basis-, inset-, top-, translate-…) takes
+//     a step in STANDARD_STEPS, a fraction over 2, 3, 4, 5, 6 or 12, or a
+//     named value (full, screen, the max-w-* containers…); grid-cols-* and
+//     col-span-* take 1 to 12;
+//   - aspect-ratio: aspect-square, aspect-video, aspect-auto or a ratio in
+//     COMMON_RATIOS;
+//   - inline-style-size: no size in a style attribute (style="width: 40px");
+//     JavaScript run-time sizes in a <script> stay (decision 10).
+//
 // Prints each violation as file:line and exits 1 if there are any. The
 // Playwright spec tests/toolkit-check.spec.ts runs the same check, so
 // `Build and test` fails on a violation too.
@@ -37,7 +52,21 @@ import { fileURLToPath } from 'node:url';
 export interface Violation {
   file: string;
   line: number;
-  rule: 'inline-svg' | 'hex' | 'colour-function' | 'colour-keyword' | 'colour-class' | 'colour-opacity' | 'keyframes' | 'arbitrary-value' | 'import-direction' | 'component-layer';
+  rule:
+    | 'inline-svg'
+    | 'hex'
+    | 'colour-function'
+    | 'colour-keyword'
+    | 'colour-class'
+    | 'colour-opacity'
+    | 'keyframes'
+    | 'arbitrary-value'
+    | 'size-token'
+    | 'size-step'
+    | 'aspect-ratio'
+    | 'inline-style-size'
+    | 'import-direction'
+    | 'component-layer';
   text: string;
 }
 
@@ -75,8 +104,9 @@ const ARBITRARY_SIZE = /-\[-?\d*\.?\d+(?:px|rem|em)\]|(?<![\w-])(?:min|max)-\[/;
 // dash before the bracket, so they don't match.
 const ARBITRARY = /(?<![\w\]])(?:([\w-]+-)\[([^\]\s'"`]+)\]|\[([&-][^\]\s'"`]*|[a-z-]+:[^\]\s'"`]+)\])/g;
 // The only arbitrary variants allowed: attribute and state variants, which
-// no class expresses. Every size, ratio, column track and transition is a
-// named theme token in src/styles/global.css instead (ADR-0008, #65).
+// no class expresses, and which are not sizes. Every size, ratio and column
+// track is Tailwind's own standard step instead (ADR-0015, #754); a named
+// transition is a token in src/styles/global.css (ADR-0008, #65).
 export const ARBITRARY_ALLOWED: { utility: RegExp; value: RegExp; why: string }[] = [
   { utility: /^(?:group-|peer-)?(?:not-)?(?:data|aria)-$/, value: /^[\w-]+(?:=[\w-]+)?$/, why: 'state variants on an attribute: data-[state=on]:, aria-[current=page]:' },
 ];
@@ -91,6 +121,101 @@ function arbitraryViolation(line: string): boolean {
     if (m[3] !== undefined || !arbitraryAllowed(m[1], m[2])) return true;
   }
   return false;
+}
+
+// ---- Sizes (ADR-0015, #754) ----
+
+// Tailwind's standard spacing and sizing steps, ADR-0015's list. An
+// in-between step (pt-17.5, w-13) is refused.
+export const STANDARD_STEPS = ['0', 'px', '0.5', '1', '1.5', '2', '2.5', '3', '3.5', '4', '5', '6', '7', '8', '9', '10', '11', '12', '14', '16', '20', '24', '28', '32', '36', '40', '44', '48', '52', '56', '60', '64', '72', '80', '96'];
+const STEPS = new Set(STANDARD_STEPS);
+// Fractions over Tailwind's usual denominators (w-1/2, basis-5/12,
+// start-1/12, w-7/5); a live percentage as a fraction (basis-27/100) isn't one.
+const FRACTION = /^\d+\/(?:2|3|4|5|6|12)$/;
+// Tailwind's named containers (max-w-xl, w-2xl) and its other named sizes.
+const CONTAINERS = ['3xs', '2xs', 'xs', 'sm', 'md', 'lg', 'xl', '2xl', '3xl', '4xl', '5xl', '6xl', '7xl'];
+const NAMED_SIZES = new Set([...CONTAINERS, 'auto', 'full', 'screen', 'svw', 'lvw', 'dvw', 'svh', 'lvh', 'dvh', 'min', 'max', 'fit', 'none', 'prose', 'px']);
+// The spacing and sizing utilities, longer names first, so inset-x-0 isn't
+// read as inset- with the value x-0.
+const SIZE_UTILITY =
+  /^-?(space-x|space-y|gap-x|gap-y|inset-x|inset-y|inset-s|inset-e|translate-x|translate-y|scroll-m[xytrblse]?|scroll-p[xytrblse]?|min-w|min-h|max-w|max-h|size|basis|indent|inset|top|right|bottom|left|start|end|gap|p[xytrblse]?|m[xytrblse]?|w|h)-(.+)$/;
+// Only width and height utilities are read for a named value: a word after
+// top- or end- in prose (end-to-end) is not a class.
+const NAMED_CHECKED = new Set(['w', 'h', 'min-w', 'min-h', 'max-w', 'max-h', 'size', 'basis']);
+// Column and row tracks: grid-cols-1 to grid-cols-12 and their spans.
+const TRACK_UTILITY = /^(grid-cols|grid-rows|col-span|row-span|col-start|col-end|row-start|row-end)-(.+)$/;
+const TRACK_NAMED = new Set(['none', 'subgrid', 'full', 'auto']);
+// ADR-0015 decision 10: an aspect ratio takes the nearest common ratio.
+export const COMMON_RATIOS = ['1/1', '2/1', '1/2', '3/2', '2/3', '4/3', '3/4', '5/4', '4/5', '16/9', '9/16', '21/9'];
+const ASPECT_NAMED = new Set(['square', 'video', 'auto']);
+
+export function sizeClassProblem(token: string): Violation['rule'] | undefined {
+  const utility = utilityOf(token);
+  const size = utility.match(SIZE_UTILITY);
+  if (size) {
+    const [, family, value] = size;
+    // An arbitrary value or a CSS variable is the arbitrary rule's to judge.
+    if (/^[[(]/.test(value)) return undefined;
+    if (/^\d+(?:\.\d+)?$/.test(value)) return STEPS.has(value) ? undefined : 'size-step';
+    if (/^\d+\/\d+$/.test(value)) return FRACTION.test(value) ? undefined : 'size-step';
+    return NAMED_CHECKED.has(family) && !NAMED_SIZES.has(value) ? 'size-step' : undefined;
+  }
+  const track = utility.match(TRACK_UTILITY);
+  if (track) {
+    const value = track[2];
+    if (/^[[(]/.test(value)) return undefined;
+    const most = track[1].endsWith('start') || track[1].endsWith('end') ? 13 : 12;
+    if (/^\d+$/.test(value)) return Number(value) >= 1 && Number(value) <= most ? undefined : 'size-step';
+    return TRACK_NAMED.has(value) ? undefined : 'size-step';
+  }
+  const aspect = utility.match(/^aspect-(.+)$/);
+  if (aspect && !/^[[(]/.test(aspect[1]) && !ASPECT_NAMED.has(aspect[1]) && !COMMON_RATIOS.includes(aspect[1])) return 'aspect-ratio';
+  return undefined;
+}
+
+// A size in a style attribute, as CSS or as a JSX object: style="width: 40px",
+// style={{ marginTop: 8 }}. A z-index or a colour variable is not a size.
+const STYLE_ATTRIBUTE = /\bstyle\s*=\s*(\{\{[^}]*\}\}?|\{[^}]*\}|"[^"]*"|'[^']*'|`[^`]*`)/g;
+const SIZE_PROPERTY =
+  /^(?:(?:min|max)-?)?(?:width|height)$|^(?:padding|margin|inset)(?:-?[a-z]+)*$|^(?:(?:row|column)-?)?gap$|^(?:top|right|bottom|left)$|^(?:font-?size|line-?height|letter-?spacing|border-?radius|flex-?basis|aspect-?ratio)$/i;
+export function inlineStyleSize(line: string): boolean {
+  for (const m of line.matchAll(STYLE_ATTRIBUTE)) {
+    for (const declaration of m[1].split(/[;,]/)) {
+      if (!declaration.includes(':')) continue;
+      const name = declaration.split(':')[0].replace(/[\s{}"'`]/g, '');
+      if (SIZE_PROPERTY.test(name)) return true;
+    }
+  }
+  return false;
+}
+
+// Tailwind's own names for a theme namespace's tokens; only the radius ones
+// may be set here, since the Fulldev corners derive them from --radius
+// (ADR-0005). Any other size token is custom.
+const OWN_RADII = new Set(['xs', 'sm', 'md', 'lg', 'xl', '2xl', '3xl', '4xl']);
+const SIZE_TOKEN = /(?:^|[\s;{])--(text|spacing|container|grid|aspect|breakpoint|radius)(-[\w-]+)?\s*:/g;
+export function sizeTokenViolation(line: string): boolean {
+  for (const m of line.matchAll(SIZE_TOKEN)) {
+    const [, namespace, suffix] = m;
+    // --radius itself is the Fulldev corners' one setting.
+    if (namespace === 'radius' && (!suffix || OWN_RADII.has(suffix.slice(1)))) continue;
+    return true;
+  }
+  return false;
+}
+
+// The parts of a line outside comments, spans blanked.
+const outsideComments = (line: string, spans: [number, number][]) => spans.reduceRight((text, [start, end]) => text.slice(0, start) + ' '.repeat(end - start) + text.slice(end), line);
+
+function sizeViolations(line: string, spans: [number, number][]): Violation['rule'][] {
+  const code = outsideComments(line, spans);
+  const found: Violation['rule'][] = [];
+  if (inlineStyleSize(code)) found.push('inline-style-size');
+  for (const token of tokens(code)) {
+    const problem = sizeClassProblem(token);
+    if (problem && !found.includes(problem)) found.push(problem);
+  }
+  return found;
 }
 
 // ---- Colour ----
@@ -312,6 +437,8 @@ export function findViolations(file: string, text: string): Violation[] {
   const toolkit = CHECKED.some((dir) => file.startsWith(dir));
   const arbitrary = ARBITRARY_CHECKED.some((dir) => file.startsWith(dir)) && CODE.test(file);
   const colour = file.startsWith(COLOUR_CHECKED) && file !== THEME;
+  // Every stylesheet in src/, the theme files included (ADR-0015, #754).
+  const stylesheet = file.startsWith(COLOUR_CHECKED) && file.endsWith('.css');
   const found: Violation[] = [];
   // Comments are read only in code; Markdown is prose, where /* is just text.
   let open = false;
@@ -320,6 +447,8 @@ export function findViolations(file: string, text: string): Violation[] {
     if (CODE.test(file)) ({ spans, open } = commentSpans(line, open));
     if (colour) for (const rule of colourViolations(file, line, spans)) found.push({ file, line: i + 1, rule, text: line.trim() });
     if (arbitrary && arbitraryViolation(line)) found.push({ file, line: i + 1, rule: 'arbitrary-value', text: line.trim() });
+    if (arbitrary) for (const rule of sizeViolations(line, spans)) found.push({ file, line: i + 1, rule, text: line.trim() });
+    if (stylesheet && sizeTokenViolation(outsideComments(line, spans))) found.push({ file, line: i + 1, rule: 'size-token', text: line.trim() });
     if (!toolkit) return;
     for (const { rule, pattern, skip } of rules) {
       if (!skip?.has(file) && pattern.test(line)) found.push({ file, line: i + 1, rule, text: line.trim() });

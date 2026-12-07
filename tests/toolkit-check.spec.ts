@@ -34,9 +34,9 @@ test('arbitrary sizes, spacing and breakpoints are caught', () => {
 
 test('tokens and the allowed arbitrary values are allowed', () => {
   // Since #65 (ADR-0008) only attribute and state variants stay arbitrary;
-  // every size is a theme token used as a class.
+  // since #754 (ADR-0015) every size is Tailwind's own standard class.
   const good =
-    'max-w-(--container-7xl) text-sm data-[state=active]:bg-panel group-data-[tone=light]/header:flex aria-[current=page]:bg-primary lg:grid-cols-cards-heading aspect-4/3 transition-width max-h-phone-menu min-h-136 max-w-7xl';
+    'max-w-(--container-7xl) text-sm data-[state=active]:bg-panel group-data-[tone=light]/header:flex aria-[current=page]:bg-primary lg:grid-cols-10 lg:col-span-3 aspect-4/3 transition-width max-h-screen min-h-96 max-w-7xl';
   expect(rules('src/components/Card.astro', `<div class="${good}"></div>`)).toEqual([]);
   // TypeScript's indexing and array types are not classes.
   expect(rules('src/components/Card.astro', 'const a = steps[top][0]; let b: string[] = list[i];')).toEqual([]);

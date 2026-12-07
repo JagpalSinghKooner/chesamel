@@ -15,8 +15,10 @@
 //            Our Team intro, stacked below 1024px and from 1024px a
 //            wrapping row, the heading 48% and the text 47%, 5vw (up to
 //            64px) apart, so they sit side by side only once the row is
-//            1280px wide (ticket 562); here 64px from 1024px (Tailwind's
-//            step nearest at 1248px, ADR-0015), which keeps that wrap.
+//            1280px wide, a screen of 1328px (ticket 562). Here a grid 64px
+//            apart from 1024px (Tailwind's step nearest at 1248px), stacked
+//            at 1024 and 1280px and two equal columns from 1536px, the
+//            first Tailwind breakpoint past 1328px (ADR-0015, #754).
 //   size    heading-2 (default), or quote: the heading at live's 42px
 //            (32.73px on phones), as the newsletter band's
 //   textGap  the gap between the heading and the text under it, as live's:
@@ -64,22 +66,23 @@ const rowActions = rowActionsHtml !== '';
 // so its heading and text are each an item of the row: as live's, stacked
 // 5vw apart below 768px, then side by side from 768px at every width,
 // spread across it, 5vw (up to 48px) apart (tickets 483 and 561).
-// Their widths in the row from 768px are live's: the heading 27% and the
-// text 45% beside buttons, which never shrink; with none, the heading as
-// wide as it needs and the text 52%.
+// Their widths in the row from 768px are live's 27% for the heading and 45%
+// for the text beside buttons, which never shrink; with none, the heading as
+// wide as it needs and the text 52%. Here each takes Tailwind's fraction
+// nearest it (ADR-0015, #754): a quarter and five twelfths, and a half.
 const Row = hasActions || row ? 'div' : Fragment;
-const rowTitle = rowActions && 'md:basis-heading-row-title';
-const rowText = row && (rowActions ? 'md:basis-heading-row-text' : 'md:basis-heading-row-text-alone');
+const rowTitle = rowActions && 'md:basis-1/4';
+const rowText = row && (rowActions ? 'md:basis-5/12' : 'md:basis-1/2');
 const rowClass = row
   ? `flex flex-col ${headingRowGap} md:flex-row md:items-center md:justify-between`
   : 'flex flex-col gap-6 md:flex-row md:items-end md:justify-between';
 ---
 
 <Row {...((hasActions || row) && { class: rowClass })}>
-  <hgroup class:list={[row && 'contents', intro && 'lg:flex lg:flex-wrap lg:items-center lg:gap-16', className]}>
-    {eyebrow && <p class={cn(eyebrowLook === 'caption' ? looks.caption : 'font-subheading', eyebrowColours[tone], intro && 'lg:basis-full')}>{eyebrow}</p>}
-    <Heading level={level} look="heading-2" id={id} class:list={[eyebrow && (eyebrowLook === 'caption' ? 'mt-2' : 'mt-3'), size === 'quote' && 'text-3xl leading-none lg:text-5xl', tone !== 'light' && 'text-inverse', rowTitle, intro && 'lg:basis-intro-row-title']}>{plus && <span aria-hidden="true" class="text-emphasis">+{' '}</span>}{headingText}</Heading>
-    {text && <p class:list={[!row && textGaps[textGap], !row && !hasActions && 'max-w-3xl', rowText, intro && 'lg:basis-intro-row-text', tone === 'dark' && 'text-muted-on-dark', tone === 'indigo' && 'text-body-on-indigo']}>{text}</p>}
+  <hgroup class:list={[row && 'contents', intro && 'lg:grid lg:items-center lg:gap-16 2xl:grid-cols-2', className]}>
+    {eyebrow && <p class={cn(eyebrowLook === 'caption' ? looks.caption : 'font-subheading', eyebrowColours[tone], intro && '2xl:col-span-2')}>{eyebrow}</p>}
+    <Heading level={level} look="heading-2" id={id} class:list={[eyebrow && (eyebrowLook === 'caption' ? 'mt-2' : 'mt-3'), size === 'quote' && 'text-3xl leading-none lg:text-5xl', tone !== 'light' && 'text-inverse', rowTitle]}>{plus && <span aria-hidden="true" class="text-emphasis">+{' '}</span>}{headingText}</Heading>
+    {text && <p class:list={[!row && textGaps[textGap], !row && !hasActions && 'max-w-3xl', rowText, tone === 'dark' && 'text-muted-on-dark', tone === 'indigo' && 'text-body-on-indigo']}>{text}</p>}
   </hgroup>
   {/* In a row with no buttons there is no box, so the text ends on the gutter, as live's (ticket 561). */}
   {row ? rowActions && <div class="md:shrink-0"><Fragment set:html={rowActionsHtml} /></div> : <slot name="actions" />}
