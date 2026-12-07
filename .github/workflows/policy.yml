@@ -56,8 +56,11 @@ permissions: {}
 jobs:
   relay:
     # An approval (or any submitted review) re-checks through main: no secret here.
+    # Never chesamel-bot's own review (#790): that is `Agent review`'s verdict,
+    # and review.yml's "Re-run the Policy check" job already starts this once
+    # after every verdict, so relaying it too ran the Policy check twice.
     name: Re-check on main
-    if: github.event_name == 'pull_request_review'
+    if: github.event_name == 'pull_request_review' && github.event.review.user.login != 'chesamel-bot[bot]'
     runs-on: ubuntu-latest
     timeout-minutes: 70 # #586: room to wait out the job token's API limit
     permissions:

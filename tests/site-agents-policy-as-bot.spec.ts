@@ -56,7 +56,8 @@ test.describe('policy.yml (#377)', () => {
 
   test('the pull_request_review relay holds no secret and no environment, and only starts policy.yml on main', () => {
     const job = jobs.relay;
-    expect(job.if).toBe("github.event_name == 'pull_request_review'");
+    // #790: never chesamel-bot's own review (the verdict), which review.yml already re-checks.
+    expect(job.if).toBe("github.event_name == 'pull_request_review' && github.event.review.user.login != 'chesamel-bot[bot]'");
     expect(job.environment).toBeUndefined();
     expect(job.permissions).toEqual({ actions: 'write' });
     expect(JSON.stringify(job)).not.toMatch(/secrets\.|create-github-app-token|actions\/checkout/);

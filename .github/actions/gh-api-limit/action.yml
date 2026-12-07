@@ -16,10 +16,12 @@ description: >-
 inputs:
   max-wait-minutes:
     description: >-
-      The longest wait for a reset; a reset further away fails at once, saying
-      so. 60 (the limit resets hourly) unless the job's own cap is shorter.
+      The longest wait for the job token's reset; a reset further away fails
+      at once, saying so, and the run is retried rather than sleeping until
+      the hour (#790). A call on an App token (a limit over 1,000) keeps its
+      60-minute wait, so a job that mints one keeps timeout-minutes of 70.
     required: false
-    default: '60'
+    default: '5'
 
 runs:
   using: composite

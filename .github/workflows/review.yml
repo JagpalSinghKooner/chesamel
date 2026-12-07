@@ -114,6 +114,7 @@ jobs:
       preview: ${{ steps.gate.outputs.preview }}
       docs_only: ${{ steps.gate.outputs.docs_only }}
       reasons: ${{ steps.gate.outputs.reasons }}
+      finished: ${{ steps.clock.outputs.at }} # #790: the review's start, if it left none
     steps:
       - uses: actions/checkout@v7
         with:
@@ -130,6 +131,9 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ github.token }}
 
+      - id: clock
+        run: echo "at=$(date +%s)" >> "$GITHUB_OUTPUT"
+
   review:
     name: Review
     needs: gate
@@ -141,7 +145,13 @@ jobs:
     outputs:
       cap: ${{ steps.cap.outputs.cap }}
       summary: ${{ steps.summary.outputs.summary }}
+      # #790: the verdict's time cap, read without the API.
+      started: ${{ steps.started.outputs.at }}
+      ended: ${{ steps.ended.outputs.at }}
     steps:
+      - id: started
+        run: echo "at=$(date +%s)" >> "$GITHUB_OUTPUT"
+
       - name: The model is set
         env:
           MODEL: ${{ vars.AGENT_MODEL }}
@@ -292,6 +302,11 @@ jobs:
           retention-days: 14
           if-no-files-found: ignore
 
+      # Not reached when timeout-minutes stops the job: the verdict then counts to its own start.
+      - id: ended
+        if: always()
+        run: echo "at=$(date +%s)" >> "$GITHUB_OUTPUT"
+
       - name: API budget at the end (#433)
         if: always() && steps.token.outputs.token != ''
         uses: JagpalSinghKooner/chesamel/.github/actions/api-budget@main
@@ -310,23 +325,24 @@ jobs:
     timeout-minutes: 70
     environment: agents
     permissions:
-      actions: read # the review job's run time (the time cap) and its artifact
+      actions: read # the review job's artifact, and its log for GitHub's API limit (#569)
       contents: write # repository_dispatch only, for `fix` and `freed`
     steps:
-      # #586: plain gh calls on the job token wait out its API limit (one
-      # refused here wrote GitHub's error into $GITHUB_OUTPUT on PR #580).
-      - name: gh waits out the API limit (#586)
-        uses: JagpalSinghKooner/chesamel/.github/actions/gh-api-limit@main
-
       # A job stopped by timeout-minutes may end as failure or cancelled, so
-      # the time cap is read from how long the review job ran.
+      # the time cap is read from how long the review job ran. #790: from the
+      # times it recorded (the gate's end if it recorded no start; now, if it
+      # was stopped before recording its end), not the jobs API on the job
+      # token, whose hourly limit kept this job waiting up to 18 minutes.
       - name: How long the review ran
         id: time
         env:
-          GH_TOKEN: ${{ github.token }}
+          STARTED: ${{ needs.review.outputs.started || needs.gate.outputs.finished }}
+          ENDED: ${{ needs.review.outputs.ended }}
         run: |
-          minutes=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/jobs" --jq '.jobs[] | select(.name == "Review") | select(.started_at and .completed_at) | ((.completed_at | fromdateiso8601) - (.started_at | fromdateiso8601)) / 60 | floor') || minutes=0
-          echo "minutes=${minutes:-0}" >> "$GITHUB_OUTPUT"
+          end="${ENDED:-$(date +%s)}"
+          minutes=0
+          if [[ "$STARTED" =~ ^[0-9]+$ && "$end" =~ ^[0-9]+$ ]] && [ "$end" -ge "$STARTED" ]; then minutes=$(( (end - STARTED) / 60 )); fi
+          echo "minutes=$minutes" >> "$GITHUB_OUTPUT"
 
       - id: token
         uses: actions/create-github-app-token@v3

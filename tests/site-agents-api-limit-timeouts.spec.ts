@@ -14,7 +14,7 @@ const MIN_TIMEOUT = 70;
 // Kept below 70 by the Project Manager (6 Dec 2026, #485): raising them would lift their settled caps.
 const KEPT_BY_DECISION: Record<string, string> = {
   'ci.yml:shard': "Build and test's 15-minute cap; only its docs-only check can wait, and that fails closed",
-  'ci.yml:preview-parity': "URL parity's 25-minute cap; its docs-only check fails closed, and its gh waits at most 10 minutes (#586)",
+  'ci.yml:preview-parity': "URL parity's 25-minute cap; its docs-only check fails closed, and its gh waits at most 5 minutes (#586, #790)",
   'review.yml:review': "the Reviewer's 30-minute model cap (Q4)",
   'role-coordinator.yml:work': "the Coordinator's 30-minute model cap (Q62)",
   'role-designer.yml:work': "the Designer's 30-minute model cap (Q75)",
