@@ -1,7 +1,7 @@
 import { test, expect } from '@playwright/test';
 import { readFileSync } from 'node:fs';
 import { NEEDS_HUMAN, NEEDS_INFO, PARKED, READY, notFrontier } from '../.github/agents/engine';
-import { PARK_DEPTH, followUpFrom, parkReason, parseFollowUps, reviewSection, type Origin } from '../.github/agents/follow-ups';
+import { PARK_DEPTH, followUpFrom, itemLine, parkReason, parseFollowUps, reviewSection, type Origin } from '../.github/agents/follow-ups';
 import { checkFollowUps, followUpDepth, openFollowUps, type Client } from '../.github/agents/follow-ups-github';
 
 // #634 (ADR-0013 decisions 7, 8 and 9): fewer follow-ups. A Harness Developer
@@ -124,6 +124,16 @@ test.describe('a follow-up line carries a priority', () => {
     expect(checkFollowUps(prBody(line({ ...engineWork, priority: 'low' })), 2, true)).toMatchObject({ ok: true });
     // Any other Role's list may leave it out.
     expect(checkFollowUps(prBody(line(copyLive)), 2)).toMatchObject({ ok: true });
+  });
+
+  test('itemLine keeps the space after the colon, with and without a priority', () => {
+    const withPriority = parseFollowUps(prBody(line({ ...engineWork, priority: 'high' })));
+    const without = parseFollowUps(prBody(line(copyLive)));
+    if (!withPriority.ok || !without.ok) throw new Error('fixtures should parse');
+    expect(itemLine(withPriority.items[0])).toBe(
+      '- `role:harness-developer`, brief: no, decide, priority: high: Watch reads the parked label (where: .github/agents/watch-rules.ts; source: #634 handoff)',
+    );
+    expect(itemLine(without.items[0])).toBe('- `role:developer`, brief: no, copy-live: Footer gap at live size (where: / (Footer.astro); source: measure.mjs / printed 48px, ours 56px)');
   });
 });
 

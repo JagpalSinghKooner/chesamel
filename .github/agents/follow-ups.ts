@@ -185,7 +185,7 @@ export const newTicketCount = (items: FollowUp[]) => items.reduce((n, f) => n + 
 
 /** The one line an item reads as in a comment. */
 export const itemLine = (f: FollowUp) =>
-  `- \`role:${f.role}\`, brief: ${f.brief ? 'yes' : 'no'}, ${f.kind}${f.priority ? `, priority: ${f.priority}` : ''}${f.existing ? `, existing: #${f.existing}` : ''}:${quietMentions(f.what)} (where: ${quietMentions(f.where)}; source: ${quietMentions(f.source)})`;
+  `- \`role:${f.role}\`, brief: ${f.brief ? 'yes' : 'no'}, ${f.kind}${f.priority ? `, priority: ${f.priority}` : ''}${f.existing ? `, existing: #${f.existing}` : ''}: ${quietMentions(f.what)} (where: ${quietMentions(f.where)}; source: ${quietMentions(f.source)})`;
 
 /** Where the follow-ups came from: a merged pull request or a Design Brief run. */
 export type Origin = { kind: 'pr'; ticket: number; pr: number; url: string } | { kind: 'brief'; ticket: number; runId: string; url: string };
