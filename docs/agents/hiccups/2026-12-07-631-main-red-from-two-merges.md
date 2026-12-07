@@ -13,4 +13,4 @@ Unverified: that this is what turned `Build and test` red on 8c33e13; it is the 
 
 ## Workaround
 
-Fixed in #675: `coordinator-watch.yml`'s `watch` job installs the wait first, with `timeout-minutes: 70` as `policy.yml`'s `relay` has, and both specs list it. As on #632 (`2026-12-06-632-red-check-no-log.md`), a `Red check` review that named the failing tests would have saved the search, and a pull request merged after another isn't re-tested against it.
+Fixed in #675 first, then on `main` by #683 (024d48a), which made the same change: `coordinator-watch.yml`'s `watch` job installs the wait first, with `timeout-minutes: 70`, and both specs list it. #675's merge of `main` took `main`'s copy, so #675 no longer changes those files. As on #632 (`2026-12-06-632-red-check-no-log.md`), a `Red check` review that named the failing tests would have saved the search, and a pull request merged after another isn't re-tested against it.

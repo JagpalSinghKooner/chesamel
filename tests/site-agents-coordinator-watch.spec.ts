@@ -99,11 +99,12 @@ test.describe('stalls (Q16)', () => {
     const waiting = run({ title: 'Usage limit wait: role-developer.yml #50', status: 'in_progress', url: 'wait-run' });
     expect(limitWait([waiting], 50)?.url).toBe('wait-run');
     expect(limitWait([{ ...waiting, status: 'queued' }], 50)).not.toBeNull();
-    // A finished wait, another ticket, a review's wait or a Coordinator's: no.
+    // A finished wait, another ticket or a review's wait: no.
     expect(limitWait([{ ...waiting, status: 'completed' }], 50)).toBeNull();
     expect(limitWait([waiting], 5)).toBeNull();
     expect(limitWait([{ ...waiting, title: 'Usage limit wait: Agent review #50' }], 50)).toBeNull();
-    expect(limitWait([{ ...waiting, title: 'Usage limit wait: role-coordinator.yml #50' }], 50)).toBeNull();
+    // #633: a Coordinator's wait is a refresh's, which holds its stale ticket's slot.
+    expect(limitWait([{ ...waiting, title: 'Usage limit wait: role-coordinator.yml #50' }], 50)).not.toBeNull();
     expect(limitWait([{ ...waiting, title: 'Usage limit wait: role-harness-developer.yml #50' }], 50)).not.toBeNull();
     const v = stallVerdict(stall({ limitWait: waiting, lastRun: run({ updatedAt: hoursAgo(4) }) }), NOW);
     expect(v).toMatchObject({ stalled: false });
@@ -120,6 +121,8 @@ test.describe('stalls (Q16)', () => {
     expect(latestRun(runs, 50)?.url).toBe('newest');
     expect(latestRun(runs, 51)).toBeNull();
     expect(latestRun([run({ title: 'Harness Developer: build #632' })], 632)).not.toBeNull();
+    // #633: a refresh holds the stale ticket's slot, so its run counts; a split or check never does.
+    expect(latestRun([...runs, run({ title: 'Coordinator: refresh #50', createdAt: hoursAgo(0.5), url: 'refresh' })], 50)?.url).toBe('refresh');
   });
 });
 
@@ -493,7 +496,7 @@ test.describe('the workflows', () => {
   test('role-coordinator.yml runs watch with no ticket, in one group, after a 2-minute wait, with its own apply step', () => {
     const text = yml('role-coordinator.yml');
     const wf = parse(text);
-    expect(wf.on.workflow_dispatch.inputs.mode.options).toEqual(['split', 'check', 'watch']);
+    expect(wf.on.workflow_dispatch.inputs.mode.options).toEqual(['split', 'check', 'watch', 'refresh']);
     expect(wf.on.workflow_dispatch.inputs.ticket.required).toBe(false);
     expect(wf.concurrency.group).toBe("coordinator-${{ inputs.mode == 'watch' && 'watch' || inputs.ticket }}");
     const work = wf.jobs.work.steps;
@@ -518,7 +521,7 @@ test.describe('the workflows', () => {
     expect(job.permissions).toEqual({ actions: 'write' });
     expect(job.if).toContain("github.event.workflow_run.conclusion == 'failure'");
     expect(job.if).toContain('JagpalSinghKooner');
-    // #586: the API-limit wait goes first, then the one gh call.
+    // #586: the job token's gh waits out the API limit first.
     expect(job.steps[0].uses).toBe('JagpalSinghKooner/chesamel/.github/actions/gh-api-limit@main');
     expect(job.steps[1].run).toContain('gh workflow run role-coordinator.yml');
     expect(job.steps[1].run).toContain('-f mode=watch');

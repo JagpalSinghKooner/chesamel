@@ -5,7 +5,8 @@ name: Coordinator watch trigger
 # Manager or chesamel-bot, and every failed Role run. The dispatcher starts
 # it after every merged pull request. role-coordinator.yml's one
 # `coordinator-watch` group and its 2-minute wait collapse a burst into about
-# one run.
+# one run. A `stale` label (#633), added to every ticket naming a file a
+# merge changed, starts nothing: the merge already started a watch.
 #
 # No secret and no checkout: it only starts role-coordinator.yml on main by
 # workflow_dispatch with its own GITHUB_TOKEN (actions: write), as the
@@ -26,16 +27,16 @@ jobs:
   watch:
     name: Start the Coordinator's watch
     if: >-
-      (github.event_name == 'issues' && contains(fromJSON('["JagpalSinghKooner","chesamel-bot[bot]"]'), github.event.sender.login)) ||
+      (github.event_name == 'issues' && github.event.label.name != 'stale' && contains(fromJSON('["JagpalSinghKooner","chesamel-bot[bot]"]'), github.event.sender.login)) ||
       (github.event_name == 'workflow_run' && github.event.workflow_run.conclusion == 'failure')
     runs-on: ubuntu-latest
     timeout-minutes: 70 # #586: room to wait out the job token's API limit
     permissions:
       actions: write # start role-coordinator.yml only
     steps:
-      # main's copy by its full path (#586), never a branch's.
       - name: gh waits out the API limit (#586)
         uses: JagpalSinghKooner/chesamel/.github/actions/gh-api-limit@main
+
       - env:
           GH_TOKEN: ${{ github.token }}
         run: gh workflow run role-coordinator.yml --repo "$GITHUB_REPOSITORY" --ref main -f mode=watch

@@ -67,6 +67,14 @@ export const PAUSED_RESTART_MARK = '<!-- dispatcher: restart-paused -->';
  * waiting ticket by this label as well as by its stop label.
  */
 export const RESTART_WAITING = 'restart-waiting';
+/**
+ * Stale tickets (#633, ADR-0013 decision 6): after each merge a plain script
+ * (stale-mark.ts) labels every open ticket whose body names a file the merge
+ * changed. Just before the dispatcher would start one, it starts the
+ * Coordinator in mode `refresh` instead, which fixes the ticket's facts
+ * against `main` once and takes the label off (stale-rules.ts).
+ */
+export const STALE = 'stale';
 const STOPS = [NEEDS_INFO, NEEDS_HUMAN];
 
 export const isTrusted = (login: string | undefined | null) => !!login && (TRUSTED as readonly string[]).includes(login);
@@ -252,7 +260,8 @@ export function notFrontier(t: Ticket): string | null {
 }
 
 export interface Plan {
-  start: { ticket: number; role: string }[];
+  /** `refresh` (#633): the ticket is `stale`, so the Coordinator refreshes it first, holding its slot. */
+  start: { ticket: number; role: string; refresh?: true }[];
   /** Frontier tickets whose Role has no workflow yet (Q10): left alone, no slot used. */
   skipped: { ticket: number; reason: string }[];
   inFlight: number[];
@@ -312,7 +321,7 @@ export function plan(
     }
     const lane = laneOf(t.labels);
     if (free[lane] === 0) continue;
-    start.push({ ticket: t.number, role });
+    start.push({ ticket: t.number, role, ...(t.labels.includes(STALE) ? { refresh: true as const } : {}) });
     free[lane]--;
   }
   return { start, skipped, inFlight };

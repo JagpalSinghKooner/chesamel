@@ -6,8 +6,9 @@ name: Site Agents dispatcher
 # payload's actor again, since a relay may call it directly.
 #
 # - after-merge (kind `merged`): posts the handoff, closes the ticket and a
-#   finished split parent, as chesamel-bot. The only job here holding a secret,
-#   through the `agents` environment; it never checks out a pull request.
+#   finished split parent, as chesamel-bot, then labels `stale` every open
+#   ticket naming a file the merge changed (#633). The only job here holding a
+#   secret, through the `agents` environment; it never checks out a pull request.
 # - event: this payload's own work (a restart's label, `request-done`,
 #   conflicted agent pull requests), with GITHUB_TOKEN. Pull requests write,
 #   since a restart takes needs-human off the agent pull request (#233).
@@ -15,7 +16,8 @@ name: Site Agents dispatcher
 #   (role:harness-developer), each counting its own in-progress tickets,
 #   priority:high first, then medium or none, then low, lowest number first
 #   inside each (engine.ts plan()). In one `dispatcher`
-#   concurrency group so two events never start the same ticket. Role jobs
+#   concurrency group so two events never start the same ticket. A `stale`
+#   ticket starts the Coordinator's `refresh` first, holding its slot (#633). Role jobs
 #   are started with GITHUB_TOKEN (actions: write), so the App needs no
 #   Actions permission.
 
@@ -43,7 +45,7 @@ jobs:
           private-key: ${{ secrets.CHESAMEL_BOT_PRIVATE_KEY }}
           permission-contents: write # repository_dispatch for request-done
           permission-issues: write
-          permission-pull-requests: read
+          permission-pull-requests: read # also the merge's files, for stale tickets (#633)
 
       - name: API budget at the start (#433)
         if: always() && steps.token.outputs.token != ''
@@ -64,6 +66,16 @@ jobs:
           node-version-file: .node-version
 
       - run: node .github/agents/after-merge.ts
+        env:
+          GITHUB_TOKEN: ${{ steps.token.outputs.token }}
+          PR_NUMBER: ${{ github.event.client_payload.message }}
+
+      # #633: every open ticket naming a file this merge changed gets `stale`,
+      # for every merged pull request (not only agent-pr), even when the step
+      # above failed.
+      - name: Label stale tickets (#633)
+        if: ${{ !cancelled() && steps.token.outputs.token != '' }}
+        run: node .github/agents/stale-mark.ts
         env:
           GITHUB_TOKEN: ${{ steps.token.outputs.token }}
           PR_NUMBER: ${{ github.event.client_payload.message }}
