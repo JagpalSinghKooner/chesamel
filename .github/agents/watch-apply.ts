@@ -8,7 +8,11 @@
 // 1. Stalls (Q16): each `in-progress` ticket with no Role run for 2 hours is
 //    restarted once (`in-progress` off, `ready-for-agent` put back on); a
 //    second stall adds `needs-human` and frees the slot. Never while paused.
-// 2. Tickets whose pull request merged but stayed open are closed.
+// 2. Tickets whose pull request merged but stayed open are closed, and a
+//    split parent with its last child, as after-merge.ts does (#680,
+//    parent-close.ts): this job can't fire `request-done` (no Contents
+//    write), so the parent goes out as the step's `request-done` output and
+//    the workflow's `request-done` job starts the whole-request check.
 // 3. Promotions (#637, Q17): each open `parked` issue with `priority:high`
 //    becomes `needs-triage` (`parked` off), for a Decider sitting.
 // 4. The model's answer: duplicates closed, priorities suggested, gate tickets
@@ -26,6 +30,7 @@ import { decode } from './run-summary.ts';
 import { WAIT_WORKFLOW, limitHit } from './usage-limit.ts';
 import { fetchWithLimit } from './rate-limit.ts';
 import { HttpError, all, api, labels, post, removeLabel, repo, type Issue } from './github.ts';
+import { closeSplitParent, requestDoneOutput } from './parent-close.ts';
 import {
   CIRCLE,
   HARNESS_ROLE,
@@ -67,6 +72,7 @@ const say = (line: string) => {
   console.log(line);
   log.push(line);
 };
+const closedParents: number[] = [];
 
 type Full = Issue & { created_at: string };
 type Comment = { user: { login: string } | null; created_at: string; body: string | null };
@@ -175,6 +181,8 @@ async function mergedTickets(runs: RoleRun[], openPulls: Set<number>, merged: Ma
     await removeLabel(n, IN_PROGRESS);
     await post(`/issues/${n}`, { state: 'closed', state_reason: 'completed' }, 'PATCH');
     say(`#${n}: closed, #${verdict.pull} merged`);
+    const parent = await closeSplitParent({ api, post, all }, n, say);
+    if (parent) closedParents.push(parent);
   }
 }
 
@@ -306,5 +314,6 @@ try {
   await promotions();
   await modelPart();
 } finally {
+  requestDoneOutput(closedParents);
   if (process.env.GITHUB_STEP_SUMMARY) appendFileSync(process.env.GITHUB_STEP_SUMMARY, `## Coordinator watch\n\n${log.map((l) => `- ${l}`).join('\n') || '- Nothing to do'}\n`);
 }
