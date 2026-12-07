@@ -1,5 +1,5 @@
 {
-  "$comment": "The Reviewer's verdict (#24, Q1). Passed to claude-code-action as --json-schema, and checked again by .github/agents/verdict.ts. Output that doesn't match is a failed run, never a pass. #171 Q3: blocked, when present, is the Required step the Reviewer couldn't do and its error; whatever verdict says, the outcome is blocked: needs-human, Agent review red, no fix round.",
+  "$comment": "The Reviewer's verdict (#24, Q1). Passed to claude-code-action as --json-schema, and checked again by .github/agents/verdict.ts. Output that doesn't match is a failed run, never a pass. #171 Q3: blocked, when present, is the Required step the Reviewer couldn't do and its error; whatever verdict says, the outcome is blocked: needs-human, Agent review red, no fix round. #789: cause on-main is a problem already on main on lines the pull request doesn't add or change; verdict.ts treats it as a note and lists it on the one cleanup ticket.",
   "type": "object",
   "additionalProperties": false,
   "required": ["verdict", "summary", "findings"],
@@ -20,7 +20,7 @@
           "rule": { "type": "string", "maxLength": 300 },
           "problem": { "type": "string", "minLength": 1, "maxLength": 2000 },
           "fix": { "type": "string", "maxLength": 2000 },
-          "cause": { "type": "string", "enum": ["work", "design-brief"] }
+          "cause": { "type": "string", "enum": ["work", "design-brief", "on-main"] }
         }
       }
     },

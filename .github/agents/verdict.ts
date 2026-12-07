@@ -20,6 +20,9 @@
 // - on a send-back whose ticket has one `role:` label, writes the Diary entry
 //   (#25): `design-brief` findings to the Designer's Diary when a Designer
 //   ticket blocks the ticket, the rest to the ticket's Role (Q1, decision 34).
+// - #789: findings with `cause: on-main` (problems already on main, always a
+//   note) go on one cleanup ticket (`cleanup`, `needs-triage`), opened when
+//   none is open, else commented with only the ones it doesn't list yet.
 //
 // - #322: a review that ended on the Claude usage limit posts no `Agent review`
 //   and no label: it comments on the pull request and waits for the reset,
@@ -39,6 +42,7 @@ import { writeEntry } from './diary.ts';
 import { countedFetch } from './call-count.ts';
 import { waitForApiLimit, waitForLimit, waitsSoFar } from './usage-limit-github.ts';
 import { MODEL_JOBS } from './usage-limit.ts';
+import { CLEANUP_LABEL, cleanupPlan, isCleanup, onMainFindings } from './cleanup-rules.ts';
 import {
   AGENT_REVIEW,
   BOT_APP,
@@ -206,6 +210,32 @@ async function main() {
     await dispatch({ kind: 'freed', ticket: ticket!, actor: BOT, message: `#${ticket} stopped: needs-human (Agent review)` });
   }
   if (j.outcome === 'send-back' && ticket) await diary(j.verdict!, review);
+  if (j.verdict) await cleanup(j.verdict);
+}
+
+/**
+ * #789: the verdict's problems already on main go to one cleanup ticket,
+ * never a send-back. Last, so a failed write never holds up the check or a
+ * fix round; it still fails the job, so it shows.
+ */
+async function cleanup(verdict: Verdict) {
+  if (!onMainFindings(verdict.findings).length) return;
+  try {
+    const open = (await all<Issue>(`/issues?state=open&labels=${CLEANUP_LABEL}`, 100)).filter(isCleanup);
+    const oldest = open.sort((a, b) => a.number - b.number)[0];
+    const known = oldest ? [oldest.body ?? '', ...(await all<{ body: string }>(`/issues/${oldest.number}/comments`, 1000)).map((c) => c.body)].join('\n') : '';
+    const plan = cleanupPlan({ findings: verdict.findings, pr: number, open, known });
+    if (plan.kind === 'none') return console.log('The problems already on main are all on the cleanup ticket already');
+    if (plan.kind === 'comment') {
+      await post(`/issues/${plan.number}/comments`, { body: plan.body });
+      return console.log(`Listed the problems already on main on the cleanup ticket #${plan.number}`);
+    }
+    const issue = await post<{ number: number }>('/issues', { title: plan.title, body: plan.body, labels: plan.labels });
+    console.log(`Opened the cleanup ticket #${issue.number} for the problems already on main`);
+  } catch (e) {
+    console.log(`::error::The cleanup ticket wasn't opened or commented on: ${(e as Error).message}`);
+    process.exitCode = 1;
+  }
 }
 
 /**
