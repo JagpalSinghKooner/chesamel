@@ -55,6 +55,8 @@ export const JOBS: Record<string, App> = {
   'consolidation.yml:answer': 'bot',
   'consolidation.yml:apply': 'bot',
   'consolidation.yml:alert': 'bot',
+  // #792: opens a ready-for-agent Developer ticket, a label agents act on.
+  'main-red.yml:main-red': 'bot',
   'diary.yml:record': 'ops',
   'status.yml:status': 'ops',
   // Turns auto-merge off: a pull request write chesamel-ops doesn't hold.
