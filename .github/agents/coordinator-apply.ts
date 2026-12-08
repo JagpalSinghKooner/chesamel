@@ -37,6 +37,7 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { BOT, IN_PROGRESS, NEEDS_HUMAN, NEEDS_INFO, PROJECT_MANAGER, READY, SLACK_REQUEST, whichCap } from './engine.ts';
 import { copyFiles, permalinkOf, postToSlack } from './slack.ts';
+import { recordButtons, takeButtonsOff } from './slack-buttons.ts';
 import { channelById, filesFailedText, intakePlan, movedText, parseChannels, parsePeople, parseRequest, personOf, requestBody, roundPlan, whyText, type Channel, type IntakeAnswer, type IntakePlan, type RequestRecord } from './slack-intake.ts';
 // #927: steps already done on a Slack request, so a re-run never does them twice.
 import { readSteps, withSteps, type LateStep, type LateSteps, type MoveStep, type MoveSteps } from './apply-steps.ts';
@@ -443,6 +444,8 @@ async function nextStep(issue: Full, body: string, record: RequestRecord, state:
     const qs = answer.round.questions;
     await post(`/issues/${ticket}`, { body: withState(body, { stage: plan.audience === 'requester' ? 'question' : 'pm-question', n, items, ...kept, rounds: round, ...(plan.audience === 'requester' ? waitStarts() : {}) }) }, 'PATCH');
     await post(`/issues/${ticket}/labels`, { labels: [NEEDS_INFO] });
+    // #932: questions replace a waiting summary, so its buttons come off.
+    await takeButtonsOff({ channel: record.channel, issue: ticket, state, token });
     if (plan.audience === 'requester') {
       await postToSlack({ ...here, text: roundMessage(qs) }, token);
       await comment(
@@ -463,11 +466,16 @@ async function nextStep(issue: Full, body: string, record: RequestRecord, state:
   const m = n + 1;
   const summaryItems = answer.requestSummary!;
   // #923: `at` starts the summary's 24-hour reminder and 5-day close (slack-remind.ts); who has posted carries over.
-  await post(`/issues/${ticket}`, { body: withState(body, { stage: 'summary', n: m, items: summaryItems, at: new Date().toISOString(), ...kept }) }, 'PATCH');
+  const next: IntakeState = { stage: 'summary', n: m, items: summaryItems, at: new Date().toISOString(), ...kept };
+  await post(`/issues/${ticket}`, { body: withState(body, next) }, 'PATCH');
   if (labels(issue).includes(NEEDS_INFO)) await removeLabel(ticket, NEEDS_INFO);
+  // #932: the summary it replaces loses its buttons.
+  await takeButtonsOff({ channel: record.channel, issue: ticket, state, token });
   // #924 (decision 25): someone else's addition, for the Requester (or a stand-in) to confirm.
   if (addedBy) await postToSlack({ ...here, text: additionText(addedBy, record.name) }, token);
-  await postToSlack({ ...here, ...summaryMessage(ticket, m, summaryItems) }, token);
+  const posted = await postToSlack({ ...here, ...summaryMessage(ticket, m, summaryItems) }, token);
+  // #932: where its buttons are, so they come off once it is replaced, confirmed or cancelled.
+  if (posted) await recordButtons({ channel: record.channel, issue: ticket, n: m, items: summaryItems, post: { ts: posted }, token, gh: { api, post } });
   const late = state?.late ? ` It is a late change (#924): once confirmed, the request's Role tickets are rewritten if none has started, else it becomes new tickets in the same request.` : '';
   const by = addedBy ? ` It takes in ${ghSafe(addedBy)}'s addition, for ${ghSafe(record.name)} to confirm (ADR-0016 decision 25).` : '';
   await comment(

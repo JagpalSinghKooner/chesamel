@@ -21,6 +21,7 @@ import Footer from '../components/organisms/Footer.astro';
 import CookieBanner from '../components/organisms/CookieBanner.astro';
 import Hero from '../components/organisms/Hero.astro';
 import ClientLogos from '../components/organisms/home/ClientLogos.astro';
+import Approach from '../components/organisms/home/Approach.astro';
 import PillarCards from '../components/organisms/PillarCards.astro';
 import CtaBlock from '../components/organisms/CtaBlock.astro';
 import Form from '../components/organisms/Form.astro';
@@ -552,6 +553,12 @@ const brand = paletteValues(themeCss, 'brand');
           ))}
         </Slider>
       </Container>
+    </StyleGuideSample>
+    <StyleGuideSample
+      title="Homepage steps"
+      text="What's holding your business back? Each step card shows its tag and heading; hovered, tapped or focused, its text opens and its number box fills Indigo, as live. On phones the slider shows live's track alone, with no arrows or counter."
+    >
+      <Approach />
     </StyleGuideSample>
     <StyleGuideSample title="Office card and contact details" text="An Office on Contact's Our Other Locations band, with its 48px arrow box, and the email, phones and social tiles under Contact's title. As live, only Qatar's card is a link (its name, stretched over the card)." contained>
       <div class="grid gap-6 md:grid-cols-2"><div class="bg-band-dark p-6"><OfficeCard office={(await getOffices())[1]!} headingLevel={4} /></div><ContactDetails /></div>
