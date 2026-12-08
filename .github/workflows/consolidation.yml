@@ -116,7 +116,13 @@ jobs:
     permissions: {}
     outputs:
       cap: ${{ steps.cap.outputs.cap }}
+      # #853: Apply's time cap, read without the API (as the Role workflows, #806).
+      started: ${{ steps.started.outputs.at }}
+      ended: ${{ steps.ended.outputs.at }}
     steps:
+      - id: started
+        run: echo "at=$(date +%s)" >> "$GITHUB_OUTPUT"
+
       - name: The model is set
         env:
           MODEL: ${{ vars.AGENT_MODEL }}
@@ -213,6 +219,11 @@ jobs:
           retention-days: 14
           if-no-files-found: ignore
 
+      # Not reached when timeout-minutes stops the job: Apply then counts to its own start.
+      - id: ended
+        if: always()
+        run: echo "at=$(date +%s)" >> "$GITHUB_OUTPUT"
+
       - name: API budget at the end (#433)
         if: always() && steps.token.outputs.token != ''
         uses: JagpalSinghKooner/chesamel/.github/actions/api-budget@main
@@ -234,19 +245,22 @@ jobs:
     outputs:
       error: ${{ steps.error.outputs.text }}
     permissions:
-      actions: read # the work job's run time (the time cap) and its artifact
+      actions: read # the work job's artifact
     steps:
-      # #586: plain gh calls on the job token wait out its API limit.
-      - name: gh waits out the API limit (#586)
-        uses: JagpalSinghKooner/chesamel/.github/actions/gh-api-limit@main
-
+      # The time cap is read from how long the Consolidate job ran. #853: from
+      # the times it recorded (now, if it was stopped before recording its end),
+      # as the Role workflows (#806) and review.yml's verdict (#790) do, not the
+      # jobs API on the job token, so this job runs no gh and needs no wrapper.
       - name: How long the work ran
         id: time
         env:
-          GH_TOKEN: ${{ github.token }}
+          STARTED: ${{ needs.work.outputs.started }}
+          ENDED: ${{ needs.work.outputs.ended }}
         run: |
-          minutes=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/jobs" --jq '.jobs[] | select(.name == "Consolidate") | select(.started_at and .completed_at) | ((.completed_at | fromdateiso8601) - (.started_at | fromdateiso8601)) / 60 | floor') || minutes=0
-          echo "minutes=${minutes:-0}" >> "$GITHUB_OUTPUT"
+          end="${ENDED:-$(date +%s)}"
+          minutes=0
+          if [[ "$STARTED" =~ ^[0-9]+$ && "$end" =~ ^[0-9]+$ ]] && [ "$end" -ge "$STARTED" ]; then minutes=$(( (end - STARTED) / 60 )); fi
+          echo "minutes=$minutes" >> "$GITHUB_OUTPUT"
 
       - id: token
         uses: actions/create-github-app-token@v3

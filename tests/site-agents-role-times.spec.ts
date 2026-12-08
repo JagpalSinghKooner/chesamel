@@ -56,6 +56,37 @@ for (const [file, closeout] of ROLES) {
   });
 }
 
+// #853 (follow-up from #806): Consolidation's Apply job counts the Consolidate
+// job's own recorded times the same way, so it runs no gh on the job token.
+test.describe('consolidation.yml', () => {
+  const text = readFileSync('.github/workflows/consolidation.yml', 'utf8');
+  const jobs = workflow('consolidation.yml').jobs;
+  const work = jobs.work;
+  const apply = jobs.apply;
+  const time = apply.steps.find((s) => s.id === 'time')!;
+
+  test('the Consolidate job records when it started, first, and when it ended, just before the closing API budget step', () => {
+    expect(work.name).toBe('Consolidate');
+    expect(work.steps[0]).toMatchObject({ id: 'started', run: STAMP });
+    expect(work.steps.at(-1)?.name).toBe('API budget at the end (#433)');
+    expect(work.steps.at(-2)).toMatchObject({ id: 'ended', if: 'always()', run: STAMP });
+    expect(work.outputs).toMatchObject({ started: '${{ steps.started.outputs.at }}', ended: '${{ steps.ended.outputs.at }}' });
+  });
+
+  test('"How long the work ran" in Apply uses no token and no gh, only the Consolidate job\'s times', () => {
+    expect(time.name).toBe('How long the work ran');
+    expect(JSON.stringify(time)).not.toMatch(/github\.token|GH_TOKEN|gh api/);
+    expect(time.env).toEqual({ STARTED: '${{ needs.work.outputs.started }}', ENDED: '${{ needs.work.outputs.ended }}' });
+    expect(time.run).toBe(verdictTime.run);
+    expect(apply.steps.find((s) => s.id === 'lesson')?.env?.MINUTES).toBe('${{ steps.time.outputs.minutes }}');
+  });
+
+  test('Apply runs no gh on the job token, so it needs no API-limit wrapper', () => {
+    expect(JSON.stringify(apply)).not.toMatch(/github\.token|gh-api-limit/);
+    expect(text).not.toContain('/actions/runs/$GITHUB_RUN_ID/jobs');
+  });
+});
+
 test.describe('the minutes', () => {
   const run = workflow('role-developer.yml').jobs.report.steps.find((s) => s.id === 'time')!.run!;
 
