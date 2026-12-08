@@ -49,7 +49,7 @@
 import { BOT, SLACK_REQUEST } from './engine.ts';
 import { PM_KIND, REPLY_MARK, slackSafe } from './slack-summary.ts';
 import { CHANGES_ESCALATED_MARK, KIND_WORDS, and } from './slack-split.ts';
-import { approvedBy, type ApprovedAs, type ChangeKind } from '../policy/slack-approved.ts';
+import { approvedBy, type ApprovedAs, type ChangeKind } from './slack-approved.ts';
 
 /** The two buttons' action ids; each value is `<pull request>:<head sha>`. */
 export const PREVIEW_ACTION = { approve: 'preview_approve', changes: 'preview_changes' } as const;

@@ -33,7 +33,7 @@ import { parsePeople, parseRequest, personOf, type RequestRecord } from './slack
 import { parseState, withState, type IntakeState } from './slack-summary.ts';
 import { CLOSED_TEXT, DROPPED_TEXT, dropLate, droppedComment, dueStep, expiredComment, reminderMessage, remindedComment } from './slack-remind.ts';
 import { previewDue, previewReminderMessage, previewRemindedComment } from './slack-approval.ts';
-import { changeOf, pmWait, strictOf } from '../policy/slack-approved.ts';
+import { changeOf, pmWait, strictOf } from './slack-approved.ts';
 import { pmOnly, type ChangedFile } from '../policy/policy.ts';
 import { all, post, type Issue } from './github.ts';
 

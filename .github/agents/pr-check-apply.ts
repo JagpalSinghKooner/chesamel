@@ -28,7 +28,7 @@ import { postToSlack } from './slack.ts';
 import { parseRequest } from './slack-intake.ts';
 import { COORDINATOR_TIMEOUT_MINUTES, parseOutput } from './coordinator-rules.ts';
 import { MAX_PR_SEND_BACKS, PREVIEW_REPLY, PR_MARK, SEND_BACK_PREFIX, isSlackRequest, prSendBackAllowed, previewMessage, quietText, sendBackComment } from './slack-approval.ts';
-import { changeOf, pmWait, strictOf } from '../policy/slack-approved.ts';
+import { changeOf, pmWait, strictOf } from './slack-approved.ts';
 import { pmOnly, type ChangedFile } from '../policy/policy.ts';
 import { decode, render } from './run-summary.ts';
 import { blockedAnswerText, blockedReason } from './required-steps.ts';
