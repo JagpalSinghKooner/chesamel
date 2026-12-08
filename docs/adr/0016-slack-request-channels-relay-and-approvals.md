@@ -52,6 +52,8 @@ Added by the Project Manager later on 7 Dec 2026, in the same window (Q25, Q40 t
 39. **Running late.** Work paused more than about 30 minutes (the usage limit, an outage) tells the thread "Running late, picking this up again around <time>", and again on resuming (Q33).
 40. **Edits and deletions.** An edited request gets one reply asking for the change as a reply. A request deleted before "That's everything, start" is cancelled, with "Your message was deleted, so I've cancelled this. No work had started."; after that, it goes to the Project Manager (Q34).
 41. **Parked follow-ups never hold their parent.** A `parked` follow-up never keeps its parent open nor blocks a ticket that waits on that parent (Q11, #948).
+42. **The Project Manager's press counts twice.** The Project Manager is a named stand-in, so their Approve after a Preview's reminder, on a change that also waits for their own Approve (design, layout, SEO or strict), counts as both the Requester's Approve and their own (#953, the Project Manager, 8 Dec 2026).
+43. **"It's live" for a superseded check.** A merge whose own production check was superseded (#292) loaded no page; the next passing check whose commit holds it (one of `main`'s 10 newest commits up to it) tells its thread "It's live" (#953).
 
 ## Considered
 
