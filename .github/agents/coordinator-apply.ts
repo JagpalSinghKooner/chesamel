@@ -41,6 +41,7 @@ import { channelById, filesFailedText, intakePlan, movedText, parseChannels, par
 import { REPLY, ROUNDS_CAP, additionText, carried, ghSafe, parseState, roundComment, roundMessage, summaryMessage, withState, type IntakeState } from './slack-summary.ts';
 import { and, attachmentsOf, gateOf, goAheadComment, lateOpenedText, latePlan, openedText, rewrittenComment, slackChildHead, stricter } from './slack-split.ts';
 import { changeMark } from './slack-approved.ts';
+import { URGENT_PRIORITY, pmChannel, pmSlackId, urgentPing, type Urgent } from './slack-urgent.ts';
 import { combinedState, overlapIneligible, overlapLines, overlapOtherText, overlapPlan, overlapRequestComment, overlapRequestMark, overlapSelfText, type Overlap, type OtherRequest } from './slack-overlap.ts';
 import { TOP_LINE } from './audience.ts';
 import { decode, render } from './run-summary.ts';
@@ -98,7 +99,7 @@ async function stop(why: string) {
  * `waitFor` (Q5 on #18) asks the Project Manager "Go ahead?" on each with `needs-info`,
  * before `ready-for-agent`, so none starts before its go-ahead.
  */
-async function open(parent: Full, tickets: NewTicket[], slack: { head: string; waitFor: ((n: number) => string) | null; blockers?: Full[] } | null = null) {
+async function open(parent: Full, tickets: NewTicket[], slack: { head: string; waitFor: ((n: number) => string) | null; blockers?: Full[]; priority?: string } | null = null) {
   const words = { number: parent.number, author: parent.user?.login ?? '', body: parent.body ?? '', changeRequest: labels(parent).includes(CHANGE_REQUEST) };
   // #924: a late change's tickets are also blocked by the request's tickets being built.
   const parentBlockers = [...(await all<Full>(`/issues/${parent.number}/dependencies/blocked_by`, 200)).filter((b) => b.state === 'open'), ...(slack?.blockers ?? [])];
@@ -107,7 +108,7 @@ async function open(parent: Full, tickets: NewTicket[], slack: { head: string; w
     // #951: a Slack ticket's first line is its change kind, which the `Policy check` reads (Q2 on #19).
     const kind = slack && t.change ? `${changeMark(t.change)}\n` : '';
     const body = slack ? `${kind}${slack.head}\n${quietMentions(t.body.trim())}\n` : childBody(words, t);
-    const child = await post<Full>('/issues', { title: quietMentions(t.title), body, labels: [`role:${t.role}`] });
+    const child = await post<Full>('/issues', { title: quietMentions(t.title), body, labels: [`role:${t.role}`, ...(slack?.priority ? [slack.priority] : [])] });
     made.set(t.key, child);
     await post(`/issues/${parent.number}/sub_issues`, { sub_issue_id: child.id });
     for (const b of [...t.blockedBy.map((k) => made.get(k)!), ...parentBlockers]) {
@@ -166,6 +167,8 @@ async function tellRelated(related: Related[], children: number[], opened: numbe
 
 /** #964: the answer's overlaps with other Slack requests (slack-overlap.ts). */
 let slackOverlaps: Overlap[] = [];
+/** #965: the answer's urgent breakage (slack-urgent.ts), or null. */
+let slackUrgent: Urgent | null = null;
 
 async function main() {
   const parent = await api<Full>(`/issues/${ticket}`);
@@ -206,6 +209,8 @@ async function main() {
   const { action, summary, tickets, related, audience } = parsed.output;
   // #964: the overlaps, read by slackSplit() and the ask.
   slackOverlaps = parsed.output.overlaps ?? [];
+  // #965: an urgent breakage, read by slackSplit().
+  slackUrgent = parsed.output.urgent ?? null;
   const text = quietMentions(summary.trim());
 
   // #171 Q3: never a match without having looked.
@@ -457,6 +462,26 @@ async function tellThread(issue: Full, text: string) {
   }
 }
 
+/**
+ * #965 (decision 36): an urgent breakage pings the Project Manager in #web-pm
+ * (channels.json), @mentioning their Slack member (people.json), and the
+ * request says so. A Slack error is logged, never a stop: the tickets are open.
+ */
+async function pingUrgent(record: RequestRecord, channel: string, urgent: Urgent, count: number, waits: boolean) {
+  const pm = pmChannel(parseChannels(readFileSync('.github/policy/channels.json', 'utf8')));
+  const link = `${env('GITHUB_SERVER_URL') || 'https://github.com'}/${env('GITHUB_REPOSITORY')}/issues/${ticket}`;
+  const text = urgentPing({ request: ticket, name: record.name, channel, why: urgent.why, link, pm: pmSlackId(parsePeople(readFileSync('.github/policy/people.json', 'utf8'))), count, waits });
+  let told = 'pinged in #web-pm';
+  try {
+    if (!pm) throw new Error('channels.json has no Project Manager channel');
+    await postToSlack({ channel: pm.id, text }, env('SLACK_BOT_TOKEN'));
+  } catch (e) {
+    told = `not pinged in Slack (${quietAllMentions(e instanceof Error ? e.message : String(e))})`;
+    console.log(`::warning::#${ticket}: ${told}`);
+  }
+  await comment(ticket, `@${PROJECT_MANAGER}, urgent (ADR-0016 decision 36, #965): its ${count === 1 ? 'ticket opened' : 'tickets opened'} with \`${URGENT_PRIORITY}\`, so ${count === 1 ? 'it starts' : 'they start'} first; ${told}.\n\n${quietMentions(urgent.why.trim())}`);
+}
+
 const lateChild = (c: Full) => ({ number: c.number, open: c.state === 'open', labels: labels(c) });
 
 /** #964: another Slack request as the overlap rules read it, with its Role tickets, or null when it doesn't exist. */
@@ -607,6 +632,8 @@ async function slackSplit(parent: Full, tickets: NewTicket[], related: Related[]
     state = merged.state;
   }
   const ahead = ov.order.flatMap((x) => x.blockers);
+  // #965 (decision 36): an urgent breakage's tickets jump the queue.
+  const priority = slackUrgent ? URGENT_PRIORITY : undefined;
   const channelName = channelById(channels, record.channel)?.name ?? null;
   // #924 (decision 24): what made an earlier split wait still counts.
   const gate = gateOf(
@@ -620,8 +647,8 @@ async function slackSplit(parent: Full, tickets: NewTicket[], related: Related[]
   await post(`/issues/${ticket}`, { body: withState(parent.body ?? '', next) }, 'PATCH');
   const head = slackChildHead({ request: ticket, record, state, channelName: name, attachments: attachmentsOf(parent.body) });
   const waitFor = gate.start ? null : () => goAheadComment({ request: ticket, name: record.name, channel: name(record.channel), why: gate.why, pm: PROJECT_MANAGER });
-  if (state.late && children.length) return lateSplit(parent, tickets, related, text, children, { record, state, gate, head, waitFor, channelName, ov });
-  const { lines, opened, ids } = await open(parent, tickets, { head, waitFor, blockers: ahead });
+  if (state.late && children.length) return lateSplit(parent, tickets, related, text, children, { record, state, gate, head, waitFor, channelName, ov, priority });
+  const { lines, opened, ids } = await open(parent, tickets, { head, waitFor, blockers: ahead, priority });
   const overlaps = [...(await tellRelated(related, [], opened)), ...(await applyOverlaps(parent, record, ov, opened, ids))];
   const gateLine = gate.start
     ? 'Content and repair only, so every ticket starts at once (#922).'
@@ -632,6 +659,7 @@ async function slackSplit(parent: Full, tickets: NewTicket[], related: Related[]
     `${MARK.split}\n${gate.start ? '' : `@${PROJECT_MANAGER}, `}Split the confirmed Request Summary into ${tickets.length} Role ticket${tickets.length > 1 ? 's' : ''} (${kinds}):\n\n${[...lines, ...overlaps].join('\n')}\n\n${gateLine}\n\n${text}`,
   );
   await tellThread(parent, openedText(tickets.length, gate));
+  if (slackUrgent) await pingUrgent(record, name(record.channel), slackUrgent, opened.length, !gate.start);
   console.log(`#${ticket}: Slack request split, ${gate.start ? 'started' : 'waiting for the go-ahead'}`);
 }
 
@@ -652,7 +680,7 @@ async function lateSplit(
   related: Related[],
   text: string,
   children: Full[],
-  o: { record: RequestRecord; state: IntakeState; gate: ReturnType<typeof gateOf>; head: string; waitFor: ((n: number) => string) | null; channelName: string | null; ov: Overlaps },
+  o: { record: RequestRecord; state: IntakeState; gate: ReturnType<typeof gateOf>; head: string; waitFor: ((n: number) => string) | null; channelName: string | null; ov: Overlaps; priority?: string },
 ) {
   const plan = latePlan(children.map((c) => ({ number: c.number, open: c.state === 'open', labels: labels(c) })));
   const before = gateOf([], o.channelName, o.state.strict ?? []);
@@ -661,7 +689,7 @@ async function lateSplit(
     for (const c of plan.close) await post(`/issues/${c}`, { state: 'closed', state_reason: 'not_planned' }, 'PATCH');
   }
   const blockers = plan.do === 'add' ? children.filter((c) => plan.blockers.includes(c.number)) : [];
-  const { lines, opened, ids } = await open(parent, tickets, { head: o.head, waitFor: o.waitFor, blockers: [...blockers, ...o.ov.order.flatMap((x) => x.blockers)] });
+  const { lines, opened, ids } = await open(parent, tickets, { head: o.head, waitFor: o.waitFor, blockers: [...blockers, ...o.ov.order.flatMap((x) => x.blockers)], priority: o.priority });
   if (plan.do === 'rewrite') for (const c of plan.close) await comment(c, rewrittenComment(ticket, o.state.n, opened));
   const heldBack: number[] = [];
   if (plan.do === 'add' && isStricter && !o.gate.start) {
@@ -685,6 +713,7 @@ async function lateSplit(
     `${MARK.lateSplit}\n${o.gate.start ? '' : `@${PROJECT_MANAGER}, `}Request Summary ${o.state.n}, a late change, confirmed (ADR-0016 decision 23, #924). ${what}\n\n${[...lines, ...overlaps].join('\n')}\n\n${gateLine}\n\n${text}`,
   );
   await tellThread(parent, lateOpenedText({ count: tickets.length, plan, gate: o.gate, stricter: isStricter }));
+  if (slackUrgent) await pingUrgent(o.record, o.channelName ?? o.record.channel, slackUrgent, opened.length, !o.gate.start);
   console.log(`#${ticket}: late change split (${plan.do}), ${o.gate.start ? 'started' : 'waiting for the go-ahead'}`);
 }
 

@@ -58,6 +58,15 @@
         }
       }
     },
+    "urgent": {
+      "$comment": "#965 (ADR-0016 decision 36, Q30): optional, only on the split of a Slack request. A breakage: the site broken, something legal, or the business losing work or money, never the word urgent alone, and a typo never is. The apply step opens every ticket with priority:high and pings the Project Manager in #web-pm. Checked again by .github/agents/slack-urgent.ts (urgentProblems).",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["why"],
+      "properties": {
+        "why": { "type": "string", "minLength": 1, "maxLength": 300 }
+      }
+    },
     "watch": {
       "$comment": "#632: only with action watch, in mode watch, with tickets empty. Checked again by .github/agents/watch-rules.ts (parseWatch, which reads a missing circles as none), and each item against GitHub before the apply job acts on it. #637: circles.",
       "type": "object",
