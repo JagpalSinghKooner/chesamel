@@ -75,10 +75,17 @@ export interface PolicyInput {
    * check in OTHER_CHECKS passed (reviewCleared() in run.ts's input). Left out, it is false.
    */
   agentReviewGreen?: boolean;
+  /**
+   * #950 (ADR-0016 decision 15, Q1 on #19): the pull request's ticket belongs
+   * to Slack request `request`, so it waits for "Approved in Slack" on its
+   * head (slack-approved.ts); `approvedBy` is the first name on that record,
+   * or null. Left out (or null), the pull request isn't a Slack request's.
+   */
+  slack?: { request: number; approvedBy: string | null } | null;
 }
 
 export interface Failure {
-  rule: 'risky-path' | 'awaits-review' | 'role-scope' | 'ai-attribution' | 'requester' | 'production-red';
+  rule: 'risky-path' | 'awaits-review' | 'role-scope' | 'ai-attribution' | 'requester' | 'production-red' | 'slack-approval';
   message: string;
   files?: string[];
 }
@@ -95,6 +102,8 @@ export interface PolicyResult {
   reviewCleared: boolean;
   /** Every failure only waits (an approval, or production-red closing): nothing to fix. */
   approvalOnly: boolean;
+  /** #950: who approved the head in Slack, on a Slack request's pull request; null otherwise. */
+  slackApprovedBy?: string | null;
 }
 
 // Q1 and decision 13: whole files and folders, whatever the change.
@@ -384,6 +393,17 @@ export function evaluate(input: PolicyInput): PolicyResult {
     });
   }
 
+  // #950 (ADR-0016 decision 15, Q1 on #19): every pull request of a Slack
+  // request waits for its Requester's Approve in Slack on the head commit.
+  // Neither a green `Agent review` nor the Project Manager's GitHub approval
+  // clears it: only chesamel-bot's "Approved in Slack" record for this head.
+  if (input.slack && !input.slack.approvedBy) {
+    failures.push({
+      rule: 'slack-approval',
+      message: `Belongs to Slack request #${input.slack.request}, so it waits for "Approved in Slack" on the current head commit (${input.headSha.slice(0, 7)}): the Requester's Approve on its Preview in the request's thread (ADR-0016 decision 15, #950). Nothing here needs fixing; the Approve press runs this check again, and a later push needs a fresh Approve.`,
+    });
+  }
+
   return {
     conclusion: failures.length ? 'failure' : 'success',
     failures,
@@ -392,10 +412,11 @@ export function evaluate(input: PolicyInput): PolicyResult {
     approved,
     reviewCleared: cleared && (forReview.length > 0 || scoped.length > 0),
     approvalOnly: failures.length > 0 && failures.every((f) => WAITING.includes(f.rule)),
+    ...(input.slack ? { slackApprovedBy: input.slack.approvedBy } : {}),
   };
 }
 
-const WAITING: Failure['rule'][] = ['risky-path', 'awaits-review', 'role-scope', 'production-red'];
+const WAITING: Failure['rule'][] = ['risky-path', 'awaits-review', 'role-scope', 'production-red', 'slack-approval'];
 
 /** Marks a failure that only waits (an approval, or production-red closing), never a fix round; #24 reads it. */
 export const APPROVAL_ONLY_MARKER = '<!-- policy-check: approval-only -->';
@@ -414,8 +435,16 @@ export const couldNotRunSummary = (error: string) => `${COULD_NOT_RUN_MARKER}\n$
 export const AWAITS_REVIEW_MARKER = '<!-- policy-check: awaits-review -->';
 /** Marks the one risky-path comment, so it is posted once per pull request. */
 export const COMMENT_MARKER = '<!-- policy-check: risky-path -->';
+/**
+ * #950: also in the summary when the pull request waits for the Requester's
+ * Approve in Slack and nothing waits for the Project Manager or production,
+ * so the status issue lists it as waiting for Slack, never under Needs you.
+ */
+export const AWAITS_SLACK_MARKER = '<!-- policy-check: awaits-slack -->';
 
 export function report(result: PolicyResult): { title: string; summary: string } {
+  // #950: a passing Slack request's pull request names who approved its head.
+  const slackLine = result.slackApprovedBy ? [`Approved in Slack by ${result.slackApprovedBy} on this head commit (#950).`] : [];
   if (result.conclusion === 'success') {
     const waived = [
       ...(result.riskyFiles.length ? [`Risky files:\n${result.riskyFiles.map((f) => `- \`${f}\``).join('\n')}`] : []),
@@ -426,17 +455,21 @@ export function report(result: PolicyResult): { title: string; summary: string }
       : result.approved
         ? 'Passed: approved by, or opened by, the Project Manager'
         : 'Passed: cleared by a green Agent review (#430)';
-    return { title, summary: waived.length ? waived.join('\n\n') : 'No rule failed.' };
+    return { title, summary: [...(waived.length ? waived : ['No rule failed.']), ...slackLine].join('\n\n') };
   }
   const held = result.failures.some((f) => f.rule === 'production-red');
   const forPm = result.failures.some((f) => f.rule === 'risky-path');
+  const forSlack = result.failures.some((f) => f.rule === 'slack-approval');
+  const forReview = result.failures.some((f) => f.rule === 'awaits-review' || f.rule === 'role-scope');
   const title = !result.approvalOnly
     ? `Failed: ${result.failures.map((f) => f.rule).join(', ')}`
     : held
       ? 'Held while production is red (approval only)'
       : forPm
         ? "Waiting for the Project Manager's approval (approval only)"
-        : 'Waiting for a green Agent review (approval only)';
+        : forSlack
+          ? 'Waiting for Approve in Slack (approval only)'
+          : 'Waiting for a green Agent review (approval only)';
   const parts = result.failures.map((f) => {
     const list = f.files?.length ? '\n' + f.files.map((x) => `- \`${x}\``).join('\n') : '';
     return `**${f.rule}:** ${f.message}${list}`;
@@ -446,9 +479,11 @@ export function report(result: PolicyResult): { title: string; summary: string }
       ? 'This pull request only waits, for production to be fixed'
       : forPm
         ? 'The only failure is the missing approval'
-        : 'This pull request only waits for a green `Agent review` on its head, with every other check green';
-    const marker = !held && !forPm ? `${APPROVAL_ONLY_MARKER}\n${AWAITS_REVIEW_MARKER}` : APPROVAL_ONLY_MARKER;
-    parts.unshift(`${marker}\n${why}: not a fix round.`);
+        : forSlack
+          ? `This pull request only waits for the Requester's Approve in Slack${forReview ? ' and a green `Agent review` on its head, with every other check green' : ''}`
+          : 'This pull request only waits for a green `Agent review` on its head, with every other check green';
+    const markers = [APPROVAL_ONLY_MARKER, ...(!held && !forPm && forSlack ? [AWAITS_SLACK_MARKER] : []), ...(!held && !forPm && forReview ? [AWAITS_REVIEW_MARKER] : [])];
+    parts.unshift(`${markers.join('\n')}\n${why}: not a fix round.`);
   }
   return { title, summary: parts.join('\n\n') };
 }

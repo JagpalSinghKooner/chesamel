@@ -70,6 +70,16 @@ export async function postToSlack(message: SlackMessage, token: string, fetchImp
 }
 
 /**
+ * #950 (decision 15): a note only `user` sees, in the thread (chat.postEphemeral),
+ * such as "only <first name> can approve this".
+ */
+export async function postPrivately(message: SlackMessage & { user: string }, token: string, fetchImpl?: Fetch, sleep?: (ms: number) => Promise<unknown>): Promise<void> {
+  const body: Record<string, unknown> = { channel: message.channel, user: message.user, text: message.text };
+  if (message.thread) body.thread_ts = message.thread;
+  await slackApi('chat.postEphemeral', body, token, fetchImpl, sleep);
+}
+
+/**
  * #920: the Web API methods that read their arguments as a form (files.info,
  * files.getUploadURLExternal, files.completeUploadExternal, chat.getPermalink)
  * get one; throws unless Slack says `ok`.

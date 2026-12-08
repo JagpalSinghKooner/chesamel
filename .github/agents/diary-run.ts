@@ -15,7 +15,8 @@
 // Reviewer send-backs are written by verdict.ts, in the review workflow.
 
 import { readFileSync } from 'node:fs';
-import { ticketOf } from './engine.ts';
+import { BOT, ticketOf } from './engine.ts';
+import { sendBackFeedback, sendBackSha } from './slack-approval.ts';
 import { all, api, labels, type Issue } from './github.ts';
 import { answersQuestion, diaryRole, pmFeedback, sentBackFeedback, sentBackOf, type Entry } from './diary-rules.ts';
 import { prOfTicket, writeEntry } from './diary.ts';
@@ -38,7 +39,37 @@ async function record(e: Omit<Entry, 'role'>) {
   await writeEntry({ ...e, role });
 }
 
+/**
+ * #950 (Q2 on #950): the Coordinator's check of a Slack request's pull request
+ * sent it back, a chesamel-bot comment on the pull request opening with its
+ * marker. The entry goes to the pull request's ticket's Role, as a
+ * `coordinator-send-back`, with the Coordinator's findings.
+ */
+async function fromPrSendBack(): Promise<boolean> {
+  const c = event.comment as { id: number; user: { login: string }; body: string; html_url: string; created_at: string };
+  const issue = event.issue as { number: number; pull_request?: unknown };
+  if (c.user?.login !== BOT || !issue.pull_request || !sendBackSha(c.body)) return false;
+  const pull = await api<Pull>(`/pulls/${issue.number}`);
+  const ticket = ticketOf(pull.body, pull.head.ref);
+  if (!ticket) {
+    console.log(`Pull request #${issue.number} names no ticket`);
+    return true;
+  }
+  await record({
+    kind: 'coordinator-send-back',
+    ticket,
+    pr: issue.number,
+    source: c.html_url,
+    author: c.user.login,
+    date: c.created_at,
+    id: `c${c.id}`,
+    feedback: `The Coordinator's check of pull request #${issue.number} against its Slack request sent it back (#950).\n\n${sendBackFeedback(c.body)}`,
+  });
+  return true;
+}
+
 async function fromComment() {
+  if (await fromPrSendBack()) return;
   const c = event.comment as { id: number; user: { login: string }; body: string; html_url: string; created_at: string };
   const feedback = pmFeedback(event.sender?.login === c.user?.login ? c.user?.login : null, c.body);
   if (!feedback) return console.log('Not a non-empty comment from the Project Manager’s own account');

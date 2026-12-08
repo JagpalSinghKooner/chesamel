@@ -34,8 +34,14 @@ export const REQUIRED_HEADINGS = ['## What to build', '## Settled decisions', '#
 /**
  * `split` a request (from `request` or a restart), `check` a closed split
  * parent (`request-done`), or (#920) take in a Slack request: `intake`.
+ * #950: `pr-check` one Slack request's pull request on its own Preview
+ * (kind `slack-check`); its ticket input is the pull request's number.
  */
-export type Mode = 'split' | 'check' | 'intake';
+export type Mode = 'split' | 'check' | 'intake' | 'pr-check';
+/** The modes coordinator-apply.ts or pr-check-apply.ts close out (watch and refresh have their own). */
+export const MODES: readonly Mode[] = ['split', 'check', 'intake', 'pr-check'];
+/** #950: the modes that look at a Preview, with the measuring scripts and the Required step. */
+export const measures = (mode: string) => mode === 'check' || mode === 'pr-check';
 /**
  * `blocked` (#171 Q3): a Required step of mode `check` couldn't run, so the
  * check never passes. `intake` (#920): a Slack request judged (not a request,
@@ -84,7 +90,7 @@ export interface Output {
 export const MAX_RELATED = 10;
 export const MAX_RELATED_NOTE = 1000;
 
-const ACTIONS: Record<Mode, Action[]> = { split: ['ask', 'split'], check: ['match', 'mismatch', 'blocked'], intake: ['intake'] };
+const ACTIONS: Record<Mode, Action[]> = { split: ['ask', 'split'], check: ['match', 'mismatch', 'blocked'], intake: ['intake'], 'pr-check': ['match', 'mismatch', 'blocked'] };
 const KEY = /^[a-z0-9-]{1,20}$/;
 
 /**
@@ -153,7 +159,8 @@ export function parseOutput(raw: string, mode: Mode, children: number[], opts: {
   else if (o.audience !== undefined && o.action !== 'ask') problems.push('only ask takes an audience');
   if (!Array.isArray(o.tickets)) return { ok: false, problems: [...problems, 'tickets must be a list'] };
 
-  const wantsTickets = o.action === 'split' || o.action === 'mismatch';
+  // #950: a pull request's mismatch goes back to its own Role as a fix round, so it opens no ticket.
+  const wantsTickets = o.action === 'split' || (o.action === 'mismatch' && mode !== 'pr-check');
   if (wantsTickets && !o.tickets.length) problems.push(`${o.action} needs at least one ticket`);
   if (!wantsTickets && o.tickets.length) problems.push(`${o.action} takes no tickets`);
   if (o.tickets.length > 10) problems.push('at most 10 tickets');
@@ -186,7 +193,7 @@ export function parseOutput(raw: string, mode: Mode, children: number[], opts: {
     else if (o.action === 'split' && t.sentBack !== 0) problems.push(`${at}: a split sends nothing back (sentBack 0)`);
     else if (o.action === 'mismatch' && !children.includes(t.sentBack)) problems.push(`${at}: sentBack #${t.sentBack} isn't one of this request's children`);
   }
-  problems.push(...relatedProblems(o.related, o.action));
+  problems.push(...relatedProblems(o.related, mode === 'pr-check' ? 'pr-check' : o.action));
   // #171 Q3: a blocked answer names its step and error; no other answer carries one.
   if (o.action === 'blocked') problems.push(...blockedAnswerProblems(o.blocked));
   else if (o.blocked !== undefined) problems.push(`${o.action} takes no blocked`);
@@ -385,10 +392,10 @@ export function sendBackAllowed(botComments: string[]): boolean {
   return sent < MAX_SEND_BACKS + capped;
 }
 
-/** The Coordinator's allowed and banned tools (Q60). Read only; `check` adds measuring the Preview. A ban wins over an allow. */
+/** The Coordinator's allowed and banned tools (Q60). Read only; `check` and (#950) `pr-check` add measuring the Preview. A ban wins over an allow. */
 export function coordinatorTools(mode: Mode) {
   const allowed = ['Read', 'Glob', 'Grep', GREP_RULE, 'Bash(git log:*)', 'Bash(git show:*)', 'Bash(git diff:*)'];
-  if (mode === 'check') {
+  if (measures(mode)) {
     // #153 Q3: motion.mjs to hover on the Preview, text.mjs to read its wording.
     for (const script of ['measure.mjs', 'shots.mjs', 'motion.mjs', 'text.mjs']) {
       const run = `node scripts/measure-live/${script}`;

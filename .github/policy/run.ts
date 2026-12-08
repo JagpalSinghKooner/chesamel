@@ -42,6 +42,7 @@ import { isContentFile, ticketOf, type ScopeInput, type Scopes } from './scope.t
 import { withRetry, withRetryUnlessApplied } from './retry.ts';
 import { lastPosted, samePosted, waitsOnReview, type PostedCheck } from './reuse.ts';
 import { fetchWithLimit } from './rate-limit.ts';
+import { approvedBy, isSlackRequest } from './slack-approved.ts';
 // #466: fetchWithLimit() counts every attempt for the run's summary line, each retry included.
 import { printCallCountAtExit } from './call-count.ts';
 
@@ -118,9 +119,31 @@ interface Pull {
 }
 
 const [owner, name] = repo.split('/');
-const PARENT = 'parent { labels(first: 50) { nodes { name } } }';
-type Labelled = { parent: { labels: { nodes: { name: string }[] } } | null } | null;
+// #950: the parent's number and author too, for a Slack request (slackApproval below).
+const PARENT = 'parent { number author { __typename login } labels(first: 50) { nodes { name } } }';
+type Parent = { number?: number; author?: { __typename?: string; login: string } | null; labels: { nodes: { name: string }[] } };
+type Labelled = { parent: Parent | null } | null;
 const isRequestParent = (i: Labelled) => !!i?.parent?.labels.nodes.some((l) => l.name === 'change-request');
+
+/**
+ * One issue's parent, read once per issue (#950): the Change Request rule
+ * and the Slack approval share the read when the branch and the `Ticket:` line
+ * name the same ticket, as an agent pull request's always do. A failed read
+ * rejects; each caller decides what that means.
+ */
+const parents = new Map<number, Promise<Labelled>>();
+function issueParent(n: number): Promise<Labelled> {
+  if (!parents.has(n)) {
+    parents.set(
+      n,
+      graphql<{ repository: { issue: Labelled } }>(
+        `query($owner: String!, $name: String!, $n: Int!) { repository(owner: $owner, name: $name) { issue(number: $n) { ${PARENT} } } }`,
+        { owner, name, n },
+      ).then((d) => d?.repository?.issue ?? null),
+    );
+  }
+  return parents.get(n)!;
+}
 
 /** Q3: the pull request's ticket (linked, or named by the branch) has a `change-request` parent. */
 async function changeRequest(branch: string): Promise<boolean> {
@@ -132,11 +155,8 @@ async function changeRequest(branch: string): Promise<boolean> {
   if (linked?.repository.pullRequest.closingIssuesReferences.nodes.some(isRequestParent)) return true;
   const ticket = Number(branch.match(/^(\d+)-/)?.[1]);
   if (!ticket) return false;
-  const named = await graphql<{ repository: { issue: Labelled } }>(
-    `query($owner: String!, $name: String!, $n: Int!) { repository(owner: $owner, name: $name) { issue(number: $n) { ${PARENT} } } }`,
-    { owner, name, n: ticket },
-  ).catch(() => null);
-  return isRequestParent(named?.repository.issue ?? null);
+  const named = await issueParent(ticket).catch(() => null);
+  return isRequestParent(named);
 }
 
 /** #95: the pull request's ticket, its one `role:` label, and its changed content files' text. */
@@ -158,6 +178,27 @@ async function roleScope(pr: Pull, files: ChangedFile[], mergeBase: () => Promis
     };
   }
   return input;
+}
+
+/**
+ * #950 (ADR-0016 decision 15): when the pull request's ticket is a sub-issue
+ * of a `slack-request` chesamel-bot wrote, the request's number and who
+ * approved the head in Slack (chesamel-bot's record on the pull request,
+ * slack-approved.ts), else null. The parent comes from the same GraphQL read
+ * as the Change Request rule's (issueParent); a failed read fails the check,
+ * which then says it couldn't run, rather than pass a Slack request's pull
+ * request unapproved. GraphQL names an App by its slug with `__typename` Bot
+ * (`chesamel-bot`), where REST says `chesamel-bot[bot]`; a user account
+ * of that name is never the App.
+ */
+async function slackApproval(pr: Pull): Promise<PolicyInput['slack']> {
+  const { ticket } = ticketOf(pr.body ?? '', pr.head.ref);
+  if (ticket === null) return null;
+  const parent = (await issueParent(ticket))?.parent ?? null;
+  const author = parent?.author?.__typename === 'Bot' ? `${parent.author.login}[bot]` : (parent?.author?.login ?? '');
+  if (!parent?.number || !isSlackRequest({ labels: parent.labels.nodes.map((l) => l.name), author })) return null;
+  const comments = await all<{ user: { login: string } | null; body: string | null }>(`/repos/${repo}/issues/${number}/comments`, 1000);
+  return { request: parent.number, approvedBy: approvedBy(comments, pr.head.sha) };
 }
 
 /** #676: the head's check runs as headChecks() read them, with their output; null when it didn't read them. */
@@ -222,6 +263,8 @@ async function main() {
     const hold = await productionRed();
     input.productionRed = hold?.issue ?? null;
     input.productionWaitsFor = hold && !hold.open ? hold.sha : null;
+    // #950: a Slack request's pull request waits for "Approved in Slack" on its head.
+    input.slack = await slackApproval(pr);
     // #430: only read when something would wait on it, to spare the App's API budget.
     // #676: and only when a green review could change the verdict (a wait it clears is there).
     const approvedAlready = input.author === PROJECT_MANAGER;

@@ -46,6 +46,13 @@ import { BOT_LOGIN, BOT_SLUG, OPS_LOGIN, OPS_SLUG } from './apps.ts';
  * doesn't import); tests/site-agents-status-awaits-review.spec.ts keeps them equal.
  */
 export const AWAITS_REVIEW_MARKER = '<!-- policy-check: awaits-review -->';
+/**
+ * #950: a `Policy check` summary carries this beside `APPROVAL_ONLY_MARKER`
+ * when the pull request waits for its Requester's Approve in Slack and nothing
+ * waits for the Project Manager. A copy of `AWAITS_SLACK_MARKER` in
+ * `.github/policy/policy.ts`; tests/site-agents-slack-approval.spec.ts keeps them equal.
+ */
+export const AWAITS_SLACK_MARKER = '<!-- policy-check: awaits-slack -->';
 
 export const LABEL = 'status';
 export const TITLE = 'Site Agent status';
@@ -212,7 +219,9 @@ export function checkState(runs: CheckRun[], name: CheckName): string {
   if (run.conclusion === 'failure' && name === 'Policy check' && (run.output?.summary ?? '').includes(APPROVAL_ONLY_MARKER)) {
     // #442: a wait a green `Agent review` clears needs nothing from the
     // Project Manager, so it shows under In flight only, never Needs you.
-    return (run.output?.summary ?? '').includes(AWAITS_REVIEW_MARKER) ? '⏸ waiting for review' : '⏸ approval';
+    // #950: nor does a wait for the Requester's Approve in Slack.
+    const s = run.output?.summary ?? '';
+    return s.includes(AWAITS_SLACK_MARKER) ? '⏸ waiting for Slack' : s.includes(AWAITS_REVIEW_MARKER) ? '⏸ waiting for review' : '⏸ approval';
   }
   if (['neutral', 'skipped'].includes(run.conclusion ?? '')) return '➖';
   return '❌';

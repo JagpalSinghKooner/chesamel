@@ -216,6 +216,7 @@ test('every job running gh on the job token is found', () => {
       // own times, so they run no gh on the job token.
       'role-content-writer.yml:review-again', // #793
       'role-content-writer.yml:usage-limit',
+      'role-coordinator.yml:fix-round', // #950
       'role-coordinator.yml:preview',
       'role-coordinator.yml:request-done',
       'role-coordinator.yml:usage-limit',

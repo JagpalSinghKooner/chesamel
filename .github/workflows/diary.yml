@@ -8,6 +8,10 @@ name: Diary
 #   pull request (Q3). Only JagpalSinghKooner's own account counts.
 # - issues (opened): a Coordinator send-back, a ticket chesamel-bot opened
 #   with one `Sent back: #<n>` line (Q2).
+# - issue_comment (#950, Q2 on #950): the Coordinator's check of a Slack
+#   request's pull request sent it back, a chesamel-bot comment on the pull
+#   request opening with `<!-- coordinator: pr-send-back <sha> -->`. The entry
+#   goes to the pull request's ticket's Role.
 # - workflow_run of "Diary relay": the Project Manager reviewed a pull
 #   request. The relay holds no secret and is only a wake-up; the script reads
 #   the reviews through the API.
@@ -36,6 +40,7 @@ jobs:
     name: Record Feedback
     if: >-
       (github.event_name == 'issue_comment' && github.event.comment.user.login == 'JagpalSinghKooner' && github.event.sender.login == 'JagpalSinghKooner') ||
+      (github.event_name == 'issue_comment' && github.event.comment.user.login == 'chesamel-bot[bot]' && github.event.issue.pull_request && startsWith(github.event.comment.body, '<!-- coordinator: pr-send-back ')) ||
       (github.event_name == 'issues' && github.event.issue.user.login == 'chesamel-bot[bot]' && contains(github.event.issue.body, 'Sent back: #')) ||
       (github.event_name == 'workflow_run' && github.event.workflow_run.conclusion == 'success')
     runs-on: ubuntu-latest

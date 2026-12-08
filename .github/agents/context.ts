@@ -11,6 +11,8 @@ import { BOT, PROJECT_MANAGER, isTrusted } from './engine.ts';
 import { all, api, HttpError, type Issue } from './github.ts';
 import { parentSection, type Comment, type ParentIssue, type SubIssue } from './context-rules.ts';
 import { readWhyRed } from './red-check-github.ts';
+import { sendBackSha } from './slack-approval.ts';
+import { AGENT_REVIEW, TITLES } from './review-rules.ts';
 
 const ticket = Number(process.env.TICKET);
 const role = process.env.ROLE ?? '';
@@ -77,6 +79,18 @@ if ((mode === 'fix' || mode === 'rebase') && pr) {
     review = latest
       ? `${latest.body.trim().replace(/^## /, `## The latest review of ${head.slice(0, 7)}: `)}`
       : `## No \`Agent review\` on ${head.slice(0, 7)} yet\n\nThis fix run comes from the Project Manager's restart (Q3): their latest comment on the ticket is your input.`;
+    // #950 (Q1 on #950): on a Slack request's pull request, the Coordinator's check of this
+    // head may send it back after a green review; that send-back is the input then. Read
+    // only when the head's review passed: any other fix round has its findings above.
+    const passed = !!latest && latest.body.toLowerCase().startsWith(`## ${AGENT_REVIEW}: ${TITLES.pass}`.toLowerCase());
+    const sentBack = passed
+      ? (await all<{ user: { login: string } | null; body: string; created_at: string }>(`/issues/${pr}/comments`, 1000))
+          .filter((c) => c.user?.login === BOT && sendBackSha(c.body) === head)
+          .at(-1)
+      : undefined;
+    if (sentBack) {
+      review = `${sentBack.body.replace(/^<!--[^\n]*-->\n/, '').trim()}\n\nThis is your input: the \`Agent review\` of ${head.slice(0, 7)} passed, then the Coordinator's check against the Slack request sent it back (#950). Fix what it says, on the same branch.`;
+    }
     // #867: a red CI check's failure itself (the failing tests and their
     // errors, else the failed step's last log lines; a red Cloudflare Pages
     // by its check run's title and summary), read with the job's own token.
