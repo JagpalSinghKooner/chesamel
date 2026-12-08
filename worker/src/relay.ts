@@ -9,7 +9,10 @@
 //   2. Slack gets its answer at once (well inside its 3 seconds); the rest runs after, in waitUntil.
 //   3. An event already handled (its `event_id`, a button's `trigger_id`, kept 1 hour in
 //      the SLACK_EVENTS KV namespace) is skipped, so a resend never makes a second request.
-//   4. The bot's own messages (anything with a `bot_id`), edits and other subtypes are ignored.
+//   4. The bot's own messages (anything with a `bot_id`) and other subtypes are ignored. Since
+//      #968 an edit or a deletion of a top-level message (`message_changed`, `message_deleted`,
+//      or the tombstone Slack leaves over a deleted message with replies) is passed on as
+//      `change`, with no words and no 👀; edits and deletions of thread replies are ignored.
 //   5. A direct message gets one reply pointing to the #web- channels; nothing is dispatched.
 //   6. Someone not in .github/policy/people.json (read from main each time) gets one thread
 //      reply asking them to ask the Project Manager; nothing is dispatched.
@@ -110,6 +113,10 @@ export interface SlackEvent {
   ts?: string;
   thread_ts?: string;
   files?: { id?: string }[];
+  /** #968: `message_changed`'s message after and before, and `message_deleted`'s. */
+  message?: SlackEvent & { edited?: { user?: string; ts?: string } };
+  previous_message?: SlackEvent;
+  deleted_ts?: string;
 }
 
 export interface BlockActions {
@@ -135,6 +142,8 @@ export interface Take {
   /** A reply in a request's thread (Q25), or a button click: no 👀, no "Received". */
   reply: boolean;
   action?: { id: string; value: string };
+  /** #968: the Requester edited or deleted this top-level message; `text` is then empty. */
+  change?: 'edited' | 'deleted';
 }
 
 export type Step = { do: 'ignore'; why: string } | { do: 'direct'; channel: string; thread: string | null } | Take;
@@ -145,7 +154,7 @@ const PERSON_SUBTYPES = new Set([undefined, 'file_share']);
 export function classifyEvent(e: SlackEvent | undefined): Step {
   if (!e || e.type !== 'message') return { do: 'ignore', why: `not a message (${e?.type ?? 'no event'})` };
   if (e.bot_id || e.subtype === 'bot_message') return { do: 'ignore', why: "a bot's message (the bot's own included)" };
-  if (e.subtype === 'message_changed') return { do: 'ignore', why: 'an edit' };
+  if (e.subtype === 'message_changed' || e.subtype === 'message_deleted') return classifyChange(e);
   if (!PERSON_SUBTYPES.has(e.subtype)) return { do: 'ignore', why: `subtype ${e.subtype}` };
   if (!e.user || !e.channel || !e.ts) return { do: 'ignore', why: 'no user, channel or ts' };
   if (e.channel_type === 'im') return { do: 'direct', channel: e.channel, thread: e.thread_ts ?? null };
@@ -160,6 +169,28 @@ export function classifyEvent(e: SlackEvent | undefined): Step {
     files: (e.files ?? []).map((f) => f.id ?? '').filter(Boolean),
     reply,
   };
+}
+
+/**
+ * #968 (ADR-0016 decision 40): an edit or a deletion. Only a person's own
+ * top-level message counts (a request is one); its words are never passed on.
+ * Slack sends `message_deleted`, or, for a message with thread replies,
+ * `message_changed` whose message is a `tombstone`. A `message_changed` with
+ * the same text (a link preview added, a reply counted) is no edit.
+ */
+function classifyChange(e: SlackEvent): Step {
+  const before = e.previous_message;
+  const after = e.message;
+  const deleted = e.subtype === 'message_deleted' || after?.subtype === 'tombstone';
+  const m = deleted ? before : after;
+  if (!m || !e.channel) return { do: 'ignore', why: 'a change with no message' };
+  if (m.bot_id || before?.bot_id || m.subtype === 'bot_message') return { do: 'ignore', why: "a bot's message changed" };
+  if (e.channel_type === 'im') return { do: 'ignore', why: 'a direct message changed' };
+  const ts = deleted ? (e.deleted_ts ?? m.ts) : m.ts;
+  if (!m.user || !ts) return { do: 'ignore', why: 'a change with no user or ts' };
+  if (m.thread_ts && m.thread_ts !== ts) return { do: 'ignore', why: 'a thread reply changed' };
+  if (!deleted && (!after?.edited || after.text === before?.text)) return { do: 'ignore', why: 'a change that is not an edit' };
+  return { do: 'take', channel: e.channel, thread: ts, ts, user: m.user, text: '', files: [], reply: false, change: deleted ? 'deleted' : 'edited' };
 }
 
 /** A button click: always a reply in its message's thread. */
@@ -199,6 +230,7 @@ export function dispatchBody(t: Take) {
         files: t.files,
         reply: t.reply,
         ...(t.action ? { action: t.action } : {}),
+        ...(t.change ? { change: t.change } : {}),
       },
     },
   };
@@ -306,20 +338,23 @@ export async function relay(step: Step, env: Env, deps: Deps): Promise<string> {
     return couldNotTakeIn(step, env, deps, err as Error);
   }
   if (!people.some((p) => p.slack === step.user)) {
+    // #968: they were told when they posted; an edit or deletion gets nothing more.
+    if (step.change) return `not listed: ${step.user} (a message ${step.change}, no reply)`;
     await quietly(deps, 'Not-listed reply', () => post(env, deps, step.channel, REPLIES.notListed, step.thread));
     return `not listed: ${step.user}`;
   }
-  if (!step.reply) await quietly(deps, '👀', () => slack(env, deps, 'reactions.add', { channel: step.channel, timestamp: step.ts, name: 'eyes' }));
+  if (!step.reply && !step.change) await quietly(deps, '👀', () => slack(env, deps, 'reactions.add', { channel: step.channel, timestamp: step.ts, name: 'eyes' }));
   try {
     await github(deps, `/repos/${env.GITHUB_REPOSITORY}/dispatches`, `Bearer ${token}`, { method: 'POST', body: dispatchBody(step) });
   } catch (err) {
     return couldNotTakeIn(step, env, deps, err as Error);
   }
-  return `dispatched: ${step.reply ? 'a reply' : 'a new request'} in ${step.channel} thread ${step.thread}`;
+  return `dispatched: ${step.change ? `a message ${step.change}` : step.reply ? 'a reply' : 'a new request'} in ${step.channel} thread ${step.thread}`;
 }
 
 async function couldNotTakeIn(step: Take, env: Env, deps: Deps, err: Error): Promise<string> {
-  await quietly(deps, 'Retry reply', () => post(env, deps, step.channel, REPLIES.couldNotTakeIn, step.thread));
+  // #968: an edit or a deletion can't be "posted again"; only #web-pm hears.
+  if (!step.change) await quietly(deps, 'Retry reply', () => post(env, deps, step.channel, REPLIES.couldNotTakeIn, step.thread));
   await quietly(deps, 'Alert', () =>
     post(env, deps, env.ALERT_CHANNEL, `Slack relay: couldn't reach GitHub for a message in <#${step.channel}> (thread ${step.thread}). ${err.message}`, null),
   );

@@ -170,14 +170,29 @@ export function parseRequest(body: string | null | undefined): RequestRecord | n
   const f = q.first;
   if (!f || typeof f.channel !== 'string' || !CHANNEL_ID.test(f.channel) || typeof f.thread !== 'string' || !TS.test(f.thread)) return null;
   const lines = (body ?? '').replace(/\r\n/g, '\n').split('\n');
+  const at = wordsBlock(lines);
+  if (!at) return null;
+  return { channel: q.channel, thread: q.thread, user: q.user, name: q.name, files: q.files, first: { channel: f.channel, thread: f.thread }, words: lines.slice(at.open + 1, at.close).join('\n') };
+}
+
+/** The fenced words' opening and closing lines, or null. */
+function wordsBlock(lines: string[]): { open: number; close: number } | null {
   const head = lines.indexOf(WORDS_HEAD);
   if (head < 0) return null;
   const open = lines.findIndex((l, i) => i > head && /^`{3,}text$/.test(l));
   if (open < 0) return null;
   const fence = lines[open].slice(0, -'text'.length);
   const close = lines.findIndex((l, i) => i > open && l === fence);
-  if (close < 0) return null;
-  return { channel: q.channel, thread: q.thread, user: q.user, name: q.name, files: q.files, first: { channel: f.channel, thread: f.thread }, words: lines.slice(open + 1, close).join('\n') };
+  return close < 0 ? null : { open, close };
+}
+
+/** #968 (Q42): the body with the record's words replaced, the rest kept; null when it holds no record. */
+export function withWords(body: string | null | undefined, words: string): string | null {
+  if (!parseRequest(body)) return null;
+  const lines = (body ?? '').replace(/\r\n/g, '\n').split('\n');
+  const { open, close } = wordsBlock(lines)!;
+  const fence = fenceFor(words);
+  return [...lines.slice(0, open), `${fence}text`, words, fence, ...lines.slice(close + 1)].join('\n');
 }
 
 /** #921: the record a thread reply or button click belongs to: where its thread lives now (after any move). */

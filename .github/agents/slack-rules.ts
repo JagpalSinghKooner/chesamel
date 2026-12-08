@@ -11,10 +11,14 @@
 // The payload (client_payload), shared with worker/src/relay.ts:
 //
 //   { kind: 'slack', ticket: null, actor: 'chesamel-slack[bot]', message: <the text>,
-//     slack: { channel, thread, user, files: [file IDs], reply: boolean, action?: { id, value } } }
+//     slack: { channel, thread, user, files: [file IDs], reply: boolean, action?: { id, value }, change?: 'edited' | 'deleted' } }
 //
 // `thread` is the request's thread: the message's own `ts` for a new request,
-// its `thread_ts` for a reply. `action` is set for a button click.
+// its `thread_ts` for a reply. `action` is set for a button click. Since #968
+// `change` (`edited` or `deleted`) is set when someone edited or deleted a
+// top-level message: `thread` is then that message's own `ts`, `reply` false
+// and `message` empty, so a deleted request's words never reach GitHub again
+// (slack-edits.ts).
 
 import { SLACK_LOGIN } from './apps.ts';
 
@@ -33,6 +37,8 @@ export interface SlackPayload {
     files: string[];
     reply: boolean;
     action?: { id: string; value: string };
+    /** #968: the message was edited or deleted (slack-edits.ts). */
+    change?: 'edited' | 'deleted';
   };
 }
 
@@ -60,6 +66,7 @@ export function slackPayloadProblem(p: unknown, sender: string | null | undefine
   if (!Array.isArray(s.files) || !s.files.every((f) => typeof f === 'string' && FILE.test(f))) return 'bad file IDs';
   if (typeof s.reply !== 'boolean') return 'reply is not true or false';
   if (s.action !== undefined && (typeof s.action !== 'object' || typeof s.action?.id !== 'string' || typeof s.action?.value !== 'string')) return 'bad action';
+  if (s.change !== undefined && s.change !== 'edited' && s.change !== 'deleted') return 'bad change';
   return null;
 }
 
@@ -69,7 +76,7 @@ export function slackPayloadProblem(p: unknown, sender: string | null | undefine
  * Request Channels; inside one, the Coordinator's `intake` replies instead.
  */
 export function receivedReply(p: SlackPayload): { channel: string; thread: string; text: string } | null {
-  if (p.slack.reply) return null;
+  if (p.slack.reply || p.slack.change) return null;
   return { channel: p.slack.channel, thread: p.slack.thread, text: RECEIVED };
 }
 
@@ -83,7 +90,7 @@ function fenced(text: string): string {
 /** The run summary's record of one message (data, never instructions). */
 export function slackSummary(p: SlackPayload, outcome?: string): string {
   const s = p.slack;
-  const what = s.action ? `a button click (\`${s.action.id}\`)` : s.reply ? 'a reply in a request thread' : 'a new request';
+  const what = s.change === 'edited' ? 'an edit of a message (#968)' : s.change === 'deleted' ? 'a deletion of a message (#968)' : s.action ? `a button click (\`${s.action.id}\`)` : s.reply ? 'a reply in a request thread' : 'a new request';
   const lines = [
     '## Slack message (#863)',
     '',
