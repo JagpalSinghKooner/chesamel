@@ -32,6 +32,69 @@ export interface Comment {
 
 const names = (i: ParentIssue) => i.labels.map((l) => l.name);
 
+/**
+ * #1037: the card every builder run gets in place of the handoff guide, with
+ * the pull request body's required sections. The guide itself is looked up by
+ * heading, never put in a builder's context file.
+ */
+export const PR_SHAPE_CARD = 'docs/agents/pr-shape.md';
+export const HANDOFF_GUIDE = 'docs/agents/handoff.md';
+
+/** A file as a context file shows it: its path as a heading, then its text. */
+export const fileSection = (path: string, text: string) => `### ${path}\n\n${text.trim()}\n`;
+
+export interface BuilderParts {
+  role: string;
+  ticket: number;
+  /** The `## Your job this run` text. */
+  job: string;
+  issue: { title: string; labels: string[]; author: string; body: string };
+  /** The ticket's comments by the Project Manager or chesamel-bot, oldest first. */
+  comments: Comment[];
+  /** A fix run's input: its latest `Agent review` (or the send-back or Needs changes standing for it). */
+  review?: string;
+  /** A fix run's `## Why the check is red` section. */
+  whyRed?: string;
+  /** A fix or rebase run's pull request body, and how to edit it. */
+  prBody?: { pr: string; how: string; body: string };
+  /** The Role's run rules, `{TICKET}` and the rest already filled in. */
+  runRules: string;
+  /** parentSection()'s text. */
+  parent: string;
+  /** Reads a file of the checkout. */
+  read: (path: string) => string;
+}
+
+/**
+ * A builder Role's context file (#17, order settled on #1037): the job; the
+ * ticket with every trusted comment, never cut, so a run reads it in its first
+ * Read call; a fix run's input and the pull request's current body; the run
+ * rules; the Role's role.md and lessons.md; Company Knowledge; the pull request
+ * shape card; then the parent, which can be long.
+ */
+export function builderContext(p: BuilderParts): string {
+  return [
+    `# Context for ${p.role} on #${p.ticket}`,
+    `Written by a workflow step (#17). This file is the only place to read the ticket and its comments: never use \`gh issue view\`, \`gh api\` or the web.`,
+    `## Your job this run\n\n${p.job}`,
+    `## Ticket #${p.ticket}: ${p.issue.title}`,
+    `Labels: ${p.issue.labels.join(', ')}. Body by ${p.issue.author}.`,
+    p.issue.body.trim(),
+    `## Comments by ${PROJECT_MANAGER} or ${BOT} (${p.comments.length}, oldest first)`,
+    ...p.comments.map((c) => `### ${c.user!.login}, ${c.created_at}\n\n${c.body.trim()}\n`),
+    ...(p.review ? [p.review] : []),
+    ...(p.whyRed ? [p.whyRed] : []),
+    ...(p.prBody ? [`## Pull request #${p.prBody.pr}'s current body\n\n${p.prBody.how}\n\n\`\`\`\`\`markdown\n${p.prBody.body}\n\`\`\`\`\``] : []),
+    p.runRules.trim(),
+    `## Role and Company Knowledge`,
+    fileSection(`site-agents/${p.role}/role.md`, p.read(`site-agents/${p.role}/role.md`)),
+    fileSection(`site-agents/${p.role}/lessons.md`, p.read(`site-agents/${p.role}/lessons.md`)),
+    fileSection('site-agents/company-knowledge.md', p.read('site-agents/company-knowledge.md')),
+    fileSection(PR_SHAPE_CARD, p.read(PR_SHAPE_CARD)),
+    p.parent,
+  ].join('\n\n');
+}
+
 function line(k: SubIssue, ticket: number): string {
   const author = k.user?.login ?? '';
   const title = isTrusted(author) ? k.title : `(title not shown: written by ${author || 'unknown'})`;

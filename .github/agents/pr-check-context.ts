@@ -14,8 +14,8 @@
 //
 //   GITHUB_TOKEN=… JOB_TOKEN=… GITHUB_REPOSITORY=owner/repo TICKET=<pull request> OUT=.site-agent/context.md node .github/agents/pr-check-context.ts
 
-import { appendFileSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
-import { dirname } from 'node:path';
+import { appendFileSync, readFileSync } from 'node:fs';
+import { writeContext } from './context-parts.ts';
 import { BOT, PROJECT_MANAGER, isTrusted, roleOf, ticketOf } from './engine.ts';
 import { MAX_PR_SEND_BACKS, isSlackRequest } from './slack-approval.ts';
 import { listedRequester, parsePeople } from './slack-intake.ts';
@@ -91,7 +91,6 @@ const parts = [
   ...showComments(await trustedComments(pr), '####'),
 ];
 
-mkdirSync(dirname(out), { recursive: true });
-writeFileSync(out, parts.join('\n\n') + '\n');
+writeContext(out, parts.join('\n\n'));
 if (process.env.GITHUB_OUTPUT) appendFileSync(process.env.GITHUB_OUTPUT, `head=${head}\npreview=${preview}\n`);
 console.log(`Wrote ${out}: pull request #${pr} at ${head.slice(0, 7)}, ticket #${ticket}, Slack request #${parent.number}, Preview ${preview}`);

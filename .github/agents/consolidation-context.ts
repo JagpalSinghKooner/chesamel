@@ -13,8 +13,8 @@
 //
 //   BATCH=2026-12-09 DIARIES=<sha or empty> OUT=.site-agent/context.md node .github/agents/consolidation-context.ts
 
-import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
-import { dirname } from 'node:path';
+import { readFileSync } from 'node:fs';
+import { writeContext } from './context-parts.ts';
 import { COMPANY, COMPANY_FILE, lessonFile, openTicketsFromEnv, openTicketsSection } from './consolidation-rules.ts';
 import { batchAndHistory, countingFromEnv, git, rolesOnMain, runHiccups } from './consolidation-git.ts';
 
@@ -48,6 +48,5 @@ const parts = [
   openTicketsSection(tickets),
 ];
 
-mkdirSync(dirname(out), { recursive: true });
-writeFileSync(out, parts.join('\n\n') + '\n');
+writeContext(out, parts.join('\n\n'));
 console.log(`Wrote ${out}: ${batch.length} new entries, ${history.length} older, ${hiccups.length} open hiccups, ${tickets.length} open tickets, Roles ${roles.join(', ')}`);
