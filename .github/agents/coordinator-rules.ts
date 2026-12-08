@@ -121,9 +121,11 @@ export const PARKED_CHILD_NOTE = 'Parked (#634): a follow-up found while buildin
  * (`slackLate`: its question, Change something or revised summary), and once
  * the late change is confirmed it is `split` again (rewriting the tickets or
  * adding to them, slack-split.ts latePlan).
+ * #945: one closed with its last Role ticket while that late change still
+ * waits gets no `check` until the change is confirmed and built, or dropped.
  */
 export function coordinatorMode(
-  issue: { author: string; labels: string[]; open: boolean; slackRequester?: boolean; slackStage?: string | null; slackJudge?: boolean; slackLate?: boolean },
+  issue: { author: string; labels: string[]; open: boolean; slackRequester?: boolean; slackStage?: string | null; slackJudge?: boolean; slackLate?: boolean; slackLateWaiting?: boolean },
   children: { open: boolean; parked?: boolean }[],
 ): Mode | null {
   if (issue.open && issue.author === BOT && issue.labels.includes(SLACK_REQUEST) && issue.slackRequester === true) {
@@ -131,6 +133,8 @@ export function coordinatorMode(
     if (issue.slackLate && issue.slackStage === 'confirmed') return 'split';
     if (issue.slackLate && ['question', 'pm-question', 'change', 'summary'].includes(issue.slackStage ?? '')) return 'intake';
   }
+  // #945 (Q9 on #18): closed with its last Role ticket while a late change waits in Slack, the whole-request check waits for it (slack-due.ts starts it once the change is dropped).
+  if (!issue.open && issue.author === BOT && issue.labels.includes(SLACK_REQUEST) && issue.slackRequester === true && issue.slackLateWaiting) return null;
   if (!children.length) {
     if (!issue.open) return null;
     if (issue.author === PROJECT_MANAGER && issue.labels.includes(CHANGE_REQUEST)) return 'split';
