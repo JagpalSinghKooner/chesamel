@@ -150,12 +150,17 @@
       }
     },
     "intake": {
-      "$comment": "#920: only with action intake, in mode intake, with tickets empty. request false: not a request (channels empty). request true: the Request Channels the parts of the request belong to; the apply step keeps it in the strictest (ADR-0016 decision 9), moving it there if it was posted elsewhere. why: only with request true, and then required: plain words for the Requester on why the request stays in, or moves to, that channel, posted in its thread (decision 8). #921: a request also carries exactly one of question and requestSummary. Checked again by .github/agents/slack-intake.ts (intakeProblems).",
+      "$comment": "#920: only with action intake, in mode intake, with tickets empty. request false: not a request (channels empty). request true: the Request Channels the parts of the request belong to; the apply step keeps it in the strictest (ADR-0016 decision 9), moving it there if it was posted elsewhere. why: only with request true, and then required: plain words for the Requester on why the request stays in, or moves to, that channel, posted in its thread (decision 8). #921: a request also carries exactly one of question and requestSummary. #924: judging a later reply, addition says what it is, and only an addition carries a question or requestSummary. Checked again by .github/agents/slack-intake.ts (intakeProblems).",
       "type": "object",
       "additionalProperties": false,
       "required": ["request", "channels"],
       "properties": {
         "request": { "type": "boolean" },
+        "addition": {
+          "$comment": "#924: only when the run judges a later reply in the thread, and then required. addition: it adds to or changes this request (with a question or a revised requestSummary listing every change again). unrelated: it asks for something else (the thread is asked to post it as a new request). none: no change at all, nothing posted.",
+          "type": "string",
+          "enum": ["addition", "unrelated", "none"]
+        },
         "why": { "type": "string", "minLength": 1, "maxLength": 300 },
         "channels": {
           "type": "array",

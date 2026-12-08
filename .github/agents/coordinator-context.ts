@@ -15,6 +15,7 @@ import { BOT, PROJECT_MANAGER, isTrusted, roleOf, ticketOf } from './engine.ts';
 import { CHANGE_REQUEST, MAX_SEND_BACKS, PREVIEW, SLACK_REQUEST, type Mode } from './coordinator-rules.ts';
 import { STRICTEST_FIRST, channelById, listedRequester, parseChannels, parsePeople, parseRequest } from './slack-intake.ts';
 import { parseState } from './slack-summary.ts';
+import { latePlan } from './slack-split.ts';
 import { all, api, labels, type Issue } from './github.ts';
 
 const ticket = Number(process.env.TICKET);
@@ -47,8 +48,18 @@ const vars: Record<string, string> = { TICKET: String(ticket), MODE: mode, REPO:
 const runRules = readFileSync('.github/agents/run-coordinator.md', 'utf8').replace(/\{([A-Z]+)\}/g, (m, k: string) => vars[k] ?? m);
 
 const record = slack || mode === 'intake' ? parseRequest(issue.body)! : null;
+// #924: a later reply to judge, or a late change to split, on a Slack request with Role tickets.
+const state = slack || mode === 'intake' ? parseState(issue.body) : null;
+const judging = mode === 'intake' && !!state?.judge;
+const lateChildren = (mode === 'intake' || (mode === 'split' && slack)) && (judging || state?.late) ? await all<Issue>(`/issues/${ticket}/sub_issues`, 100) : [];
+const plan = mode === 'split' && slack && state?.late && lateChildren.length ? latePlan(lateChildren.map((c) => ({ number: c.number, open: c.state === 'open', labels: labels(c) }))) : null;
+const judgedBy = judging ? (people.find((p) => p.slack === state!.judge)?.name ?? 'someone') : '';
 const job =
-  mode === 'split' && slack
+  judging
+    ? `Judge the newest reply in Slack request #${ticket}'s thread, from ${judgedBy}${state!.judge === record!.user ? ', its Requester' : ''} (#924, Mode \`intake\`, "A later reply"): an addition to this request, something unrelated, or no change at all.`
+    : plan
+    ? `Split the confirmed late change to Slack request #${ticket} (#924): ${plan.do === 'rewrite' ? 'no Role ticket has started, so split the whole revised Request Summary; the apply step closes the old tickets and opens yours in their place' : 'work has started, so split only what the revised Request Summary adds to the tickets listed below; the apply step adds them to the request, blocked by the work being built'}.`
+    : mode === 'split' && slack
     ? `Split Slack request #${ticket} into Role tickets by its confirmed Request Summary, naming what each ticket changes (#922), or ask the Project Manager a clarifying question first.`
     : mode === 'split'
     ? `Split request #${ticket} into Role tickets, or ask the Project Manager a clarifying question first.`
@@ -85,6 +96,14 @@ const parts = [
   `## Comments on #${ticket} by ${PROJECT_MANAGER} or ${BOT} (${comments.length}, oldest first)`,
   ...showComments(comments),
 ];
+
+// #924: the request's Role tickets, so a judged reply or a late change is read against them.
+if (lateChildren.length) {
+  parts.push(`## Its ${lateChildren.length} Role tickets, oldest first (#924)`);
+  for (const c of lateChildren.sort((a, b) => a.number - b.number)) {
+    parts.push(`- #${c.number}: ${isTrusted(c.user?.login) ? c.title : `(title not shown: written by ${c.user?.login ?? 'unknown'})`}. Role: ${roleOf(labels(c)) ?? 'none'}. State: ${c.state}. Labels: ${labels(c).join(', ') || 'none'}.`);
+  }
+}
 
 if (mode === 'check') {
   const children = await all<Issue>(`/issues/${ticket}/sub_issues`, 100);

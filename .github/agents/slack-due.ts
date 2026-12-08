@@ -10,6 +10,10 @@
 //   with the same three buttons, and the record a comment;
 // - `close`: the state becomes `expired`, the thread is told they can post
 //   again, the record gets a comment and closes as not planned.
+// - `drop` (#924): a late change's summary had no answer for 5 days: only the
+//   change is dropped, the summary confirmed before it is kept, the thread is
+//   told, and a request reopened for it with every Role ticket closed closes
+//   again as completed.
 //
 // A Slack error is a warning, never a failure: the record is already right.
 //
@@ -20,7 +24,7 @@ import { BOT, SLACK_REQUEST } from './engine.ts';
 import { postToSlack } from './slack.ts';
 import { parsePeople, parseRequest, personOf } from './slack-intake.ts';
 import { parseState, withState } from './slack-summary.ts';
-import { CLOSED_TEXT, dueStep, expiredComment, reminderMessage, remindedComment } from './slack-remind.ts';
+import { CLOSED_TEXT, DROPPED_TEXT, dropLate, droppedComment, dueStep, expiredComment, reminderMessage, remindedComment } from './slack-remind.ts';
 import { all, post, type Issue } from './github.ts';
 
 const slackToken = process.env.SLACK_BOT_TOKEN ?? '';
@@ -52,6 +56,21 @@ for (const issue of open) {
     }
     await post(`/issues/${n}/comments`, { body: remindedComment(state!.n) });
     say(`#${n}: reminded on Request Summary ${state!.n}`);
+    continue;
+  }
+  if (step.do === 'drop') {
+    // #924: a late change unanswered for 5 days is dropped; the request and its Role tickets carry on.
+    await post(`/issues/${n}`, { body: withState(issue.body ?? '', dropLate(state!)) }, 'PATCH');
+    try {
+      await postToSlack({ ...here, text: DROPPED_TEXT }, slackToken);
+    } catch (e) {
+      console.log(`::warning::#${n}: the dropped note couldn't be posted in Slack: ${(e as Error).message}`);
+    }
+    await post(`/issues/${n}/comments`, { body: droppedComment(state!.n, state!.prior!.n) });
+    // Reopened for the change after its work was live: every Role ticket is closed, so it closes again.
+    const children = await all<Issue>(`/issues/${n}/sub_issues`, 100);
+    if (children.length && children.every((c) => c.state !== 'open')) await post(`/issues/${n}`, { state: 'closed', state_reason: 'completed' }, 'PATCH');
+    say(`#${n}: dropped late Request Summary ${state!.n} after 5 days with no answer, back to ${state!.prior!.n}`);
     continue;
   }
   await post(`/issues/${n}`, { body: withState(issue.body ?? '', { ...state!, stage: 'expired' }) }, 'PATCH');

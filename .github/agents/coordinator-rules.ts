@@ -97,11 +97,21 @@ const KEY = /^[a-z0-9-]{1,20}$/;
  *   once its Request Summary is confirmed (`slackStage`, #922), `split`;
  * - every sub-issue closed: `check` (decision 35);
  * - some still open: nothing, the children are still running.
+ * #924 (decision 23): a Slack request with Role tickets runs again too: its
+ * `intake` judges a later reply (`slackJudge`) or takes a late change on
+ * (`slackLate`: its question, Change something or revised summary), and once
+ * the late change is confirmed it is `split` again (rewriting the tickets or
+ * adding to them, slack-split.ts latePlan).
  */
 export function coordinatorMode(
-  issue: { author: string; labels: string[]; open: boolean; slackRequester?: boolean; slackStage?: string | null },
+  issue: { author: string; labels: string[]; open: boolean; slackRequester?: boolean; slackStage?: string | null; slackJudge?: boolean; slackLate?: boolean },
   children: { open: boolean }[],
 ): Mode | null {
+  if (issue.open && issue.author === BOT && issue.labels.includes(SLACK_REQUEST) && issue.slackRequester === true) {
+    if (issue.slackJudge && issue.slackStage !== 'cancelled' && issue.slackStage !== 'expired') return 'intake';
+    if (issue.slackLate && issue.slackStage === 'confirmed') return 'split';
+    if (issue.slackLate && ['question', 'pm-question', 'change', 'summary'].includes(issue.slackStage ?? '')) return 'intake';
+  }
   if (!children.length) {
     if (!issue.open) return null;
     if (issue.author === PROJECT_MANAGER && issue.labels.includes(CHANGE_REQUEST)) return 'split';
@@ -122,8 +132,10 @@ export function coordinatorMode(
  * Validates the model's answer for this mode. Returns the output, or the
  * reasons it was refused. `slack` (#922): the request is a confirmed Slack
  * request, so each split ticket names its `change` kind; no other ticket does.
+ * `judging` (#924): the intake judges a later thread reply, so its answer says
+ * whether it is an addition (slack-intake.ts intakeProblems).
  */
-export function parseOutput(raw: string, mode: Mode, children: number[], opts: { slack?: boolean } = {}): { ok: true; output: Output } | { ok: false; problems: string[] } {
+export function parseOutput(raw: string, mode: Mode, children: number[], opts: { slack?: boolean; judging?: boolean } = {}): { ok: true; output: Output } | { ok: false; problems: string[] } {
   let data: unknown;
   try {
     data = JSON.parse(raw);
@@ -179,7 +191,7 @@ export function parseOutput(raw: string, mode: Mode, children: number[], opts: {
   if (o.action === 'blocked') problems.push(...blockedAnswerProblems(o.blocked));
   else if (o.blocked !== undefined) problems.push(`${o.action} takes no blocked`);
   // #920: an intake answer carries its judgement; no other answer does.
-  if (o.action === 'intake') problems.push(...intakeProblems(o.intake));
+  if (o.action === 'intake') problems.push(...intakeProblems(o.intake, { judging: opts.judging }));
   else if (o.intake !== undefined) problems.push(`${o.action} takes no intake`);
   if (problems.length) return { ok: false, problems };
 
@@ -306,6 +318,10 @@ export const MARK = {
   // #921: a clarifying question, and a Request Summary posted with its buttons.
   slackQuestion: '<!-- coordinator: slack-question -->',
   summary: '<!-- coordinator: request-summary -->',
+  // #924: a later reply judged: no change, or something unrelated; and a late change split.
+  noChange: '<!-- coordinator: no-change -->',
+  unrelated: '<!-- coordinator: unrelated -->',
+  lateSplit: '<!-- coordinator: late-split -->',
 } as const;
 
 /**

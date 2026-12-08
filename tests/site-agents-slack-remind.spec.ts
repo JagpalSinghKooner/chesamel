@@ -183,8 +183,11 @@ test.describe('stand-ins (decision 26, Q2 on #18)', () => {
   });
 
   test('a typed reply from someone listed is noted as having posted, once', () => {
-    expect(step({ user: COLLEAGUE, text: 'Looks right to me' })).toEqual({ do: 'posted' });
-    expect(step({ user: COLLEAGUE, state: state({ posted: [COLLEAGUE] }), text: 'Again' })).toMatchObject({ do: 'ignore' });
+    // #924 (decision 25): on a summary waiting for its buttons it is also judged as a possible addition.
+    expect(step({ user: COLLEAGUE, text: 'Looks right to me' })).toEqual({ do: 'copy', restart: true, judge: true, posted: true });
+    expect(step({ user: COLLEAGUE, state: state({ posted: [COLLEAGUE] }), text: 'Again' })).toEqual({ do: 'copy', restart: true, judge: true });
+    expect(step({ user: COLLEAGUE, state: state({ stage: 'question' }), text: 'Looks right to me' })).toEqual({ do: 'posted' });
+    expect(step({ user: COLLEAGUE, state: state({ stage: 'question', posted: [COLLEAGUE] }), text: 'Again' })).toMatchObject({ do: 'ignore' });
     // A click isn't a post, and a stranger is never noted.
     expect(step({ user: COLLEAGUE, action: click('confirm') })).toMatchObject({ do: 'ignore' });
     expect(step({ user: STRANGER, text: 'Hi' })).toMatchObject({ do: 'ignore' });

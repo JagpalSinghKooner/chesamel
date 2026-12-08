@@ -12,7 +12,7 @@
 // Public record (ADR-0016 decision 2): every ticket carries the first name
 // only, the first message word for word and the channel first posted in.
 
-import { BOT, SLACK_REQUEST } from './engine.ts';
+import { BOT, IN_PROGRESS, NEEDS_HUMAN, SLACK_REQUEST } from './engine.ts';
 import { parseRequest, type RequestRecord } from './slack-intake.ts';
 import { ghSafe, parseState, slackSafe, type IntakeState } from './slack-summary.ts';
 
@@ -150,10 +150,12 @@ export function changeProblems(at: string, role: unknown, change: unknown): stri
  * it starts at once only when every ticket is content or repair and the
  * request doesn't live in #web-design or #web-seo (the intake judged a part
  * of it design or SEO); otherwise every ticket waits for the go-ahead, and
- * `why` lists what makes it wait.
+ * `why` lists what makes it wait. #924 (decision 24): `strict`, what made an
+ * earlier split of the same request wait, still counts: the stricter rule
+ * applies from then on.
  */
-export function gateOf(changes: ChangeKind[], channel: string | null): { start: true } | { start: false; why: ChangeKind[] } {
-  const why = WAITING_KINDS.filter((k) => changes.includes(k));
+export function gateOf(changes: ChangeKind[], channel: string | null, strict: readonly string[] = []): { start: true } | { start: false; why: ChangeKind[] } {
+  const why = WAITING_KINDS.filter((k) => changes.includes(k) || strict.includes(k));
   if (!why.length && channel === 'web-design') why.push('design');
   if (!why.length && channel === 'web-seo') why.push('seo');
   return why.length ? { start: false, why } : { start: true };
@@ -174,6 +176,82 @@ export function openedText(count: number, gate: ReturnType<typeof gateOf>): stri
   const parts = count === 1 ? 'one piece of work' : `${count} pieces of work`;
   if (gate.start) return `This is now ${parts}, and work has started. You'll hear here when it's ready to look at.`;
   return `This is now ${parts}. It changes ${and(gate.why.map((k) => KIND_WORDS[k]))}, so it waits for the Project Manager's go-ahead before work starts. You'll hear here when it's ready to look at.`;
+}
+
+// ---------------------------------------------------------------- late changes (#924)
+
+/** A child of a Slack request, as the late plan reads it. */
+export interface LateChild {
+  number: number;
+  open: boolean;
+  labels: string[];
+}
+
+/** Started (decision 13's rule, as cancelPlan): a Role holds its slot (`in-progress`) or ran and stopped (`needs-human`). */
+const started = (c: LateChild) => c.labels.includes(IN_PROGRESS) || c.labels.includes(NEEDS_HUMAN);
+
+/**
+ * #924 (decision 23): what the split of a confirmed late change does with the
+ * request's Role tickets.
+ * - `rewrite`: before work starts (every ticket open, none started, none
+ *   merged): the old tickets close as not planned, replaced by the split of
+ *   the whole revised Request Summary;
+ * - `add`: once any ticket has started or finished: the addition becomes new
+ *   tickets in the same request, each blocked by every ticket being built
+ *   (`blockers`), none when the work is live (the request reopened). `waiting`:
+ *   the open tickets not started yet, which a stricter change (decision 24)
+ *   puts behind the Project Manager's go-ahead too.
+ */
+export type LatePlan = { do: 'rewrite'; close: number[] } | { do: 'add'; blockers: number[]; waiting: number[] };
+
+export function latePlan(children: LateChild[]): LatePlan {
+  if (children.length && children.every((c) => c.open && !started(c))) return { do: 'rewrite', close: children.map((c) => c.number) };
+  const open = children.filter((c) => c.open);
+  return { do: 'add', blockers: open.filter(started).map((c) => c.number), waiting: open.filter((c) => !started(c)).map((c) => c.number) };
+}
+
+/**
+ * #924 (decision 24): the request was stricter than before: this split waits
+ * when the request's earlier splits didn't (no `strict` yet, outside
+ * #web-design and #web-seo).
+ */
+export function stricter(gate: ReturnType<typeof gateOf>, before: ReturnType<typeof gateOf>): boolean {
+  return !gate.start && before.start;
+}
+
+/**
+ * #924: the one thread reply after a late change is split: what happened to
+ * the work, and why it now waits when the change made it stricter (decision
+ * 24, "the Requester is told why it now waits").
+ */
+export function lateOpenedText(o: { count: number; plan: LatePlan; gate: ReturnType<typeof gateOf>; stricter: boolean }): string {
+  const parts = o.count === 1 ? 'one piece of work' : `${o.count} pieces of work`;
+  const what =
+    o.plan.do === 'rewrite'
+      ? `Nothing had started yet, so the work was rewritten to match: it is now ${parts}.`
+      : `The change is now ${parts} more in this request${o.plan.blockers.length ? ", which starts once the work already under way is done" : ''}.`;
+  if (o.gate.start) return `${what} You'll hear here when it's ready to look at.`;
+  const why = `It changes ${and(o.gate.why.map((k) => KIND_WORDS[k]))}`;
+  if (o.stricter)
+    return `${what} ${why}, so from now on this request waits for the Project Manager's go-ahead before any more work starts, including the parts not started yet. You'll hear here when it's ready to look at.`;
+  return `${what} ${why}, so it waits for the Project Manager's go-ahead before work starts. You'll hear here when it's ready to look at.`;
+}
+
+/**
+ * #924 (decision 23, "after it is live the same request reopens"): a Slack
+ * request whose work is live: closed as completed (with its last Role
+ * ticket, parent-close.ts), with its state, never cancelled or closed after
+ * 5 days (those close as not planned). A later reply in its thread is judged.
+ */
+export function liveRequest(i: { state: string; state_reason?: string | null; body?: string | null }): boolean {
+  if (i.state === 'open' || i.state_reason !== 'completed') return false;
+  const s = parseState(i.body);
+  return !!s && s.stage !== 'cancelled' && s.stage !== 'expired';
+}
+
+/** #924: the comment on a ticket a late change rewrote, naming its replacements. */
+export function rewrittenComment(request: number, n: number, opened: number[]): string {
+  return `Rewritten by Request Summary ${n} of Slack request #${request} before work started, so this ticket closes and ${opened.map((x) => `#${x}`).join(', ')} take${opened.length === 1 ? 's' : ''} its place (ADR-0016 decision 23, #924).`;
 }
 
 /** Q5 on #18: the marker on a ticket's "Go ahead?" question, so the progress reply never repeats it. */

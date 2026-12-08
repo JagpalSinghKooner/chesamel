@@ -8,6 +8,9 @@
 //   dispatch.ts           dispatcher.yml `event`  kind `slack-restart` (Q2 on #18)
 //   slack-due.ts          dispatcher.yml and role-coordinator.yml `slack-due`  the reminder and the close (#923)
 //
+// #924 (part (e)): a later reply judged as a possible change (`judge`), a
+// late change (`late`, `prior`) and the stricter rule from then on (`strict`).
+//
 // The request's state lives in its issue's body, under the record (#920):
 // one marker, then the latest Request Summary in plain words, so the issue
 // keeps it beside the original words and it wins where they differ (decision
@@ -34,7 +37,18 @@ export const REPLY = {
   cancelled: 'Cancelled, nothing was started.',
   /** A Project Manager question (decision 14): asked on GitHub until #865; the thread is told it waits. */
   pmQuestion: 'This needs one answer from the Project Manager first. You will hear here once they have answered.',
+  /** #924 (decision 23), word for word: a later reply about something else. */
+  newRequest: 'Please post that as a new request',
 } as const;
+
+/**
+ * #924 (decision 25): the line before a revised Request Summary that takes in
+ * someone else's addition, asking the Requester (or a stand-in, decision 26)
+ * to confirm it.
+ */
+export function additionText(by: string, requester: string): string {
+  return `${slackSafe(by)} added to this request, so here's a revised summary. ${slackSafe(requester)}, please confirm it, or press Change something.`;
+}
 
 /** Some of it already under way (decision 13): put to the Project Manager. */
 export function cancelledText(underWay: number): string {
@@ -96,14 +110,46 @@ export interface IntakeState {
   standIn?: string;
   /** #923: the Requester's first name when a stand-in acted (`by` is the stand-in's). */
   for?: string;
+  /**
+   * #924 (decisions 23 and 25): the Slack member ID whose thread reply the
+   * Coordinator's next intake judges: an addition, something unrelated, or
+   * no change at all. Written by the `slack` job, cleared by the intake.
+   */
+  judge?: string;
+  /**
+   * #924 (decision 23): the current question, Change something or Request
+   * Summary is a late change to a request already split into Role tickets.
+   * Once confirmed, its split rewrites the tickets or adds to them (latePlan).
+   */
+  late?: true;
+  /** #924: the Request Summary confirmed before a late change, put back if the late one is dropped. */
+  prior?: { n: number; items: SummaryItem[]; by?: string };
+  /** #924: the number the confirmed summary was posted as, after a later one was dropped (`n` stays the highest posted). */
+  confirmedN?: number;
+  /**
+   * #924 (decision 24): what made the request wait for the Project Manager's
+   * go-ahead (`design`, `layout`, `seo`). Once set, the stricter rule applies
+   * from then on, to every later split of the request (slack-split.ts gateOf).
+   */
+  strict?: string[];
 }
+
+/** #924: the change kinds that make a request wait (slack-split.ts WAITING_KINDS; kept here so this file imports no other). */
+const STRICT_KINDS = ['design', 'layout', 'seo'];
 
 /**
  * #923: what a new Request Summary, question or confirmation carries over
- * from the state before it: only who has posted in the thread. Its time,
- * reminder and stand-in belong to the summary they were for.
+ * from the state before it: who has posted in the thread. Its time,
+ * reminder and stand-in belong to the summary they were for. #924: also
+ * whether it is a late change (with the summary confirmed before it) and
+ * what made the request stricter, which hold from then on.
  */
-export const carried = (s: IntakeState | null | undefined): Pick<IntakeState, 'posted'> => (s?.posted?.length ? { posted: [...s.posted] } : {});
+export const carried = (s: IntakeState | null | undefined): Pick<IntakeState, 'posted' | 'late' | 'prior' | 'strict'> => ({
+  ...(s?.posted?.length ? { posted: [...s.posted] } : {}),
+  ...(s?.late ? { late: true as const } : {}),
+  ...(s?.prior ? { prior: { ...s.prior, items: [...s.prior.items] } } : {}),
+  ...(s?.strict?.length ? { strict: [...s.strict] } : {}),
+});
 
 const STATE_MARKER = /^<!-- slack-intake-state: (\{.*\}) -->$/m;
 const commentJson = (v: unknown) => JSON.stringify(v).replace(/</g, '\\u003c').replace(/>/g, '\\u003e');
@@ -126,14 +172,16 @@ export function stateSection(s: IntakeState): string {
     'pm-question': 'a question for the Project Manager is out on this issue',
     summary: 'waiting for Confirm, Change something or Cancel request',
     change: 'Change something was pressed; a revised summary follows the next reply',
-    confirmed: `confirmed${s.by ? ` by ${ghSafe(s.by)}` : ''}${s.for ? `, standing in for ${ghSafe(s.for)}` : ''}`,
+    confirmed: `confirmed${s.by ? ` by ${ghSafe(s.by)}` : ''}${s.for ? `, standing in for ${ghSafe(s.for)}` : ''}${s.late ? '; its Role tickets change next (a late change, #924)' : ''}`,
     cancelled: `cancelled${s.by ? ` by ${ghSafe(s.by)}` : ''}${s.for ? `, standing in for ${ghSafe(s.for)}` : ''}`,
     expired: 'closed after 5 days with no answer (ADR-0016 decision 22)',
   };
   const lines = [marker, '## Request Summary', ''];
   if (!s.n) lines.push(`None yet: ${where[s.stage]} (#921).`, '');
   else {
-    lines.push(`Request Summary ${s.n}, ${where[s.stage]}. It wins where it differs from the words above (ADR-0016 decision 21).`, '');
+    const shown = s.stage === 'confirmed' && s.confirmedN ? s.confirmedN : s.n;
+    const late = s.late && s.stage !== 'confirmed' ? ' This is a late change to a request already split into Role tickets (#924).' : '';
+    lines.push(`Request Summary ${shown}, ${where[s.stage]}. It wins where it differs from the words above (ADR-0016 decision 21).${late}`, '');
     lines.push(...s.items.map((i) => `- **${ghSafe(i.page)}**: ${ghSafe(i.change)} Stays the same: ${ghSafe(i.same)}`), '');
   }
   return lines.join('\n');
@@ -159,6 +207,16 @@ export function parseState(body: string | null | undefined): IntakeState | null 
   if (q.posted !== undefined && (!Array.isArray(q.posted) || q.posted.some((u) => typeof u !== 'string'))) return null;
   if (q.standIn !== undefined && typeof q.standIn !== 'string') return null;
   if (q.for !== undefined && typeof q.for !== 'string') return null;
+  // #924: the late-change fields.
+  if (q.judge !== undefined && typeof q.judge !== 'string') return null;
+  if (q.late !== undefined && q.late !== true) return null;
+  if (q.confirmedN !== undefined && (!Number.isInteger(q.confirmedN) || (q.confirmedN as number) < 1)) return null;
+  if (q.strict !== undefined && (!Array.isArray(q.strict) || q.strict.some((k) => !STRICT_KINDS.includes(k)))) return null;
+  const p = q.prior;
+  if (p !== undefined) {
+    if (!p || typeof p !== 'object' || !Number.isInteger(p.n) || p.n < 1 || !Array.isArray(p.items) || summaryItemsProblems(p.items, true).length) return null;
+    if (p.by !== undefined && typeof p.by !== 'string') return null;
+  }
   return {
     stage: q.stage as Stage,
     n: q.n as number,
@@ -169,6 +227,11 @@ export function parseState(body: string | null | undefined): IntakeState | null 
     ...(q.posted?.length ? { posted: [...q.posted] } : {}),
     ...(q.standIn ? { standIn: q.standIn } : {}),
     ...(q.for ? { for: q.for } : {}),
+    ...(q.judge ? { judge: q.judge } : {}),
+    ...(q.late ? { late: true as const } : {}),
+    ...(p ? { prior: { n: p.n, items: p.items, ...(p.by ? { by: p.by } : {}) } } : {}),
+    ...(q.confirmedN ? { confirmedN: q.confirmedN } : {}),
+    ...(q.strict?.length ? { strict: [...q.strict] } : {}),
   };
 }
 
@@ -242,14 +305,23 @@ export const isCancel = (text: string) => /^\s*cancel\s*[.!]*\s*$/i.test(text);
  * What the `slack` job does with a thread reply or a button click on an open
  * request (#921). The Requester answers here, and since #923 an allowed
  * stand-in (`mayStandIn()`, decision 26) answers as they would, the step
- * then carrying `standIn: true`. Additions by others come with #924: anyone
- * else listed in people.json who types a reply is only noted as having
- * posted in the thread (`posted`), which is what lets them stand in later.
+ * then carrying `standIn: true`. Anyone else listed in people.json who types
+ * a reply is noted as having posted in the thread (`posted`), which is what
+ * lets them stand in later.
+ *
+ * #924 (decisions 23 and 25): a typed reply that may change the request is
+ * judged by the Coordinator (`judge`): the Requester's or any listed
+ * person's once the request has Role tickets (`split`, live included), and
+ * any listed person's but the Requester's while a Request Summary waits for
+ * its buttons (the Requester has Change something). The intake then answers
+ * an addition (a revised Request Summary), something unrelated ("Please post
+ * that as a new request") or no change at all (nothing posted).
  * - `ignore`: nothing to do (recorded in the run summary only);
  * - `posted`: note the person in the state's `posted`, nothing else;
  * - `copy`: the reply is copied onto the issue (Q2), and with `restart` the
  *   Coordinator's intake runs again (kind `slack-restart`); with `reply`, that
- *   reply goes in the thread;
+ *   reply goes in the thread; with `judge` (#924), the state's `judge` names
+ *   who wrote it first, and with `posted` they are noted as having posted;
  * - `reply`: a fixed reply in the thread, nothing else;
  * - `confirm`, `change`: summary `n` confirmed, or Change something pressed;
  * - `cancel`: the button or a typed "cancel" (decision 13, Q45).
@@ -258,7 +330,7 @@ export const isCancel = (text: string) => /^\s*cancel\s*[.!]*\s*$/i.test(text);
 export type ThreadStep =
   | { do: 'ignore'; why: string }
   | { do: 'posted' }
-  | { do: 'copy'; restart: boolean; reply?: string; standIn?: boolean }
+  | { do: 'copy'; restart: boolean; reply?: string; standIn?: boolean; judge?: true; posted?: true }
   | { do: 'reply'; text: string }
   | { do: 'confirm'; n: number; standIn?: boolean }
   | { do: 'change'; n: number; standIn?: boolean }
@@ -304,16 +376,25 @@ export function threadStep(p: {
   action?: { id: string; value: string };
   /** #923: people.json, for stand-ins and who has posted; none means only the Requester counts. */
   people?: { slack: string; kind: string }[];
+  /** #924: the request has Role tickets (open, or closed with the request once its work is live). */
+  split?: boolean;
 }): ThreadStep {
   if (!p.open) return { do: 'ignore', why: `#${p.issue} is closed` };
   const people = p.people ?? [];
   const standIn = mayStandIn({ user: p.user, requester: p.requester, state: p.state, people });
+  // #924: a typed reply judged as a possible late change once the request has Role tickets.
+  const lateJudged = !p.action && !isCancel(p.text) && p.state?.stage === 'confirmed' && !!p.split;
   if (p.user !== p.requester && !standIn) {
     const listed = people.some((x) => x.slack === p.user);
+    const isNew = !!p.state && !(p.state.posted ?? []).includes(p.user);
+    // #924 (decision 25): a listed person's addition is folded into a revised Request Summary, before or after it is confirmed.
+    if (listed && (lateJudged || (!p.action && !isCancel(p.text) && p.state?.stage === 'summary'))) return { do: 'copy', restart: true, judge: true, ...(isNew ? { posted: true as const } : {}) };
     // #923: a typed reply from someone listed counts as having posted in the thread (decision 26).
-    if (listed && !p.action && p.state && !(p.state.posted ?? []).includes(p.user)) return { do: 'posted' };
-    return { do: 'ignore', why: "not the request's Requester, nor an allowed stand-in (#923; others' additions come with #924)" };
+    if (listed && !p.action && isNew) return { do: 'posted' };
+    return { do: 'ignore', why: "not the request's Requester, nor an allowed stand-in (#923)" };
   }
+  // #924 (decision 23): the Requester's later reply on a request with Role tickets.
+  if (lateJudged) return { do: 'copy', restart: true, judge: true };
   const by = standIn ? { standIn: true } : {};
   const s = p.state;
   if (p.action) {
