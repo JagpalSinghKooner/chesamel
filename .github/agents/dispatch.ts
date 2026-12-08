@@ -5,7 +5,7 @@
 //
 // - STEP=event: what this one payload asks for (a restart's label, a
 //   `request` or `request-done` for the Coordinator (#79), a `fix` round
-//   (#24), a `rebase` run for a branch behind main's redirects (#221), conflicted agent pull requests after a merge). Outside the
+//   (#24), a `rebase` run for a branch behind main's redirects (#221), conflicted agent and chesamel-bot pull requests after a merge, #1008). Outside the
 //   concurrency group, since GitHub keeps only one pending run per group and
 //   would drop an event.
 // - STEP=fill: fills free slots from the frontier. In the `dispatcher` group,
@@ -49,6 +49,7 @@ import { readHold, type Hold } from '../policy/hold.ts';
 // #962: nothing outside the Slack chain starts; the rule is shared with the Policy check.
 import { CHAIN_MARK, chainComment, chainProblem, isSlackParent } from '../policy/slack-chain.ts';
 import { planInChain } from './slack-chain-start.ts';
+import { clashCandidate, clashRebase, type ClashPull } from './clash-rules.ts';
 
 const dryRun = !!process.env.DRY_RUN;
 const event = JSON.parse(readFileSync(process.env.GITHUB_EVENT_PATH ?? '', 'utf8')) as { client_payload?: Payload };
@@ -268,15 +269,20 @@ async function requestDone(parent: number, workflows: Set<string>) {
   await startCoordinator(parent, 'check', workflows);
 }
 
-/** Q7 and Q9: after a merge, an open agent pull request that now conflicts gets main merged in, by its ticket's Role (#80 Q67). */
+/**
+ * Q7 and Q9: after a merge, an open pull request that now conflicts gets main
+ * merged in (mode `rebase`, never force-pushed), by its ticket's Role (#80
+ * Q67). #1008: not only `agent-pr` ones but every one by chesamel-bot whose
+ * ticket has one `role:` label (rules in clash-rules.ts).
+ */
 async function conflicts(workflows: Set<string>) {
-  const open = (await all<Issue>(`/issues?state=open&labels=${AGENT_PR}`, 200)).filter((i) => i.pull_request);
+  const open = (await all<ClashPull>('/pulls?state=open', 200)).filter(clashCandidate);
   for (const pr of open) {
     let state = 'unknown';
-    let ref = '';
+    let ref = pr.head.ref;
     // GitHub computes mergeability lazily after a merge: ask a few times.
     for (let i = 0; i < 6; i++) {
-      const p = await api<{ mergeable: boolean | null; mergeable_state: string; head: { ref: string }; body: string | null }>(`/pulls/${pr.number}`);
+      const p = await api<{ mergeable: boolean | null; mergeable_state: string; head: { ref: string } }>(`/pulls/${pr.number}`);
       ref = p.head.ref;
       state = p.mergeable_state;
       if (p.mergeable !== null) break;
@@ -284,17 +290,17 @@ async function conflicts(workflows: Set<string>) {
     }
     if (state !== 'dirty') continue;
     const ticket = ticketOf(pr.body, ref);
-    if (!ticket) {
-      say(`#${pr.number} conflicts but names no ticket; left for the Project Manager`);
+    const plan = clashRebase({ number: pr.number, body: pr.body, head: { ref } }, ticket ? labels(await api<Issue>(`/issues/${ticket}`)) : null);
+    if (!plan.start) {
+      say(plan.why);
       continue;
     }
-    const role = await ticketRole(ticket);
-    const file = role ? roleWorkflow(role) : null;
-    if (!file || !workflows.has(file)) {
-      say(`#${pr.number} conflicts, but #${ticket}'s Role has no workflow that opens pull requests; left for the Project Manager`);
+    const file = roleWorkflow(plan.role);
+    if (!workflows.has(file)) {
+      say(`#${pr.number} conflicts, but #${plan.ticket}'s Role has no workflow that opens pull requests; left for the Project Manager`);
       continue;
     }
-    await startJob(file, { ticket: String(ticket), mode: 'rebase' });
+    await startJob(file, { ticket: String(plan.ticket), mode: 'rebase' });
   }
 }
 
