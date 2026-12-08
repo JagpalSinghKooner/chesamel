@@ -16,7 +16,8 @@ const yml = (name: string) => readFileSync(`.github/workflows/${name}`, 'utf8');
 test('seo specialist: the Developer’s commands, plus WebFetch on chesamel.com only (Q85)', () => {
   const dev = developerTools(82);
   const { allowed, banned } = seoSpecialistTools(82);
-  for (const a of dev.allowed) expect(allowed).toContain(a);
+  // #969: every Developer command; its own skill in place of the Developer's (tests/site-agents-skills.spec.ts).
+  for (const a of dev.allowed.filter((a) => !a.startsWith('Skill('))) expect(allowed).toContain(a);
   expect(allowed).toContain('Bash(npm run:*)'); // npm run seo:live and npm run inventory
   expect(allowed.filter((a) => a.startsWith('WebFetch'))).toEqual(['WebFetch(domain:chesamel.com)', 'WebFetch(domain:www.chesamel.com)']);
   expect(allowed.some((a) => a.includes('copy-live-upload'))).toBe(false);
@@ -60,7 +61,8 @@ test('role-seo-specialist.yml is role-developer.yml with only the Role swapped (
     s
       .slice(s.indexOf('\non:'))
       .split('\n')
-      .filter((l) => !/^\s+ROLE: (developer|seo-specialist)$/.test(l) && !/^\s+- name: (Developer|SEO Specialist)$/.test(l))
+      // #969: each Role installs its own plugin.
+      .filter((l) => !/^\s+ROLE: (developer|seo-specialist)$/.test(l) && !/^\s+- name: (Developer|SEO Specialist)$/.test(l) && !/^ {10}plugins: (developer|seo-specialist)@mattpocock-copy$/.test(l))
       .join('\n');
   expect(body(seo)).toBe(body(yml('role-developer.yml')));
   expect(seo).toContain('timeout-minutes: 120');

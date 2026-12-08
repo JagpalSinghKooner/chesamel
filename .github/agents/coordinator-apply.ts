@@ -40,6 +40,7 @@ import { copyFiles, permalinkOf, postToSlack } from './slack.ts';
 import { channelById, filesFailedText, intakePlan, movedText, parseChannels, parsePeople, parseRequest, personOf, requestBody, roundPlan, whyText, type Channel, type IntakeAnswer, type IntakePlan, type RequestRecord } from './slack-intake.ts';
 // #927: steps already done on a Slack request, so a re-run never does them twice.
 import { readSteps, withSteps, type LateStep, type LateSteps, type MoveStep, type MoveSteps } from './apply-steps.ts';
+import { waitStarts } from './slack-remind.ts';
 import { REPLY, ROUNDS_CAP, additionText, carried, ghSafe, parseState, roundComment, roundMessage, slackSafe, summaryMessage, withState, type IntakeState } from './slack-summary.ts';
 import { and, attachmentsOf, gateOf, goAheadComment, lateOpenedText, latePlan, openedText, rewrittenComment, slackChildHead, stricter } from './slack-split.ts';
 import { changeMark } from './slack-approved.ts';
@@ -440,7 +441,7 @@ async function nextStep(issue: Full, body: string, record: RequestRecord, state:
     const plan = roundPlan(answer.round, asked);
     const round = asked + 1;
     const qs = answer.round.questions;
-    await post(`/issues/${ticket}`, { body: withState(body, { stage: plan.audience === 'requester' ? 'question' : 'pm-question', n, items, ...kept, rounds: round }) }, 'PATCH');
+    await post(`/issues/${ticket}`, { body: withState(body, { stage: plan.audience === 'requester' ? 'question' : 'pm-question', n, items, ...kept, rounds: round, ...(plan.audience === 'requester' ? waitStarts() : {}) }) }, 'PATCH');
     await post(`/issues/${ticket}/labels`, { labels: [NEEDS_INFO] });
     if (plan.audience === 'requester') {
       await postToSlack({ ...here, text: roundMessage(qs) }, token);

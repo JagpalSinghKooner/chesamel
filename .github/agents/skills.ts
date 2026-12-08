@@ -15,12 +15,21 @@ export const SKILLS_MARKETPLACE = 'mattpocock-copy';
 /** The commit the copy was taken from (UPSTREAM.md). */
 export const SKILLS_COMMIT = '9169c92c5e536f285f006f878095963b4afc675e';
 
+/** The Developer's and Harness Developer's shared skills (decision 31). */
+const BUILDER_SKILLS = ['implement', 'tdd', 'diagnosing-bugs', 'codebase-design', 'pr'] as const;
+
 /**
- * Each installed Role's skills, by the `name` in their SKILL.md. Only the
- * Coordinator so far; the other Roles' come in their own ticket (#960).
+ * Each Role's skills, by the `name` in their SKILL.md (decision 31): the
+ * Coordinator's since #960, the other Roles' since #969. The Content Writer
+ * and the Designer have none, and nothing comes from his `in-progress` folder.
+ * Each key is the Role's plugin in the marketplace and its `role:` label.
  */
 export const ROLE_SKILLS = {
   coordinator: ['grilling', 'domain-modeling', 'to-tickets', 'triage'],
+  developer: [...BUILDER_SKILLS],
+  'harness-developer': [...BUILDER_SKILLS, 'writing-for-agents'],
+  reviewer: ['code-review'],
+  'seo-specialist': ['research'],
 } as const satisfies Record<string, readonly string[]>;
 
 export type SkillRole = keyof typeof ROLE_SKILLS;
@@ -33,4 +42,4 @@ export const pluginFor = (role: SkillRole) => `${role}@${SKILLS_MARKETPLACE}`;
  * by its plugin's name (`coordinator:grilling`), as a plugin's skills are
  * called, and by its bare name.
  */
-export const skillRules = (role: SkillRole) => ROLE_SKILLS[role].flatMap((s) => [`Skill(${role}:${s})`, `Skill(${s})`]);
+export const skillRules = (role: SkillRole) => (ROLE_SKILLS[role] as readonly string[]).flatMap((s) => [`Skill(${role}:${s})`, `Skill(${s})`]);
