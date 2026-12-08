@@ -39,7 +39,7 @@ export interface Selection {
   mode: 'full' | 'list';
   /** True when the run needs the site built and served: a site change, a page, or a spec that visits it. */
   site: boolean;
-  /** True when the run needs a browser: `site`, or a spec that opens a page of its own (setContent). */
+  /** True when the run needs a browser: `site`, a spec that opens a page of its own (setContent), or one that runs a browser script (#913). */
   browser: boolean;
   /** Whole spec files, relative to tests/. */
   specs: string[];
@@ -480,7 +480,7 @@ export function selectTests(changed: readonly Changed[], repo: Repo): Selection 
 
   const existing = [...specs].filter((s) => repo.files.includes(s)).sort();
   const source = (s: string) => graph.text.get(s) ?? repo.read(s) ?? '';
-  const needsBrowser = existing.filter((s) => usesBrowser(source(s)));
+  const needsBrowser = existing.filter((s) => usesBrowser(source(s)) || runsBrowserScript(source(s), repo));
   const site = siteChange || picked.size > 0 || needsBrowser.some((s) => visitsSite(source(s)));
   const browser = site || needsBrowser.length > 0;
   const browserSpecs = needsBrowser.filter((s) => s !== SMOKE && s !== A11Y).length;
@@ -500,6 +500,39 @@ export function selectTests(changed: readonly Changed[], repo: Repo): Selection 
 /** True when a spec asks Playwright for a page, browser, context, request or baseURL, or launches a browser itself. */
 export function usesBrowser(source: string): boolean {
   return /async\s*\(\s*\{[^}]*\b(page|browser|context|request|baseURL)\b[^}]*\}\s*(,[^)]*)?\)\s*=>/.test(source) || /\bchromium\.launch\b|from ['"]playwright['"]/.test(source);
+}
+
+/** The measure-live scripts each launch Chromium (#913). */
+export const MEASURE_LIVE = 'scripts/measure-live/';
+const RUNS_PROCESS = /\b(spawn|spawnSync|exec|execSync|execFile|execFileSync|fork)\s*\(/;
+
+/** True when a script's own code launches a browser: it imports chromium or playwright. */
+export function launchesBrowser(source: string): boolean {
+  return (
+    /\bchromium\.launch\b/.test(source) ||
+    /\bfrom\s*['"](playwright|playwright-core)['"]|\brequire\(\s*['"](playwright|playwright-core)['"]\s*\)/.test(source) ||
+    /import\s*\{[^}]*\bchromium\b[^}]*\}\s*from\s*['"]@playwright\/test['"]/.test(source)
+  );
+}
+
+/**
+ * True when a spec runs, in a process of its own (spawn, exec, fork), a script
+ * that launches a browser: any scripts/measure-live/ script, or a script whose
+ * code imports chromium or playwright (#913). usesBrowser() can't see that
+ * browser, since it starts in the child, so without this a selection holding
+ * only such a spec installs none (#887's hiccup).
+ */
+export function runsBrowserScript(source: string, repo: Repo): boolean {
+  if (!RUNS_PROCESS.test(source)) return false;
+  if (new RegExp(`['"\`](\\./)?${escape(MEASURE_LIVE)}`).test(source)) return true;
+  const named = templates(source);
+  for (const f of repo.files) {
+    if (!f.startsWith('scripts/') || !CODE.test(f)) continue;
+    const quoted = new RegExp(`['"\`](\\./)?${escape(f)}['"\`]`);
+    if (!quoted.test(source) && !named.some((t) => t.test(f))) continue;
+    if (launchesBrowser(repo.read(f) ?? '')) return true;
+  }
+  return false;
 }
 
 /** True when a browser spec loads an address (the built site, through baseURL), not only content it sets itself. */
