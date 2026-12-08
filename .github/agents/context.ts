@@ -106,7 +106,7 @@ if ((mode === 'fix' || mode === 'rebase') && pr) {
 const bodyHow =
   mode === 'rebase'
     ? `As it is now, hand edits included. Edit it only if your merge of \`main\` changed the pull request's diff so this body no longer describes it (a conflict you resolved, or a name, value or line \`main\` changed under it): change only the stale lines, keep every other line as it is, and never rebuild it from the diff (#418).`
-    : `As it is now, hand edits included. Edit this text in place, changing only what a finding needs, and never rebuild it from the diff: the Report job stops the run with \`needs-human\` if a \`## Follow-ups\` item is lost (#337).`;
+    : `As it is now, hand edits included. Edit this text in place, changing only what a finding needs, and never rebuild it from the diff: the Report job stops the run with \`needs-human\` if a \`## Follow-ups\` item is lost (#337), unless the Project Manager answered a question of yours on the ticket that is about that follow-up and names its \`where\` (#977).`;
 
 const vars: Record<string, string> = { TICKET: String(ticket), MODE: mode, REPO: process.env.GITHUB_REPOSITORY ?? '', PR: pr, BRANCH: branch };
 const runRules = readFileSync(`.github/agents/run-${role}.md`, 'utf8').replace(/\{([A-Z]+)\}/g, (m, k: string) => vars[k] ?? m);
