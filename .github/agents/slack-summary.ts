@@ -169,6 +169,18 @@ export interface IntakeState {
   rounds?: number;
   /** #961 (decision 29, Q20): every answer settled in the conversation, one plain line each. */
   settled?: string[];
+  /**
+   * #932: the Slack messages carrying summary `n`'s buttons (the summary, and
+   * its 24-hour reminder), so they are taken off once it is replaced,
+   * confirmed or cancelled (slack-buttons.ts). Never carried to the next state.
+   */
+  buttons?: ButtonPost[];
+}
+
+/** #932: one posted message with a Request Summary's buttons: its Slack `ts`, and whether it was the reminder. */
+export interface ButtonPost {
+  ts: string;
+  reminder?: true;
 }
 
 /** #924: the change kinds that make a request wait (slack-split.ts WAITING_KINDS; kept here so this file imports no other). */
@@ -271,6 +283,9 @@ export function parseState(body: string | null | undefined): IntakeState | null 
   // #961: the rounds asked and the answers settled.
   if (q.rounds !== undefined && (!Number.isInteger(q.rounds) || (q.rounds as number) < 0)) return null;
   if (q.settled !== undefined && (!Array.isArray(q.settled) || q.settled.some((a) => typeof a !== 'string'))) return null;
+  // #932: where the current summary's buttons are.
+  const okPost = (b: unknown) => !!b && typeof b === 'object' && typeof (b as ButtonPost).ts === 'string' && !!(b as ButtonPost).ts && [undefined, true].includes((b as ButtonPost).reminder);
+  if (q.buttons !== undefined && (!Array.isArray(q.buttons) || !q.buttons.every(okPost))) return null;
   return {
     stage: q.stage as Stage,
     n: q.n as number,
@@ -289,6 +304,7 @@ export function parseState(body: string | null | undefined): IntakeState | null 
     ...(c ? { changes: { pr: c.pr, sha: c.sha, ...(c.escalated ? { escalated: true as const } : {}), ...(c.by ? { by: c.by } : {}) } } : {}),
     ...(q.rounds ? { rounds: q.rounds } : {}),
     ...(q.settled?.length ? { settled: [...q.settled] } : {}),
+    ...(q.buttons?.length ? { buttons: q.buttons.map((b) => ({ ts: b.ts, ...(b.reminder ? { reminder: true as const } : {}) })) } : {}),
   };
 }
 
@@ -351,6 +367,11 @@ export function summaryMessage(issue: number, n: number, items: SummaryItem[]): 
   };
 }
 
+/** #932: a Request Summary (or its reminder) as posted, with its buttons taken off and every line kept. */
+export function withoutButtons(m: { text: string; blocks: unknown[] }): { text: string; blocks: unknown[] } {
+  return { text: m.text, blocks: m.blocks.filter((b) => (b as { type?: string }).type !== 'actions') };
+}
+
 /** A button click's meaning, or null for anything that isn't one of the three. */
 export function parseAction(a: { id: string; value: string } | undefined): { kind: ActionKind; issue: number; n: number } | null {
   if (!a) return null;
@@ -389,13 +410,16 @@ export const isCancel = (text: string) => /^\s*cancel\s*[.!]*\s*$/i.test(text);
  * - `cancel`: the button or a typed "cancel" (decision 13, Q45);
  * - `needs-changes` (#952): the Requester's typed reply after Needs changes on
  *   a Preview (the state's `changes`): copied onto the request and the pull
- *   request, and sent back to its Role unless `escalated`.
+ *   request, and sent back to its Role unless `escalated`;
  * - `answer` (#936, decision 14 on #18): the Requester's typed reply while
  *   Role tickets wait on their question (`asking`, asked in this thread by
  *   slack-progress.ts): copied onto each of those tickets, each restarted
  *   (kind `slack-restart`), before any late-change judging. A request's
  *   tickets all belong to this one thread, so the reply answers only this
- *   request's questions.
+ *   request's questions;
+ * - `too-early` (#941): a listed person pressed one of the waiting summary's
+ *   buttons before its 24-hour reminder, so they may not stand in yet: a
+ *   private note (`tooEarlyText()`), nothing else.
  * A reaction never reaches here, and a typed "ok" is only copied (decision 19).
  */
 export type ThreadStep =
@@ -407,7 +431,23 @@ export type ThreadStep =
   | { do: 'change'; n: number; standIn?: boolean }
   | { do: 'cancel'; standIn?: boolean }
   | { do: 'needs-changes'; pr: number; sha: string; escalated: boolean; standIn?: boolean }
-  | { do: 'answer'; tickets: number[] };
+  | { do: 'answer'; tickets: number[] }
+  | { do: 'too-early' };
+
+/** #941 (the Project Manager's answer, Q7), word for word: the private note for a press before the 24-hour reminder. */
+export const tooEarlyText = (name: string) => `Only ${slackSafe(name)} can confirm this for now; you can stand in after the 24-hour reminder.`;
+
+/**
+ * #941: a press on one of the waiting Request Summary's buttons (its own
+ * request and number, stage `summary`) before its 24-hour reminder has gone
+ * out, so nobody but the Requester may answer it yet. Not the `change` stage
+ * (Add something pressed): no reminder ever comes there (slack-remind.ts
+ * dueStep), so the note's promise would be false.
+ */
+function beforeReminder(action: { id: string; value: string }, issue: number, s: IntakeState | null): boolean {
+  const a = parseAction(action);
+  return !!a && !!s && a.issue === issue && a.n === s.n && s.stage === 'summary' && !s.reminded;
+}
 
 /** A Project Manager in people.json (ADR-0016 decision 6): they may stand in without having posted in the thread. */
 export const PM_KIND = 'Project Manager';
@@ -477,6 +517,8 @@ export function threadStep(p: {
   if (p.user !== p.requester && !standIn) {
     const listed = people.some((x) => x.slack === p.user);
     const isNew = !!p.state && !(p.state.posted ?? []).includes(p.user);
+    // #941: a listed person's press before they may stand in is told why, privately (`too-early`).
+    if (listed && p.action && beforeReminder(p.action, p.issue, p.state)) return { do: 'too-early' };
     // #924 (decision 25): a listed person's addition is folded into a revised Request Summary, before or after it is confirmed.
     if (listed && (lateJudged || (!p.action && !isCancel(p.text) && p.state?.stage === 'summary'))) return { do: 'copy', restart: true, judge: true, ...(isNew ? { posted: true as const } : {}) };
     // #923: a typed reply from someone listed counts as having posted in the thread (decision 26).
