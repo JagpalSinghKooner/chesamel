@@ -30,7 +30,9 @@ name: Site Agents dispatcher
 #   "Received" with SLACK_BOT_TOKEN. Since #921 a thread reply or button
 #   click from a request's Requester is acted on here (Confirm, Change
 #   something, cancel), or copied onto the issue, sending kind `slack-restart`
-#   when it answers a question. The other three jobs never run on
+#   when it answers a question. Since #922 Confirm also copies the request's
+#   attachments to the `attachments` branch (Contents write) and sends kind
+#   `request` again, which starts the Coordinator's `split`. The other three jobs never run on
 #   anything chesamel-slack sends, whatever its payload's actor says, so the
 #   Worker's key can start nothing else.
 
@@ -187,7 +189,7 @@ jobs:
         with:
           app-id: ${{ secrets.CHESAMEL_BOT_APP_ID }}
           private-key: ${{ secrets.CHESAMEL_BOT_PRIVATE_KEY }}
-          permission-contents: write # repository_dispatch kind request
+          permission-contents: write # repository_dispatch kind request; #922: the attachments branch
           permission-issues: write
 
       - name: API budget at the start (#433)

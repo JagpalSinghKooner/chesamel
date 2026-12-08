@@ -41,6 +41,7 @@ import {
 } from './engine.ts';
 import { coordinatorMode, type Mode } from './coordinator-rules.ts';
 import { listedRequester, parsePeople } from './slack-intake.ts';
+import { parseState } from './slack-summary.ts';
 import { all, api, labels, openBlockers, post, removeLabel, type Issue } from './github.ts';
 // The one hold rule (#218), shared with the Policy check: dispatcher.yml checks out .github/policy too.
 import { readHold, type Hold } from '../policy/hold.ts';
@@ -160,7 +161,8 @@ function slackRequester(issue: Issue): boolean {
 async function coordinatorFor(issue: Issue): Promise<Mode | null> {
   const children = await all<Issue>(`/issues/${issue.number}/sub_issues`, 100);
   return coordinatorMode(
-    { author: issue.user?.login ?? '', labels: labels(issue), open: issue.state === 'open', slackRequester: slackRequester(issue) },
+    // #922: a confirmed Request Summary is split; the stage lives in the request's body (slack-summary.ts).
+    { author: issue.user?.login ?? '', labels: labels(issue), open: issue.state === 'open', slackRequester: slackRequester(issue), slackStage: parseState(issue.body)?.stage ?? null },
     children.map((c) => ({ open: c.state === 'open' })),
   );
 }
@@ -175,6 +177,7 @@ async function startCoordinator(n: number, mode: Mode, workflows: Set<string>) {
 /**
  * #79: a `change-request` the Project Manager wrote was labelled. Split it, unless it already is.
  * #920: or the `slack` job opened a `slack-request` for a listed person: take it in (`intake`).
+ * #922: or its Request Summary was confirmed (the `slack` job sends `request` again): split it.
  */
 async function request(n: number, workflows: Set<string>) {
   const issue = await api<Issue>(`/issues/${n}`);

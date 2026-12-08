@@ -17,6 +17,7 @@ import { GREP_RULE } from './grep-rule.ts';
 import { blockedAnswerProblems } from './required-steps.ts';
 import { isAudience, type Audience } from './audience.ts';
 import { intakeProblems, type IntakeAnswer } from './slack-intake.ts';
+import { changeProblems, type ChangeKind } from './slack-split.ts';
 
 export { CHANGE_REQUEST, SLACK_REQUEST };
 export const COORDINATOR_MAX_TURNS = 80; // Q62
@@ -50,6 +51,8 @@ export interface NewTicket {
   blockedBy: string[];
   /** Q63 and #25 Q2: the child whose work didn't match; 0 on a split. */
   sentBack: number;
+  /** #922: on a Slack request's split only, what the ticket changes, which sets its gate (slack-split.ts). */
+  change?: ChangeKind;
 }
 
 /**
@@ -91,22 +94,35 @@ const KEY = /^[a-z0-9-]{1,20}$/;
  *   or (#920, Q1 on #18, the one exception) `intake`, on an open
  *   `slack-request` chesamel-bot wrote whose marker's Slack user is in
  *   people.json (`slackRequester`, from slack-intake.ts listedRequester);
+ *   once its Request Summary is confirmed (`slackStage`, #922), `split`;
  * - every sub-issue closed: `check` (decision 35);
  * - some still open: nothing, the children are still running.
  */
-export function coordinatorMode(issue: { author: string; labels: string[]; open: boolean; slackRequester?: boolean }, children: { open: boolean }[]): Mode | null {
+export function coordinatorMode(
+  issue: { author: string; labels: string[]; open: boolean; slackRequester?: boolean; slackStage?: string | null },
+  children: { open: boolean }[],
+): Mode | null {
   if (!children.length) {
     if (!issue.open) return null;
     if (issue.author === PROJECT_MANAGER && issue.labels.includes(CHANGE_REQUEST)) return 'split';
-    // #921: the same mode again after the Requester answers (kind `slack-restart`) or the Project Manager does.
-    if (issue.author === BOT && issue.labels.includes(SLACK_REQUEST) && issue.slackRequester === true) return 'intake';
+    if (issue.author === BOT && issue.labels.includes(SLACK_REQUEST) && issue.slackRequester === true) {
+      // #922: a confirmed Request Summary is split into Role tickets; a cancelled request starts nothing.
+      if (issue.slackStage === 'confirmed') return 'split';
+      if (issue.slackStage === 'cancelled') return null;
+      // #921: the same mode again after the Requester answers (kind `slack-restart`) or the Project Manager does.
+      return 'intake';
+    }
     return null;
   }
   return children.every((c) => !c.open) ? 'check' : null;
 }
 
-/** Validates the model's answer for this mode. Returns the output, or the reasons it was refused. */
-export function parseOutput(raw: string, mode: Mode, children: number[]): { ok: true; output: Output } | { ok: false; problems: string[] } {
+/**
+ * Validates the model's answer for this mode. Returns the output, or the
+ * reasons it was refused. `slack` (#922): the request is a confirmed Slack
+ * request, so each split ticket names its `change` kind; no other ticket does.
+ */
+export function parseOutput(raw: string, mode: Mode, children: number[], opts: { slack?: boolean } = {}): { ok: true; output: Output } | { ok: false; problems: string[] } {
   let data: unknown;
   try {
     data = JSON.parse(raw);
@@ -136,8 +152,11 @@ export function parseOutput(raw: string, mode: Mode, children: number[]): { ok: 
       problems.push(`${at} isn't an object`);
       continue;
     }
-    const tExtra = Object.keys(t).filter((k) => !['key', 'role', 'title', 'body', 'blockedBy', 'sentBack'].includes(k));
+    const tExtra = Object.keys(t).filter((k) => !['key', 'role', 'title', 'body', 'blockedBy', 'sentBack', 'change'].includes(k));
     if (tExtra.length) problems.push(`${at}: unknown fields ${tExtra.join(', ')}`);
+    // #922: a Slack request's split names what each ticket changes, which sets the gate.
+    if (opts.slack && o.action === 'split') problems.push(...changeProblems(at, t.role, t.change));
+    else if (t.change !== undefined) problems.push(`${at}: only a Slack request's split names a change`);
     if (typeof t.key !== 'string' || !KEY.test(t.key)) problems.push(`${at}: bad key`);
     else if (keys.has(t.key)) problems.push(`${at}: key ${t.key} used twice`);
     else keys.add(t.key);
