@@ -7,7 +7,7 @@
 //   review-context.ts  gathers what the Reviewer matches against the list
 
 import { appendFileSync } from 'node:fs';
-import { CHANGE_REQUEST, NEEDS_HUMAN, PARKED, roleOf } from './engine.ts';
+import { CHANGE_REQUEST, NEEDS_HUMAN, PARKED, SLACK_REQUEST, roleOf } from './engine.ts';
 import { parseRequest } from './slack-intake.ts';
 import { isSlackRequest } from './slack-approved.ts';
 import {
@@ -267,6 +267,8 @@ export async function openItems(gh: Client, origin: Origin, items: FollowUp[]): 
     changeRequest: parentIssue.labels.some((l) => l.name === CHANGE_REQUEST),
     isTicket: parentIssue.number === ticket.number,
     requester: slackRequesterOf(parentIssue),
+    // #962 (Q38): a Slack request's follow-ups open needs-human, for the Project Manager.
+    slack: parentIssue.labels.some((l) => l.name === SLACK_REQUEST),
   };
   // #634: a Harness Developer's follow-ups, and any three or more deep, open `parked`.
   const parking = { harness: isHarness(ticket), depth: await followUpDepth(gh, ticket) };
