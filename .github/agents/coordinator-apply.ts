@@ -209,7 +209,7 @@ async function main() {
   if (action === 'intake') return intake(parent, parsed.output.intake!, safe(summary.trim()), children);
 
   if (action === 'ask') {
-    // #176: the comment opens with its audience; until Slack (#18) the Project Manager answers both.
+    // #176: the comment opens with its audience; on a GitHub Change Request the Project Manager answers both.
     const { head } = await askHead(ticket, audience, summary.trim());
     await post(`/issues/${ticket}/labels`, { labels: [NEEDS_INFO] });
     await comment(ticket, `${MARK.ask}\n${head}\n\n@${PROJECT_MANAGER}, a question before this request is split:\n\n${text}\n\nAnswer here from your own account; that restarts the Coordinator.`);

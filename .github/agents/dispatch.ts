@@ -43,7 +43,7 @@ import { coordinatorMode, type Mode } from './coordinator-rules.ts';
 import { childState } from './parent-close.ts';
 import { listedRequester, parsePeople } from './slack-intake.ts';
 import { parseState } from './slack-summary.ts';
-import { all, api, labels, openBlockers, post, removeLabel, type Issue } from './github.ts';
+import { HttpError, all, api, labels, openBlockers, post, removeLabel, type Issue } from './github.ts';
 // The one hold rule (#218), shared with the Policy check: dispatcher.yml checks out .github/policy too.
 import { readHold, type Hold } from '../policy/hold.ts';
 
@@ -208,15 +208,39 @@ async function request(n: number, workflows: Set<string>) {
  * judged or whose late change is under way; `needs-info` (the question) comes off first. Never
  * `needs-human`: that waits for the Project Manager. Like every Coordinator
  * run on open work, it isn't held by the pause switch (#632).
+ * #936 (decision 14 on #18): or a Slack request's Role ticket whose question
+ * the Requester answered in the thread (slackRoleTicket): restarted exactly
+ * as the Project Manager's answer restarts it (`restart`), pause switch included.
  */
 async function slackRestart(n: number, workflows: Set<string>) {
   const issue = await api<Issue>(`/issues/${n}`);
+  // #936 (decision 14 on #18): the Requester answered a Role ticket's question in its request's thread.
+  if (await slackRoleTicket(issue)) {
+    say(`#${n}: the Requester answered its question in Slack, so it restarts as the Project Manager's answer would (#936)`);
+    return restart(n, workflows);
+  }
   if ((await coordinatorFor(issue)) !== 'intake')
     return say(`#${n}: not restarted (it isn't an open slack-request by ${BOT} for someone in people.json, without sub-issues, or with a later reply to judge or a late change, #924)`);
   if (labels(issue).includes(NEEDS_HUMAN)) return say(`#${n}: waiting on the Project Manager (${NEEDS_HUMAN})`);
   if (labels(issue).includes(NEEDS_INFO) && !dryRun) await removeLabel(n, NEEDS_INFO);
   say(`#${n}: the Requester answered in Slack, so its intake runs again (#921)`);
   await startCoordinator(n, 'intake', workflows);
+}
+
+/**
+ * #936: an open Role ticket waiting with `needs-info` (never `needs-human`,
+ * which waits for the Project Manager) under an open `slack-request` that
+ * chesamel-bot wrote. slack-receive.ts sends `slack-restart` for one only
+ * when its question was the Requester's and the Requester answered it.
+ */
+async function slackRoleTicket(issue: Issue): Promise<boolean> {
+  const own = labels(issue);
+  if (issue.state !== 'open' || own.includes(SLACK_REQUEST) || !own.includes(NEEDS_INFO) || own.includes(NEEDS_HUMAN)) return false;
+  const parent = await api<Issue>(`/issues/${issue.number}/parent`).catch((e: HttpError) => {
+    if (e.status === 404) return null; // no parent
+    throw e;
+  });
+  return !!parent && parent.state === 'open' && parent.user?.login === BOT && labels(parent).includes(SLACK_REQUEST);
 }
 
 /**

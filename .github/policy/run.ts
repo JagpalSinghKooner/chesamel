@@ -30,6 +30,7 @@ import {
   PROJECT_MANAGER,
   couldNotRunSummary,
   evaluate,
+  heldToRequester,
   report,
   reviewCleared,
   type ChangedFile,
@@ -274,6 +275,8 @@ async function main() {
     input.productionWaitsFor = hold && !hold.open ? hold.sha : null;
     // #950: a Slack request's pull request waits for "Approved in Slack" on its head.
     input.slack = await slackApproval(pr);
+    // #935: a Slack request's pull request carries the Requester line and quote too.
+    input.isChangeRequest = heldToRequester(input.isChangeRequest, input.slack);
     // #430: only read when something would wait on it, to spare the App's API budget.
     // #676: and only when a green review could change the verdict (a wait it clears is there).
     const approvedAlready = input.author === PROJECT_MANAGER;

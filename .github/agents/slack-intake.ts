@@ -202,6 +202,20 @@ export const sameThread = (r: RequestRecord | null, channel: string, thread: str
 export const sameMessage = (r: RequestRecord | null, channel: string, thread: string) => !!r && r.first.channel === channel && r.first.thread === thread;
 
 /**
+ * #929 (#432, API budget): the `slack` job finds a message's record without
+ * listing every `slack-request` issue. It lists the open ones (`state=open`),
+ * and only when none of them is the one, asks GitHub's issue search for the
+ * closed records whose body holds the Slack message's `ts` (the marker's
+ * `thread`, or `first.thread`), one call. The search only narrows: every hit
+ * is still checked against its marker (sameMessage, sameThread). Null for a
+ * `ts` that isn't Slack's shape, so nothing else reaches the query.
+ */
+export function closedRecordQuery(repo: string, ts: string): string | null {
+  if (!TS.test(ts)) return null;
+  return `repo:${repo} is:issue is:closed label:${SLACK_REQUEST} "${ts}"`;
+}
+
+/**
  * Q1 on #18: whom the dispatcher may start the Coordinator for. The record's
  * Slack user, when chesamel-bot wrote the issue, it is labelled
  * `slack-request` and that user is in people.json; else null.
