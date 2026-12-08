@@ -416,6 +416,8 @@ async function main() {
     if (p.kind === 'request-done') await requestDone(p.ticket!, workflows);
     if (p.kind === 'slack-restart') await slackRestart(p.ticket!, workflows);
     if (p.kind === 'slack-check') await slackCheck(p.ticket!, Number(p.message), workflows);
+    // #865 (decision 14): the Project Manager's answer in #web-pm restarts the ticket as their GitHub comment does.
+    if (p.kind === 'slack-pm-restart') await restart(p.ticket!, workflows);
     if (p.kind === 'merged') {
       await conflicts(workflows);
       // #632: the Coordinator's watch runs after every merged pull request.

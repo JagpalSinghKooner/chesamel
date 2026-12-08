@@ -24,6 +24,8 @@ export interface SlackMessage {
   thread?: string | null;
   /** #921: Block Kit blocks (the Request Summary's buttons); `text` is then the notification's fallback. */
   blocks?: unknown[];
+  /** #865: Slack message metadata (`event_type`, `event_payload`), read back from the thread later (slack-pm.ts). */
+  metadata?: { event_type: string; event_payload: Record<string, unknown> };
 }
 
 type Fetch = (url: string, init: { method: string; headers: Record<string, string>; body: string }) => Promise<{
@@ -65,6 +67,7 @@ export async function postToSlack(message: SlackMessage, token: string, fetchImp
   const body: Record<string, unknown> = { channel: message.channel, text: message.text, unfurl_links: false, unfurl_media: false };
   if (message.thread) body.thread_ts = message.thread;
   if (message.blocks) body.blocks = message.blocks;
+  if (message.metadata) body.metadata = message.metadata;
   const data = await slackApi<{ ts?: string }>('chat.postMessage', body, token, fetchImpl, sleep);
   return data.ts ?? '';
 }
