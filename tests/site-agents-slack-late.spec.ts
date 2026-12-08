@@ -60,8 +60,8 @@ test.describe('a later reply is judged by the Coordinator (decisions 23 and 25)'
 
   test("someone else's addition to a summary waiting for its buttons is judged (decision 25)", () => {
     expect(step({ user: COLLEAGUE, state: state(), split: false })).toEqual({ do: 'copy', restart: true, judge: true, posted: true });
-    // The Requester has Change something, so their typed reply there is answered as before.
-    expect(step({ state: state(), split: false })).toEqual({ do: 'copy', restart: false, reply: REPLY.useButtons });
+    // #961 (folds in #946): the Requester's own typed reply there is judged too.
+    expect(step({ state: state(), split: false })).toEqual({ do: 'copy', restart: true, judge: true });
   });
 
   test('never a stranger, a click, or a typed cancel', () => {
@@ -100,14 +100,14 @@ test.describe("the Coordinator's judgement: addition, unrelated or none", () => 
 
   test('an addition carries exactly one next step; why is optional, nothing moves', () => {
     expect(judged()).toEqual([]);
-    expect(judged({ requestSummary: undefined, question: { audience: 'requester', text: 'Which green, light or dark?' } })).toEqual([]);
-    expect(judged({ requestSummary: undefined })).toContain('an addition carries exactly one of intake.question and intake.requestSummary');
+    expect(judged({ requestSummary: undefined, round: { audience: 'requester', questions: [{ text: 'Which green, light or dark?', recommended: 'Dark green.' }] } })).toEqual([]);
+    expect(judged({ requestSummary: undefined })).toContain('an addition carries exactly one of intake.round and intake.requestSummary');
   });
 
   test('unrelated and none carry no next step', () => {
     expect(judged({ addition: 'unrelated', requestSummary: undefined })).toEqual([]);
     expect(judged({ addition: 'none', requestSummary: undefined })).toEqual([]);
-    expect(judged({ addition: 'none' })).toContain('none: no intake.question or intake.requestSummary');
+    expect(judged({ addition: 'none' })).toContain('none: no intake.round or intake.requestSummary');
   });
 
   test('judging needs the addition field; any other intake refuses it', () => {
@@ -129,7 +129,7 @@ test.describe("the Coordinator's judgement: addition, unrelated or none", () => 
 
   test('something unrelated gets the words of decision 23; another person is named for the Requester', () => {
     expect(REPLY.newRequest).toBe('Please post that as a new request');
-    expect(additionText('Sam', 'Alex')).toBe("Sam added to this request, so here's a revised summary. Alex, please confirm it, or press Change something.");
+    expect(additionText('Sam', 'Alex')).toBe("Sam added to this request, so here's a revised summary. Alex, please press That's everything, start, or Add something.");
     expect(MARK.unrelated).not.toBe(MARK.noChange);
   });
 
