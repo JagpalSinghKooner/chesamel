@@ -1,6 +1,6 @@
 # Local windows may build in parallel
 
-Date: 8 Dec 2026. Amends ADR-0013 (Q3) and ADR-0011 for local windows only.
+Date: 8 Dec 2026. Amends ADR-0013 (Q3), ADR-0011 and, for local windows only, ADR-0009's "never from a chat" and the Bootstrap exception in `AGENTS.md`.
 
 ## Context
 
@@ -11,7 +11,7 @@ ADR-0013 allowed at most one local window, which only settles tickets (the Decid
 1. **A local window may build tickets in parallel**, each in its own subagent with its own context and its own worktree (`.worktrees/<n>-<slug>`), as many at once as it judges safe, only while the Project Manager is present.
 2. **It claims what it builds.** Before starting a ticket it adds `claimed` with a comment "Claimed by <session name>" and takes `ready-for-agent` off, so GitHub's lanes never start the same ticket; it never adds `in-progress`.
 3. **The same gates on GitHub.** Every local build is published as a pull request by `chesamel-bot` and passes the same five checks (`Build and test`, `URL parity on Preview`, `Cloudflare Pages`, `Policy check`, `Agent review`); nothing merges any other way.
-4. **It picks tickets that touch different files**, so parallel builds rarely conflict, and keeps a ticket that changes `.github/workflows/**` on GitHub's Harness Developer unless the Project Manager is there to allow the Keychain prompt.
+4. **It picks tickets that touch different files**, so parallel builds rarely conflict, and keeps a ticket that changes `.github/workflows/**` on GitHub's Harness Developer unless the Project Manager agrees to that push's Keychain prompt; before such a push it runs the Harness Developer's workflow-permission check (`harness-push-workflows.ts`) by hand.
 5. **GitHub's rules are unchanged.** The lanes (Site 3, Harness 1), the Roles and their scopes, and everything the non-technical team touches through Slack or GitHub stay as ADR-0013 and the ADRs after it set them.
 
 ## Considered

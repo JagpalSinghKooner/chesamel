@@ -1,6 +1,6 @@
 # Local windows
 
-How local windows work since ADR-0013 (6 Dec 2026, amending #430's ADR-0011): **at most one local window, opened only while the Project Manager is present.** It settles tickets as the Decider, and until the Harness Developer (#630) merges it also builds gate tickets, one at a time, without `/loop`. The `/loop` Builder is retired: once #630 merges, gate tickets run on GitHub Actions and this window only settles. A window never writes a prompt for the next one, because GitHub's labels already say what is next.
+How local windows work since ADR-0013 (6 Dec 2026, amending #430's ADR-0011): **at most one local window, opened only while the Project Manager is present.** It settles tickets as the Decider, and since ADR-0017 (8 Dec 2026) it may also build tickets in parallel, each in its own subagent (below). The `/loop` Builder is retired; before #630 merged, the window built gate tickets one at a time. A window never writes a prompt for the next one, because GitHub's labels already say what is next.
 
 **Parallel local builds** (ADR-0017, 8 Dec 2026): a local window may build tickets in parallel, each in its own subagent with its own context and worktree. It claims each one first (`claimed` plus a comment, `ready-for-agent` off), picks tickets that touch different files, keeps `.github/workflows/**` tickets on GitHub unless the Project Manager is there for the Keychain prompt, and publishes each as a `chesamel-bot` pull request through the same five checks.
 
