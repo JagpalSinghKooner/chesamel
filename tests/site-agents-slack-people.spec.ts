@@ -20,7 +20,6 @@ import {
   PEOPLE_PATH,
   PEOPLE_REPLY,
   firstNameOf,
-  handToPm,
   handedToPmComment,
   leaverRequests,
   parsePeopleCommand,
@@ -28,6 +27,7 @@ import {
   peoplePr,
   renderPeople,
 } from '../.github/agents/slack-people.ts';
+import { withRequester } from '../.github/agents/slack-handover.ts';
 
 const PEOPLE_TEXT = readFileSync('.github/policy/people.json', 'utf8');
 const people = parsePeople(PEOPLE_TEXT);
@@ -144,10 +144,10 @@ test.describe("a leaver's open requests (#971)", () => {
 
   test('Q32: each passes to the Project Manager, who counts as its Requester; only the marker changes', () => {
     const before = `${record(1, SAM).body}\n## Request Summary\n\nkept as it is\n`;
-    const after = handToPm(before, PM);
+    const after = withRequester(before, PM);
     expect(parseRequest(after)).toMatchObject({ user: PM.slack, name: PM.name, channel: REQUEST_CHANNEL, thread: THREAD, words: 'w' });
     expect(after.replace(/^<!-- slack-request: .* -->$/m, '')).toBe(before.replace(/^<!-- slack-request: .* -->$/m, ''));
-    expect(() => handToPm('no marker', PM)).toThrow();
+    expect(() => withRequester('no marker', PM)).toThrow();
   });
 
   test('the thread is told "<first name> has this now", from people.json, and the issue records why', () => {

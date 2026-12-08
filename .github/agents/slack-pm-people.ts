@@ -20,7 +20,6 @@ import {
   PEOPLE_PATH,
   PEOPLE_REPLY,
   firstNameOf,
-  handToPm,
   handedToPmComment,
   leaverRequests,
   parsePeopleCommand,
@@ -31,6 +30,7 @@ import {
   type SlackUser,
 } from './slack-people.ts';
 import { slackSafe } from './slack-summary.ts';
+import { withRequester } from './slack-handover.ts';
 import type { PmCommand, PmContext } from './slack-pm-receive.ts';
 
 const slackToken = () => process.env.SLACK_BOT_TOKEN ?? '';
@@ -76,7 +76,7 @@ async function passToPm(leaver: string, pm: Person, say: (text: string) => Promi
   for (const r of leaverRequests(issues, leaver, BOT)) {
     try {
       const from = parseRequest(r.body)!.name;
-      await post(`/issues/${r.number}`, { body: handToPm(r.body, pm) }, 'PATCH');
+      await post(`/issues/${r.number}`, { body: withRequester(r.body, pm) }, 'PATCH');
       await post(`/issues/${r.number}/comments`, { body: handedToPmComment({ from, pm: pm.name }) });
     } catch (e) {
       failed++;

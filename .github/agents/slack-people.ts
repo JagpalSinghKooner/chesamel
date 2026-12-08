@@ -11,8 +11,9 @@
 // (PM_ONLY_PATHS), so it merges only on their GitHub approval (decision 15).
 // The bot never adds anyone to a Slack channel; the Project Manager does
 // (Q44). A leaver's open requests pass to the Project Manager (Q32, settled
-// 8 Dec 2026): each one's marker names them, so they count as its Requester
-// as after a handover (decision 32), its thread is told "<first name> has
+// 8 Dec 2026): each one's marker names them (#963's withRequester(), in
+// slack-handover.ts), so they count as its Requester as after a handover
+// (decision 32), its thread is told "<first name> has
 // this now", and they can hand it on as usual; nothing is cancelled. Only
 // the Project Manager's message gets here (slack-pm.ts pmStep).
 
@@ -173,7 +174,7 @@ export interface LeaverRequest {
   title: string;
   channel: string;
   thread: string;
-  /** The issue's body, whose marker handToPm() rewrites. */
+  /** The issue's body, whose marker withRequester() (slack-handover.ts, #963) rewrites to name the Project Manager. */
   body: string;
 }
 
@@ -186,25 +187,6 @@ export function leaverRequests(issues: OpenIssue[], leaver: string, bot: string)
     if (r?.user === leaver) out.push({ number: i.number, title: i.title, channel: r.channel, thread: r.thread, body: i.body ?? '' });
   }
   return out;
-}
-
-const MARKER = /^<!-- slack-request: (\{.*\}) -->$/m;
-/** JSON safe inside an HTML comment, as slack-intake.ts writes the marker. */
-const commentJson = (v: unknown) => JSON.stringify(v).replace(/</g, '\\u003c').replace(/>/g, '\\u003e');
-
-/**
- * Q32 (settled 8 Dec 2026): the request's body with its marker naming the
- * Project Manager as the Requester, as a handover does (decision 32); nothing
- * else changes, so every later step reads them as the Requester. #963's
- * withRequester() (slack-handover.ts, PR #996) does the same for a typed
- * handover: once both are on main, one can call the other. Throws when the
- * body has no marker.
- */
-export function handToPm(body: string, pm: Pick<Person, 'slack' | 'name'>): string {
-  const m = body.match(MARKER);
-  if (!m) throw new Error('no slack-request marker in the issue body');
-  const record = { ...(JSON.parse(m[1]) as Record<string, unknown>), user: pm.slack, name: pm.name };
-  return body.replace(MARKER, () => `<!-- slack-request: ${commentJson(record)} -->`);
 }
 
 /** The issue's record that the request passed to the Project Manager. */

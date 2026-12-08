@@ -20,7 +20,7 @@
 - The bot never adds anyone to a Slack channel: the Project Manager does that by hand (Q44). The reply says so.
 - An `add` of someone already listed as the other kind changes their kind. The Project Manager is never removed or changed from Slack.
 - A `remove` passes each of the leaver's open Slack requests to the Project Manager (Q32, settled 8 Dec 2026), who then counts as its Requester, as after a handover (decision 32):
-  - the request's marker names the Project Manager, so every later step reads them as the Requester (`handToPm()`);
+  - the request's marker names the Project Manager, so every later step reads them as the Requester (`withRequester()` in `slack-handover.ts`, #963);
   - the issue gets a `<!-- slack: handed-to-pm -->` comment saying why;
   - the request's thread is told "<first name> has this now", the Project Manager's first name from `people.json`;
   - `#web-pm` lists them, each with its ticket and Slack thread. The Project Manager can hand any of them on as usual ("handing this to Priya" in its thread, #963).
