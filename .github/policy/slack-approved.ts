@@ -13,6 +13,12 @@
 //
 // Only chesamel-bot's comment counts, and only for the head it names: a later
 // push needs a fresh Approve, as the Project Manager's GitHub approval does.
+//
+// #951 (Q2 on #19): a `design`, `layout` or `seo` pull request, or any of a
+// strict request's, also waits for the Project Manager's own press, recorded
+// as `<!-- slack-approved-pm: <sha> -->` (both markers, one under the other,
+// when the Project Manager is also the Requester). Which kind a pull request
+// is comes from its ticket's first line, `<!-- slack-change: <kind> -->`.
 
 /** The label on a Slack request's issue (engine.ts SLACK_REQUEST; this folder can't import it). */
 export const SLACK_REQUEST = 'slack-request';
@@ -23,6 +29,26 @@ const SHA = /^[0-9a-f]{40}$/;
 
 /** The record's marker for one head commit. */
 export const approvedMark = (sha: string) => `<!-- slack-approved: ${sha} -->`;
+/**
+ * #951 (Q2 on #19): the Project Manager's own Approve press on one head
+ * commit, which a `design`, `layout` or `seo` pull request, or any pull
+ * request of a strict request, also waits for.
+ */
+export const pmApprovedMark = (sha: string) => `<!-- slack-approved-pm: ${sha} -->`;
+
+/** Whose Approve a record holds: the Requester's, the Project Manager's, or both when the Project Manager is the Requester. */
+export type ApprovedAs = 'requester' | 'project-manager';
+
+const MARK_LINE = /^<!-- [^\n]*? -->$/;
+/** The marker lines a comment opens with (one, or two when the Project Manager is also the Requester). */
+const leadingMarks = (body: string | null): string[] => {
+  const out: string[] = [];
+  for (const line of (body ?? '').replace(/\r\n/g, '\n').split('\n')) {
+    if (!MARK_LINE.test(line)) break;
+    out.push(line);
+  }
+  return out;
+};
 
 /** A first name made safe on one line: no HTML comment, no @mention. */
 const plainName = (s: string) =>
@@ -37,14 +63,30 @@ const plainName = (s: string) =>
  * The record's text: the marker, then "Approved in Slack by <first name>"
  * (decision 15, first names only, decision 2), then what it approves.
  */
-export function approvalRecord(o: { sha: string; name: string; request: number }): string {
+export function approvalRecord(o: { sha: string; name: string; request: number; as?: ApprovedAs[] }): string {
   if (!SHA.test(o.sha)) throw new Error(`bad head commit ${JSON.stringify(o.sha)}`);
+  const as = o.as?.length ? o.as : ['requester'];
+  const requester = as.includes('requester');
+  const pm = as.includes('project-manager');
+  // #951: the Project Manager's press says so, since it counts for what only they approve.
+  const who = requester && pm ? ', as the Requester and the Project Manager,' : pm ? ', as the Project Manager,' : '';
+  const why = pm ? ` This change also needs the Project Manager's Approve, besides the Requester's (Q2 on #19, #951).` : '';
   return [
-    approvedMark(o.sha),
+    ...(requester ? [approvedMark(o.sha)] : []),
+    ...(pm ? [pmApprovedMark(o.sha)] : []),
     `Approved in Slack by ${plainName(o.name)}`,
     '',
-    `With the Approve button on this pull request's Preview in Slack request #${o.request}'s thread, for head commit \`${o.sha.slice(0, 7)}\` (ADR-0016 decision 15, #950). A later push needs a fresh Approve.`,
+    `With the Approve button${who} on this pull request's Preview in Slack request #${o.request}'s thread, for head commit \`${o.sha.slice(0, 7)}\` (ADR-0016 decision 15, #950).${why} A later push needs a fresh Approve.`,
   ].join('\n');
+}
+
+/** The first name on chesamel-bot's newest comment opening with `mark`, or null. */
+function recordedBy(comments: { user: { login: string } | null; body: string | null }[], sha: string, mark: string, fallback: string): string | null {
+  if (!SHA.test(sha)) return null;
+  const records = comments.filter((c) => c.user?.login === BOT_LOGIN && leadingMarks(c.body).includes(mark));
+  const last = records.at(-1);
+  if (!last) return null;
+  return (last.body ?? '').match(/^Approved in Slack by (.+)$/m)?.[1]?.trim() || fallback;
 }
 
 /**
@@ -52,12 +94,70 @@ export function approvalRecord(o: { sha: string; name: string; request: number }
  * name on chesamel-bot's newest record for that head, or null when there is none.
  */
 export function approvedBy(comments: { user: { login: string } | null; body: string | null }[], sha: string): string | null {
-  if (!SHA.test(sha)) return null;
-  const mark = approvedMark(sha);
-  const records = comments.filter((c) => c.user?.login === BOT_LOGIN && (c.body ?? '').startsWith(mark));
-  const last = records.at(-1);
-  if (!last) return null;
-  return (last.body ?? '').match(/^Approved in Slack by (.+)$/m)?.[1]?.trim() || 'the Requester';
+  return recordedBy(comments, sha, approvedMark(sha), 'the Requester');
+}
+
+/** #951: who pressed Approve as the Project Manager on `sha`, or null when nobody has. */
+export function pmApprovedBy(comments: { user: { login: string } | null; body: string | null }[], sha: string): string | null {
+  return recordedBy(comments, sha, pmApprovedMark(sha), 'the Project Manager');
+}
+
+// ---------------------------------------------------------------- who must approve (#951)
+
+/** #922's change kinds (slack-split.ts CHANGE_KINDS; this folder can't import it). */
+export const CHANGE_KINDS = ['content', 'repair', 'design', 'layout', 'seo'] as const;
+export type ChangeKind = (typeof CHANGE_KINDS)[number];
+/** Q2 on #19: the kinds that also wait for the Project Manager's Approve (slack-split.ts WAITING_KINDS). */
+export const PM_KINDS: readonly ChangeKind[] = ['design', 'layout', 'seo'];
+
+/**
+ * The first line of a Slack Role ticket's body (#951): its `change` kind,
+ * written by the Coordinator's split (coordinator-apply.ts open()), so the
+ * `Policy check` knows which kind of change each pull request is.
+ */
+export const changeMark = (kind: ChangeKind) => `<!-- slack-change: ${kind} -->`;
+
+/**
+ * A Slack Role ticket's change kind, from its body's first line only (so
+ * nothing the model or the Requester wrote further down can forge it), or
+ * null when it has none (a ticket opened before #951, or a follow-up).
+ */
+export function changeOf(body: string | null | undefined): ChangeKind | null {
+  const first = (body ?? '').replace(/\r\n/g, '\n').split('\n')[0];
+  const kind = first.match(/^<!-- slack-change: ([a-z]+) -->$/)?.[1];
+  return (CHANGE_KINDS as readonly string[]).includes(kind ?? '') ? (kind as ChangeKind) : null;
+}
+
+/**
+ * A Slack request's `strict` (#924, decision 24): what made any split of it
+ * wait for the Project Manager's go-ahead, from the request's state, the
+ * last `<!-- slack-intake-state: … -->` line of its body (withState() in
+ * slack-summary.ts writes it last, so a forged one in the words above never
+ * counts). Kinds outside PM_KINDS are dropped; an unreadable state is [].
+ */
+export function strictOf(body: string | null | undefined): ChangeKind[] {
+  const all = [...(body ?? '').matchAll(/^<!-- slack-intake-state: (\{.*\}) -->$/gm)];
+  const last = all.at(-1);
+  if (!last) return [];
+  try {
+    const strict = (JSON.parse(last[1]) as { strict?: unknown }).strict;
+    return Array.isArray(strict) ? PM_KINDS.filter((k) => strict.includes(k)) : [];
+  } catch {
+    return [];
+  }
+}
+
+/**
+ * Q2 on #19 (#951): whether a Slack request's pull request also waits for
+ * the Project Manager's Approve press in Slack, and the kinds that make it
+ * wait. `content` and `repair` merge on the Requester's Approve alone;
+ * `design`, `layout` and `seo`, or a request whose state is `strict`, also
+ * wait for the Project Manager. A ticket whose kind isn't recorded waits too:
+ * the stricter rule wins (ADR-0016 decision 8).
+ */
+export function pmWait(o: { change: ChangeKind | null; strict: readonly string[] }): { needed: boolean; kinds: ChangeKind[] } {
+  const kinds = PM_KINDS.filter((k) => k === o.change || o.strict.includes(k));
+  return { needed: kinds.length > 0 || o.change === null, kinds };
 }
 
 /** A pull request's ticket belongs to a Slack request: its parent is a `slack-request` chesamel-bot wrote. */

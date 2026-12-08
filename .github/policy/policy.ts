@@ -81,11 +81,23 @@ export interface PolicyInput {
    * head (slack-approved.ts); `approvedBy` is the first name on that record,
    * or null. Left out (or null), the pull request isn't a Slack request's.
    */
-  slack?: { request: number; approvedBy: string | null } | null;
+  slack?: {
+    request: number;
+    approvedBy: string | null;
+    /**
+     * #951 (Q2 on #19): set when the pull request also waits for the Project
+     * Manager's Approve press in Slack (a `design`, `layout` or `seo` change,
+     * a strict request, or a ticket whose kind isn't recorded; pmWait() in
+     * slack-approved.ts). `kinds` names what makes it wait; `approvedBy` is
+     * the first name on the Project Manager's record for the head, or null.
+     * Left out, the Requester's Approve alone clears it (`content`, `repair`).
+     */
+    pm?: { approvedBy: string | null; kinds: string[] } | null;
+  } | null;
 }
 
 export interface Failure {
-  rule: 'risky-path' | 'awaits-review' | 'role-scope' | 'ai-attribution' | 'requester' | 'production-red' | 'slack-approval';
+  rule: 'risky-path' | 'awaits-review' | 'role-scope' | 'ai-attribution' | 'requester' | 'production-red' | 'slack-approval' | 'slack-pm-approval';
   message: string;
   files?: string[];
 }
@@ -104,6 +116,8 @@ export interface PolicyResult {
   approvalOnly: boolean;
   /** #950: who approved the head in Slack, on a Slack request's pull request; null otherwise. */
   slackApprovedBy?: string | null;
+  /** #951: who pressed Approve in Slack as the Project Manager, when the pull request needs it; null otherwise. */
+  slackPmApprovedBy?: string | null;
 }
 
 // Q1 and decision 13: whole files and folders, whatever the change.
@@ -403,6 +417,17 @@ export function evaluate(input: PolicyInput): PolicyResult {
       message: `Belongs to Slack request #${input.slack.request}, so it waits for "Approved in Slack" on the current head commit (${input.headSha.slice(0, 7)}): the Requester's Approve on its Preview in the request's thread (ADR-0016 decision 15, #950). Nothing here needs fixing; the Approve press runs this check again, and a later push needs a fresh Approve.`,
     });
   }
+  // #951 (Q2 on #19): design, layout and SEO, or a strict request, also wait
+  // for the Project Manager's own Approve press in Slack on the head. Their
+  // GitHub approval doesn't stand in for it, nor does a green `Agent review`;
+  // the Project Manager's list still needs that GitHub approval as well (above).
+  if (input.slack?.pm && !input.slack.pm.approvedBy) {
+    const what = input.slack.pm.kinds.length ? `changes ${input.slack.pm.kinds.join(', ')}` : "has no change kind recorded on its ticket, so the stricter rule applies (ADR-0016 decision 8)";
+    failures.push({
+      rule: 'slack-pm-approval',
+      message: `Belongs to Slack request #${input.slack.request} and ${what}, so it also waits for the Project Manager's own Approve press on its Preview in Slack, on the current head commit (${input.headSha.slice(0, 7)}) (Q2 on #19, #951). Nothing here needs fixing; the press runs this check again, and a later push needs a fresh Approve.`,
+    });
+  }
 
   return {
     conclusion: failures.length ? 'failure' : 'success',
@@ -413,10 +438,11 @@ export function evaluate(input: PolicyInput): PolicyResult {
     reviewCleared: cleared && (forReview.length > 0 || scoped.length > 0),
     approvalOnly: failures.length > 0 && failures.every((f) => WAITING.includes(f.rule)),
     ...(input.slack ? { slackApprovedBy: input.slack.approvedBy } : {}),
+    ...(input.slack?.pm ? { slackPmApprovedBy: input.slack.pm.approvedBy } : {}),
   };
 }
 
-const WAITING: Failure['rule'][] = ['risky-path', 'awaits-review', 'role-scope', 'production-red', 'slack-approval'];
+const WAITING: Failure['rule'][] = ['risky-path', 'awaits-review', 'role-scope', 'production-red', 'slack-approval', 'slack-pm-approval'];
 
 /** Marks a failure that only waits (an approval, or production-red closing), never a fix round; #24 reads it. */
 export const APPROVAL_ONLY_MARKER = '<!-- policy-check: approval-only -->';
@@ -444,7 +470,11 @@ export const AWAITS_SLACK_MARKER = '<!-- policy-check: awaits-slack -->';
 
 export function report(result: PolicyResult): { title: string; summary: string } {
   // #950: a passing Slack request's pull request names who approved its head.
-  const slackLine = result.slackApprovedBy ? [`Approved in Slack by ${result.slackApprovedBy} on this head commit (#950).`] : [];
+  const slackLine = [
+    ...(result.slackApprovedBy ? [`Approved in Slack by ${result.slackApprovedBy} on this head commit (#950).`] : []),
+    // #951: and, where it needs one, the Project Manager's own press.
+    ...(result.slackPmApprovedBy ? [`Approved in Slack by ${result.slackPmApprovedBy} as the Project Manager on this head commit (#951).`] : []),
+  ];
   if (result.conclusion === 'success') {
     const waived = [
       ...(result.riskyFiles.length ? [`Risky files:\n${result.riskyFiles.map((f) => `- \`${f}\``).join('\n')}`] : []),
@@ -459,7 +489,10 @@ export function report(result: PolicyResult): { title: string; summary: string }
   }
   const held = result.failures.some((f) => f.rule === 'production-red');
   const forPm = result.failures.some((f) => f.rule === 'risky-path');
-  const forSlack = result.failures.some((f) => f.rule === 'slack-approval');
+  const forRequester = result.failures.some((f) => f.rule === 'slack-approval');
+  // #951: the Project Manager's own Approve press in Slack.
+  const forSlackPm = result.failures.some((f) => f.rule === 'slack-pm-approval');
+  const forSlack = forRequester || forSlackPm;
   const forReview = result.failures.some((f) => f.rule === 'awaits-review' || f.rule === 'role-scope');
   const title = !result.approvalOnly
     ? `Failed: ${result.failures.map((f) => f.rule).join(', ')}`
@@ -467,9 +500,12 @@ export function report(result: PolicyResult): { title: string; summary: string }
       ? 'Held while production is red (approval only)'
       : forPm
         ? "Waiting for the Project Manager's approval (approval only)"
-        : forSlack
+        : forRequester
           ? 'Waiting for Approve in Slack (approval only)'
-          : 'Waiting for a green Agent review (approval only)';
+          : forSlackPm
+            ? "Waiting for the Project Manager's Approve in Slack (approval only)"
+            : 'Waiting for a green Agent review (approval only)';
+  const slackWho = [...(forRequester ? ["the Requester's Approve"] : []), ...(forSlackPm ? ["the Project Manager's Approve"] : [])].join(' and ');
   const parts = result.failures.map((f) => {
     const list = f.files?.length ? '\n' + f.files.map((x) => `- \`${x}\``).join('\n') : '';
     return `**${f.rule}:** ${f.message}${list}`;
@@ -480,7 +516,7 @@ export function report(result: PolicyResult): { title: string; summary: string }
       : forPm
         ? 'The only failure is the missing approval'
         : forSlack
-          ? `This pull request only waits for the Requester's Approve in Slack${forReview ? ' and a green `Agent review` on its head, with every other check green' : ''}`
+          ? `This pull request only waits for ${slackWho} in Slack${forReview ? ' and a green `Agent review` on its head, with every other check green' : ''}`
           : 'This pull request only waits for a green `Agent review` on its head, with every other check green';
     const markers = [APPROVAL_ONLY_MARKER, ...(!held && !forPm && forSlack ? [AWAITS_SLACK_MARKER] : []), ...(!held && !forPm && forReview ? [AWAITS_REVIEW_MARKER] : [])];
     parts.unshift(`${markers.join('\n')}\n${why}: not a fix round.`);

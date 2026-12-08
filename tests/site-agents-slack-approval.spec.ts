@@ -196,7 +196,7 @@ test.describe('a Preview button click (decision 15)', () => {
   });
 
   test('the Requester\'s Approve on the posted head approves it', () => {
-    expect(step()).toEqual({ do: 'approve', pr: 77, sha: SHA });
+    expect(step()).toEqual({ do: 'approve', pr: 77, sha: SHA, as: ['requester'] });
   });
 
   test('anyone else gets "only <first name> can approve this", privately', () => {

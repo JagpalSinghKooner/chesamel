@@ -161,7 +161,8 @@ export function gateOf(changes: ChangeKind[], channel: string | null, strict: re
   return why.length ? { start: false, why } : { start: true };
 }
 
-const KIND_WORDS: Record<ChangeKind, string> = {
+/** Each change kind in plain words, for the thread (#922; #951's Preview posts use them too). */
+export const KIND_WORDS: Record<ChangeKind, string> = {
   content: 'the words or pictures',
   repair: 'a repair',
   design: 'the design',
@@ -169,7 +170,7 @@ const KIND_WORDS: Record<ChangeKind, string> = {
   seo: 'how the site shows in search results',
 };
 
-const and = (xs: string[]) => (xs.length < 2 ? xs.join('') : `${xs.slice(0, -1).join(', ')} and ${xs.at(-1)}`);
+export const and = (xs: string[]) => (xs.length < 2 ? xs.join('') : `${xs.slice(0, -1).join(', ')} and ${xs.at(-1)}`);
 
 /** Progress (#922): the one thread reply when the tickets open, saying why it waits when it does. */
 export function openedText(count: number, gate: ReturnType<typeof gateOf>): string {

@@ -38,6 +38,7 @@ import { copyFiles, permalinkOf, postToSlack } from './slack.ts';
 import { channelById, filesFailedText, intakePlan, movedText, parseChannels, parsePeople, parseRequest, personOf, requestBody, type IntakeAnswer, type RequestRecord } from './slack-intake.ts';
 import { REPLY, additionText, carried, ghSafe, parseState, slackSafe, summaryMessage, withState, type IntakeState } from './slack-summary.ts';
 import { attachmentsOf, gateOf, goAheadComment, lateOpenedText, latePlan, openedText, rewrittenComment, slackChildHead, stricter } from './slack-split.ts';
+import { changeMark } from '../policy/slack-approved.ts';
 import { decideAudience, questionHead } from './audience.ts';
 import { decode, render } from './run-summary.ts';
 import { blockedAnswerText, blockedReason } from './required-steps.ts';
@@ -100,7 +101,9 @@ async function open(parent: Full, tickets: NewTicket[], slack: { head: string; w
   const parentBlockers = [...(await all<Full>(`/issues/${parent.number}/dependencies/blocked_by`, 200)).filter((b) => b.state === 'open'), ...(slack?.blockers ?? [])];
   const made = new Map<string, Full>();
   for (const t of inOrder(tickets)) {
-    const body = slack ? `${slack.head}\n${quietMentions(t.body.trim())}\n` : childBody(words, t);
+    // #951: a Slack ticket's first line is its change kind, which the `Policy check` reads (Q2 on #19).
+    const kind = slack && t.change ? `${changeMark(t.change)}\n` : '';
+    const body = slack ? `${kind}${slack.head}\n${quietMentions(t.body.trim())}\n` : childBody(words, t);
     const child = await post<Full>('/issues', { title: quietMentions(t.title), body, labels: [`role:${t.role}`] });
     made.set(t.key, child);
     await post(`/issues/${parent.number}/sub_issues`, { sub_issue_id: child.id });

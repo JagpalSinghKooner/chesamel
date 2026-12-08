@@ -28,6 +28,8 @@ import { postToSlack } from './slack.ts';
 import { parseRequest } from './slack-intake.ts';
 import { COORDINATOR_TIMEOUT_MINUTES, parseOutput } from './coordinator-rules.ts';
 import { MAX_PR_SEND_BACKS, PREVIEW_REPLY, PR_MARK, SEND_BACK_PREFIX, isSlackRequest, prSendBackAllowed, previewMessage, quietText, sendBackComment } from './slack-approval.ts';
+import { changeOf, pmWait, strictOf } from '../policy/slack-approved.ts';
+import { pmOnly, type ChangedFile } from '../policy/policy.ts';
 import { decode, render } from './run-summary.ts';
 import { blockedAnswerText, blockedReason } from './required-steps.ts';
 import { waitForApiLimit, waitForLimit, waitsSoFar } from './usage-limit-github.ts';
@@ -98,13 +100,21 @@ async function main() {
   if (!parent || !record) return stop(`ticket #${ticket} isn't part of a Slack request.`);
 
   if (action === 'match') {
+    // #951 (Q2 on #19): whose Approve it waits for, as the `Policy check` reads it, told in the thread.
+    const change = changeOf(issue.body);
+    const files = await all<ChangedFile>(`/pulls/${pr}/files`, 3000);
+    const waits = { name: record.name, change, pm: pmWait({ change, strict: strictOf(parent.body) }), pmGitHub: files.some(pmOnly) };
+    const also = [
+      ...(waits.pm.needed ? [`the Project Manager's own Approve press in Slack (${waits.pm.kinds.length ? waits.pm.kinds.join(', ') : 'no change kind recorded on its ticket'}, Q2 on #19, #951)`] : []),
+      ...(waits.pmGitHub ? ["the Project Manager's approval on GitHub (a path on their list)"] : []),
+    ];
     // The mark first: an Approve press counts only for a head whose Preview was posted.
     await comment(
       pr,
-      `${PR_MARK.preview(head)}\nThe Coordinator's check of \`${head.slice(0, 7)}\` matches Slack request #${parent.number}'s confirmed Request Summary and the Requester's words, so its Preview (${preview}) was posted in the request's thread with Approve and Needs changes. This pull request waits in the \`Policy check\` for "Approved in Slack" on this head (ADR-0016 decision 15, #950).\n\n${text}`,
+      `${PR_MARK.preview(head)}\nThe Coordinator's check of \`${head.slice(0, 7)}\` matches Slack request #${parent.number}'s confirmed Request Summary and the Requester's words, so its Preview (${preview}) was posted in the request's thread with Approve and Needs changes. This pull request waits in the \`Policy check\` for "Approved in Slack" on this head (ADR-0016 decision 15, #950)${also.length ? `, and also for ${also.join(' and ')}` : ''}.\n\n${text}`,
     );
     try {
-      await postToSlack({ channel: record.channel, thread: record.thread, ...previewMessage({ pr, sha: head, url: preview, part: issue.title }) }, env('SLACK_BOT_TOKEN'));
+      await postToSlack({ channel: record.channel, thread: record.thread, ...previewMessage({ pr, sha: head, url: preview, part: issue.title, waits }) }, env('SLACK_BOT_TOKEN'));
     } catch (e) {
       return stop(`its Preview couldn't be posted in Slack: ${quietText(e instanceof Error ? e.message : String(e))}`);
     }

@@ -37,11 +37,12 @@
 import { appendFileSync, readFileSync } from 'node:fs';
 import { BOT, NEEDS_HUMAN, PROJECT_MANAGER, SLACK_REQUEST, ticketOf } from './engine.ts';
 import { downloadFile, fileInfo, postPrivately, postToSlack } from './slack.ts';
-import { PREVIEW_REPLY, PR_MARK, isPreviewAction, parsePreviewAction, previewStep } from './slack-approval.ts';
-import { approvalRecord, approvedBy } from '../policy/slack-approved.ts';
+import { PR_MARK, approvedText, isPreviewAction, parsePreviewAction, previewStep } from './slack-approval.ts';
+import { approvalRecord, approvedBy, changeOf, pmApprovedBy, pmWait, strictOf } from '../policy/slack-approved.ts';
+import { pmOnly, type ChangedFile } from '../policy/policy.ts';
 import { receivedReply, slackPayloadProblem, slackSummary, type SlackPayload } from './slack-rules.ts';
 import { filesFailedText, parseChannels, parsePeople, parseRequest, personOf, requestBody, requestTitle, sameMessage, sameThread, slackStep, type RequestRecord } from './slack-intake.ts';
-import { REPLY, cancelPlan, cancelReply, carried, parseState, replyComment, standInText, threadStep, withState, type IntakeState } from './slack-summary.ts';
+import { PM_KIND, REPLY, cancelPlan, cancelReply, carried, parseState, replyComment, standInText, threadStep, withState, type IntakeState } from './slack-summary.ts';
 import { ATTACHMENTS_BRANCH, SKIP_PAGES, attachmentPlan, attachmentUrl, attachmentsOf, liveRequest, tooBigText, withAttachments, type KeptAttachments } from './slack-split.ts';
 import { HttpError, all, api, dispatch, labels, post, repo, type Issue } from './github.ts';
 
@@ -168,7 +169,11 @@ async function previewClick(p: SlackPayload, issue: Issue, record: RequestRecord
   const here = { channel: record.channel, thread: record.thread };
   let pr: Parameters<typeof previewStep>[0]['pr'] = null;
   let comments: { user: { login: string } | null; body: string | null }[] = [];
-  if (a && p.slack.user === record.user && a.kind === 'approve') {
+  // #951 (Q2 on #19): the Project Manager's press counts too, where their Approve is needed.
+  const pms = parsePeople(readFileSync('.github/policy/people.json', 'utf8'))
+    .filter((x) => x.kind === PM_KIND)
+    .map((x) => x.slack);
+  if (a && (p.slack.user === record.user || pms.includes(p.slack.user)) && a.kind === 'approve') {
     const pull = await api<{ state: string; body: string | null; head: { sha: string; ref: string } }>(`/pulls/${a.pr}`).catch((e: HttpError) => {
       if (e.status === 404) return null;
       throw e;
@@ -182,16 +187,21 @@ async function previewClick(p: SlackPayload, issue: Issue, record: RequestRecord
       : null;
     if (pull) {
       comments = await all<{ user: { login: string } | null; body: string | null }>(`/issues/${a.pr}/comments`, 1000);
+      // #951: the ticket's change kind and the request's `strict`, as the `Policy check` reads them.
+      const own = parent && parent.number === issue.number ? await api<Issue>(`/issues/${ticket}`) : null;
+      const wait = own ? pmWait({ change: changeOf(own.body), strict: strictOf(parent!.body) }) : { needed: false, kinds: [] };
       pr = {
         open: pull.state === 'open',
         head: pull.head.sha,
         request: parent ? parent.number : null,
         previewPosted: comments.some((c) => c.user?.login === BOT && (c.body ?? '').startsWith(PR_MARK.preview(pull.head.sha))),
         approved: approvedBy(comments, pull.head.sha) !== null,
+        needsPm: wait.needed,
+        pmApproved: pmApprovedBy(comments, pull.head.sha) !== null,
       };
     }
   }
-  const step = previewStep({ request: issue.number, action: p.slack.action!, user: p.slack.user, requester: record.user, requesterName: record.name, pr });
+  const step = previewStep({ request: issue.number, action: p.slack.action!, user: p.slack.user, requester: record.user, requesterName: record.name, pms, pr });
   switch (step.do) {
     case 'ignore':
       return `recorded only (#${issue.number}): ${step.why}`;
@@ -202,10 +212,21 @@ async function previewClick(p: SlackPayload, issue: Issue, record: RequestRecord
       await postToSlack({ ...here, text: step.text }, slackToken);
       return `#${issue.number}: replied "${step.text}"`;
     case 'approve': {
-      await comment(step.pr, approvalRecord({ sha: step.sha, name: record.name, request: issue.number }));
-      await postToSlack({ ...here, text: PREVIEW_REPLY.approved }, slackToken);
+      // #951: the one who pressed is named: the Requester, or the Project Manager pressing as themselves.
+      const people = parsePeople(readFileSync('.github/policy/people.json', 'utf8'));
+      const name = step.as.includes('requester') ? record.name : (personOf(people, p.slack.user)?.name ?? 'the Project Manager');
+      await comment(step.pr, approvalRecord({ sha: step.sha, name, request: issue.number, as: step.as }));
+      // #951: the thread hears what it still waits for, in plain words.
+      const files = await all<ChangedFile>(`/pulls/${step.pr}/files`, 3000);
+      const text = approvedText({
+        name: record.name,
+        requesterDone: !!pr?.approved || step.as.includes('requester'),
+        pmDone: !pr?.needsPm || !!pr.pmApproved || step.as.includes('project-manager'),
+        pmGitHub: files.some(pmOnly),
+      });
+      await postToSlack({ ...here, text }, slackToken);
       await rerunPolicy(step.pr);
-      return `#${issue.number}: Approved in Slack by ${record.name}, pull request #${step.pr} at ${step.sha.slice(0, 7)}; the Policy check runs again`;
+      return `#${issue.number}: Approved in Slack by ${name} (${step.as.join(' and ')}), pull request #${step.pr} at ${step.sha.slice(0, 7)}; the Policy check runs again`;
     }
   }
 }
