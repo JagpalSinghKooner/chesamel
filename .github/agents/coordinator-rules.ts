@@ -12,7 +12,7 @@
 // So a fooled model can only act inside its own request's sub-issues, and
 // Slack (#18, #19) later changes only the apply step.
 
-import { BOT, CHANGE_REQUEST, PROJECT_MANAGER, SLACK_REQUEST } from './engine.ts';
+import { BOT, CHANGE_REQUEST, PROJECT_MANAGER, SLACK_REQUEST, parentDone } from './engine.ts';
 import { GREP_RULE } from './grep-rule.ts';
 import { blockedAnswerProblems } from './required-steps.ts';
 import { isAudience, type Audience } from './audience.ts';
@@ -93,6 +93,9 @@ export const MAX_RELATED_NOTE = 1000;
 const ACTIONS: Record<Mode, Action[]> = { split: ['ask', 'split'], check: ['match', 'mismatch', 'blocked'], intake: ['intake'], 'pr-check': ['match', 'mismatch', 'blocked'] };
 const KEY = /^[a-z0-9-]{1,20}$/;
 
+/** Under an open `parked` sub-issue in mode `check`'s context (#948), so an open child there isn't read as unfinished work of the split. */
+export const PARKED_CHILD_NOTE = 'Parked (#634): a follow-up found while building and left for later. Under ADR-0016 decision 41 it never holds this request open (#948).';
+
 /**
  * What a Coordinator run on this issue should do, or null for nothing:
  * - no sub-issues yet: `split`, but only an open `change-request` the Project
@@ -101,7 +104,8 @@ const KEY = /^[a-z0-9-]{1,20}$/;
  *   `slack-request` chesamel-bot wrote whose marker's Slack user is in
  *   people.json (`slackRequester`, from slack-intake.ts listedRequester);
  *   once its Request Summary is confirmed (`slackStage`, #922), `split`;
- * - every sub-issue closed: `check` (decision 35);
+ * - every sub-issue closed: `check` (decision 35), an open `parked` one aside
+ *   (#948, ADR-0016 decision 41: a parked follow-up never holds its parent);
  * - some still open: nothing, the children are still running.
  * #924 (decision 23): a Slack request with Role tickets runs again too: its
  * `intake` judges a later reply (`slackJudge`) or takes a late change on
@@ -111,7 +115,7 @@ const KEY = /^[a-z0-9-]{1,20}$/;
  */
 export function coordinatorMode(
   issue: { author: string; labels: string[]; open: boolean; slackRequester?: boolean; slackStage?: string | null; slackJudge?: boolean; slackLate?: boolean },
-  children: { open: boolean }[],
+  children: { open: boolean; parked?: boolean }[],
 ): Mode | null {
   if (issue.open && issue.author === BOT && issue.labels.includes(SLACK_REQUEST) && issue.slackRequester === true) {
     if (issue.slackJudge && issue.slackStage !== 'cancelled' && issue.slackStage !== 'expired') return 'intake';
@@ -131,7 +135,7 @@ export function coordinatorMode(
     }
     return null;
   }
-  return children.every((c) => !c.open) ? 'check' : null;
+  return parentDone(children) ? 'check' : null;
 }
 
 /**

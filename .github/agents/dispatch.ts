@@ -40,6 +40,7 @@ import {
   type Ticket,
 } from './engine.ts';
 import { coordinatorMode, type Mode } from './coordinator-rules.ts';
+import { childState } from './parent-close.ts';
 import { listedRequester, parsePeople } from './slack-intake.ts';
 import { parseState } from './slack-summary.ts';
 import { all, api, labels, openBlockers, post, removeLabel, type Issue } from './github.ts';
@@ -173,7 +174,8 @@ async function coordinatorFor(issue: Issue): Promise<Mode | null> {
       slackJudge: !!state?.judge,
       slackLate: !!state?.late,
     },
-    children.map((c) => ({ open: c.state === 'open' })),
+    // #948: an open `parked` follow-up doesn't keep the whole-request check waiting.
+    children.map(childState),
   );
 }
 

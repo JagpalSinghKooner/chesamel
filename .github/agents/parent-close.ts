@@ -1,5 +1,7 @@
 // Decision 40 (Q11): a split parent closes with its last child, which starts
-// the Coordinator's whole-request check (decision 35). One rule for every
+// the Coordinator's whole-request check (decision 35). A `parked` child never
+// holds it (#948, ADR-0016 decision 41): the parent closes with its last
+// unparked child, and its parked follow-ups stay open on their own. One rule for every
 // script that closes a ticket (#680):
 //
 //   after-merge.ts     a merged agent pull request's ticket; fires `request-done`
@@ -17,7 +19,7 @@
 // so tests/site-agents-parent-close.spec.ts can run it against an in-memory GitHub.
 
 import { appendFileSync } from 'node:fs';
-import { BOT, parentDone, type Payload } from './engine.ts';
+import { BOT, PARKED, parentDone, type Payload } from './engine.ts';
 
 export interface Client {
   api<T>(path: string): Promise<T>;
@@ -28,7 +30,11 @@ export interface Client {
 interface Issue {
   number: number;
   state: 'open' | 'closed';
+  labels?: { name: string }[];
 }
+
+/** A sub-issue as parentDone() reads it: a `parked` one never holds its parent (#948). */
+export const childState = (c: Issue) => ({ open: c.state === 'open', parked: (c.labels ?? []).some((l) => l.name === PARKED) });
 
 const status = (e: unknown) => (e as { status?: number }).status;
 
@@ -43,7 +49,7 @@ export async function closeSplitParent(gh: Client, child: number, say: (line: st
   });
   if (!parent || parent.state !== 'open') return null;
   const children = await gh.all<Issue>(`/issues/${parent.number}/sub_issues`, 100);
-  if (!parentDone(children.map((c) => ({ open: c.state === 'open' })))) {
+  if (!parentDone(children.map(childState))) {
     say(`Parent #${parent.number} still has open children`);
     return null;
   }
