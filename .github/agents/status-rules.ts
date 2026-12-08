@@ -38,6 +38,9 @@ import { productionSection } from './production-rules.ts';
 // #433: the same words as every App-token job's run summary.
 import { apiText, low } from '../actions/api-budget/budget.mjs';
 import { BOT_LOGIN, BOT_SLUG, OPS_LOGIN, OPS_SLUG } from './apps.ts';
+// #957: the Preview's marker and the Project Manager's Approve record.
+import { PR_MARK } from './slack-approval.ts';
+import { pmApprovedBy } from './slack-approved.ts';
 
 /**
  * #430: a `Policy check` summary carries this beside `APPROVAL_ONLY_MARKER`
@@ -97,7 +100,9 @@ export interface Waiting extends Ref {
    * code-owner review the `Policy check` doesn't ask for (#642), or `circle`
    * for the ticket the Coordinator's watch merged a possible circle into (#637).
    */
-  why: 'needs-info' | 'needs-human' | 'circle' | 'approval' | 'code-owner';
+  why: 'needs-info' | 'needs-human' | 'circle' | 'approval' | 'code-owner' | 'slack-approve';
+  /** #957: for `slack-approve`, the Slack request whose thread holds the Preview and its Approve button. */
+  request?: number;
   pr: boolean;
   /** When the label was added, or when `Policy check` asked for the approval (ISO). */
   since: string;
@@ -234,6 +239,53 @@ export function checkState(runs: CheckRun[], name: CheckName): string {
 export const awaitsApproval = (runs: CheckRun[]) => checkState(runs, 'Policy check') === '⏸ approval';
 
 /**
+ * #957: how a `Policy check` summary names the Project Manager's own Approve
+ * press in Slack (#951's `slack-pm-approval` rule, `report()` in
+ * `.github/policy/policy.ts`); tests/site-agents-status-slack-approve.spec.ts
+ * keeps it in step.
+ */
+export const SLACK_PM_RULE = '**slack-pm-approval:**';
+
+/**
+ * #957: the Slack request whose Project Manager's Approve the newest `Policy
+ * check` on a head waits for (an approval-only wait naming
+ * `slack-pm-approval`), else null. Read from the check runs status.ts already
+ * holds, so only a pull request it names costs a comments read.
+ */
+export function slackPmRequest(runs: CheckRun[]): number | null {
+  const run = runs.filter((r) => r.name === 'Policy check').sort((a, b) => b.id - a.id)[0];
+  const s = run?.output?.summary ?? '';
+  if (run?.status !== 'completed' || run.conclusion !== 'failure' || !s.includes(APPROVAL_ONLY_MARKER) || !s.includes(SLACK_PM_RULE)) return null;
+  return Number(s.slice(s.indexOf(SLACK_PM_RULE)).match(/Slack request #(\d+)/)?.[1]) || null;
+}
+
+/**
+ * #957 (follow-up from #951; the Project Manager, 8 Dec 2026): whether a
+ * pull request waits for the Project Manager's own Approve press in Slack on
+ * head `sha`, so Needs you lists it. It does when the newest `Policy check`
+ * on the head is an approval-only wait naming `slack-pm-approval` (alone, or
+ * with the Requester's press or a risky path), its Preview of that head was
+ * posted in the thread (chesamel-bot's `slack-preview` comment: before it
+ * there is nothing to press), and no Project Manager's Approve record for that
+ * head is there yet, so a press drops it at once, before the check runs again.
+ * Returns the request (from the summary) and since when: the Preview's post.
+ */
+/** #957: a pull request comment as REST gives it (status.ts reads it through GraphQL). */
+export interface PrComment {
+  user: { login: string } | null;
+  body: string | null;
+  created_at: string;
+}
+
+export function slackPmWait(o: { runs: CheckRun[]; sha: string; comments: PrComment[] }): { request: number; since: string } | null {
+  const request = slackPmRequest(o.runs);
+  if (!request) return null;
+  const preview = o.comments.find((c) => c.user?.login === BOT && (c.body ?? '').startsWith(PR_MARK.preview(o.sha)));
+  if (!preview || pmApprovedBy(o.comments, o.sha)) return null;
+  return { request, since: preview.created_at };
+}
+
+/**
  * #642 decision 2: whether GitHub holds an open pull request for a code-owner
  * review: its `reviewDecision` is `REVIEW_REQUIRED`, or a code-owner review
  * request is still pending and it isn't approved (#643's hiccup saw
@@ -252,12 +304,20 @@ export function codeOwnerWait(p: { reviewDecision: string | null; codeOwnerReque
 /** The priority label a ticket carries, the highest when it has two, or null for none (#636). */
 export const priorityLabel = (labels: string[] = []): string | null => PRIORITIES.find((p) => labels.includes(p)) ?? null;
 
+/** What a Needs you line asks of the Project Manager; any other `why` is shown as its label. */
+const NEEDS_YOU_WHAT: Partial<Record<Waiting['why'], (w: Waiting) => string>> = {
+  approval: () => 'your approval (risky path)',
+  'code-owner': () => 'your code-owner review (GitHub)',
+  // #957
+  'slack-approve': (w) => `your Approve in Slack${w.request ? ` (request #${w.request}'s thread)` : ''}`,
+};
+
 /** Needs you (#636): priority first (`priorityOf()`, no label counts as medium), then oldest first. */
 export function needsYou(waiting: Waiting[]): string {
   const lines = [...waiting]
     .sort((a, b) => priorityOf(a.labels ?? []) - priorityOf(b.labels ?? []) || Date.parse(a.since) - Date.parse(b.since) || a.number - b.number)
     .map((w) => {
-      const what = w.why === 'approval' ? 'your approval (risky path)' : w.why === 'code-owner' ? 'your code-owner review (GitHub)' : `\`${w.why}\``;
+      const what = NEEDS_YOU_WHAT[w.why]?.(w) ?? `\`${w.why}\``;
       const priority = priorityLabel(w.labels);
       return `- ${ref(w)}${priority ? ` (${priority})` : ''}: ${what}, waiting since ${when(w.since)}`;
     });

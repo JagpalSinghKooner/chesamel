@@ -83,8 +83,9 @@ import {
   approvedText,
   changesComment,
   changesRequestComment,
-  changesSha,
-  changesSoFar,
+  changesSentOn,
+  changesSinceRestart,
+  changesWithPm,
   isPreviewAction,
   mayStandInOnPreview,
   needsChangesPressComment,
@@ -100,6 +101,7 @@ import { closedRecordQuery, filesFailedText, parseChannels, parsePeople, parseRe
 import { PM_KIND, REPLY, cancelPlan, parseAction, cancelReply, carried, parseState, replyComment, standInText, threadStep, ticketsWithOpenPulls, withState, type IntakeState } from './slack-summary.ts';
 import { ATTACHMENTS_BRANCH, SKIP_PAGES, attachmentPlan, attachmentUrl, attachmentsOf, liveRequest, tooBigText, withAttachments, type KeptAttachments } from './slack-split.ts';
 import { ALREADY_DROPPED_TEXT, cancelStep, cancelledChangeComment, cancelledChangeReply, dropLate, waitAnswered, waitStarts } from './slack-remind.ts';
+import { startOwedCheck } from './slack-late-check.ts';
 import { HttpError, all, api, dispatch, labels, post, removeLabel, repo, type Issue } from './github.ts';
 import { CHANGE_LOOKS, CHANGE_WAIT_MS, DELETED_MARK, DELETED_REPLY, EDIT_ASKED_MARK, deleteStep, editStep, withoutWords } from './slack-edits.ts';
 import { isRequestChannel } from './slack-intake.ts';
@@ -493,9 +495,13 @@ async function previewClick(p: SlackPayload, issue: Issue, record: RequestRecord
   // #952: the Requester's Needs changes reads the same, and the request's own presses so far; #953: a possible stand-in's too.
   const reads = !!a && (p.slack.user === record.user || couldStandIn || (a.kind === 'approve' && pms.includes(p.slack.user)));
   let changesBefore = 0;
+  let withPm = false;
   if (reads && a!.kind === 'changes') {
     const own = await all<{ user: { login: string } | null; body: string | null }>(`/issues/${issue.number}/comments`, 1000);
-    changesBefore = changesSoFar(own.filter((c) => c.user?.login === BOT).map((c) => c.body ?? ''));
+    const bodies = own.filter((c) => c.user?.login === BOT).map((c) => c.body ?? '');
+    // #974: counted since the last press that went to the Project Manager; until they restart it, every press goes to them.
+    changesBefore = changesSinceRestart(bodies);
+    withPm = changesWithPm(bodies, labels(issue));
   }
   if (a && reads) {
     const pull = await api<{ state: string; body: string | null; head: { sha: string; ref: string } }>(`/pulls/${a.pr}`).catch((e: HttpError) => {
@@ -522,14 +528,15 @@ async function previewClick(p: SlackPayload, issue: Issue, record: RequestRecord
         approved: approvedBy(comments, pull.head.sha) !== null,
         needsPm: wait.needed,
         pmApproved: pmApprovedBy(comments, pull.head.sha) !== null,
-        changesSent: comments.some((c) => c.user?.login === BOT && changesSha(c.body) === pull.head.sha),
+        // #974: a reply kept for the Project Manager sent nothing back, so after their restart the same head takes the extra round.
+        changesSent: changesSentOn(comments.filter((c) => c.user?.login === BOT).map((c) => c.body ?? ''), pull.head.sha),
         // #953: the head's Preview got its 24-hour reminder, so a stand-in may press.
         reminded: comments.some((c) => c.user?.login === BOT && (c.body ?? '').startsWith(PR_MARK.reminded(pull.head.sha))),
       };
     }
   }
   const pending = parseState(issue.body)?.changes ?? null;
-  const step = previewStep({ request: issue.number, action: p.slack.action!, user: p.slack.user, requester: record.user, requesterName: record.name, pms, pr, pending, changesSoFar: changesBefore, people, posted });
+  const step = previewStep({ request: issue.number, action: p.slack.action!, user: p.slack.user, requester: record.user, requesterName: record.name, pms, pr, pending, changesSoFar: changesBefore, withPm, people, posted });
   // #953 (decision 26): a stand-in's first name, for the record and the thread.
   const standInName = personOf(people, p.slack.user)?.name ?? p.slack.user;
   switch (step.do) {
@@ -774,6 +781,8 @@ async function cancelChange(issue: Issue, record: RequestRecord, state: IntakeSt
   await comment(n, cancelledChangeComment(state.n, state.prior!.n, standIn ?? record.name, standIn ? record.name : null, state.stage === 'pm-question' ? PROJECT_MANAGER : null));
   const children = await all<Issue>(`/issues/${n}/sub_issues`, 100);
   if (children.length && children.every((c) => c.state !== 'open')) await post(`/issues/${n}`, { state: 'closed', state_reason: 'completed' }, 'PATCH');
+  // #945: a whole-request check the change held back runs now, without it.
+  await startOwedCheck(n, 'its late change was cancelled');
   await postToSlack({ ...here, text: cancelledChangeReply(standIn ? { by: standIn, for: record.name } : null) }, slackToken);
   return `#${n}: cancelled late Request Summary ${state.n}; only the change is dropped, back to ${state.prior!.n} (#944)`;
 }

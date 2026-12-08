@@ -46,7 +46,7 @@
 // passes on the merge commit, once per pull request (`<!-- slack-live: <sha>
 // -->`, slack-live.ts in production-check.yml's `live` job).
 
-import { BOT, SLACK_REQUEST } from './engine.ts';
+import { BOT, NEEDS_HUMAN, SLACK_REQUEST } from './engine.ts';
 import { PM_KIND, REPLY_MARK, slackSafe } from './slack-summary.ts';
 import { CHANGES_ESCALATED_MARK, KIND_WORDS, and } from './slack-split.ts';
 import { approvedBy, type ApprovedAs, type ChangeKind } from './slack-approved.ts';
@@ -76,6 +76,8 @@ export const PR_MARK = {
   stopped: '<!-- coordinator: pr-check-stopped -->',
   /** #952: the Requester's reply to Needs changes on `sha`, read by a fix run (context.ts) and the Diary (diary-run.ts). */
   changes: (sha: string) => `<!-- slack-needs-changes: ${sha} -->`,
+  /** #974: on the second line of a reply kept for the Project Manager, which sent nothing back (changesSentOn()). */
+  changesKept: '<!-- slack-needs-changes-kept -->',
   /** #953: the Preview of `sha` got its one 24-hour reminder; from then on a stand-in may press. */
   reminded: (sha: string) => `<!-- slack-preview-reminded: ${sha} -->`,
   /** #953: "It's live" was posted in the thread for this pull request, merged as `sha`. */
@@ -85,7 +87,7 @@ export const PR_MARK = {
 export const LIVE_PREFIX = '<!-- slack-live: ';
 /** #952: the start every Needs changes reply's marker shares (diary.yml's `if:` names it too). */
 export const CHANGES_PREFIX = '<!-- slack-needs-changes: ';
-/** #952: a Needs changes press, on the request's issue, counted by changesSoFar(). */
+/** #952: a Needs changes press, on the request's issue, counted by changesSoFar() and, since #974, changesSinceRestart(). */
 export const NEEDS_CHANGES_PREFIX = '<!-- slack: needs-changes ';
 export const needsChangesMark = (pr: number, sha: string) => `${NEEDS_CHANGES_PREFIX}#${pr} ${sha} -->`;
 /** The start every send-back's marker shares. */
@@ -254,6 +256,8 @@ export function mayStandInOnPreview(p: { user: string; requester: string; people
 /**
  * #952 (Q3 on #19): a request's Needs changes before the next one goes to the
  * Project Manager. The second, counted across all its pull requests, escalates.
+ * #974: counted since the last one that went to the Project Manager, so each
+ * restart by them allows one more (changesSinceRestart()).
  */
 export const MAX_NEEDS_CHANGES = 1;
 
@@ -286,8 +290,10 @@ export function previewStep(p: {
   } | null;
   /** #952: the Needs changes waiting for its reply (the request's state `changes`), if any. */
   pending?: { pr: number; sha: string; escalated?: boolean } | null;
-  /** #952: Needs changes presses already recorded on the request, across all its pull requests. */
+  /** #952: Needs changes presses already recorded on the request, across all its pull requests; since #974, since its last escalated one (changesSinceRestart()). */
   changesSoFar?: number;
+  /** #974: the request's last press went to the Project Manager and they haven't restarted it yet (changesWithPm()). */
+  withPm?: boolean;
   /** #953: people.json, for stand-ins; none means only the Requester and `pms` count. */
   people?: { slack: string; kind: string }[];
   /** #953: listed people who have posted in the thread (the request's state `posted`). */
@@ -312,9 +318,11 @@ export function previewStep(p: {
     // #952: the Requester's Needs changes; since #953 a stand-in's too, after the reminder.
     if (!isRequester && !standIn) return { do: 'private', text: onlyText(p.requesterName) };
     // Pressed twice before replying: ask again, counted once.
-    if (p.pending && p.pending.pr === a.pr && p.pending.sha === a.sha) return { do: 'reply', text: p.pending.escalated ? PREVIEW_REPLY.changesToPm : PREVIEW_REPLY.changesAsk };
+    // #974: an escalated question the Project Manager has since restarted (`withPm` read as false) gives way to the extra round.
+    const restartedPending = !!p.pending?.escalated && p.withPm === false;
+    if (p.pending && p.pending.pr === a.pr && p.pending.sha === a.sha && !restartedPending) return { do: 'reply', text: p.pending.escalated ? PREVIEW_REPLY.changesToPm : PREVIEW_REPLY.changesAsk };
     if (p.pr.changesSent) return { do: 'reply', text: PREVIEW_REPLY.changesAlready };
-    return { do: 'changes', pr: a.pr, sha: a.sha, escalate: (p.changesSoFar ?? 0) >= MAX_NEEDS_CHANGES, ...by };
+    return { do: 'changes', pr: a.pr, sha: a.sha, escalate: !!p.withPm || (p.changesSoFar ?? 0) >= MAX_NEEDS_CHANGES, ...by };
   }
   // #951: a content or repair change needs only the Requester; since #953 a stand-in may press for them after the reminder.
   const forRequester = isRequester || standIn;
@@ -377,6 +385,43 @@ export function sendBackSha(body: string | null | undefined): string | null {
 /** #952: Needs changes presses already on the request, from chesamel-bot's comments on its issue. */
 export const changesSoFar = (botComments: string[]) => botComments.filter((c) => c.startsWith(NEEDS_CHANGES_PREFIX)).length;
 
+/**
+ * #974 (the Project Manager, 8 Dec 2026): presses since the request's last one
+ * that went to the Project Manager (CHANGES_ESCALATED_MARK), all of them when
+ * none has. Once they restart it, the Requester has one more round
+ * (MAX_NEEDS_CHANGES) before the next press goes to them again. `botComments`
+ * are chesamel-bot's comments on the request, oldest first.
+ */
+export function changesSinceRestart(botComments: string[]): number {
+  const presses = pressesOf(botComments);
+  return presses.length - presses.findLastIndex(wentToPm) - 1;
+}
+
+/**
+ * #974: the Project Manager's restart of a request whose last press went to
+ * them also takes `needs-human` off its open pull requests (dispatch.ts
+ * restart()), as that press put it there, so the extra round's fix can merge.
+ */
+export function restartReleasesPulls(botComments: string[]): boolean {
+  const last = pressesOf(botComments).at(-1);
+  return !!last && wentToPm(last);
+}
+
+/** #974: the request's Needs changes presses, oldest first. */
+const pressesOf = (botComments: string[]) => botComments.filter((c) => c.startsWith(NEEDS_CHANGES_PREFIX));
+/** #974: a press that went to the Project Manager carries CHANGES_ESCALATED_MARK on its second line (needsChangesPressComment()). */
+const wentToPm = (press: string) => press.split('\n')[1] === CHANGES_ESCALATED_MARK;
+
+/**
+ * #974: the request is still waiting for the Project Manager's restart: its
+ * last press went to them and `needs-human` is still on it (their restart, by
+ * a comment or by taking the label off, takes it off; dispatch.ts restart()).
+ * Every press until then goes to them too.
+ */
+export function changesWithPm(botComments: string[], labels: string[]): boolean {
+  return labels.includes(NEEDS_HUMAN) && restartReleasesPulls(botComments);
+}
+
 /** A first name made safe in a GitHub comment: one line, no HTML, every @mention in backticks. */
 const nameSafe = (s: string) => quietText(s.replace(/\s+/g, ' ')).replace(/</g, '&lt;');
 
@@ -401,7 +446,7 @@ export function needsChangesPressComment(o: { pr: number; sha: string; name: str
     const list = o.open.length ? o.open.map((n) => `#${n}`).join(', ') : 'none open';
     lines.push(
       CHANGES_ESCALATED_MARK,
-      `@${o.pm}, ${who} pressed Needs changes on the Preview of pull request #${o.pr} (\`${o.sha.slice(0, 7)}\`), this request's second, so it has come to you (Q3 on #19, #952): \`needs-human\` on this request and its open pull requests (${list}), and nothing more is sent back by itself. Their next reply in the thread is copied here and onto the pull request, and recorded in its Role's Diary.`,
+      `@${o.pm}, ${who} pressed Needs changes on the Preview of pull request #${o.pr} (\`${o.sha.slice(0, 7)}\`), this request's second (or its next since your last restart, #974), so it has come to you (Q3 on #19, #952): \`needs-human\` on this request and its open pull requests (${list}), and nothing more is sent back by itself until you restart it, which allows one more Needs changes round. Their next reply in the thread is copied here and onto the pull request, and recorded in its Role's Diary.`,
     );
   } else {
     lines.push(`${who} pressed Needs changes on the Preview of pull request #${o.pr} (\`${o.sha.slice(0, 7)}\`) in Slack. The thread was asked "${PREVIEW_REPLY.changesAsk}"; their next reply there is copied here and onto the pull request, recorded in its Role's Diary, and sends it back to its Role (Q3 on #19, #952).`);
@@ -420,6 +465,7 @@ export function changesComment(o: { sha: string; name: string; request: number; 
   const asked = o.standInFor ? `standing in for ${nameSafe(o.standInFor)}, who asked for Slack request #${o.request}` : `who asked for Slack request #${o.request}`;
   return [
     PR_MARK.changes(o.sha),
+    ...(o.escalated ? [PR_MARK.changesKept] : []),
     `## Needs changes in Slack on \`${o.sha.slice(0, 7)}\``,
     '',
     `${who}, ${asked}, pressed Needs changes on this pull request's Preview and said what should be different (Q3 on #19, #952). ${o.escalated ? "It is the request's second Needs changes, so it has gone to the Project Manager: no fix round starts by itself." : "Its ticket's Role fixes it in a fix round, with these words as its input."}`,
@@ -440,7 +486,17 @@ export const changesFeedback = (body: string) =>
   body
     .replace(/\r\n/g, '\n')
     .replace(/^<!-- slack-needs-changes: [0-9a-f]{40} -->\n?/, '')
+    .replace(/^<!-- slack-needs-changes-kept -->\n?/, '')
     .trim();
+
+/**
+ * #974: a Needs changes reply already went back to be changed on `head`, so a
+ * second press there gets "already gone back". A reply kept for the Project
+ * Manager (PR_MARK.changesKept) sent nothing back, so after their restart a
+ * press on the same head starts the extra round. Only chesamel-bot's comments.
+ */
+export const changesSentOn = (botComments: string[], head: string) =>
+  botComments.some((c) => changesSha(c) === head && c.replace(/\r\n/g, '\n').split('\n')[1] !== PR_MARK.changesKept);
 
 /** #952: the request's copy of the reply, quoting the first name and the words. */
 export function changesRequestComment(o: { pr: number; name: string; words: string; escalated: boolean; standInFor?: string }): string {
