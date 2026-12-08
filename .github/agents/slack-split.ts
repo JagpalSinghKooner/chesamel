@@ -305,6 +305,8 @@ export function slackChildHead(o: { request: number; record: RequestRecord; stat
     '',
     ...o.state.items.map((i) => `- **${ghSafe(i.page)}**: ${ghSafe(i.change)} Stays the same: ${ghSafe(i.same)}`),
     '',
+    // #961 (decision 29, Q20): every answer settled in the conversation, for the ticket's Settled decisions.
+    ...(o.state.settled?.length ? ['### Settled in the conversation', '', 'Every one belongs in this ticket\'s Settled decisions (ADR-0016 decision 29).', '', ...o.state.settled.map((a) => `- ${ghSafe(a)}`), ''] : []),
     '### Attachments',
     '',
     o.attachments ? o.attachments.replace(/^<!-- \/?slack-attachments -->$/gm, '').replace(/^## Attachments\n+/m, '').trim() : 'None.',

@@ -14,7 +14,7 @@ import { dirname } from 'node:path';
 import { BOT, PARKED, PROJECT_MANAGER, isTrusted, roleOf, ticketOf } from './engine.ts';
 import { CHANGE_REQUEST, MAX_SEND_BACKS, PARKED_CHILD_NOTE, PREVIEW, SLACK_REQUEST, type Mode } from './coordinator-rules.ts';
 import { STRICTEST_FIRST, channelById, listedRequester, parseChannels, parsePeople, parseRequest } from './slack-intake.ts';
-import { parseState } from './slack-summary.ts';
+import { ROUNDS_CAP, parseState } from './slack-summary.ts';
 import { latePlan } from './slack-split.ts';
 import { all, api, labels, type Issue } from './github.ts';
 
@@ -64,7 +64,7 @@ const job =
     : mode === 'split'
     ? `Split request #${ticket} into Role tickets, or ask the Project Manager a clarifying question first.`
     : mode === 'intake'
-      ? `Take in Slack request #${ticket}, posted in #${channelById(channels, record!.channel)?.name ?? record!.channel}: say whether it asks for a change to the website, and if it does, which Request Channels its parts belong to and its next step: a clarifying question or the Request Summary (#921).`
+      ? `Take in Slack request #${ticket}, posted in #${channelById(channels, record!.channel)?.name ?? record!.channel}: say whether it asks for a change to the website, and if it does, which Request Channels its parts belong to and its next step: a round of at most 3 questions, each with your recommended answer, or the Request Summary once nothing is open (#921, #961; rounds asked so far: ${state?.rounds ?? 0} of at most ${ROUNDS_CAP}, then the Project Manager).`
       : `Check the finished whole of #${ticket} against its words on the Preview (${PREVIEW}, \`main\` at ${sha.slice(0, 7) || 'its latest commit'}), and answer \`match\` or \`mismatch\`.`;
 const heading = labels(issue).includes(CHANGE_REQUEST) ? 'Change Request' : labels(issue).includes(SLACK_REQUEST) ? 'Slack request' : 'Split parent';
 const requestChannels =
