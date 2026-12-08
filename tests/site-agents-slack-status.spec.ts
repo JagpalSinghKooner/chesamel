@@ -110,18 +110,18 @@ test.describe('#966: the plain status', () => {
     expect(statusText({ ...base, parts: [{ state: 'done', change: 'content' }, { state: 'done', change: 'design' }] })).toBe('All 2 tasks done.');
     expect(statusText({ ...base, parts: [{ state: 'done', change: 'content' }] })).toBe('All done.');
   });
-  test('before the split: still being read, a question, the summary, Change something, planning', () => {
+  test('before the split: still being read, a round of questions, the summary, Add something, planning', () => {
     expect(statusText({ ...base, state: null })).toBe("This request is still being read. You'll hear here soon.");
-    expect(statusText({ ...base, state: state({ stage: 'question' }) })).toBe("It waits for Alex's answer to the question above.");
+    expect(statusText({ ...base, state: state({ stage: 'question' }) })).toBe('It waits for Alex to answer the questions above.');
     expect(statusText({ ...base, state: state({ stage: 'pm-question' }) })).toBe('It waits for one answer from Jagpal.');
-    expect(statusText({ ...base, state: state({ stage: 'summary' }) })).toBe('It waits for Alex to press Confirm on the summary above.');
-    expect(statusText({ ...base, state: state({ stage: 'change' }) })).toBe('It waits for Alex to say here what to change.');
+    expect(statusText({ ...base, state: state({ stage: 'summary' }) })).toBe("It waits for Alex to press That's everything, start on the summary above.");
+    expect(statusText({ ...base, state: state({ stage: 'change' }) })).toBe('It waits for Alex to say here what to add or change.');
     expect(statusText({ ...base, parts: [{ state: 'dropped', change: 'content' }] })).toBe('Confirmed, and the work is being planned.');
   });
   test('a late change waiting for its summary still says so first', () => {
     const parts: StatusPart[] = [{ state: 'building', change: 'content' }];
     expect(statusText({ ...base, state: state({ stage: 'summary', late: true }), parts })).toBe(
-      'It waits for Alex to press Confirm on the summary above. 0 of 1 task done, the content part is being built.',
+      "It waits for Alex to press That's everything, start on the summary above. 0 of 1 task done, the content part is being built.",
     );
   });
   test('a Needs changes waiting for its answer', () => {
@@ -142,7 +142,7 @@ test.describe('#966: the plain status', () => {
     );
   });
   test('first names only, made safe for Slack', () => {
-    expect(statusText({ ...base, requester: '<!channel>', state: state({ stage: 'summary' }) })).toBe('It waits for &lt;!channel&gt; to press Confirm on the summary above.');
+    expect(statusText({ ...base, requester: '<!channel>', state: state({ stage: 'summary' }) })).toBe("It waits for &lt;!channel&gt; to press That's everything, start on the summary above.");
   });
 });
 

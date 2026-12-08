@@ -1,0 +1,22 @@
+{
+  "name": "mattpocock-copy",
+  "owner": {
+    "name": "Chesamel"
+  },
+  "description": "Our own copy of github.com/mattpocock/skills (MIT, LICENSE kept), pinned to the commit in UPSTREAM.md (#960, ADR-0016 decision 31). One plugin per Role, each with only its own skills.",
+  "plugins": [
+    {
+      "name": "coordinator",
+      "source": "./",
+      "strict": false,
+      "description": "The Coordinator's skills (ADR-0016 decision 31).",
+      "license": "MIT",
+      "skills": [
+        "./skills/productivity/grilling",
+        "./skills/engineering/domain-modeling",
+        "./skills/engineering/to-tickets",
+        "./skills/engineering/triage"
+      ]
+    }
+  ]
+}

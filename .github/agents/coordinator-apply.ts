@@ -35,11 +35,11 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { BOT, NEEDS_HUMAN, NEEDS_INFO, PROJECT_MANAGER, READY, SLACK_REQUEST, whichCap } from './engine.ts';
 import { copyFiles, permalinkOf, postToSlack } from './slack.ts';
-import { channelById, filesFailedText, intakePlan, movedText, parseChannels, parsePeople, parseRequest, personOf, requestBody, type IntakeAnswer, type RequestRecord } from './slack-intake.ts';
-import { REPLY, additionText, carried, ghSafe, parseState, slackSafe, summaryMessage, withState, type IntakeState } from './slack-summary.ts';
+import { channelById, filesFailedText, intakePlan, movedText, parseChannels, parsePeople, parseRequest, personOf, requestBody, roundPlan, type IntakeAnswer, type RequestRecord } from './slack-intake.ts';
+import { REPLY, ROUNDS_CAP, additionText, carried, ghSafe, parseState, roundComment, roundMessage, summaryMessage, withState, type IntakeState } from './slack-summary.ts';
 import { attachmentsOf, gateOf, goAheadComment, lateOpenedText, latePlan, openedText, rewrittenComment, slackChildHead, stricter } from './slack-split.ts';
 import { changeMark } from './slack-approved.ts';
-import { decideAudience, questionHead } from './audience.ts';
+import { TOP_LINE } from './audience.ts';
 import { decode, render } from './run-summary.ts';
 import { blockedAnswerText, blockedReason } from './required-steps.ts';
 import {
@@ -267,7 +267,7 @@ async function main() {
  *   and the record's marker moved to the new thread, keeping where it was first posted.
  * #921: then, in the request's thread, the next step (`nextStep()`): a
  * clarifying question or the Request Summary with its three buttons. A later
- * run (the Requester answered, or pressed Change something) posts only the
+ * run (the Requester answered, or pressed Add something) posts only the
  * next step: the request was already taken in.
  * A refused Slack or GitHub call stops the run with needs-human, naming the error.
  */
@@ -327,14 +327,19 @@ async function intake(issue: Full, answer: IntakeAnswer, text: string, children:
  * #921 (decisions 14 and 19 to 21): the request's next step, in its thread.
  * The issue's state section is written first, so a click on the new
  * summary's buttons never finds an older state.
- * - a question for the Requester: posted in the thread, `needs-info` on the
- *   issue; their reply there restarts the Coordinator (Q2 on #18);
- * - a question for the Project Manager (or a Requester question that isn't in
- *   plain words, audience.ts): on the issue with `needs-info`, @mentioning
- *   them, until #865; the thread is told it waits for them;
- * - a Request Summary: "Here's what I'll do:", its lines and the three
- *   buttons, numbered one more than the last; kept on the issue beside the
- *   original words. No Role ticket opens until it is confirmed.
+ * - #961 (decision 27): a round of 1 to 3 numbered questions, each with its
+ *   recommended answer, for the Requester: posted in the thread, `needs-info`
+ *   on the issue; their reply there restarts the Coordinator (Q2 on #18);
+ * - a round for the Project Manager (or a Requester round not in plain
+ *   words, or the 5th round, Q37: slack-intake.ts roundPlan): on the issue
+ *   with `needs-info`, @mentioning them, until #865 (Q35); the thread is told
+ *   it waits for them;
+ * - a Request Summary: "Here's what I'll do:", its lines, "Is that everything
+ *   before I start?" and That's everything, start, Add something and Cancel
+ *   request (#961), numbered one more than the last; kept on the issue beside
+ *   the original words. No Role ticket opens until it is confirmed.
+ * Either way the answers settled so far (#961, decision 29) are kept in the
+ * state, so the `## Request Summary` and each Role ticket carry them.
  */
 async function nextStep(issue: Full, body: string, record: RequestRecord, state: IntakeState | null, answer: IntakeAnswer, text: string, channel: string, addedBy: string | null = null) {
   const token = env('SLACK_BOT_TOKEN');
@@ -342,29 +347,38 @@ async function nextStep(issue: Full, body: string, record: RequestRecord, state:
   const n = state?.n ?? 0;
   // #924: a late change's question keeps the confirmed summary as the current one.
   const items = state?.items ?? [];
-  if (answer.question) {
-    const d = decideAudience(answer.question.audience, answer.question.text, true);
-    await post(`/issues/${ticket}`, { body: withState(body, { stage: d.audience === 'requester' ? 'question' : 'pm-question', n, items, ...carried(state) }) }, 'PATCH');
+  // #961 (decision 29): the answers settled so far, the answer's list or, when it gives none, the state's.
+  const settled = answer.settled ?? state?.settled ?? [];
+  const kept = { ...carried(state), settled: settled.length ? settled : undefined };
+  if (answer.round) {
+    // #961 (Q37): the rounds asked so far; the 5th goes to the Project Manager.
+    const asked = state?.rounds ?? 0;
+    const plan = roundPlan(answer.round, asked);
+    const round = asked + 1;
+    const qs = answer.round.questions;
+    await post(`/issues/${ticket}`, { body: withState(body, { stage: plan.audience === 'requester' ? 'question' : 'pm-question', n, items, ...kept, rounds: round }) }, 'PATCH');
     await post(`/issues/${ticket}/labels`, { labels: [NEEDS_INFO] });
-    if (d.audience === 'requester') {
-      await postToSlack({ ...here, text: slackSafe(answer.question.text) }, token);
+    if (plan.audience === 'requester') {
+      await postToSlack({ ...here, text: roundMessage(qs) }, token);
       await comment(
         ticket,
-        `${MARK.slackQuestion}\n**Question for the Requester, asked in Slack** (#921)\n\nAsked in the request's thread in #${channel}: "${ghSafe(answer.question.text)}"\n\nTheir reply there is copied here and restarts the Coordinator (Q2 on #18).\n\n${text}`,
+        `${MARK.slackQuestion}\n**Questions for the Requester, asked in Slack** (#921, #961)\n\nAsked in the request's thread in #${channel}. ${roundComment(qs, round)}\n\nTheir reply there is copied here and restarts the Coordinator (Q2 on #18).\n\n${text}`,
       );
-      return console.log(`#${ticket}: asked the Requester in #${channel}`);
+      return console.log(`#${ticket}: asked the Requester round ${round} (${qs.length} question${qs.length > 1 ? 's' : ''}) in #${channel}`);
     }
-    await postToSlack({ ...here, text: REPLY.pmQuestion }, token);
+    // The thread hears about the cap once, when it is reached; later rounds already wait for the Project Manager.
+    await postToSlack({ ...here, text: plan.capped && asked === ROUNDS_CAP ? REPLY.capped : REPLY.pmQuestion }, token);
+    const head = plan.why ? `${TOP_LINE['project-manager']}\n\n_Sent to the Project Manager: ${plan.why}._` : TOP_LINE['project-manager'];
     await comment(
       ticket,
-      `${MARK.slackQuestion}\n${questionHead(d)}\n\n@${PROJECT_MANAGER}, a question before this Slack request's Request Summary:\n\n${quietMentions(answer.question.text.trim())}\n\nAnswer here from your own account; that restarts the Coordinator. Its thread in #${channel} was told it waits for you.\n\n${text}`,
+      `${MARK.slackQuestion}\n${head}\n\n@${PROJECT_MANAGER}, ${plan.capped ? `this Slack request is still not clear after ${ROUNDS_CAP} rounds of questions, so it comes to you (#961)` : "questions before this Slack request's Request Summary"}. ${quietMentions(roundComment(qs, round))}\n\nAnswer here from your own account (\"yes\" takes the recommendations); that restarts the Coordinator. Its thread in #${channel} was told it waits for you.\n\n${text}`,
     );
-    return console.log(`#${ticket}: asked the Project Manager`);
+    return console.log(`#${ticket}: asked the Project Manager round ${round}${plan.capped ? ' (the cap, Q37)' : ''}`);
   }
   const m = n + 1;
   const summaryItems = answer.requestSummary!;
   // #923: `at` starts the summary's 24-hour reminder and 5-day close (slack-remind.ts); who has posted carries over.
-  await post(`/issues/${ticket}`, { body: withState(body, { stage: 'summary', n: m, items: summaryItems, at: new Date().toISOString(), ...carried(state) }) }, 'PATCH');
+  await post(`/issues/${ticket}`, { body: withState(body, { stage: 'summary', n: m, items: summaryItems, at: new Date().toISOString(), ...kept }) }, 'PATCH');
   if (labels(issue).includes(NEEDS_INFO)) await removeLabel(ticket, NEEDS_INFO);
   // #924 (decision 25): someone else's addition, for the Requester (or a stand-in) to confirm.
   if (addedBy) await postToSlack({ ...here, text: additionText(addedBy, record.name) }, token);
@@ -373,7 +387,7 @@ async function nextStep(issue: Full, body: string, record: RequestRecord, state:
   const by = addedBy ? ` It takes in ${ghSafe(addedBy)}'s addition, for ${ghSafe(record.name)} to confirm (ADR-0016 decision 25).` : '';
   await comment(
     ticket,
-    `${MARK.summary}\nRequest Summary ${m} posted in its thread in #${channel}, with Confirm, Change something and Cancel request (ADR-0016 decisions 19 to 21). It is kept in this issue's body; no Role ticket opens until it is confirmed.${late}${by}\n\n${text}`,
+    `${MARK.summary}\nRequest Summary ${m} posted in its thread in #${channel}, then "Is that everything before I start?" with That's everything, start, Add something and Cancel request (ADR-0016 decisions 19 to 21 and 28, #961). It is kept in this issue's body; no Role ticket opens until That's everything, start is pressed.${late}${by}\n\n${text}`,
   );
   console.log(`#${ticket}: Request Summary ${m} posted`);
 }
@@ -408,6 +422,10 @@ async function judgeReply(issue: Full, record: RequestRecord, state: IntakeState
   if (answer.addition === 'unrelated') {
     await postToSlack({ channel: record.channel, thread: record.thread, text: REPLY.newRequest }, env('SLACK_BOT_TOKEN'));
     await comment(ticket, `${MARK.unrelated}\n${ghSafe(who)}'s later reply asks for something else, so its thread was told "${REPLY.newRequest}" and this request is unchanged (ADR-0016 decision 23).\n\n${text}`);
+  } else if (rest.stage === 'summary' && state.judge === record.user) {
+    // #961 (decision 28): the Requester's typed "ok" never starts the work; the thread says how.
+    await postToSlack({ channel: record.channel, thread: record.thread, text: REPLY.useButtons }, env('SLACK_BOT_TOKEN'));
+    await comment(ticket, `${MARK.noChange}\n${ghSafe(who)}'s reply changes nothing in the waiting Request Summary, so its thread was told how to start it: "${REPLY.useButtons}" (#961).\n\n${text}`);
   } else {
     await comment(ticket, `${MARK.noChange}\n${ghSafe(who)}'s later reply changes nothing in this request, so nothing was posted (#924).\n\n${text}`);
   }

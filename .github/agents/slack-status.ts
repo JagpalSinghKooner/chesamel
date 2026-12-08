@@ -165,10 +165,10 @@ export function statusText(o: {
   if (o.labels.includes(NEEDS_HUMAN)) out.push(`This request is with ${pm} to sort out.`);
   // Before the split, or a late change (#924) still being settled.
   if (!s) out.push("This request is still being read. You'll hear here soon.");
-  else if (s.stage === 'question') out.push(`It waits for ${requester}'s answer to the question above.`);
+  else if (s.stage === 'question') out.push(`It waits for ${requester} to answer the questions above.`);
   else if (s.stage === 'pm-question') out.push(`It waits for one answer from ${pm}.`);
-  else if (s.stage === 'summary') out.push(`It waits for ${requester} to press Confirm on the summary above.`);
-  else if (s.stage === 'change') out.push(`It waits for ${requester} to say here what to change.`);
+  else if (s.stage === 'summary') out.push(`It waits for ${requester} to press That's everything, start on the summary above.`);
+  else if (s.stage === 'change') out.push(`It waits for ${requester} to say here what to add or change.`);
   if (counted.length) out.push(tasksLine(counted, requester, pm));
   else if (s?.stage === 'confirmed') out.push('Confirmed, and the work is being planned.');
   // #952: a Needs changes waiting for its answer.

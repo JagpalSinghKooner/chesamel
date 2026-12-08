@@ -150,14 +150,14 @@
       }
     },
     "intake": {
-      "$comment": "#920: only with action intake, in mode intake, with tickets empty. request false: not a request (channels empty). request true: the Request Channels the parts of the request belong to; the apply step keeps it in the strictest (ADR-0016 decision 9), moving it there if it was posted elsewhere. why: only with request true, and then required: plain words for the Requester on why the request stays in, or moves to, that channel, posted in its thread (decision 8). #921: a request also carries exactly one of question and requestSummary. #924: judging a later reply, addition says what it is, and only an addition carries a question or requestSummary. Checked again by .github/agents/slack-intake.ts (intakeProblems).",
+      "$comment": "#920: only with action intake, in mode intake, with tickets empty. request false: not a request (channels empty). request true: the Request Channels the parts of the request belong to; the apply step keeps it in the strictest (ADR-0016 decision 9), moving it there if it was posted elsewhere. why: only with request true, and then required: plain words for the Requester on why the request stays in, or moves to, that channel, posted in its thread (decision 8). #921: a request also carries exactly one of round and requestSummary (#961: round replaced the one question). #924: judging a later reply, addition says what it is, and only an addition carries a round, requestSummary or settled. Checked again by .github/agents/slack-intake.ts (intakeProblems).",
       "type": "object",
       "additionalProperties": false,
       "required": ["request", "channels"],
       "properties": {
         "request": { "type": "boolean" },
         "addition": {
-          "$comment": "#924: only when the run judges a later reply in the thread, and then required. addition: it adds to or changes this request (with a question or a revised requestSummary listing every change again). unrelated: it asks for something else (the thread is asked to post it as a new request). none: no change at all, nothing posted.",
+          "$comment": "#924: only when the run judges a later reply in the thread, and then required. addition: it adds to or changes this request (with a round or a revised requestSummary listing every change again). unrelated: it asks for something else (the thread is asked to post it as a new request). none: no change at all, nothing posted.",
           "type": "string",
           "enum": ["addition", "unrelated", "none"]
         },
@@ -168,18 +168,37 @@
           "uniqueItems": true,
           "items": { "type": "string", "enum": ["web-design", "web-seo", "web-blog", "web-content", "web-fixes"] }
         },
-        "question": {
-          "$comment": "#921: a request only, instead of requestSummary. A clarifying question: for the requester, posted in the thread; for the project-manager, asked on GitHub until #865.",
+        "round": {
+          "$comment": "#961 (ADR-0016 decision 27): a request only, instead of requestSummary. A round of 1 to 3 numbered questions for one audience, each with its recommended answer worded so yes accepts it: for the requester, posted in the thread; for the project-manager, asked on GitHub until #865. After 4 rounds the apply step sends the next to the project-manager.",
           "type": "object",
           "additionalProperties": false,
-          "required": ["audience", "text"],
+          "required": ["audience", "questions"],
           "properties": {
             "audience": { "type": "string", "enum": ["requester", "project-manager"] },
-            "text": { "type": "string", "minLength": 1, "maxLength": 500 }
+            "questions": {
+              "type": "array",
+              "minItems": 1,
+              "maxItems": 3,
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": ["text", "recommended"],
+                "properties": {
+                  "text": { "type": "string", "minLength": 1, "maxLength": 500 },
+                  "recommended": { "type": "string", "minLength": 1, "maxLength": 300 }
+                }
+              }
+            }
           }
         },
+        "settled": {
+          "$comment": "#961 (ADR-0016 decision 29): a request only, with its round or requestSummary. Every answer settled in the conversation so far, one plain line each, naming who answered. Kept in the Request Summary of the request and the head of each Role ticket.",
+          "type": "array",
+          "maxItems": 20,
+          "items": { "type": "string", "minLength": 1, "maxLength": 300 }
+        },
         "requestSummary": {
-          "$comment": "#921: a request only, instead of question. The Request Summary (ADR-0016 decision 19): one item per exact change, which page, what changes, what stays the same. Posted after Here is what I will do, with the Confirm, Change something and Cancel request buttons.",
+          "$comment": "#921: a request only, instead of round. The Request Summary (ADR-0016 decision 19): one item per exact change, which page, what changes, what stays the same. Posted after Here is what I will do, then Is that everything before I start, with the That is everything start, Add something and Cancel request buttons (#961).",
           "type": "array",
           "minItems": 1,
           "maxItems": 10,
