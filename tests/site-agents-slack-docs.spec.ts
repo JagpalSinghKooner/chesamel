@@ -9,8 +9,33 @@ import { readdirSync, readFileSync } from 'node:fs';
 
 const DIR = 'docs/agents/slack';
 const LINK = /^- \[[^\]]+\]\(docs\/agents\/slack\/([a-z0-9-]+\.md)\)( \(#\d+(?:, #\d+)*\))?$/;
-/** The summary's prose may not grow past this (585 characters on #1008). */
-const MAX_PROSE = 800;
+/**
+ * The summary's prose length on #1008, exactly, so any growth fails. A
+ * rewording that shortens it lowers this cap; never raise it.
+ */
+const MAX_PROSE = 585;
+/** The lead of every paragraph moved out of AGENTS.md: none may come back. */
+const LEADS = [
+  '**Intake** (#920',
+  '**Questions** (#921',
+  '**Splitting, attachments, gates and progress**',
+  '**Reminders, closing and stand-ins**',
+  '**Late changes',
+  '**A Slack request\'s Role ticket asks its Requester in the thread**',
+  '**Approving each pull request**',
+  '**Who must approve**',
+  '**Needs changes** (#952',
+  '**Preview reminders, stand-ins and It\'s live**',
+  '**Status questions**',
+  '**Running late** (#967',
+  '**Slack requests are grilled**',
+  '**Overlapping Slack requests**',
+  '**Urgent Slack breakages**',
+  '**Unanswered questions and Add something**',
+  '**A late change waiting when the last ticket closes**',
+  '**Nothing outside the chain**',
+  "**`#web-pm`, the Project Manager's channel**",
+];
 /** One link line, title and ticket numbers included. */
 const MAX_LINE = 160;
 
@@ -28,7 +53,7 @@ function summary() {
 test('the Slack summary in AGENTS.md stays short: one paragraph, then one link line per file', () => {
   const { prose, lines } = summary();
   expect(prose.includes('\n'), 'the summary is one paragraph').toBe(false);
-  expect(prose.length, 'a new Slack feature adds a file in docs/agents/slack/, never words in the summary').toBeLessThanOrEqual(MAX_PROSE);
+  expect(prose.length, 'a new Slack feature adds a file in docs/agents/slack/, never words in the summary; a rewording must lower MAX_PROSE, never raise it').toBeLessThanOrEqual(MAX_PROSE);
   for (const line of lines) {
     expect(line, 'only link lines follow the summary').toMatch(LINK);
     expect(line.length, line).toBeLessThanOrEqual(MAX_LINE);
@@ -45,7 +70,7 @@ test('the summary links every file in docs/agents/slack/, and nothing else, in f
 test('each file is one feature with a heading, and the old paragraphs are gone from AGENTS.md', () => {
   for (const f of readdirSync(DIR)) expect(readFileSync(`${DIR}/${f}`, 'utf8'), f).toMatch(/^# \S/);
   const agents = readFileSync('AGENTS.md', 'utf8');
-  for (const lead of ['**Intake** (#920', '**Running late** (#967', '**Slack requests are grilled**', '**Nothing outside the chain**']) expect(agents).not.toContain(lead);
+  for (const lead of LEADS) expect(agents, lead).not.toContain(lead);
 });
 
 test('handoff.md and the Harness Developer’s run rules say a new Slack feature documents itself in its own file', () => {
