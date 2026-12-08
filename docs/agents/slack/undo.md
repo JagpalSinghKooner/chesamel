@@ -21,6 +21,10 @@ The Project Manager can take back one Slack change that is already live. It is n
 
    The undo ticket isn't a sub-issue of the Slack request. So the Requester's Approve, the Coordinator's `pr-check` and the chain rule (#962) don't apply to it.
 4. **Approval.** The `Policy check` makes the undo's pull request wait as `slack-pm-approval` (approval only) for the Project Manager's own Approve press on its head. That press leaves the `slack-approved-pm` record (#951). Neither a green `Agent review` nor their GitHub approval stands in for it. Their list (`PM_ONLY_PATHS`) also needs their GitHub approval, as always. A marker can only add this wait, so the `Policy check` reads it from any ticket. After each verdict, `review.yml`'s `web-pm` job (`slack-pm-post.ts MODE=pr`, `undoWaiting()`) posts the pull request in `#web-pm` with **Approve**. It posts once per head, whether or not the pull request touches their list, and not after their press. That job now has Issues read.
-5. **Undone, now live.** Once production passes on the undo's merge, `slack-live.ts` writes a record on the undo's pull request (`<!-- slack-undone: <sha> -->`) and then tells the original item's thread "Undone, now live". It does this once, and only for an undo ticket that `chesamel-bot` wrote. An undo gets no `live` item of its own, so there's no undo of an undo.
+5. **Undone, now live.** Once production passes on the undo's merge, `slack-live.ts` writes a record on the undo's pull request (`<!-- slack-undone: <sha> -->`) and then posts "Undone, now live" (`tellUndone()`). It posts it in two places (the Project Manager, 8 Dec):
+   - the original item's thread in `#web-pm`;
+   - the Slack request's own thread, when the undone change came from one (its ticket's parent is a `slack-request` that `chesamel-bot` wrote).
+
+   It finds that thread before writing the record, so a failed read leaves nothing told and the next passing check tries again. It tells each thread once, and only for an undo ticket that `chesamel-bot` wrote. An undo gets no `live` item of its own, so there's no undo of an undo.
 
 Tests: `tests/site-agents-slack-undo.spec.ts`.

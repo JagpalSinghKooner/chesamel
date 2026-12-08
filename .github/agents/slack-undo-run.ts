@@ -9,7 +9,8 @@
 import { readFileSync } from 'node:fs';
 import { BOT, READY, ticketOf } from './engine.ts';
 import { postToSlack } from './slack.ts';
-import { parseChannels } from './slack-intake.ts';
+import { parseChannels, parseRequest } from './slack-intake.ts';
+import { isSlackRequest } from './slack-approval.ts';
 import { PM_ACTION, parseApproveValue, pmChannelOf, postPmItem } from './slack-pm.ts';
 import type { PmButton, PmCommand, PmContext, PmItemRef } from './slack-pm-receive.ts';
 import { UNDO_REPLY, isUndoCommand, liveItem, toldUndone, undoTicket, undoTicketOf, undoTicketRecord, undoneRecord } from './slack-undo.ts';
@@ -99,10 +100,24 @@ export async function postLiveItem(o: { pr: number; sha: string; title: string; 
 }
 
 /**
+ * The Slack request thread the undone pull request's change came from: its
+ * ticket's parent, a `slack-request` chesamel-bot wrote (as slack-live.ts
+ * reads it), or null when it has none.
+ */
+async function requestThreadOf(pr: number): Promise<{ channel: string; thread: string } | null> {
+  const pull = await api<MergedPull>(`/pulls/${pr}`).catch((e: HttpError) => notFound<MergedPull>(e));
+  const ticket = pull ? ticketOf(pull.body, pull.head.ref) : null;
+  const parent = ticket ? await api<Issue>(`/issues/${ticket}/parent`).catch((e: HttpError) => notFound<Issue>(e)) : null;
+  const record = parent && isSlackRequest({ labels: labels(parent), author: parent.user?.login ?? '' }) ? parseRequest(parent.body) : null;
+  return record ? { channel: record.channel, thread: record.thread } : null;
+}
+
+/**
  * slack-live.ts: when the merged pull request is an undo's (its ticket,
- * chesamel-bot's, opens with the marker), tells the Undo thread "Undone, now
- * live" once, the record written first. Returns a summary line, or null when
- * it is no undo.
+ * chesamel-bot's, opens with the marker), tells "Undone, now live" once, the
+ * record written first: in the Undo thread in #web-pm, and in the Slack
+ * request's thread when the undone change came from one (the Project Manager,
+ * 8 Dec, on #970). Returns a summary line, or null when it is no undo.
  */
 export async function tellUndone(o: { pull: { number: number; body: string | null; head: { ref: string } }; sha: string; checked: string; run: string }): Promise<string | null> {
   const ticket = ticketOf(o.pull.body, o.pull.head.ref);
@@ -111,15 +126,21 @@ export async function tellUndone(o: { pull: { number: number; body: string | nul
   const undo = issue && issue.user?.login === BOT ? undoOf(issue.body) : null;
   if (!undo) return null;
   if (toldUndone(await all<Comment>(`/issues/${o.pull.number}/comments`, 1000), BOT)) return null;
+  // Read before the record, so a failed read leaves nothing told and the next passing check tries again.
+  const request = await requestThreadOf(undo.pr);
   await post(`/issues/${o.pull.number}/comments`, { body: undoneRecord({ sha: o.sha, checked: o.checked, run: o.run, thread: undo.thread }) });
-  try {
-    const channel = pmChannelOf(channels());
-    if (!channel) throw new Error('channels.json has no project-manager channel (#web-pm)');
-    await postToSlack({ channel: channel.id, thread: undo.thread, text: UNDO_REPLY.undone(undo.pr, issue!.title) }, process.env.SLACK_BOT_TOKEN ?? '');
-  } catch (e) {
-    console.log(`::warning::#${o.pull.number}: "Undone, now live" couldn't be posted in #web-pm: ${(e as Error).message}`);
+  const text = UNDO_REPLY.undone(undo.pr, issue!.title);
+  const pm = pmChannelOf(channels());
+  const threads = [...(pm ? [{ where: '#web-pm', channel: pm.id, thread: undo.thread }] : []), ...(request ? [{ where: 'the Slack request', ...request }] : [])];
+  if (!pm) console.log('::warning::channels.json has no project-manager channel (#web-pm)');
+  for (const t of threads) {
+    try {
+      await postToSlack({ channel: t.channel, thread: t.thread, text }, process.env.SLACK_BOT_TOKEN ?? '');
+    } catch (e) {
+      console.log(`::warning::#${o.pull.number}: "Undone, now live" couldn't be posted in ${t.where}'s thread: ${(e as Error).message}`);
+    }
   }
-  return `#${o.pull.number} (undo #${ticket} of #${undo.pr}): told its #web-pm thread "Undone, now live", merged as ${o.sha.slice(0, 7)}`;
+  return `#${o.pull.number} (undo #${ticket} of #${undo.pr}): told ${threads.map((t) => `${t.where}'s thread`).join(' and ') || 'no thread'} "Undone, now live", merged as ${o.sha.slice(0, 7)}`;
 }
 
 /**

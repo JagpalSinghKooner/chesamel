@@ -294,10 +294,12 @@ test.describe("slack-live.ts: It's live in #web-pm with Undo, then Undone, now l
   const live = (pulls: Record<string, unknown>[], routes: Route[]) =>
     runScript('slack-live.ts', [{ match: '/commits?sha=', body: [{ sha: MERGED }] }, { match: `/commits/${MERGED}/pulls`, body: pulls }, ...routes], { SHA: MERGED, RUN_URL: 'https://run', GITHUB_EVENT_NAME: 'push' });
 
+  const REQUEST_THREAD = '1765000000.000100';
+  const slackRequest = { number: 40, title: 'R', state: 'open', user: { login: BOT }, labels: [{ name: 'slack-request' }], body: requestBody({ channel: REQ, thread: REQUEST_THREAD, user: PM, name: PM_NAME, files: [], first: { channel: REQ, thread: REQUEST_THREAD }, words: 'Fix the footer' } as Parameters<typeof requestBody>[0], channels) };
+
   test("a Slack request's change gets its thread note and one #web-pm item with Undo", () => {
-    const request = { number: 40, title: 'R', state: 'open', user: { login: BOT }, labels: [{ name: 'slack-request' }], body: requestBody({ channel: REQ, thread: '1765000000.000100', user: PM, name: PM_NAME, files: [], first: { channel: REQ, thread: '1765000000.000100' }, words: 'Fix the footer' } as Parameters<typeof requestBody>[0], channels) };
     const r = live([merged()], [
-      { match: '/issues/61/parent', body: request },
+      { match: '/issues/61/parent', body: slackRequest },
       { match: '/issues/77/comments', body: [] },
       { match: '/issues/61', body: ticket61 },
     ]);
@@ -307,22 +309,34 @@ test.describe("slack-live.ts: It's live in #web-pm with Undo, then Undone, now l
     expect(items[0].metadata.event_payload).toEqual({ kind: 'live', number: 77, pr: true, sha: MERGED });
   });
 
-  test('the undo going live tells the Undo thread "Undone, now live", once, recorded first', () => {
+  test('the undo going live tells the Undo thread and the Slack request\'s thread "Undone, now live", once, recorded first', () => {
     const undoPull = { ...merged({ number: 131, title: 'Undo #77: Footer links', body: 'Ticket: #130', head: { ref: '130-undo-77' } }) };
     const undoIssue = { number: 130, title: 'Undo #77: Footer links', state: 'closed', user: { login: BOT }, labels: [{ name: 'role:developer' }], body: `${undoMark({ pr: 77, sha: 'd'.repeat(40), thread: THREAD })}\n## Parent` };
-    const routes = (comments: unknown[]): Route[] => [
+    const undone = 'Undone, now live: pull request #77 (Footer links) is taken back on the website.';
+    // The original pull request #77, its ticket #61, and #61's parent: Slack request #40 or none.
+    const original = (parent: { body: unknown; status?: number }): Route[] => [
+      { match: '/pulls/77', body: merged() },
+      { match: '/issues/61/parent', ...parent },
+    ];
+    const routes = (comments: unknown[], parent: { body: unknown; status?: number } = { body: slackRequest }): Route[] => [
       { match: '/issues/130/parent', body: {}, status: 404 },
       { match: '/issues/131/comments', body: comments },
       { match: '/issues/130', body: undoIssue },
+      ...original(parent),
     ];
     const r = live([undoPull], routes([]));
     expect(r.status, r.out).toBe(0);
     expect(writes(r.calls).map((c) => `${c.method} ${path(c)}`)).toEqual(['POST /issues/131/comments']);
     expect(JSON.parse(writes(r.calls)[0].body).body.startsWith(UNDONE_MARK(MERGED))).toBe(true);
     const posts = slackPosts(r.calls);
-    expect(posts).toHaveLength(1);
-    expect(posts[0]).toMatchObject({ channel: WEB_PM, thread_ts: THREAD });
-    expect(posts[0].text).toBe('Undone, now live: pull request #77 (Footer links) is taken back on the website.');
+    expect(posts.map((p) => [p.channel, p.thread_ts, p.text])).toEqual([
+      [WEB_PM, THREAD, undone],
+      [REQ, REQUEST_THREAD, undone],
+    ]);
+    // No Slack request behind the undone change: #web-pm only.
+    const alone = live([undoPull], routes([], { body: {}, status: 404 }));
+    expect(alone.status, alone.out).toBe(0);
+    expect(slackPosts(alone.calls).map((p) => [p.channel, p.thread_ts])).toEqual([[WEB_PM, THREAD]]);
     // Someone else's ticket carrying the marker tells nothing.
     const forged = live([undoPull], [{ match: '/issues/130/parent', body: {}, status: 404 }, { match: '/issues/131/comments', body: [] }, { match: '/issues/130', body: { ...undoIssue, user: { login: 'someone' } } }]);
     expect(slackPosts(forged.calls)).toHaveLength(0);
