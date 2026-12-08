@@ -40,6 +40,10 @@
 //   from the Worker) finds its record; while it is open with no Coordinator
 //   outcome yet (coordinator-rules.ts intakeNotStarted), kind `request` is
 //   sent again, so a dispatch that failed after the issue opened is retried.
+// - #929: a message's record is looked up among the open `slack-request`
+//   issues, and only when none is it, among the 100 closed ones updated last,
+//   then by one issue search for its Slack `ts` among the closed ones
+//   (findRecord), never by listing every record of any state.
 // - #953: once a Preview has had its 24-hour reminder (slack-due.ts), a
 //   stand-in (someone listed who has posted in the thread, or the Project
 //   Manager) may press Approve or Needs changes for the Requester; the record
@@ -70,7 +74,7 @@ import { approvalRecord, approvedBy, changeOf, pmApprovedBy, pmWait, strictOf } 
 import { coordinatorRunInFlight, intakeNotStarted } from './coordinator-rules.ts';
 import { pmOnly, type ChangedFile } from '../policy/policy.ts';
 import { receivedReply, slackPayloadProblem, slackSummary, type SlackPayload } from './slack-rules.ts';
-import { filesFailedText, parseChannels, parsePeople, parseRequest, personOf, requestBody, requestTitle, sameMessage, sameThread, slackStep, type RequestRecord } from './slack-intake.ts';
+import { closedRecordQuery, filesFailedText, parseChannels, parsePeople, parseRequest, personOf, requestBody, requestTitle, sameMessage, sameThread, slackStep, type RequestRecord } from './slack-intake.ts';
 import { PM_KIND, REPLY, cancelPlan, cancelReply, carried, parseState, replyComment, standInText, threadStep, withState, type IntakeState } from './slack-summary.ts';
 import { ATTACHMENTS_BRANCH, SKIP_PAGES, attachmentPlan, attachmentUrl, attachmentsOf, liveRequest, tooBigText, withAttachments, type KeptAttachments } from './slack-split.ts';
 import { HttpError, all, api, dispatch, labels, post, repo, type Issue } from './github.ts';
@@ -88,8 +92,9 @@ async function intake(p: SlackPayload): Promise<string> {
   const person = personOf(people, p.slack.user);
   // The Worker already gave them "Please ask the Project Manager to add you".
   if (!person) return 'nothing: the member is not in people.json';
-  const records = await all<Issue>(`/issues?state=all&labels=${SLACK_REQUEST}`, 1000);
-  const known = records.find((i) => !i.pull_request && i.user?.login === BOT && sameMessage(parseRequest(i.body), p.slack.channel, p.slack.thread));
+  // #929: the open records first; a closed one (not a request, say) only then (findRecord).
+  const isThis = (i: Issue) => sameMessage(parseRequest(i.body), p.slack.channel, p.slack.thread);
+  const known = await findRecord(p.slack.thread, isThis, isThis);
   if (known) return knownRecord(known);
   const channels = parseChannels(readFileSync('.github/policy/channels.json', 'utf8'));
   const words = p.message.replace(/\r\n/g, '\n');
@@ -97,6 +102,53 @@ async function intake(p: SlackPayload): Promise<string> {
   const issue = await post<Issue>('/issues', { title: requestTitle(record), body: requestBody(record, channels), labels: [SLACK_REQUEST] });
   await dispatch({ kind: 'request', ticket: issue.number, actor: BOT, message: `#${issue.number}: a Slack request (#920)` });
   return `opened #${issue.number} (\`${SLACK_REQUEST}\`) and asked for the Coordinator's intake`;
+}
+
+/** A record counts only when chesamel-bot wrote it (Q1 on #18), never a pull request. */
+const ours = (i: Issue) => !i.pull_request && i.user?.login === BOT;
+
+/** A record as GitHub lists it; a closed one says why it closed (slack-split.ts liveRequest reads it). */
+type RecordIssue = Issue & { state_reason?: string | null };
+
+/**
+ * #929 (#432): a Slack message's record, without listing every
+ * `slack-request` issue of any state: the open records first (`open`
+ * matches), then the 100 closed ones updated last, then one issue search for
+ * the message's `ts` among the closed ones (`closedMatch` for both). The
+ * recent page covers a record closed moments ago that the search hasn't
+ * indexed yet; the search covers older ones. Null when none matches.
+ */
+async function findRecord(ts: string, open: (i: RecordIssue) => boolean, closedMatch: (i: RecordIssue) => boolean): Promise<RecordIssue | null> {
+  const found = (await openRecords()).find(open);
+  if (found) return found;
+  for (const closed of [() => recentlyClosedRecords(), () => closedRecordsAt(ts)]) {
+    const hit = (await closed()).filter(closedMatch)[0];
+    if (hit) return hit;
+  }
+  return null;
+}
+
+/** #929 (#432): the open `slack-request` records, not every one of any state. */
+async function openRecords(): Promise<RecordIssue[]> {
+  return (await all<RecordIssue>(`/issues?state=open&labels=${SLACK_REQUEST}`, 1000)).filter(ours);
+}
+
+/** #929: the 100 closed `slack-request` records updated last, one page. */
+async function recentlyClosedRecords(): Promise<RecordIssue[]> {
+  return (await api<RecordIssue[]>(`/issues?state=closed&labels=${SLACK_REQUEST}&sort=updated&direction=desc&per_page=100`)).filter(ours);
+}
+
+/**
+ * #929 (#432): the closed `slack-request` records whose body holds this Slack
+ * `ts`, by one issue search (slack-intake.ts closedRecordQuery); each is still
+ * matched against its marker by the caller. The query already asks for
+ * closed issues; the state is checked again in case the index is behind.
+ */
+async function closedRecordsAt(ts: string): Promise<RecordIssue[]> {
+  const q = closedRecordQuery(repo, ts);
+  if (!q) return [];
+  const found = await api<{ items: RecordIssue[] }>(`/search/issues?q=${encodeURIComponent(q)}&per_page=100`);
+  return found.items.filter((i) => ours(i) && i.state === 'closed');
 }
 
 /**
@@ -136,11 +188,10 @@ async function coordinatorRuns(): Promise<{ display_title: string; status: strin
 
 /** #921: a thread reply or a button click, on the open request whose thread it is. */
 async function thread(p: SlackPayload): Promise<string> {
-  // #924: a request closed as completed (its work is live) still takes a later change, so closed records count too.
-  const records = (await all<Issue>(`/issues?state=all&labels=${SLACK_REQUEST}`, 1000)).filter(
-    (i) => !i.pull_request && i.user?.login === BOT && sameThread(parseRequest(i.body), p.slack.channel, p.slack.thread),
-  );
-  const issue = records.find((i) => i.state === 'open') ?? records.find((i) => liveRequest(i));
+  // #924: a request closed as completed (its work is live) still takes a later change, so closed records count too;
+  // #929: looked for among the closed ones (findRecord) only when no open record lives in it.
+  const isThis = (i: Issue) => sameThread(parseRequest(i.body), p.slack.channel, p.slack.thread);
+  const issue = await findRecord(p.slack.thread, isThis, (i) => isThis(i) && liveRequest(i));
   if (!issue) return 'recorded only: no open Slack request, nor one whose work is live, lives in this thread';
   const record = parseRequest(issue.body)!;
   const people = parsePeople(readFileSync('.github/policy/people.json', 'utf8'));
