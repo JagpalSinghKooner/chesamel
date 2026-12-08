@@ -5,11 +5,13 @@ import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { parseChannels, requestBody, type RequestRecord } from '../.github/agents/slack-intake.ts';
 import { readSteps, withSteps } from '../.github/agents/apply-steps.ts';
+import { parseState, withState, type IntakeState } from '../.github/agents/slack-summary.ts';
 
 // The Coordinator's apply job, re-run after it stopped halfway: every step it
 // already did is kept in a marker on the request, so a re-run finishes the work
 // instead of doing it twice. #927: a move to another channel never reposts the
-// request a second time.
+// request a second time. #947: a late split that stopped midway finishes on a
+// re-run, its old tickets closed and its replacements opened once.
 
 const BOT = 'chesamel-bot[bot]';
 const CHANNELS = parseChannels(readFileSync('.github/policy/channels.json', 'utf8'));
@@ -189,6 +191,13 @@ test.describe('the apply-steps marker', () => {
     expect(marked.split('\n')[0]).not.toMatch(/-->.*-->/);
     expect(readSteps(marked).move!.copy!.failed[0].why).toBe('a --> b <!-- c');
   });
+
+  test("a late split's plan and progress read back as written; a broken plan reads as nothing done (#947)", () => {
+    const late = { n: 3, plan: { do: 'add' as const, blockers: [701], waiting: [702] }, made: [], opened: [600], lines: ['- #600 `role:content-writer`, blocked by #701'], held: [702], done: ['held' as const] };
+    expect(readSteps(withSteps('Body', { late }))).toEqual({ late });
+    expect(readSteps(withSteps('Body', { late: { ...late, plan: { do: 'rewrite', close: 'all' } as never } }))).toEqual({ unreadable: true });
+    expect(readSteps(withSteps('Body', { late: { ...late, opened: [600], lines: undefined } }))).toEqual({ unreadable: true });
+  });
 });
 
 test.describe('#927: a restarted intake never reposts the Slack request a second time', () => {
@@ -281,6 +290,110 @@ test.describe('#927: a restarted intake never reposts the Slack request a second
       expect(first.status, first.out).toBe(0);
       expect(reposts(first.world)).toHaveLength(1);
       expect(first.world.comments['500'].filter((c) => c.includes('<!-- coordinator: moved'))).toHaveLength(1);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+});
+
+test.describe('#947: a late split that stopped midway is safe to run again', () => {
+  const REQUEST = 700;
+  const BODY = '## What to build\n\nChange it.\n\n## Settled decisions\n\n- As asked.\n\n## Acceptance criteria\n\n- [ ] Done\n';
+  const record: RequestRecord = {
+    channel: id('web-content'),
+    thread: '1765100000.000100',
+    user: 'U0CQALB9XJM',
+    name: 'Jagpal',
+    files: [],
+    first: { channel: id('web-content'), thread: '1765100000.000100' },
+    words: 'Change the hero words',
+  };
+  const ITEMS = [{ page: 'Home page', change: 'The hero heading changes, and its button too.', same: 'The picture.' }];
+  const state: IntakeState = { stage: 'confirmed', n: 2, items: ITEMS, late: true, prior: { n: 1, items: [{ page: 'Home page', change: 'The hero heading changes.', same: 'The picture and the button.' }] } };
+  const child = (n: number, labels: string[]) => ({ number: n, id: n + 1000, title: `Old ${n}`, state: 'open', user: { login: BOT }, labels: labels.map((name) => ({ name })), body: 'Old ticket' });
+  const world = (childLabels: string[]): Partial<World> => ({
+    issues: {
+      [REQUEST]: { number: REQUEST, id: REQUEST + 1000, title: 'Slack request from Jagpal', state: 'open', user: { login: BOT }, labels: [{ name: 'slack-request' }], body: withState(requestBody(record, CHANNELS), state) },
+      701: child(701, ['role:content-writer', ...childLabels]),
+      702: child(702, ['role:content-writer', 'ready-for-agent']),
+    },
+    subs: { [REQUEST]: [701, 702] },
+  });
+  const ticket = (key: string) => ({ key, role: 'content-writer', title: `Hero ${key}`, body: BODY, blockedBy: [], sentBack: 0, change: 'content' });
+  const answer = { action: 'split', summary: 'The hero heading and its button.', tickets: [ticket('heading'), ticket('button')] };
+  const opened = (w: World) => (w.subs[REQUEST] ?? []).filter((n) => n >= 600 && n < 700).map((n) => w.issues[n]);
+  const live = (w: World) => Object.values(w.issues).filter((i) => i.number >= 600 && i.number < 700 && i.state === 'open');
+
+  function runTwice(childLabels: string[], fail: Fail) {
+    const dir = setUp({ ...world(childLabels), fail: [fail] }, answer);
+    try {
+      const first = apply(dir, { TICKET: String(REQUEST), MODE: 'split' });
+      // A split that fails is a red apply run; running it again is the retry.
+      expect(first.status, first.out).not.toBe(0);
+      expect(parseState(first.world.issues[REQUEST].body)?.late, 'late stays until the split finishes').toBe(true);
+      const again = apply(dir, { TICKET: String(REQUEST), MODE: 'split' });
+      expect(again.status, again.out).toBe(0);
+      return again.world;
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  }
+
+  const finished = (w: World) => {
+    const body = w.issues[REQUEST].body;
+    expect(parseState(body)?.late).toBeUndefined();
+    expect(parseState(body)?.prior).toBeUndefined();
+    expect(readSteps(body)).toEqual({});
+    expect(w.comments[String(REQUEST)].filter((c) => c.includes('<!-- coordinator: late-split'))).toHaveLength(1);
+    expect(w.slack.filter((s) => s.method === 'chat.postMessage' && s.thread === record.thread)).toHaveLength(1);
+  };
+
+  for (const [where, fail] of [
+    ['opening a replacement (its sub-issue link refused)', { match: `POST /issues/${REQUEST}/sub_issues`, times: 1, after: 1 }],
+    ['labelling the replacements ready', { match: 'POST /issues/601/labels', times: 1 }],
+    ["telling an old ticket what replaced it", { match: 'POST /issues/702/comments', times: 1 }],
+    ['the comment on the request', { match: `POST /issues/${REQUEST}/comments`, times: 1 }],
+  ] as const) {
+    test(`a rewrite that stopped at ${where} finishes once on a re-run`, () => {
+      const w = runTwice(['ready-for-agent'], fail);
+      for (const n of [701, 702]) {
+        expect(w.issues[n].state).toBe('closed');
+        expect(w.issues[n].state_reason).toBe('not_planned');
+        expect(w.comments[String(n)].filter((c) => c.startsWith('Rewritten by Request Summary 2'))).toHaveLength(1);
+      }
+      // One set of replacements, ready; anything a stopped attempt left half made is closed, never started.
+      expect(live(w).map((i) => i.title)).toEqual(['Hero heading', 'Hero button']);
+      for (const i of live(w)) expect(i.labels.map((l) => l.name)).toContain('ready-for-agent');
+      expect(opened(w).filter((i) => i.state === 'open')).toHaveLength(2);
+      finished(w);
+    });
+  }
+
+  test('an addition that stopped at the comment on the request opens its tickets once', () => {
+    // 701 has started, so the change is added, blocked by the work being built.
+    const w = runTwice(['in-progress'], { match: `POST /issues/${REQUEST}/comments`, times: 1 });
+    expect(w.issues[701].state).toBe('open');
+    expect(w.issues[702].state).toBe('open');
+    expect(live(w).map((i) => i.title)).toEqual(['Hero heading', 'Hero button']);
+    for (const i of live(w)) expect(w.blockedBy[String(i.number)]).toEqual([701]);
+    finished(w);
+  });
+
+  test('a ticket a stopped attempt opened and that has since started stops the re-run for a person', () => {
+    const dir = setUp({ ...world(['ready-for-agent']), fail: [{ match: 'POST /issues/601/labels', times: 1 }] }, answer);
+    try {
+      apply(dir, { TICKET: String(REQUEST), MODE: 'split' });
+      // 600 got its ready label before the stop, and the dispatcher started it.
+      const file = join(dir, 'world.json');
+      const w0 = JSON.parse(readFileSync(file, 'utf8')) as World;
+      w0.issues[600].labels.push({ name: 'in-progress' });
+      writeFileSync(file, JSON.stringify(w0));
+      const again = apply(dir, { TICKET: String(REQUEST), MODE: 'split' });
+      const w = again.world;
+      expect(w.issues[REQUEST].labels.map((l) => l.name)).toContain('needs-human');
+      expect(w.comments[String(REQUEST)].at(-1)).toContain('#600, which it opened, has started');
+      expect(w.issues[600].state).toBe('open');
+      expect(Object.keys(w.issues).filter((n) => Number(n) >= 600 && Number(n) < 700)).toHaveLength(2);
     } finally {
       rmSync(dir, { recursive: true, force: true });
     }

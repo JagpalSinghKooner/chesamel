@@ -33,11 +33,11 @@
 // No slot to free: a Coordinator run never takes one (Q61).
 
 import { existsSync, readFileSync } from 'node:fs';
-import { BOT, NEEDS_HUMAN, NEEDS_INFO, PROJECT_MANAGER, READY, SLACK_REQUEST, whichCap } from './engine.ts';
+import { BOT, IN_PROGRESS, NEEDS_HUMAN, NEEDS_INFO, PROJECT_MANAGER, READY, SLACK_REQUEST, whichCap } from './engine.ts';
 import { copyFiles, permalinkOf, postToSlack } from './slack.ts';
 import { channelById, filesFailedText, intakePlan, movedText, parseChannels, parsePeople, parseRequest, personOf, requestBody, type IntakeAnswer, type RequestRecord } from './slack-intake.ts';
 // #927: steps already done on a Slack request, so a re-run never does them twice.
-import { readSteps, withSteps, type MoveStep, type MoveSteps } from './apply-steps.ts';
+import { readSteps, withSteps, type LateStep, type LateSteps, type MoveStep, type MoveSteps } from './apply-steps.ts';
 import { whyText, type Channel, type IntakePlan } from './slack-intake.ts';
 import { REPLY, additionText, carried, ghSafe, parseState, slackSafe, summaryMessage, withState, type IntakeState } from './slack-summary.ts';
 import { attachmentsOf, gateOf, goAheadComment, lateOpenedText, latePlan, openedText, rewrittenComment, slackChildHead, stricter } from './slack-split.ts';
@@ -98,7 +98,11 @@ async function stop(why: string) {
  * `waitFor` (Q5 on #18) asks the Project Manager "Go ahead?" on each with `needs-info`,
  * before `ready-for-agent`, so none starts before its go-ahead.
  */
-async function open(parent: Full, tickets: NewTicket[], slack: { head: string; waitFor: ((n: number) => string) | null; blockers?: Full[] } | null = null) {
+async function open(
+  parent: Full,
+  tickets: NewTicket[],
+  slack: { head: string; waitFor: ((n: number) => string) | null; blockers?: Full[]; onOpened?: (n: number) => Promise<void> } | null = null,
+) {
   const words = { number: parent.number, author: parent.user?.login ?? '', body: parent.body ?? '', changeRequest: labels(parent).includes(CHANGE_REQUEST) };
   // #924: a late change's tickets are also blocked by the request's tickets being built.
   const parentBlockers = [...(await all<Full>(`/issues/${parent.number}/dependencies/blocked_by`, 200)).filter((b) => b.state === 'open'), ...(slack?.blockers ?? [])];
@@ -108,6 +112,8 @@ async function open(parent: Full, tickets: NewTicket[], slack: { head: string; w
     const kind = slack && t.change ? `${changeMark(t.change)}\n` : '';
     const body = slack ? `${kind}${slack.head}\n${quietMentions(t.body.trim())}\n` : childBody(words, t);
     const child = await post<Full>('/issues', { title: quietMentions(t.title), body, labels: [`role:${t.role}`] });
+    // #947: a late split keeps each ticket as it is made, so a re-run finds one half opened.
+    await slack?.onOpened?.(child.number);
     made.set(t.key, child);
     await post(`/issues/${parent.number}/sub_issues`, { sub_issue_id: child.id });
     for (const b of [...t.blockedBy.map((k) => made.get(k)!), ...parentBlockers]) {
@@ -519,10 +525,12 @@ async function slackSplit(parent: Full, tickets: NewTicket[], related: Related[]
   // #924: the state first (a late change cleared, what makes it wait kept), so a re-run never splits twice.
   const { late: _late, prior: _prior, ...settled } = state;
   const next: IntakeState = { ...settled, ...(gate.start ? {} : { strict: [...new Set([...(state.strict ?? []), ...gate.why])] }) };
-  await post(`/issues/${ticket}`, { body: withState(parent.body ?? '', next) }, 'PATCH');
+  // #947: a late change's split keeps `late` until it finishes (lateSplit writes `next` last), so a re-run finishes it.
+  const lateNow = !!state.late && children.length > 0;
+  if (!lateNow) await post(`/issues/${ticket}`, { body: withState(parent.body ?? '', next) }, 'PATCH');
   const head = slackChildHead({ request: ticket, record, state, channelName: name, attachments: attachmentsOf(parent.body) });
   const waitFor = gate.start ? null : () => goAheadComment({ request: ticket, name: record.name, channel: name(record.channel), why: gate.why, pm: PROJECT_MANAGER });
-  if (state.late && children.length) return lateSplit(parent, tickets, related, text, children, { record, state, gate, head, waitFor, channelName });
+  if (lateNow) return lateSplit(parent, tickets, related, text, children, { record, state, gate, head, waitFor, channelName, next });
   const { lines, opened } = await open(parent, tickets, { head, waitFor });
   const overlaps = await tellRelated(related, [], opened);
   const gateLine = gate.start
@@ -547,6 +555,11 @@ async function slackSplit(parent: Full, tickets: NewTicket[], related: Related[]
  *   once its work was live gets them with no such blocker.
  * Stricter than before (decision 24): the new tickets wait for the go-ahead,
  * and so does every open ticket not started yet; the thread is told why.
+ * #947: safe to run again. The plan, the tickets opened and each step done
+ * are kept in the request's apply-steps marker, and `late` is cleared (with
+ * `next`, and the marker) only once the split finishes. A re-run keeps the
+ * first plan, closes as not planned what a stopped attempt half opened (or
+ * stops for a person when one of those has started), and does each step once.
  */
 async function lateSplit(
   parent: Full,
@@ -554,39 +567,89 @@ async function lateSplit(
   related: Related[],
   text: string,
   children: Full[],
-  o: { record: RequestRecord; state: IntakeState; gate: ReturnType<typeof gateOf>; head: string; waitFor: ((n: number) => string) | null; channelName: string | null },
+  o: { record: RequestRecord; state: IntakeState; gate: ReturnType<typeof gateOf>; head: string; waitFor: ((n: number) => string) | null; channelName: string | null; next: IntakeState },
 ) {
-  const plan = latePlan(children.map((c) => ({ number: c.number, open: c.state === 'open', labels: labels(c) })));
+  const steps = readSteps(parent.body);
+  if (steps.unreadable) return stop(`its apply-steps marker on #${ticket} doesn't read, so nothing was split, in case an earlier try opened tickets (#947). Fix or remove the marker's first line, then run it again.`);
+  let body = parent.body ?? '';
+  const late: LateSteps =
+    steps.late?.n === o.state.n
+      ? steps.late
+      : { n: o.state.n, plan: latePlan(children.map((c) => ({ number: c.number, open: c.state === 'open', labels: labels(c) }))), made: [], done: [] };
+  const save = async (step?: LateStep) => {
+    if (step) late.done.push(step);
+    body = withSteps(body, { ...steps, late });
+    await post(`/issues/${ticket}`, { body }, 'PATCH');
+  };
+  if (steps.late?.n !== o.state.n) await save();
+  const { plan } = late;
   const before = gateOf([], o.channelName, o.state.strict ?? []);
   const isStricter = stricter(o.gate, before);
-  if (plan.do === 'rewrite') {
+  if (plan.do === 'rewrite' && !late.done.includes('closed')) {
     for (const c of plan.close) await post(`/issues/${c}`, { state: 'closed', state_reason: 'not_planned' }, 'PATCH');
+    await save('closed');
   }
-  const blockers = plan.do === 'add' ? children.filter((c) => plan.blockers.includes(c.number)) : [];
-  const { lines, opened } = await open(parent, tickets, { head: o.head, waitFor: o.waitFor, blockers });
-  if (plan.do === 'rewrite') for (const c of plan.close) await comment(c, rewrittenComment(ticket, o.state.n, opened));
-  const heldBack: number[] = [];
-  if (plan.do === 'add' && isStricter && !o.gate.start) {
-    const gate = o.gate;
-    for (const c of children.filter((x) => plan.waiting.includes(x.number) && !labels(x).includes(NEEDS_INFO))) {
-      await comment(c.number, goAheadComment({ request: ticket, name: o.record.name, channel: o.channelName ?? o.record.channel, why: gate.why, pm: PROJECT_MANAGER }));
-      await post(`/issues/${c.number}/labels`, { labels: [NEEDS_INFO] });
-      heldBack.push(c.number);
+  if (!late.opened) {
+    // What a stopped attempt half opened: closed as not planned, unless it has started.
+    if (late.made.length) {
+      const half = await Promise.all(late.made.map((n) => api<Full>(`/issues/${n}`)));
+      const going = half.filter((i) => i.state === 'open' && [IN_PROGRESS, NEEDS_HUMAN].some((l) => labels(i).includes(l)));
+      if (going.length) return stop(`an earlier try at this late split stopped halfway, and ${going.map((i) => `#${i.number}`).join(', ')}, which it opened, has started since, so nothing more was split (#947). Close or keep it by hand, then run the split again.`);
+      for (const i of half) if (i.state === 'open') await post(`/issues/${i.number}`, { state: 'closed', state_reason: 'not_planned' }, 'PATCH');
+      late.made = [];
+      await save();
+    }
+    const blockers = plan.do === 'add' ? children.filter((c) => plan.blockers.includes(c.number)) : [];
+    const made = await open(parent, tickets, {
+      head: o.head,
+      waitFor: o.waitFor,
+      blockers,
+      onOpened: async (n) => {
+        late.made.push(n);
+        await save();
+      },
+    });
+    Object.assign(late, { opened: made.opened, lines: made.lines, made: [] });
+    await save();
+  }
+  const opened = late.opened!;
+  const lines = late.lines!;
+  if (plan.do === 'rewrite') {
+    for (const c of plan.close.filter((x) => !late.told?.includes(x))) {
+      await comment(c, rewrittenComment(ticket, o.state.n, opened));
+      late.told = [...(late.told ?? []), c];
+      await save();
     }
   }
+  if (plan.do === 'add' && isStricter && !o.gate.start && !late.done.includes('held')) {
+    const gate = o.gate;
+    for (const c of children.filter((x) => plan.waiting.includes(x.number) && !late.held?.includes(x.number) && !labels(x).includes(NEEDS_INFO))) {
+      await comment(c.number, goAheadComment({ request: ticket, name: o.record.name, channel: o.channelName ?? o.record.channel, why: gate.why, pm: PROJECT_MANAGER }));
+      await post(`/issues/${c.number}/labels`, { labels: [NEEDS_INFO] });
+      late.held = [...(late.held ?? []), c.number];
+      await save();
+    }
+    await save('held');
+  }
+  const heldBack = late.held ?? [];
   const overlaps = await tellRelated(related, children.map((c) => c.number), opened);
   const what =
     plan.do === 'rewrite'
       ? `Nothing had started, so the old Role tickets (${plan.close.map((c) => `#${c}`).join(', ')}) closed as not planned and these take their place:`
-      : `The change becomes ${tickets.length} new Role ticket${tickets.length > 1 ? 's' : ''} in this request${plan.blockers.length ? `, each blocked by the work being built (${plan.blockers.map((c) => `#${c}`).join(', ')})` : ''}:`;
+      : `The change becomes ${opened.length} new Role ticket${opened.length > 1 ? 's' : ''} in this request${plan.blockers.length ? `, each blocked by the work being built (${plan.blockers.map((c) => `#${c}`).join(', ')})` : ''}:`;
   const gateLine = o.gate.start
     ? 'Content and repair only, so the new tickets start at once.'
     : `It changes ${o.gate.why.join(', ')}, so the new tickets wait for your go-ahead with \`${NEEDS_INFO}\` and a "Go ahead?" question (Q5 on #18)${isStricter ? '. This is stricter than before, so the stricter rule applies from now on (ADR-0016 decision 24)' : ''}${heldBack.length ? `, and so do the tickets not started yet: ${heldBack.map((c) => `#${c}`).join(', ')}` : ''}.`;
-  await comment(
-    ticket,
-    `${MARK.lateSplit}\n${o.gate.start ? '' : `@${PROJECT_MANAGER}, `}Request Summary ${o.state.n}, a late change, confirmed (ADR-0016 decision 23, #924). ${what}\n\n${[...lines, ...overlaps].join('\n')}\n\n${gateLine}\n\n${text}`,
-  );
-  await tellThread(parent, lateOpenedText({ count: tickets.length, plan, gate: o.gate, stricter: isStricter }));
+  if (!late.done.includes('comment')) {
+    await comment(
+      ticket,
+      `${MARK.lateSplit}\n${o.gate.start ? '' : `@${PROJECT_MANAGER}, `}Request Summary ${o.state.n}, a late change, confirmed (ADR-0016 decision 23, #924). ${what}\n\n${[...lines, ...overlaps].join('\n')}\n\n${gateLine}\n\n${text}`,
+    );
+    await save('comment');
+  }
+  // Finished: `late` cleared, what makes it wait kept, and the marker's late steps gone, in one write.
+  await post(`/issues/${ticket}`, { body: withSteps(withState(body, o.next), { ...steps, late: undefined }) }, 'PATCH');
+  await tellThread(parent, lateOpenedText({ count: opened.length, plan, gate: o.gate, stricter: isStricter }));
   console.log(`#${ticket}: late change split (${plan.do}), ${o.gate.start ? 'started' : 'waiting for the go-ahead'}`);
 }
 
