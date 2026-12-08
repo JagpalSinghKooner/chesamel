@@ -381,7 +381,10 @@ jobs:
         with:
           ref: main
           persist-credentials: false
-          sparse-checkout: .github/agents
+          # .github/policy: channels.json, for #web-pm's ID (#373)
+          sparse-checkout: |
+            .github/agents
+            .github/policy
 
       - uses: actions/setup-node@v7
         with:
@@ -390,6 +393,8 @@ jobs:
       - name: Alert on a failed run
         env:
           GITHUB_TOKEN: ${{ steps.token.outputs.token }}
+          # #373: each opening or comment is also one message in #web-pm; a Slack error is only a warning
+          SLACK_BOT_TOKEN: ${{ secrets.SLACK_BOT_TOKEN }}
           DECIDE: ${{ needs.decide.result }}
           APPLY: ${{ needs.apply.result }}
           ERROR: ${{ needs.apply.outputs.error }}
