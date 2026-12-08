@@ -3,7 +3,8 @@
 // listing, each card links to the episode's own page. 3 episodes a page
 // (#42): later pages are /insights/podcasts/page/N/. As on live (#44): the
 // "Listen to Chesamel Unplugged" band with "Listen now" and the platform
-// tiles, then the episodes on a Black band.
+// tiles, then the episodes on a Black band, then live's "Stay in the know"
+// newsletter band with its own form (#877).
 import type { GetStaticPaths } from 'astro';
 import Base from '../../../layouts/Base.astro';
 import Band from '../../../components/atoms/Band.astro';
@@ -16,6 +17,7 @@ import Pager from '../../../components/molecules/Pager.astro';
 import PodcastCard from '../../../components/molecules/PodcastCard.astro';
 import CaseStudySlider from '../../../components/organisms/CaseStudySlider.astro';
 import CtaBlock from '../../../components/organisms/CtaBlock.astro';
+import ConnectWithUs from '../../../components/organisms/home/ConnectWithUs.astro';
 import InsightsHero from '../../../components/organisms/InsightsHero.astro';
 import ListingRedirect from '../../../components/lib/ListingRedirect.astro';
 import { getNewest } from '../../../content/insight-items';
@@ -57,6 +59,12 @@ const trail = insightsTrail({ label: 'Podcast' });
     </CardGrid>
     <Pager last={last} current={current} href={pageHref(BASE)} label="Podcast pages" tone="dark" />
   </SectionBand>
+  <ConnectWithUs
+    eyebrow="/ get the latest episodes of Chesamel Unplugged, straight to your inbox."
+    heading="Stay in the know"
+    form="podcast"
+    idPrefix="podcast-newsletter"
+  />
   <CtaBlock
     heading="Feature on our podcast"
     text="Want to share your story, some business advice, or talk about a topic you're an expert in? We're always looking for new guests."

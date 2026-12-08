@@ -3,7 +3,9 @@
 // nothing until #48 posts it to HubSpot, on Indigo with live's faint rings
 // in its corner. With `social`, live's LinkedIn, YouTube and Instagram links
 // take the form's place (Culture's "Join our Community").
-// Props: `eyebrow`, `heading`, `social` and `idPrefix`.
+// With `form="podcast"`, the podcast listing's own form (#877) takes the
+// newsletter form's place.
+// Props: `eyebrow`, `heading`, `social`, `form` and `idPrefix`.
 import Band from '../../atoms/Band.astro';
 import BrandmarkRings from '../../atoms/BrandmarkRings.astro';
 import Container from '../../atoms/Container.astro';
@@ -17,10 +19,18 @@ interface Props {
   eyebrow?: string;
   heading?: string;
   social?: boolean;
+  // Which form the band shows: the newsletter's, or the podcast listing's (#877).
+  form?: 'newsletter' | 'podcast';
   // Prefixes the form's and the heading's ids, so one page can show the band more than once.
   idPrefix?: string;
 }
-const { eyebrow = '/ get the latest industry news, straight to your inbox', heading = 'Connect with us', social = false, idPrefix = 'newsletter' } = Astro.props;
+const {
+  eyebrow = '/ get the latest industry news, straight to your inbox',
+  heading = 'Connect with us',
+  social = false,
+  form = 'newsletter',
+  idPrefix = 'newsletter',
+} = Astro.props;
 const headingId = `${idPrefix}-heading`;
 // Live's order on Culture: LinkedIn, YouTube, Instagram.
 const order = ['linkedin', 'youtube', 'instagram'];
@@ -48,7 +58,7 @@ const links = [...socialLinks].sort((a, b) => order.indexOf(a.icon) - order.inde
           ))}
         </ul>
       ) : (
-        <div class="lg:flex-1"><Form kind="newsletter" idPrefix={idPrefix} /></div>
+        <div class="lg:flex-1"><Form kind={form} idPrefix={idPrefix} /></div>
       )
     }
   </Container>

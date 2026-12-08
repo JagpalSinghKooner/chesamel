@@ -28,8 +28,9 @@ export interface FormDefinition {
   // The live HubSpot form's GUID, for #48.
   hubspotFormId: string;
   fields: FormField[];
-  // The optional communications checkbox, and the notes shown under it.
-  consent: { name: string; label: ConsentText; notes: ConsentText[] };
+  // The optional communications checkbox, and the notes shown under it. A
+  // form without one (the podcast listing's, #877) shows neither.
+  consent?: { name: string; label: ConsentText; notes: ConsentText[] };
   submitLabel: string;
   // Paragraphs shown in place of the form once it is sent.
   success: string[];
@@ -112,4 +113,20 @@ export const newsletterForm: FormDefinition = {
   },
   submitLabel: 'Submit',
   success: ['Thanks for submitting the form.'],
+};
+
+// The podcast listing's "Stay in the know" form (#877): live's own HubSpot
+// form, with First Name, Last Name and Email (only Email required), "Subscribe
+// Now" and no consent checkbox or notes. Its thank-you text can't be read
+// without a real submission, so it reuses the newsletter's
+// (docs/changes-from-live.md).
+export const podcastForm: FormDefinition = {
+  hubspotFormId: '9ecb67e4-0c1d-4f7d-8f0c-133f5fdea9ec',
+  fields: [
+    field('firstname', 'First Name', 'First Name', 'text', 'given-name', false),
+    field('lastname', 'Last Name', 'Last Name', 'text', 'family-name', false),
+    field('email', 'Email', 'Email Address', 'email', 'email', true),
+  ],
+  submitLabel: 'Subscribe Now',
+  success: newsletterForm.success,
 };
