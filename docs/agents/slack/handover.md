@@ -1,0 +1,5 @@
+# Handover and the Project Manager at any time
+
+One Slack feature of the relay. `AGENTS.md`'s Slack summary links every file in this folder, one file per feature (#1008).
+
+**Handover and the Project Manager at any time** (#963, ADR-0016 decision 32; rules in `.github/agents/slack-handover.ts`, tests in `tests/site-agents-slack-handover.spec.ts`): the Project Manager may start (That's everything, start), add something, cancel, approve or ask for changes for the Requester at any time, with no reminder first, by a button or a typed "cancel" (`mayStandIn()`, `previewStep()`; their other typed replies stay a listed person's, an addition judged as decision 25 says), and the record gives that reason; colleagues still wait for the 24-hour reminder. The Requester's typed handover ("handing this to Priya", or an @mention) naming someone in `people.json` rewrites the issue's marker to name them, so they count as the Requester from then on, notes the old Requester as having posted, comments on the issue (`<!-- slack: handover -->`) and tells the thread, mentioning them; someone unlisted, two people of that name or the Requester themselves gets a plain reply.
