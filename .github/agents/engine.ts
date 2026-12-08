@@ -116,9 +116,11 @@ export const isTrusted = (login: string | undefined | null) => !!login && (TRUST
  * - `fix`: `Agent review` sent the ticket's pull request back or found a red check (#24); `message` is the pull request's number.
  * - `rebase`: `Agent review` found the pull request only behind `main`'s redirects (#221); `message` is the pull request's number.
  * - `resume`: the `paused` issue closed or lost its label (#632); restarts that waited run now, then the frontier fills.
+ * - `slack-restart` (#921, Q2 on #18): the Requester answered in a Slack request's thread; only chesamel-bot sends it,
+ *   from the dispatcher's `slack` job, and it runs that request's intake again.
  */
-export type Kind = 'ready' | 'restart' | 'merged' | 'manual' | 'freed' | 'request' | 'request-done' | 'fix' | 'rebase' | 'resume';
-export const KINDS: readonly Kind[] = ['ready', 'restart', 'merged', 'manual', 'freed', 'request', 'request-done', 'fix', 'rebase', 'resume'];
+export type Kind = 'ready' | 'restart' | 'merged' | 'manual' | 'freed' | 'request' | 'request-done' | 'fix' | 'rebase' | 'resume' | 'slack-restart';
+export const KINDS: readonly Kind[] = ['ready', 'restart', 'merged', 'manual', 'freed', 'request', 'request-done', 'fix', 'rebase', 'resume', 'slack-restart'];
 
 export interface Payload {
   kind: Kind;
@@ -213,8 +215,9 @@ export function payloadProblem(p: Partial<Payload> | null | undefined): string |
   if (!KINDS.includes(p.kind as Kind)) return `unknown kind ${JSON.stringify(p.kind)}`;
   if (!isTrusted(p.actor)) return `actor ${JSON.stringify(p.actor)} is not the Project Manager or ${BOT}`;
   if (p.kind === 'restart' && p.actor !== PROJECT_MANAGER) return `only ${PROJECT_MANAGER} restarts a ticket`;
+  if (p.kind === 'slack-restart' && p.actor !== BOT) return `only ${BOT} sends slack-restart (#921)`;
   if (p.ticket != null && !(Number.isInteger(p.ticket) && p.ticket > 0)) return `bad ticket ${JSON.stringify(p.ticket)}`;
-  if ((p.kind === 'restart' || p.kind === 'request' || p.kind === 'request-done' || p.kind === 'fix' || p.kind === 'rebase') && !p.ticket) return `${p.kind} needs a ticket`;
+  if ((p.kind === 'restart' || p.kind === 'request' || p.kind === 'request-done' || p.kind === 'fix' || p.kind === 'rebase' || p.kind === 'slack-restart') && !p.ticket) return `${p.kind} needs a ticket`;
   return null;
 }
 

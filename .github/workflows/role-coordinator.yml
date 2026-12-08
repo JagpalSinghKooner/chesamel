@@ -23,8 +23,11 @@ name: Coordinator
 # on a `slack-request` issue chesamel-bot opened for someone in people.json.
 # The model only judges: not a request, or the Request Channels its parts
 # belong to. The apply job replies in Slack with SLACK_BOT_TOKEN: the
-# not-a-request reply and a close as not planned, "Received", or a move to the
-# strictest part's channel (.github/agents/slack-intake.ts).
+# not-a-request reply and a close as not planned, why it stays, or a move to the
+# strictest part's channel (.github/agents/slack-intake.ts); then (#921) a
+# clarifying question or the Request Summary with its three buttons
+# (.github/agents/slack-summary.ts). The Requester's answer runs it again
+# (kind `slack-restart`).
 #
 # `refresh` (#633, ADR-0013 decision 6): the dispatcher starts it instead of a
 # `stale` ticket's Role, holding the ticket's slot. The model reads the ticket

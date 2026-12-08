@@ -185,6 +185,23 @@ async function request(n: number, workflows: Set<string>) {
   await startCoordinator(n, mode, workflows);
 }
 
+/**
+ * #921 (Q2 on #18): the `slack` job copied the Requester's answer onto their
+ * request and sent kind `slack-restart` (chesamel-bot only, payloadProblem).
+ * Only a listed person's open `slack-request` with no sub-issues runs its
+ * intake again; `needs-info` (the question) comes off first. Never
+ * `needs-human`: that waits for the Project Manager. Like every Coordinator
+ * run on open work, it isn't held by the pause switch (#632).
+ */
+async function slackRestart(n: number, workflows: Set<string>) {
+  const issue = await api<Issue>(`/issues/${n}`);
+  if ((await coordinatorFor(issue)) !== 'intake') return say(`#${n}: not restarted (it isn't an open slack-request by ${BOT} for someone in people.json, without sub-issues)`);
+  if (labels(issue).includes(NEEDS_HUMAN)) return say(`#${n}: waiting on the Project Manager (${NEEDS_HUMAN})`);
+  if (labels(issue).includes(NEEDS_INFO) && !dryRun) await removeLabel(n, NEEDS_INFO);
+  say(`#${n}: the Requester answered in Slack, so its intake runs again (#921)`);
+  await startCoordinator(n, 'intake', workflows);
+}
+
 /** Q11, decision 35: the Coordinator's whole-request check on a split parent that closed with its last child. */
 async function requestDone(parent: number, workflows: Set<string>) {
   const issue = await api<Issue>(`/issues/${parent}`);
@@ -310,6 +327,7 @@ async function main() {
     if (p.kind === 'rebase') await rebase(p.ticket!, workflows);
     if (p.kind === 'request') await request(p.ticket!, workflows);
     if (p.kind === 'request-done') await requestDone(p.ticket!, workflows);
+    if (p.kind === 'slack-restart') await slackRestart(p.ticket!, workflows);
     if (p.kind === 'merged') {
       await conflicts(workflows);
       // #632: the Coordinator's watch runs after every merged pull request.

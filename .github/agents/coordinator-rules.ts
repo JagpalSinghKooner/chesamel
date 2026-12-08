@@ -98,6 +98,7 @@ export function coordinatorMode(issue: { author: string; labels: string[]; open:
   if (!children.length) {
     if (!issue.open) return null;
     if (issue.author === PROJECT_MANAGER && issue.labels.includes(CHANGE_REQUEST)) return 'split';
+    // #921: the same mode again after the Requester answers (kind `slack-restart`) or the Project Manager does.
     if (issue.author === BOT && issue.labels.includes(SLACK_REQUEST) && issue.slackRequester === true) return 'intake';
     return null;
   }
@@ -282,6 +283,9 @@ export const MARK = {
   notRequest: '<!-- coordinator: not-a-request -->',
   taken: '<!-- coordinator: taken-in -->',
   moved: '<!-- coordinator: moved -->',
+  // #921: a clarifying question, and a Request Summary posted with its buttons.
+  slackQuestion: '<!-- coordinator: slack-question -->',
+  summary: '<!-- coordinator: request-summary -->',
 } as const;
 
 /**
