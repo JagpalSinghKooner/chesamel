@@ -8,8 +8,8 @@
 //   already has one, and sends kind `request` for it, so the dispatcher's
 //   `event` job starts the Coordinator's `intake`. No reply here: the
 //   Coordinator's judgement replies (not a request, taken in, or moved);
-// - a new top-level message anywhere else (#web-pm, #865): "Received" in its
-//   thread, as before;
+// - a new top-level message anywhere else: "Received" in its thread, as
+//   before (since #865, never in #web-pm: see the end of this list);
 // - a thread reply or a button click (#921, slack-summary.ts threadStep): on
 //   the open request whose thread it is, from its Requester only: Confirm,
 //   Change something, Cancel request or a typed "cancel" are done here, with
@@ -62,6 +62,9 @@
 //   restarts them as the Project Manager's answer would; it comes before any
 //   late-change judging (#924).
 //
+// - #865: everything from #web-pm, the Project Manager's channel, goes to
+//   slack-pm-receive.ts (webPm): no "Received", no request.
+//
 //   GITHUB_EVENT_PATH=event.json GITHUB_TOKEN=… GITHUB_REPOSITORY=owner/repo SLACK_BOT_TOKEN=… node .github/agents/slack-receive.ts
 
 import { appendFileSync, readFileSync } from 'node:fs';
@@ -92,6 +95,8 @@ import { PM_KIND, REPLY, cancelPlan, parseAction, cancelReply, carried, parseSta
 import { ATTACHMENTS_BRANCH, SKIP_PAGES, attachmentPlan, attachmentUrl, attachmentsOf, liveRequest, tooBigText, withAttachments, type KeptAttachments } from './slack-split.ts';
 import { ALREADY_DROPPED_TEXT, cancelStep, cancelledChangeComment, cancelledChangeReply, dropLate } from './slack-remind.ts';
 import { HttpError, all, api, dispatch, labels, post, removeLabel, repo, type Issue } from './github.ts';
+import { isPmChannel } from './slack-pm.ts';
+import { webPm } from './slack-pm-receive.ts';
 
 const event = JSON.parse(readFileSync(process.env.GITHUB_EVENT_PATH ?? '', 'utf8')) as { client_payload?: unknown; sender?: { login?: string } };
 const summary = (text: string) => {
@@ -650,8 +655,11 @@ if (problem) {
   summary(`## Slack message (#863)\n\nIgnored: ${problem}`);
 } else {
   const p = event.client_payload as SlackPayload;
-  const step = slackStep(p, parseChannels(readFileSync('.github/policy/channels.json', 'utf8')));
+  const channels = parseChannels(readFileSync('.github/policy/channels.json', 'utf8'));
+  // #865: #web-pm is the Project Manager's channel, never a request's.
+  const step = isPmChannel(channels, p.slack.channel) ? 'web-pm' : slackStep(p, channels);
   let outcome: string | undefined;
+  if (step === 'web-pm') outcome = await webPm(p);
   if (step === 'intake') outcome = await intake(p);
   if (step === 'received') {
     const reply = receivedReply(p);

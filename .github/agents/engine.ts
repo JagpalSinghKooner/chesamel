@@ -122,9 +122,13 @@ export const isTrusted = (login: string | undefined | null) => !!login && (TRUST
  * - `slack-check` (#950, Q1 on #19): a Slack request's pull request got a green `Agent review`; only chesamel-bot
  *   sends it, from review.yml's verdict job. `ticket` is the pull request's ticket, `message` its number, and the
  *   Coordinator checks that one pull request (mode `pr-check`).
+ * - `slack-pm-restart` (#865, ADR-0016 decision 14): the Project Manager answered a `needs-info` or `needs-human`
+ *   ticket in its #web-pm thread; only chesamel-bot sends it, from the dispatcher's `slack` job, once it has
+ *   checked the reply came from the member ID marked Project Manager in people.json, and the dispatcher restarts
+ *   the ticket exactly as their own GitHub comment's `restart` would.
  */
-export type Kind = 'ready' | 'restart' | 'merged' | 'manual' | 'freed' | 'request' | 'request-done' | 'fix' | 'rebase' | 'resume' | 'slack-restart' | 'slack-check';
-export const KINDS: readonly Kind[] = ['ready', 'restart', 'merged', 'manual', 'freed', 'request', 'request-done', 'fix', 'rebase', 'resume', 'slack-restart', 'slack-check'];
+export type Kind = 'ready' | 'restart' | 'merged' | 'manual' | 'freed' | 'request' | 'request-done' | 'fix' | 'rebase' | 'resume' | 'slack-restart' | 'slack-check' | 'slack-pm-restart';
+export const KINDS: readonly Kind[] = ['ready', 'restart', 'merged', 'manual', 'freed', 'request', 'request-done', 'fix', 'rebase', 'resume', 'slack-restart', 'slack-check', 'slack-pm-restart'];
 
 export interface Payload {
   kind: Kind;
@@ -221,8 +225,9 @@ export function payloadProblem(p: Partial<Payload> | null | undefined): string |
   if (p.kind === 'restart' && p.actor !== PROJECT_MANAGER) return `only ${PROJECT_MANAGER} restarts a ticket`;
   if (p.kind === 'slack-restart' && p.actor !== BOT) return `only ${BOT} sends slack-restart (#921)`;
   if (p.kind === 'slack-check' && p.actor !== BOT) return `only ${BOT} sends slack-check (#950)`;
+  if (p.kind === 'slack-pm-restart' && p.actor !== BOT) return `only ${BOT} sends slack-pm-restart (#865)`;
   if (p.ticket != null && !(Number.isInteger(p.ticket) && p.ticket > 0)) return `bad ticket ${JSON.stringify(p.ticket)}`;
-  if ((p.kind === 'restart' || p.kind === 'request' || p.kind === 'request-done' || p.kind === 'fix' || p.kind === 'rebase' || p.kind === 'slack-restart' || p.kind === 'slack-check') && !p.ticket) return `${p.kind} needs a ticket`;
+  if ((p.kind === 'restart' || p.kind === 'request' || p.kind === 'request-done' || p.kind === 'fix' || p.kind === 'rebase' || p.kind === 'slack-restart' || p.kind === 'slack-check' || p.kind === 'slack-pm-restart') && !p.ticket) return `${p.kind} needs a ticket`;
   if (p.kind === 'slack-check' && !/^[1-9]\d*$/.test(p.message ?? '')) return `slack-check needs the pull request's number as its message (#950)`;
   return null;
 }
