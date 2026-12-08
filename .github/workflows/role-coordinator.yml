@@ -238,6 +238,11 @@ jobs:
           allowed_bots: chesamel-bot,chesamel-maintainer,github-actions
           settings: ${{ steps.tools.outputs.settings }}
           claude_args: ${{ steps.tools.outputs.args }}
+          # #960, ADR-0016 decision 31: the Coordinator's skills, from our own
+          # copy of Matt Pocock's in main's checkout (a local path, never his
+          # repository's URL), and only its own plugin (.github/agents/skills.ts).
+          plugin_marketplaces: ./site-agents/skills/mattpocock
+          plugins: coordinator@mattpocock-copy
           prompt: |
             Read .site-agent/context.md in full before anything else, then do the job it gives you, following its rules exactly. It is the only source for the request, its children and their comments. End with the JSON answer only.
 
