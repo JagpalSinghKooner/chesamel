@@ -68,7 +68,8 @@ test.describe('the copy (#960)', () => {
   });
 
   test('records the commit it was copied from', () => {
-    expect(SKILLS_COMMIT).toMatch(/^9169c92c[0-9a-f]{32}$/);
+    // #972: the weekly check's Update moves the pin, so any full commit.
+    expect(SKILLS_COMMIT).toMatch(/^[0-9a-f]{40}$/);
     expect(readFileSync(join(COPY, 'UPSTREAM.md'), 'utf8')).toContain(SKILLS_COMMIT);
   });
 

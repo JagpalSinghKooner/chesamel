@@ -61,8 +61,9 @@ test('the counter shows from 768px, as live’s, and hides below', async ({ page
 
 test('other dark sliders keep their outlined controls', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
-  await page.goto('/');
-  // The homepage's "What's holding your business back?" steps.
+  // What We Do's delivery models. The homepage's steps took live's track
+  // alone (#1031), so they have no arrows to check.
+  await page.goto('/what-we-do/');
   const next = page.locator('[data-controls][data-look="outline"] [data-carousel-next]').first();
   await expect(next).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
   await expect(next).toHaveCSS('color', 'rgb(255, 255, 255)');

@@ -82,6 +82,7 @@ Tickets are run by Site Agents on GitHub Actions (`anthropics/claude-code-action
 
 - [Approving each pull request](docs/agents/slack/approval.md) (#950)
 - [Nothing outside the chain](docs/agents/slack/chain.md) (#962)
+- [A press too early](docs/agents/slack/early-press.md) (#941)
 - [Slack requests are grilled](docs/agents/slack/grilling.md) (#961)
 - [Handover and the Project Manager at any time](docs/agents/slack/handover.md) (#963)
 - [Intake](docs/agents/slack/intake.md) (#920)
@@ -95,7 +96,9 @@ Tickets are run by Site Agents on GitHub Actions (`anthropics/claude-code-action
 - [A Role ticket asks its Requester in the thread](docs/agents/slack/requester-question.md) (#936)
 - [One more Needs changes after a restart](docs/agents/slack/restart-round.md) (#974)
 - [Running late](docs/agents/slack/running-late.md) (#967)
+- [The weekly skills update check](docs/agents/slack/skills-update.md) (#972)
 - [Splitting, attachments, gates and progress](docs/agents/slack/split.md) (#922)
+- [Stale buttons come off](docs/agents/slack/stale-buttons.md) (#932)
 - [The Project Manager's Slack Approve on the status issue](docs/agents/slack/status-needs-you.md) (#957)
 - [Status questions](docs/agents/slack/status-questions.md) (#966)
 - [Questions, the Request Summary and cancel](docs/agents/slack/summary.md) (#921, #933)

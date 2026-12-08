@@ -49,13 +49,20 @@ interface Props {
   // "Our Other Locations" slider (#815, `shots.mjs /contact/`), whose grey
   // boxes sit side by side after the track.
   counter?: boolean;
+  // Dark boxes only. false: the track alone, across the whole row, with no
+  // arrows and no counter, as live's homepage "What's holding your business
+  // back?" steps (#1031, `shots.mjs /` at 390). The slides move by touch or
+  // mouse drag, by the arrow keys and Home and End, and to a slide that takes
+  // keyboard focus, so each slide should take focus.
+  arrows?: boolean;
   class?: string;
 }
 
-const { labelledby, label, tone = 'light', options, rowClass, orientation = 'horizontal', controls = true, look = 'outline', counter = true, class: className } = Astro.props;
+const { labelledby, label, tone = 'light', options, rowClass, orientation = 'horizontal', controls = true, look = 'outline', counter = true, arrows = true, class: className } = Astro.props;
 const dark = tone === 'dark';
 const box = dark && look === 'box';
-const showCount = !box || counter;
+const showArrows = !box || arrows;
+const showCount = showArrows && (!box || counter);
 // Light: live's sliders stop with a slide at the start, so five slides with
 // two in view have four positions, "1 / 4" (ticket 392). Embla's default centres
 // each slide, which gives five.
@@ -128,13 +135,17 @@ const arrowClass = 'size-4 rtl:-scale-x-100 group-data-[orientation=vertical]/ca
         <div aria-hidden="true" class:list={['h-0.5', box ? 'min-w-0 flex-1 bg-border-soft' : 'w-full max-w-xs bg-track-on-dark']}>
           <div class:list={['h-full transition-width duration-300', box ? 'bg-primary' : 'bg-inverse']} data-progress />
         </div>
-        <CarouselPrevious aria-label="Previous" class:list={control}>
-          {box ? <Icon name="slider-previous" class={arrowClass} data-arrow /> : <span aria-hidden="true" class="inline-block rtl:-scale-x-100 group-data-[orientation=vertical]/carousel:rotate-90" data-arrow>←</span>}
-        </CarouselPrevious>
+        {showArrows && (
+          <CarouselPrevious aria-label="Previous" class:list={control}>
+            {box ? <Icon name="slider-previous" class={arrowClass} data-arrow /> : <span aria-hidden="true" class="inline-block rtl:-scale-x-100 group-data-[orientation=vertical]/carousel:rotate-90" data-arrow>←</span>}
+          </CarouselPrevious>
+        )}
         {showCount && <p class:list={['min-w-12 text-center text-sm tabular-nums', box ? 'hidden font-medium text-slider-count-total-on-dark md:block' : 'font-semibold text-inverse']} data-slide-count />}
-        <CarouselNext aria-label="Next" class:list={control}>
-          {box ? <Icon name="slider-next" class={arrowClass} data-arrow /> : <span aria-hidden="true" class="inline-block rtl:-scale-x-100 group-data-[orientation=vertical]/carousel:rotate-90" data-arrow>→</span>}
-        </CarouselNext>
+        {showArrows && (
+          <CarouselNext aria-label="Next" class:list={control}>
+            {box ? <Icon name="slider-next" class={arrowClass} data-arrow /> : <span aria-hidden="true" class="inline-block rtl:-scale-x-100 group-data-[orientation=vertical]/carousel:rotate-90" data-arrow>→</span>}
+          </CarouselNext>
+        )}
       </div>
     ) : (
       // Live's controls (ticket 392): a 1px track across the rest of the row
@@ -226,14 +237,17 @@ const arrowClass = 'size-4 rtl:-scale-x-100 group-data-[orientation=vertical]/ca
       api.on('select', update).on('scroll', update).on('settle', update).on('reInit', update);
 
       // Reaching either end disables that button; if it had focus, focus moves
-      // to the other one rather than dropping out of the slider.
-      const [previous, next] = ['previous', 'next'].map((part) => slider.querySelector<HTMLButtonElement>(`[data-carousel-${part}]`)!);
-      api.on('select', () => {
-        requestAnimationFrame(() => {
-          if (previous.disabled && (document.activeElement === previous || document.activeElement === document.body)) next.focus();
-          else if (next.disabled && (document.activeElement === next || document.activeElement === document.body)) previous.focus();
+      // to the other one rather than dropping out of the slider. A track
+      // without arrows (#1031) has no buttons to move between.
+      const [previous, next] = ['previous', 'next'].map((part) => slider.querySelector<HTMLButtonElement>(`[data-carousel-${part}]`));
+      if (previous && next) {
+        api.on('select', () => {
+          requestAnimationFrame(() => {
+            if (previous.disabled && (document.activeElement === previous || document.activeElement === document.body)) next.focus();
+            else if (next.disabled && (document.activeElement === next || document.activeElement === document.body)) previous.focus();
+          });
         });
-      });
+      }
       // Nothing to move when every slide already fits.
       slider.querySelector<HTMLElement>('[data-controls]')!.hidden = api.scrollSnapList().length < 2;
       api.on('reInit', () => {

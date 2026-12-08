@@ -150,6 +150,7 @@ test('workflows: the forwarder and dispatcher run no pull request code, and only
     'secrets.CHESAMEL_BOT_APP_ID',
     'secrets.CHESAMEL_BOT_PRIVATE_KEY',
     'secrets.SLACK_BOT_TOKEN',
+    'secrets.SLACK_BOT_TOKEN', // #972: slack-due's skills update check
     'secrets.CHESAMEL_BOT_APP_ID',
     'secrets.CHESAMEL_BOT_PRIVATE_KEY',
     'secrets.SLACK_BOT_TOKEN',

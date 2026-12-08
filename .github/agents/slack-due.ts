@@ -58,6 +58,7 @@ import {
   ticketOf,
 } from "./engine.ts";
 import { postToSlack } from "./slack.ts";
+import { recordButtons, takeButtonsOff } from "./slack-buttons.ts";
 import {
   parsePeople,
   parseRequest,
@@ -402,8 +403,9 @@ for (const issue of [...open, ...closedLateWaiting]) {
       },
       "PATCH",
     );
+    let ts = "";
     try {
-      await postToSlack(
+      ts = await postToSlack(
         {
           ...here,
           ...(q
@@ -417,6 +419,18 @@ for (const issue of [...open, ...closedLateWaiting]) {
         `::warning::#${n}: the reminder couldn't be posted in Slack: ${(e as Error).message}`,
       );
     }
+    // #932: the reminder carries the same buttons, so they come off with the summary's (recordButtons never throws).
+    // #939: a question's or Add something's reminder is one plain line with no buttons, so nothing to record.
+    if (ts && !q)
+      await recordButtons({
+        channel: record.channel,
+        issue: n,
+        n: state!.n,
+        items: state!.items,
+        post: { ts, reminder: true },
+        token: slackToken,
+        gh: { api, post },
+      });
     await post(`/issues/${n}/comments`, {
       body: q ? waitRemindedComment(state!) : remindedComment(state!.n),
     });
@@ -430,6 +444,13 @@ for (const issue of [...open, ...closedLateWaiting]) {
       { body: withState(issue.body ?? "", dropLate(state!)) },
       "PATCH",
     );
+    // #932: the dropped summary's buttons come off.
+    await takeButtonsOff({
+      channel: record.channel,
+      issue: n,
+      state,
+      token: slackToken,
+    });
     try {
       await postToSlack({ ...here, text: DROPPED_TEXT }, slackToken);
     } catch (e) {
@@ -462,9 +483,22 @@ for (const issue of [...open, ...closedLateWaiting]) {
   }
   await post(
     `/issues/${n}`,
-    { body: withState(issue.body ?? "", { ...state!, stage: "expired" }) },
+    {
+      body: withState(issue.body ?? "", {
+        ...state!,
+        stage: "expired",
+        buttons: undefined,
+      }),
+    },
     "PATCH",
   );
+  // #932: the closed summary's buttons come off.
+  await takeButtonsOff({
+    channel: record.channel,
+    issue: n,
+    state,
+    token: slackToken,
+  });
   try {
     await postToSlack({ ...here, text: CLOSED_TEXT }, slackToken);
   } catch (e) {
