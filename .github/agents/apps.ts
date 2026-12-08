@@ -65,6 +65,8 @@ export const JOBS: Record<string, App> = {
   'dispatcher.yml:after-merge': 'bot',
   // #920: opens a slack-request issue and sends kind `request`, which starts the Coordinator.
   'dispatcher.yml:slack': 'bot',
+  // #923: reminds and closes a slack-request record; the dispatcher stays on chesamel-bot (ADR-0012 decision 6).
+  'dispatcher.yml:slack-due': 'bot',
   'policy.yml:policy': 'bot',
   'production-check.yml:green': 'bot',
   'production-check.yml:rollback': 'bot',
@@ -77,6 +79,7 @@ export const JOBS: Record<string, App> = {
   'role-content-writer.yml:report': 'bot',
   'role-content-writer.yml:work': 'bot',
   'role-coordinator.yml:apply': 'bot',
+  'role-coordinator.yml:slack-due': 'bot',
   'role-coordinator.yml:work': 'bot',
   'role-designer.yml:apply': 'bot',
   'role-designer.yml:work': 'bot',

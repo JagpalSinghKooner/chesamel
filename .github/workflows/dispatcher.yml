@@ -32,9 +32,15 @@ name: Site Agents dispatcher
 #   something, cancel), or copied onto the issue, sending kind `slack-restart`
 #   when it answers a question. Since #922 Confirm also copies the request's
 #   attachments to the `attachments` branch (Contents write) and sends kind
-#   `request` again, which starts the Coordinator's `split`. The other three jobs never run on
+#   `request` again, which starts the Coordinator's `split`. The other jobs never run on
 #   anything chesamel-slack sends, whatever its payload's actor says, so the
 #   Worker's key can start nothing else.
+# - slack-due (#923, ADR-0016 decision 22, Q3 on #18): on every other
+#   dispatcher run, whatever its kind, sends a Request Summary unanswered for
+#   24 hours its one reminder and closes one unanswered for 5 days
+#   (slack-due.ts), as chesamel-bot, with SLACK_BOT_TOKEN. No `cron:` line:
+#   the Coordinator's watch runs the same job. One `slack-due` group across
+#   both workflows, so two runs never send the same reminder.
 
 on:
   repository_dispatch:
@@ -171,6 +177,60 @@ jobs:
         env:
           STEP: fill
           GITHUB_TOKEN: ${{ github.token }}
+
+  slack-due:
+    name: Slack reminders and closing
+    if: github.event.sender.login != 'chesamel-slack[bot]'
+    concurrency:
+      group: slack-due
+      cancel-in-progress: false
+    runs-on: ubuntu-latest
+    timeout-minutes: 70 # #485: github.ts waits out GitHub's API limit
+    environment: agents
+    permissions: {}
+    steps:
+      # Comments on and closes a slack-request record, as chesamel-bot, which
+      # wrote it: every dispatcher job stays on chesamel-bot (ADR-0012 decision 6).
+      - id: token
+        uses: actions/create-github-app-token@v3
+        with:
+          app-id: ${{ secrets.CHESAMEL_BOT_APP_ID }}
+          private-key: ${{ secrets.CHESAMEL_BOT_PRIVATE_KEY }}
+          permission-issues: write
+
+      - name: API budget at the start (#433)
+        if: always() && steps.token.outputs.token != ''
+        uses: JagpalSinghKooner/chesamel/.github/actions/api-budget@main
+        with:
+          token: ${{ steps.token.outputs.token }}
+          app: ${{ steps.token.outputs.app-slug }}
+          when: start
+
+      - uses: actions/checkout@v7
+        with:
+          ref: main
+          persist-credentials: false
+          # people.json
+          sparse-checkout: |
+            .github/agents
+            .github/policy
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .node-version
+
+      - run: node .github/agents/slack-due.ts
+        env:
+          GITHUB_TOKEN: ${{ steps.token.outputs.token }}
+          SLACK_BOT_TOKEN: ${{ secrets.SLACK_BOT_TOKEN }}
+
+      - name: API budget at the end (#433)
+        if: always() && steps.token.outputs.token != ''
+        uses: JagpalSinghKooner/chesamel/.github/actions/api-budget@main
+        with:
+          token: ${{ steps.token.outputs.token }}
+          app: ${{ steps.token.outputs.app-slug }}
+          when: end
 
   slack:
     name: Slack message

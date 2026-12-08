@@ -108,7 +108,8 @@ export function coordinatorMode(
     if (issue.author === BOT && issue.labels.includes(SLACK_REQUEST) && issue.slackRequester === true) {
       // #922: a confirmed Request Summary is split into Role tickets; a cancelled request starts nothing.
       if (issue.slackStage === 'confirmed') return 'split';
-      if (issue.slackStage === 'cancelled') return null;
+      // #923: neither does one closed after 5 days with no answer (reopened by hand, it stays closed to the Coordinator).
+      if (issue.slackStage === 'cancelled' || issue.slackStage === 'expired') return null;
       // #921: the same mode again after the Requester answers (kind `slack-restart`) or the Project Manager does.
       return 'intake';
     }

@@ -36,7 +36,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import { BOT, NEEDS_HUMAN, NEEDS_INFO, PROJECT_MANAGER, READY, SLACK_REQUEST, whichCap } from './engine.ts';
 import { copyFiles, permalinkOf, postToSlack } from './slack.ts';
 import { channelById, filesFailedText, intakePlan, movedText, parseChannels, parseRequest, requestBody, type IntakeAnswer, type RequestRecord } from './slack-intake.ts';
-import { REPLY, ghSafe, parseState, slackSafe, summaryMessage, withState, type IntakeState } from './slack-summary.ts';
+import { REPLY, carried, ghSafe, parseState, slackSafe, summaryMessage, withState, type IntakeState } from './slack-summary.ts';
 import { attachmentsOf, gateOf, goAheadComment, openedText, slackChildHead } from './slack-split.ts';
 import { decideAudience, questionHead } from './audience.ts';
 import { decode, render } from './run-summary.ts';
@@ -273,7 +273,7 @@ async function intake(issue: Full, answer: IntakeAnswer, text: string) {
   const state = parseState(issue.body);
   try {
     if (state) {
-      if (state.stage === 'confirmed' || state.stage === 'cancelled') return console.log(`#${ticket} is ${state.stage}: nothing posted`);
+      if (state.stage === 'confirmed' || state.stage === 'cancelled' || state.stage === 'expired') return console.log(`#${ticket} is ${state.stage}: nothing posted`);
       if (!answer.request) return stop(`its answer says #${ticket} isn't a request, but it was already taken in, so nothing was posted (#921).`);
       return nextStep(issue, issue.body ?? '', record, state, answer, text, name(record.channel));
     }
@@ -333,7 +333,7 @@ async function nextStep(issue: Full, body: string, record: RequestRecord, state:
   const items = state?.items ?? [];
   if (answer.question) {
     const d = decideAudience(answer.question.audience, answer.question.text, true);
-    await post(`/issues/${ticket}`, { body: withState(body, { stage: d.audience === 'requester' ? 'question' : 'pm-question', n, items }) }, 'PATCH');
+    await post(`/issues/${ticket}`, { body: withState(body, { stage: d.audience === 'requester' ? 'question' : 'pm-question', n, items, ...carried(state) }) }, 'PATCH');
     await post(`/issues/${ticket}/labels`, { labels: [NEEDS_INFO] });
     if (d.audience === 'requester') {
       await postToSlack({ ...here, text: slackSafe(answer.question.text) }, token);
@@ -352,7 +352,8 @@ async function nextStep(issue: Full, body: string, record: RequestRecord, state:
   }
   const m = n + 1;
   const summaryItems = answer.requestSummary!;
-  await post(`/issues/${ticket}`, { body: withState(body, { stage: 'summary', n: m, items: summaryItems }) }, 'PATCH');
+  // #923: `at` starts the summary's 24-hour reminder and 5-day close (slack-remind.ts); who has posted carries over.
+  await post(`/issues/${ticket}`, { body: withState(body, { stage: 'summary', n: m, items: summaryItems, at: new Date().toISOString(), ...carried(state) }) }, 'PATCH');
   if (labels(issue).includes(NEEDS_INFO)) await removeLabel(ticket, NEEDS_INFO);
   await postToSlack({ ...here, ...summaryMessage(ticket, m, summaryItems) }, token);
   await comment(
