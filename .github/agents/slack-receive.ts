@@ -21,8 +21,12 @@
 //   Manager) answers as the Requester would, and is named ("Confirmed by
 //   <first name>, standing in for <first name>"); anyone else listed who
 //   types a reply is noted in the state's `posted`. Anyone else's, or a
-//   thread with no open request, is recorded only (#924 adds others'
-//   additions).
+//   thread with no open request, is recorded only.
+// - #924: a typed reply that may change the request (slack-summary.ts
+//   threadStep's `judge`) names its writer in the state and sends
+//   `slack-restart`, so the intake judges it; a request whose work is live
+//   (closed as completed, slack-split.ts liveRequest) reopens first. A late
+//   change's Confirm asks for its split, keeping the attachments already kept.
 // - #922: Confirm also keeps the request's attachments on the `attachments`
 //   branch (one over 25 MB gets the thread's link reply), writes them into the
 //   request's body, and sends kind `request` again, so the dispatcher starts
@@ -36,7 +40,7 @@ import { downloadFile, fileInfo, postToSlack } from './slack.ts';
 import { receivedReply, slackPayloadProblem, slackSummary, type SlackPayload } from './slack-rules.ts';
 import { filesFailedText, parseChannels, parsePeople, parseRequest, personOf, requestBody, requestTitle, sameMessage, sameThread, slackStep, type RequestRecord } from './slack-intake.ts';
 import { REPLY, cancelPlan, cancelReply, carried, parseState, replyComment, standInText, threadStep, withState, type IntakeState } from './slack-summary.ts';
-import { ATTACHMENTS_BRANCH, SKIP_PAGES, attachmentPlan, attachmentUrl, tooBigText, withAttachments, type KeptAttachments } from './slack-split.ts';
+import { ATTACHMENTS_BRANCH, SKIP_PAGES, attachmentPlan, attachmentUrl, attachmentsOf, liveRequest, tooBigText, withAttachments, type KeptAttachments } from './slack-split.ts';
 import { HttpError, all, api, dispatch, labels, post, repo, type Issue } from './github.ts';
 
 const event = JSON.parse(readFileSync(process.env.GITHUB_EVENT_PATH ?? '', 'utf8')) as { client_payload?: unknown; sender?: { login?: string } };
@@ -65,18 +69,32 @@ async function intake(p: SlackPayload): Promise<string> {
 
 /** #921: a thread reply or a button click, on the open request whose thread it is. */
 async function thread(p: SlackPayload): Promise<string> {
-  const open = await all<Issue>(`/issues?state=open&labels=${SLACK_REQUEST}`, 1000);
-  const issue = open.find((i) => !i.pull_request && i.user?.login === BOT && sameThread(parseRequest(i.body), p.slack.channel, p.slack.thread));
-  if (!issue) return 'recorded only: no open Slack request lives in this thread';
+  // #924: a request closed as completed (its work is live) still takes a later change, so closed records count too.
+  const records = (await all<Issue>(`/issues?state=all&labels=${SLACK_REQUEST}`, 1000)).filter(
+    (i) => !i.pull_request && i.user?.login === BOT && sameThread(parseRequest(i.body), p.slack.channel, p.slack.thread),
+  );
+  const issue = records.find((i) => i.state === 'open') ?? records.find((i) => liveRequest(i));
+  if (!issue) return 'recorded only: no open Slack request, nor one whose work is live, lives in this thread';
   const record = parseRequest(issue.body)!;
   const people = parsePeople(readFileSync('.github/policy/people.json', 'utf8'));
   // Q1 on #18: a record counts only for someone in people.json.
   if (!personOf(people, record.user)) return `recorded only: #${issue.number}'s Requester isn't in people.json`;
   const state = parseState(issue.body);
-  const step = threadStep({ issue: issue.number, open: true, requester: record.user, user: p.slack.user, state, labels: labels(issue), text: p.message, action: p.slack.action, people });
+  const live = issue.state !== 'open';
+  // #924: a confirmed request with Role tickets judges a later typed reply (decision 23).
+  const split = live || (state?.stage === 'confirmed' && !p.slack.action && (await all<Issue>(`/issues/${issue.number}/sub_issues`, 100)).length > 0);
+  const step = threadStep({ issue: issue.number, open: true, requester: record.user, user: p.slack.user, state, labels: labels(issue), text: p.message, action: p.slack.action, people, split });
   const here = { channel: record.channel, thread: record.thread };
   const n = issue.number;
   const body = issue.body ?? '';
+  // #924: its work is live, so nothing is left to cancel.
+  if (live && step.do === 'cancel') return `recorded only (#${n}): its work is live, so there is nothing to cancel`;
+  // #924: a live request reopens for anything that carries it on; a fixed reply leaves it as it is.
+  const carriesOn = (step.do === 'copy' && step.restart) || step.do === 'confirm' || step.do === 'change';
+  if (live && carriesOn) {
+    await post(`/issues/${n}`, { state: 'open' }, 'PATCH');
+    await comment(n, `<!-- slack: reopened -->\nReopened: a later reply in its Slack thread, after its work was live, may change this request (ADR-0016 decision 23, #924).`);
+  }
   // #923 (decision 26): who acted. A stand-in is named, with the Requester they stand in for.
   const actor = 'standIn' in step && step.standIn ? (personOf(people, p.slack.user)?.name ?? p.slack.user) : record.name;
   const standIn = 'standIn' in step && step.standIn ? { standIn: p.slack.user, for: record.name } : {};
@@ -93,11 +111,15 @@ async function thread(p: SlackPayload): Promise<string> {
       await postToSlack({ ...here, text: step.text }, slackToken);
       return `#${n}: replied "${step.text}"`;
     case 'copy': {
-      await comment(n, replyComment(actor, p.message));
+      // #924: a reply to judge names its writer in the state first (and notes them as having posted), so the intake knows whose it is.
+      const writer = step.judge ? (personOf(people, p.slack.user)?.name ?? p.slack.user) : actor;
+      if (step.judge) await post(`/issues/${n}`, { body: withState(body, { ...state!, judge: p.slack.user, ...(step.posted ? { posted: [...(state!.posted ?? []), p.slack.user] } : {}) }) }, 'PATCH');
+      await comment(n, replyComment(writer, p.message));
       if (step.reply) await postToSlack({ ...here, text: step.reply }, slackToken);
-      const who = step.standIn ? `${actor}'s (standing in for ${record.name})` : "the Requester's";
-      if (step.restart) await dispatch({ kind: 'slack-restart', ticket: n, actor: BOT, message: `#${n}: ${step.standIn ? 'a stand-in' : 'the Requester'} answered in Slack (#921, #923)` });
-      return `#${n}: copied ${who} reply onto the issue${step.restart ? ' and restarted its intake (slack-restart)' : ''}${step.reply ? `, replied "${step.reply}"` : ''}`;
+      const who = step.judge ? `${writer}'s` : step.standIn ? `${actor}'s (standing in for ${record.name})` : "the Requester's";
+      const why = step.judge ? `${writer} replied in Slack, which may change the request (#924)` : `${step.standIn ? 'a stand-in' : 'the Requester'} answered in Slack (#921, #923)`;
+      if (step.restart) await dispatch({ kind: 'slack-restart', ticket: n, actor: BOT, message: `#${n}: ${why}` });
+      return `#${n}: copied ${who} reply onto the issue${step.restart ? ` and restarted its intake (slack-restart${step.judge ? ', to judge it' : ''})` : ''}${step.reply ? `, replied "${step.reply}"` : ''}`;
     }
     case 'confirm': {
       const confirmed = withState(body, { ...state!, stage: 'confirmed', by: actor, ...standIn });
@@ -105,10 +127,14 @@ async function thread(p: SlackPayload): Promise<string> {
       const how = step.standIn ? `${standInText('confirm', actor, record.name)} With the Confirm button in Slack, after the 24-hour reminder went unanswered` : `Confirmed by ${record.name} with the Confirm button in Slack`;
       await comment(n, `<!-- slack: confirmed -->\nRequest Summary ${step.n}: ${how} (ADR-0016 decisions 19, 21 and 26). It is in this issue's body, and wins where it differs from the original words.`);
       await postToSlack({ ...here, text: step.standIn ? `${standInText('confirm', actor, record.name)} Thank you.` : REPLY.confirmed }, slackToken);
+      // #924: a late change's confirm keeps the attachments already kept at the first confirm.
+      const lateAgain = !!state?.late && !!attachmentsOf(body);
       // #922: the attachments are kept on the `attachments` branch, then the Coordinator splits it.
-      const kept = await keepAttachments(n, record.files, here);
-      await post(`/issues/${n}`, { body: withAttachments(confirmed, kept) }, 'PATCH');
-      await dispatch({ kind: 'request', ticket: n, actor: BOT, message: `#${n}: Request Summary confirmed in Slack, split it (#922)` });
+      const kept = lateAgain ? null : await keepAttachments(n, record.files, here);
+      if (kept) await post(`/issues/${n}`, { body: withAttachments(confirmed, kept) }, 'PATCH');
+      const message = lateAgain ? `#${n}: a late change confirmed in Slack, change its Role tickets (#924)` : `#${n}: Request Summary confirmed in Slack, split it (#922)`;
+      await dispatch({ kind: 'request', ticket: n, actor: BOT, message });
+      if (!kept) return `#${n}: late Request Summary ${step.n} confirmed; asked for its split (#924)`;
       return `#${n}: Request Summary ${step.n} confirmed; attachments kept ${kept.kept.length}, over 25 MB ${kept.tooBig.length}, failed ${kept.failed.length}; asked for the split`;
     }
     case 'change': {

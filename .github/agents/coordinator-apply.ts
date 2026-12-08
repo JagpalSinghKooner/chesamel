@@ -35,9 +35,9 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { BOT, NEEDS_HUMAN, NEEDS_INFO, PROJECT_MANAGER, READY, SLACK_REQUEST, whichCap } from './engine.ts';
 import { copyFiles, permalinkOf, postToSlack } from './slack.ts';
-import { channelById, filesFailedText, intakePlan, movedText, parseChannels, parseRequest, requestBody, type IntakeAnswer, type RequestRecord } from './slack-intake.ts';
-import { REPLY, carried, ghSafe, parseState, slackSafe, summaryMessage, withState, type IntakeState } from './slack-summary.ts';
-import { attachmentsOf, gateOf, goAheadComment, openedText, slackChildHead } from './slack-split.ts';
+import { channelById, filesFailedText, intakePlan, movedText, parseChannels, parsePeople, parseRequest, personOf, requestBody, type IntakeAnswer, type RequestRecord } from './slack-intake.ts';
+import { REPLY, additionText, carried, ghSafe, parseState, slackSafe, summaryMessage, withState, type IntakeState } from './slack-summary.ts';
+import { attachmentsOf, gateOf, goAheadComment, lateOpenedText, latePlan, openedText, rewrittenComment, slackChildHead, stricter } from './slack-split.ts';
 import { decideAudience, questionHead } from './audience.ts';
 import { decode, render } from './run-summary.ts';
 import { blockedAnswerText, blockedReason } from './required-steps.ts';
@@ -94,9 +94,10 @@ async function stop(why: string) {
  * `waitFor` (Q5 on #18) asks the Project Manager "Go ahead?" on each with `needs-info`,
  * before `ready-for-agent`, so none starts before its go-ahead.
  */
-async function open(parent: Full, tickets: NewTicket[], slack: { head: string; waitFor: ((n: number) => string) | null } | null = null) {
+async function open(parent: Full, tickets: NewTicket[], slack: { head: string; waitFor: ((n: number) => string) | null; blockers?: Full[] } | null = null) {
   const words = { number: parent.number, author: parent.user?.login ?? '', body: parent.body ?? '', changeRequest: labels(parent).includes(CHANGE_REQUEST) };
-  const parentBlockers = (await all<Full>(`/issues/${parent.number}/dependencies/blocked_by`, 200)).filter((b) => b.state === 'open');
+  // #924: a late change's tickets are also blocked by the request's tickets being built.
+  const parentBlockers = [...(await all<Full>(`/issues/${parent.number}/dependencies/blocked_by`, 200)).filter((b) => b.state === 'open'), ...(slack?.blockers ?? [])];
   const made = new Map<string, Full>();
   for (const t of inOrder(tickets)) {
     const body = slack ? `${slack.head}\n${quietMentions(t.body.trim())}\n` : childBody(words, t);
@@ -189,7 +190,9 @@ async function main() {
   const children = await all<Full>(`/issues/${ticket}/sub_issues`, 100);
   // #922: a confirmed Slack request's split names each ticket's change kind.
   const slack = mode === 'split' && parent.user?.login === BOT && labels(parent).includes(SLACK_REQUEST);
-  const parsed = parseOutput(readFileSync(file, 'utf8'), mode, children.map((c) => c.number), { slack });
+  // #924: an intake judging a later reply says whether it is an addition.
+  const judging = mode === 'intake' && parent.user?.login === BOT && !!parseState(parent.body)?.judge;
+  const parsed = parseOutput(readFileSync(file, 'utf8'), mode, children.map((c) => c.number), { slack, judging });
   if (!parsed.ok) return stop(`its answer didn't validate:\n\n${parsed.problems.map((p) => `- ${p}`).join('\n')}`);
   const { action, summary, tickets, related, audience } = parsed.output;
   const text = quietMentions(summary.trim());
@@ -200,7 +203,7 @@ async function main() {
   if (action === 'blocked') return stop(`${safe(blockedAnswerText(parsed.output.blocked!))}\n\n${safe(summary.trim())}`);
 
   // #920: the model's words can't forge a marker here either.
-  if (action === 'intake') return intake(parent, parsed.output.intake!, safe(summary.trim()));
+  if (action === 'intake') return intake(parent, parsed.output.intake!, safe(summary.trim()), children);
 
   if (action === 'ask') {
     // #176: the comment opens with its audience; until Slack (#18) the Project Manager answers both.
@@ -214,7 +217,9 @@ async function main() {
 
   const childNumbers = children.map((c) => c.number);
   if (action === 'split') {
-    if (children.length) return console.log(`#${ticket} already has sub-issues: not split again`);
+    // #924: a confirmed late change splits again, rewriting the request's Role tickets or adding to them.
+    const late = slack && !!parseState(parent.body)?.late;
+    if (children.length && !late) return console.log(`#${ticket} already has sub-issues: not split again`);
     if (slack) return slackSplit(parent, tickets, related ?? [], text);
     const { lines, opened } = await open(parent, tickets);
     const overlaps = await tellRelated(related ?? [], childNumbers, opened);
@@ -263,7 +268,7 @@ async function main() {
  * next step: the request was already taken in.
  * A refused Slack or GitHub call stops the run with needs-human, naming the error.
  */
-async function intake(issue: Full, answer: IntakeAnswer, text: string) {
+async function intake(issue: Full, answer: IntakeAnswer, text: string, children: Full[]) {
   const record = issue.user?.login === BOT ? parseRequest(issue.body) : null;
   if (!record) return stop(`#${ticket} isn't a \`${SLACK_REQUEST}\` record written by ${BOT}.`);
   if (issue.state !== 'open') return console.log(`#${ticket} is closed: nothing to take in`);
@@ -272,6 +277,8 @@ async function intake(issue: Full, answer: IntakeAnswer, text: string) {
   const name = (id: string) => channelById(channels, id)?.name ?? id;
   const state = parseState(issue.body);
   try {
+    // #924: a later reply in the thread, judged.
+    if (state?.judge && state.stage !== 'cancelled' && state.stage !== 'expired') return judgeReply(issue, record, state, answer, text, name(record.channel), children);
     if (state) {
       if (state.stage === 'confirmed' || state.stage === 'cancelled' || state.stage === 'expired') return console.log(`#${ticket} is ${state.stage}: nothing posted`);
       if (!answer.request) return stop(`its answer says #${ticket} isn't a request, but it was already taken in, so nothing was posted (#921).`);
@@ -326,10 +333,11 @@ async function intake(issue: Full, answer: IntakeAnswer, text: string) {
  *   buttons, numbered one more than the last; kept on the issue beside the
  *   original words. No Role ticket opens until it is confirmed.
  */
-async function nextStep(issue: Full, body: string, record: RequestRecord, state: IntakeState | null, answer: IntakeAnswer, text: string, channel: string) {
+async function nextStep(issue: Full, body: string, record: RequestRecord, state: IntakeState | null, answer: IntakeAnswer, text: string, channel: string, addedBy: string | null = null) {
   const token = env('SLACK_BOT_TOKEN');
   const here = { channel: record.channel, thread: record.thread };
   const n = state?.n ?? 0;
+  // #924: a late change's question keeps the confirmed summary as the current one.
   const items = state?.items ?? [];
   if (answer.question) {
     const d = decideAudience(answer.question.audience, answer.question.text, true);
@@ -355,12 +363,56 @@ async function nextStep(issue: Full, body: string, record: RequestRecord, state:
   // #923: `at` starts the summary's 24-hour reminder and 5-day close (slack-remind.ts); who has posted carries over.
   await post(`/issues/${ticket}`, { body: withState(body, { stage: 'summary', n: m, items: summaryItems, at: new Date().toISOString(), ...carried(state) }) }, 'PATCH');
   if (labels(issue).includes(NEEDS_INFO)) await removeLabel(ticket, NEEDS_INFO);
+  // #924 (decision 25): someone else's addition, for the Requester (or a stand-in) to confirm.
+  if (addedBy) await postToSlack({ ...here, text: additionText(addedBy, record.name) }, token);
   await postToSlack({ ...here, ...summaryMessage(ticket, m, summaryItems) }, token);
+  const late = state?.late ? ` It is a late change (#924): once confirmed, the request's Role tickets are rewritten if none has started, else it becomes new tickets in the same request.` : '';
+  const by = addedBy ? ` It takes in ${ghSafe(addedBy)}'s addition, for ${ghSafe(record.name)} to confirm (ADR-0016 decision 25).` : '';
   await comment(
     ticket,
-    `${MARK.summary}\nRequest Summary ${m} posted in its thread in #${channel}, with Confirm, Change something and Cancel request (ADR-0016 decisions 19 to 21). It is kept in this issue's body; no Role ticket opens until it is confirmed.\n\n${text}`,
+    `${MARK.summary}\nRequest Summary ${m} posted in its thread in #${channel}, with Confirm, Change something and Cancel request (ADR-0016 decisions 19 to 21). It is kept in this issue's body; no Role ticket opens until it is confirmed.${late}${by}\n\n${text}`,
   );
   console.log(`#${ticket}: Request Summary ${m} posted`);
+}
+
+/**
+ * #924 (decisions 23 to 25): a later reply in the request's thread, judged
+ * (the state's `judge` names who wrote it; the intake clears it):
+ * - `addition`: the next step as for any intake, a question or a revised
+ *   Request Summary listing every change. On a confirmed request with Role
+ *   tickets it is a late change (`late`, with the summary confirmed before it
+ *   kept as `prior`); someone else's addition is named, for the Requester (or
+ *   a stand-in) to confirm. The request stays in its thread (decision 24):
+ *   nothing moves, and `why` isn't posted again;
+ * - `unrelated`: "Please post that as a new request" in the thread;
+ * - `none`: nothing posted.
+ * Either of the last two closes again a request reopened for the reply once
+ * its work was live (every Role ticket closed).
+ */
+async function judgeReply(issue: Full, record: RequestRecord, state: IntakeState, answer: IntakeAnswer, text: string, channel: string, children: Full[]) {
+  const people = parsePeople(readFileSync('.github/policy/people.json', 'utf8'));
+  const who = personOf(people, state.judge!)?.name ?? 'Someone';
+  const { judge: _judged, ...rest } = state;
+  const body = issue.body ?? '';
+  if (answer.addition === 'addition') {
+    const lateNow = rest.stage === 'confirmed' && children.length > 0;
+    const next: IntakeState = lateNow ? { ...rest, late: true, prior: { n: rest.confirmedN ?? rest.n, items: rest.items, ...(rest.by ? { by: rest.by } : {}) } } : rest;
+    console.log(`#${ticket}: ${who}'s reply is an addition${lateNow ? ', a late change' : ''}`);
+    await nextStep(issue, body, record, next, answer, text, channel, state.judge === record.user ? null : who);
+    return;
+  }
+  await post(`/issues/${ticket}`, { body: withState(body, rest) }, 'PATCH');
+  if (answer.addition === 'unrelated') {
+    await postToSlack({ channel: record.channel, thread: record.thread, text: REPLY.newRequest }, env('SLACK_BOT_TOKEN'));
+    await comment(ticket, `${MARK.unrelated}\n${ghSafe(who)}'s later reply asks for something else, so its thread was told "${REPLY.newRequest}" and this request is unchanged (ADR-0016 decision 23).\n\n${text}`);
+  } else {
+    await comment(ticket, `${MARK.noChange}\n${ghSafe(who)}'s later reply changes nothing in this request, so nothing was posted (#924).\n\n${text}`);
+  }
+  if (rest.stage === 'confirmed' && children.length && children.every((c) => c.state !== 'open')) {
+    await post(`/issues/${ticket}`, { state: 'closed', state_reason: 'completed' }, 'PATCH');
+    console.log(`#${ticket}: its work is live and nothing changed, so it closes again`);
+  }
+  console.log(`#${ticket}: ${who}'s reply judged ${answer.addition}`);
 }
 
 /** #922: one reply in a Slack request's thread. A Slack error is logged, never a stop: the GitHub work is done. */
@@ -389,14 +441,24 @@ async function slackSplit(parent: Full, tickets: NewTicket[], related: Related[]
   const record = parseRequest(parent.body);
   const state = parseState(parent.body);
   if (!record || state?.stage !== 'confirmed') return stop(`#${ticket}'s Request Summary isn't confirmed, so nothing was split (#922).`);
+  // #924: a late change reads the request's Role tickets (latePlan).
+  const children = state.late ? await all<Full>(`/issues/${ticket}/sub_issues`, 100) : [];
   const channels = parseChannels(readFileSync('.github/policy/channels.json', 'utf8'));
   const name = (id: string) => channelById(channels, id)?.name ?? id;
+  const channelName = channelById(channels, record.channel)?.name ?? null;
+  // #924 (decision 24): what made an earlier split wait still counts.
   const gate = gateOf(
     tickets.map((t) => t.change!),
-    channelById(channels, record.channel)?.name ?? null,
+    channelName,
+    state.strict ?? [],
   );
+  // #924: the state first (a late change cleared, what makes it wait kept), so a re-run never splits twice.
+  const { late: _late, prior: _prior, ...settled } = state;
+  const next: IntakeState = { ...settled, ...(gate.start ? {} : { strict: [...new Set([...(state.strict ?? []), ...gate.why])] }) };
+  await post(`/issues/${ticket}`, { body: withState(parent.body ?? '', next) }, 'PATCH');
   const head = slackChildHead({ request: ticket, record, state, channelName: name, attachments: attachmentsOf(parent.body) });
   const waitFor = gate.start ? null : () => goAheadComment({ request: ticket, name: record.name, channel: name(record.channel), why: gate.why, pm: PROJECT_MANAGER });
+  if (state.late && children.length) return lateSplit(parent, tickets, related, text, children, { record, state, gate, head, waitFor, channelName });
   const { lines, opened } = await open(parent, tickets, { head, waitFor });
   const overlaps = await tellRelated(related, [], opened);
   const gateLine = gate.start
@@ -409,6 +471,59 @@ async function slackSplit(parent: Full, tickets: NewTicket[], related: Related[]
   );
   await tellThread(parent, openedText(tickets.length, gate));
   console.log(`#${ticket}: Slack request split, ${gate.start ? 'started' : 'waiting for the go-ahead'}`);
+}
+
+/**
+ * #924 (decisions 23 and 24): a confirmed late change, split (latePlan):
+ * - `rewrite` (no Role ticket started yet): the old tickets close as not
+ *   planned first, so none starts beside its replacement, then the split of
+ *   the whole revised summary opens, and each old ticket names its replacements;
+ * - `add`: the model's tickets (only what the change adds) open in the same
+ *   request, each also blocked by every ticket being built; a request reopened
+ *   once its work was live gets them with no such blocker.
+ * Stricter than before (decision 24): the new tickets wait for the go-ahead,
+ * and so does every open ticket not started yet; the thread is told why.
+ */
+async function lateSplit(
+  parent: Full,
+  tickets: NewTicket[],
+  related: Related[],
+  text: string,
+  children: Full[],
+  o: { record: RequestRecord; state: IntakeState; gate: ReturnType<typeof gateOf>; head: string; waitFor: ((n: number) => string) | null; channelName: string | null },
+) {
+  const plan = latePlan(children.map((c) => ({ number: c.number, open: c.state === 'open', labels: labels(c) })));
+  const before = gateOf([], o.channelName, o.state.strict ?? []);
+  const isStricter = stricter(o.gate, before);
+  if (plan.do === 'rewrite') {
+    for (const c of plan.close) await post(`/issues/${c}`, { state: 'closed', state_reason: 'not_planned' }, 'PATCH');
+  }
+  const blockers = plan.do === 'add' ? children.filter((c) => plan.blockers.includes(c.number)) : [];
+  const { lines, opened } = await open(parent, tickets, { head: o.head, waitFor: o.waitFor, blockers });
+  if (plan.do === 'rewrite') for (const c of plan.close) await comment(c, rewrittenComment(ticket, o.state.n, opened));
+  const heldBack: number[] = [];
+  if (plan.do === 'add' && isStricter && !o.gate.start) {
+    const gate = o.gate;
+    for (const c of children.filter((x) => plan.waiting.includes(x.number) && !labels(x).includes(NEEDS_INFO))) {
+      await comment(c.number, goAheadComment({ request: ticket, name: o.record.name, channel: o.channelName ?? o.record.channel, why: gate.why, pm: PROJECT_MANAGER }));
+      await post(`/issues/${c.number}/labels`, { labels: [NEEDS_INFO] });
+      heldBack.push(c.number);
+    }
+  }
+  const overlaps = await tellRelated(related, children.map((c) => c.number), opened);
+  const what =
+    plan.do === 'rewrite'
+      ? `Nothing had started, so the old Role tickets (${plan.close.map((c) => `#${c}`).join(', ')}) closed as not planned and these take their place:`
+      : `The change becomes ${tickets.length} new Role ticket${tickets.length > 1 ? 's' : ''} in this request${plan.blockers.length ? `, each blocked by the work being built (${plan.blockers.map((c) => `#${c}`).join(', ')})` : ''}:`;
+  const gateLine = o.gate.start
+    ? 'Content and repair only, so the new tickets start at once.'
+    : `It changes ${o.gate.why.join(', ')}, so the new tickets wait for your go-ahead with \`${NEEDS_INFO}\` and a "Go ahead?" question (Q5 on #18)${isStricter ? '. This is stricter than before, so the stricter rule applies from now on (ADR-0016 decision 24)' : ''}${heldBack.length ? `, and so do the tickets not started yet: ${heldBack.map((c) => `#${c}`).join(', ')}` : ''}.`;
+  await comment(
+    ticket,
+    `${MARK.lateSplit}\n${o.gate.start ? '' : `@${PROJECT_MANAGER}, `}Request Summary ${o.state.n}, a late change, confirmed (ADR-0016 decision 23, #924). ${what}\n\n${[...lines, ...overlaps].join('\n')}\n\n${gateLine}\n\n${text}`,
+  );
+  await tellThread(parent, lateOpenedText({ count: tickets.length, plan, gate: o.gate, stricter: isStricter }));
+  console.log(`#${ticket}: late change split (${plan.do}), ${o.gate.start ? 'started' : 'waiting for the go-ahead'}`);
 }
 
 await main();

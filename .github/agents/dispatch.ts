@@ -160,9 +160,19 @@ function slackRequester(issue: Issue): boolean {
 /** What the Coordinator should do on this issue now (#79), from its sub-issues. */
 async function coordinatorFor(issue: Issue): Promise<Mode | null> {
   const children = await all<Issue>(`/issues/${issue.number}/sub_issues`, 100);
+  const state = parseState(issue.body);
   return coordinatorMode(
     // #922: a confirmed Request Summary is split; the stage lives in the request's body (slack-summary.ts).
-    { author: issue.user?.login ?? '', labels: labels(issue), open: issue.state === 'open', slackRequester: slackRequester(issue), slackStage: parseState(issue.body)?.stage ?? null },
+    // #924: a later reply to judge, or a late change, runs it again though it has Role tickets.
+    {
+      author: issue.user?.login ?? '',
+      labels: labels(issue),
+      open: issue.state === 'open',
+      slackRequester: slackRequester(issue),
+      slackStage: state?.stage ?? null,
+      slackJudge: !!state?.judge,
+      slackLate: !!state?.late,
+    },
     children.map((c) => ({ open: c.state === 'open' })),
   );
 }
@@ -192,13 +202,15 @@ async function request(n: number, workflows: Set<string>) {
  * #921 (Q2 on #18): the `slack` job copied the Requester's answer onto their
  * request and sent kind `slack-restart` (chesamel-bot only, payloadProblem).
  * Only a listed person's open `slack-request` with no sub-issues runs its
- * intake again; `needs-info` (the question) comes off first. Never
+ * intake again, or (#924) one with Role tickets whose later reply is to be
+ * judged or whose late change is under way; `needs-info` (the question) comes off first. Never
  * `needs-human`: that waits for the Project Manager. Like every Coordinator
  * run on open work, it isn't held by the pause switch (#632).
  */
 async function slackRestart(n: number, workflows: Set<string>) {
   const issue = await api<Issue>(`/issues/${n}`);
-  if ((await coordinatorFor(issue)) !== 'intake') return say(`#${n}: not restarted (it isn't an open slack-request by ${BOT} for someone in people.json, without sub-issues)`);
+  if ((await coordinatorFor(issue)) !== 'intake')
+    return say(`#${n}: not restarted (it isn't an open slack-request by ${BOT} for someone in people.json, without sub-issues, or with a later reply to judge or a late change, #924)`);
   if (labels(issue).includes(NEEDS_HUMAN)) return say(`#${n}: waiting on the Project Manager (${NEEDS_HUMAN})`);
   if (labels(issue).includes(NEEDS_INFO) && !dryRun) await removeLabel(n, NEEDS_INFO);
   say(`#${n}: the Requester answered in Slack, so its intake runs again (#921)`);

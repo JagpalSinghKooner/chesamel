@@ -317,16 +317,48 @@ export interface IntakeAnswer {
   why?: string;
   question?: { audience: 'requester' | 'project-manager'; text: string };
   requestSummary?: SummaryItem[];
+  /**
+   * #924 (decisions 23 and 25): only when the run judges a later thread reply
+   * (the state's `judge`), and then required: `addition` (it adds to or
+   * changes this request: with exactly one of `question` and
+   * `requestSummary`, a revised summary listing every change again),
+   * `unrelated` (it asks for something else: "Please post that as a new
+   * request") or `none` (no change at all, such as thanks: nothing posted).
+   */
+  addition?: AdditionKind;
 }
 
-/** What is wrong with an answer's `intake` field, if anything. */
-export function intakeProblems(v: unknown): string[] {
+export const ADDITION_KINDS = ['addition', 'unrelated', 'none'] as const;
+export type AdditionKind = (typeof ADDITION_KINDS)[number];
+
+/**
+ * What is wrong with an answer's `intake` field, if anything. `judging`
+ * (#924): the run judges a later reply, so `addition` is required, `why` is
+ * optional (nothing moves: the request stays in its thread, decision 24) and
+ * only an addition carries a next step.
+ */
+export function intakeProblems(v: unknown, opts: { judging?: boolean } = {}): string[] {
   if (!v || typeof v !== 'object' || Array.isArray(v)) return ['intake must be an object'];
   const q = v as Record<string, unknown>;
   const problems: string[] = [];
-  const extra = Object.keys(q).filter((k) => !['request', 'channels', 'why', 'question', 'requestSummary'].includes(k));
+  const extra = Object.keys(q).filter((k) => !['request', 'channels', 'why', 'question', 'requestSummary', 'addition'].includes(k));
   if (extra.length) problems.push(`intake: unknown fields ${extra.join(', ')}`);
   if (typeof q.request !== 'boolean') problems.push('intake.request must be true or false');
+  if (opts.judging) {
+    if (!(ADDITION_KINDS as readonly unknown[]).includes(q.addition)) problems.push(`judging a later reply, intake.addition must be one of ${ADDITION_KINDS.join(', ')}`);
+    if (q.request !== true) problems.push('judging a later reply, intake.request stays true: it is the same request');
+    if (q.why !== undefined && (typeof q.why !== 'string' || q.why.length > WHY_MAX)) problems.push(`intake.why must be text of at most ${WHY_MAX} characters`);
+    if (!Array.isArray(q.channels) || !q.channels.length || q.channels.some((c) => !(STRICTEST_FIRST as readonly unknown[]).includes(c))) problems.push('intake.channels lists the Request Channel of each part, as before');
+    else if (new Set(q.channels).size !== q.channels.length) problems.push('intake.channels: a channel listed twice');
+    const asks = q.question !== undefined;
+    const sums = q.requestSummary !== undefined;
+    if (q.addition === 'addition' && asks === sums) problems.push('an addition carries exactly one of intake.question and intake.requestSummary');
+    if (q.addition !== 'addition' && (asks || sums)) problems.push(`${String(q.addition)}: no intake.question or intake.requestSummary`);
+    if (asks) problems.push(...questionProblems(q.question));
+    if (sums) problems.push(...summaryItemsProblems(q.requestSummary));
+    return problems;
+  }
+  if (q.addition !== undefined) problems.push('intake.addition is only for judging a later reply (#924)');
   if (q.request === true && (typeof q.why !== 'string' || !q.why.trim())) problems.push('a request says why, in plain words, in intake.why');
   if (typeof q.why === 'string' && q.why.length > WHY_MAX) problems.push(`intake.why is over ${WHY_MAX} characters`);
   if (q.request === false && q.why !== undefined) problems.push('not a request: no intake.why (its one reply is fixed, decision 11)');
