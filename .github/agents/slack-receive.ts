@@ -90,7 +90,7 @@ import { receivedReply, slackPayloadProblem, slackSummary, type SlackPayload } f
 import { closedRecordQuery, filesFailedText, parseChannels, parsePeople, parseRequest, personOf, requestBody, requestTitle, sameMessage, sameThread, slackStep, type RequestRecord } from './slack-intake.ts';
 import { PM_KIND, REPLY, cancelPlan, parseAction, cancelReply, carried, parseState, replyComment, standInText, threadStep, ticketsWithOpenPulls, withState, type IntakeState } from './slack-summary.ts';
 import { ATTACHMENTS_BRANCH, SKIP_PAGES, attachmentPlan, attachmentUrl, attachmentsOf, liveRequest, tooBigText, withAttachments, type KeptAttachments } from './slack-split.ts';
-import { ALREADY_DROPPED_TEXT, cancelStep, cancelledChangeComment, cancelledChangeReply, dropLate } from './slack-remind.ts';
+import { ALREADY_DROPPED_TEXT, cancelStep, cancelledChangeComment, cancelledChangeReply, dropLate, waitAnswered, waitStarts } from './slack-remind.ts';
 import { HttpError, all, api, dispatch, labels, post, removeLabel, repo, type Issue } from './github.ts';
 import { isStatusQuestion, partState, statusText } from './slack-status.ts';
 import { GO_AHEAD_MARK } from './slack-split.ts';
@@ -275,6 +275,8 @@ async function thread(p: SlackPayload): Promise<string> {
       // #924: a reply to judge names its writer in the state first (and notes them as having posted), so the intake knows whose it is.
       const writer = step.judge ? (personOf(people, p.slack.user)?.name ?? p.slack.user) : actor;
       if (step.judge) await post(`/issues/${n}`, { body: withState(body, { ...state!, judge: p.slack.user, ...(step.posted ? { posted: [...(state!.posted ?? []), p.slack.user] } : {}) }) }, 'PATCH');
+      // #939: an answer to a question or an Add something stops its clock; the intake's next step starts a new one.
+      else if (step.restart && waitAnswered(state)) await post(`/issues/${n}`, { body: withState(body, waitAnswered(state)!) }, 'PATCH');
       await comment(n, replyComment(writer, p.message));
       if (step.reply) await postToSlack({ ...here, text: step.reply }, slackToken);
       const who = step.judge ? `${writer}'s` : step.standIn ? `${actor}'s (standing in for ${record.name})` : "the Requester's";
@@ -300,7 +302,7 @@ async function thread(p: SlackPayload): Promise<string> {
     }
     case 'change': {
       // #923: a stand-in's Change something (since #961, Add something) lets their next reply restart it too (mayStandIn's `change` stage).
-      await post(`/issues/${n}`, { body: withState(body, { ...state!, stage: 'change', standIn: undefined, for: undefined, ...standIn }) }, 'PATCH');
+      await post(`/issues/${n}`, { body: withState(body, { ...state!, stage: 'change', standIn: undefined, for: undefined, ...standIn, ...waitStarts() }) }, 'PATCH');
       const who = step.standIn ? `${actor}, standing in for ${record.name} after the 24-hour reminder went unanswered (decision 26),` : record.name;
       await comment(n, `<!-- slack: change -->\n${who} pressed Add something on Request Summary ${step.n} (#961). Their next reply in the thread restarts the Coordinator for a revised summary (ADR-0016 decision 20).`);
       await postToSlack({ ...here, text: named('change', REPLY.changeAsk) }, slackToken);
