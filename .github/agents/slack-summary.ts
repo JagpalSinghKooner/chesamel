@@ -137,8 +137,10 @@ export interface IntakeState {
    * request's Preview of `sha` and was asked "What should be different?"; their
    * next typed reply answers it. `escalated`: it was the request's second, so
    * it went to the Project Manager and the reply starts no fix round.
+   * #953: `by` is the stand-in (Slack member ID) who pressed it after the
+   * Preview's 24-hour reminder (decision 26); their reply answers it too.
    */
-  changes?: { pr: number; sha: string; escalated?: true };
+  changes?: { pr: number; sha: string; escalated?: true; by?: string };
 }
 
 /** #924: the change kinds that make a request wait (slack-split.ts WAITING_KINDS; kept here so this file imports no other). */
@@ -231,6 +233,7 @@ export function parseState(body: string | null | undefined): IntakeState | null 
   if (c !== undefined) {
     if (!c || typeof c !== 'object' || !Number.isInteger(c.pr) || c.pr < 1 || typeof c.sha !== 'string' || !/^[0-9a-f]{40}$/.test(c.sha)) return null;
     if (c.escalated !== undefined && c.escalated !== true) return null;
+    if (c.by !== undefined && (typeof c.by !== 'string' || !c.by)) return null;
   }
   return {
     stage: q.stage as Stage,
@@ -247,7 +250,7 @@ export function parseState(body: string | null | undefined): IntakeState | null 
     ...(p ? { prior: { n: p.n, items: p.items, ...(p.by ? { by: p.by } : {}) } } : {}),
     ...(q.confirmedN ? { confirmedN: q.confirmedN } : {}),
     ...(q.strict?.length ? { strict: [...q.strict] } : {}),
-    ...(c ? { changes: { pr: c.pr, sha: c.sha, ...(c.escalated ? { escalated: true as const } : {}) } } : {}),
+    ...(c ? { changes: { pr: c.pr, sha: c.sha, ...(c.escalated ? { escalated: true as const } : {}), ...(c.by ? { by: c.by } : {}) } } : {}),
   };
 }
 
@@ -354,7 +357,7 @@ export type ThreadStep =
   | { do: 'confirm'; n: number; standIn?: boolean }
   | { do: 'change'; n: number; standIn?: boolean }
   | { do: 'cancel'; standIn?: boolean }
-  | { do: 'needs-changes'; pr: number; sha: string; escalated: boolean };
+  | { do: 'needs-changes'; pr: number; sha: string; escalated: boolean; standIn?: boolean };
 
 /** A Project Manager in people.json (ADR-0016 decision 6): they may stand in without having posted in the thread. */
 export const PM_KIND = 'Project Manager';
@@ -404,6 +407,13 @@ export function threadStep(p: {
   const standIn = mayStandIn({ user: p.user, requester: p.requester, state: p.state, people });
   // #924: a typed reply judged as a possible late change once the request has Role tickets.
   const lateJudged = !p.action && !isCancel(p.text) && p.state?.stage === 'confirmed' && !!p.split;
+  // #952 (Q3 on #19): the next typed reply after Needs changes answers "What should be different?":
+  // the Requester's, or since #953 the stand-in's who pressed it (decision 26).
+  const pending = p.state?.changes;
+  const answers = !!pending && (p.user === p.requester || (!!pending.by && p.user === pending.by && people.some((x) => x.slack === p.user)));
+  if (pending && answers && !p.action && !isCancel(p.text) && p.state?.stage !== 'cancelled' && p.state?.stage !== 'expired') {
+    return { do: 'needs-changes', pr: pending.pr, sha: pending.sha, escalated: !!pending.escalated, ...(p.user !== p.requester ? { standIn: true } : {}) };
+  }
   if (p.user !== p.requester && !standIn) {
     const listed = people.some((x) => x.slack === p.user);
     const isNew = !!p.state && !(p.state.posted ?? []).includes(p.user);
@@ -412,11 +422,6 @@ export function threadStep(p: {
     // #923: a typed reply from someone listed counts as having posted in the thread (decision 26).
     if (listed && !p.action && isNew) return { do: 'posted' };
     return { do: 'ignore', why: "not the request's Requester, nor an allowed stand-in (#923)" };
-  }
-  // #952 (Q3 on #19): the Requester's next typed reply after Needs changes answers "What should be different?".
-  const pending = p.state?.changes;
-  if (pending && p.user === p.requester && !p.action && !isCancel(p.text) && p.state?.stage !== 'cancelled' && p.state?.stage !== 'expired') {
-    return { do: 'needs-changes', pr: pending.pr, sha: pending.sha, escalated: !!pending.escalated };
   }
   // #924 (decision 23): the Requester's later reply on a request with Role tickets.
   if (lateJudged) return { do: 'copy', restart: true, judge: true };
