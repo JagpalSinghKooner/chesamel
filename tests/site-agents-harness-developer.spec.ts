@@ -15,7 +15,8 @@ test('harness developer: the Developer’s commands, minus opening a pull reques
   const { allowed, banned } = harnessDeveloperTools(630);
   // The push job opens the pull request and pushes the branch, never the model.
   expect(allowed).not.toContain('Bash(gh pr create:*)');
-  for (const a of dev.allowed.filter((a) => a !== 'Bash(gh pr create:*)')) expect(allowed).toContain(a);
+  // #969: its own skills in place of the Developer's (tests/site-agents-skills.spec.ts).
+  for (const a of dev.allowed.filter((a) => a !== 'Bash(gh pr create:*)' && !a.startsWith('Skill('))) expect(allowed).toContain(a);
   expect(allowed).toContain('Bash(gh pr edit:*)'); // a fix run edits the body in place (#337)
   expect(banned).toContain('Bash(git push:*)');
   for (const b of dev.banned) expect(banned).toContain(b);
@@ -58,7 +59,8 @@ test('role-harness-developer.yml is role-developer.yml with the Role swapped, a 
       .replace(/\n {6}# #24 item 6:[\s\S]*?(?=\n {6}- name: API budget at the end)/, '')
       .replace(" && needs.push.result == 'success'", '')
       .split('\n')
-      .filter((l) => !/^\s+ROLE: (developer|harness-developer)$/.test(l) && !/^\s+- name: (Developer|Harness Developer)$/.test(l) && !/^ {4}needs: /.test(l))
+      // #969: each Role installs its own plugin.
+      .filter((l) => !/^\s+ROLE: (developer|harness-developer)$/.test(l) && !/^\s+- name: (Developer|Harness Developer)$/.test(l) && !/^ {4}needs: /.test(l) && !/^ {10}plugins: (developer|harness-developer)@mattpocock-copy$/.test(l))
       .join('\n');
   expect(body(h)).toBe(body(yml('role-developer.yml')));
   expect(h).toContain('timeout-minutes: 120');

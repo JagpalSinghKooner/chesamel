@@ -2,6 +2,8 @@
 
 Decided by the Project Manager on 5 Dec 2026 in a Deciding window ("Decider"), Q1 to Q8 on #430. Amends ADR-0009 (the bootstrap exception, decision 13's rule paths, who merges) and ADR-0010 (decision 3's "changing or deleting one still waits").
 
+Amended by ADR-0017 (8 Dec 2026): a local window may build tickets in parallel, each in its own subagent and worktree, claimed with `ready-for-agent` off.
+
 ## Why
 
 Nothing moved unless the Project Manager was at the desk: each local window needed a pasted prompt, and agent pull requests waited for their tap. Facts checked on 5 Dec (#430):

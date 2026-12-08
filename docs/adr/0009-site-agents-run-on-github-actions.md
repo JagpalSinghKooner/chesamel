@@ -4,6 +4,8 @@ Amended by ADR-0011 (5 Dec 2026): the bootstrap exception is narrowed to gate ti
 
 Amended by ADR-0012 (5 Dec 2026): four Apps instead of two (decision 26): `chesamel-reader` holds local windows' reads and `chesamel-ops` the status, Diary and Consolidation-read jobs; local windows use `chesamel-bot` only to write (decision 15).
 
+Amended by ADR-0017 (8 Dec 2026): a local window, with the Project Manager present, may build tickets in parallel; each is still published as a `chesamel-bot` pull request through the same five checks.
+
 Decided by the Project Manager on 29 Nov 2026, given directly to the coordinator and in deciding chats the same day. Narrows ADR-0004 a little until Slack exists, and sets when Diaries and Consolidation (ADR-0003) start. Decision 18 reverses ADR-0008's "going live no longer waits for the Site Agent team". The research behind it (claude-code-action, GitHub Apps, auto-merge, rulesets, environments, issue dependencies) was done the same day.
 
 Why, in the Project Manager's words: one chat was doing the deciding, the running and the remembering, and that was wrong.
