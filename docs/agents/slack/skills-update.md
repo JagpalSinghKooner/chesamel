@@ -1,5 +1,7 @@
 # The weekly skills update check
 
+Once a week, on the dispatcher's `slack-due` runs (no `cron:` line), a check compares the copy with his repository and asks in `#web-pm` "Update?" with **Update** (a pull request refreshing the copy, waiting for the Project Manager's GitHub approval) and **Skip** (#972, `docs/agents/slack/skills-update.md`).
+
 #972, ADR-0016 decision 31: "have a way to check periodically if there is an update then ping me on Slack to ask to update it or not".
 
 Our copy of Matt Pocock's skills is in `site-agents/skills/mattpocock/` (#960), pinned to the commit in its `UPSTREAM.md` and in `SKILLS_COMMIT` in `.github/agents/skills.ts`.

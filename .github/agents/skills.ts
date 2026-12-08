@@ -15,6 +15,17 @@ export const SKILLS_MARKETPLACE = 'mattpocock-copy';
 /** The commit the copy was taken from (UPSTREAM.md). */
 export const SKILLS_COMMIT = '9169c92c5e536f285f006f878095963b4afc675e';
 
+/**
+ * `implement`'s file in our copy. Its `disable-model-invocation: true` closes
+ * it to the Skill tool, so the builders' run rules have mode `build` read this
+ * file with the Read tool (#969). Kept so, not started as a slash command
+ * (#1010): a slash command would have to open the workflow's prompt in mode
+ * `build` alone, and its text (fetch the ticket from the tracker, run the
+ * whole suite, call `code-review`) would lead the run ahead of the context
+ * file and our run rules. Tests in tests/site-agents-implement-read.spec.ts.
+ */
+export const IMPLEMENT_SKILL_FILE = 'site-agents/skills/mattpocock/skills/engineering/implement/SKILL.md';
+
 /** The Developer's and Harness Developer's shared skills (decision 31). */
 const BUILDER_SKILLS = ['implement', 'tdd', 'diagnosing-bugs', 'codebase-design', 'pr'] as const;
 
