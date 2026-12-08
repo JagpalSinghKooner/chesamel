@@ -565,6 +565,7 @@ jobs:
     permissions:
       checks: read # the head's Agent review
       pull-requests: read # its files and reviews
+      issues: read # #970: its ticket, to know an undo, and its comments, for the Project Manager's press
     steps:
       - uses: actions/checkout@v7
         with:

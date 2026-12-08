@@ -425,7 +425,7 @@ test.describe("slack-live.ts tells the thread once", () => {
     const r = runScript('slack-live.ts', [...base, { match: '/issues/77/comments', body: [] }], env);
     expect(r.status, r.out).toBe(0);
     const writes = r.calls.filter((c) => c.method !== 'GET');
-    expect(writes.map((c) => (c.url.includes('slack.com') ? 'slack' : c.url.replace(/^.*\/repos\/o\/r/, ''))), r.out).toEqual(['/issues/77/comments', 'slack']);
+    expect(writes.map((c) => (c.url.includes('slack.com') ? 'slack' : c.url.replace(/^.*\/repos\/o\/r/, ''))), r.out).toEqual(['/issues/77/comments', 'slack', 'slack']); // #970: then the It's live item with Undo in #web-pm
     expect(JSON.parse(writes[0].body).body.startsWith(PR_MARK.live(SHA))).toBe(true);
     const msg = JSON.parse(writes[1].body);
     expect(msg.text).toBe(liveText('Home page heading', 'https://chesamel.pages.dev'));
