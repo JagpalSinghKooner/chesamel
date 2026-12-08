@@ -21,7 +21,10 @@
 // workflow's `request-done` job to start the whole-request check.
 // A cap, a failed run, an answer that doesn't validate or edits that don't
 // apply add `needs-human`, keeping `stale`. #322: the usage limit waits and
-// runs the refresh again, keeping the slot.
+// runs the refresh again, keeping the slot. #845: so does a model job that
+// failed on GitHub's API limit (#569), or whose time cap cut off github.ts's
+// wait for the reset (#739), through waitForApiLimit with `reason: github-api`,
+// sharing the 3-wait cap, as coordinator-apply.ts does for the other modes.
 //
 //   GITHUB_TOKEN=… GITHUB_REPOSITORY=owner/repo TICKET=123 RESULT=success OUTPUT_FILE=answer/answer.json node .github/agents/refresh-apply.ts
 
@@ -29,7 +32,8 @@ import { appendFileSync, existsSync, readFileSync } from 'node:fs';
 import { BOT, IN_PROGRESS, NEEDS_HUMAN, NEEDS_INFO, PROJECT_MANAGER, READY, whichCap } from './engine.ts';
 import { COORDINATOR_TIMEOUT_MINUTES } from './coordinator-rules.ts';
 import { decode, render } from './run-summary.ts';
-import { waitForLimit, waitsSoFar } from './usage-limit-github.ts';
+import { waitForApiLimit, waitForLimit, waitsSoFar } from './usage-limit-github.ts';
+import { MODEL_JOBS } from './usage-limit.ts';
 import { all, api, labels, post, removeLabel, type Issue } from './github.ts';
 import { duplicateSkip, keeperOf, type IssueFacts } from './watch-rules.ts';
 import { closeSplitParent, requestDoneOutput } from './parent-close.ts';
@@ -126,7 +130,21 @@ async function main() {
   if (limit.do === 'wait') return say(`#${ticket}: waits for the usage limit, keeping its slot`);
   if (limit.do === 'escalate') return stop(limit.why);
   const cap = whichCap(env('CAP'), env('RESULT'), Number(env('MINUTES') || 0), COORDINATOR_TIMEOUT_MINUTES);
+  // #845: GitHub's API limit waits as the other Coordinator modes do (#569, #739), keeping the slot and `stale`.
+  const apiLimitRun = { waits: waitsSoFar(env('WAITS')), workflow: 'role-coordinator.yml', subject: ticket, mode: 'refresh', who: `The Coordinator's refresh of #${ticket}`, commentOn: [ticket], run, workJob: MODEL_JOBS.coordinator };
+  // A time cap that cut off github.ts's wait for the reset (#739).
+  if (cap === 'time') {
+    const apiLimit = await waitForApiLimit({ ...apiLimitRun, timeCap: true });
+    if (apiLimit.do === 'wait') return say(`#${ticket}: waits for GitHub's API limit, keeping its slot`);
+    if (apiLimit.do === 'escalate') return stop(apiLimit.why);
+  }
   if (cap) return stop(cap === 'turns' ? 'it hit the turn cap (80, Q62).' : `it hit the time cap (${COORDINATOR_TIMEOUT_MINUTES} minutes, Q62).`);
+  // A model job that failed on GitHub's API limit (#569, as a builder's does, #435).
+  if (env('RESULT') === 'failure') {
+    const apiLimit = await waitForApiLimit(apiLimitRun);
+    if (apiLimit.do === 'wait') return say(`#${ticket}: waits for GitHub's API limit, keeping its slot`);
+    if (apiLimit.do === 'escalate') return stop(apiLimit.why);
+  }
   if (env('RESULT') !== 'success') return stop('it failed before it answered.');
   const file = env('OUTPUT_FILE');
   if (!file || !existsSync(file)) return stop('it gave no answer.');
