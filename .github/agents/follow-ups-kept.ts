@@ -9,8 +9,17 @@
 // loss is an earlier item with no match afterwards, or a match that lost its
 // `existing: #n`. Any other change (a reworded `what`) passes. An earlier line
 // that doesn't parse as an item is not compared.
+//
+// #977 (follow-up from #953): a loss the Project Manager already answered
+// passes. It is answered when one of chesamel-bot's "Question for the Project
+// Manager" comments on the ticket is about a follow-up and names the item's
+// `where`, and a Project Manager comment comes after it (unansweredLosses()).
+// Without that, #953's fix round dropped an item as the Project Manager had
+// answered and was stopped anyway, so they confirmed it a second time.
 
 import { followUpsSection, parseLine, type FollowUp } from './follow-ups.ts';
+import { BOT, PROJECT_MANAGER } from './engine.ts';
+import { TOP_LINE } from './audience.ts';
 
 function items(body: string | null | undefined): { line: string; item: FollowUp }[] {
   const section = followUpsSection(body);
@@ -26,15 +35,42 @@ function items(body: string | null | undefined): { line: string; item: FollowUp 
 
 const key = (f: FollowUp) => `${f.where.trim()}\u0000${f.source.trim()}`;
 
+function lost(before: string | null | undefined, after: string | null | undefined) {
+  const later = items(after);
+  return items(before).filter(({ item }) => {
+    const matches = later.filter((l) => key(l.item) === key(item));
+    if (!matches.length) return true;
+    return item.existing !== null && matches.every((m) => m.item.existing === null);
+  });
+}
+
 /** The earlier body's follow-up lines the later body lost, as they were written. */
 export function lostFollowUps(before: string | null | undefined, after: string | null | undefined): string[] {
-  const later = items(after);
-  return items(before)
-    .filter(({ item }) => {
-      const matches = later.filter((l) => key(l.item) === key(item));
-      if (!matches.length) return true;
-      return item.existing !== null && matches.every((m) => m.item.existing === null);
-    })
+  return lost(before, after).map(({ line }) => line);
+}
+
+export interface TicketComment {
+  user: { login: string } | null;
+  created_at: string;
+  body: string;
+}
+
+const isQuestion = (c: TicketComment) =>
+  c.user?.login === BOT && c.body.trim().split('\n')[0].trim() === TOP_LINE['project-manager'] && /follow-?ups?\b/i.test(c.body);
+
+/** #977: the item was asked about in a Project Manager question on the ticket, and they answered after it. */
+function answered(item: FollowUp, comments: TicketComment[]): boolean {
+  const where = item.where.trim();
+  if (!where) return false;
+  return comments.some(
+    (q) => isQuestion(q) && q.body.includes(where) && comments.some((a) => a.user?.login === PROJECT_MANAGER && a.created_at > q.created_at),
+  );
+}
+
+/** lostFollowUps(), less the losses the Project Manager already answered on the ticket (#977). */
+export function unansweredLosses(before: string | null | undefined, after: string | null | undefined, ticketComments: TicketComment[]): string[] {
+  return lost(before, after)
+    .filter(({ item }) => !answered(item, ticketComments))
     .map(({ line }) => line);
 }
 

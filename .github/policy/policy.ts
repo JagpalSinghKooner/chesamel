@@ -114,6 +114,14 @@ export interface PolicyInput {
    * it, never their list (PM_ONLY_PATHS). Left out, it is null.
    */
   slackPmApproved?: string | null;
+  /**
+   * #970 (ADR-0016 decision 34): the pull request's ticket undoes merged pull
+   * request `pr` (its first line's `slack-undo` marker, slack-undo.ts), so it
+   * waits for the Project Manager's own Approve press in Slack on its head;
+   * `approvedBy` is the first name on that record (pmApprovedBy()), or null.
+   * Left out (or null), it is no undo.
+   */
+  slackUndo?: { pr: number; approvedBy: string | null } | null;
 }
 
 export interface Failure {
@@ -466,6 +474,17 @@ export function evaluate(input: PolicyInput): PolicyResult {
     });
   }
 
+  // #970 (ADR-0016 decision 34, Pre-settled on #970): an undo of a live change
+  // waits for the Project Manager's own Approve press in #web-pm on the head
+  // (the #951 record). Neither a green `Agent review` nor their GitHub approval
+  // stands in for it; their list still needs that GitHub approval too (above).
+  if (input.slackUndo && !input.slackUndo.approvedBy && input.author !== PROJECT_MANAGER) {
+    failures.push({
+      rule: 'slack-pm-approval',
+      message: `Undoes pull request #${input.slackUndo.pr}, so it waits for the Project Manager's own Approve press on its item in #web-pm, on the current head commit (${input.headSha.slice(0, 7)}) (ADR-0016 decision 34, #970). Nothing here needs fixing; the press runs this check again, and a later push needs a fresh Approve.`,
+    });
+  }
+
   // #962 (ADR-0016 decision 30, Q21): nothing outside the chain. A Slack
   // request's pull request merges only once the request was grilled and
   // confirmed with That's everything, start; otherwise it waits for the
@@ -489,6 +508,8 @@ export function evaluate(input: PolicyInput): PolicyResult {
     approvalOnly: failures.length > 0 && failures.every((f) => WAITING.includes(f.rule)),
     ...(input.slack ? { slackApprovedBy: input.slack.approvedBy } : {}),
     ...(input.slack?.pm ? { slackPmApprovedBy: input.slack.pm.approvedBy } : {}),
+    // #970: an undo names the Project Manager's press too.
+    ...(input.slackUndo?.approvedBy ? { slackPmApprovedBy: input.slackUndo.approvedBy } : {}),
   };
 }
 

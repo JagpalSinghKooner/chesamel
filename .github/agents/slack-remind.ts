@@ -135,8 +135,9 @@ export const CANCELLED_CHANGE_MARK = '<!-- slack: late-change-cancelled -->';
  * the Requester a stand-in acted for, and `pm` (the Project Manager's login,
  * when the change's question was waiting for them) tells them it no longer does.
  */
-export function cancelledChangeComment(n: number, back: number, by: string, standInFor: string | null, pm: string | null = null): string {
-  const who = standInFor ? `${by}, standing in for ${standInFor} after the 24-hour reminder went unanswered (decision 26),` : by;
+export function cancelledChangeComment(n: number, back: number, by: string, standInFor: string | null, pm: string | null = null, why = 'after the 24-hour reminder went unanswered (decision 26)'): string {
+  // #963: `why` names the Project Manager's standing in at any time (slack-handover.ts standInWhy).
+  const who = standInFor ? `${by}, standing in for ${standInFor} ${why},` : by;
   const asked = pm ? `\n\n@${pm}, the question this change asked you no longer waits for an answer.` : '';
   return `${CANCELLED_CHANGE_MARK}\n${who} cancelled Request Summary ${n}, a late change, in Slack, so only the change is dropped: the request keeps Request Summary ${back}, confirmed before it, and its Role tickets carry on (ADR-0016 decisions 13 and 23, #944).${asked}`;
 }

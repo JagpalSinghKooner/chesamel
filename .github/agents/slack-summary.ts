@@ -459,11 +459,17 @@ export const PM_KIND = 'Project Manager';
  * Requester moves the stage on), and only someone in people.json who has
  * posted in the thread, or the Project Manager. A stand-in who pressed Change
  * something may also give the reply that asks for (`standIn` on the `change`
- * stage). Never the Requester themselves, who always may.
+ * stage). Never the Requester themselves, who always may. Since #963
+ * (decision 32) the Project Manager may press That's everything, start, Add
+ * something or Cancel request (#961's one button set) at any time, or type
+ * "cancel" (`act`); their other typed replies stay a listed person's (judged
+ * as an addition, decision 25), unless they pressed Add something themselves.
  */
-export function mayStandIn(p: { user: string; requester: string; state: IntakeState | null; people: { slack: string; kind: string }[] }): boolean {
+export function mayStandIn(p: { user: string; requester: string; state: IntakeState | null; people: { slack: string; kind: string }[]; act?: boolean }): boolean {
   if (p.user === p.requester) return false;
   const person = p.people.find((x) => x.slack === p.user);
+  // #963 (decision 32): the Project Manager's button or typed cancel, at any time, with no reminder first.
+  if (person?.kind === PM_KIND && p.act) return true;
   const s = p.state;
   if (!person || !s) return false;
   const reminderUnanswered = s.stage === 'summary' && !!s.reminded;
@@ -496,7 +502,7 @@ export function threadStep(p: {
 }): ThreadStep {
   if (!p.open) return { do: 'ignore', why: `#${p.issue} is closed` };
   const people = p.people ?? [];
-  const standIn = mayStandIn({ user: p.user, requester: p.requester, state: p.state, people });
+  const standIn = mayStandIn({ user: p.user, requester: p.requester, state: p.state, people, act: !!p.action || isCancel(p.text) });
   // #924: a typed reply judged as a possible late change once the request has Role tickets.
   const lateJudged = !p.action && !isCancel(p.text) && p.state?.stage === 'confirmed' && !!p.split;
   // #952 (Q3 on #19): the next typed reply after Needs changes answers "What should be different?":
