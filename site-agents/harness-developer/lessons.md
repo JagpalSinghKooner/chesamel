@@ -33,3 +33,51 @@ When a workflow turns a run's output (test titles, error messages, logs) into a 
 
 From: [2026-12-07-review-send-back-794-pr808-r6223582095](diary/2026-12-07-review-send-back-794-pr808-r6223582095.md) (Consolidation 2026-12-07).
 <!-- /lesson -->
+
+<!-- lesson 2026-12-08 L2 -->
+### Make every Follow-ups item buildable
+
+Before you push, read each `## Follow-ups` item as the script and the next Role will read it. No field may hold a `|` character, because it splits the fields and the item opens nothing. Write "or" instead. Its `where` must be inside the scope of the Role it names (`site-agents/scopes.json`). The Harness Developer never writes `docs/adr/**` or `GLOSSARY.md`, so a ticket asking for that would stop at once. Work only the Decider or the Project Manager can do goes in `## For the Project Manager` or the handoff, not in Follow-ups.
+
+From: [2026-12-07-review-send-back-869-pr881-r6229443012](diary/2026-12-07-review-send-back-869-pr881-r6229443012.md), [2026-12-08-review-send-back-953-pr975-r6240121816](diary/2026-12-08-review-send-back-953-pr975-r6240121816.md), [2026-12-08-pm-comment-953-c7517016070](diary/2026-12-08-pm-comment-953-c7517016070.md) (Consolidation 2026-12-08).
+<!-- /lesson -->
+
+<!-- lesson 2026-12-08 L3 -->
+### Build every settled answer, order included
+
+Before you build, list every Settled decision and every answer the Project Manager gave in the comments. Check each one against your diff before you push. That includes what a reply must say to a person (for example "the thread says why") and any order ("built after #962"). When an answer says to build after another ticket, check that ticket has merged (`git log origin/main --oneline --grep='#<n>'`). If it hasn't, stop with `needs-info` rather than build first. Arguing that a textual merge would be clean doesn't meet an order the Project Manager set.
+
+From: [2026-12-08-review-send-back-920-pr926-r6235210243](diary/2026-12-08-review-send-back-920-pr926-r6235210243.md), [2026-12-08-review-send-back-927-pr997-r6243631370](diary/2026-12-08-review-send-back-927-pr997-r6243631370.md) (Consolidation 2026-12-08).
+<!-- /lesson -->
+
+<!-- lesson 2026-12-08 L4 -->
+### Name any step past a settled answer
+
+When your code does more than a settled answer's literal words allow, say so in the handoff's Settled during work and in `## For the Project Manager`. That covers a restart path for more people, auto-merge in a new case, or a button allowed at a new time. Name the answer it widens and why the ticket needs it. The Project Manager approves from the body, so a widening that isn't named is approved unseen. One that is named can be confirmed or refused in a sentence.
+
+From: [2026-12-08-review-send-back-924-pr943-r6237315448](diary/2026-12-08-review-send-back-924-pr943-r6237315448.md), [2026-12-08-pm-comment-924-c7512014226](diary/2026-12-08-pm-comment-924-c7512014226.md), [2026-12-08-review-send-back-1008-pr1013-r6245943900](diary/2026-12-08-review-send-back-1008-pr1013-r6245943900.md), [2026-12-08-review-send-back-963-pr996-r6245353877](diary/2026-12-08-review-send-back-963-pr996-r6245353877.md) (Consolidation 2026-12-08).
+<!-- /lesson -->
+
+<!-- lesson 2026-12-08 L5 -->
+### Keep the Project Manager section to three sentences
+
+Before you push, count the sentences in `## For the Project Manager`. Write one sentence on what changes for them, one on anything they must do by hand, and one on what could go wrong. Merge or cut the rest. Case-by-case detail (each stage, each channel, each reading) goes in the handoff, not here. Six or seven short sentences still get the pull request sent back.
+
+From: [2026-12-08-review-send-back-924-pr943-r6237315448](diary/2026-12-08-review-send-back-924-pr943-r6237315448.md), [2026-12-08-review-send-back-920-pr926-r6235210243](diary/2026-12-08-review-send-back-920-pr926-r6235210243.md), [2026-12-08-review-send-back-953-pr975-r6240121816](diary/2026-12-08-review-send-back-953-pr975-r6240121816.md) (Consolidation 2026-12-08).
+<!-- /lesson -->
+
+<!-- lesson 2026-12-08 L6 -->
+### Read your prose-doc diff word by word
+
+After editing `AGENTS.md`, `docs/agents/handoff.md` or any shared doc, read `git diff --word-diff origin/main...HEAD -- <file>`. Check that you added only your new text and that no passage now appears twice. Then grep those docs for sentences stating the rule your change ends (for example "until the reminder") and rewrite each one. When you merge main, move or update any paragraph main added that your ticket covers. A doc every Role loads must describe the system once and as it now is.
+
+From: [2026-12-08-review-send-back-963-pr996-r6245353877](diary/2026-12-08-review-send-back-963-pr996-r6245353877.md), [2026-12-08-review-send-back-963-pr996-r6246094113](diary/2026-12-08-review-send-back-963-pr996-r6246094113.md), [2026-12-08-review-send-back-1008-pr1013-r6245943900](diary/2026-12-08-review-send-back-1008-pr1013-r6245943900.md) (Consolidation 2026-12-08).
+<!-- /lesson -->
+
+<!-- lesson 2026-12-08 L7 -->
+### Make sure a test loads what you changed
+
+A spec that reads a script's source as text passes even when the script can't load. A duplicate import is a SyntaxError that stops a whole workflow job. For every `.github/agents/` script you change, make sure a spec you run imports it. If none does, add one. A test that guards a limit must fail on the change it guards against. Set its threshold to today's value, not a looser one, so any growth fails.
+
+From: [2026-12-08-review-send-back-966-pr993-r6244238952](diary/2026-12-08-review-send-back-966-pr993-r6244238952.md), [2026-12-08-review-send-back-1008-pr1013-r6245943900](diary/2026-12-08-review-send-back-1008-pr1013-r6245943900.md) (Consolidation 2026-12-08).
+<!-- /lesson -->
