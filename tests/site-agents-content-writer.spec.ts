@@ -13,7 +13,9 @@ const yml = (name: string) => readFileSync(`.github/workflows/${name}`, 'utf8');
 test('content writer: the Developer’s commands, plus WebFetch on chesamel.com only (Q65)', () => {
   const dev = developerTools(80);
   const { allowed, banned } = contentWriterTools(80);
-  for (const a of dev.allowed) expect(allowed).toContain(a);
+  // #969: every Developer command but its skills (decision 31: none for the Content Writer).
+  for (const a of dev.allowed.filter((a) => !a.startsWith('Skill('))) expect(allowed).toContain(a);
+  expect(allowed.some((a) => a.startsWith('Skill'))).toBe(false);
   expect(allowed.filter((a) => a.startsWith('WebFetch'))).toEqual(['WebFetch(domain:chesamel.com)', 'WebFetch(domain:www.chesamel.com)']);
   expect(allowed).toContain('Bash(node scripts/copy-live-upload.mjs:*)');
   // A ban wins over an allow, so a bare WebFetch ban would block live too.
@@ -62,13 +64,16 @@ test('role-content-writer.yml is role-developer.yml with only the Role swapped (
   expect(cw).toContain('run-name: "Content Writer: ${{ inputs.mode }} #${{ inputs.ticket }}"');
   expect(cw.match(/^\s+ROLE: content-writer$/gm)).toHaveLength(3);
   // Strip the header comment and the Role-specific lines: the rest must match the Developer's.
+  // #969: the Developer's skills block is the one addition (decision 31: the Content Writer has none).
   const body = (s: string) =>
     s
       .slice(s.indexOf('\non:'))
+      .replace(/\n {10}# Skills \(#969[^\n]*(\n {10}#[^\n]*)*\n {10}plugin_marketplaces: [^\n]*\n {10}plugins: [^\n]*/, '')
       .split('\n')
       .filter((l) => !/^\s+ROLE: (developer|content-writer)$/.test(l) && !/^\s+- name: (Developer|Content Writer)$/.test(l))
       .join('\n');
   expect(body(cw)).toBe(body(yml('role-developer.yml')));
+  expect(cw).not.toMatch(/plugins:|plugin_marketplaces:/);
   expect(cw).toContain('timeout-minutes: 120');
   expect(cw).toContain('--max-turns 300');
 });
