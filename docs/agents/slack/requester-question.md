@@ -1,0 +1,5 @@
+# A Slack request's Role ticket asks its Requester in the thread
+
+One Slack feature of the relay. `AGENTS.md`'s Slack summary links every file in this folder, one file per feature (#1008).
+
+**A Slack request's Role ticket asks its Requester in the thread** (#936, decision 14 on #18): a `slack-request` parent counts as having a Requester (`hasRequester()` in `audience.ts`), so a plain-words `Audience: Requester` question is posted in the request's thread word for word by `status.yml`'s `slack-progress` job (it waits up to 3 minutes for the stop comment made after the `needs-info` label, `pendingRequesterQuestion()` in `audience-github.ts`); the Requester's next typed reply there, before any late-change judging, is copied onto each Role ticket waiting on such a question and sends kind `slack-restart` for each, which the dispatcher turns into the same restart as the Project Manager's answer (`threadStep()`'s `answer`, `slackRoleTicket()` in `dispatch.ts`). Any other question still waits for the Project Manager on GitHub. Tests in `tests/site-agents-slack-requester-question.spec.ts`.

@@ -1,0 +1,5 @@
+# Who must approve
+
+One Slack feature of the relay. `AGENTS.md`'s Slack summary links every file in this folder, one file per feature (#1008).
+
+**Who must approve** (#951, part (b) of #19; Q2 on #19; `pmWait()` in `.github/policy/slack-approved.ts`, tests in `tests/site-agents-slack-merge-rules.spec.ts`): each Slack Role ticket's first line names its `change` (`<!-- slack-change: <kind> -->`, written by the split); `content` and `repair` merge on the Requester's Approve alone, while `design`, `layout` and `seo`, any pull request of a request whose state is `strict`, and a ticket with no kind recorded (the stricter rule wins) also wait (`slack-pm-approval`, approval only) for the Project Manager's own Approve press in Slack on the head, recorded as `<!-- slack-approved-pm: <sha> -->` (both markers in one record when they are also the Requester); neither their GitHub approval nor a green `Agent review` stands in for it, and the Project Manager's list still needs their GitHub approval too. The Preview post says in plain words whose Approve it waits for, and each Approve reply what it still waits for.

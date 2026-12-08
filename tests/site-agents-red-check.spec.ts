@@ -54,8 +54,13 @@ const LOG = [
 ].join('\n');
 
 test.describe('redCheckPlan', () => {
-  test('nothing red: no section (a send-back, or only the Policy check)', () => {
-    expect(redCheckPlan([check(1, 'Build and test', 'success'), check(2, 'Policy check', 'failure', { app: { slug: 'chesamel-bot' } })])).toBeNull();
+  test('nothing red: no section (a send-back, or only an approval-only Policy check, #905)', () => {
+    expect(
+      redCheckPlan([
+        check(1, 'Build and test', 'success'),
+        check(2, 'Policy check', 'failure', { app: { slug: 'chesamel-bot' }, output: { title: 'Waiting (approval only)', summary: '<!-- policy-check: approval-only -->' } }),
+      ]),
+    ).toBeNull();
   });
 
   test('a red Build and test is read from its failed shards, newest run of each name', () => {
