@@ -52,6 +52,7 @@ import {
   shotUrl,
 } from './designer-rules.ts';
 import { askHead } from './audience-github.ts';
+import { QUESTION_END } from './audience.ts';
 import { checkFollowUps, flagBriefFollowUps, openItems } from './follow-ups-github.ts';
 import { closeSplitParent, requestDone } from './parent-close.ts';
 import { HttpError, all, api, dispatch, post, removeLabel, repo, type Issue } from './github.ts';
@@ -169,10 +170,16 @@ async function main() {
   if (parsed.output.blocked) return stop(`${safe(blockedAnswerText(parsed.output.blocked))}\n\n${safe(summary.trim())}`);
 
   if (action === 'ask') {
-    // #176: the comment opens with its audience; until Slack (#18) the Project Manager answers both.
-    const { head } = await askHead(ticket, audience, summary.trim());
+    // #176: the comment opens with its audience; on a GitHub Change Request the Project Manager answers both.
+    // #936: a Requester question comes first, ended by QUESTION_END, so a Slack request's thread is asked only that.
+    const { decision, head } = await askHead(ticket, audience, summary.trim());
     await post(`/issues/${ticket}/labels`, { labels: [NEEDS_INFO] });
-    await comment(ticket, `${head}\n\n@${PROJECT_MANAGER}, a question before the Design Brief:\n\n${quietMentions(summary.trim())}\n\nAnswer here from your own account; that restarts the Designer.`);
+    if (decision.audience === 'requester')
+      await comment(
+        ticket,
+        `${head}\n\n${quietMentions(summary.trim())}\n\n${QUESTION_END}\n@${PROJECT_MANAGER}, a question for the Requester before the Design Brief. On a Slack request it is asked in the request's thread, and their reply there restarts the Designer (#936); otherwise answer here from your own account, which restarts it too.`,
+      );
+    else await comment(ticket, `${head}\n\n@${PROJECT_MANAGER}, a question before the Design Brief:\n\n${quietMentions(summary.trim())}\n\nAnswer here from your own account; that restarts the Designer.`);
     await freeSlot(`#${ticket} asked: needs-info`);
     return console.log(`#${ticket}: asked`);
   }
