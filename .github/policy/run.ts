@@ -41,7 +41,7 @@ import {
 import { readHold, type Hold } from './hold.ts';
 import { isContentFile, ticketOf, type ScopeInput, type Scopes } from './scope.ts';
 import { withRetry, withRetryUnlessApplied } from './retry.ts';
-import { lastPosted, samePosted, waitsOnReview, type PostedCheck } from './reuse.ts';
+import { lastPosted, onlyWaitsOnReview, samePosted, waitsOnReview, type PostedCheck } from './reuse.ts';
 import { fetchWithLimit } from './rate-limit.ts';
 import { approvedBy, changeOf, isSlackRequest, pmApprovedBy, pmWait, strictOf } from './slack-approved.ts';
 import { CHAIN_MARK, chainComment, chainProblem, isSlackParent } from './slack-chain.ts';
@@ -301,6 +301,10 @@ async function main() {
     // #676: and only when a green review could change the verdict (a wait it clears is there).
     const approvedAlready = input.author === PROJECT_MANAGER;
     if (!approvedAlready && waitsOnReview(evaluate(input))) input.agentReviewGreen = reviewCleared(await headChecks(headSha));
+    // #865 (ADR-0016 decision 15): with no green review, the Project Manager's own Approve in Slack on the head
+    // clears the same waits, never their list. Read only when it could turn the check green.
+    if (!approvedAlready && !input.agentReviewGreen && onlyWaitsOnReview(evaluate(input)))
+      input.slackPmApproved = pmApprovedBy(await all<{ user: { login: string } | null; body: string | null }>(`/repos/${repo}/issues/${number}/comments`, 1000), headSha);
 
     const result = evaluate(input);
     const output = report(result);

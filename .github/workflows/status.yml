@@ -227,3 +227,47 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ github.token }}
           SLACK_BOT_TOKEN: ${{ secrets.SLACK_BOT_TOKEN }}
+
+  # #865 (ADR-0016 decisions 14 and 16): what reaches the Project Manager is
+  # posted in #web-pm, one top-level message per item, linking its ticket or
+  # pull request (.github/agents/slack-pm-post.ts MODE=label, rules in
+  # slack-pm.ts): chesamel-bot's `needs-info` (a question for them; a Slack
+  # request's question for its Requester goes to its thread instead) and
+  # `needs-human` (a production-red issue too), on an issue or a pull
+  # request. Their reply in the item's thread is written to the ticket and
+  # restarts it (the dispatcher's `slack` job). It rides the labeled events
+  # this file already runs on, so no new Actions policy (#264); a label the
+  # Project Manager added by hand isn't posted back to them. It reads with the
+  # job's own token and mints no App token; SLACK_BOT_TOKEN is the `agents`
+  # environment's, which only main can use.
+  web-pm:
+    name: Tell #web-pm
+    if: >-
+      (github.event_name == 'issues' || github.event_name == 'pull_request_target') && github.event.action == 'labeled' &&
+      contains(fromJSON('["needs-info","needs-human"]'), github.event.label.name) &&
+      github.event.sender.login == 'chesamel-bot[bot]'
+    runs-on: ubuntu-latest
+    timeout-minutes: 70 # #485: github.ts waits out GitHub's API limit
+    environment: agents
+    permissions:
+      issues: read
+      pull-requests: read
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: main
+          persist-credentials: false
+          # channels.json, for #web-pm's ID
+          sparse-checkout: |
+            .github/agents
+            .github/policy
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .node-version
+
+      - run: node .github/agents/slack-pm-post.ts
+        env:
+          MODE: label
+          GITHUB_TOKEN: ${{ github.token }}
+          SLACK_BOT_TOKEN: ${{ secrets.SLACK_BOT_TOKEN }}

@@ -1,0 +1,244 @@
+// The `slack` job's #web-pm side (#865, ADR-0016 decisions 14 to 16). slack-receive.ts
+// sends everything from #web-pm here (webPm()); the rules are in slack-pm.ts.
+// No side effects on import, so later tickets can import the registries.
+//
+// Where later tickets plug in:
+// - PM_BUTTONS: one handler per button action id (slack-pm.ts PM_ACTION).
+//   #970's Undo and #972's Update and Skip add theirs here.
+// - PM_COMMANDS: a top-level message from the Project Manager, tried in
+//   order; the first whose `match` says yes runs. #971's "add @Priya" and
+//   "remove @Sam" go here.
+// - PM_THREAD_COMMANDS: a typed reply in an item's thread, tried before the
+//   reply is written to the ticket. #970's typed "undo" goes here.
+// Every handler gets a PmContext and returns one line for the run summary.
+
+import { readFileSync } from 'node:fs';
+import { BOT, PROJECT_MANAGER } from './engine.ts';
+import { postToSlack, slackForm } from './slack.ts';
+import { parsePeople, personOf, type Person } from './slack-intake.ts';
+import type { SlackPayload } from './slack-rules.ts';
+import {
+  LESSON_REPLY,
+  LESSONS_ANSWERED_MARK,
+  PM_ACTION,
+  PM_REPLY,
+  lessonAnswerComment,
+  lessonAnswers,
+  lessonStep,
+  lessonsAnsweredComment,
+  lessonsOf,
+  parseApproveValue,
+  parseLessonValue,
+  pmItemOf,
+  pmReplyComment,
+  pmReplyStep,
+  pmStep,
+  type LessonAnswer,
+  type PmItemKind,
+} from './slack-pm.ts';
+import { batchOf, isLessonPr, type Pull } from './consolidation-rules.ts';
+import { webPmApprovalRecord } from './slack-approved.ts';
+import { pmOnly, type ChangedFile } from '../policy/policy.ts';
+import { HttpError, all, api, dispatch, labels, post, repo, type Issue } from './github.ts';
+
+export interface PmContext {
+  p: SlackPayload;
+  people: Person[];
+  /** The Project Manager who sent it (pmStep checked). */
+  person: Person;
+  /** The thread to answer in: the item's, or the top-level message's own. */
+  here: { channel: string; thread: string };
+  /** Replies in that thread. A Slack error is a warning, never a failed run. */
+  say(text: string): Promise<void>;
+}
+
+/** A thread's item, for PM_THREAD_COMMANDS. */
+export type PmItemRef = { kind: PmItemKind; number: number; pr: boolean };
+
+export type PmButton = (ctx: PmContext, value: string) => Promise<string>;
+export interface PmCommand<C = PmContext> {
+  /** For the run summary. */
+  name: string;
+  match(text: string): boolean;
+  run(ctx: C): Promise<string>;
+}
+
+const slackToken = () => process.env.SLACK_BOT_TOKEN ?? '';
+const comment = (n: number, body: string) => post(`/issues/${n}/comments`, { body });
+const notFound = <T>(e: HttpError): T | null => {
+  if (e.status === 404) return null;
+  throw e;
+};
+
+// ---------------------------------------------------------------- the registries
+
+/** Button action id to its handler (slack-pm.ts PM_ACTION). */
+export const PM_BUTTONS: Record<string, PmButton> = {
+  [PM_ACTION.approve]: approvePull,
+  [PM_ACTION.lessonApprove]: (ctx, value) => lessonPress(ctx, value, 'approve'),
+  [PM_ACTION.lessonReject]: (ctx, value) => lessonPress(ctx, value, 'reject'),
+};
+
+/** Top-level messages from the Project Manager. None yet: #971 adds "add @…" and "remove @…". */
+export const PM_COMMANDS: PmCommand[] = [];
+
+/** Typed replies in an item's thread that are commands, not answers. None yet: #970 adds "undo". */
+export const PM_THREAD_COMMANDS: PmCommand<PmContext & { item: PmItemRef }>[] = [];
+
+// ---------------------------------------------------------------- the entry point
+
+/** One message or click from #web-pm; returns what was done, for the run summary. */
+export async function webPm(p: SlackPayload): Promise<string> {
+  const people = parsePeople(readFileSync('.github/policy/people.json', 'utf8'));
+  const step = pmStep(p, people);
+  if (step.do === 'ignore') return `#web-pm: recorded only: ${step.why}`;
+  const here = { channel: p.slack.channel, thread: p.slack.thread };
+  const ctx: PmContext = {
+    p,
+    people,
+    person: personOf(people, p.slack.user)!,
+    here,
+    say: async (text) => {
+      try {
+        await postToSlack({ ...here, text }, slackToken());
+      } catch (e) {
+        console.log(`::warning::#web-pm: couldn't reply in thread ${here.thread}: ${(e as Error).message}`);
+      }
+    },
+  };
+  if (step.do === 'button') {
+    const handler = PM_BUTTONS[step.id];
+    return handler ? handler(ctx, step.value) : `#web-pm: recorded only: no handler for button \`${step.id}\``;
+  }
+  if (step.do === 'command') {
+    const command = PM_COMMANDS.find((c) => c.match(step.text));
+    return command ? command.run(ctx) : '#web-pm: recorded only: a top-level message that is no command (#865)';
+  }
+  return reply(ctx, step.text);
+}
+
+/**
+ * The thread's first message, as conversations.replies gives it (the bot's
+ * `groups:history`, which the relay already needs to see #web-pm), with its
+ * metadata. Null when Slack has no such thread.
+ */
+async function threadParent(channel: string, ts: string): Promise<{ bot_id?: string; metadata?: { event_type?: string; event_payload?: unknown } } | null> {
+  const data = await slackForm<{ messages?: { ts?: string; bot_id?: string; metadata?: { event_type?: string; event_payload?: unknown } }[] }>(
+    'conversations.replies',
+    { channel, ts, limit: '1', include_all_metadata: 'true' },
+    slackToken(),
+  );
+  return data.messages?.find((m) => m.ts === ts) ?? null;
+}
+
+/** Decision 14: the Project Manager's reply in an item's thread is written to its ticket, and restarts it as their comment would. */
+async function reply(ctx: PmContext, text: string): Promise<string> {
+  let parent: Awaited<ReturnType<typeof threadParent>>;
+  try {
+    parent = await threadParent(ctx.here.channel, ctx.here.thread);
+  } catch (e) {
+    console.log(`::warning::#web-pm: couldn't read thread ${ctx.here.thread}: ${(e as Error).message}`);
+    await ctx.say(PM_REPLY.unreadable);
+    return `#web-pm: couldn't read the thread's first message, so nothing was written (${(e as Error).message})`;
+  }
+  const item = pmItemOf(parent);
+  if (!item) {
+    // A thread under someone's own post is a conversation, not an answer; under one of the bot's other messages, say so.
+    if (parent?.bot_id) await ctx.say(PM_REPLY.notAnItem);
+    return '#web-pm: recorded only: a reply in a thread that is no item';
+  }
+  const command = PM_THREAD_COMMANDS.find((c) => c.match(text));
+  if (command) return command.run({ ...ctx, item });
+  const target = await api<Issue>(`/issues/${item.number}`).catch((e: HttpError) => notFound<Issue>(e));
+  if (!target) {
+    await ctx.say(PM_REPLY.unreadable);
+    return `#web-pm: #${item.number} wasn't found, so nothing was written`;
+  }
+  const step = pmReplyStep({ item, target: { pr: !!target.pull_request, labels: labels(target) } });
+  await comment(item.number, pmReplyComment(ctx.person.name, text, step.restart));
+  if (step.restart) await dispatch({ kind: 'slack-pm-restart', ticket: item.number, actor: BOT, message: `#${item.number}: the Project Manager answered in #web-pm (#865)` });
+  await ctx.say(step.text);
+  return `#web-pm: wrote the Project Manager's reply on #${item.number}${step.restart ? ' and restarted it (slack-pm-restart)' : ''}`;
+}
+
+// ---------------------------------------------------------------- Approve on a pull request
+
+/** The `Policy check` again, on main's code (policy.yml by workflow_dispatch, with the job's own token), as slack-receive.ts does after an Approve. */
+async function rerunPolicy(pr: number) {
+  const token = process.env.JOB_TOKEN ?? '';
+  if (!token) return console.log(`::warning::No JOB_TOKEN: the Policy check of #${pr} runs again only on its next event`);
+  const res = await fetch(`https://api.github.com/repos/${repo}/actions/workflows/policy.yml/dispatches`, {
+    method: 'POST',
+    headers: { authorization: `Bearer ${token}`, accept: 'application/vnd.github+json' },
+    body: JSON.stringify({ ref: 'main', inputs: { pr: String(pr) } }),
+  });
+  if (!res.ok) throw new Error(`policy.yml for #${pr}: ${res.status} ${await res.text()}`);
+}
+
+/**
+ * Decision 15: Approve on a pull request's item records "Approved in Slack by
+ * <first name>" for the head it names (webPmApprovalRecord) and runs the
+ * `Policy check` again, which trusts it for every wait outside the Project
+ * Manager's list. A head that moved, or a closed pull request, gets a reply.
+ */
+async function approvePull(ctx: PmContext, value: string): Promise<string> {
+  const v = parseApproveValue(value);
+  if (!v) return `#web-pm: recorded only: an Approve with a bad value ${JSON.stringify(value)}`;
+  const pull = await api<{ state: string; head: { sha: string } }>(`/pulls/${v.pr}`).catch((e: HttpError) => notFound<{ state: string; head: { sha: string } }>(e));
+  if (!pull || pull.state !== 'open') {
+    await ctx.say(PM_REPLY.closed(v.pr));
+    return `#web-pm: #${v.pr} isn't open, so its Approve was not recorded`;
+  }
+  if (pull.head.sha !== v.sha) {
+    await ctx.say(PM_REPLY.stale(v.pr));
+    return `#web-pm: #${v.pr}'s head moved past ${v.sha.slice(0, 7)}, so its Approve was not recorded`;
+  }
+  await comment(v.pr, webPmApprovalRecord({ sha: v.sha, name: ctx.person.name }));
+  const files = await all<ChangedFile>(`/pulls/${v.pr}/files`, 3000);
+  const pmGitHub = files.some(pmOnly);
+  await rerunPolicy(v.pr);
+  await ctx.say(PM_REPLY.approved(v.pr, pmGitHub ? PM_REPLY.pmList(v.pr) : 'The Policy check runs again.'));
+  return `#web-pm: Approved in Slack by ${ctx.person.name} as the Project Manager, pull request #${v.pr} at ${v.sha.slice(0, 7)}; the Policy check runs again${pmGitHub ? '; it still needs their GitHub approval (their list)' : ''}`;
+}
+
+// ---------------------------------------------------------------- Lessons
+
+/**
+ * Pre-settled on #865: Approve or Reject on one Lesson is recorded on the
+ * Lesson pull request (a Reject's record drops it, consolidation-pr.ts); when
+ * every Lesson has an answer, one comment says so and the local window gives
+ * the Project Manager's GitHub approval. Nothing merges from here.
+ */
+async function lessonPress(ctx: PmContext, value: string, answer: LessonAnswer): Promise<string> {
+  const v = parseLessonValue(value);
+  if (!v) return `#web-pm: recorded only: a Lesson button with a bad value ${JSON.stringify(value)}`;
+  type LessonPull = Pull & { state: string; body: string | null };
+  const pull = await api<LessonPull>(`/pulls/${v.pr}`).catch((e: HttpError) => notFound<LessonPull>(e));
+  const comments = pull ? await all<{ user: { login: string } | null; body: string | null }>(`/issues/${v.pr}/comments`, 1000) : [];
+  const step = lessonStep({
+    answer,
+    id: v.id,
+    batch: v.batch,
+    answers: lessonAnswers(comments, v.batch, BOT),
+    pr: pull ? { open: pull.state === 'open', lesson: isLessonPr(pull), batch: batchOf(pull.body), lessons: lessonsOf(pull.body) } : null,
+  });
+  if (step.do === 'reply') {
+    await ctx.say(step.text);
+    return `#web-pm: ${v.id} on #${v.pr}: nothing recorded (${step.text})`;
+  }
+  await comment(v.pr, lessonAnswerComment({ batch: v.batch, id: v.id, answer, name: ctx.person.name }));
+  await ctx.say(answer === 'approve' ? LESSON_REPLY.approved(v.id) : LESSON_REPLY.rejected(v.id));
+  // Read again after this record, so a press on another Lesson at the same moment is counted too.
+  const now = await all<{ user: { login: string } | null; body: string | null }>(`/issues/${v.pr}/comments`, 1000);
+  const answers = lessonAnswers(now, v.batch, BOT);
+  const lessons = lessonsOf(pull!.body);
+  for (const l of lessons) if (l.dropped && !answers.has(l.id)) answers.set(l.id, 'reject');
+  const done = lessons.length > 0 && lessons.every((l) => answers.has(l.id));
+  const told = now.some((c) => c.user?.login === BOT && (c.body ?? '').startsWith(LESSONS_ANSWERED_MARK));
+  if (done && !told) {
+    const ids = lessons.map((l) => l.id);
+    await comment(v.pr, lessonsAnsweredComment({ pm: PROJECT_MANAGER, approved: ids.filter((id) => answers.get(id) === 'approve'), rejected: ids.filter((id) => answers.get(id) === 'reject') }));
+    await ctx.say(LESSON_REPLY.done);
+  }
+  return `#web-pm: ${v.id} ${answer === 'approve' ? 'approved' : 'rejected'} in Slack on Lesson pull request #${v.pr}${done ? '; every Lesson has an answer' : ''}`;
+}

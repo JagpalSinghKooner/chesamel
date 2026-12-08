@@ -13,7 +13,8 @@
 //   5. A direct message gets one reply pointing to the #web- channels; nothing is dispatched.
 //   6. Someone not in .github/policy/people.json (read from main each time) gets one thread
 //      reply asking them to ask the Project Manager; nothing is dispatched.
-//   7. A new top-level message gets 👀; a reply in a thread and a button click get none.
+//   7. A new top-level message gets 👀; a reply in a thread and a button click get none,
+//      and neither does #web-pm (ALERT_CHANNEL), the Project Manager's channel, which takes no requests (#865).
 //   8. It is dispatched with chesamel-slack's token. If GitHub can't be reached (the people
 //      list or the dispatch), the thread gets "Couldn't take this in, please post it again"
 //      and #web-pm (ALERT_CHANNEL) gets an alert.
@@ -309,7 +310,7 @@ export async function relay(step: Step, env: Env, deps: Deps): Promise<string> {
     await quietly(deps, 'Not-listed reply', () => post(env, deps, step.channel, REPLIES.notListed, step.thread));
     return `not listed: ${step.user}`;
   }
-  if (!step.reply) await quietly(deps, '👀', () => slack(env, deps, 'reactions.add', { channel: step.channel, timestamp: step.ts, name: 'eyes' }));
+  if (!step.reply && step.channel !== env.ALERT_CHANNEL) await quietly(deps, '👀', () => slack(env, deps, 'reactions.add', { channel: step.channel, timestamp: step.ts, name: 'eyes' }));
   try {
     await github(deps, `/repos/${env.GITHUB_REPOSITORY}/dispatches`, `Bearer ${token}`, { method: 'POST', body: dispatchBody(step) });
   } catch (err) {
