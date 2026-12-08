@@ -465,8 +465,17 @@ export function handoffComment(ticket: number, title: string, prUrl: string, han
   return `## Handoff from #${ticket}: ${title}\n\n_Copied from ${prUrl} when it merged._\n\n${handoff}`;
 }
 
-/** A split parent closes once every child is closed (decision 40). */
-export const parentDone = (children: { open: boolean }[]) => children.length > 0 && children.every((c) => !c.open);
+/**
+ * Whether a child still holds its parent open: open and not `parked` (#948,
+ * ADR-0016 decision 41: a parked follow-up never holds its parent).
+ */
+export const holdsParent = (c: { open: boolean; parked?: boolean }) => c.open && !c.parked;
+
+/**
+ * A split parent closes once every child is closed (decision 40), a `parked`
+ * one aside (#948): at least one child closed, and every open one parked.
+ */
+export const parentDone = (children: { open: boolean; parked?: boolean }[]) => children.some((c) => !c.open) && !children.some(holdsParent);
 
 /**
  * Which Q5 cap a Role run hit: `turns` when its execution file said

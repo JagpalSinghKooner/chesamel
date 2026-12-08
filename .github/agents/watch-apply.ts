@@ -24,13 +24,13 @@
 //   GITHUB_TOKEN=… JOB_TOKEN=… GITHUB_REPOSITORY=owner/repo RESULT=success OUTPUT_FILE=answer/answer.json node .github/agents/watch-apply.ts
 
 import { appendFileSync, existsSync, readFileSync } from 'node:fs';
-import { AGENT_PR, BOT, IN_PROGRESS, NEEDS_HUMAN, PARKED, PAUSED, PROJECT_MANAGER, READY, isTrusted, pausedBy, roleTitle, roleWorkflow, ticketOf, whichCap } from './engine.ts';
+import { AGENT_PR, BOT, IN_PROGRESS, NEEDS_HUMAN, PARKED, PAUSED, PROJECT_MANAGER, READY, holdsParent, isTrusted, pausedBy, roleTitle, roleWorkflow, ticketOf, whichCap } from './engine.ts';
 import { COORDINATOR_TIMEOUT_MINUTES } from './coordinator-rules.ts';
 import { decode } from './run-summary.ts';
 import { WAIT_WORKFLOW, limitHit } from './usage-limit.ts';
 import { fetchWithLimit } from './rate-limit.ts';
 import { HttpError, all, api, labels, post, removeLabel, repo, type Issue } from './github.ts';
-import { closeSplitParent, requestDoneOutput } from './parent-close.ts';
+import { childState, closeSplitParent, requestDoneOutput } from './parent-close.ts';
 import {
   CIRCLE,
   HARNESS_ROLE,
@@ -169,7 +169,8 @@ async function mergedTickets(runs: RoleRun[], openPulls: Set<number>, merged: Ma
       body: issue.body,
       merged: list,
       openPull: openPulls.has(n),
-      openChildren: (await all<Issue>(`/issues/${n}/sub_issues`, 100)).filter((c) => c.state === 'open').length,
+      // #948: a `parked` follow-up never holds its parent open.
+      openChildren: (await all<Issue>(`/issues/${n}/sub_issues`, 100)).map(childState).filter(holdsParent).length,
       reopenedAt: lastEvent(await events(n), (e) => e.event === 'reopened'),
       runActive: !!r && r.status !== 'completed',
     });

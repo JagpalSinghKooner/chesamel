@@ -11,8 +11,8 @@
 
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname } from 'node:path';
-import { BOT, PROJECT_MANAGER, isTrusted, roleOf, ticketOf } from './engine.ts';
-import { CHANGE_REQUEST, MAX_SEND_BACKS, PREVIEW, SLACK_REQUEST, type Mode } from './coordinator-rules.ts';
+import { BOT, PARKED, PROJECT_MANAGER, isTrusted, roleOf, ticketOf } from './engine.ts';
+import { CHANGE_REQUEST, MAX_SEND_BACKS, PARKED_CHILD_NOTE, PREVIEW, SLACK_REQUEST, type Mode } from './coordinator-rules.ts';
 import { STRICTEST_FIRST, channelById, listedRequester, parseChannels, parsePeople, parseRequest } from './slack-intake.ts';
 import { parseState } from './slack-summary.ts';
 import { latePlan } from './slack-split.ts';
@@ -120,6 +120,7 @@ if (mode === 'check') {
     parts.push(
       `### #${c.number}: ${c.title}`,
       `Role: ${roleOf(labels(c)) ?? 'none'}. State: ${c.state}. Body by ${cAuthor}.`,
+      ...(c.state === 'open' && labels(c).includes(PARKED) ? [PARKED_CHILD_NOTE] : []),
       isTrusted(cAuthor) ? (c.body ?? '').trim() : `(Body not shown: written by ${cAuthor}.)`,
       `#### Merged pull requests (${merged.length})`,
       ...merged.map((p) => `- #${p.number} ${p.title}, merged ${p.merged_at}, commit \`${p.merge_commit_sha}\` (read it with \`git show\`)`),
