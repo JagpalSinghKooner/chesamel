@@ -106,6 +106,22 @@ export interface PolicyInput {
    * start. Left out (or null), the pull request isn't a Slack request's.
    */
   slackChain?: { request: number; problem: string | null } | null;
+  /**
+   * #865 (ADR-0016 decision 15): the first name on the Project Manager's own
+   * Approve press in Slack for the head (`slack-approved-pm`, from #web-pm or a
+   * Slack request's Preview; pmApprovedBy() in slack-approved.ts), or null.
+   * Like their GitHub approval it clears every wait outside their list; unlike
+   * it, never their list (PM_ONLY_PATHS). Left out, it is null.
+   */
+  slackPmApproved?: string | null;
+  /**
+   * #970 (ADR-0016 decision 34): the pull request's ticket undoes merged pull
+   * request `pr` (its first line's `slack-undo` marker, slack-undo.ts), so it
+   * waits for the Project Manager's own Approve press in Slack on its head;
+   * `approvedBy` is the first name on that record (pmApprovedBy()), or null.
+   * Left out (or null), it is no undo.
+   */
+  slackUndo?: { pr: number; approvedBy: string | null } | null;
 }
 
 export interface Failure {
@@ -124,6 +140,8 @@ export interface PolicyResult {
   approved: boolean;
   /** #430: a green `Agent review` cleared the waits outside the Project Manager's list. */
   reviewCleared: boolean;
+  /** #865: the Project Manager's Approve in Slack cleared the waits outside their list (no green review did). */
+  slackCleared?: boolean;
   /** Every failure only waits (an approval, or production-red closing): nothing to fix. */
   approvalOnly: boolean;
   /** #950: who approved the head in Slack, on a Slack request's pull request; null otherwise. */
@@ -366,7 +384,10 @@ export function evaluate(input: PolicyInput): PolicyResult {
   // Q4: the Project Manager's own pull requests pass a risky path.
   const approved = input.author === PROJECT_MANAGER || approvedOnHead(input.reviews, input.headSha);
   // #430: a green `Agent review` clears everything but the Project Manager's list.
-  const cleared = !approved && !!input.agentReviewGreen;
+  const byReview = !approved && !!input.agentReviewGreen;
+  // #865 (decision 15): so does the Project Manager's own Approve in Slack on this head, never their list.
+  const bySlack = !approved && !byReview && !!input.slackPmApproved;
+  const cleared = byReview || bySlack;
   const named = (rs: typeof risky) => rs.map((r) => `${r.file} (${r.why})`);
   const forPm = risky.filter((r) => r.pm);
   const forReview = risky.filter((r) => !r.pm);
@@ -453,6 +474,17 @@ export function evaluate(input: PolicyInput): PolicyResult {
     });
   }
 
+  // #970 (ADR-0016 decision 34, Pre-settled on #970): an undo of a live change
+  // waits for the Project Manager's own Approve press in #web-pm on the head
+  // (the #951 record). Neither a green `Agent review` nor their GitHub approval
+  // stands in for it; their list still needs that GitHub approval too (above).
+  if (input.slackUndo && !input.slackUndo.approvedBy && input.author !== PROJECT_MANAGER) {
+    failures.push({
+      rule: 'slack-pm-approval',
+      message: `Undoes pull request #${input.slackUndo.pr}, so it waits for the Project Manager's own Approve press on its item in #web-pm, on the current head commit (${input.headSha.slice(0, 7)}) (ADR-0016 decision 34, #970). Nothing here needs fixing; the press runs this check again, and a later push needs a fresh Approve.`,
+    });
+  }
+
   // #962 (ADR-0016 decision 30, Q21): nothing outside the chain. A Slack
   // request's pull request merges only once the request was grilled and
   // confirmed with That's everything, start; otherwise it waits for the
@@ -471,10 +503,13 @@ export function evaluate(input: PolicyInput): PolicyResult {
     riskyFiles,
     outOfScope: scoped,
     approved,
-    reviewCleared: cleared && (forReview.length > 0 || scoped.length > 0),
+    reviewCleared: byReview && (forReview.length > 0 || scoped.length > 0),
+    ...(bySlack && (forReview.length > 0 || scoped.length > 0) ? { slackCleared: true } : {}),
     approvalOnly: failures.length > 0 && failures.every((f) => WAITING.includes(f.rule)),
     ...(input.slack ? { slackApprovedBy: input.slack.approvedBy } : {}),
     ...(input.slack?.pm ? { slackPmApprovedBy: input.slack.pm.approvedBy } : {}),
+    // #970: an undo names the Project Manager's press too.
+    ...(input.slackUndo?.approvedBy ? { slackPmApprovedBy: input.slackUndo.approvedBy } : {}),
   };
 }
 
@@ -520,7 +555,9 @@ export function report(result: PolicyResult): { title: string; summary: string }
       ? 'Passed'
       : result.approved
         ? 'Passed: approved by, or opened by, the Project Manager'
-        : 'Passed: cleared by a green Agent review (#430)';
+        : result.slackCleared
+          ? "Passed: cleared by the Project Manager's Approve in Slack (#865)"
+          : 'Passed: cleared by a green Agent review (#430)';
     return { title, summary: [...(waived.length ? waived : ['No rule failed.']), ...slackLine].join('\n\n') };
   }
   const held = result.failures.some((f) => f.rule === 'production-red');

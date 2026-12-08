@@ -16,11 +16,31 @@ export const SKILLS_MARKETPLACE = 'mattpocock-copy';
 export const SKILLS_COMMIT = '9169c92c5e536f285f006f878095963b4afc675e';
 
 /**
- * Each installed Role's skills, by the `name` in their SKILL.md. Only the
- * Coordinator so far; the other Roles' come in their own ticket (#960).
+ * `implement`'s file in our copy. Its `disable-model-invocation: true` closes
+ * it to the Skill tool, so the builders' run rules have mode `build` read this
+ * file with the Read tool (#969). Kept so, not started as a slash command
+ * (#1010): a slash command would have to open the workflow's prompt in mode
+ * `build` alone, and its text (fetch the ticket from the tracker, run the
+ * whole suite, call `code-review`) would lead the run ahead of the context
+ * file and our run rules. Tests in tests/site-agents-implement-read.spec.ts.
+ */
+export const IMPLEMENT_SKILL_FILE = 'site-agents/skills/mattpocock/skills/engineering/implement/SKILL.md';
+
+/** The Developer's and Harness Developer's shared skills (decision 31). */
+const BUILDER_SKILLS = ['implement', 'tdd', 'diagnosing-bugs', 'codebase-design', 'pr'] as const;
+
+/**
+ * Each Role's skills, by the `name` in their SKILL.md (decision 31): the
+ * Coordinator's since #960, the other Roles' since #969. The Content Writer
+ * and the Designer have none, and nothing comes from his `in-progress` folder.
+ * Each key is the Role's plugin in the marketplace and its `role:` label.
  */
 export const ROLE_SKILLS = {
   coordinator: ['grilling', 'domain-modeling', 'to-tickets', 'triage'],
+  developer: [...BUILDER_SKILLS],
+  'harness-developer': [...BUILDER_SKILLS, 'writing-for-agents'],
+  reviewer: ['code-review'],
+  'seo-specialist': ['research'],
 } as const satisfies Record<string, readonly string[]>;
 
 export type SkillRole = keyof typeof ROLE_SKILLS;
@@ -33,4 +53,4 @@ export const pluginFor = (role: SkillRole) => `${role}@${SKILLS_MARKETPLACE}`;
  * by its plugin's name (`coordinator:grilling`), as a plugin's skills are
  * called, and by its bare name.
  */
-export const skillRules = (role: SkillRole) => ROLE_SKILLS[role].flatMap((s) => [`Skill(${role}:${s})`, `Skill(${s})`]);
+export const skillRules = (role: SkillRole) => (ROLE_SKILLS[role] as readonly string[]).flatMap((s) => [`Skill(${role}:${s})`, `Skill(${s})`]);

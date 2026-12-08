@@ -108,6 +108,8 @@ function sample(o: { issues?: unknown[]; runs?: CheckRun[]; jobs?: (id: number) 
     { match: '/pulls/9', body: { head: { sha: 'h9', ref: '9-button' }, base: { sha: 'b9', ref: 'main' }, user: { login: 'chesamel-bot[bot]' }, body: 'Ticket: #9' } },
     { method: 'POST', match: '/graphql', body: { data: { repository: { pullRequest: { closingIssuesReferences: { nodes: [] } }, issue: { parent: null } } } } },
     { match: '/contents/site-agents/scopes.json', body: scopes },
+    // #865: a wait a review clears is also looked up as the Project Manager's Approve in Slack, in the comments.
+    { match: '/issues/9/comments', body: [] },
     { match: '/issues/9', body: { labels: [{ name: 'role:developer' }] } },
     { match: '/issues?state=all', body: o.issues ?? RED_ISSUES },
     { match: '/commits/main', body: { sha: head } },

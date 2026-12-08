@@ -40,9 +40,11 @@ import {
   type Ticket,
 } from './engine.ts';
 import { coordinatorMode, type Mode } from './coordinator-rules.ts';
+import { lateWaiting } from './slack-remind.ts';
 import { childState } from './parent-close.ts';
 import { listedRequester, parsePeople } from './slack-intake.ts';
 import { parseState } from './slack-summary.ts';
+import { restartReleasesPulls } from './slack-approval.ts';
 import { HttpError, all, api, labels, openBlockers, post, removeLabel, type Issue } from './github.ts';
 // The one hold rule (#218), shared with the Policy check: dispatcher.yml checks out .github/policy too.
 import { readHold, type Hold } from '../policy/hold.ts';
@@ -102,6 +104,15 @@ async function restart(n: number, workflows: Set<string>) {
   const stops = labels(issue).filter((l) => l === NEEDS_INFO || l === NEEDS_HUMAN);
   if (!dryRun) for (const l of stops) await removeLabel(n, l);
   say(`Restart #${n}: removed ${stops.join(', ') || 'nothing (already cleared)'}`);
+  // #974: a Slack request whose last Needs changes went to the Project Manager put `needs-human` on its open pull
+  // requests too; their restart takes it off them, so the extra round's fix run turns auto-merge back on (#577).
+  if (labels(issue).includes(SLACK_REQUEST) && issue.user?.login === BOT) {
+    const own = await all<{ user: { login: string } | null; body: string | null }>(`/issues/${n}/comments`, 1000);
+    if (restartReleasesPulls(own.filter((c) => c.user?.login === BOT).map((c) => c.body ?? ''))) {
+      if (!dryRun) for (const x of await requestPulls(n)) await removeLabel(x, NEEDS_HUMAN);
+      say(`#${n}: its last Needs changes went to the Project Manager, so ${NEEDS_HUMAN} is off its open pull requests too (#974)`);
+    }
+  }
   // #79: a request or a split parent restarts the Coordinator, never the Developer.
   const mode = await coordinatorFor(issue);
   if (mode) return startCoordinator(n, mode, workflows);
@@ -118,6 +129,13 @@ async function restart(n: number, workflows: Set<string>) {
   }
   say(`#${n} has pull request #${pr} open: one more fix round (#24 Q3)`);
   await startJob(roleWorkflow(role), { ticket: String(n), mode: 'fix' });
+}
+
+/** #974: a Slack request's open pull requests, those whose ticket is one of its sub-issues (as slack-receive.ts's escalation found them). */
+async function requestPulls(request: number): Promise<number[]> {
+  const children = new Set((await all<Issue>(`/issues/${request}/sub_issues`, 100)).map((c) => c.number));
+  const pulls = await all<{ number: number; body: string | null; head: { ref: string } }>('/pulls?state=open', 1000);
+  return pulls.filter((x) => children.has(ticketOf(x.body, x.head.ref) ?? 0)).map((x) => x.number);
 }
 
 /** A fix run for ticket `n` already queued or running (its run-name is `<Role>: fix #<n>`, e.g. `Developer: fix #12`). */
@@ -177,6 +195,8 @@ async function coordinatorFor(issue: Issue): Promise<Mode | null> {
       slackStage: state?.stage ?? null,
       slackJudge: !!state?.judge,
       slackLate: !!state?.late,
+      // #945: a late change still waiting in Slack holds back the whole-request check.
+      slackLateWaiting: lateWaiting(state),
     },
     // #948: an open `parked` follow-up doesn't keep the whole-request check waiting.
     children.map(childState),
@@ -265,7 +285,7 @@ async function slackCheck(ticket: number, pr: number, workflows: Set<string>) {
 /** Q11, decision 35: the Coordinator's whole-request check on a split parent that closed with its last child. */
 async function requestDone(parent: number, workflows: Set<string>) {
   const issue = await api<Issue>(`/issues/${parent}`);
-  if ((await coordinatorFor(issue)) !== 'check') return say(`#${parent}: some sub-issues are still open, so no whole-request check yet`);
+  if ((await coordinatorFor(issue)) !== 'check') return say(`#${parent}: some sub-issues are still open, or a late change in its Slack thread still waits (#945), so no whole-request check yet`);
   await startCoordinator(parent, 'check', workflows);
 }
 
@@ -422,6 +442,8 @@ async function main() {
     if (p.kind === 'request-done') await requestDone(p.ticket!, workflows);
     if (p.kind === 'slack-restart') await slackRestart(p.ticket!, workflows);
     if (p.kind === 'slack-check') await slackCheck(p.ticket!, Number(p.message), workflows);
+    // #865 (decision 14): the Project Manager's answer in #web-pm restarts the ticket as their GitHub comment does.
+    if (p.kind === 'slack-pm-restart') await restart(p.ticket!, workflows);
     if (p.kind === 'merged') {
       await conflicts(workflows);
       // #632: the Coordinator's watch runs after every merged pull request.

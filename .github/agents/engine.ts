@@ -18,6 +18,7 @@
 // in coordinator-rules.ts.
 
 import { GREP_RULE } from './grep-rule.ts';
+import { skillRules } from './skills.ts';
 
 export const PROJECT_MANAGER = 'JagpalSinghKooner';
 export const BOT = 'chesamel-bot[bot]';
@@ -122,9 +123,13 @@ export const isTrusted = (login: string | undefined | null) => !!login && (TRUST
  * - `slack-check` (#950, Q1 on #19): a Slack request's pull request got a green `Agent review`; only chesamel-bot
  *   sends it, from review.yml's verdict job. `ticket` is the pull request's ticket, `message` its number, and the
  *   Coordinator checks that one pull request (mode `pr-check`).
+ * - `slack-pm-restart` (#865, ADR-0016 decision 14): the Project Manager answered a `needs-info` or `needs-human`
+ *   ticket in its #web-pm thread; only chesamel-bot sends it, from the dispatcher's `slack` job, once it has
+ *   checked the reply came from the member ID marked Project Manager in people.json, and the dispatcher restarts
+ *   the ticket exactly as their own GitHub comment's `restart` would.
  */
-export type Kind = 'ready' | 'restart' | 'merged' | 'manual' | 'freed' | 'request' | 'request-done' | 'fix' | 'rebase' | 'resume' | 'slack-restart' | 'slack-check';
-export const KINDS: readonly Kind[] = ['ready', 'restart', 'merged', 'manual', 'freed', 'request', 'request-done', 'fix', 'rebase', 'resume', 'slack-restart', 'slack-check'];
+export type Kind = 'ready' | 'restart' | 'merged' | 'manual' | 'freed' | 'request' | 'request-done' | 'fix' | 'rebase' | 'resume' | 'slack-restart' | 'slack-check' | 'slack-pm-restart';
+export const KINDS: readonly Kind[] = ['ready', 'restart', 'merged', 'manual', 'freed', 'request', 'request-done', 'fix', 'rebase', 'resume', 'slack-restart', 'slack-check', 'slack-pm-restart'];
 
 export interface Payload {
   kind: Kind;
@@ -221,8 +226,9 @@ export function payloadProblem(p: Partial<Payload> | null | undefined): string |
   if (p.kind === 'restart' && p.actor !== PROJECT_MANAGER) return `only ${PROJECT_MANAGER} restarts a ticket`;
   if (p.kind === 'slack-restart' && p.actor !== BOT) return `only ${BOT} sends slack-restart (#921)`;
   if (p.kind === 'slack-check' && p.actor !== BOT) return `only ${BOT} sends slack-check (#950)`;
+  if (p.kind === 'slack-pm-restart' && p.actor !== BOT) return `only ${BOT} sends slack-pm-restart (#865)`;
   if (p.ticket != null && !(Number.isInteger(p.ticket) && p.ticket > 0)) return `bad ticket ${JSON.stringify(p.ticket)}`;
-  if ((p.kind === 'restart' || p.kind === 'request' || p.kind === 'request-done' || p.kind === 'fix' || p.kind === 'rebase' || p.kind === 'slack-restart' || p.kind === 'slack-check') && !p.ticket) return `${p.kind} needs a ticket`;
+  if ((p.kind === 'restart' || p.kind === 'request' || p.kind === 'request-done' || p.kind === 'fix' || p.kind === 'rebase' || p.kind === 'slack-restart' || p.kind === 'slack-check' || p.kind === 'slack-pm-restart') && !p.ticket) return `${p.kind} needs a ticket`;
   if (p.kind === 'slack-check' && !/^[1-9]\d*$/.test(p.message ?? '')) return `slack-check needs the pull request's number as its message (#950)`;
   return null;
 }
@@ -510,8 +516,21 @@ export const VIDEO_TOOL = 'Bash(node scripts/compress-video.mjs:*)';
  */
 export const CHECKOUT_TOOLS = ['Bash(node scripts/copy-in-checkout.mjs:*)', 'Bash(node scripts/keep-log.mjs:*)'] as const;
 
-/** The Developer's allowed and banned tools (#17 item 3). A ban wins over an allow. */
+/**
+ * The Developer's allowed and banned tools (#17 item 3), plus its own skills
+ * (#969, ADR-0016 decision 31). A ban wins over an allow.
+ */
 export function developerTools(ticket: number) {
+  const base = builderTools(ticket);
+  return { allowed: [...base.allowed, ...skillRules('developer')], banned: base.banned };
+}
+
+/**
+ * The commands every builder Role shares, with no skill: the Developer's list
+ * before #969. Each Role adds its own skills to it (`skillRules()`); the
+ * Content Writer has none (decision 31).
+ */
+function builderTools(ticket: number) {
   const allowed = [
     'Read',
     'Glob',
@@ -582,7 +601,8 @@ export function developerTools(ticket: number) {
  * uploads to the same path under public/ (Q66).
  */
 export function contentWriterTools(ticket: number) {
-  const dev = developerTools(ticket);
+  // #969: the Developer's commands without its skills (decision 31: none).
+  const dev = builderTools(ticket);
   const allowed = [
     ...dev.allowed,
     'WebFetch(domain:chesamel.com)',
@@ -602,8 +622,9 @@ export function contentWriterTools(ticket: number) {
  * images are fetched by seo:live.
  */
 export function seoSpecialistTools(ticket: number) {
-  const dev = developerTools(ticket);
-  const allowed = [...dev.allowed, 'WebFetch(domain:chesamel.com)', 'WebFetch(domain:www.chesamel.com)'];
+  // #969: the Developer's commands, with its own skill (`research`) in place of the Developer's.
+  const dev = builderTools(ticket);
+  const allowed = [...dev.allowed, 'WebFetch(domain:chesamel.com)', 'WebFetch(domain:www.chesamel.com)', ...skillRules('seo-specialist')];
   const banned = dev.banned.filter((b) => b !== 'WebFetch');
   return { allowed, banned };
 }
@@ -618,8 +639,9 @@ export function seoSpecialistTools(ticket: number) {
  * `gh pr edit` (#337).
  */
 export function harnessDeveloperTools(ticket: number) {
-  const dev = developerTools(ticket);
-  const allowed = dev.allowed.filter((a) => a !== 'Bash(gh pr create:*)');
+  // #969: the Developer's commands, with its own skills in place of the Developer's.
+  const dev = builderTools(ticket);
+  const allowed = [...dev.allowed.filter((a) => a !== 'Bash(gh pr create:*)'), ...skillRules('harness-developer')];
   const banned = [...dev.banned, 'Bash(git push:*)', 'Bash(gh pr create:*)'];
   return { allowed, banned };
 }

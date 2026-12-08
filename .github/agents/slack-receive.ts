@@ -8,8 +8,8 @@
 //   already has one, and sends kind `request` for it, so the dispatcher's
 //   `event` job starts the Coordinator's `intake`. No reply here: the
 //   Coordinator's judgement replies (not a request, taken in, or moved);
-// - a new top-level message anywhere else (#web-pm, #865): "Received" in its
-//   thread, as before;
+// - a new top-level message anywhere else: "Received" in its thread, as
+//   before (since #865, never in #web-pm: see the end of this list);
 // - a thread reply or a button click (#921, slack-summary.ts threadStep): on
 //   the open request whose thread it is, from its Requester only: Confirm,
 //   Change something, Cancel request or a typed "cancel" are done here, with
@@ -62,6 +62,9 @@
 //   restarts them as the Project Manager's answer would; it comes before any
 //   late-change judging (#924).
 //
+// - #865: everything from #web-pm, the Project Manager's channel, goes to
+//   slack-pm-receive.ts (webPm): no "Received", no request.
+//
 //   GITHUB_EVENT_PATH=event.json GITHUB_TOKEN=… GITHUB_REPOSITORY=owner/repo SLACK_BOT_TOKEN=… node .github/agents/slack-receive.ts
 
 import { appendFileSync, readFileSync } from 'node:fs';
@@ -74,8 +77,9 @@ import {
   approvedText,
   changesComment,
   changesRequestComment,
-  changesSha,
-  changesSoFar,
+  changesSentOn,
+  changesSinceRestart,
+  changesWithPm,
   isPreviewAction,
   mayStandInOnPreview,
   needsChangesPressComment,
@@ -90,8 +94,14 @@ import { receivedReply, slackPayloadProblem, slackSummary, type SlackPayload } f
 import { closedRecordQuery, filesFailedText, parseChannels, parsePeople, parseRequest, personOf, requestBody, requestTitle, sameMessage, sameThread, slackStep, type RequestRecord } from './slack-intake.ts';
 import { PM_KIND, REPLY, cancelPlan, parseAction, cancelReply, carried, parseState, replyComment, standInText, threadStep, ticketsWithOpenPulls, withState, type IntakeState } from './slack-summary.ts';
 import { ATTACHMENTS_BRANCH, SKIP_PAGES, attachmentPlan, attachmentUrl, attachmentsOf, liveRequest, tooBigText, withAttachments, type KeptAttachments } from './slack-split.ts';
-import { ALREADY_DROPPED_TEXT, cancelStep, cancelledChangeComment, cancelledChangeReply, dropLate } from './slack-remind.ts';
+import { ALREADY_DROPPED_TEXT, cancelStep, cancelledChangeComment, cancelledChangeReply, dropLate, waitAnswered, waitStarts } from './slack-remind.ts';
+import { startOwedCheck } from './slack-late-check.ts';
 import { HttpError, all, api, dispatch, labels, post, removeLabel, repo, type Issue } from './github.ts';
+import { isPmChannel } from './slack-pm.ts';
+import { webPm } from './slack-pm-receive.ts';
+import { isStatusQuestion, partState, statusText } from './slack-status.ts';
+import { GO_AHEAD_MARK } from './slack-split.ts';
+import { PARKED } from './engine.ts';
 
 const event = JSON.parse(readFileSync(process.env.GITHUB_EVENT_PATH ?? '', 'utf8')) as { client_payload?: unknown; sender?: { login?: string } };
 const summary = (text: string) => {
@@ -206,6 +216,9 @@ async function thread(p: SlackPayload): Promise<string> {
   // #929: looked for among the closed ones (findRecord) only when no open record lives in it.
   const isThis = (i: Issue) => sameThread(parseRequest(i.body), p.slack.channel, p.slack.thread);
   const issue = await findRecord(p.slack.thread, isThis, (i) => isThis(i) && liveRequest(i));
+  // #966 (decision 37): "Where's my request?" gets a plain status at once, before anything else, with no model;
+  // with no open or live record, any record in the thread (a closed one) answers it.
+  if (!p.slack.action && isStatusQuestion(p.message)) return statusAnswer(p, issue ?? (await findRecord(p.slack.thread, isThis, isThis)));
   if (!issue) return 'recorded only: no open Slack request, nor one whose work is live, lives in this thread';
   const record = parseRequest(issue.body)!;
   const people = parsePeople(readFileSync('.github/policy/people.json', 'utf8'));
@@ -269,6 +282,8 @@ async function thread(p: SlackPayload): Promise<string> {
       // #924: a reply to judge names its writer in the state first (and notes them as having posted), so the intake knows whose it is.
       const writer = step.judge ? (personOf(people, p.slack.user)?.name ?? p.slack.user) : actor;
       if (step.judge) await post(`/issues/${n}`, { body: withState(body, { ...state!, judge: p.slack.user, ...(step.posted ? { posted: [...(state!.posted ?? []), p.slack.user] } : {}) }) }, 'PATCH');
+      // #939: an answer to a question or an Add something stops its clock; the intake's next step starts a new one.
+      else if (step.restart && waitAnswered(state)) await post(`/issues/${n}`, { body: withState(body, waitAnswered(state)!) }, 'PATCH');
       await comment(n, replyComment(writer, p.message));
       if (step.reply) await postToSlack({ ...here, text: step.reply }, slackToken);
       const who = step.judge ? `${writer}'s` : step.standIn ? `${actor}'s (standing in for ${record.name})` : "the Requester's";
@@ -294,7 +309,7 @@ async function thread(p: SlackPayload): Promise<string> {
     }
     case 'change': {
       // #923: a stand-in's Change something (since #961, Add something) lets their next reply restart it too (mayStandIn's `change` stage).
-      await post(`/issues/${n}`, { body: withState(body, { ...state!, stage: 'change', standIn: undefined, for: undefined, ...standIn }) }, 'PATCH');
+      await post(`/issues/${n}`, { body: withState(body, { ...state!, stage: 'change', standIn: undefined, for: undefined, ...standIn, ...waitStarts() }) }, 'PATCH');
       const who = step.standIn ? `${actor}, standing in for ${record.name} after the 24-hour reminder went unanswered (decision 26),` : record.name;
       await comment(n, `<!-- slack: change -->\n${who} pressed Add something on Request Summary ${step.n} (#961). Their next reply in the thread restarts the Coordinator for a revised summary (ADR-0016 decision 20).`);
       await postToSlack({ ...here, text: named('change', REPLY.changeAsk) }, slackToken);
@@ -313,6 +328,57 @@ async function thread(p: SlackPayload): Promise<string> {
     case 'needs-changes':
       return changesReply(p, issue, record, state!, step);
   }
+}
+
+/**
+ * #966 (ADR-0016 decision 37, Q31, Q40): a status question in a request's
+ * thread, from anyone in people.json, gets the request's plain status
+ * (slack-status.ts statusText) in the thread. Nothing is copied onto the
+ * request and no run starts; a listed person other than the Requester is
+ * only noted as having posted (decision 26, as threadStep's `posted`). The newest
+ * request in the thread answers, a cancelled or closed one included.
+ */
+async function statusAnswer(p: SlackPayload, issue: Issue | null): Promise<string> {
+  if (!issue) return 'recorded only: a status question, but no Slack request lives in this thread';
+  const record = parseRequest(issue.body)!;
+  const people = parsePeople(readFileSync('.github/policy/people.json', 'utf8'));
+  if (!personOf(people, p.slack.user) || !personOf(people, record.user)) return `recorded only (#${issue.number}): a status question from, or about, someone not in people.json`;
+  const n = issue.number;
+  type Comment = { user: { login: string } | null; body: string | null };
+  const reason = (i: Issue) => (i as Issue & { state_reason?: string | null }).state_reason ?? null;
+  const children = await all<Issue>(`/issues/${n}/sub_issues`, 100);
+  const strict = strictOf(issue.body);
+  // Only an open part that isn't stopped can have a pull request worth reading.
+  const mayHavePull = (c: Issue) => c.state === 'open' && ![NEEDS_HUMAN, NEEDS_INFO, PARKED].some((l) => labels(c).includes(l));
+  const pulls = children.some(mayHavePull) ? await all<{ number: number; body: string | null; head: { sha: string; ref: string } }>('/pulls?state=open', 1000) : [];
+  const parts = [];
+  for (const c of children) {
+    let goAhead = false;
+    if (c.state === 'open' && labels(c).includes(NEEDS_INFO)) {
+      const own = (await all<Comment>(`/issues/${c.number}/comments`, 1000)).filter((x) => x.user?.login === BOT);
+      goAhead = (own.at(-1)?.body ?? '').includes(GO_AHEAD_MARK);
+    }
+    const pull = mayHavePull(c) ? pulls.find((x) => ticketOf(x.body, x.head.ref) === c.number) : undefined;
+    let seen: Parameters<typeof partState>[0]['pull'] = null;
+    if (pull) {
+      const comments = await all<Comment>(`/issues/${pull.number}/comments`, 1000);
+      seen = {
+        previewPosted: comments.some((x) => x.user?.login === BOT && (x.body ?? '').startsWith(PR_MARK.preview(pull.head.sha))),
+        approved: approvedBy(comments, pull.head.sha) !== null,
+        needsPm: pmWait({ change: changeOf(c.body), strict }).needed,
+        pmApproved: pmApprovedBy(comments, pull.head.sha) !== null,
+      };
+    }
+    parts.push({ state: partState({ open: c.state === 'open', stateReason: reason(c), labels: labels(c), goAhead, pull: seen }), change: changeOf(c.body) });
+  }
+  const pm = people.find((x) => x.kind === PM_KIND)?.name ?? 'the Project Manager';
+  const state = parseState(issue.body);
+  const text = statusText({ requester: record.name, pm, open: issue.state === 'open', stateReason: reason(issue), labels: labels(issue), state, parts });
+  // Decision 26: a listed person's status question still counts as having posted in the thread, so they may stand in later.
+  const note = issue.state === 'open' && !!state && p.slack.user !== record.user && !(state.posted ?? []).includes(p.slack.user);
+  if (note) await post(`/issues/${n}`, { body: withState(issue.body ?? '', { ...state!, posted: [...(state!.posted ?? []), p.slack.user] }) }, 'PATCH');
+  await postToSlack({ channel: record.channel, thread: record.thread, text }, slackToken);
+  return `#${n}: a status question${note ? ' (its asker noted as having posted, #923)' : ''}; replied "${text}" (#966)`;
 }
 
 /**
@@ -421,9 +487,13 @@ async function previewClick(p: SlackPayload, issue: Issue, record: RequestRecord
   // #952: the Requester's Needs changes reads the same, and the request's own presses so far; #953: a possible stand-in's too.
   const reads = !!a && (p.slack.user === record.user || couldStandIn || (a.kind === 'approve' && pms.includes(p.slack.user)));
   let changesBefore = 0;
+  let withPm = false;
   if (reads && a!.kind === 'changes') {
     const own = await all<{ user: { login: string } | null; body: string | null }>(`/issues/${issue.number}/comments`, 1000);
-    changesBefore = changesSoFar(own.filter((c) => c.user?.login === BOT).map((c) => c.body ?? ''));
+    const bodies = own.filter((c) => c.user?.login === BOT).map((c) => c.body ?? '');
+    // #974: counted since the last press that went to the Project Manager; until they restart it, every press goes to them.
+    changesBefore = changesSinceRestart(bodies);
+    withPm = changesWithPm(bodies, labels(issue));
   }
   if (a && reads) {
     const pull = await api<{ state: string; body: string | null; head: { sha: string; ref: string } }>(`/pulls/${a.pr}`).catch((e: HttpError) => {
@@ -450,14 +520,15 @@ async function previewClick(p: SlackPayload, issue: Issue, record: RequestRecord
         approved: approvedBy(comments, pull.head.sha) !== null,
         needsPm: wait.needed,
         pmApproved: pmApprovedBy(comments, pull.head.sha) !== null,
-        changesSent: comments.some((c) => c.user?.login === BOT && changesSha(c.body) === pull.head.sha),
+        // #974: a reply kept for the Project Manager sent nothing back, so after their restart the same head takes the extra round.
+        changesSent: changesSentOn(comments.filter((c) => c.user?.login === BOT).map((c) => c.body ?? ''), pull.head.sha),
         // #953: the head's Preview got its 24-hour reminder, so a stand-in may press.
         reminded: comments.some((c) => c.user?.login === BOT && (c.body ?? '').startsWith(PR_MARK.reminded(pull.head.sha))),
       };
     }
   }
   const pending = parseState(issue.body)?.changes ?? null;
-  const step = previewStep({ request: issue.number, action: p.slack.action!, user: p.slack.user, requester: record.user, requesterName: record.name, pms, pr, pending, changesSoFar: changesBefore, people, posted });
+  const step = previewStep({ request: issue.number, action: p.slack.action!, user: p.slack.user, requester: record.user, requesterName: record.name, pms, pr, pending, changesSoFar: changesBefore, withPm, people, posted });
   // #953 (decision 26): a stand-in's first name, for the record and the thread.
   const standInName = personOf(people, p.slack.user)?.name ?? p.slack.user;
   switch (step.do) {
@@ -641,6 +712,8 @@ async function cancelChange(issue: Issue, record: RequestRecord, state: IntakeSt
   await comment(n, cancelledChangeComment(state.n, state.prior!.n, standIn ?? record.name, standIn ? record.name : null, state.stage === 'pm-question' ? PROJECT_MANAGER : null));
   const children = await all<Issue>(`/issues/${n}/sub_issues`, 100);
   if (children.length && children.every((c) => c.state !== 'open')) await post(`/issues/${n}`, { state: 'closed', state_reason: 'completed' }, 'PATCH');
+  // #945: a whole-request check the change held back runs now, without it.
+  await startOwedCheck(n, 'its late change was cancelled');
   await postToSlack({ ...here, text: cancelledChangeReply(standIn ? { by: standIn, for: record.name } : null) }, slackToken);
   return `#${n}: cancelled late Request Summary ${state.n}; only the change is dropped, back to ${state.prior!.n} (#944)`;
 }
@@ -650,8 +723,11 @@ if (problem) {
   summary(`## Slack message (#863)\n\nIgnored: ${problem}`);
 } else {
   const p = event.client_payload as SlackPayload;
-  const step = slackStep(p, parseChannels(readFileSync('.github/policy/channels.json', 'utf8')));
+  const channels = parseChannels(readFileSync('.github/policy/channels.json', 'utf8'));
+  // #865: #web-pm is the Project Manager's channel, never a request's.
+  const step = isPmChannel(channels, p.slack.channel) ? 'web-pm' : slackStep(p, channels);
   let outcome: string | undefined;
+  if (step === 'web-pm') outcome = await webPm(p);
   if (step === 'intake') outcome = await intake(p);
   if (step === 'received') {
     const reply = receivedReply(p);
