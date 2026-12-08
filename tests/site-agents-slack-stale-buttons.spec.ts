@@ -114,9 +114,9 @@ test.describe('every place a summary is replaced, confirmed, cancelled or closed
     expect(src('slack-due.ts')).toMatch(/recordButtons\(\{[^}]*post: \{ ts, reminder: true \}/);
   });
 
-  test('a new summary or question, a confirm, a cancel, the 5-day close and a dropped late change call takeButtonsOff', () => {
+  test('a new summary or question, a confirm, a cancel, a cancelled late change (#944), the 5-day close and a dropped late change call takeButtonsOff', () => {
     expect(src('coordinator-apply.ts').match(/takeButtonsOff\(/g)?.length).toBe(2);
-    expect(src('slack-receive.ts').match(/takeButtonsOff\(/g)?.length).toBe(2);
+    expect(src('slack-receive.ts').match(/takeButtonsOff\(/g)?.length).toBe(3);
     expect(src('slack-due.ts').match(/takeButtonsOff\(/g)?.length).toBe(2);
   });
 });
