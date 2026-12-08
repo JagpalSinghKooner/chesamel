@@ -41,11 +41,18 @@
 //   Manager) may press Approve or Needs changes for the Requester; the record
 //   and the thread name them ("Approved in Slack by <first name>, standing in
 //   for <first name>"), and their reply answers "What should be different?".
+// - #936 (decision 14 on #18): while Role tickets of the request wait with
+//   `needs-info` on a question for the Requester (asked in the thread by
+//   slack-progress.ts), the Requester's next typed reply is copied onto each
+//   of them and sends kind `slack-restart` for each, so the dispatcher
+//   restarts them as the Project Manager's answer would; it comes before any
+//   late-change judging (#924).
 //
 //   GITHUB_EVENT_PATH=event.json GITHUB_TOKEN=… GITHUB_REPOSITORY=owner/repo SLACK_BOT_TOKEN=… node .github/agents/slack-receive.ts
 
 import { appendFileSync, readFileSync } from 'node:fs';
-import { BOT, NEEDS_HUMAN, PROJECT_MANAGER, SLACK_REQUEST, ticketOf } from './engine.ts';
+import { BOT, NEEDS_HUMAN, NEEDS_INFO, PROJECT_MANAGER, SLACK_REQUEST, ticketOf } from './engine.ts';
+import { pendingRequesterQuestion } from './audience-github.ts';
 import { downloadFile, fileInfo, postPrivately, postToSlack } from './slack.ts';
 import {
   PREVIEW_REPLY,
@@ -111,8 +118,21 @@ async function thread(p: SlackPayload): Promise<string> {
   const state = parseState(issue.body);
   const live = issue.state !== 'open';
   // #924: a confirmed request with Role tickets judges a later typed reply (decision 23).
-  const split = live || (state?.stage === 'confirmed' && !p.slack.action && (await all<Issue>(`/issues/${issue.number}/sub_issues`, 100)).length > 0);
-  const step = threadStep({ issue: issue.number, open: true, requester: record.user, user: p.slack.user, state, labels: labels(issue), text: p.message, action: p.slack.action, people, split });
+  const children = !live && state?.stage === 'confirmed' && !p.slack.action ? await all<Issue>(`/issues/${issue.number}/sub_issues`, 100) : [];
+  const split = live || children.length > 0;
+  // #936 (decision 14 on #18): the open Role tickets whose needs-info question is the Requester's, asked in this thread.
+  const asking: number[] = [];
+  if (p.slack.user === record.user)
+    for (const c of children.filter((c) => c.state === 'open' && labels(c).includes(NEEDS_INFO) && !labels(c).includes(NEEDS_HUMAN)))
+      // As slack-progress.ts reads it (a comment after the label), so both agree on whose question it is.
+      if (
+        await pendingRequesterQuestion(c.number, 0).catch((e: Error) => {
+          console.log(`::warning::#${c.number}: couldn't read its question, so this reply doesn't answer it: ${e.message}`);
+          return null;
+        })
+      )
+        asking.push(c.number);
+  const step = threadStep({ issue: issue.number, open: true, requester: record.user, user: p.slack.user, state, labels: labels(issue), text: p.message, action: p.slack.action, people, split, asking });
   const here = { channel: record.channel, thread: record.thread };
   const n = issue.number;
   const body = issue.body ?? '';
@@ -139,6 +159,14 @@ async function thread(p: SlackPayload): Promise<string> {
     case 'reply':
       await postToSlack({ ...here, text: step.text }, slackToken);
       return `#${n}: replied "${step.text}"`;
+    case 'answer': {
+      // #936 (decision 14 on #18): the Requester's answer to their Role tickets' questions, copied onto each, each restarted.
+      for (const t of step.tickets) {
+        await comment(t, replyComment(record.name, p.message));
+        await dispatch({ kind: 'slack-restart', ticket: t, actor: BOT, message: `#${t}: the Requester answered its question in Slack (#936)` });
+      }
+      return `#${n}: copied the Requester's answer onto ${step.tickets.map((t) => `#${t}`).join(', ')} and restarted ${step.tickets.length === 1 ? 'it' : 'them'} (slack-restart, #936)`;
+    }
     case 'copy': {
       // #924: a reply to judge names its writer in the state first (and notes them as having posted), so the intake knows whose it is.
       const writer = step.judge ? (personOf(people, p.slack.user)?.name ?? p.slack.user) : actor;
