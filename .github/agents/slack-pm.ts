@@ -7,6 +7,8 @@
 //   question         status.yml `web-pm` (needs-info)            none: reply in the thread
 //   needs-human      status.yml `web-pm` (needs-human)           none: reply in the thread
 //   production-red   status.yml `web-pm` (its needs-human)       none
+//   consolidation-failed  consolidation.yml Alert (#373): opened,  none
+//                    failed again, or a later run succeeded
 //   pr-waiting       review.yml `web-pm` (their list, after a    none: approve on GitHub
 //                    green Agent review), pr-check-apply.ts (a Slack
 //                    request's change waiting for their press,   Approve (their list too:
@@ -54,8 +56,8 @@ import { postToSlack } from './slack.ts';
 /** Slack message metadata's `event_type` on every #web-pm item (Slack: lower case, letters and underscores). */
 export const PM_EVENT_TYPE = 'chesamel_web_pm';
 
-/** The kinds of item (#865). #970 added `live`; #972 adds `skills-update`. */
-export const PM_ITEM_KINDS = ['question', 'needs-human', 'production-red', 'pr-waiting', 'lesson', 'live'] as const;
+/** The kinds of item (#865). #970 added `live`, #373 `consolidation-failed`; #972 adds `skills-update`. */
+export const PM_ITEM_KINDS = ['question', 'needs-human', 'production-red', 'pr-waiting', 'lesson', 'live', 'consolidation-failed'] as const;
 export type PmItemKind = (typeof PM_ITEM_KINDS)[number];
 
 /** The buttons' action ids, each value naming what it acts on. #970 and #972 add theirs here. */
@@ -99,6 +101,26 @@ export interface PmItem {
   sha?: string;
   /** `lesson`: its id (L1, L2…) and the Consolidation batch it belongs to. */
   lesson?: { id: string; batch: string; role: string };
+  /** `consolidation-failed`: what the Alert job just did on its issue (#373). */
+  alert?: ConsolidationAlertEvent;
+}
+
+/**
+ * #373: the label of Consolidation's alert issue (consolidation-rules.ts
+ * ALERT_LABEL, kept here as a string so this file's imports stay small). Its
+ * issue is posted by consolidation.yml's Alert job, which alone sees it opened
+ * or commented, so its `needs-human` is never posted by the web-pm job too.
+ */
+export const CONSOLIDATION_FAILED = 'consolidation-failed';
+export type ConsolidationAlertEvent = 'opened' | 'again' | 'succeeded';
+
+/**
+ * The item for what consolidation-alert.ts just did on its issue: opened it
+ * (a failed run), commented a new failure (`again`) or commented that a later
+ * run succeeded. Only the event and the link: the error stays on GitHub.
+ */
+export function consolidationAlertItem(o: { event: ConsolidationAlertEvent; number: number; repo: string }): PmItem {
+  return { kind: 'consolidation-failed', number: o.number, pr: false, title: 'Consolidation run failed', repo: o.repo, alert: o.event };
 }
 
 const SHA = /^[0-9a-f]{40}$/;
@@ -130,6 +152,12 @@ function lead(i: PmItem): string {
       return i.approveSha
         ? `${link} waits for your Approve: *${title}*`
         : `${link} waits for your GitHub approval: *${title}*. It touches your list (a gate, a deleted or renamed page, URLs and redirects, or forms and HubSpot), so a Slack press can't approve it: approve it on GitHub.`;
+    case 'consolidation-failed':
+      return i.alert === 'succeeded'
+        ? `A later Consolidation run succeeded (${link}). Close the issue when you are done with it.`
+        : i.alert === 'again'
+          ? `Consolidation failed again (${link}), so it posted nothing. The error and the run are in the issue's latest comment.`
+          : `Consolidation failed (${link}), so it posted nothing. The error and the run are on the issue; the next due check retries, or start one from the Consolidation workflow.`;
     case 'live':
       return `It's live: ${link} *${title}* is now on the website.`;
     case 'lesson':
@@ -249,6 +277,7 @@ export function labelItem(o: {
 }): { do: 'post'; item: PmItem } | { do: 'skip'; why: string } {
   if (o.label !== NEEDS_INFO && o.label !== NEEDS_HUMAN) return { do: 'skip', why: `${o.label} isn't needs-info or needs-human` };
   const base = { number: o.number, pr: o.pr, title: o.title, repo: o.repo };
+  if (o.label === NEEDS_HUMAN && o.labels.includes(CONSOLIDATION_FAILED)) return { do: 'skip', why: "a consolidation-failed issue is posted by Consolidation's Alert job (#373)" };
   if (o.label === NEEDS_HUMAN) return { do: 'post', item: { ...base, kind: o.labels.includes('production-red') ? 'production-red' : 'needs-human', ...(o.question ? { text: o.question } : {}) } };
   if (o.slackRequest && o.slackRequest.stage !== 'pm-question') return { do: 'skip', why: "the request's question is for its Requester, asked in its thread (#921)" };
   if (o.slackChild && o.requesterQuestion) return { do: 'skip', why: 'the question is for the Requester, asked in the request thread (#936)' };

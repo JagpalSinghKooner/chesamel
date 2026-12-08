@@ -26,6 +26,9 @@ on:
 
 permissions: {}
 
+# #1030: review.yml's scheduled sweep job uses this group too, so the two
+# sweeps never run at once. A sweep that skipped a head only for the grace
+# waits it out and looks once more (recheckWait), holding the group meanwhile.
 concurrency:
   group: review-sweep
   cancel-in-progress: false

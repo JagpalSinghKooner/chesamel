@@ -80,7 +80,9 @@ Tickets are run by Site Agents on GitHub Actions (`anthropics/claude-code-action
 
 **The Slack relay** (#863, ADR-0009 decision 12, ADR-0016): a Cloudflare Worker in `worker/` takes in Slack's messages and button clicks and sends them to `dispatcher.yml`'s `slack` job, which takes in, grills, summarises, splits, gates and approves Slack requests and tells their threads how they go. Each feature's detail is its own file in `docs/agents/slack/`, so parallel pull requests never edit one paragraph (#1008). A new Slack feature adds its own file there and one line below, in file-name order, never more words in this paragraph (`tests/site-agents-slack-docs.spec.ts`).
 
+- [Alerts to the Project Manager in `#web-pm`](docs/agents/slack/alerts.md) (#373)
 - [Approving each pull request](docs/agents/slack/approval.md) (#950)
+- [The Indigo brand bar on top-level posts](docs/agents/slack/brand-bar.md) (#1043)
 - [Nothing outside the chain](docs/agents/slack/chain.md) (#962)
 - [A press too early](docs/agents/slack/early-press.md) (#941)
 - [Slack requests are grilled](docs/agents/slack/grilling.md) (#961)
