@@ -132,6 +132,13 @@ export interface IntakeState {
    * from then on, to every later split of the request (slack-split.ts gateOf).
    */
   strict?: string[];
+  /**
+   * #952 (Q3 on #19): the Requester pressed Needs changes on this pull
+   * request's Preview of `sha` and was asked "What should be different?"; their
+   * next typed reply answers it. `escalated`: it was the request's second, so
+   * it went to the Project Manager and the reply starts no fix round.
+   */
+  changes?: { pr: number; sha: string; escalated?: true };
 }
 
 /** #924: the change kinds that make a request wait (slack-split.ts WAITING_KINDS; kept here so this file imports no other). */
@@ -142,13 +149,15 @@ const STRICT_KINDS = ['design', 'layout', 'seo'];
  * from the state before it: who has posted in the thread. Its time,
  * reminder and stand-in belong to the summary they were for. #924: also
  * whether it is a late change (with the summary confirmed before it) and
- * what made the request stricter, which hold from then on.
+ * what made the request stricter, which hold from then on. #952: and a
+ * Needs changes still waiting for its reply.
  */
-export const carried = (s: IntakeState | null | undefined): Pick<IntakeState, 'posted' | 'late' | 'prior' | 'strict'> => ({
+export const carried = (s: IntakeState | null | undefined): Pick<IntakeState, 'posted' | 'late' | 'prior' | 'strict' | 'changes'> => ({
   ...(s?.posted?.length ? { posted: [...s.posted] } : {}),
   ...(s?.late ? { late: true as const } : {}),
   ...(s?.prior ? { prior: { ...s.prior, items: [...s.prior.items] } } : {}),
   ...(s?.strict?.length ? { strict: [...s.strict] } : {}),
+  ...(s?.changes ? { changes: { ...s.changes } } : {}),
 });
 
 const STATE_MARKER = /^<!-- slack-intake-state: (\{.*\}) -->$/m;
@@ -217,6 +226,12 @@ export function parseState(body: string | null | undefined): IntakeState | null 
     if (!p || typeof p !== 'object' || !Number.isInteger(p.n) || p.n < 1 || !Array.isArray(p.items) || summaryItemsProblems(p.items, true).length) return null;
     if (p.by !== undefined && typeof p.by !== 'string') return null;
   }
+  // #952: a Needs changes waiting for its reply.
+  const c = q.changes;
+  if (c !== undefined) {
+    if (!c || typeof c !== 'object' || !Number.isInteger(c.pr) || c.pr < 1 || typeof c.sha !== 'string' || !/^[0-9a-f]{40}$/.test(c.sha)) return null;
+    if (c.escalated !== undefined && c.escalated !== true) return null;
+  }
   return {
     stage: q.stage as Stage,
     n: q.n as number,
@@ -232,6 +247,7 @@ export function parseState(body: string | null | undefined): IntakeState | null 
     ...(p ? { prior: { n: p.n, items: p.items, ...(p.by ? { by: p.by } : {}) } } : {}),
     ...(q.confirmedN ? { confirmedN: q.confirmedN } : {}),
     ...(q.strict?.length ? { strict: [...q.strict] } : {}),
+    ...(c ? { changes: { pr: c.pr, sha: c.sha, ...(c.escalated ? { escalated: true as const } : {}) } } : {}),
   };
 }
 
@@ -324,7 +340,10 @@ export const isCancel = (text: string) => /^\s*cancel\s*[.!]*\s*$/i.test(text);
  *   who wrote it first, and with `posted` they are noted as having posted;
  * - `reply`: a fixed reply in the thread, nothing else;
  * - `confirm`, `change`: summary `n` confirmed, or Change something pressed;
- * - `cancel`: the button or a typed "cancel" (decision 13, Q45).
+ * - `cancel`: the button or a typed "cancel" (decision 13, Q45);
+ * - `needs-changes` (#952): the Requester's typed reply after Needs changes on
+ *   a Preview (the state's `changes`): copied onto the request and the pull
+ *   request, and sent back to its Role unless `escalated`.
  * A reaction never reaches here, and a typed "ok" is only copied (decision 19).
  */
 export type ThreadStep =
@@ -334,7 +353,8 @@ export type ThreadStep =
   | { do: 'reply'; text: string }
   | { do: 'confirm'; n: number; standIn?: boolean }
   | { do: 'change'; n: number; standIn?: boolean }
-  | { do: 'cancel'; standIn?: boolean };
+  | { do: 'cancel'; standIn?: boolean }
+  | { do: 'needs-changes'; pr: number; sha: string; escalated: boolean };
 
 /** A Project Manager in people.json (ADR-0016 decision 6): they may stand in without having posted in the thread. */
 export const PM_KIND = 'Project Manager';
@@ -392,6 +412,11 @@ export function threadStep(p: {
     // #923: a typed reply from someone listed counts as having posted in the thread (decision 26).
     if (listed && !p.action && isNew) return { do: 'posted' };
     return { do: 'ignore', why: "not the request's Requester, nor an allowed stand-in (#923)" };
+  }
+  // #952 (Q3 on #19): the Requester's next typed reply after Needs changes answers "What should be different?".
+  const pending = p.state?.changes;
+  if (pending && p.user === p.requester && !p.action && !isCancel(p.text) && p.state?.stage !== 'cancelled' && p.state?.stage !== 'expired') {
+    return { do: 'needs-changes', pr: pending.pr, sha: pending.sha, escalated: !!pending.escalated };
   }
   // #924 (decision 23): the Requester's later reply on a request with Role tickets.
   if (lateJudged) return { do: 'copy', restart: true, judge: true };

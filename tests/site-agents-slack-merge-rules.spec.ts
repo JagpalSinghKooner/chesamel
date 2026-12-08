@@ -215,10 +215,11 @@ test.describe('a Preview button click', () => {
     expect(step({ pr: { ...pr, approved: true } })).toEqual({ do: 'reply', text: PREVIEW_REPLY.alreadyApproved });
   });
 
-  test('anyone else still gets the private note, and the Project Manager\'s Needs changes waits for #952 and #953', () => {
+  test('anyone else still gets the private note, and the Project Manager\'s Needs changes waits for #953', () => {
     expect(step({ user: 'U2' })).toEqual({ do: 'private', text: onlyText('Sam') });
     expect(step({ user: 'UPM', action: changes })).toEqual({ do: 'private', text: onlyText('Sam') });
-    expect(step({ action: changes }).do).toBe('ignore');
+    // #952: the Requester's own Needs changes now does something.
+    expect(step({ action: changes }).do).toBe('changes');
   });
 
   test('a replaced or closed Preview gets the same replies as before, for the Project Manager too', () => {
