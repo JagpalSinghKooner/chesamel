@@ -83,6 +83,17 @@ export async function postPrivately(message: SlackMessage & { user: string }, to
 }
 
 /**
+ * #932: edits a message the bot posted, in place (chat.update), such as a
+ * Request Summary with its buttons taken off once it is replaced, confirmed
+ * or cancelled.
+ */
+export async function updateSlack(message: { channel: string; ts: string; text: string; blocks?: unknown[] }, token: string, fetchImpl?: Fetch, sleep?: (ms: number) => Promise<unknown>): Promise<void> {
+  const body: Record<string, unknown> = { channel: message.channel, ts: message.ts, text: message.text };
+  if (message.blocks) body.blocks = message.blocks;
+  await slackApi('chat.update', body, token, fetchImpl, sleep);
+}
+
+/**
  * #920: the Web API methods that read their arguments as a form (files.info,
  * files.getUploadURLExternal, files.completeUploadExternal, chat.getPermalink)
  * get one; throws unless Slack says `ok`.

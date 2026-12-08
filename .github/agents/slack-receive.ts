@@ -80,6 +80,7 @@ import { appendFileSync, readFileSync } from 'node:fs';
 import { BOT, NEEDS_HUMAN, NEEDS_INFO, PROJECT_MANAGER, SLACK_REQUEST, ticketOf } from './engine.ts';
 import { pendingRequesterQuestion } from './audience-github.ts';
 import { downloadFile, fileInfo, postPrivately, postToSlack } from './slack.ts';
+import { takeButtonsOff } from './slack-buttons.ts';
 import {
   PREVIEW_REPLY,
   PR_MARK,
@@ -101,7 +102,7 @@ import { coordinatorRunInFlight, intakeNotStarted } from './coordinator-rules.ts
 import { pmOnly, type ChangedFile } from '../policy/policy.ts';
 import { receivedReply, slackPayloadProblem, slackSummary, type SlackPayload } from './slack-rules.ts';
 import { closedRecordQuery, filesFailedText, parseChannels, parsePeople, parseRequest, personOf, requestBody, requestTitle, sameMessage, sameThread, slackStep, type RequestRecord } from './slack-intake.ts';
-import { PM_KIND, REPLY, cancelPlan, parseAction, cancelReply, carried, parseState, replyComment, standInText, threadStep, ticketsWithOpenPulls, withState, type IntakeState } from './slack-summary.ts';
+import { PM_KIND, REPLY, cancelPlan, parseAction, cancelReply, carried, parseState, replyComment, standInText, threadStep, ticketsWithOpenPulls, tooEarlyText, withState, type IntakeState } from './slack-summary.ts';
 import { handoverComment, handoverStep, handoverText, standInWhy, withRequester, type HandoverStep } from './slack-handover.ts';
 import { ATTACHMENTS_BRANCH, SKIP_PAGES, attachmentPlan, attachmentUrl, attachmentsOf, liveRequest, tooBigText, withAttachments, type KeptAttachments } from './slack-split.ts';
 import { ALREADY_DROPPED_TEXT, cancelStep, cancelledChangeComment, cancelledChangeReply, dropLate, waitAnswered, waitStarts } from './slack-remind.ts';
@@ -317,6 +318,10 @@ async function thread(p: SlackPayload): Promise<string> {
       }
       return `#${n}: copied the Requester's answer onto ${step.tickets.map((t) => `#${t}`).join(', ')} and restarted ${step.tickets.length === 1 ? 'it' : 'them'} (slack-restart, #936)`;
     }
+    case 'too-early':
+      // #941: a listed person pressed before the 24-hour reminder; only they see why nothing happened.
+      await postPrivately({ ...here, user: p.slack.user, text: tooEarlyText(record.name) }, slackToken);
+      return `#${n}: told ${p.slack.user} privately that only ${record.name} can confirm it before the 24-hour reminder (#941)`;
     case 'copy': {
       // #924: a reply to judge names its writer in the state first (and notes them as having posted), so the intake knows whose it is.
       const writer = step.judge ? (personOf(people, p.slack.user)?.name ?? p.slack.user) : actor;
@@ -331,10 +336,12 @@ async function thread(p: SlackPayload): Promise<string> {
       return `#${n}: copied ${who} reply onto the issue${step.restart ? ` and restarted its intake (slack-restart${step.judge ? ', to judge it' : ''})` : ''}${step.reply ? `, replied "${step.reply}"` : ''}`;
     }
     case 'confirm': {
-      const confirmed = withState(body, { ...state!, stage: 'confirmed', by: actor, ...standIn });
+      // #932: the confirmed summary's buttons come off, and the state forgets them.
+      const confirmed = withState(body, { ...state!, stage: 'confirmed', by: actor, ...standIn, buttons: undefined });
       await post(`/issues/${n}`, { body: confirmed }, 'PATCH');
       const how = step.standIn ? `${standInText('confirm', actor, record.name)} With That's everything, start in Slack, ${standInWhy(pmStandIn, 'summary')}` : `Confirmed by ${record.name} with That's everything, start in Slack (#961)`;
       await comment(n, `<!-- slack: confirmed -->\nRequest Summary ${step.n}: ${how} (ADR-0016 decisions 19, 21 and 26). It is in this issue's body, and wins where it differs from the original words.`);
+      await takeButtonsOff({ channel: record.channel, issue: n, state, token: slackToken });
       await postToSlack({ ...here, text: step.standIn ? `${standInText('confirm', actor, record.name)} Thank you.` : REPLY.confirmed }, slackToken);
       // #924: a late change's confirm keeps the attachments already kept at the first confirm.
       const lateAgain = !!state?.late && !!attachmentsOf(body);
@@ -734,6 +741,8 @@ async function cancel(issue: Issue, record: RequestRecord, state: IntakeState | 
     `<!-- slack: cancelled -->\nCancelled by ${by} in Slack (ADR-0016 decision 13${standIn ? (pm ? ', and decision 32: the Project Manager may stand in at any time' : ', and decision 26: the 24-hour reminder went unanswered') : ''}).${plan.close.length ? ` Closed before they started: ${list(plan.close)}.` : ''}${plan.toPM.length ? `\n\n@${PROJECT_MANAGER}, already under way, so put to you with \`${NEEDS_HUMAN}\`: ${list(plan.toPM)}. This request stays open until you decide.` : ''}`,
   );
   if (!plan.toPM.length) await post(`/issues/${n}`, { state: 'closed', state_reason: 'not_planned' }, 'PATCH');
+  // #932: the cancelled summary's buttons come off (the new state, built from carried(), already forgets them).
+  await takeButtonsOff({ channel: record.channel, issue: n, state, token: slackToken });
   await postToSlack({ ...here, text: cancelReply(plan.toPM.length, standIn ? { by: standIn, for: record.name } : null) }, slackToken);
   return `#${n}: cancelled (closed ${plan.close.length}, put ${plan.toPM.length} to the Project Manager)`;
 }
@@ -816,6 +825,8 @@ async function cancelChange(issue: Issue, record: RequestRecord, state: IntakeSt
   if (children.length && children.every((c) => c.state !== 'open')) await post(`/issues/${n}`, { state: 'closed', state_reason: 'completed' }, 'PATCH');
   // #945: a whole-request check the change held back runs now, without it.
   await startOwedCheck(n, 'its late change was cancelled');
+  // #932: the dropped change's summary buttons come off (dropLate() already forgets them).
+  await takeButtonsOff({ channel: record.channel, issue: n, state, token: slackToken });
   await postToSlack({ ...here, text: cancelledChangeReply(standIn ? { by: standIn, for: record.name } : null) }, slackToken);
   return `#${n}: cancelled late Request Summary ${state.n}; only the change is dropped, back to ${state.prior!.n} (#944)`;
 }

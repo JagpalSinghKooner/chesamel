@@ -36,6 +36,8 @@ const LEADS = [
   '**Nothing outside the chain**',
   "**`#web-pm`, the Project Manager's channel**",
   '**Handover and the Project Manager at any time**',
+  '**Stale buttons come off**',
+  '**A press too early**',
   '**Edited and deleted requests**',
 ];
 /** One link line, title and ticket numbers included. */
