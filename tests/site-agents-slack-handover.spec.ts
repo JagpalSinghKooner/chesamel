@@ -72,7 +72,8 @@ test.describe('the Project Manager stands in at any time (decision 32)', () => {
 
   test('colleagues still wait for the 24-hour reminder (decision 26)', () => {
     expect(mayStandIn({ user: COLLEAGUE, requester: REQUESTER, state: state({ posted: [COLLEAGUE] }), people: PEOPLE })).toBe(false);
-    expect(step({ user: COLLEAGUE, state: state({ posted: [COLLEAGUE] }), action: click('confirm') })).toMatchObject({ do: 'ignore' });
+    // #941: their press gets only the private too-early note.
+    expect(step({ user: COLLEAGUE, state: state({ posted: [COLLEAGUE] }), action: click('confirm') })).toMatchObject({ do: 'too-early' });
     expect(mayStandIn({ user: STRANGER, requester: REQUESTER, state: state(), people: PEOPLE })).toBe(false);
   });
 

@@ -37,6 +37,8 @@ const LEADS = [
   "**`#web-pm`, the Project Manager's channel**",
   '**Handover and the Project Manager at any time**',
   '**Alerts** (#373',
+  '**Stale buttons come off**',
+  '**A press too early**',
 ];
 /** One link line, title and ticket numbers included. */
 const MAX_LINE = 160;
