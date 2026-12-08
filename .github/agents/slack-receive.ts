@@ -8,8 +8,8 @@
 //   already has one, and sends kind `request` for it, so the dispatcher's
 //   `event` job starts the Coordinator's `intake`. No reply here: the
 //   Coordinator's judgement replies (not a request, taken in, or moved);
-// - a new top-level message anywhere else (#web-pm, #865): "Received" in its
-//   thread, as before;
+// - a new top-level message anywhere else: "Received" in its thread, as
+//   before (since #865, never in #web-pm: see the end of this list);
 // - a thread reply or a button click (#921, slack-summary.ts threadStep): on
 //   the open request whose thread it is, from its Requester only: Confirm,
 //   Change something, Cancel request or a typed "cancel" are done here, with
@@ -68,6 +68,9 @@
 //   restarts them as the Project Manager's answer would; it comes before any
 //   late-change judging (#924).
 //
+// - #865: everything from #web-pm, the Project Manager's channel, goes to
+//   slack-pm-receive.ts (webPm): no "Received", no request.
+//
 //   GITHUB_EVENT_PATH=event.json GITHUB_TOKEN=… GITHUB_REPOSITORY=owner/repo SLACK_BOT_TOKEN=… node .github/agents/slack-receive.ts
 
 import { appendFileSync, readFileSync } from 'node:fs';
@@ -96,11 +99,13 @@ import { receivedReply, slackPayloadProblem, slackSummary, type SlackPayload } f
 import { closedRecordQuery, filesFailedText, parseChannels, parsePeople, parseRequest, personOf, requestBody, requestTitle, sameMessage, sameThread, slackStep, type RequestRecord } from './slack-intake.ts';
 import { PM_KIND, REPLY, cancelPlan, parseAction, cancelReply, carried, parseState, replyComment, standInText, threadStep, ticketsWithOpenPulls, withState, type IntakeState } from './slack-summary.ts';
 import { ATTACHMENTS_BRANCH, SKIP_PAGES, attachmentPlan, attachmentUrl, attachmentsOf, liveRequest, tooBigText, withAttachments, type KeptAttachments } from './slack-split.ts';
-import { ALREADY_DROPPED_TEXT, cancelStep, cancelledChangeComment, cancelledChangeReply, dropLate } from './slack-remind.ts';
+import { ALREADY_DROPPED_TEXT, cancelStep, cancelledChangeComment, cancelledChangeReply, dropLate, waitAnswered, waitStarts } from './slack-remind.ts';
 import { HttpError, all, api, dispatch, labels, post, removeLabel, repo, type Issue } from './github.ts';
 import { CHANGE_LOOKS, CHANGE_WAIT_MS, DELETED_MARK, DELETED_REPLY, EDIT_ASKED_MARK, deleteStep, editStep, withoutWords } from './slack-edits.ts';
 import { isRequestChannel } from './slack-intake.ts';
 import { GO_AHEAD_MARK, progressText } from './slack-split.ts';
+import { isPmChannel } from './slack-pm.ts';
+import { webPm } from './slack-pm-receive.ts';
 import { isStatusQuestion, partState, statusText } from './slack-status.ts';
 import { PARKED } from './engine.ts';
 
@@ -283,6 +288,8 @@ async function thread(p: SlackPayload): Promise<string> {
       // #924: a reply to judge names its writer in the state first (and notes them as having posted), so the intake knows whose it is.
       const writer = step.judge ? (personOf(people, p.slack.user)?.name ?? p.slack.user) : actor;
       if (step.judge) await post(`/issues/${n}`, { body: withState(body, { ...state!, judge: p.slack.user, ...(step.posted ? { posted: [...(state!.posted ?? []), p.slack.user] } : {}) }) }, 'PATCH');
+      // #939: an answer to a question or an Add something stops its clock; the intake's next step starts a new one.
+      else if (step.restart && waitAnswered(state)) await post(`/issues/${n}`, { body: withState(body, waitAnswered(state)!) }, 'PATCH');
       await comment(n, replyComment(writer, p.message));
       if (step.reply) await postToSlack({ ...here, text: step.reply }, slackToken);
       const who = step.judge ? `${writer}'s` : step.standIn ? `${actor}'s (standing in for ${record.name})` : "the Requester's";
@@ -308,7 +315,7 @@ async function thread(p: SlackPayload): Promise<string> {
     }
     case 'change': {
       // #923: a stand-in's Change something (since #961, Add something) lets their next reply restart it too (mayStandIn's `change` stage).
-      await post(`/issues/${n}`, { body: withState(body, { ...state!, stage: 'change', standIn: undefined, for: undefined, ...standIn }) }, 'PATCH');
+      await post(`/issues/${n}`, { body: withState(body, { ...state!, stage: 'change', standIn: undefined, for: undefined, ...standIn, ...waitStarts() }) }, 'PATCH');
       const who = step.standIn ? `${actor}, standing in for ${record.name} after the 24-hour reminder went unanswered (decision 26),` : record.name;
       await comment(n, `<!-- slack: change -->\n${who} pressed Add something on Request Summary ${step.n} (#961). Their next reply in the thread restarts the Coordinator for a revised summary (ADR-0016 decision 20).`);
       await postToSlack({ ...here, text: named('change', REPLY.changeAsk) }, slackToken);
@@ -776,8 +783,12 @@ if (problem) {
   summary(`## Slack message (#863)\n\nIgnored: ${problem}`);
 } else {
   const p = event.client_payload as SlackPayload;
-  const step = p.slack.change ? 'changed' : slackStep(p, parseChannels(readFileSync('.github/policy/channels.json', 'utf8')));
+  const channels = parseChannels(readFileSync('.github/policy/channels.json', 'utf8'));
+  // #865: #web-pm is the Project Manager's channel, never a request's, so it is
+  // routed first; #968's edits and deletions only ever concern a request.
+  const step = isPmChannel(channels, p.slack.channel) ? 'web-pm' : p.slack.change ? 'changed' : slackStep(p, channels);
   let outcome: string | undefined;
+  if (step === 'web-pm') outcome = await webPm(p);
   if (step === 'changed') outcome = await changed(p);
   if (step === 'intake') outcome = await intake(p);
   if (step === 'received') {

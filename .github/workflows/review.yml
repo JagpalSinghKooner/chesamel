@@ -547,6 +547,46 @@ jobs:
         run: |
           gh workflow run usage-limit-wait.yml --repo "$GITHUB_REPOSITORY" --ref main -f payload="$(printf '%s' "$WAIT" | base64 -d)"
 
+  # #865 (ADR-0016 decisions 15 and 16): once its `Agent review` is green, a
+  # pull request touching the Project Manager's list (PM_ONLY_PATHS) waits
+  # only for their GitHub approval, so #web-pm gets one message for that head,
+  # linking it, with no button (.github/agents/slack-pm-post.ts MODE=pr: it
+  # checks the review, the files and their approval itself, and finds an
+  # earlier post for the head in #web-pm's recent messages). Main's code, the
+  # job's own token (reads only), SLACK_BOT_TOKEN from `agents`; a Slack
+  # error is a warning.
+  web-pm:
+    name: Tell #web-pm
+    needs: [gate, verdict]
+    if: always() && needs.verdict.result == 'success' && needs.gate.outputs.pr != ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 70 # #485: github.ts waits out GitHub's API limit
+    environment: agents
+    permissions:
+      checks: read # the head's Agent review
+      pull-requests: read # its files and reviews
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: main
+          persist-credentials: false
+          # channels.json, for #web-pm's ID, and PM_ONLY_PATHS
+          sparse-checkout: |
+            .github/agents
+            .github/policy
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .node-version
+
+      - run: node .github/agents/slack-pm-post.ts
+        env:
+          MODE: pr
+          PR: ${{ needs.gate.outputs.pr }}
+          SHA: ${{ needs.gate.outputs.sha }}
+          GITHUB_TOKEN: ${{ github.token }}
+          SLACK_BOT_TOKEN: ${{ secrets.SLACK_BOT_TOKEN }}
+
   # #430 (ADR-0011): a green `Agent review`, with every other check green,
   # clears the `Policy check`'s waits outside the Project Manager's list. The
   # Policy check reads the head's checks itself, so this job only starts it
