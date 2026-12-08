@@ -36,6 +36,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import { BOT, NEEDS_HUMAN, NEEDS_INFO, PROJECT_MANAGER, READY, SLACK_REQUEST, whichCap } from './engine.ts';
 import { copyFiles, permalinkOf, postToSlack } from './slack.ts';
 import { channelById, filesFailedText, intakePlan, movedText, parseChannels, parsePeople, parseRequest, personOf, requestBody, roundPlan, type IntakeAnswer, type RequestRecord } from './slack-intake.ts';
+import { waitStarts } from './slack-remind.ts';
 import { REPLY, ROUNDS_CAP, additionText, carried, ghSafe, parseState, roundComment, roundMessage, summaryMessage, withState, type IntakeState } from './slack-summary.ts';
 import { attachmentsOf, gateOf, goAheadComment, lateOpenedText, latePlan, openedText, rewrittenComment, slackChildHead, stricter } from './slack-split.ts';
 import { changeMark } from './slack-approved.ts';
@@ -356,7 +357,7 @@ async function nextStep(issue: Full, body: string, record: RequestRecord, state:
     const plan = roundPlan(answer.round, asked);
     const round = asked + 1;
     const qs = answer.round.questions;
-    await post(`/issues/${ticket}`, { body: withState(body, { stage: plan.audience === 'requester' ? 'question' : 'pm-question', n, items, ...kept, rounds: round }) }, 'PATCH');
+    await post(`/issues/${ticket}`, { body: withState(body, { stage: plan.audience === 'requester' ? 'question' : 'pm-question', n, items, ...kept, rounds: round, ...(plan.audience === 'requester' ? waitStarts() : {}) }) }, 'PATCH');
     await post(`/issues/${ticket}/labels`, { labels: [NEEDS_INFO] });
     if (plan.audience === 'requester') {
       await postToSlack({ ...here, text: roundMessage(qs) }, token);
