@@ -21,6 +21,8 @@
 // - split of a confirmed Slack request (#922, `slackSplit()`): the Role tickets
 //   with the Request Summary, words, channel and attachments, the gate (start
 //   now, or wait for the Project Manager's go-ahead) and one thread reply.
+//   #964: other open Slack requests it overlaps are combined into it or built
+//   first (`resolveOverlaps()`), or a contradiction goes to the Project Manager.
 //
 // #322: a run that ended on the Claude usage limit waits for the reset and
 // runs again (usage-limit-github.ts) instead of `needs-human`.
@@ -37,8 +39,9 @@ import { BOT, NEEDS_HUMAN, NEEDS_INFO, PROJECT_MANAGER, READY, SLACK_REQUEST, wh
 import { copyFiles, permalinkOf, postToSlack } from './slack.ts';
 import { channelById, filesFailedText, intakePlan, movedText, parseChannels, parsePeople, parseRequest, personOf, requestBody, roundPlan, type IntakeAnswer, type RequestRecord } from './slack-intake.ts';
 import { REPLY, ROUNDS_CAP, additionText, carried, ghSafe, parseState, roundComment, roundMessage, summaryMessage, withState, type IntakeState } from './slack-summary.ts';
-import { attachmentsOf, gateOf, goAheadComment, lateOpenedText, latePlan, openedText, rewrittenComment, slackChildHead, stricter } from './slack-split.ts';
+import { and, attachmentsOf, gateOf, goAheadComment, lateOpenedText, latePlan, openedText, rewrittenComment, slackChildHead, stricter } from './slack-split.ts';
 import { changeMark } from './slack-approved.ts';
+import { combinedState, overlapIneligible, overlapLines, overlapOtherText, overlapPlan, overlapRequestComment, overlapRequestMark, overlapSelfText, type Overlap, type OtherRequest } from './slack-overlap.ts';
 import { TOP_LINE } from './audience.ts';
 import { decode, render } from './run-summary.ts';
 import { blockedAnswerText, blockedReason } from './required-steps.ts';
@@ -126,7 +129,7 @@ async function open(parent: Full, tickets: NewTicket[], slack: { head: string; w
     const by = [...t.blockedBy.map((k) => `#${made.get(k)!.number}`), ...parentBlockers.map((b) => `#${b.number}`)];
     return `- #${c.number} \`role:${t.role}\`${t.sentBack ? `, sent back from #${t.sentBack}` : ''}${by.length ? `, blocked by ${by.join(', ')}` : ''}`;
   });
-  return { lines, opened: inOrder(tickets).map((t) => made.get(t.key)!.number) };
+  return { lines, opened: inOrder(tickets).map((t) => made.get(t.key)!.number), ids: [...made.values()].map((c) => c.id) };
 }
 
 /**
@@ -160,6 +163,9 @@ async function tellRelated(related: Related[], children: number[], opened: numbe
   }
   return relatedLines(told, skipped);
 }
+
+/** #964: the answer's overlaps with other Slack requests (slack-overlap.ts). */
+let slackOverlaps: Overlap[] = [];
 
 async function main() {
   const parent = await api<Full>(`/issues/${ticket}`);
@@ -198,6 +204,8 @@ async function main() {
   const parsed = parseOutput(readFileSync(file, 'utf8'), mode, children.map((c) => c.number), { slack, judging });
   if (!parsed.ok) return stop(`its answer didn't validate:\n\n${parsed.problems.map((p) => `- ${p}`).join('\n')}`);
   const { action, summary, tickets, related, audience } = parsed.output;
+  // #964: the overlaps, read by slackSplit() and the ask.
+  slackOverlaps = parsed.output.overlaps ?? [];
   const text = quietMentions(summary.trim());
 
   // #171 Q3: never a match without having looked.
@@ -214,7 +222,9 @@ async function main() {
     await post(`/issues/${ticket}/labels`, { labels: [NEEDS_INFO] });
     await comment(ticket, `${MARK.ask}\n${head}\n\n@${PROJECT_MANAGER}, a question before this request is split:\n\n${text}\n\nAnswer here from your own account; that restarts the Coordinator.`);
     // #922: a Slack request's thread is told it waits (decision 14: the Project Manager's question is on GitHub until #865).
-    if (slack) await tellThread(parent, REPLY.pmQuestion);
+    // #964 (decision 35): a contradiction with another request; its thread is told too, then this one's names the area.
+    const contradicts = slack && slackOverlaps.length ? await tellContradictions(slackOverlaps) : [];
+    if (slack) await tellThread(parent, contradicts.length ? overlapSelfText('contradiction', and(contradicts.map((o) => o.area))) : REPLY.pmQuestion);
     return console.log(`#${ticket}: asked`);
   }
 
@@ -447,6 +457,128 @@ async function tellThread(issue: Full, text: string) {
   }
 }
 
+const lateChild = (c: Full) => ({ number: c.number, open: c.state === 'open', labels: labels(c) });
+
+/** #964: another Slack request as the overlap rules read it, with its Role tickets, or null when it doesn't exist. */
+async function otherRequest(n: number): Promise<{ issue: Full; kids: Full[]; other: OtherRequest } | null> {
+  let issue: Full;
+  try {
+    issue = await api<Full>(`/issues/${n}`);
+  } catch (e) {
+    if (e instanceof HttpError && [404, 410].includes(e.status)) return null;
+    throw e;
+  }
+  const kids = issue.state === 'open' ? await all<Full>(`/issues/${n}/sub_issues`, 100) : [];
+  const other: OtherRequest = {
+    number: n,
+    open: issue.state === 'open',
+    author: issue.user?.login ?? '',
+    labels: labels(issue),
+    user: parseRequest(issue.body)?.user ?? null,
+    stage: parseState(issue.body)?.stage ?? null,
+    children: kids.map(lateChild),
+  };
+  return { issue, kids, other };
+}
+
+/** #964: the other request hears of the overlap once (its marker) on GitHub, then in its thread. */
+async function tellOther(issue: Full, o: Overlap, opened: number[], link: string | null, selfFirst = false) {
+  const mark = overlapRequestMark(ticket, o.outcome);
+  const posted = (await all<{ user: { login: string } | null; body: string }>(`/issues/${issue.number}/comments`, 1000)).some((c) => c.user?.login === BOT && c.body.includes(mark));
+  if (!posted) await comment(issue.number, overlapRequestComment(o.outcome, ticket, o.area, opened, selfFirst));
+  await tellThread(issue, overlapOtherText(o.outcome, o.area, link, selfFirst));
+}
+
+/** #964 (decision 35): an ask's contradictions: each other request and its thread are told it waits for the Project Manager. */
+async function tellContradictions(list: Overlap[]): Promise<Overlap[]> {
+  const done: Overlap[] = [];
+  const skipped: { request: number; why: string }[] = [];
+  for (const o of list) {
+    const got = await otherRequest(o.request);
+    const why = got ? overlapIneligible(got.other, ticket) : "it doesn't exist";
+    if (why) skipped.push({ request: o.request, why });
+    else {
+      await tellOther(got!.issue, o, [], null);
+      done.push(o);
+    }
+  }
+  await comment(ticket, `Overlaps with other Slack requests (#964):\n\n${overlapLines(done, skipped).join('\n')}`);
+  return done;
+}
+
+type Overlaps = {
+  combine: { issue: Full; o: Overlap; close: number[]; state: IntakeState; waits: string[] }[];
+  order: { issue: Full; o: Overlap; blockers: Full[]; hold: Full[] }[];
+  skipped: { request: number; why: string }[];
+};
+
+/**
+ * #964 (decision 35, Q39): each overlap the split names, checked against
+ * GitHub (slack-overlap.ts overlapPlan). A combine or order Q39 no longer
+ * gives stops the run before anything is written.
+ */
+async function resolveOverlaps(record: RequestRecord, children: Full[], channelName: (id: string) => string): Promise<Overlaps | { stop: string }> {
+  const out: Overlaps = { combine: [], order: [], skipped: [] };
+  for (const o of slackOverlaps) {
+    if (o.outcome === 'contradiction') continue;
+    const got = await otherRequest(o.request);
+    if (!got) {
+      if (o.outcome === 'combine') return { stop: `it was to combine #${o.request}, but it doesn't exist` };
+      out.skipped.push({ request: o.request, why: "it doesn't exist" });
+      continue;
+    }
+    const plan = overlapPlan({ self: { number: ticket, user: record.user, children: children.map(lateChild) }, other: got.other, outcome: o.outcome });
+    if (plan.do === 'stop') return { stop: plan.why };
+    if (plan.do === 'skip') out.skipped.push({ request: o.request, why: plan.why });
+    else if (plan.do === 'order') out.order.push({ issue: got.issue, o, blockers: got.kids.filter((k) => plan.blockers.includes(k.number)), hold: got.kids.filter((k) => plan.hold.includes(k.number)) });
+    else {
+      const theirs = parseRequest(got.issue.body)!;
+      const gate = gateOf([], channelName(theirs.channel), []);
+      out.combine.push({ issue: got.issue, o, close: plan.close, state: parseState(got.issue.body)!, waits: gate.start ? [] : gate.why });
+    }
+  }
+  return out;
+}
+
+/**
+ * #964: once the split's tickets are open, both threads are told (decision
+ * 35). A combined request's Role tickets and the request itself close as not
+ * planned, its thread pointed to this one's; an ordered one is told this
+ * request is built after it. Returns the lines for the split's comment.
+ */
+async function applyOverlaps(parent: Full, record: RequestRecord, ov: Overlaps, opened: number[], ids: number[]): Promise<string[]> {
+  const done: (Overlap & { selfFirst?: boolean })[] = [];
+  let link: string | null = null;
+  if (ov.combine.length) {
+    try {
+      link = await permalinkOf(record.channel, record.thread, env('SLACK_BOT_TOKEN'));
+    } catch (e) {
+      console.log(`::warning::#${ticket}: no link to its thread: ${e instanceof Error ? e.message : String(e)}`);
+    }
+  }
+  for (const c of ov.combine) {
+    for (const n of c.close) {
+      await comment(n, overlapRequestComment('combine', ticket, c.o.area, opened));
+      await post(`/issues/${n}`, { state: 'closed', state_reason: 'not_planned' }, 'PATCH');
+    }
+    await tellOther(c.issue, c.o, opened, link);
+    await post(`/issues/${c.issue.number}`, { state: 'closed', state_reason: 'not_planned' }, 'PATCH');
+    await tellThread(parent, overlapSelfText('combine', c.o.area));
+    done.push(c.o);
+    console.log(`#${ticket}: combined #${c.issue.number} into it (#964)`);
+  }
+  for (const x of ov.order) {
+    // A newer request split first: its tickets not started yet wait for this request's (Q39, the newer after the older).
+    for (const h of x.hold) for (const id of ids) await post(`/issues/${h.number}/dependencies/blocked_by`, { issue_id: id });
+    const selfFirst = !x.blockers.length && x.hold.length > 0;
+    await tellOther(x.issue, x.o, opened, null, selfFirst);
+    await tellThread(parent, overlapSelfText('order', x.o.area, selfFirst));
+    done.push({ ...x.o, selfFirst });
+    console.log(`#${ticket}: ${selfFirst ? `built before #${x.issue.number}` : `built after #${x.issue.number}`} (#964)`);
+  }
+  return overlapLines(done, ov.skipped);
+}
+
 /**
  * #922 (part (c) of #18; ADR-0016 decisions 2, 10, 12 and 21, Q5 on #18): a
  * confirmed Slack request becomes one Role ticket per piece, with native
@@ -460,12 +592,21 @@ async function tellThread(issue: Full, text: string) {
  */
 async function slackSplit(parent: Full, tickets: NewTicket[], related: Related[], text: string) {
   const record = parseRequest(parent.body);
-  const state = parseState(parent.body);
+  let state = parseState(parent.body);
   if (!record || state?.stage !== 'confirmed') return stop(`#${ticket}'s Request Summary isn't confirmed, so nothing was split (#922).`);
   // #924: a late change reads the request's Role tickets (latePlan).
   const children = state.late ? await all<Full>(`/issues/${ticket}/sub_issues`, 100) : [];
   const channels = parseChannels(readFileSync('.github/policy/channels.json', 'utf8'));
   const name = (id: string) => channelById(channels, id)?.name ?? id;
+  // #964 (decision 35, Q39): other Slack requests it overlaps, checked before anything is written.
+  const ov = await resolveOverlaps(record, children, name);
+  if ('stop' in ov) return stop(`${ov.stop} (#964, Q39). Nothing was split.`);
+  for (const c of ov.combine) {
+    const merged = combinedState(state, c.state, c.waits);
+    if (!merged.ok) return stop(`it was to combine #${c.issue.number}, but ${merged.why} (#964). Nothing was split.`);
+    state = merged.state;
+  }
+  const ahead = ov.order.flatMap((x) => x.blockers);
   const channelName = channelById(channels, record.channel)?.name ?? null;
   // #924 (decision 24): what made an earlier split wait still counts.
   const gate = gateOf(
@@ -479,9 +620,9 @@ async function slackSplit(parent: Full, tickets: NewTicket[], related: Related[]
   await post(`/issues/${ticket}`, { body: withState(parent.body ?? '', next) }, 'PATCH');
   const head = slackChildHead({ request: ticket, record, state, channelName: name, attachments: attachmentsOf(parent.body) });
   const waitFor = gate.start ? null : () => goAheadComment({ request: ticket, name: record.name, channel: name(record.channel), why: gate.why, pm: PROJECT_MANAGER });
-  if (state.late && children.length) return lateSplit(parent, tickets, related, text, children, { record, state, gate, head, waitFor, channelName });
-  const { lines, opened } = await open(parent, tickets, { head, waitFor });
-  const overlaps = await tellRelated(related, [], opened);
+  if (state.late && children.length) return lateSplit(parent, tickets, related, text, children, { record, state, gate, head, waitFor, channelName, ov });
+  const { lines, opened, ids } = await open(parent, tickets, { head, waitFor, blockers: ahead });
+  const overlaps = [...(await tellRelated(related, [], opened)), ...(await applyOverlaps(parent, record, ov, opened, ids))];
   const gateLine = gate.start
     ? 'Content and repair only, so every ticket starts at once (#922).'
     : `It changes ${gate.why.join(', ')}, so every ticket waits for your go-ahead with \`${NEEDS_INFO}\` and a "Go ahead?" question (Q5 on #18): comment on each from your own account to start it.`;
@@ -511,7 +652,7 @@ async function lateSplit(
   related: Related[],
   text: string,
   children: Full[],
-  o: { record: RequestRecord; state: IntakeState; gate: ReturnType<typeof gateOf>; head: string; waitFor: ((n: number) => string) | null; channelName: string | null },
+  o: { record: RequestRecord; state: IntakeState; gate: ReturnType<typeof gateOf>; head: string; waitFor: ((n: number) => string) | null; channelName: string | null; ov: Overlaps },
 ) {
   const plan = latePlan(children.map((c) => ({ number: c.number, open: c.state === 'open', labels: labels(c) })));
   const before = gateOf([], o.channelName, o.state.strict ?? []);
@@ -520,7 +661,7 @@ async function lateSplit(
     for (const c of plan.close) await post(`/issues/${c}`, { state: 'closed', state_reason: 'not_planned' }, 'PATCH');
   }
   const blockers = plan.do === 'add' ? children.filter((c) => plan.blockers.includes(c.number)) : [];
-  const { lines, opened } = await open(parent, tickets, { head: o.head, waitFor: o.waitFor, blockers });
+  const { lines, opened, ids } = await open(parent, tickets, { head: o.head, waitFor: o.waitFor, blockers: [...blockers, ...o.ov.order.flatMap((x) => x.blockers)] });
   if (plan.do === 'rewrite') for (const c of plan.close) await comment(c, rewrittenComment(ticket, o.state.n, opened));
   const heldBack: number[] = [];
   if (plan.do === 'add' && isStricter && !o.gate.start) {
@@ -531,7 +672,7 @@ async function lateSplit(
       heldBack.push(c.number);
     }
   }
-  const overlaps = await tellRelated(related, children.map((c) => c.number), opened);
+  const overlaps = [...(await tellRelated(related, children.map((c) => c.number), opened)), ...(await applyOverlaps(parent, o.record, o.ov, opened, ids))];
   const what =
     plan.do === 'rewrite'
       ? `Nothing had started, so the old Role tickets (${plan.close.map((c) => `#${c}`).join(', ')}) closed as not planned and these take their place:`

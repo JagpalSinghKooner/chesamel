@@ -21,6 +21,7 @@ import { changeProblems, type ChangeKind } from './slack-split.ts';
 import { skillRules } from './skills.ts';
 import { parseState } from './slack-summary.ts';
 import { WAIT_MARK } from './usage-limit.ts';
+import { overlapProblems, type Overlap } from './slack-overlap.ts';
 
 export { CHANGE_REQUEST, SLACK_REQUEST };
 export const COORDINATOR_MAX_TURNS = 80; // Q62
@@ -87,6 +88,8 @@ export interface Output {
   audience?: Audience;
   /** #920: only with action `intake`, in mode `intake`. */
   intake?: IntakeAnswer;
+  /** #964: only on a Slack request's split (combine, order) or ask (contradiction), slack-overlap.ts. */
+  overlaps?: Overlap[];
 }
 
 /** #158: at most this many related tickets, each note at most this long. */
@@ -158,7 +161,7 @@ export function parseOutput(raw: string, mode: Mode, children: number[], opts: {
   const problems: string[] = [];
   const o = data as Partial<Output> | null;
   if (!o || typeof o !== 'object' || Array.isArray(o)) return { ok: false, problems: ['not an object'] };
-  const extra = Object.keys(o).filter((k) => !['action', 'summary', 'tickets', 'related', 'blocked', 'audience', 'intake'].includes(k));
+  const extra = Object.keys(o).filter((k) => !['action', 'summary', 'tickets', 'related', 'blocked', 'audience', 'intake', 'overlaps'].includes(k));
   if (extra.length) problems.push(`unknown fields: ${extra.join(', ')}`);
   if (!ACTIONS[mode].includes(o.action as Action)) problems.push(`action ${JSON.stringify(o.action)} isn't one of ${ACTIONS[mode].join(', ')} in mode ${mode}`);
   if (typeof o.summary !== 'string' || !o.summary.trim() || o.summary.length > 4000) problems.push('summary must be 1 to 4000 characters');
@@ -207,6 +210,8 @@ export function parseOutput(raw: string, mode: Mode, children: number[], opts: {
   // #920: an intake answer carries its judgement; no other answer does.
   if (o.action === 'intake') problems.push(...intakeProblems(o.intake, { judging: opts.judging }));
   else if (o.intake !== undefined) problems.push(`${o.action} takes no intake`);
+  // #964: overlapping Slack requests, only on a Slack request's split or ask.
+  problems.push(...overlapProblems(o.overlaps, o.action, !!opts.slack));
   if (problems.length) return { ok: false, problems };
 
   for (const t of o.tickets) {

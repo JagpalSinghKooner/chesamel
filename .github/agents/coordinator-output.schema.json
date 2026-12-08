@@ -43,6 +43,21 @@
         }
       }
     },
+    "overlaps": {
+      "$comment": "#964 (ADR-0016 decision 35, Q39): optional, only on the split of a Slack request (combine or order) or an ask (contradiction). Other open confirmed Slack requests on the same page or component. combine: same Requester and neither started, the tickets cover both and the other closes; order: the tickets are built after those of the other; contradiction: the Project Manager decides. Checked again by .github/agents/slack-overlap.ts (overlapProblems, overlapPlan).",
+      "type": "array",
+      "maxItems": 5,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["request", "outcome", "area"],
+        "properties": {
+          "request": { "type": "integer", "minimum": 1 },
+          "outcome": { "type": "string", "enum": ["combine", "order", "contradiction"] },
+          "area": { "type": "string", "minLength": 1, "maxLength": 100 }
+        }
+      }
+    },
     "watch": {
       "$comment": "#632: only with action watch, in mode watch, with tickets empty. Checked again by .github/agents/watch-rules.ts (parseWatch, which reads a missing circles as none), and each item against GitHub before the apply job acts on it. #637: circles.",
       "type": "object",
