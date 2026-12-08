@@ -8,6 +8,8 @@
 
 import { appendFileSync } from 'node:fs';
 import { CHANGE_REQUEST, NEEDS_HUMAN, PARKED, roleOf } from './engine.ts';
+import { parseRequest } from './slack-intake.ts';
+import { isSlackRequest } from './slack-approved.ts';
 import {
   HARNESS_ROLE,
   LAST_LABEL,
@@ -240,6 +242,16 @@ async function noteDuplicate(gh: Client, n: number, f: FollowUp, origin: Origin,
   await commentOnce(gh, n, duplicateComment(f, origin, mark, briefSkipped), mark);
 }
 
+/**
+ * #935: a Slack request's Requester (first name) and first message, from the
+ * record chesamel-bot wrote on it; null for any other issue or a broken record.
+ */
+function slackRequesterOf(issue: Issue): { name: string; words: string } | null {
+  if (!isSlackRequest({ labels: issue.labels.map((l) => l.name), author: issue.user?.login ?? '' })) return null;
+  const record = parseRequest(issue.body);
+  return record ? { name: record.name, words: record.words } : null;
+}
+
 /** Opens a list already checked with checkFollowUps. */
 export async function openItems(gh: Client, origin: Origin, items: FollowUp[]): Promise<number[]> {
   if (!items.length) {
@@ -254,6 +266,7 @@ export async function openItems(gh: Client, origin: Origin, items: FollowUp[]): 
     author: parentIssue.user?.login ?? '',
     changeRequest: parentIssue.labels.some((l) => l.name === CHANGE_REQUEST),
     isTicket: parentIssue.number === ticket.number,
+    requester: slackRequesterOf(parentIssue),
   };
   // #634: a Harness Developer's follow-ups, and any three or more deep, open `parked`.
   const parking = { harness: isHarness(ticket), depth: await followUpDepth(gh, ticket) };

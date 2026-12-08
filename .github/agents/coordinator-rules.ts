@@ -12,12 +12,15 @@
 // So a fooled model can only act inside its own request's sub-issues, and
 // Slack (#18, #19) later changes only the apply step.
 
-import { BOT, CHANGE_REQUEST, PROJECT_MANAGER, SLACK_REQUEST, parentDone } from './engine.ts';
+import { BOT, CHANGE_REQUEST, NEEDS_HUMAN, PROJECT_MANAGER, SLACK_REQUEST, parentDone } from './engine.ts';
 import { GREP_RULE } from './grep-rule.ts';
 import { blockedAnswerProblems } from './required-steps.ts';
 import { isAudience, type Audience } from './audience.ts';
 import { intakeProblems, type IntakeAnswer } from './slack-intake.ts';
 import { changeProblems, type ChangeKind } from './slack-split.ts';
+import { skillRules } from './skills.ts';
+import { parseState } from './slack-summary.ts';
+import { WAIT_MARK } from './usage-limit.ts';
 
 export { CHANGE_REQUEST, SLACK_REQUEST };
 export const COORDINATOR_MAX_TURNS = 80; // Q62
@@ -335,6 +338,47 @@ export const MARK = {
   lateSplit: '<!-- coordinator: late-split -->',
 } as const;
 
+/** Every Coordinator comment's marker starts this way (MARK above). */
+export const COORDINATOR_MARK_PREFIX = '<!-- coordinator: ';
+
+/**
+ * #928 (#272, every step safe to re-run): whether the `slack` job sends kind
+ * `request` again for a Slack request record it finds already open for the
+ * same message. True only when the Coordinator has left no outcome on it yet:
+ * the record is open, carries no Request Summary state (slack-summary.ts),
+ * no `needs-human` (a stopped run waits for the Project Manager's restart),
+ * and chesamel-bot has posted no Coordinator comment (any MARK: taken in,
+ * moved, not a request, stopped, a question or a summary) and no usage-limit
+ * wait (a run that is waiting will start again by itself). So a dispatch that
+ * failed after the issue opened is sent again on the next delivery of the
+ * same message, and nothing already under way starts twice.
+ */
+export function intakeNotStarted(r: { open: boolean; labels: readonly string[]; body: string | null; comments: readonly RecordComment[] }): boolean {
+  if (!r.open || r.labels.includes(NEEDS_HUMAN) || parseState(r.body)) return false;
+  return !r.comments.some((c) => {
+    const text = c.body ?? '';
+    return c.author === BOT && (text.includes(COORDINATOR_MARK_PREFIX) || text.includes(WAIT_MARK));
+  });
+}
+
+/** A comment on a record: who wrote it and what it says. */
+export interface RecordComment {
+  author: string | null | undefined;
+  body: string | null;
+}
+
+/**
+ * #928: a Coordinator run for ticket `n` not finished yet (queued, waiting
+ * for its concurrency group, or running), read from role-coordinator.yml's
+ * runs, whose titles name their ticket ("Coordinator: intake #42"). The
+ * `slack` job then sends nothing again: that run takes the record in, and a
+ * second would post a second reply in its thread.
+ */
+export function coordinatorRunInFlight(runs: readonly { display_title: string; status: string | null }[], n: number): boolean {
+  const title = new RegExp(`^Coordinator: \\S+ #${n}$`);
+  return runs.some((r) => r.status !== 'completed' && title.test(r.display_title));
+}
+
 /**
  * #158: the marker on an overlap comment, one per request and round (the
  * Role tickets it opened), so a re-run never posts the same one twice while a
@@ -399,6 +443,8 @@ export function sendBackAllowed(botComments: string[]): boolean {
 /** The Coordinator's allowed and banned tools (Q60). Read only; `check` and (#950) `pr-check` add measuring the Preview. A ban wins over an allow. */
 export function coordinatorTools(mode: Mode) {
   const allowed = ['Read', 'Glob', 'Grep', GREP_RULE, 'Bash(git log:*)', 'Bash(git show:*)', 'Bash(git diff:*)'];
+  // #960: its own skills from our copy of Matt Pocock's, in every mode.
+  allowed.push(...skillRules('coordinator'));
   if (measures(mode)) {
     // #153 Q3: motion.mjs to hover on the Preview, text.mjs to read its wording.
     for (const script of ['measure.mjs', 'shots.mjs', 'motion.mjs', 'text.mjs']) {

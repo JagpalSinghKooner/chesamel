@@ -5,7 +5,8 @@
     "**/*"
   ],
   "exclude": [
-    "dist"
+    "dist",
+    "playwright-report"
   ],
   "compilerOptions": {
     "types": [
