@@ -46,6 +46,10 @@ _Avoid_: Manual change, self-serve
 A private, temporary copy of the site showing a proposed change before it goes live.
 _Avoid_: Staging, draft site
 
+**Request Summary**:
+The Coordinator's plain restatement of exactly what a Change Request will change, which the Requester confirms before any work starts. Where it and the Requester's original words differ, the Request Summary is what gets built and checked (ADR-0016).
+_Avoid_: Brief (that is the Designer's Design Brief), spec, confirmation
+
 **Approval**:
 The Requester explicitly confirming that a Preview is correct, which is what lets the change go live. A reaction or a casual "looks good" is not Approval.
 _Avoid_: Sign-off, merge
