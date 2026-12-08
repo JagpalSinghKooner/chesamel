@@ -13,7 +13,7 @@ import { jobId, redCheckPlan, unreadableSection, whyRedSection, type HeadCheck, 
 
 const message = (e: unknown) => (e instanceof Error ? e.message : String(e));
 
-/** The `## Why the check is red` section for `head`, or '' when no CI check on it is red (or there is no JOB_TOKEN). */
+/** The `## Why the check is red` section for `head`, or '' when no CI check (nor a Policy check that isn't approval-only, #905) on it is red, or there is no JOB_TOKEN. */
 export async function readWhyRed(head: string, jobToken: string | undefined): Promise<string> {
   if (!jobToken) {
     console.log("::notice::No JOB_TOKEN: a red check's failure isn't read into the context file (#867)");
