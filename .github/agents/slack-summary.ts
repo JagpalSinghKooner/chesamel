@@ -17,7 +17,7 @@
 // 21). The `slack` job reads it from the issue it already lists, with no
 // further call.
 
-import { NEEDS_HUMAN, NEEDS_INFO, IN_PROGRESS } from './engine.ts';
+import { NEEDS_HUMAN, NEEDS_INFO, IN_PROGRESS, ticketOf } from './engine.ts';
 
 /** The three buttons' action ids (#909's follow-up: the relay passes a click with its id and value). */
 export const ACTION = { confirm: 'request_confirm', change: 'request_change', cancel: 'request_cancel' } as const;
@@ -462,14 +462,21 @@ export function threadStep(p: {
 /**
  * Decision 13: cancelling closes the request's tickets not yet started, and
  * puts any already under way to the Project Manager. Started: `in-progress`
- * (a Role holds its slot) or `needs-human` (a Role ran and stopped). An open
- * ticket with neither hasn't started, including one waiting with `needs-info`
- * for the Project Manager's go-ahead (Q5 on #18).
+ * (a Role holds its slot), `needs-human` (a Role ran and stopped) or, since
+ * #933, an open pull request (`openPr`; decision 33: built work is never
+ * closed by itself). An open ticket with none of them hasn't started,
+ * including one waiting with `needs-info` for the Project Manager's go-ahead
+ * (Q5 on #18). A closed ticket (its part live) is never touched.
  */
-export function cancelPlan(children: { number: number; open: boolean; labels: string[] }[]): { close: number[]; toPM: number[] } {
+export function cancelPlan(children: { number: number; open: boolean; labels: string[]; openPr?: boolean }[]): { close: number[]; toPM: number[] } {
   const open = children.filter((c) => c.open);
-  const started = (c: { labels: string[] }) => c.labels.includes(IN_PROGRESS) || c.labels.includes(NEEDS_HUMAN);
+  const started = (c: { labels: string[]; openPr?: boolean }) => c.labels.includes(IN_PROGRESS) || c.labels.includes(NEEDS_HUMAN) || !!c.openPr;
   return { close: open.filter((c) => !started(c)).map((c) => c.number), toPM: open.filter(started).map((c) => c.number) };
+}
+
+/** #933: the tickets that have an open pull request, each found by its `Ticket: #<n>` line, else its `<n>-slug` branch. */
+export function ticketsWithOpenPulls(pulls: { body: string | null; head: { ref: string } }[]): Set<number> {
+  return new Set(pulls.map((p) => ticketOf(p.body, p.head.ref)).filter((n): n is number => n !== null));
 }
 
 /** Q2 on #18: a Requester's reply copied onto the issue as chesamel-bot, quoting the first name; the words fenced as data. */

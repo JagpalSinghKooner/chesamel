@@ -188,7 +188,7 @@ export interface LateChild {
   labels: string[];
 }
 
-/** Started (decision 13's rule, as cancelPlan): a Role holds its slot (`in-progress`) or ran and stopped (`needs-human`). */
+/** Started (decision 13's labels, as cancelPlan; cancelPlan also counts an open pull request, #933): a Role holds its slot (`in-progress`) or ran and stopped (`needs-human`). */
 const started = (c: LateChild) => c.labels.includes(IN_PROGRESS) || c.labels.includes(NEEDS_HUMAN);
 
 /**
