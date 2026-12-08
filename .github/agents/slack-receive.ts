@@ -15,9 +15,14 @@
 //   Change something, Cancel request or a typed "cancel" are done here, with
 //   no model; any other reply is copied onto the issue (Q2 on #18), and an
 //   answer to the Requester's question, or to Change something, sends kind
-//   `slack-restart`, so the Coordinator's intake runs again. Anyone else's,
-//   or a thread with no open request, is recorded only (#923 and #924 add
-//   stand-ins and others' additions).
+//   `slack-restart`, so the Coordinator's intake runs again. Since #923 an
+//   allowed stand-in (slack-summary.ts mayStandIn: after the 24-hour
+//   reminder, someone listed who has posted in the thread, or the Project
+//   Manager) answers as the Requester would, and is named ("Confirmed by
+//   <first name>, standing in for <first name>"); anyone else listed who
+//   types a reply is noted in the state's `posted`. Anyone else's, or a
+//   thread with no open request, is recorded only (#924 adds others'
+//   additions).
 // - #922: Confirm also keeps the request's attachments on the `attachments`
 //   branch (one over 25 MB gets the thread's link reply), writes them into the
 //   request's body, and sends kind `request` again, so the dispatcher starts
@@ -30,7 +35,7 @@ import { BOT, NEEDS_HUMAN, PROJECT_MANAGER, SLACK_REQUEST } from './engine.ts';
 import { downloadFile, fileInfo, postToSlack } from './slack.ts';
 import { receivedReply, slackPayloadProblem, slackSummary, type SlackPayload } from './slack-rules.ts';
 import { filesFailedText, parseChannels, parsePeople, parseRequest, personOf, requestBody, requestTitle, sameMessage, sameThread, slackStep, type RequestRecord } from './slack-intake.ts';
-import { REPLY, cancelPlan, cancelledText, parseState, replyComment, threadStep, withState, type IntakeState } from './slack-summary.ts';
+import { REPLY, cancelPlan, cancelReply, carried, parseState, replyComment, standInText, threadStep, withState, type IntakeState } from './slack-summary.ts';
 import { ATTACHMENTS_BRANCH, SKIP_PAGES, attachmentPlan, attachmentUrl, tooBigText, withAttachments, type KeptAttachments } from './slack-split.ts';
 import { HttpError, all, api, dispatch, labels, post, repo, type Issue } from './github.ts';
 
@@ -64,30 +69,42 @@ async function thread(p: SlackPayload): Promise<string> {
   const issue = open.find((i) => !i.pull_request && i.user?.login === BOT && sameThread(parseRequest(i.body), p.slack.channel, p.slack.thread));
   if (!issue) return 'recorded only: no open Slack request lives in this thread';
   const record = parseRequest(issue.body)!;
+  const people = parsePeople(readFileSync('.github/policy/people.json', 'utf8'));
   // Q1 on #18: a record counts only for someone in people.json.
-  if (!personOf(parsePeople(readFileSync('.github/policy/people.json', 'utf8')), record.user)) return `recorded only: #${issue.number}'s Requester isn't in people.json`;
+  if (!personOf(people, record.user)) return `recorded only: #${issue.number}'s Requester isn't in people.json`;
   const state = parseState(issue.body);
-  const step = threadStep({ issue: issue.number, open: true, requester: record.user, user: p.slack.user, state, labels: labels(issue), text: p.message, action: p.slack.action });
+  const step = threadStep({ issue: issue.number, open: true, requester: record.user, user: p.slack.user, state, labels: labels(issue), text: p.message, action: p.slack.action, people });
   const here = { channel: record.channel, thread: record.thread };
   const n = issue.number;
   const body = issue.body ?? '';
+  // #923 (decision 26): who acted. A stand-in is named, with the Requester they stand in for.
+  const actor = 'standIn' in step && step.standIn ? (personOf(people, p.slack.user)?.name ?? p.slack.user) : record.name;
+  const standIn = 'standIn' in step && step.standIn ? { standIn: p.slack.user, for: record.name } : {};
+  const named = (kind: 'confirm' | 'change', plain: string) => ('standIn' in step && step.standIn ? `${standInText(kind, actor, record.name)} ${plain}` : plain);
   switch (step.do) {
     case 'ignore':
       return `recorded only (#${n}): ${step.why}`;
+    case 'posted': {
+      // #923: someone listed posted in the thread, so after the reminder they may stand in.
+      await post(`/issues/${n}`, { body: withState(body, { ...state!, posted: [...(state!.posted ?? []), p.slack.user] }) }, 'PATCH');
+      return `#${n}: noted ${personOf(people, p.slack.user)?.name ?? p.slack.user} as having posted in the thread (#923)`;
+    }
     case 'reply':
       await postToSlack({ ...here, text: step.text }, slackToken);
       return `#${n}: replied "${step.text}"`;
     case 'copy': {
-      await comment(n, replyComment(record.name, p.message));
+      await comment(n, replyComment(actor, p.message));
       if (step.reply) await postToSlack({ ...here, text: step.reply }, slackToken);
-      if (step.restart) await dispatch({ kind: 'slack-restart', ticket: n, actor: BOT, message: `#${n}: the Requester answered in Slack (#921)` });
-      return `#${n}: copied the Requester's reply onto the issue${step.restart ? ' and restarted its intake (slack-restart)' : ''}${step.reply ? `, replied "${step.reply}"` : ''}`;
+      const who = step.standIn ? `${actor}'s (standing in for ${record.name})` : "the Requester's";
+      if (step.restart) await dispatch({ kind: 'slack-restart', ticket: n, actor: BOT, message: `#${n}: ${step.standIn ? 'a stand-in' : 'the Requester'} answered in Slack (#921, #923)` });
+      return `#${n}: copied ${who} reply onto the issue${step.restart ? ' and restarted its intake (slack-restart)' : ''}${step.reply ? `, replied "${step.reply}"` : ''}`;
     }
     case 'confirm': {
-      const confirmed = withState(body, { ...state!, stage: 'confirmed', by: record.name });
+      const confirmed = withState(body, { ...state!, stage: 'confirmed', by: actor, ...standIn });
       await post(`/issues/${n}`, { body: confirmed }, 'PATCH');
-      await comment(n, `<!-- slack: confirmed -->\nRequest Summary ${step.n} confirmed by ${record.name} with the Confirm button in Slack (ADR-0016 decisions 19 and 21). It is in this issue's body, and wins where it differs from the original words.`);
-      await postToSlack({ ...here, text: REPLY.confirmed }, slackToken);
+      const how = step.standIn ? `${standInText('confirm', actor, record.name)} With the Confirm button in Slack, after the 24-hour reminder went unanswered` : `Confirmed by ${record.name} with the Confirm button in Slack`;
+      await comment(n, `<!-- slack: confirmed -->\nRequest Summary ${step.n}: ${how} (ADR-0016 decisions 19, 21 and 26). It is in this issue's body, and wins where it differs from the original words.`);
+      await postToSlack({ ...here, text: step.standIn ? `${standInText('confirm', actor, record.name)} Thank you.` : REPLY.confirmed }, slackToken);
       // #922: the attachments are kept on the `attachments` branch, then the Coordinator splits it.
       const kept = await keepAttachments(n, record.files, here);
       await post(`/issues/${n}`, { body: withAttachments(confirmed, kept) }, 'PATCH');
@@ -95,13 +112,15 @@ async function thread(p: SlackPayload): Promise<string> {
       return `#${n}: Request Summary ${step.n} confirmed; attachments kept ${kept.kept.length}, over 25 MB ${kept.tooBig.length}, failed ${kept.failed.length}; asked for the split`;
     }
     case 'change': {
-      await post(`/issues/${n}`, { body: withState(body, { ...state!, stage: 'change' }) }, 'PATCH');
-      await comment(n, `<!-- slack: change -->\n${record.name} pressed Change something on Request Summary ${step.n}. Their next reply in the thread restarts the Coordinator for a revised summary (ADR-0016 decision 20).`);
-      await postToSlack({ ...here, text: REPLY.changeAsk }, slackToken);
+      // #923: a stand-in's Change something lets their next reply restart it too (mayStandIn's `change` stage).
+      await post(`/issues/${n}`, { body: withState(body, { ...state!, stage: 'change', standIn: undefined, for: undefined, ...standIn }) }, 'PATCH');
+      const who = step.standIn ? `${actor}, standing in for ${record.name} after the 24-hour reminder went unanswered (decision 26),` : record.name;
+      await comment(n, `<!-- slack: change -->\n${who} pressed Change something on Request Summary ${step.n}. Their next reply in the thread restarts the Coordinator for a revised summary (ADR-0016 decision 20).`);
+      await postToSlack({ ...here, text: named('change', REPLY.changeAsk) }, slackToken);
       return `#${n}: Change something on Request Summary ${step.n}`;
     }
     case 'cancel':
-      return cancel(issue, record, state, here);
+      return cancel(issue, record, state, here, step.standIn ? actor : null);
   }
 }
 
@@ -198,27 +217,30 @@ async function pushAttachments(n: number, blobs: { path: string; mode: '100644';
  * closes as not planned when nothing is under way; otherwise it stays open
  * for the Project Manager.
  */
-async function cancel(issue: Issue, record: RequestRecord, state: IntakeState | null, here: { channel: string; thread: string }): Promise<string> {
+async function cancel(issue: Issue, record: RequestRecord, state: IntakeState | null, here: { channel: string; thread: string }, standIn: string | null): Promise<string> {
   const n = issue.number;
   const children = await all<Issue>(`/issues/${n}/sub_issues`, 100);
   const plan = cancelPlan(children.map((c) => ({ number: c.number, open: c.state === 'open', labels: labels(c) })));
+  // #923 (decision 26): a stand-in is named, with the Requester they stand in for.
+  const by = standIn ? `${standIn}, standing in for ${record.name},` : record.name;
+  const who = standIn ? { by: standIn, for: record.name } : { by: record.name };
   // #922: the state first, so status.yml's progress reply never follows the `needs-human` below.
-  await post(`/issues/${n}`, { body: withState(issue.body ?? '', { n: state?.n ?? 0, items: state?.items ?? [], stage: 'cancelled', by: record.name }) }, 'PATCH');
+  await post(`/issues/${n}`, { body: withState(issue.body ?? '', { n: state?.n ?? 0, items: state?.items ?? [], stage: 'cancelled', ...carried(state), ...who }) }, 'PATCH');
   for (const c of plan.close) {
-    await comment(c, `Cancelled by ${record.name} in Slack (request #${n}) before it started, so it closes (ADR-0016 decision 13).`);
+    await comment(c, `Cancelled by ${by} in Slack (request #${n}) before it started, so it closes (ADR-0016 decision 13).`);
     await post(`/issues/${c}`, { state: 'closed', state_reason: 'not_planned' }, 'PATCH');
   }
   for (const c of plan.toPM) {
     await post(`/issues/${c}/labels`, { labels: [NEEDS_HUMAN] });
-    await comment(c, `@${PROJECT_MANAGER}, ${record.name} cancelled request #${n} in Slack, but this ticket had already started, so it is put to you (ADR-0016 decision 13): close it, or take \`${NEEDS_HUMAN}\` off to carry on.`);
+    await comment(c, `@${PROJECT_MANAGER}, ${by} cancelled request #${n} in Slack, but this ticket had already started, so it is put to you (ADR-0016 decision 13): close it, or take \`${NEEDS_HUMAN}\` off to carry on.`);
   }
   const list = (xs: number[]) => xs.map((x) => `#${x}`).join(', ');
   await comment(
     n,
-    `<!-- slack: cancelled -->\nCancelled by ${record.name} in Slack (ADR-0016 decision 13).${plan.close.length ? ` Closed before they started: ${list(plan.close)}.` : ''}${plan.toPM.length ? `\n\n@${PROJECT_MANAGER}, already under way, so put to you with \`${NEEDS_HUMAN}\`: ${list(plan.toPM)}. This request stays open until you decide.` : ''}`,
+    `<!-- slack: cancelled -->\nCancelled by ${by} in Slack (ADR-0016 decision 13${standIn ? ', and decision 26: the 24-hour reminder went unanswered' : ''}).${plan.close.length ? ` Closed before they started: ${list(plan.close)}.` : ''}${plan.toPM.length ? `\n\n@${PROJECT_MANAGER}, already under way, so put to you with \`${NEEDS_HUMAN}\`: ${list(plan.toPM)}. This request stays open until you decide.` : ''}`,
   );
   if (!plan.toPM.length) await post(`/issues/${n}`, { state: 'closed', state_reason: 'not_planned' }, 'PATCH');
-  await postToSlack({ ...here, text: plan.toPM.length ? cancelledText(plan.toPM.length) : REPLY.cancelled }, slackToken);
+  await postToSlack({ ...here, text: cancelReply(plan.toPM.length, standIn ? { by: standIn, for: record.name } : null) }, slackToken);
   return `#${n}: cancelled (closed ${plan.close.length}, put ${plan.toPM.length} to the Project Manager)`;
 }
 

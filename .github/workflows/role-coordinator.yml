@@ -450,3 +450,61 @@ jobs:
             gh workflow run role-coordinator.yml --repo "$GITHUB_REPOSITORY" --ref main -f mode=check -f ticket="$n"
             echo "Started the whole-request check of #$n"
           done
+
+  # #923 (ADR-0016 decision 22, Q3 on #18): every watch also sends a Request
+  # Summary unanswered for 24 hours its one reminder and closes one unanswered
+  # for 5 days (slack-due.ts), as the dispatcher's `slack-due` job does, in the
+  # same `slack-due` group. No model, no `cron:` line.
+  slack-due:
+    name: Slack reminders and closing
+    if: inputs.mode == 'watch'
+    concurrency:
+      group: slack-due
+      cancel-in-progress: false
+    runs-on: ubuntu-latest
+    timeout-minutes: 70 # #485: github.ts waits out GitHub's API limit
+    environment: agents
+    permissions: {}
+    steps:
+      # Comments on and closes a slack-request record, as chesamel-bot, which
+      # wrote it: the Coordinator's jobs stay on chesamel-bot (ADR-0012 decision 6).
+      - id: token
+        uses: actions/create-github-app-token@v3
+        with:
+          app-id: ${{ secrets.CHESAMEL_BOT_APP_ID }}
+          private-key: ${{ secrets.CHESAMEL_BOT_PRIVATE_KEY }}
+          permission-issues: write
+
+      - name: API budget at the start (#433)
+        if: always() && steps.token.outputs.token != ''
+        uses: JagpalSinghKooner/chesamel/.github/actions/api-budget@main
+        with:
+          token: ${{ steps.token.outputs.token }}
+          app: ${{ steps.token.outputs.app-slug }}
+          when: start
+
+      - uses: actions/checkout@v7
+        with:
+          ref: main
+          persist-credentials: false
+          # people.json
+          sparse-checkout: |
+            .github/agents
+            .github/policy
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .node-version
+
+      - run: node .github/agents/slack-due.ts
+        env:
+          GITHUB_TOKEN: ${{ steps.token.outputs.token }}
+          SLACK_BOT_TOKEN: ${{ secrets.SLACK_BOT_TOKEN }}
+
+      - name: API budget at the end (#433)
+        if: always() && steps.token.outputs.token != ''
+        uses: JagpalSinghKooner/chesamel/.github/actions/api-budget@main
+        with:
+          token: ${{ steps.token.outputs.token }}
+          app: ${{ steps.token.outputs.app-slug }}
+          when: end

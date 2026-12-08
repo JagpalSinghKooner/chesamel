@@ -6,6 +6,7 @@
 //   coordinator-apply.ts  role-coordinator.yml   posts a question or the Request Summary (intake)
 //   slack-receive.ts      dispatcher.yml `slack`  a thread reply or a button click on a request
 //   dispatch.ts           dispatcher.yml `event`  kind `slack-restart` (Q2 on #18)
+//   slack-due.ts          dispatcher.yml and role-coordinator.yml `slack-due`  the reminder and the close (#923)
 //
 // The request's state lives in its issue's body, under the record (#920):
 // one marker, then the latest Request Summary in plain words, so the issue
@@ -42,6 +43,18 @@ export function cancelledText(underWay: number): string {
     : `Cancelled. Work had already started on ${underWay} parts, so the Project Manager decides what happens to them.`;
 }
 
+/**
+ * The thread's reply to a cancel: as before for the Requester; for a stand-in
+ * (#923, decision 26), "Cancelled by <first name>, standing in for <first
+ * name>." then the rest of the same reply.
+ */
+export function cancelReply(underWay: number, standIn: { by: string; for: string } | null): string {
+  const plain = underWay ? cancelledText(underWay) : REPLY.cancelled;
+  if (!standIn) return plain;
+  const rest = plain.replace(/^Cancelled[,.]\s*/, '');
+  return `${standInText('cancel', standIn.by, standIn.for)} ${rest.charAt(0).toUpperCase()}${rest.slice(1)}`;
+}
+
 export const ITEMS_MAX = 10;
 export const PAGE_MAX = 100;
 export const CHANGE_MAX = 300;
@@ -61,18 +74,36 @@ export interface SummaryItem {
  * - `summary`: Request Summary `n` waits for one of its buttons;
  * - `change`: Change something was pressed on summary `n`; the next reply gets a revised one;
  * - `confirmed`: summary `n` was confirmed with the Confirm button (`by`: the first name);
- * - `cancelled`: the request was cancelled (`by`: the first name).
+ * - `cancelled`: the request was cancelled (`by`: the first name);
+ * - `expired`: summary `n` had no answer for 5 days, so the request closed (#923, decision 22).
  * `n` counts Request Summaries posted, 0 before the first.
  */
-export type Stage = 'question' | 'pm-question' | 'summary' | 'change' | 'confirmed' | 'cancelled';
-export const STAGES: readonly Stage[] = ['question', 'pm-question', 'summary', 'change', 'confirmed', 'cancelled'];
+export type Stage = 'question' | 'pm-question' | 'summary' | 'change' | 'confirmed' | 'cancelled' | 'expired';
+export const STAGES: readonly Stage[] = ['question', 'pm-question', 'summary', 'change', 'confirmed', 'cancelled', 'expired'];
 
 export interface IntakeState {
   stage: Stage;
   n: number;
   items: SummaryItem[];
   by?: string;
+  /** #923: when Request Summary `n` was posted (ISO), from which its 24-hour reminder and 5-day close count. */
+  at?: string;
+  /** #923: when summary `n`'s 24-hour reminder went out (ISO); from then on a stand-in may answer it. */
+  reminded?: string;
+  /** #923: the Slack member IDs of listed people, other than the Requester, who have posted in the thread (decision 26). */
+  posted?: string[];
+  /** #923: the stand-in (Slack member ID) who acted for the Requester: pressed Change something, confirmed or cancelled. */
+  standIn?: string;
+  /** #923: the Requester's first name when a stand-in acted (`by` is the stand-in's). */
+  for?: string;
 }
+
+/**
+ * #923: what a new Request Summary, question or confirmation carries over
+ * from the state before it: only who has posted in the thread. Its time,
+ * reminder and stand-in belong to the summary they were for.
+ */
+export const carried = (s: IntakeState | null | undefined): Pick<IntakeState, 'posted'> => (s?.posted?.length ? { posted: [...s.posted] } : {});
 
 const STATE_MARKER = /^<!-- slack-intake-state: (\{.*\}) -->$/m;
 const commentJson = (v: unknown) => JSON.stringify(v).replace(/</g, '\\u003c').replace(/>/g, '\\u003e');
@@ -95,8 +126,9 @@ export function stateSection(s: IntakeState): string {
     'pm-question': 'a question for the Project Manager is out on this issue',
     summary: 'waiting for Confirm, Change something or Cancel request',
     change: 'Change something was pressed; a revised summary follows the next reply',
-    confirmed: `confirmed${s.by ? ` by ${ghSafe(s.by)}` : ''}`,
-    cancelled: `cancelled${s.by ? ` by ${ghSafe(s.by)}` : ''}`,
+    confirmed: `confirmed${s.by ? ` by ${ghSafe(s.by)}` : ''}${s.for ? `, standing in for ${ghSafe(s.for)}` : ''}`,
+    cancelled: `cancelled${s.by ? ` by ${ghSafe(s.by)}` : ''}${s.for ? `, standing in for ${ghSafe(s.for)}` : ''}`,
+    expired: 'closed after 5 days with no answer (ADR-0016 decision 22)',
   };
   const lines = [marker, '## Request Summary', ''];
   if (!s.n) lines.push(`None yet: ${where[s.stage]} (#921).`, '');
@@ -121,7 +153,23 @@ export function parseState(body: string | null | undefined): IntakeState | null 
   if (!Number.isInteger(q.n) || (q.n as number) < 0) return null;
   if (!Array.isArray(q.items) || summaryItemsProblems(q.items, true).length) return null;
   if (q.by !== undefined && typeof q.by !== 'string') return null;
-  return { stage: q.stage as Stage, n: q.n as number, items: q.items as SummaryItem[], ...(q.by ? { by: q.by } : {}) };
+  const time = (v: unknown) => typeof v === 'string' && !Number.isNaN(Date.parse(v));
+  if (q.at !== undefined && !time(q.at)) return null;
+  if (q.reminded !== undefined && !time(q.reminded)) return null;
+  if (q.posted !== undefined && (!Array.isArray(q.posted) || q.posted.some((u) => typeof u !== 'string'))) return null;
+  if (q.standIn !== undefined && typeof q.standIn !== 'string') return null;
+  if (q.for !== undefined && typeof q.for !== 'string') return null;
+  return {
+    stage: q.stage as Stage,
+    n: q.n as number,
+    items: q.items as SummaryItem[],
+    ...(q.by ? { by: q.by } : {}),
+    ...(q.at ? { at: q.at } : {}),
+    ...(q.reminded ? { reminded: q.reminded } : {}),
+    ...(q.posted?.length ? { posted: [...q.posted] } : {}),
+    ...(q.standIn ? { standIn: q.standIn } : {}),
+    ...(q.for ? { for: q.for } : {}),
+  };
 }
 
 /** The body with its state section replaced (or added at the end). */
@@ -192,9 +240,13 @@ export const isCancel = (text: string) => /^\s*cancel\s*[.!]*\s*$/i.test(text);
 
 /**
  * What the `slack` job does with a thread reply or a button click on an open
- * request (#921). Only the Requester answers here; stand-ins (#923) and
- * additions by others (#924) come later, so anyone else is only recorded.
+ * request (#921). The Requester answers here, and since #923 an allowed
+ * stand-in (`mayStandIn()`, decision 26) answers as they would, the step
+ * then carrying `standIn: true`. Additions by others come with #924: anyone
+ * else listed in people.json who types a reply is only noted as having
+ * posted in the thread (`posted`), which is what lets them stand in later.
  * - `ignore`: nothing to do (recorded in the run summary only);
+ * - `posted`: note the person in the state's `posted`, nothing else;
  * - `copy`: the reply is copied onto the issue (Q2), and with `restart` the
  *   Coordinator's intake runs again (kind `slack-restart`); with `reply`, that
  *   reply goes in the thread;
@@ -205,11 +257,41 @@ export const isCancel = (text: string) => /^\s*cancel\s*[.!]*\s*$/i.test(text);
  */
 export type ThreadStep =
   | { do: 'ignore'; why: string }
-  | { do: 'copy'; restart: boolean; reply?: string }
+  | { do: 'posted' }
+  | { do: 'copy'; restart: boolean; reply?: string; standIn?: boolean }
   | { do: 'reply'; text: string }
-  | { do: 'confirm'; n: number }
-  | { do: 'change'; n: number }
-  | { do: 'cancel' };
+  | { do: 'confirm'; n: number; standIn?: boolean }
+  | { do: 'change'; n: number; standIn?: boolean }
+  | { do: 'cancel'; standIn?: boolean };
+
+/** A Project Manager in people.json (ADR-0016 decision 6): they may stand in without having posted in the thread. */
+export const PM_KIND = 'Project Manager';
+
+/**
+ * #923, decision 26 and Q2 on #18: may `user` answer for the Requester? Only
+ * once the 24-hour reminder on the current Request Summary has gone out with
+ * no answer (its stage still `summary`, `reminded` set: any answer from the
+ * Requester moves the stage on), and only someone in people.json who has
+ * posted in the thread, or the Project Manager. A stand-in who pressed Change
+ * something may also give the reply that asks for (`standIn` on the `change`
+ * stage). Never the Requester themselves, who always may.
+ */
+export function mayStandIn(p: { user: string; requester: string; state: IntakeState | null; people: { slack: string; kind: string }[] }): boolean {
+  if (p.user === p.requester) return false;
+  const person = p.people.find((x) => x.slack === p.user);
+  const s = p.state;
+  if (!person || !s) return false;
+  const reminderUnanswered = s.stage === 'summary' && !!s.reminded;
+  const continuing = s.stage === 'change' && s.standIn === p.user;
+  if (!reminderUnanswered && !continuing) return false;
+  return person.kind === PM_KIND || (s.posted ?? []).includes(p.user);
+}
+
+/** #923: "Confirmed by <first name>, standing in for <first name>" (decision 26), for the thread and the record. */
+export function standInText(kind: 'confirm' | 'change' | 'cancel', by: string, requester: string): string {
+  const verb = { confirm: 'Confirmed', change: 'Change something pressed', cancel: 'Cancelled' }[kind];
+  return `${verb} by ${by}, standing in for ${requester}.`;
+}
 
 export function threadStep(p: {
   issue: number;
@@ -220,28 +302,38 @@ export function threadStep(p: {
   labels: string[];
   text: string;
   action?: { id: string; value: string };
+  /** #923: people.json, for stand-ins and who has posted; none means only the Requester counts. */
+  people?: { slack: string; kind: string }[];
 }): ThreadStep {
   if (!p.open) return { do: 'ignore', why: `#${p.issue} is closed` };
-  if (p.user !== p.requester) return { do: 'ignore', why: "not the request's Requester (stand-ins come with #923, others' additions with #924)" };
+  const people = p.people ?? [];
+  const standIn = mayStandIn({ user: p.user, requester: p.requester, state: p.state, people });
+  if (p.user !== p.requester && !standIn) {
+    const listed = people.some((x) => x.slack === p.user);
+    // #923: a typed reply from someone listed counts as having posted in the thread (decision 26).
+    if (listed && !p.action && p.state && !(p.state.posted ?? []).includes(p.user)) return { do: 'posted' };
+    return { do: 'ignore', why: "not the request's Requester, nor an allowed stand-in (#923; others' additions come with #924)" };
+  }
+  const by = standIn ? { standIn: true } : {};
   const s = p.state;
   if (p.action) {
     const a = parseAction(p.action);
     if (!a) return { do: 'ignore', why: `not one of the Request Summary's buttons (${p.action.id})` };
     if (a.issue !== p.issue) return { do: 'ignore', why: `the button names #${a.issue}, not #${p.issue}` };
-    if (a.kind === 'cancel') return s?.stage === 'cancelled' ? { do: 'ignore', why: 'already cancelled' } : { do: 'cancel' };
+    if (a.kind === 'cancel') return s?.stage === 'cancelled' ? { do: 'ignore', why: 'already cancelled' } : { do: 'cancel', ...by };
     if (!s || a.n !== s.n) return { do: 'reply', text: REPLY.oldSummary };
     if (s.stage === 'confirmed') return { do: 'reply', text: REPLY.alreadyConfirmed };
     if (s.stage === 'question' || s.stage === 'pm-question') return { do: 'reply', text: REPLY.oldSummary };
-    if (s.stage === 'cancelled') return { do: 'ignore', why: 'already cancelled' };
-    return a.kind === 'confirm' ? { do: 'confirm', n: a.n } : { do: 'change', n: a.n };
+    if (s.stage === 'cancelled' || s.stage === 'expired') return { do: 'ignore', why: `already ${s.stage}` };
+    return a.kind === 'confirm' ? { do: 'confirm', n: a.n, ...by } : { do: 'change', n: a.n, ...by };
   }
-  if (isCancel(p.text)) return s?.stage === 'cancelled' ? { do: 'ignore', why: 'already cancelled' } : { do: 'cancel' };
+  if (isCancel(p.text)) return s?.stage === 'cancelled' ? { do: 'ignore', why: 'already cancelled' } : { do: 'cancel', ...by };
   if (!s) return { do: 'copy', restart: false };
   if (s.stage === 'question') return { do: 'copy', restart: p.labels.includes(NEEDS_INFO) };
   // The Project Manager's question waits for their own answer on GitHub, never the Requester's.
   if (s.stage === 'pm-question') return { do: 'copy', restart: false };
-  if (s.stage === 'change') return { do: 'copy', restart: true };
-  if (s.stage === 'summary') return { do: 'copy', restart: false, reply: REPLY.useButtons };
+  if (s.stage === 'change') return { do: 'copy', restart: true, ...by };
+  if (s.stage === 'summary') return { do: 'copy', restart: false, reply: REPLY.useButtons, ...by };
   return { do: 'copy', restart: false };
 }
 

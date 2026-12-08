@@ -207,8 +207,8 @@ test('production-hold.yml: concurrency is per job, so a filtered event never rep
 
 test('the dispatcher and status workflows check out .github/policy beside .github/agents', () => {
   const d = yml('dispatcher.yml');
-  // event and fill for the hold; slack (#920) for people.json and channels.json.
-  expect(d.match(/sparse-checkout: \|\n\s+\.github\/agents\n\s+\.github\/policy/g)).toHaveLength(3);
+  // event and fill for the hold; slack (#920) for people.json and channels.json; slack-due (#923) for people.json.
+  expect(d.match(/sparse-checkout: \|\n\s+\.github\/agents\n\s+\.github\/policy/g)).toHaveLength(4);
   expect(yml('status.yml')).toMatch(/sparse-checkout: \|\n\s+\.github\/agents\n\s+\.github\/policy/);
   // hold.ts stays inside .github/policy, which policy.yml checks out alone.
   const src = readFileSync('.github/policy/hold.ts', 'utf8');
