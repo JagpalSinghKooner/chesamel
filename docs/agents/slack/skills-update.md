@@ -13,7 +13,7 @@ Our copy of Matt Pocock's skills is in `site-agents/skills/mattpocock/` (#960), 
 
 ## What it compares
 
-It reads his default branch and our copy on `main`: 4 GitHub calls, reads only (the `slack-due` token has Contents read for it). The files are compared by git blob sha and mode:
+It reads his default branch and our copy on `main`: 4 GitHub calls, reads only (the `slack-due` token's Contents write, which #945's `request-done` already needs, covers it). The files are compared by git blob sha and mode:
 
 - his `LICENSE`
 - every file in the skill folders we copied

@@ -515,9 +515,9 @@ test.describe('the workflow (#972)', () => {
     expect(raw).not.toMatch(/^\s*-?\s*cron:/m);
   });
 
-  test("slack-due's token reads our copy (Contents read) and still writes no contents", () => {
+  test("slack-due's token can read our copy (Contents write, which #945's request-done already needs, covers it)", () => {
     const token = dispatcher.jobs['slack-due'].steps.find((s: { id?: string }) => s.id === 'token');
-    expect(token.with['permission-contents']).toBe('read');
+    expect(token.with['permission-contents']).toBe('write');
   });
 
   test('the slack job may open the Update pull request', () => {
