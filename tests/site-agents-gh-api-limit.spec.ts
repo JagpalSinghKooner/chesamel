@@ -203,7 +203,7 @@ test('every job running gh on the job token is found', () => {
   expect(found.map((j) => j.id).sort()).toEqual(
     [
       'ci.yml:preview-parity',
-      'consolidation.yml:apply',
+      // #853: Consolidation's Apply counts the Consolidate job's own times.
       'coordinator-watch.yml:watch',
       'main-red.yml:main-red', // #792
       'policy.yml:relay',
@@ -262,15 +262,13 @@ test("CI's Preview wait polls every 60 seconds and waits at most 5 minutes for a
   expect(wait).not.toContain('sleep 15');
 });
 
-test('a failed time-cap read never writes GitHub\'s error into $GITHUB_OUTPUT (#586, PR #580)', () => {
-  const reads = found.flatMap((j) => j.steps.filter((s) => s.includes('minutes=$(gh api')).map((s) => ({ id: j.id, s })));
+test('no time-cap read goes through gh, so none can write GitHub\'s error into $GITHUB_OUTPUT (#586, PR #580)', () => {
   // #790: the verdict's read went; it now counts from the review job's own times.
-  // #806: so did the six Role workflows'; only Consolidation's is left.
-  expect(reads.map((r) => r.id)).toEqual(['consolidation.yml:apply']);
-  for (const { id, s } of reads) {
-    // `x=$(gh … || echo 0)` kept gh's error body and appended 0; this drops it.
-    expect(s, id).toMatch(/minutes=\$\(gh api [^\n]*'\) \|\| minutes=0\n/);
-    expect(s, id).not.toContain('|| echo 0)');
+  // #806: so did the six Role workflows'; #853: and Consolidation's, the last.
+  for (const file of readdirSync('.github/workflows').filter((f) => f.endsWith('.yml'))) {
+    const text = readFileSync(`.github/workflows/${file}`, 'utf8');
+    expect(text, file).not.toContain('minutes=$(gh api');
+    expect(text, file).not.toContain('|| echo 0)');
   }
 });
 
