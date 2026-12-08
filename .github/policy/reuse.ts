@@ -23,6 +23,12 @@ const CLEARED_BY_REVIEW: string[] = ['awaits-review', 'role-scope'];
 
 /** Whether a green `Agent review` would change `result` (evaluated without one). */
 export const waitsOnReview = (result: PolicyResult) => result.failures.some((f) => CLEARED_BY_REVIEW.includes(f.rule));
+/**
+ * #865: every failure is one a green review, or the Project Manager's Approve
+ * in Slack, clears, so clearing them turns the check green. Only then does
+ * run.ts read the pull request's comments for that Approve's record.
+ */
+export const onlyWaitsOnReview = (result: PolicyResult) => result.failures.length > 0 && result.failures.every((f) => CLEARED_BY_REVIEW.includes(f.rule));
 
 /** A check run as the head's check-runs list gives it. */
 export interface PostedCheck {

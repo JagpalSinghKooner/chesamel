@@ -28,7 +28,8 @@ name: Consolidation
 #     alert:  a failed run opens one `consolidation-failed` + `needs-human`
 #             issue, or comments on the open one; a successful Apply comments
 #             on it (#323's Q3). It holds nothing and retries nothing.
-# - issue_comment: the Project Manager's `Drop L2` on a Lesson pull request (Q97).
+# - issue_comment: the Project Manager's `Drop L2` on a Lesson pull request (Q97),
+#   or (#865) chesamel-bot's record of a Reject pressed on a Lesson in #web-pm.
 # - workflow_run of "Diary relay": the Project Manager reviewed a pull
 #   request; an approval of a Lesson pull request turns on auto-merge (Q97).
 #
@@ -319,6 +320,18 @@ jobs:
           if ! node .github/agents/consolidation-apply.ts 2> "$log"; then cat "$log" >&2; exit 1; fi
           cat "$log" >&2
 
+      # #865 (Pre-settled on #865): one #web-pm message per Lesson, with
+      # Approve and Reject. A press only records (a Reject drops it, the
+      # `answer` job below); it never merges. A Slack error never fails Apply.
+      - name: Ask in #web-pm
+        if: steps.lesson.outcome == 'success'
+        continue-on-error: true
+        env:
+          MODE: lessons
+          GITHUB_TOKEN: ${{ steps.token.outputs.token }}
+          SLACK_BOT_TOKEN: ${{ secrets.SLACK_BOT_TOKEN }}
+        run: node .github/agents/slack-pm-post.ts
+
       # Its stderr, for the alert job, which quotes the thrown error (#323). A
       # random delimiter, since the error can quote the model's answer.
       - name: The error
@@ -395,6 +408,7 @@ jobs:
     name: Drop or merge
     if: >-
       (github.event_name == 'issue_comment' && github.event.issue.pull_request && github.event.comment.user.login == 'JagpalSinghKooner' && github.event.sender.login == 'JagpalSinghKooner' && contains(github.event.issue.labels.*.name, 'consolidation')) ||
+      (github.event_name == 'issue_comment' && github.event.issue.pull_request && github.event.comment.user.login == 'chesamel-bot[bot]' && github.event.sender.login == 'chesamel-bot[bot]' && startsWith(github.event.comment.body, '<!-- slack-lesson: ') && contains(github.event.comment.body, ' reject -->') && contains(github.event.issue.labels.*.name, 'consolidation')) ||
       (github.event_name == 'workflow_run' && github.event.workflow_run.conclusion == 'success' && startsWith(github.event.workflow_run.head_branch, 'consolidation-'))
     # One at a time per pull request, so two drops never push at once. A run
     # replaced in the queue loses nothing: each sweeps every Drop comment.
