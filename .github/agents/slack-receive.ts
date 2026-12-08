@@ -66,7 +66,7 @@ import { approvalRecord, approvedBy, changeOf, pmApprovedBy, pmWait, strictOf } 
 import { pmOnly, type ChangedFile } from '../policy/policy.ts';
 import { receivedReply, slackPayloadProblem, slackSummary, type SlackPayload } from './slack-rules.ts';
 import { filesFailedText, parseChannels, parsePeople, parseRequest, personOf, requestBody, requestTitle, sameMessage, sameThread, slackStep, type RequestRecord } from './slack-intake.ts';
-import { PM_KIND, REPLY, cancelPlan, cancelReply, carried, parseState, replyComment, standInText, threadStep, withState, type IntakeState } from './slack-summary.ts';
+import { PM_KIND, REPLY, cancelPlan, cancelReply, carried, parseState, replyComment, standInText, threadStep, ticketsWithOpenPulls, withState, type IntakeState } from './slack-summary.ts';
 import { ATTACHMENTS_BRANCH, SKIP_PAGES, attachmentPlan, attachmentUrl, attachmentsOf, liveRequest, tooBigText, withAttachments, type KeptAttachments } from './slack-split.ts';
 import { HttpError, all, api, dispatch, labels, post, repo, type Issue } from './github.ts';
 
@@ -459,14 +459,16 @@ async function pushAttachments(n: number, blobs: { path: string; mode: '100644';
 /**
  * Decision 13 and Q45: the Cancel request button, or a typed "cancel". The
  * request's tickets not yet started close as not planned; any already under
- * way get `needs-human` and are put to the Project Manager. The request
- * closes as not planned when nothing is under way; otherwise it stays open
- * for the Project Manager.
+ * way (an open pull request included, #933) get `needs-human` and are put to
+ * the Project Manager. The request closes as not planned when nothing is
+ * under way; otherwise it stays open for the Project Manager.
  */
 async function cancel(issue: Issue, record: RequestRecord, state: IntakeState | null, here: { channel: string; thread: string }, standIn: string | null): Promise<string> {
   const n = issue.number;
   const children = await all<Issue>(`/issues/${n}/sub_issues`, 100);
-  const plan = cancelPlan(children.map((c) => ({ number: c.number, open: c.state === 'open', labels: labels(c) })));
+  // #933: a ticket with an open pull request has started too (decision 33).
+  const withPr = ticketsWithOpenPulls(await all<{ number: number; body: string | null; head: { ref: string } }>('/pulls?state=open', 1000));
+  const plan = cancelPlan(children.map((c) => ({ number: c.number, open: c.state === 'open', labels: labels(c), openPr: withPr.has(c.number) })));
   // #923 (decision 26): a stand-in is named, with the Requester they stand in for.
   const by = standIn ? `${standIn}, standing in for ${record.name},` : record.name;
   const who = standIn ? { by: standIn, for: record.name } : { by: record.name };
