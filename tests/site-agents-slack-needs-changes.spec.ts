@@ -79,7 +79,7 @@ test.describe('the Needs changes press (Q3 on #19)', () => {
     expect(step({ pr: { ...pr, request: 41 } }).do).toBe('ignore');
   });
 
-  test('anyone else, the Project Manager included, gets the private note (stand-ins are #953)', () => {
+  test('anyone else, the Project Manager included, gets the private note before the reminder (stand-ins after it: #953)', () => {
     expect(step({ user: 'U2' })).toEqual({ do: 'private', text: onlyText('Sam') });
     expect(step({ user: 'UPM' })).toEqual({ do: 'private', text: onlyText('Sam') });
   });

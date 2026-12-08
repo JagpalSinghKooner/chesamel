@@ -49,7 +49,9 @@ name: Site Agents dispatcher
 #   24 hours its one reminder and closes one unanswered for 5 days
 #   (slack-due.ts), as chesamel-bot, with SLACK_BOT_TOKEN. No `cron:` line:
 #   the Coordinator's watch runs the same job. One `slack-due` group across
-#   both workflows, so two runs never send the same reminder.
+#   both workflows, so two runs never send the same reminder. Since #953 it
+#   also sends a Slack request's Preview unanswered for 24 hours its one
+#   reminder (it never closes by itself).
 
 on:
   repository_dispatch:
@@ -206,6 +208,7 @@ jobs:
           app-id: ${{ secrets.CHESAMEL_BOT_APP_ID }}
           private-key: ${{ secrets.CHESAMEL_BOT_PRIVATE_KEY }}
           permission-issues: write
+          permission-pull-requests: read # #953: the open pull requests and their files, for a Preview's reminder
 
       - name: API budget at the start (#433)
         if: always() && steps.token.outputs.token != ''

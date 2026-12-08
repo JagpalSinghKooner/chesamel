@@ -63,18 +63,28 @@ const plainName = (s: string) =>
  * The record's text: the marker, then "Approved in Slack by <first name>"
  * (decision 15, first names only, decision 2), then what it approves.
  */
-export function approvalRecord(o: { sha: string; name: string; request: number; as?: ApprovedAs[] }): string {
+export function approvalRecord(o: { sha: string; name: string; request: number; as?: ApprovedAs[]; standInFor?: string }): string {
   if (!SHA.test(o.sha)) throw new Error(`bad head commit ${JSON.stringify(o.sha)}`);
   const as = o.as?.length ? o.as : ['requester'];
   const requester = as.includes('requester');
   const pm = as.includes('project-manager');
+  // #953 (ADR-0016 decision 26): a stand-in's press for the Requester names both.
+  const standIn = requester && o.standInFor ? `, standing in for ${plainName(o.standInFor)}` : '';
   // #951: the Project Manager's press says so, since it counts for what only they approve.
-  const who = requester && pm ? ', as the Requester and the Project Manager,' : pm ? ', as the Project Manager,' : '';
+  const who = standIn
+    ? pm
+      ? ', for the Requester after the Preview had its 24-hour reminder (decision 26, #953), and as the Project Manager,'
+      : ', for the Requester after the Preview had its 24-hour reminder (decision 26, #953),'
+    : requester && pm
+      ? ', as the Requester and the Project Manager,'
+      : pm
+        ? ', as the Project Manager,'
+        : '';
   const why = pm ? ` This change also needs the Project Manager's Approve, besides the Requester's (Q2 on #19, #951).` : '';
   return [
     ...(requester ? [approvedMark(o.sha)] : []),
     ...(pm ? [pmApprovedMark(o.sha)] : []),
-    `Approved in Slack by ${plainName(o.name)}`,
+    `Approved in Slack by ${plainName(o.name)}${standIn}`,
     '',
     `With the Approve button${who} on this pull request's Preview in Slack request #${o.request}'s thread, for head commit \`${o.sha.slice(0, 7)}\` (ADR-0016 decision 15, #950).${why} A later push needs a fresh Approve.`,
   ].join('\n');

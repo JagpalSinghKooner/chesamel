@@ -69,6 +69,8 @@ export const JOBS: Record<string, App> = {
   'dispatcher.yml:slack-due': 'bot',
   'policy.yml:policy': 'bot',
   'production-check.yml:green': 'bot',
+  // #953: "It's live" on a Slack request's pull request, beside the record the slack job and the Coordinator wrote as chesamel-bot.
+  'production-check.yml:live': 'bot',
   'production-check.yml:rollback': 'bot',
   'production-hold.yml:comment': 'bot',
   // #794: opens a flaky-test ticket and adds `ready-for-agent`, a label agents act on.

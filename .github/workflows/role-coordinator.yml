@@ -501,7 +501,8 @@ jobs:
   # #923 (ADR-0016 decision 22, Q3 on #18): every watch also sends a Request
   # Summary unanswered for 24 hours its one reminder and closes one unanswered
   # for 5 days (slack-due.ts), as the dispatcher's `slack-due` job does, in the
-  # same `slack-due` group. No model, no `cron:` line.
+  # same `slack-due` group, and since #953 a Preview's one 24-hour reminder.
+  # No model, no `cron:` line.
   slack-due:
     name: Slack reminders and closing
     if: inputs.mode == 'watch'
@@ -521,6 +522,7 @@ jobs:
           app-id: ${{ secrets.CHESAMEL_BOT_APP_ID }}
           private-key: ${{ secrets.CHESAMEL_BOT_PRIVATE_KEY }}
           permission-issues: write
+          permission-pull-requests: read # #953: the open pull requests and their files, for a Preview's reminder
 
       - name: API budget at the start (#433)
         if: always() && steps.token.outputs.token != ''
