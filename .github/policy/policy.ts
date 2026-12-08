@@ -6,8 +6,8 @@
 //   - it touches a risky path without the Project Manager's approval on its
 //     current head commit (a pull request the Project Manager opened passes);
 //   - a commit message or its body carries AI attribution;
-//   - it belongs to a Change Request and its body lacks the Requester's name
-//     or their quoted words;
+//   - it belongs to a Change Request, or to a Slack request (#935, the same
+//     rule), and its body lacks the Requester's name or their quoted words;
 //   - it changes a file, or a field inside a content file, outside its
 //     ticket's Role scope (#95, site-agents/scopes.json, scope.ts), unless
 //     the Project Manager approved the head commit or opened it (Q58);
@@ -60,7 +60,11 @@ export interface PolicyInput {
   commitMessages: string[];
   files: ChangedFile[];
   reviews: Review[];
-  /** The pull request's ticket has a parent issue labelled `change-request` (Q3). */
+  /**
+   * The pull request's ticket has a parent issue labelled `change-request`
+   * (Q3), or belongs to a Slack request (#935: run.ts sets it from `slack`
+   * through heldToRequester(), so the Requester line and quote rule holds both).
+   */
   isChangeRequest: boolean;
   /** src/styles/global.css on the base and head, when the pull request changes it. */
   globalCss?: { base: string; head: string };
@@ -335,6 +339,15 @@ export function requesterMissing(body: string): string[] {
   return missing;
 }
 
+/**
+ * #935 (the Project Manager, Q4): a Slack request's pull requests are held to
+ * the Requester line and quote rule, as a `change-request`'s are. The line
+ * names the first name only; after a handover or a combine, the original
+ * Requester plus "handed to <first name>" (Q45), which the rule accepts as it
+ * accepts any name.
+ */
+export const heldToRequester = (changeRequestParent: boolean, slack: PolicyInput['slack']): boolean => changeRequestParent || !!slack;
+
 export function evaluate(input: PolicyInput): PolicyResult {
   const failures: Failure[] = [];
 
@@ -390,7 +403,10 @@ export function evaluate(input: PolicyInput): PolicyResult {
   if (input.isChangeRequest) {
     const missing = requesterMissing(input.body);
     if (missing.length) {
-      failures.push({ rule: 'requester', message: `A Change Request's pull request body is missing ${missing.join(' and ')}.` });
+      const whose = input.slack
+        ? `Slack request #${input.slack.request}'s pull request body is missing ${missing.join(' and ')}: copy the \`Requester:\` line and the quoted words from its ticket (#935).`
+        : `A Change Request's pull request body is missing ${missing.join(' and ')}.`;
+      failures.push({ rule: 'requester', message: whose });
     }
   }
 

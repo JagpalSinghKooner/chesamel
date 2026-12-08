@@ -347,6 +347,12 @@ export const isCancel = (text: string) => /^\s*cancel\s*[.!]*\s*$/i.test(text);
  * - `needs-changes` (#952): the Requester's typed reply after Needs changes on
  *   a Preview (the state's `changes`): copied onto the request and the pull
  *   request, and sent back to its Role unless `escalated`.
+ * - `answer` (#936, decision 14 on #18): the Requester's typed reply while
+ *   Role tickets wait on their question (`asking`, asked in this thread by
+ *   slack-progress.ts): copied onto each of those tickets, each restarted
+ *   (kind `slack-restart`), before any late-change judging. A request's
+ *   tickets all belong to this one thread, so the reply answers only this
+ *   request's questions.
  * A reaction never reaches here, and a typed "ok" is only copied (decision 19).
  */
 export type ThreadStep =
@@ -357,7 +363,8 @@ export type ThreadStep =
   | { do: 'confirm'; n: number; standIn?: boolean }
   | { do: 'change'; n: number; standIn?: boolean }
   | { do: 'cancel'; standIn?: boolean }
-  | { do: 'needs-changes'; pr: number; sha: string; escalated: boolean; standIn?: boolean };
+  | { do: 'needs-changes'; pr: number; sha: string; escalated: boolean; standIn?: boolean }
+  | { do: 'answer'; tickets: number[] };
 
 /** A Project Manager in people.json (ADR-0016 decision 6): they may stand in without having posted in the thread. */
 export const PM_KIND = 'Project Manager';
@@ -407,6 +414,8 @@ export function threadStep(p: {
   people?: { slack: string; kind: string }[];
   /** #924: the request has Role tickets (open, or closed with the request once its work is live). */
   split?: boolean;
+  /** #936: the request's open Role tickets waiting on a question for the Requester, asked in this thread. */
+  asking?: number[];
 }): ThreadStep {
   if (!p.open) return { do: 'ignore', why: `#${p.issue} is closed` };
   const people = p.people ?? [];
@@ -420,6 +429,8 @@ export function threadStep(p: {
   if (pending && answers && !p.action && !isCancel(p.text) && p.state?.stage !== 'cancelled' && p.state?.stage !== 'expired') {
     return { do: 'needs-changes', pr: pending.pr, sha: pending.sha, escalated: !!pending.escalated, ...(p.user !== p.requester ? { standIn: true } : {}) };
   }
+  // #936 (decision 14 on #18): the Requester's typed reply answers their Role tickets' questions, before any late-change judging.
+  if (p.user === p.requester && !p.action && !isCancel(p.text) && p.asking?.length && p.state?.stage === 'confirmed') return { do: 'answer', tickets: [...p.asking] };
   if (p.user !== p.requester && !standIn) {
     const listed = people.some((x) => x.slack === p.user);
     const isNew = !!p.state && !(p.state.posted ?? []).includes(p.user);

@@ -2,7 +2,7 @@
 // designer-apply.ts and coordinator-apply.ts, which already hold Issues write.
 
 import { BOT, NEEDS_INFO } from './engine.ts';
-import { decideAudience, hasRequester, questionHead, relabelStopComment, stopComment, type Audience, type Decision } from './audience.ts';
+import { decideAudience, hasRequester, questionHead, relabelStopComment, requesterQuestion, stopComment, type Audience, type Decision } from './audience.ts';
 import { HttpError, all, api, labels, post, type Issue } from './github.ts';
 
 /**
@@ -35,6 +35,21 @@ export async function askHead(ticket: number, asked: Audience | undefined, quest
 
 type Comment = { id: number; user: { login: string } | null; created_at: string; body: string };
 type Event = { event: string; created_at: string; label?: { name: string } };
+
+/**
+ * #936: the question ticket `n`'s newest `needs-info` stop comment puts to its
+ * Requester (requesterQuestion() in audience.ts), null when it puts it to the
+ * Project Manager, or undefined when there is no stop comment (yet). The
+ * caller has checked the ticket has a Requester (a Slack request's Role ticket).
+ * `slackMinutes` as in stopComment(); 0 counts only a comment made after the
+ * label, as a Role labels first and then comments.
+ */
+export async function pendingRequesterQuestion(n: number, slackMinutes = 10): Promise<string | null | undefined> {
+  const events = await all<Event>(`/issues/${n}/events`, 3000);
+  const labelled = events.filter((e) => e.event === 'labeled' && e.label?.name === NEEDS_INFO).at(-1)?.created_at ?? null;
+  const comment = stopComment(await all<Comment>(`/issues/${n}/comments`, 3000), labelled, BOT, slackMinutes);
+  return comment ? requesterQuestion(comment.body) : undefined;
+}
 
 /**
  * The Report job's check (#176): finds a PR Role's `needs-info` stop comment
