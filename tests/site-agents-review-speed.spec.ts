@@ -249,8 +249,8 @@ test.describe('fail fast on the job token', () => {
     expect(sh).toContain('job_max_minutes="${GH_API_LIMIT_MAX_MINUTES:-5}"');
     expect(sh).toContain(`APP_MAX_MINUTES=${MAX_LIMIT_WAIT_MINUTES}`);
     expect(sh).toContain(`JOB_TOKEN_LIMIT=${JOB_TOKEN_LIMIT}`);
-    const parity = workflow('ci.yml').jobs['preview-parity'].steps.find((s) => s.uses === './.github/actions/gh-api-limit')!;
-    expect(Number(parity.with?.['max-wait-minutes'] ?? 5)).toBeLessThanOrEqual(5);
+    // #1063: CI's URL parity runs no gh any more; its Preview wait is github.ts on the job token (5 minutes at most).
+    expect(workflow('ci.yml').jobs['preview-parity'].steps.find((s) => s.uses === './.github/actions/gh-api-limit')).toBeUndefined();
   });
 
   test('no workflow sets a gh-api-limit wait over 5 minutes', () => {

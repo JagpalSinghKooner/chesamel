@@ -1,0 +1,51 @@
+name: Preview late
+
+# #1063 decision 4: an automatic second chance. When Cloudflare's own
+# `Cloudflare Pages` check run finishes after CI's Preview wait already ran
+# out, CI's failed jobs re-run by themselves, for every open pull request the
+# commit belongs to (.github/agents/preview-late.ts, rule lateRerun in
+# preview-retry.ts). This is also how work carries on after an outage
+# (decision 6), with no action from the Project Manager.
+#
+# check_run always runs main's copy of this file. No secret: the job's own
+# GITHUB_TOKEN, which may re-run workflows (decision 7: chesamel-bot gets no
+# Actions permission). chesamel-bot's own `Cloudflare Pages` (an engine-only
+# pull request's) starts nothing. No pull_request_target, so no Actions
+# policy (#264).
+
+on:
+  check_run:
+    types: [completed]
+
+permissions: {}
+
+concurrency:
+  group: preview-late-${{ github.event.check_run.head_sha }}
+  cancel-in-progress: false
+
+jobs:
+  rerun:
+    name: Re-run CI after a late Preview
+    if: github.event.check_run.name == 'Cloudflare Pages' && github.event.check_run.app.slug != 'chesamel-bot'
+    runs-on: ubuntu-latest
+    timeout-minutes: 70 # #485: github.ts waits out GitHub's API limit
+    permissions:
+      actions: write # re-run CI's failed jobs only
+      contents: read
+      pull-requests: read # the pull requests the commit belongs to
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: main
+          persist-credentials: false
+          sparse-checkout: .github/agents
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .node-version
+
+      - run: node .github/agents/preview-late.ts
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          SHA: ${{ github.event.check_run.head_sha }}
+          PRS: ${{ toJSON(github.event.check_run.pull_requests.*.number) }}

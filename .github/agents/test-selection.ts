@@ -88,8 +88,53 @@ const FULL_FILES = new Set([
   '.github/workflows/ci.yml',
 ]);
 
-/** The harness: nothing here reaches the built site. */
-const ENGINE_PREFIXES = ['.github/', 'scripts/', 'docs/', 'site-agents/', '.claude/'];
+/**
+ * #1063: the paths whose change never reaches the website, so a pull request
+ * changing only these needs no Cloudflare Preview. Written as Cloudflare's
+ * build watch paths are (its Settings > Builds > Exclude paths, with Include
+ * paths `*`): `*` matches any characters, `/` included, and a path with no `*`
+ * matches only itself. Everything else builds a Preview: `src/**`,
+ * `public/**`, `urls/**`, the site's build setup and anything new ("when
+ * unsure, build"). `scripts/` is engine for the tests but not here, since the
+ * build runs `scripts/prune-originals.ts` and a glob can't tell them apart.
+ * One list, shared: `ENGINE_PREFIXES` below is built from it.
+ */
+export const NO_PREVIEW_PATHS = [
+  '.github/*',
+  '.claude/*',
+  'docs/*',
+  'site-agents/*',
+  'worker/*',
+  'tests/site-agents-*',
+  'tests/policy-*',
+  'AGENTS.md',
+  'GLOSSARY.md',
+  'HOW-IT-WORKS.md',
+  'README.md',
+] as const;
+
+/** Whether `path` matches one of Cloudflare's build watch paths: `*` is any characters, `/` included (#1063). */
+export function watchPathMatches(pattern: string, path: string): boolean {
+  const re = new RegExp(`^${pattern.split('*').map((s) => s.replace(/[.+?^${}()|[\]\\]/g, '\\$&')).join('.*')}$`);
+  return re.test(path);
+}
+
+/**
+ * #1063: whether a pull request changing `paths` (every path, a rename's old
+ * one too) needs a Cloudflare Preview: true unless every path is on
+ * NO_PREVIEW_PATHS. No paths, or a path list that may be cut short, needs one.
+ */
+export function needsPreview(paths: readonly string[]): boolean {
+  if (!paths.length) return true;
+  return paths.some((p) => !NO_PREVIEW_PATHS.some((g) => watchPathMatches(g, p)));
+}
+
+/** Every path a changed-files list names, a rename's old one too, for needsPreview. */
+export const changedPaths = (files: readonly { filename: string; previous_filename?: string }[]) =>
+  files.flatMap((f) => (f.previous_filename ? [f.filename, f.previous_filename] : [f.filename]));
+
+/** The harness: nothing here reaches the built site. NO_PREVIEW_PATHS' folders, and scripts/ outside the build. */
+const ENGINE_PREFIXES = [...NO_PREVIEW_PATHS.filter((p) => p.endsWith('/*')).map((p) => p.slice(0, -1)), 'scripts/'];
 /** The layout every page is built in. */
 export const BASE_LAYOUT = 'src/layouts/Base.astro';
 

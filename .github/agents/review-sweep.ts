@@ -17,6 +17,11 @@
 //   retries the Cloudflare deploy, then re-runs CI once. The run's title
 //   ("swept") keeps the next sweep from starting a second one, and the re-run
 //   makes it attempt 2, so it happens once per head.
+// - #1063: a later red attempt whose only red is the Preview wait (preview-down)
+//   is never reviewed; once Cloudflare's own `Cloudflare Pages` finished on the
+//   head, it is re-run (preview-late.yml's re-run, missed). A head whose pull
+//   request changes nothing on the website reads its checks through
+//   withoutPreview, so a missing Cloudflare check doesn't hold its review.
 // - review: starts review.yml by `workflow_dispatch` with `pr` and
 //   `sweep: true`, the same path as a review by hand. The gate then checks
 //   everything again on that run.
@@ -44,9 +49,10 @@
 
 import { appendFileSync } from 'node:fs';
 import { all, api, post } from './github.ts';
-import { AGENT_REVIEW, BOT_APP, POLICY_CHECK, alreadyRerunning, shouldRetry, policyRecheckedSince, SWEEP_GRACE_MINUTES, couldNotRunPolicy, fromPolicySource, onlyDidntRun, policyRunId, reviewRunPull, sweepAction, type CheckRun, type PolicyRun, type SweepPull, unreadablePolicyRun } from './review-rules.ts';
+import { AGENT_REVIEW, BOT_APP, CLOUDFLARE_PAGES, POLICY_CHECK, alreadyRerunning, shouldRetry, policyRecheckedSince, SWEEP_GRACE_MINUTES, couldNotRunPolicy, fromPolicySource, onlyDidntRun, policyRunId, reviewRunPull, sweepAction, type CheckRun, type PolicyRun, type SweepPull, unreadablePolicyRun } from './review-rules.ts';
 import { WAIT_WORKFLOW, waitRunPull } from './usage-limit.ts';
-import { previewTimedOut, type Job } from './preview-retry.ts';
+import { onlyPreviewTimedOut, previewTimedOut, type Job } from './preview-retry.ts';
+import { changedPaths, needsPreview } from './test-selection.ts';
 
 const CI = 'ci.yml';
 const REVIEW = 'review.yml';
@@ -115,7 +121,7 @@ async function look(pr: Pull, running: Set<number>): Promise<SweepPull> {
   const { check_runs } = await api<{ check_runs: Check[] }>(`/commits/${sha}/check-runs?filter=latest&per_page=100`);
   const checks: CheckRun[] = check_runs
     .filter(fromPolicySource)
-    .map((c) => ({ name: c.name, status: c.status, conclusion: c.conclusion, summary: c.output?.summary ?? '', externalId: c.external_id ?? null, completedAt: c.completed_at ?? null }));
+    .map((c) => ({ name: c.name, status: c.status, conclusion: c.conclusion, summary: c.output?.summary ?? '', externalId: c.external_id ?? null, completedAt: c.completed_at ?? null, app: c.app?.slug }));
   // #371: the Policy run is read only when it matters: its check couldn't run, or CI finished within the grace
   // (a Policy re-run already finished lifts the grace), so the sweep spends no call on every other head.
   const recent = !!ci?.updated_at && Date.now() - Date.parse(ci.updated_at) < SWEEP_GRACE_MINUTES * 60_000;
@@ -133,6 +139,13 @@ async function look(pr: Pull, running: Set<number>): Promise<SweepPull> {
     const jobs = await api<{ jobs?: Job[] }>(`/actions/runs/${ci.id}/jobs?filter=latest`).then((r) => r?.jobs ?? []).catch(() => []);
     timedOut = previewTimedOut(jobs);
   }
+  // #1063: a later red attempt is read the same way (one call, only then): red only on the Preview wait, it waits
+  // for Cloudflare and is never reviewed.
+  let previewDown = false;
+  if (ci?.status === 'completed' && ci.conclusion !== 'success' && ci.run_attempt > 1 && !recent && !running.has(pr.number)) {
+    const jobs = await api<{ jobs?: Job[] }>(`/actions/runs/${ci.id}/jobs?filter=latest`).then((r) => r?.jobs ?? []).catch(() => []);
+    previewDown = onlyPreviewTimedOut(jobs);
+  }
   // #454: `filter=latest` shows only the newest `Agent review`. When that one didn't run, every one on the head
   // is read (one more call, only then), so an earlier real review still counts.
   const ours = (c: Check) => c.name === AGENT_REVIEW && c.app?.slug === BOT_APP;
@@ -141,6 +154,15 @@ async function look(pr: Pull, running: Set<number>): Promise<SweepPull> {
   if (onlyDidntRun(reviews.map((c) => c.output?.title))) {
     const every = await api<{ check_runs: Check[] }>(`/commits/${sha}/check-runs?check_name=${encodeURIComponent(AGENT_REVIEW)}&filter=all&per_page=100`);
     didntRun = onlyDidntRun(every.check_runs.filter(ours).map((c) => c.output?.title));
+  }
+  // #1063: with no green `Cloudflare Pages` of Cloudflare's on a head still to review, its files say whether it
+  // needs a Preview at all (one call, only then). A list that may be cut short (the files API stops at 3000; the
+  // pulls list carries no changed_files to compare, as the gate does) needs one.
+  let previewFree = false;
+  const cfGreen = check_runs.some((c) => c.name === CLOUDFLARE_PAGES && c.app?.slug !== BOT_APP && c.conclusion === 'success');
+  if (ci?.status === 'completed' && !cfGreen && (!reviews.length || didntRun)) {
+    const files = await all<{ filename: string; previous_filename?: string }>(`/pulls/${pr.number}/files`, 3000).catch(() => null);
+    previewFree = !!files && files.length < 3000 && !needsPreview(changedPaths(files));
   }
   return {
     number: pr.number,
@@ -154,6 +176,8 @@ async function look(pr: Pull, running: Set<number>): Promise<SweepPull> {
     policyRun,
     review: reviews[0] ? { conclusion: reviews[0].conclusion, completedAt: reviews[0].completed_at ?? null } : null,
     previewTimedOut: timedOut,
+    previewDown,
+    previewFree,
   };
 }
 
