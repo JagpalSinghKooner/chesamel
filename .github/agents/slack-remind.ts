@@ -11,7 +11,7 @@
 // `summary`) is ever reminded or closed: a question, an Add something (#961)
 // waiting for its reply, a confirmed, cancelled or closed request never is.
 
-import { summaryMessage, type IntakeState, type SummaryItem } from './slack-summary.ts';
+import { standInText, summaryMessage, type IntakeState, type SummaryItem } from './slack-summary.ts';
 
 export const HOUR_MS = 60 * 60 * 1000;
 /** Decision 22: one reminder after 24 hours. */
@@ -90,7 +90,50 @@ export function dropLate(s: IntakeState): IntakeState {
     ...(p.by ? { by: p.by } : {}),
     ...(s.posted?.length ? { posted: [...s.posted] } : {}),
     ...(s.strict?.length ? { strict: [...s.strict] } : {}),
+    // #944: a Preview's Needs changes still waiting for its reply isn't part of the change, so it stays.
+    ...(s.changes ? { changes: { ...s.changes } } : {}),
   };
+}
+
+/**
+ * #944 (the Project Manager's answer, Q8 on ADR-0016 PR #959): Cancel request,
+ * or a typed "cancel", while a late change is still being settled (its
+ * question, its Add something or its summary waiting for the buttons) drops
+ * only that change (`drop-change`, dropLate): the request carries on with the
+ * summary confirmed before it. Anything else, including a late change already
+ * started with That's everything, start, cancels the request (decision 13).
+ * `already-dropped`: the Cancel button (`button`, the summary number it
+ * carries) of a summary already dropped, by this or the 5-day drop (the state's
+ * `confirmedN` is below it), pressed again: it only gets a reply, so a second
+ * click never cancels the request. A typed "cancel" (no `button`) then does.
+ */
+export function cancelStep(s: IntakeState | null, button: number | null = null): 'drop-change' | 'cancel' | 'already-dropped' {
+  const settling = s?.stage === 'summary' || s?.stage === 'question' || s?.stage === 'pm-question' || s?.stage === 'change';
+  if (settling && s?.late && s.prior) return 'drop-change';
+  if (s?.stage === 'confirmed' && s.confirmedN && button !== null && button > s.confirmedN) return 'already-dropped';
+  return 'cancel';
+}
+
+/** #944: the thread's reply to the Cancel button of a change already dropped. */
+export const ALREADY_DROPPED_TEXT = 'That change was already dropped. The rest of the request carries on as confirmed before.';
+
+export const CANCELLED_CHANGE_MARK = '<!-- slack: late-change-cancelled -->';
+
+/**
+ * #944: the record's note when a late change is cancelled; `standInFor` names
+ * the Requester a stand-in acted for, and `pm` (the Project Manager's login,
+ * when the change's question was waiting for them) tells them it no longer does.
+ */
+export function cancelledChangeComment(n: number, back: number, by: string, standInFor: string | null, pm: string | null = null): string {
+  const who = standInFor ? `${by}, standing in for ${standInFor} after the 24-hour reminder went unanswered (decision 26),` : by;
+  const asked = pm ? `\n\n@${pm}, the question this change asked you no longer waits for an answer.` : '';
+  return `${CANCELLED_CHANGE_MARK}\n${who} cancelled Request Summary ${n}, a late change, in Slack, so only the change is dropped: the request keeps Request Summary ${back}, confirmed before it, and its Role tickets carry on (ADR-0016 decisions 13 and 23, #944).${asked}`;
+}
+
+/** #944: the thread's reply when a late change is cancelled, naming a stand-in. */
+export function cancelledChangeReply(standIn: { by: string; for: string } | null): string {
+  if (!standIn) return 'Cancelled that change. The rest of the request carries on as confirmed before.';
+  return `${standInText('cancel', standIn.by, standIn.for)} That change is dropped; the rest of the request carries on as confirmed before.`;
 }
 
 export function expiredComment(n: number): string {
