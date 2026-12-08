@@ -63,6 +63,8 @@ export const JOBS: Record<string, App> = {
   // Turns auto-merge off: a pull request write chesamel-ops doesn't hold.
   'status.yml:auto-merge-off': 'bot',
   'dispatcher.yml:after-merge': 'bot',
+  // #920: opens a slack-request issue and sends kind `request`, which starts the Coordinator.
+  'dispatcher.yml:slack': 'bot',
   'policy.yml:policy': 'bot',
   'production-check.yml:green': 'bot',
   'production-check.yml:rollback': 'bot',

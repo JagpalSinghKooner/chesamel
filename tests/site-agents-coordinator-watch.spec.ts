@@ -496,7 +496,7 @@ test.describe('the workflows', () => {
   test('role-coordinator.yml runs watch with no ticket, in one group, after a 2-minute wait, with its own apply step', () => {
     const text = yml('role-coordinator.yml');
     const wf = parse(text);
-    expect(wf.on.workflow_dispatch.inputs.mode.options).toEqual(['split', 'check', 'watch', 'refresh']);
+    expect(wf.on.workflow_dispatch.inputs.mode.options).toEqual(['split', 'check', 'watch', 'refresh', 'intake']);
     expect(wf.on.workflow_dispatch.inputs.ticket.required).toBe(false);
     expect(wf.concurrency.group).toBe("coordinator-${{ inputs.mode == 'watch' && 'watch' || inputs.ticket }}");
     const work = wf.jobs.work.steps;

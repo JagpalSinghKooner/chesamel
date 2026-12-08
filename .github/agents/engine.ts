@@ -50,6 +50,16 @@ export const AGENT_PR = 'agent-pr';
 /** Marks a request the Project Manager wrote for the Coordinator (decision 27, #79). */
 export const CHANGE_REQUEST = 'change-request';
 /**
+ * #920 (Q1 on #18): an issue chesamel-bot opened for a new top-level Slack
+ * message in a Request Channel. The one exception to "only the Project
+ * Manager writes a request": the dispatcher starts the Coordinator's `intake`
+ * on it only when chesamel-bot wrote it and its marker's Slack user is in
+ * people.json (slack-intake.ts, coordinator-rules.ts coordinatorMode).
+ */
+export const SLACK_REQUEST = 'slack-request';
+/** A request of either kind: never closed or merged away by the watch. */
+export const isRequest = (labels: string[]) => labels.includes(CHANGE_REQUEST) || labels.includes(SLACK_REQUEST);
+/**
  * An open issue with this label means production failed its check and was
  * rolled back (#175, ADR-0010 decisions 6 and 7). While one is open the
  * dispatcher starts no frontier ticket. The `Policy check` reads the same

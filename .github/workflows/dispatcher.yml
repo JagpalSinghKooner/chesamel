@@ -22,10 +22,14 @@ name: Site Agents dispatcher
 #   Actions permission.
 # - slack (#863, ADR-0016): kind `slack`, only when chesamel-slack (the Slack
 #   relay's App, worker/) sent the repository_dispatch. It records the message
-#   in its run summary and posts "Received" in a new request's thread with
-#   SLACK_BOT_TOKEN (slack-receive.ts); #18 replaces that with intake. The
-#   other three jobs never run on anything chesamel-slack sends, whatever its
-#   payload's actor says, so the Worker's key can start nothing else.
+#   in its run summary (slack-receive.ts). Since #920 a new top-level message
+#   in a Request Channel from someone in people.json opens one `slack-request`
+#   issue as chesamel-bot and sends kind `request` for it (chesamel-bot's
+#   token, so this workflow runs again as chesamel-bot and the `event` job
+#   starts the Coordinator's `intake`); a new message elsewhere (#web-pm) gets
+#   "Received" with SLACK_BOT_TOKEN. The other three jobs never run on
+#   anything chesamel-slack sends, whatever its payload's actor says, so the
+#   Worker's key can start nothing else.
 
 on:
   repository_dispatch:
@@ -169,15 +173,36 @@ jobs:
       github.event.client_payload.kind == 'slack' &&
       github.event.sender.login == 'chesamel-slack[bot]'
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 70 # #485: github.ts waits out GitHub's API limit
     environment: agents
     permissions: {}
     steps:
+      # #920: opens the slack-request issue and sends kind `request` for it
+      # (Contents write is repository_dispatch's), as chesamel-bot.
+      - id: token
+        uses: actions/create-github-app-token@v3
+        with:
+          app-id: ${{ secrets.CHESAMEL_BOT_APP_ID }}
+          private-key: ${{ secrets.CHESAMEL_BOT_PRIVATE_KEY }}
+          permission-contents: write # repository_dispatch kind request
+          permission-issues: write
+
+      - name: API budget at the start (#433)
+        if: always() && steps.token.outputs.token != ''
+        uses: JagpalSinghKooner/chesamel/.github/actions/api-budget@main
+        with:
+          token: ${{ steps.token.outputs.token }}
+          app: ${{ steps.token.outputs.app-slug }}
+          when: start
+
       - uses: actions/checkout@v7
         with:
           ref: main
           persist-credentials: false
-          sparse-checkout: .github/agents
+          # #920: people.json and channels.json
+          sparse-checkout: |
+            .github/agents
+            .github/policy
 
       - uses: actions/setup-node@v7
         with:
@@ -185,4 +210,13 @@ jobs:
 
       - run: node .github/agents/slack-receive.ts
         env:
+          GITHUB_TOKEN: ${{ steps.token.outputs.token }}
           SLACK_BOT_TOKEN: ${{ secrets.SLACK_BOT_TOKEN }}
+
+      - name: API budget at the end (#433)
+        if: always() && steps.token.outputs.token != ''
+        uses: JagpalSinghKooner/chesamel/.github/actions/api-budget@main
+        with:
+          token: ${{ steps.token.outputs.token }}
+          app: ${{ steps.token.outputs.app-slug }}
+          when: end

@@ -3,21 +3,24 @@
 // public repo reaches the agent: the request's body only if the Project
 // Manager wrote it (a split) or the Project Manager or chesamel-bot wrote it (a
 // check), and only their comments. A check also gets each child, its trusted
-// comments (the handoffs) and its merged pull requests.
+// comments (the handoffs) and its merged pull requests. An intake (#920) gets
+// chesamel-bot's slack-request record, only for someone in people.json, and
+// the Request Channels from channels.json.
 //
 //   GITHUB_TOKEN=… GITHUB_REPOSITORY=owner/repo TICKET=123 MODE=split OUT=.site-agent/context.md node .github/agents/coordinator-context.ts
 
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname } from 'node:path';
 import { BOT, PROJECT_MANAGER, isTrusted, roleOf, ticketOf } from './engine.ts';
-import { CHANGE_REQUEST, MAX_SEND_BACKS, PREVIEW, type Mode } from './coordinator-rules.ts';
+import { CHANGE_REQUEST, MAX_SEND_BACKS, PREVIEW, SLACK_REQUEST, type Mode } from './coordinator-rules.ts';
+import { STRICTEST_FIRST, channelById, listedRequester, parseChannels, parsePeople, parseRequest } from './slack-intake.ts';
 import { all, api, labels, type Issue } from './github.ts';
 
 const ticket = Number(process.env.TICKET);
 const mode = process.env.MODE as Mode;
 const out = process.env.OUT ?? '';
 const sha = process.env.MAIN_SHA ?? '';
-if (!ticket || !['split', 'check'].includes(mode) || !out) throw new Error('TICKET, MODE (split or check) and OUT are required');
+if (!ticket || !['split', 'check', 'intake'].includes(mode) || !out) throw new Error('TICKET, MODE (split, check or intake) and OUT are required');
 
 type Comment = { user: { login: string } | null; created_at: string; body: string };
 const file = (path: string) => `### ${path}\n\n${readFileSync(path, 'utf8').trim()}\n`;
@@ -27,16 +30,36 @@ const showComments = (cs: Comment[], depth = '###') => cs.map((c) => `${depth} $
 const issue = await api<Issue>(`/issues/${ticket}`);
 const author = issue.user?.login ?? '';
 // A split needs the Project Manager's own request (#79); a check runs on any trusted split parent (decision 35).
-if (mode === 'split' ? author !== PROJECT_MANAGER : !isTrusted(author)) throw new Error(`#${ticket}'s body was written by ${author}: not started`);
+// #920: an intake needs chesamel-bot's slack-request record for someone in people.json (Q1 on #18).
+if (mode === 'split' && author !== PROJECT_MANAGER) throw new Error(`#${ticket}'s body was written by ${author}: not started`);
+if (mode === 'check' && !isTrusted(author)) throw new Error(`#${ticket}'s body was written by ${author}: not started`);
+const people = mode === 'intake' ? parsePeople(readFileSync('.github/policy/people.json', 'utf8')) : [];
+const channels = mode === 'intake' ? parseChannels(readFileSync('.github/policy/channels.json', 'utf8')) : [];
+const requester = mode === 'intake' ? listedRequester({ author, labels: labels(issue), body: issue.body }, people, BOT) : null;
+if (mode === 'intake' && !requester) throw new Error(`#${ticket} isn't a ${SLACK_REQUEST} record by ${BOT} for someone in people.json: not started`);
 
 const comments = await trustedComments(ticket);
 const vars: Record<string, string> = { TICKET: String(ticket), MODE: mode, REPO: process.env.GITHUB_REPOSITORY ?? '', PREVIEW, SHA: sha, MAX: String(MAX_SEND_BACKS) };
 const runRules = readFileSync('.github/agents/run-coordinator.md', 'utf8').replace(/\{([A-Z]+)\}/g, (m, k: string) => vars[k] ?? m);
 
+const record = mode === 'intake' ? parseRequest(issue.body)! : null;
 const job =
   mode === 'split'
     ? `Split request #${ticket} into Role tickets, or ask the Project Manager a clarifying question first.`
-    : `Check the finished whole of #${ticket} against its words on the Preview (${PREVIEW}, \`main\` at ${sha.slice(0, 7) || 'its latest commit'}), and answer \`match\` or \`mismatch\`.`;
+    : mode === 'intake'
+      ? `Take in Slack request #${ticket}, posted in #${channelById(channels, record!.channel)?.name ?? record!.channel}: say whether it asks for a change to the website, and if it does, which Request Channels its parts belong to.`
+      : `Check the finished whole of #${ticket} against its words on the Preview (${PREVIEW}, \`main\` at ${sha.slice(0, 7) || 'its latest commit'}), and answer \`match\` or \`mismatch\`.`;
+const heading = labels(issue).includes(CHANGE_REQUEST) ? 'Change Request' : labels(issue).includes(SLACK_REQUEST) ? 'Slack request' : 'Split parent';
+const requestChannels =
+  mode === 'intake'
+    ? [
+        `## The Request Channels (ADR-0016 decision 7, \`.github/policy/channels.json\`), strictest first`,
+        STRICTEST_FIRST.map((name) => {
+          const c = channels.find((x) => x.name === name)!;
+          return `- \`${name}\`: ${c.for}${c.id === record!.channel ? ' (posted here)' : ''}`;
+        }).join('\n'),
+      ]
+    : [];
 
 const parts = [
   `# Context for the Coordinator on #${ticket}`,
@@ -49,7 +72,8 @@ const parts = [
   file('site-agents/coordinator/lessons.md'),
   file('docs/agents/handoff.md'),
   file('.github/ISSUE_TEMPLATE/ticket.md'),
-  `## ${labels(issue).includes(CHANGE_REQUEST) ? 'Change Request' : 'Split parent'} #${ticket}: ${issue.title}`,
+  ...requestChannels,
+  `## ${heading} #${ticket}: ${issue.title}`,
   `Labels: ${labels(issue).join(', ') || 'none'}. State: ${issue.state}. Body by ${author}.`,
   (issue.body ?? '').trim(),
   `## Comments on #${ticket} by ${PROJECT_MANAGER} or ${BOT} (${comments.length}, oldest first)`,

@@ -353,7 +353,8 @@ test.describe("the dispatcher's sender check (#863)", () => {
     expect(slack.permissions).toEqual({});
     const run = slack.steps.find((s: { run?: string }) => s.run);
     expect(run.run).toBe('node .github/agents/slack-receive.ts');
-    expect(run.env).toEqual({ SLACK_BOT_TOKEN: '${{ secrets.SLACK_BOT_TOKEN }}' });
+    // #920: chesamel-bot's token opens the slack-request record.
+    expect(run.env).toEqual({ GITHUB_TOKEN: '${{ steps.token.outputs.token }}', SLACK_BOT_TOKEN: '${{ secrets.SLACK_BOT_TOKEN }}' });
   });
 });
 

@@ -12,12 +12,13 @@
 // So a fooled model can only act inside its own request's sub-issues, and
 // Slack (#18, #19) later changes only the apply step.
 
-import { CHANGE_REQUEST, PROJECT_MANAGER } from './engine.ts';
+import { BOT, CHANGE_REQUEST, PROJECT_MANAGER, SLACK_REQUEST } from './engine.ts';
 import { GREP_RULE } from './grep-rule.ts';
 import { blockedAnswerProblems } from './required-steps.ts';
 import { isAudience, type Audience } from './audience.ts';
+import { intakeProblems, type IntakeAnswer } from './slack-intake.ts';
 
-export { CHANGE_REQUEST };
+export { CHANGE_REQUEST, SLACK_REQUEST };
 export const COORDINATOR_MAX_TURNS = 80; // Q62
 export const COORDINATOR_TIMEOUT_MINUTES = 30; // Q62
 /** Send-backs before the next mismatch adds needs-human (Q63, decision 8). */
@@ -29,10 +30,17 @@ export const TICKET_ROLES = ['content-writer', 'designer', 'developer', 'seo-spe
 /** Headings every child body must carry (.github/ISSUE_TEMPLATE/ticket.md). */
 export const REQUIRED_HEADINGS = ['## What to build', '## Settled decisions', '## Acceptance criteria'];
 
-/** `split` a request (from `request` or a restart), or `check` a closed split parent (`request-done`). */
-export type Mode = 'split' | 'check';
-/** `blocked` (#171 Q3): a Required step of mode `check` couldn't run, so the check never passes. */
-export type Action = 'ask' | 'split' | 'match' | 'mismatch' | 'blocked';
+/**
+ * `split` a request (from `request` or a restart), `check` a closed split
+ * parent (`request-done`), or (#920) take in a Slack request: `intake`.
+ */
+export type Mode = 'split' | 'check' | 'intake';
+/**
+ * `blocked` (#171 Q3): a Required step of mode `check` couldn't run, so the
+ * check never passes. `intake` (#920): a Slack request judged (not a request,
+ * or the Request Channels its parts belong to).
+ */
+export type Action = 'ask' | 'split' | 'match' | 'mismatch' | 'blocked' | 'intake';
 
 export interface NewTicket {
   key: string;
@@ -65,24 +73,34 @@ export interface Output {
   blocked?: { step: string; error: string };
   /** #176: only on `ask`, who the question is for. Left out, it is the Project Manager. */
   audience?: Audience;
+  /** #920: only with action `intake`, in mode `intake`. */
+  intake?: IntakeAnswer;
 }
 
 /** #158: at most this many related tickets, each note at most this long. */
 export const MAX_RELATED = 10;
 export const MAX_RELATED_NOTE = 1000;
 
-const ACTIONS: Record<Mode, Action[]> = { split: ['ask', 'split'], check: ['match', 'mismatch', 'blocked'] };
+const ACTIONS: Record<Mode, Action[]> = { split: ['ask', 'split'], check: ['match', 'mismatch', 'blocked'], intake: ['intake'] };
 const KEY = /^[a-z0-9-]{1,20}$/;
 
 /**
  * What a Coordinator run on this issue should do, or null for nothing:
  * - no sub-issues yet: `split`, but only an open `change-request` the Project
  *   Manager wrote (a request by anyone else, or by chesamel-bot, starts nothing);
+ *   or (#920, Q1 on #18, the one exception) `intake`, on an open
+ *   `slack-request` chesamel-bot wrote whose marker's Slack user is in
+ *   people.json (`slackRequester`, from slack-intake.ts listedRequester);
  * - every sub-issue closed: `check` (decision 35);
  * - some still open: nothing, the children are still running.
  */
-export function coordinatorMode(issue: { author: string; labels: string[]; open: boolean }, children: { open: boolean }[]): Mode | null {
-  if (!children.length) return issue.open && issue.author === PROJECT_MANAGER && issue.labels.includes(CHANGE_REQUEST) ? 'split' : null;
+export function coordinatorMode(issue: { author: string; labels: string[]; open: boolean; slackRequester?: boolean }, children: { open: boolean }[]): Mode | null {
+  if (!children.length) {
+    if (!issue.open) return null;
+    if (issue.author === PROJECT_MANAGER && issue.labels.includes(CHANGE_REQUEST)) return 'split';
+    if (issue.author === BOT && issue.labels.includes(SLACK_REQUEST) && issue.slackRequester === true) return 'intake';
+    return null;
+  }
   return children.every((c) => !c.open) ? 'check' : null;
 }
 
@@ -97,7 +115,7 @@ export function parseOutput(raw: string, mode: Mode, children: number[]): { ok: 
   const problems: string[] = [];
   const o = data as Partial<Output> | null;
   if (!o || typeof o !== 'object' || Array.isArray(o)) return { ok: false, problems: ['not an object'] };
-  const extra = Object.keys(o).filter((k) => !['action', 'summary', 'tickets', 'related', 'blocked', 'audience'].includes(k));
+  const extra = Object.keys(o).filter((k) => !['action', 'summary', 'tickets', 'related', 'blocked', 'audience', 'intake'].includes(k));
   if (extra.length) problems.push(`unknown fields: ${extra.join(', ')}`);
   if (!ACTIONS[mode].includes(o.action as Action)) problems.push(`action ${JSON.stringify(o.action)} isn't one of ${ACTIONS[mode].join(', ')} in mode ${mode}`);
   if (typeof o.summary !== 'string' || !o.summary.trim() || o.summary.length > 4000) problems.push('summary must be 1 to 4000 characters');
@@ -139,6 +157,9 @@ export function parseOutput(raw: string, mode: Mode, children: number[]): { ok: 
   // #171 Q3: a blocked answer names its step and error; no other answer carries one.
   if (o.action === 'blocked') problems.push(...blockedAnswerProblems(o.blocked));
   else if (o.blocked !== undefined) problems.push(`${o.action} takes no blocked`);
+  // #920: an intake answer carries its judgement; no other answer does.
+  if (o.action === 'intake') problems.push(...intakeProblems(o.intake));
+  else if (o.intake !== undefined) problems.push(`${o.action} takes no intake`);
   if (problems.length) return { ok: false, problems };
 
   for (const t of o.tickets) {
@@ -257,6 +278,10 @@ export const MARK = {
   mismatch: '<!-- coordinator: mismatch -->',
   mismatchCap: '<!-- coordinator: mismatch-cap -->',
   stopped: '<!-- coordinator: stopped -->',
+  // #920: the intake's three outcomes.
+  notRequest: '<!-- coordinator: not-a-request -->',
+  taken: '<!-- coordinator: taken-in -->',
+  moved: '<!-- coordinator: moved -->',
 } as const;
 
 /**
