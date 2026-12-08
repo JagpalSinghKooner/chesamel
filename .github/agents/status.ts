@@ -26,10 +26,13 @@ import {
   pickIssue,
   pushToMerge,
   sinceKey,
+  slackPmRequest,
+  slackPmWait,
   storedOf,
   type CheckRun,
   type Flight,
   type OpsBudget,
+  type PrComment,
   type ReadyTicket,
   type Run,
   type Speed,
@@ -81,6 +84,24 @@ async function readReviews(): Promise<Map<number, Review>> {
   return new Map(repository.pullRequests.nodes.map((n) => [n.number, { reviewDecision: n.reviewDecision, codeOwnerRequested: n.reviewRequests.nodes.some((r) => r.asCodeOwner) }]));
 }
 /**
+ * #957: a pull request's newest 100 comments, in one GraphQL query, shaped as
+ * REST gives them (a Bot's login ends `[bot]`), for slackPmWait().
+ */
+async function readComments(pr: number): Promise<PrComment[]> {
+  const [owner, name] = repo.split('/');
+  type Node = { author: { __typename: string; login: string } | null; body: string; createdAt: string };
+  const { repository } = await graphql<{ repository: { pullRequest: { comments: { nodes: Node[] } } | null } }>(
+    `query($owner:String!,$name:String!,$pr:Int!){repository(owner:$owner,name:$name){
+      pullRequest(number:$pr){comments(last:100){nodes{author{__typename login} body createdAt}}}}}`,
+    { owner, name, pr },
+  );
+  return (repository.pullRequest?.comments.nodes ?? []).map((n) => ({
+    user: n.author ? { login: n.author.__typename === 'Bot' ? `${n.author.login}[bot]` : n.author.login } : null,
+    body: n.body,
+    created_at: n.createdAt,
+  }));
+}
+/**
  * #794: the median push-to-merge time of the last 20 merged `agent-pr` pull
  * requests, in one GraphQL query: the 50 most recently updated merged ones
  * (a comment after the merge can reorder them), each head commit's date as
@@ -123,7 +144,7 @@ async function rounds(pr: number): Promise<number> {
 async function gather(oldBody: string | undefined): Promise<StatusInput> {
   const openPulls = (await all<Pull>('/pulls?state=open', 300)).filter((p) => isTrusted(p.user?.login));
 
-  // Needs you: `needs-info` and `needs-human` on tickets and pull requests, a merged circle's `circle` (#637), risky-path pull requests awaiting approval, and code-owner waits (#642).
+  // Needs you: `needs-info` and `needs-human` on tickets and pull requests, a merged circle's `circle` (#637), risky-path pull requests awaiting approval, the Project Manager's Approve press in Slack (#957), and code-owner waits (#642).
   // #434: "waiting since" comes from the old body; a ticket new to the list
   // takes its `updated_at`, which the label just set (the issue runs at most a
   // few minutes behind). Never "now", and no paging of each ticket's events.
@@ -140,6 +161,20 @@ async function gather(oldBody: string | undefined): Promise<StatusInput> {
     if (!awaitsApproval(runs)) continue;
     const policy = runs.filter((r) => r.name === 'Policy check').sort((a, b) => b.id - a.id)[0];
     waiting.push({ number: p.number, title: p.title, why: 'approval', pr: true, labels: pullLabels(p), since: policy.completed_at ?? policy.started_at });
+  }
+  // #957: a pull request waiting for the Project Manager's own Approve press
+  // in Slack (#951). Its check runs are already read (cached), so only a pull
+  // request whose Policy check names that wait costs one comments read.
+  for (const p of openPulls) {
+    const runs = await checks(p.head.sha);
+    if (!slackPmRequest(runs)) continue;
+    // A failed read never stops the rewrite: the pull request is then left out this run.
+    const comments = await readComments(p.number).catch((e: Error) => {
+      console.log(`::warning::Couldn't read #${p.number}'s comments for its Slack Approve (#957): ${e.message}`);
+      return [];
+    });
+    const wait = slackPmWait({ runs, sha: p.head.sha, comments });
+    if (wait) waiting.push({ number: p.number, title: p.title, why: 'slack-approve', request: wait.request, pr: true, labels: pullLabels(p), since: wait.since });
   }
   // #642: a pull request GitHub holds for a code-owner review the Policy check
   // doesn't ask for, read in one GraphQL query. A failed read never stops the
