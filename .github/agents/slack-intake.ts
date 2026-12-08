@@ -234,6 +234,24 @@ export function movedText(to: string, permalink: string): string {
   return `Moved to <${permalink}|#${to}>, carry on there`;
 }
 
+/** The longest `why` the Coordinator may give (a sentence or two for the Requester). */
+export const WHY_MAX = 300;
+
+/**
+ * Decision 8 ("the thread says why in plain words"): the Coordinator's `why`,
+ * made safe for a Slack thread. One line; Slack's escapes break every
+ * `<@U…>`, `<!here>` or link form, and a word joiner after each `@` keeps a
+ * bare "@here" or "@name" from ever pinging anyone.
+ */
+export function whyText(why: string): string {
+  return slackEscape(why.replace(/\s+/g, ' ').trim()).replace(/@/g, '@⁠');
+}
+
+/** A request taken in where it was posted: "Received", then why it stays in that channel. */
+export function receivedText(received: string, why: string): string {
+  return `${received}. ${whyText(why)}`;
+}
+
 /** An attachment the move couldn't copy: asked for again in the new thread. */
 export function filesFailedText(n: number): string {
   return n === 1 ? "Couldn't copy 1 attachment here, please post it again in this thread" : `Couldn't copy ${n} attachments here, please post them again in this thread`;
@@ -250,21 +268,23 @@ export interface ThreadReply {
  * What the apply step does with the Coordinator's `intake` answer (decisions
  * 8, 9 and 11), before any call:
  * - `close`: the one reply in the request's thread, then the issue closes as not planned;
- * - `take`: "Received" in its thread; it stays where it is;
+ * - `take`: "Received" in its thread, with the Coordinator's plain `why`; it stays where it is;
  * - `move`: the repost (a new top-level message in `to`), then its thread gets
- *   the copied attachments, and the old thread gets "Moved to …" once the
- *   repost's link is known (movedText).
+ *   the copied attachments and the Coordinator's plain `why` (`why`, posted in
+ *   the new thread), and the old thread gets "Moved to …", word for word, once
+ *   the repost's link is known (movedText).
  */
 export type IntakePlan =
   | { do: 'close'; reply: ThreadReply; stateReason: 'not_planned' }
   | { do: 'take'; to: Channel; reply: ThreadReply }
-  | { do: 'move'; from: Channel | null; to: Channel; repost: { channel: string; text: string }; files: string[]; oldThread: { channel: string; thread: string } };
+  | { do: 'move'; from: Channel | null; to: Channel; repost: { channel: string; text: string }; files: string[]; why: string; oldThread: { channel: string; thread: string } };
 
 export function intakePlan(record: RequestRecord, answer: IntakeAnswer, channels: Channel[], received: string): IntakePlan {
   const here = { channel: record.channel, thread: record.thread };
   if (!answer.request) return { do: 'close', reply: { ...here, text: NOT_A_REQUEST }, stateReason: 'not_planned' };
+  if (!answer.why?.trim()) throw new Error('a request carries its why');
   const r = route(record.channel, answer.channels, channels);
-  if (r.do === 'take') return { do: 'take', to: r.to, reply: { ...here, text: received } };
+  if (r.do === 'take') return { do: 'take', to: r.to, reply: { ...here, text: receivedText(received, answer.why) } };
   const from = channelById(channels, record.channel);
   return {
     do: 'move',
@@ -272,16 +292,23 @@ export function intakePlan(record: RequestRecord, answer: IntakeAnswer, channels
     to: r.to,
     repost: { channel: r.to.id, text: repostText(record.name, from?.name ?? record.channel, record.words) },
     files: record.files,
+    why: whyText(answer.why),
     oldThread: here,
   };
 }
 
 // ---------------------------------------------------------------- the Coordinator's answer
 
-/** The Coordinator's `intake` judgement: a request or not, and the Request Channels its parts belong to. */
+/**
+ * The Coordinator's `intake` judgement: a request or not, the Request Channels
+ * its parts belong to, and (a request only) `why`: plain words for the
+ * Requester on why it stays in, or moves to, its strictest part's channel
+ * (decision 8, "the thread says why in plain words").
+ */
 export interface IntakeAnswer {
   request: boolean;
   channels: RequestChannelName[];
+  why?: string;
 }
 
 /** What is wrong with an answer's `intake` field, if anything. */
@@ -289,9 +316,13 @@ export function intakeProblems(v: unknown): string[] {
   if (!v || typeof v !== 'object' || Array.isArray(v)) return ['intake must be an object'];
   const q = v as Record<string, unknown>;
   const problems: string[] = [];
-  const extra = Object.keys(q).filter((k) => !['request', 'channels'].includes(k));
+  const extra = Object.keys(q).filter((k) => !['request', 'channels', 'why'].includes(k));
   if (extra.length) problems.push(`intake: unknown fields ${extra.join(', ')}`);
   if (typeof q.request !== 'boolean') problems.push('intake.request must be true or false');
+  if (q.request === true && (typeof q.why !== 'string' || !q.why.trim())) problems.push('a request says why, in plain words, in intake.why');
+  if (typeof q.why === 'string' && q.why.length > WHY_MAX) problems.push(`intake.why is over ${WHY_MAX} characters`);
+  if (q.request === false && q.why !== undefined) problems.push('not a request: no intake.why (its one reply is fixed, decision 11)');
+  if (q.why !== undefined && typeof q.why !== 'string') problems.push('intake.why must be text');
   if (!Array.isArray(q.channels)) return [...problems, 'intake.channels must be a list'];
   for (const c of q.channels) if (!(STRICTEST_FIRST as readonly unknown[]).includes(c)) problems.push(`intake.channels: ${JSON.stringify(c)} isn't a Request Channel`);
   if (new Set(q.channels).size !== q.channels.length) problems.push('intake.channels: a channel listed twice');

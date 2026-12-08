@@ -228,9 +228,10 @@ async function main() {
  * slack-intake.ts plans it:
  * - not a request: the one reply in its thread, then the issue closes as not planned;
  * - a request already in its strictest part's channel: "Received" in its
- *   thread, and it waits there for #921's Request Summary;
+ *   thread, with the Coordinator's plain why, and it waits there for #921's Request Summary;
  * - anywhere else: reposted in that channel (first name, words quoted,
- *   attachments copied into the repost's thread), the old thread linked to it,
+ *   attachments copied into the repost's thread, then the plain why there),
+ *   the old thread linked to it ("Moved to …, carry on there", word for word),
  *   and the record's marker moved to the new thread, keeping where it was first posted.
  * A refused Slack or GitHub call stops the run with needs-human, naming the error.
  */
@@ -252,19 +253,21 @@ async function intake(issue: Full, answer: IntakeAnswer, text: string) {
     }
     if (plan.do === 'take') {
       await postToSlack(plan.reply, token);
-      await comment(ticket, `${MARK.taken}\nTaken in, in #${plan.to.name} (its parts: ${parts}; ADR-0016 decision 9). It waits there for its Request Summary (#921).\n\n${text}`);
+      await comment(ticket, `${MARK.taken}\nTaken in, in #${plan.to.name} (its parts: ${parts}; ADR-0016 decision 9). It waits there for its Request Summary (#921). Its thread was told: "${quietAllMentions(plan.reply.text)}"\n\n${text}`);
       return console.log(`#${ticket}: taken in, in #${plan.to.name}`);
     }
     const ts = await postToSlack(plan.repost, token);
     const copy = plan.files.length ? await copyFiles(plan.files, { channel: plan.to.id, thread: ts }, token) : { copied: [], failed: [] };
     if (copy.failed.length) await postToSlack({ channel: plan.to.id, thread: ts, text: filesFailedText(copy.failed.length) }, token);
+    // Decision 8: the new thread says why the request moved, in plain words.
+    await postToSlack({ channel: plan.to.id, thread: ts, text: plan.why }, token);
     await postToSlack({ ...plan.oldThread, text: movedText(plan.to.name, await permalinkOf(plan.to.id, ts, token)) }, token);
     const from = name(record.channel);
     await post(`/issues/${ticket}`, { body: requestBody({ ...record, channel: plan.to.id, thread: ts }, channels) }, 'PATCH');
     const failed = copy.failed.map((f) => `- \`${f.file}\`: ${quietAllMentions(f.why)}`);
     await comment(
       ticket,
-      `${MARK.moved}\nMoved from #${from} to #${plan.to.name} (its parts: ${parts}; ADR-0016 decisions 8 and 9): reposted there, and the old thread links to it. The conversation carries on only in the new thread.${record.files.length ? `\n\nAttachments: ${copy.copied.length} of ${record.files.length} copied.${failed.length ? ` Not copied, so the new thread asks for them again:\n\n${failed.join('\n')}` : ''}` : ''}\n\n${text}`,
+      `${MARK.moved}\nMoved from #${from} to #${plan.to.name} (its parts: ${parts}; ADR-0016 decisions 8 and 9): reposted there, and the old thread links to it. The conversation carries on only in the new thread, which was told why: "${quietAllMentions(plan.why)}".${record.files.length ? `\n\nAttachments: ${copy.copied.length} of ${record.files.length} copied.${failed.length ? ` Not copied, so the new thread asks for them again:\n\n${failed.join('\n')}` : ''}` : ''}\n\n${text}`,
     );
     console.log(`#${ticket}: moved from #${from} to #${plan.to.name}`);
   } catch (e) {
