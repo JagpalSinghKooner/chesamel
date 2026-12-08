@@ -10,9 +10,11 @@ import {
   componentName,
   contentAddress,
   kindOf,
+  launchesBrowser,
   listedPages,
   parseNameStatus,
   routeServing,
+  runsBrowserScript,
   selectTests,
   testList,
   usesBrowser,
@@ -384,6 +386,63 @@ test.describe('the pieces', () => {
     expect(usesBrowser("test('x', () => { f({ page: 2 }); });")).toBe(false);
     expect(usesBrowser("test.beforeAll(async ({ browser }) => {});")).toBe(true);
     expect(visitsSite("test('x', async ({ request }) => { await request.get('/robots.txt'); });")).toBe(true);
+  });
+
+  test('a spec that runs a measure-live script in a child process is a browser spec (#913)', () => {
+    const files = {
+      ...FIXTURE,
+      'scripts/measure-live/motion.mjs': "import { chromium } from '@playwright/test';\n",
+      'scripts/measure-live/args.mjs': 'export const parse = () => ({});\n',
+      'tests/measure-live-open.spec.ts': unit("import { spawn } from 'node:child_process';\nconst child = spawn('node', ['scripts/measure-live/motion.mjs', '/menu.html']);"),
+      'tests/measure-live-docs.spec.ts': unit("const source = readFileSync(`scripts/measure-live/${script}`, 'utf8');"),
+    };
+    const s = select(['scripts/measure-live/motion.mjs'], files);
+    expect(s).toMatchObject({ mode: 'list', site: false, browser: true });
+    expect(s.specs).toContain('measure-live-open.spec.ts');
+    // Only reading a script's text starts no browser.
+    expect(select(['tests/measure-live-docs.spec.ts'], files)).toMatchObject({ mode: 'list', site: false, browser: false });
+    // A template path to the folder counts, as tests/measure-live.spec.ts runs `scripts/measure-live/${script}`.
+    const template = "import { spawnSync } from 'node:child_process';\nconst r = spawnSync('node', [`scripts/measure-live/${script}`]);";
+    expect(runsBrowserScript(template, repo(files))).toBe(true);
+  });
+
+  test('a spec that runs any script importing chromium or playwright is a browser spec (#913)', () => {
+    const files = {
+      ...FIXTURE,
+      'scripts/shoot.mjs': "import { chromium } from 'playwright';\nawait chromium.launch();\n",
+      'scripts/plain.mjs': "import { readFileSync } from 'node:fs';\n",
+      'tests/shoot.spec.ts': unit("import { execFileSync } from 'node:child_process';\nexecFileSync('node', ['scripts/shoot.mjs']);"),
+      'tests/plain.spec.ts': unit("import { execFileSync } from 'node:child_process';\nexecFileSync('node', ['scripts/plain.mjs']);"),
+    };
+    expect(select(['scripts/shoot.mjs'], files)).toMatchObject({ mode: 'list', site: false, browser: true, specs: ['shoot.spec.ts'] });
+    expect(select(['scripts/plain.mjs'], files)).toMatchObject({ mode: 'list', site: false, browser: false, specs: ['plain.spec.ts'] });
+    expect(runsBrowserScript(files['tests/shoot.spec.ts'], repo(files))).toBe(true);
+    expect(runsBrowserScript(files['tests/plain.spec.ts'], repo(files))).toBe(false);
+    // A template that can reach a browser script counts, even when the change is to another script it reaches: more runs, never less.
+    const named = { ...files, 'tests/named.spec.ts': unit("const run = (name) => spawnSync('node', [`scripts/${name}.mjs`]);") };
+    expect(runsBrowserScript(named['tests/named.spec.ts'], repo(named))).toBe(true);
+    expect(select(['scripts/plain.mjs'], named)).toMatchObject({ mode: 'list', browser: true, specs: ['named.spec.ts', 'plain.spec.ts'] });
+    // Naming the script without running it is no browser.
+    expect(runsBrowserScript("const p = 'scripts/shoot.mjs';", repo(files))).toBe(false);
+  });
+
+  test('launchesBrowser reads chromium and playwright imports', () => {
+    expect(launchesBrowser("import { chromium } from '@playwright/test';")).toBe(true);
+    expect(launchesBrowser("import { chromium } from 'playwright';")).toBe(true);
+    expect(launchesBrowser("const { chromium } = require('playwright-core');")).toBe(true);
+    expect(launchesBrowser('const b = await chromium.launch();')).toBe(true);
+    expect(launchesBrowser("import { test } from '@playwright/test';")).toBe(false);
+    expect(launchesBrowser("import { readFileSync } from 'node:fs';")).toBe(false);
+  });
+
+  test("the real measure-live specs that run a script count as browser specs (#887's hiccup)", () => {
+    const files = execFileSync('git', ['ls-files', 'scripts', 'tests'], { encoding: 'utf8' }).split('\n').filter(Boolean);
+    const real: Repo = { files, read: (p) => readFileSync(p, 'utf8') };
+    for (const spec of ['tests/measure-live-bot-check.spec.ts', 'tests/measure-live-click-chain.spec.ts', 'tests/measure-live-text-sampler.spec.ts', 'tests/measure-live.spec.ts']) {
+      expect(usesBrowser(real.read(spec)!), spec).toBe(false);
+      expect(runsBrowserScript(real.read(spec)!, real), spec).toBe(true);
+    }
+    expect(runsBrowserScript(real.read('tests/measure-live-widths-docs.spec.ts')!, real)).toBe(false);
   });
 
   test('git diff --name-status', () => {
