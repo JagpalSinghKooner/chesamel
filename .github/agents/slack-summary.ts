@@ -169,6 +169,18 @@ export interface IntakeState {
   rounds?: number;
   /** #961 (decision 29, Q20): every answer settled in the conversation, one plain line each. */
   settled?: string[];
+  /**
+   * #932: the Slack messages carrying summary `n`'s buttons (the summary, and
+   * its 24-hour reminder), so they are taken off once it is replaced,
+   * confirmed or cancelled (slack-buttons.ts). Never carried to the next state.
+   */
+  buttons?: ButtonPost[];
+}
+
+/** #932: one posted message with a Request Summary's buttons: its Slack `ts`, and whether it was the reminder. */
+export interface ButtonPost {
+  ts: string;
+  reminder?: true;
 }
 
 /** #924: the change kinds that make a request wait (slack-split.ts WAITING_KINDS; kept here so this file imports no other). */
@@ -271,6 +283,9 @@ export function parseState(body: string | null | undefined): IntakeState | null 
   // #961: the rounds asked and the answers settled.
   if (q.rounds !== undefined && (!Number.isInteger(q.rounds) || (q.rounds as number) < 0)) return null;
   if (q.settled !== undefined && (!Array.isArray(q.settled) || q.settled.some((a) => typeof a !== 'string'))) return null;
+  // #932: where the current summary's buttons are.
+  const okPost = (b: unknown) => !!b && typeof b === 'object' && typeof (b as ButtonPost).ts === 'string' && !!(b as ButtonPost).ts && [undefined, true].includes((b as ButtonPost).reminder);
+  if (q.buttons !== undefined && (!Array.isArray(q.buttons) || !q.buttons.every(okPost))) return null;
   return {
     stage: q.stage as Stage,
     n: q.n as number,
@@ -289,6 +304,7 @@ export function parseState(body: string | null | undefined): IntakeState | null 
     ...(c ? { changes: { pr: c.pr, sha: c.sha, ...(c.escalated ? { escalated: true as const } : {}), ...(c.by ? { by: c.by } : {}) } } : {}),
     ...(q.rounds ? { rounds: q.rounds } : {}),
     ...(q.settled?.length ? { settled: [...q.settled] } : {}),
+    ...(q.buttons?.length ? { buttons: q.buttons.map((b) => ({ ts: b.ts, ...(b.reminder ? { reminder: true as const } : {}) })) } : {}),
   };
 }
 
@@ -349,6 +365,11 @@ export function summaryMessage(issue: number, n: number, items: SummaryItem[]): 
       { type: 'actions', block_id: `request_summary_${n}`, elements: [button('confirm'), button('change'), button('cancel')] },
     ],
   };
+}
+
+/** #932: a Request Summary (or its reminder) as posted, with its buttons taken off and every line kept. */
+export function withoutButtons(m: { text: string; blocks: unknown[] }): { text: string; blocks: unknown[] } {
+  return { text: m.text, blocks: m.blocks.filter((b) => (b as { type?: string }).type !== 'actions') };
 }
 
 /** A button click's meaning, or null for anything that isn't one of the three. */

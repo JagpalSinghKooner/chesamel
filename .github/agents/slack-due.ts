@@ -45,6 +45,7 @@ import {
   ticketOf,
 } from "./engine.ts";
 import { postToSlack } from "./slack.ts";
+import { recordButtons, takeButtonsOff } from "./slack-buttons.ts";
 import {
   parsePeople,
   parseRequest,
@@ -351,8 +352,9 @@ for (const issue of open) {
       },
       "PATCH",
     );
+    let ts = "";
     try {
-      await postToSlack(
+      ts = await postToSlack(
         { ...here, ...reminderMessage(n, state!.n, state!.items) },
         slackToken,
       );
@@ -361,6 +363,17 @@ for (const issue of open) {
         `::warning::#${n}: the reminder couldn't be posted in Slack: ${(e as Error).message}`,
       );
     }
+    // #932: the reminder carries the same buttons, so they come off with the summary's (recordButtons never throws).
+    if (ts)
+      await recordButtons({
+        channel: record.channel,
+        issue: n,
+        n: state!.n,
+        items: state!.items,
+        post: { ts, reminder: true },
+        token: slackToken,
+        gh: { api, post },
+      });
     await post(`/issues/${n}/comments`, { body: remindedComment(state!.n) });
     say(`#${n}: reminded on Request Summary ${state!.n}`);
     continue;
@@ -372,6 +385,13 @@ for (const issue of open) {
       { body: withState(issue.body ?? "", dropLate(state!)) },
       "PATCH",
     );
+    // #932: the dropped summary's buttons come off.
+    await takeButtonsOff({
+      channel: record.channel,
+      issue: n,
+      state,
+      token: slackToken,
+    });
     try {
       await postToSlack({ ...here, text: DROPPED_TEXT }, slackToken);
     } catch (e) {
@@ -397,9 +417,22 @@ for (const issue of open) {
   }
   await post(
     `/issues/${n}`,
-    { body: withState(issue.body ?? "", { ...state!, stage: "expired" }) },
+    {
+      body: withState(issue.body ?? "", {
+        ...state!,
+        stage: "expired",
+        buttons: undefined,
+      }),
+    },
     "PATCH",
   );
+  // #932: the closed summary's buttons come off.
+  await takeButtonsOff({
+    channel: record.channel,
+    issue: n,
+    state,
+    token: slackToken,
+  });
   try {
     await postToSlack({ ...here, text: CLOSED_TEXT }, slackToken);
   } catch (e) {
