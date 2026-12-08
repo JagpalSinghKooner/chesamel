@@ -36,6 +36,9 @@ import { existsSync, readFileSync } from 'node:fs';
 import { BOT, NEEDS_HUMAN, NEEDS_INFO, PROJECT_MANAGER, READY, SLACK_REQUEST, whichCap } from './engine.ts';
 import { copyFiles, permalinkOf, postToSlack } from './slack.ts';
 import { channelById, filesFailedText, intakePlan, movedText, parseChannels, parsePeople, parseRequest, personOf, requestBody, type IntakeAnswer, type RequestRecord } from './slack-intake.ts';
+// #927: steps already done on a Slack request, so a re-run never does them twice.
+import { readSteps, withSteps, type MoveStep, type MoveSteps } from './apply-steps.ts';
+import { whyText, type Channel, type IntakePlan } from './slack-intake.ts';
 import { REPLY, additionText, carried, ghSafe, parseState, slackSafe, summaryMessage, withState, type IntakeState } from './slack-summary.ts';
 import { attachmentsOf, gateOf, goAheadComment, lateOpenedText, latePlan, openedText, rewrittenComment, slackChildHead, stricter } from './slack-split.ts';
 import { changeMark } from './slack-approved.ts';
@@ -287,6 +290,18 @@ async function intake(issue: Full, answer: IntakeAnswer, text: string, children:
       if (!answer.request) return stop(`its answer says #${ticket} isn't a request, but it was already taken in, so nothing was posted (#921).`);
       return nextStep(issue, issue.body ?? '', record, state, answer, text, name(record.channel));
     }
+    // #927: a move that stopped halfway carries on from its marker, never reposting the request.
+    const steps = readSteps(issue.body);
+    if (steps.unreadable) return stop(`its apply-steps marker on #${ticket} doesn't read, so nothing was posted, in case it was already reposted (#927). Fix or remove the marker's first line, then run it again.`);
+    if (steps.move) {
+      if (!steps.move.done.includes('repost'))
+        return stop(`an earlier run was reposting #${ticket} in another channel and stopped before it noted the new thread, so nothing was posted, in case it was reposted (#927). Check the channels, then fix the request by hand.`);
+      if (!answer.request) return stop(`its answer says #${ticket} isn't a request, but it was already reposted in #${name(record.channel)}, so nothing more was posted (#927).`);
+      if (!answer.why?.trim()) return stop(`its answer gives no why for #${ticket}, which was already reposted in #${name(record.channel)}, so nothing more was posted (#927).`);
+      const to = channelById(channels, record.channel)!;
+      const resume = { do: 'move' as const, from: channelById(channels, record.first.channel), to, repost: { channel: to.id, text: '' }, files: record.files, why: whyText(answer.why), oldThread: record.first };
+      return await moveRequest(issue, record, resume, answer, text, answer.channels.map((c) => `#${c}`).join(', '), channels);
+    }
     const plan = intakePlan(record, answer, channels);
     const parts = answer.channels.map((c) => `#${c}`).join(', ');
     if (plan.do === 'close') {
@@ -301,26 +316,72 @@ async function intake(issue: Full, answer: IntakeAnswer, text: string, children:
       console.log(`#${ticket}: taken in, in #${plan.to.name}`);
       return nextStep(issue, issue.body ?? '', record, null, answer, text, plan.to.name);
     }
-    const ts = await postToSlack(plan.repost, token);
-    const copy = plan.files.length ? await copyFiles(plan.files, { channel: plan.to.id, thread: ts }, token) : { copied: [], failed: [] };
-    if (copy.failed.length) await postToSlack({ channel: plan.to.id, thread: ts, text: filesFailedText(copy.failed.length) }, token);
-    // Decision 8: the new thread says why the request moved, in plain words.
-    await postToSlack({ channel: plan.to.id, thread: ts, text: plan.why }, token);
-    await postToSlack({ ...plan.oldThread, text: movedText(plan.to.name, await permalinkOf(plan.to.id, ts, token)) }, token);
-    const from = name(record.channel);
-    const moved = { ...record, channel: plan.to.id, thread: ts };
-    const body = requestBody(moved, channels);
+    return await moveRequest(issue, record, plan, answer, text, parts, channels);
+  } catch (e) {
+    return stop(`applying the intake failed (a Slack or GitHub call): ${quietAllMentions(e instanceof Error ? e.message : String(e))}`);
+  }
+}
+
+/**
+ * #920's move, safe to run again (#927): each step is kept in the request's
+ * apply-steps marker as it is done, and a run that stopped halfway carries on
+ * from there. The repost first, with the record moved to the new thread at
+ * once, so a re-run (handed the moved record and `plan` rebuilt from it) never
+ * reposts; then the attachments, the why in the new thread, the old thread's
+ * "Moved to …" and the moved comment, each once.
+ */
+async function moveRequest(issue: Full, record: RequestRecord, plan: Extract<IntakePlan, { do: 'move' }>, answer: IntakeAnswer, text: string, parts: string, channels: Channel[]) {
+  const token = env('SLACK_BOT_TOKEN');
+  const name = (id: string) => channelById(channels, id)?.name ?? id;
+  const steps = readSteps(issue.body);
+  const move: MoveSteps = steps.move ?? { done: [] };
+  let body = issue.body ?? '';
+  let moved = record;
+  const done = (s: MoveStep) => move.done.includes(s);
+  const save = async (s: MoveStep) => {
+    move.done.push(s);
+    body = withSteps(body, { ...steps, move });
     await post(`/issues/${ticket}`, { body }, 'PATCH');
+  };
+  if (!done('repost')) {
+    // Noted first: a run that stops between the post and noting its thread stops a re-run for a person, never a second repost.
+    await save('reposting');
+    const posted = await postToSlack(plan.repost, token);
+    moved = { ...record, channel: plan.to.id, thread: posted };
+    body = requestBody(moved, channels);
+    await save('repost');
+  }
+  const ts = moved.thread;
+  const there = { channel: plan.to.id, thread: ts };
+  if (plan.files.length && !done('files')) {
+    move.copy = await copyFiles(plan.files, there, token);
+    await save('files');
+  }
+  const copy = move.copy ?? { copied: [], failed: [] };
+  if (copy.failed.length && !done('ask-files')) {
+    await postToSlack({ ...there, text: filesFailedText(copy.failed.length) }, token);
+    await save('ask-files');
+  }
+  // Decision 8: the new thread says why the request moved, in plain words.
+  if (!done('why')) {
+    await postToSlack({ channel: plan.to.id, thread: ts, text: plan.why }, token);
+    await save('why');
+  }
+  if (!done('old')) {
+    await postToSlack({ ...plan.oldThread, text: movedText(plan.to.name, await permalinkOf(plan.to.id, ts, token)) }, token);
+    await save('old');
+  }
+  const from = name(plan.oldThread.channel);
+  if (!done('comment')) {
     const failed = copy.failed.map((f) => `- \`${f.file}\`: ${quietAllMentions(f.why)}`);
     await comment(
       ticket,
       `${MARK.moved}\nMoved from #${from} to #${plan.to.name} (its parts: ${parts}; ADR-0016 decisions 8 and 9): reposted there, and the old thread links to it. The conversation carries on only in the new thread, which was told why: "${quietAllMentions(plan.why)}".${record.files.length ? `\n\nAttachments: ${copy.copied.length} of ${record.files.length} copied.${failed.length ? ` Not copied, so the new thread asks for them again:\n\n${failed.join('\n')}` : ''}` : ''}\n\n${text}`,
     );
-    console.log(`#${ticket}: moved from #${from} to #${plan.to.name}`);
-    return nextStep(issue, body, moved, null, answer, text, plan.to.name);
-  } catch (e) {
-    return stop(`applying the intake failed (a Slack or GitHub call): ${quietAllMentions(e instanceof Error ? e.message : String(e))}`);
+    await save('comment');
   }
+  console.log(`#${ticket}: moved from #${from} to #${plan.to.name}`);
+  return nextStep(issue, body, moved, null, answer, text, plan.to.name);
 }
 
 /**
