@@ -1,5 +1,7 @@
 # The people list from #web-pm
 
+**The people list from `#web-pm`** (#971, ADR-0016 decision 38): the Project Manager's "add @Priya", "add @Priya as content editor" or "remove @Sam" there commits `.github/policy/people.json` on the `slack-people-list` branch and opens or updates one pull request as `chesamel-bot`, which merges only on their GitHub approval; a remove passes each of the leaver's open requests to the Project Manager, who then counts as its Requester as after a handover (decision 32, Q32), each thread told "<first name> has this now", and the bot never adds anyone to a Slack channel (`docs/agents/slack/people-list.md`).
+
 #971, ADR-0016 decision 38 (Q32, Q44). Who may use the Slack channels is `.github/policy/people.json`. The Project Manager changes it from `#web-pm` with a top-level message:
 
 | They type | It does |

@@ -21,6 +21,7 @@ import { parseRequest } from './slack-intake.ts';
 import { isSlackRequest, liveCandidates, liveComment, liveText, toldLive } from './slack-approval.ts';
 import { PRODUCTION_URL, actsOnProduction } from './production-rules.ts';
 import { HttpError, all, api, labels, post, type Issue } from './github.ts';
+import { postLiveItem, tellUndone } from './slack-undo-run.ts';
 
 const sha = process.env.SHA ?? '';
 const run = process.env.RUN_URL ?? '';
@@ -49,7 +50,13 @@ async function main() {
       throw e;
     });
     const record = parent && isSlackRequest({ labels: labels(parent), author: parent.user?.login ?? '' }) ? parseRequest(parent.body) : null;
-    if (!parent || !record) continue;
+    if (!parent) {
+      // #970: an undo's ticket has no parent; its merge tells its Undo thread in #web-pm.
+      const undone = await tellUndone({ pull, sha: merged, checked: sha, run });
+      if (undone) say(undone);
+      continue;
+    }
+    if (!record) continue;
     const comments = await all<{ user: { login: string } | null; body: string | null }>(`/issues/${pr}/comments`, 1000);
     if (toldLive(comments)) continue;
     const issue = await api<Issue>(`/issues/${ticket}`);
@@ -59,6 +66,8 @@ async function main() {
     } catch (e) {
       console.log(`::warning::#${pr}: "It's live" couldn't be posted in Slack: ${(e as Error).message}`);
     }
+    // #970: and the It's live item in #web-pm, with Undo.
+    await postLiveItem({ pr, sha: merged, title: issue.title, request: parent.number });
     say(`#${pr} (ticket #${ticket}, Slack request #${parent.number}): told its thread it's live, merged as ${merged.slice(0, 7)}`);
   }
 }

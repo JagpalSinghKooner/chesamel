@@ -151,9 +151,9 @@ test.describe('stand-ins on a Preview (decision 26)', () => {
   test("the Project Manager after the reminder stands in on a content change, and counts as both on a design change", () => {
     expect(step({ user: 'UPM', pr: { ...pr, reminded: true } })).toEqual({ do: 'approve', pr: 77, sha: SHA, as: ['requester'], standIn: true });
     expect(step({ user: 'UPM', pr: { ...pr, reminded: true, needsPm: true } })).toEqual({ do: 'approve', pr: 77, sha: SHA, as: ['requester', 'project-manager'], standIn: true });
-    // Before the reminder, as #951: their own Approve on a design change, the private note on a content one.
-    expect(step({ user: 'UPM', pr: { ...pr, needsPm: true } })).toEqual({ do: 'approve', pr: 77, sha: SHA, as: ['project-manager'] });
-    expect(step({ user: 'UPM' })).toEqual({ do: 'private', text: onlyText('Sam') });
+    // #963 (decision 32): before the reminder too, the Project Manager stands in at any time.
+    expect(step({ user: 'UPM', pr: { ...pr, needsPm: true } })).toEqual({ do: 'approve', pr: 77, sha: SHA, as: ['requester', 'project-manager'], standIn: true });
+    expect(step({ user: 'UPM' })).toEqual({ do: 'approve', pr: 77, sha: SHA, as: ['requester'], standIn: true });
     // The Requester's Approve already recorded: the Project Manager's press is only their own, with no stand-in.
     expect(step({ user: 'UPM', pr: { ...pr, reminded: true, needsPm: true, approved: true } })).toEqual({ do: 'approve', pr: 77, sha: SHA, as: ['project-manager'] });
   });
@@ -425,7 +425,7 @@ test.describe("slack-live.ts tells the thread once", () => {
     const r = runScript('slack-live.ts', [...base, { match: '/issues/77/comments', body: [] }], env);
     expect(r.status, r.out).toBe(0);
     const writes = r.calls.filter((c) => c.method !== 'GET');
-    expect(writes.map((c) => (c.url.includes('slack.com') ? 'slack' : c.url.replace(/^.*\/repos\/o\/r/, ''))), r.out).toEqual(['/issues/77/comments', 'slack']);
+    expect(writes.map((c) => (c.url.includes('slack.com') ? 'slack' : c.url.replace(/^.*\/repos\/o\/r/, ''))), r.out).toEqual(['/issues/77/comments', 'slack', 'slack']); // #970: then the It's live item with Undo in #web-pm
     expect(JSON.parse(writes[0].body).body.startsWith(PR_MARK.live(SHA))).toBe(true);
     const msg = JSON.parse(writes[1].body);
     expect(msg.text).toBe(liveText('Home page heading', 'https://chesamel.pages.dev'));

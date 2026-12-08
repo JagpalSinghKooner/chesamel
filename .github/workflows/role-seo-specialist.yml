@@ -351,6 +351,9 @@ jobs:
       # (or by needs-human, once lifted) comes back on when the run clears it.
       # #672: needs-info too, so a run that stopped with a question (a fix run
       # after the Project Manager's restart) never merges before the answer.
+      # #937: the labels go to grep as a here-string, never a pipe: under pipefail
+      # `printf | grep -q` could die of SIGPIPE, read false and merge a blocked run.
+      # Only grep's "no match" (exit 1) lets it merge; an error (exit 2) keeps it off.
       - name: Turn on auto-merge
         if: contains(fromJSON('["build","fix","rebase"]'), inputs.mode) && needs.work.result == 'success' && needs.work.outputs.skipped == ''
         env:
@@ -363,8 +366,14 @@ jobs:
             echo "::warning::Auto-merge stays off for #$pr: the labels of #$pr or #$TICKET couldn't be read"
             exit 0
           fi
-          if printf '%s\n%s\n' "$pr_labels" "$ticket_labels" | grep -Fxq -e needs-human -e needs-info; then
+          rc=0
+          grep -Fxq -e needs-human -e needs-info <<<"$pr_labels"$'\n'"$ticket_labels" || rc=$?
+          if [ "$rc" -eq 0 ]; then
             echo "::notice::Auto-merge stays off for #$pr: the run is blocked (needs-human or needs-info on #$TICKET or #$pr)"
+            exit 0
+          fi
+          if [ "$rc" -ne 1 ]; then
+            echo "::warning::Auto-merge stays off for #$pr: the labels of #$pr or #$TICKET couldn't be checked (grep exited $rc)"
             exit 0
           fi
           if gh pr merge "$pr" --repo "$GITHUB_REPOSITORY" --auto --squash; then

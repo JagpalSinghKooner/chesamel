@@ -14,7 +14,9 @@
 //   even when a pull request opened.
 // - #337: a fix run that lost a `## Follow-ups` item from its pull request's
 //   body (BODY_BEFORE, from the context step): `needs-human` on the ticket and
-//   the pull request, naming each lost item (follow-ups-kept.ts).
+//   the pull request, naming each lost item (follow-ups-kept.ts). #977: a
+//   loss the Project Manager already answered on the ticket passes
+//   (unansweredLosses(): lostFollowUps() less those, from the ticket's comments).
 //
 // - #322: a run that ended on the Claude usage limit waits for the reset and
 //   runs again (usage-limit-github.ts): no `needs-human`, the slot kept.
@@ -39,7 +41,7 @@ import { labelStopQuestion } from './audience-github.ts';
 import { all, api, dispatch, labels, post, removeLabel, type Issue } from './github.ts';
 import { decode, render } from './run-summary.ts';
 import { blockedReason } from './required-steps.ts';
-import { lostComment, lostFollowUps } from './follow-ups-kept.ts';
+import { lostComment, lostFollowUps, unansweredLosses, type TicketComment } from './follow-ups-kept.ts';
 import { waitForApiLimit, waitForLimit, waitsSoFar, workflowFile } from './usage-limit-github.ts';
 import { appendFileSync } from 'node:fs';
 import { pushJobStopped, reviewAgain } from './report-rules.ts';
@@ -123,8 +125,12 @@ async function main() {
   if (blocked.length) return stop(`the ${mode} run on #${ticket} stopped: ${blockedReason(blocked)}`);
 
   if (mode === 'fix' && bodyBefore) {
+    let ticketComments: TicketComment[] | null = null;
     for (const p of await ownPulls()) {
-      const lost = lostFollowUps(bodyBefore, (await api<{ body: string | null }>(`/pulls/${p.number}`)).body);
+      const after = (await api<{ body: string | null }>(`/pulls/${p.number}`)).body;
+      if (!lostFollowUps(bodyBefore, after).length) continue; // read the ticket's comments only for a loss
+      ticketComments ??= await all<TicketComment>(`/issues/${ticket}/comments`, 1000);
+      const lost = unansweredLosses(bodyBefore, after, ticketComments);
       if (!lost.length) continue;
       await post(`/issues/${p.number}/labels`, { labels: [NEEDS_HUMAN] });
       return stop(lostComment(p.number, lost));

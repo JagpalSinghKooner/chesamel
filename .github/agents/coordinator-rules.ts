@@ -21,6 +21,8 @@ import { changeProblems, type ChangeKind } from './slack-split.ts';
 import { skillRules } from './skills.ts';
 import { parseState } from './slack-summary.ts';
 import { WAIT_MARK } from './usage-limit.ts';
+import { overlapProblems, type Overlap } from './slack-overlap.ts';
+import { urgentProblems, type Urgent } from './slack-urgent.ts';
 
 export { CHANGE_REQUEST, SLACK_REQUEST };
 export const COORDINATOR_MAX_TURNS = 80; // Q62
@@ -87,6 +89,10 @@ export interface Output {
   audience?: Audience;
   /** #920: only with action `intake`, in mode `intake`. */
   intake?: IntakeAnswer;
+  /** #964: only on a Slack request's split (combine, order) or ask (contradiction), slack-overlap.ts. */
+  overlaps?: Overlap[];
+  /** #965: only on a Slack request's split, slack-urgent.ts. */
+  urgent?: Urgent;
 }
 
 /** #158: at most this many related tickets, each note at most this long. */
@@ -115,9 +121,11 @@ export const PARKED_CHILD_NOTE = 'Parked (#634): a follow-up found while buildin
  * (`slackLate`: its question, Change something or revised summary), and once
  * the late change is confirmed it is `split` again (rewriting the tickets or
  * adding to them, slack-split.ts latePlan).
+ * #945: one closed with its last Role ticket while that late change still
+ * waits gets no `check` until the change is confirmed and built, or dropped.
  */
 export function coordinatorMode(
-  issue: { author: string; labels: string[]; open: boolean; slackRequester?: boolean; slackStage?: string | null; slackJudge?: boolean; slackLate?: boolean },
+  issue: { author: string; labels: string[]; open: boolean; slackRequester?: boolean; slackStage?: string | null; slackJudge?: boolean; slackLate?: boolean; slackLateWaiting?: boolean },
   children: { open: boolean; parked?: boolean }[],
 ): Mode | null {
   if (issue.open && issue.author === BOT && issue.labels.includes(SLACK_REQUEST) && issue.slackRequester === true) {
@@ -125,6 +133,8 @@ export function coordinatorMode(
     if (issue.slackLate && issue.slackStage === 'confirmed') return 'split';
     if (issue.slackLate && ['question', 'pm-question', 'change', 'summary'].includes(issue.slackStage ?? '')) return 'intake';
   }
+  // #945 (Q9 on #18): closed with its last Role ticket while a late change waits in Slack, the whole-request check waits for it (slack-due.ts starts it once the change is dropped).
+  if (!issue.open && issue.author === BOT && issue.labels.includes(SLACK_REQUEST) && issue.slackRequester === true && issue.slackLateWaiting) return null;
   if (!children.length) {
     if (!issue.open) return null;
     if (issue.author === PROJECT_MANAGER && issue.labels.includes(CHANGE_REQUEST)) return 'split';
@@ -158,7 +168,7 @@ export function parseOutput(raw: string, mode: Mode, children: number[], opts: {
   const problems: string[] = [];
   const o = data as Partial<Output> | null;
   if (!o || typeof o !== 'object' || Array.isArray(o)) return { ok: false, problems: ['not an object'] };
-  const extra = Object.keys(o).filter((k) => !['action', 'summary', 'tickets', 'related', 'blocked', 'audience', 'intake'].includes(k));
+  const extra = Object.keys(o).filter((k) => !['action', 'summary', 'tickets', 'related', 'blocked', 'audience', 'intake', 'overlaps', 'urgent'].includes(k));
   if (extra.length) problems.push(`unknown fields: ${extra.join(', ')}`);
   if (!ACTIONS[mode].includes(o.action as Action)) problems.push(`action ${JSON.stringify(o.action)} isn't one of ${ACTIONS[mode].join(', ')} in mode ${mode}`);
   if (typeof o.summary !== 'string' || !o.summary.trim() || o.summary.length > 4000) problems.push('summary must be 1 to 4000 characters');
@@ -207,6 +217,11 @@ export function parseOutput(raw: string, mode: Mode, children: number[], opts: {
   // #920: an intake answer carries its judgement; no other answer does.
   if (o.action === 'intake') problems.push(...intakeProblems(o.intake, { judging: opts.judging }));
   else if (o.intake !== undefined) problems.push(`${o.action} takes no intake`);
+  // #964: overlapping Slack requests, only on a Slack request's split or ask.
+  problems.push(...overlapProblems(o.overlaps, o.action, !!opts.slack));
+  // #965: an urgent breakage, only on a Slack request's split.
+  // the Project Manager, 8 Dec 2026 ("ping at once"): an intake that is a request may be urgent too.
+  problems.push(...urgentProblems(o.urgent, o.action, !!opts.slack, (o.intake as { request?: unknown } | undefined)?.request === true));
   if (problems.length) return { ok: false, problems };
 
   for (const t of o.tickets) {

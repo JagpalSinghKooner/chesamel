@@ -205,7 +205,7 @@ test.describe("the Project Manager's reply counts as them (decision 14)", () => 
     const out = JSON.parse(res.stdout.trim().split('\n').filter((l) => l.startsWith('{')).at(-1)!);
     expect(out.buttons.sort()).toEqual(Object.values(PM_ACTION).sort());
     expect(out.commands).toBe(1); // #971: the people list (slack-pm-people.ts)
-    expect(out.thread).toBe(0);
+    // #970 registers "undo" in PM_THREAD_COMMANDS (tests/site-agents-slack-undo.spec.ts).
   });
 });
 
@@ -579,7 +579,8 @@ test.describe('the workflows (#865)', () => {
   test('review.yml tells #web-pm after each verdict, reading only; policy.yml is unchanged (#377)', () => {
     const job = wf('review.yml').jobs['web-pm'];
     expect(job.needs).toEqual(['gate', 'verdict']);
-    expect(job.permissions).toEqual({ checks: 'read', 'pull-requests': 'read' });
+    // #970: Issues read, for an undo's ticket and the Project Manager's press.
+    expect(job.permissions).toEqual({ checks: 'read', 'pull-requests': 'read', issues: 'read' });
     expect(job.environment).toBe('agents');
     const run = job.steps.find((s: { run?: string }) => s.run === 'node .github/agents/slack-pm-post.ts');
     expect(run.env).toMatchObject({ MODE: 'pr', PR: '${{ needs.gate.outputs.pr }}', SHA: '${{ needs.gate.outputs.sha }}' });
