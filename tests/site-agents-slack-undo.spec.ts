@@ -273,7 +273,7 @@ test.describe("slack-pm-post.ts: the undo's pull request is put to the Project M
     const posts = slackPosts(r.calls);
     expect(posts).toHaveLength(1);
     expect(posts[0].metadata.event_payload).toEqual({ kind: 'pr-waiting', number: 131, pr: true, sha: SHA });
-    const actions = posts[0].blocks.find((b: { type: string }) => b.type === 'actions');
+    const actions = posts[0].attachments[0].blocks.find((b: { type: string }) => b.type === 'actions');
     expect(actions.elements.map((e: { action_id: string; value: string }) => [e.action_id, e.value])).toEqual([[PM_ACTION.approve, approveValue(131, SHA)]]);
     expect(writes(r.calls)).toEqual([]);
     const seen = { 'conversations.history': { ok: true, messages: [{ bot_id: 'B1', metadata: posts[0].metadata }] } };
