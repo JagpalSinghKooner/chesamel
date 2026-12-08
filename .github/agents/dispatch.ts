@@ -17,12 +17,14 @@
 import { appendFileSync, readFileSync } from 'node:fs';
 import {
   AGENT_PR,
+  BOT,
   IN_PROGRESS,
   NEEDS_HUMAN,
   NEEDS_INFO,
   PAUSED,
   READY,
   RESTART_WAITING,
+  SLACK_REQUEST,
   STALE,
   pausedBy,
   pausedRestartComment,
@@ -38,6 +40,7 @@ import {
   type Ticket,
 } from './engine.ts';
 import { coordinatorMode, type Mode } from './coordinator-rules.ts';
+import { listedRequester, parsePeople } from './slack-intake.ts';
 import { all, api, labels, openBlockers, post, removeLabel, type Issue } from './github.ts';
 // The one hold rule (#218), shared with the Policy check: dispatcher.yml checks out .github/policy too.
 import { readHold, type Hold } from '../policy/hold.ts';
@@ -143,11 +146,21 @@ async function rebase(n: number, workflows: Set<string>) {
   await startJob(file, { ticket: String(n), mode: 'rebase' });
 }
 
+/**
+ * #920 (Q1 on #18): a `slack-request` chesamel-bot wrote counts only when its
+ * marker's Slack user is in people.json (main's, checked out with .github/policy).
+ */
+function slackRequester(issue: Issue): boolean {
+  if (!labels(issue).includes(SLACK_REQUEST)) return false;
+  const people = parsePeople(readFileSync('.github/policy/people.json', 'utf8'));
+  return !!listedRequester({ author: issue.user?.login ?? '', labels: labels(issue), body: issue.body }, people, BOT);
+}
+
 /** What the Coordinator should do on this issue now (#79), from its sub-issues. */
 async function coordinatorFor(issue: Issue): Promise<Mode | null> {
   const children = await all<Issue>(`/issues/${issue.number}/sub_issues`, 100);
   return coordinatorMode(
-    { author: issue.user?.login ?? '', labels: labels(issue), open: issue.state === 'open' },
+    { author: issue.user?.login ?? '', labels: labels(issue), open: issue.state === 'open', slackRequester: slackRequester(issue) },
     children.map((c) => ({ open: c.state === 'open' })),
   );
 }
@@ -159,13 +172,17 @@ async function startCoordinator(n: number, mode: Mode, workflows: Set<string>) {
   await startJob(file, { ticket: String(n), mode });
 }
 
-/** #79: a `change-request` the Project Manager wrote was labelled. Split it, unless it already is. */
+/**
+ * #79: a `change-request` the Project Manager wrote was labelled. Split it, unless it already is.
+ * #920: or the `slack` job opened a `slack-request` for a listed person: take it in (`intake`).
+ */
 async function request(n: number, workflows: Set<string>) {
   const issue = await api<Issue>(`/issues/${n}`);
   const mode = await coordinatorFor(issue);
-  if (mode !== 'split') return say(`#${n}: not split (it isn't an open change-request by the Project Manager without sub-issues)`);
+  if (mode !== 'split' && mode !== 'intake')
+    return say(`#${n}: not started (it isn't an open change-request by the Project Manager, or a slack-request by ${BOT} for someone in people.json, without sub-issues)`);
   if (labels(issue).some((l) => l === NEEDS_INFO || l === NEEDS_HUMAN)) return say(`#${n}: waiting on the Project Manager`);
-  await startCoordinator(n, 'split', workflows);
+  await startCoordinator(n, mode, workflows);
 }
 
 /** Q11, decision 35: the Coordinator's whole-request check on a split parent that closed with its last child. */

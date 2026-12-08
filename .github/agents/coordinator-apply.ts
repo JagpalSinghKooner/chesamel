@@ -16,6 +16,7 @@
 // - split or mismatch with `related` (#158): one comment on each open related
 //   issue saying what the request covers, never a label, edit or blocker;
 //   a closed or missing one is named in the request's comment instead.
+// - intake (#920): a Slack request's judgement, posted to Slack (`intake()` below).
 //
 // #322: a run that ended on the Claude usage limit waits for the reset and
 // runs again (usage-limit-github.ts) instead of `needs-human`.
@@ -28,7 +29,10 @@
 // No slot to free: a Coordinator run never takes one (Q61).
 
 import { existsSync, readFileSync } from 'node:fs';
-import { NEEDS_HUMAN, NEEDS_INFO, PROJECT_MANAGER, READY, whichCap } from './engine.ts';
+import { BOT, NEEDS_HUMAN, NEEDS_INFO, PROJECT_MANAGER, READY, SLACK_REQUEST, whichCap } from './engine.ts';
+import { copyFiles, permalinkOf, postToSlack } from './slack.ts';
+import { RECEIVED } from './slack-rules.ts';
+import { channelById, filesFailedText, intakePlan, movedText, parseChannels, parseRequest, requestBody, type IntakeAnswer } from './slack-intake.ts';
 import { decode, render } from './run-summary.ts';
 import { blockedAnswerText, blockedReason } from './required-steps.ts';
 import {
@@ -59,7 +63,7 @@ const env = (k: string) => process.env[k] ?? '';
 const ticket = Number(env('TICKET'));
 const mode = env('MODE') as Mode;
 const run = env('RUN_URL');
-if (!ticket || !['split', 'check'].includes(mode)) throw new Error('TICKET and MODE (split or check) are required');
+if (!ticket || !['split', 'check', 'intake'].includes(mode)) throw new Error('TICKET and MODE (split, check or intake) are required');
 
 type Full = Issue & { id: number };
 const comment = (n: number, body: string) => post(`/issues/${n}/comments`, { body });
@@ -174,6 +178,9 @@ async function main() {
   const safe = (t: string) => quietAllMentions(t).replace(/<!--/g, '&lt;!--');
   if (action === 'blocked') return stop(`${safe(blockedAnswerText(parsed.output.blocked!))}\n\n${safe(summary.trim())}`);
 
+  // #920: the model's words can't forge a marker here either.
+  if (action === 'intake') return intake(parent, parsed.output.intake!, safe(summary.trim()));
+
   if (action === 'ask') {
     // #176: the comment opens with its audience; until Slack (#18) the Project Manager answers both.
     const { head } = await askHead(ticket, audience, summary.trim());
@@ -213,6 +220,59 @@ async function main() {
     `${MARK.mismatch}\n@${PROJECT_MANAGER}, the whole-request check doesn't match the request yet, so work goes back as new Role tickets:\n\n${[...lines, ...overlaps].join('\n')}\n\n${text}`,
   );
   console.log(`#${ticket}: mismatch, sent back`);
+}
+
+/**
+ * #920 (ADR-0016 decisions 8, 9 and 11): the Coordinator's judgement of a
+ * Slack request, applied with SLACK_BOT_TOKEN (slack.ts), as intakePlan() in
+ * slack-intake.ts plans it:
+ * - not a request: the one reply in its thread, then the issue closes as not planned;
+ * - a request already in its strictest part's channel: "Received" in its
+ *   thread, with the Coordinator's plain why, and it waits there for #921's Request Summary;
+ * - anywhere else: reposted in that channel (first name, words quoted,
+ *   attachments copied into the repost's thread, then the plain why there),
+ *   the old thread linked to it ("Moved to …, carry on there", word for word),
+ *   and the record's marker moved to the new thread, keeping where it was first posted.
+ * A refused Slack or GitHub call stops the run with needs-human, naming the error.
+ */
+async function intake(issue: Full, answer: IntakeAnswer, text: string) {
+  const record = issue.user?.login === BOT ? parseRequest(issue.body) : null;
+  if (!record) return stop(`#${ticket} isn't a \`${SLACK_REQUEST}\` record written by ${BOT}.`);
+  if (issue.state !== 'open') return console.log(`#${ticket} is closed: nothing to take in`);
+  const channels = parseChannels(readFileSync('.github/policy/channels.json', 'utf8'));
+  const token = env('SLACK_BOT_TOKEN');
+  const name = (id: string) => channelById(channels, id)?.name ?? id;
+  try {
+    const plan = intakePlan(record, answer, channels, RECEIVED);
+    const parts = answer.channels.map((c) => `#${c}`).join(', ');
+    if (plan.do === 'close') {
+      await postToSlack(plan.reply, token);
+      await comment(ticket, `${MARK.notRequest}\nNot a request for a change to the website, so nothing started: "${plan.reply.text}" was posted in its thread in #${name(record.channel)} (ADR-0016 decision 11).\n\n${text}`);
+      await post(`/issues/${ticket}`, { state: 'closed', state_reason: plan.stateReason }, 'PATCH');
+      return console.log(`#${ticket}: not a request, closed as not planned`);
+    }
+    if (plan.do === 'take') {
+      await postToSlack(plan.reply, token);
+      await comment(ticket, `${MARK.taken}\nTaken in, in #${plan.to.name} (its parts: ${parts}; ADR-0016 decision 9). It waits there for its Request Summary (#921). Its thread was told: "${quietAllMentions(plan.reply.text)}"\n\n${text}`);
+      return console.log(`#${ticket}: taken in, in #${plan.to.name}`);
+    }
+    const ts = await postToSlack(plan.repost, token);
+    const copy = plan.files.length ? await copyFiles(plan.files, { channel: plan.to.id, thread: ts }, token) : { copied: [], failed: [] };
+    if (copy.failed.length) await postToSlack({ channel: plan.to.id, thread: ts, text: filesFailedText(copy.failed.length) }, token);
+    // Decision 8: the new thread says why the request moved, in plain words.
+    await postToSlack({ channel: plan.to.id, thread: ts, text: plan.why }, token);
+    await postToSlack({ ...plan.oldThread, text: movedText(plan.to.name, await permalinkOf(plan.to.id, ts, token)) }, token);
+    const from = name(record.channel);
+    await post(`/issues/${ticket}`, { body: requestBody({ ...record, channel: plan.to.id, thread: ts }, channels) }, 'PATCH');
+    const failed = copy.failed.map((f) => `- \`${f.file}\`: ${quietAllMentions(f.why)}`);
+    await comment(
+      ticket,
+      `${MARK.moved}\nMoved from #${from} to #${plan.to.name} (its parts: ${parts}; ADR-0016 decisions 8 and 9): reposted there, and the old thread links to it. The conversation carries on only in the new thread, which was told why: "${quietAllMentions(plan.why)}".${record.files.length ? `\n\nAttachments: ${copy.copied.length} of ${record.files.length} copied.${failed.length ? ` Not copied, so the new thread asks for them again:\n\n${failed.join('\n')}` : ''}` : ''}\n\n${text}`,
+    );
+    console.log(`#${ticket}: moved from #${from} to #${plan.to.name}`);
+  } catch (e) {
+    return stop(`applying the intake failed (a Slack or GitHub call): ${quietAllMentions(e instanceof Error ? e.message : String(e))}`);
+  }
 }
 
 await main();

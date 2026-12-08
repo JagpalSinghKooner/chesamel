@@ -402,7 +402,7 @@ test.describe('the workflows', () => {
     const closeout = wf.jobs.apply.steps.find((s: { id?: string }) => s.id === 'closeout');
     expect(closeout.run).toContain('if [ "$MODE" = refresh ]; then node .github/agents/refresh-apply.ts');
     expect(closeout.env.MODE).toBe('${{ inputs.mode }}');
-    expect(WAITING_WORKFLOWS['role-coordinator.yml']).toEqual(['split', 'check', 'refresh']);
+    expect(WAITING_WORKFLOWS['role-coordinator.yml']).toEqual(['split', 'check', 'refresh', 'intake']);
   });
 
   test('coordinator-tools.ts gives a refresh the read-only tools', () => {

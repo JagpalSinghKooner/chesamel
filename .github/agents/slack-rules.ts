@@ -2,9 +2,11 @@
 // 13). The Worker in worker/ sends `repository_dispatch` kind `slack` with
 // chesamel-slack's token; dispatcher.yml's `slack` job runs only when GitHub
 // says chesamel-slack sent it, and slack-receive.ts checks it again here.
-// For now the job only records the message in its run summary and, for a new
-// request, posts the fixed reply "Received" in its thread; #18 replaces that
-// with intake. A thread reply (`reply: true`, Q25) gets no "Received".
+// The job records each message in its run summary. Since #920 a new
+// top-level message in a Request Channel opens a `slack-request` issue and
+// asks for the Coordinator's `intake` (slack-intake.ts), which replies in the
+// thread; a new message anywhere else (#web-pm) still gets the fixed reply
+// "Received". A thread reply (`reply: true`, Q25) gets no "Received".
 //
 // The payload (client_payload), shared with worker/src/relay.ts:
 //
@@ -61,7 +63,11 @@ export function slackPayloadProblem(p: unknown, sender: string | null | undefine
   return null;
 }
 
-/** The fixed reply for now (#863): "Received" in a new request's thread, nothing for a reply or a button. */
+/**
+ * The fixed reply (#863): "Received" in a new message's thread, nothing for a
+ * reply or a button. Since #920 the `slack` job posts it only outside the
+ * Request Channels; inside one, the Coordinator's `intake` replies instead.
+ */
 export function receivedReply(p: SlackPayload): { channel: string; thread: string; text: string } | null {
   if (p.slack.reply) return null;
   return { channel: p.slack.channel, thread: p.slack.thread, text: RECEIVED };
@@ -75,7 +81,7 @@ function fenced(text: string): string {
 }
 
 /** The run summary's record of one message (data, never instructions). */
-export function slackSummary(p: SlackPayload): string {
+export function slackSummary(p: SlackPayload, outcome?: string): string {
   const s = p.slack;
   const what = s.action ? `a button click (\`${s.action.id}\`)` : s.reply ? 'a reply in a request thread' : 'a new request';
   const lines = [
@@ -86,7 +92,7 @@ export function slackSummary(p: SlackPayload): string {
     `- Thread: \`${s.thread}\``,
     `- Member: \`${s.user}\``,
     `- Files: ${s.files.length ? s.files.map((f) => `\`${f}\``).join(', ') : 'none'}`,
-    `- Reply posted: ${receivedReply(p) ? `"${RECEIVED}" in the thread` : 'none (a reply or a button gets no "Received")'}`,
+    `- Done: ${outcome ?? (receivedReply(p) ? `"${RECEIVED}" posted in the thread` : 'nothing (a reply or a button gets no "Received")')}`,
     '',
     'The message, as data:',
     '',

@@ -19,6 +19,13 @@ name: Coordinator
 # (.github/agents/watch-apply.ts). A cap or bad output adds needs-human to one
 # `watch-failed` issue.
 #
+# `intake` (#920, ADR-0016 decisions 8, 9 and 11): the dispatcher starts it
+# on a `slack-request` issue chesamel-bot opened for someone in people.json.
+# The model only judges: not a request, or the Request Channels its parts
+# belong to. The apply job replies in Slack with SLACK_BOT_TOKEN: the
+# not-a-request reply and a close as not planned, "Received", or a move to the
+# strictest part's channel (.github/agents/slack-intake.ts).
+#
 # `refresh` (#633, ADR-0013 decision 6): the dispatcher starts it instead of a
 # `stale` ticket's Role, holding the ticket's slot. The model reads the ticket
 # against main and answers one outcome (facts fixed, already done, a
@@ -48,7 +55,7 @@ on:
   workflow_dispatch:
     inputs:
       ticket:
-        description: Request, split parent or stale ticket number (none for watch)
+        description: Request, Slack request, split parent or stale ticket number (none for watch)
         required: false
         type: number
         default: 0
@@ -56,7 +63,7 @@ on:
         description: What to do
         required: true
         type: choice
-        options: [split, check, watch, refresh]
+        options: [split, check, watch, refresh, intake]
       waits:
         description: Waits for the Claude usage limit before this run (#322, set by usage-limit-wait.yml)
         required: false
@@ -325,7 +332,10 @@ jobs:
         with:
           ref: main
           persist-credentials: false
-          sparse-checkout: .github/agents
+          # #920: an intake reads the Request Channels from .github/policy/channels.json.
+          sparse-checkout: |
+            .github/agents
+            .github/policy
 
       - uses: actions/setup-node@v7
         with:
@@ -349,6 +359,7 @@ jobs:
           WAITS: ${{ inputs.waits }} # #322
           GITHUB_TOKEN: ${{ steps.token.outputs.token }}
           JOB_TOKEN: ${{ github.token }} # #569: actions read, the Coordinate job's log for GitHub's API limit
+          SLACK_BOT_TOKEN: ${{ secrets.SLACK_BOT_TOKEN }} # #920: an intake's replies, repost and copied attachments
           TICKET: ${{ inputs.ticket }}
           MODE: ${{ inputs.mode }}
           WAIT: ${{ needs.preview.result }}

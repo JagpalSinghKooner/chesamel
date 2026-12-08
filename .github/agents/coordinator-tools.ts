@@ -11,9 +11,9 @@ import { SESSION_TOOLS_ARG } from './session-tools.ts';
 const model = process.env.MODEL ?? '';
 const mode = process.env.MODE as Mode | 'watch' | 'refresh';
 if (!/^[a-z0-9.-]+$/.test(model)) throw new Error('MODEL (the AGENT_MODEL variable) is required');
-if (!['split', 'check', 'watch', 'refresh'].includes(mode)) throw new Error('MODE must be split, check, watch or refresh');
+if (!['split', 'check', 'intake', 'watch', 'refresh'].includes(mode)) throw new Error('MODE must be split, check, intake, watch or refresh');
 
-// #632, #633: watch and refresh read only, as a split does; only check measures the Preview.
+// #632, #633, #920: watch, refresh and intake read only, as a split does; only check measures the Preview.
 const { allowed, banned } = coordinatorTools(mode === 'check' ? 'check' : 'split');
 const settings = JSON.stringify({ permissions: { allow: allowed, deny: banned } });
 

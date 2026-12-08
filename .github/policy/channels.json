@@ -1,0 +1,16 @@
+{
+  "$comment": [
+    "The Slack channels the agents know (#920, ADR-0016 decision 7), beside people.json, on the Project Manager's list: only they change it.",
+    "Each channel: name (without #), id (Slack's channel ID, from #862's setup), kind (request or project-manager) and for (what it takes, in ADR-0016's words).",
+    "The five Request Channels take Change Requests; a new top-level message in one opens a slack-request issue (.github/agents/slack-intake.ts). #web-pm is not a Request Channel: #865 gives it its own handling.",
+    "Which channel is strictest (ADR-0016 decision 9) is fixed in slack-intake.ts, not by this file's order."
+  ],
+  "channels": [
+    { "name": "web-design", "id": "C0CR5BYKEJU", "kind": "request", "for": "design or layout" },
+    { "name": "web-seo", "id": "C0CQ4Q1K50T", "kind": "request", "for": "titles, descriptions, redirects" },
+    { "name": "web-blog", "id": "C0CQCTQ2BH7", "kind": "request", "for": "a Blog Post from a document" },
+    { "name": "web-content", "id": "C0CQ4QMMGR1", "kind": "request", "for": "wording and images" },
+    { "name": "web-fixes", "id": "C0CQEP3738U", "kind": "request", "for": "something broken" },
+    { "name": "web-pm", "id": "C0CQ4R2MXMZ", "kind": "project-manager", "for": "the Project Manager and the bot only" }
+  ]
+}

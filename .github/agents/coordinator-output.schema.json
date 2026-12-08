@@ -4,7 +4,7 @@
   "additionalProperties": false,
   "required": ["action", "summary", "tickets"],
   "properties": {
-    "action": { "type": "string", "enum": ["ask", "split", "match", "mismatch", "blocked", "watch", "refresh"] },
+    "action": { "type": "string", "enum": ["ask", "split", "match", "mismatch", "blocked", "watch", "refresh", "intake"] },
     "summary": { "type": "string", "minLength": 1, "maxLength": 4000 },
     "audience": { "description": "#176: only on ask, who the question is for. Left out, it is the Project Manager.", "type": "string", "enum": ["requester", "project-manager"] },
     "tickets": {
@@ -142,6 +142,22 @@
         "adds": { "type": "string", "minLength": 1, "maxLength": 2000 },
         "decision": { "type": "string", "minLength": 1, "maxLength": 2000 },
         "main": { "type": "string", "minLength": 1, "maxLength": 2000 }
+      }
+    },
+    "intake": {
+      "$comment": "#920: only with action intake, in mode intake, with tickets empty. request false: not a request (channels empty). request true: the Request Channels the parts of the request belong to; the apply step keeps it in the strictest (ADR-0016 decision 9), moving it there if it was posted elsewhere. why: only with request true, and then required: plain words for the Requester on why the request stays in, or moves to, that channel, posted in its thread (decision 8). Checked again by .github/agents/slack-intake.ts (intakeProblems).",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["request", "channels"],
+      "properties": {
+        "request": { "type": "boolean" },
+        "why": { "type": "string", "minLength": 1, "maxLength": 300 },
+        "channels": {
+          "type": "array",
+          "maxItems": 5,
+          "uniqueItems": true,
+          "items": { "type": "string", "enum": ["web-design", "web-seo", "web-blog", "web-content", "web-fixes"] }
+        }
       }
     },
     "blocked": {
