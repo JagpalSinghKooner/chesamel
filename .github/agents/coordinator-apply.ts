@@ -589,10 +589,26 @@ async function lateSplit(
   const steps = readSteps(parent.body);
   if (steps.unreadable) return stop(`its apply-steps marker on #${ticket} doesn't read, so nothing was split, in case an earlier try opened tickets (#947). Fix or remove the marker's first line, then run it again.`);
   let body = parent.body ?? '';
+  // What a stopped attempt half opened: closed as not planned, unless one has started (then a person decides).
+  const closeHalfOpened = async (made: number[]) => {
+    const half = await Promise.all(made.map((n) => api<Full>(`/issues/${n}`)));
+    const going = half.filter((i) => i.state === 'open' && [IN_PROGRESS, NEEDS_HUMAN].some((l) => labels(i).includes(l)));
+    if (going.length) return `an earlier try at this late split stopped halfway, and ${going.map((i) => `#${i.number}`).join(', ')}, which it opened, has started since, so nothing more was split (#947). Close or keep it by hand, then run the split again.`;
+    for (const i of half) if (i.state === 'open') await post(`/issues/${i.number}`, { state: 'closed', state_reason: 'not_planned' }, 'PATCH');
+    return null;
+  };
+  // An older late change's split that stopped halfway, replaced by this one (#961's Add something, or a later reply):
+  // what it half opened closes first, and the new plan leaves those tickets out.
+  const stale = steps.late && steps.late.n !== o.state.n && !steps.late.opened ? steps.late.made : [];
+  if (stale.length) {
+    const why = await closeHalfOpened(stale);
+    if (why) return stop(why);
+  }
+  const current = children.filter((c) => !stale.includes(c.number));
   const late: LateSteps =
     steps.late?.n === o.state.n
       ? steps.late
-      : { n: o.state.n, plan: latePlan(children.map((c) => ({ number: c.number, open: c.state === 'open', labels: labels(c) }))), made: [], done: [] };
+      : { n: o.state.n, plan: latePlan(current.map((c) => ({ number: c.number, open: c.state === 'open', labels: labels(c) }))), made: [], done: [] };
   const save = async (step?: LateStep) => {
     if (step) late.done.push(step);
     body = withSteps(body, { ...steps, late });
@@ -607,16 +623,13 @@ async function lateSplit(
     await save('closed');
   }
   if (!late.opened) {
-    // What a stopped attempt half opened: closed as not planned, unless it has started.
     if (late.made.length) {
-      const half = await Promise.all(late.made.map((n) => api<Full>(`/issues/${n}`)));
-      const going = half.filter((i) => i.state === 'open' && [IN_PROGRESS, NEEDS_HUMAN].some((l) => labels(i).includes(l)));
-      if (going.length) return stop(`an earlier try at this late split stopped halfway, and ${going.map((i) => `#${i.number}`).join(', ')}, which it opened, has started since, so nothing more was split (#947). Close or keep it by hand, then run the split again.`);
-      for (const i of half) if (i.state === 'open') await post(`/issues/${i.number}`, { state: 'closed', state_reason: 'not_planned' }, 'PATCH');
+      const why = await closeHalfOpened(late.made);
+      if (why) return stop(why);
       late.made = [];
       await save();
     }
-    const blockers = plan.do === 'add' ? children.filter((c) => plan.blockers.includes(c.number)) : [];
+    const blockers = plan.do === 'add' ? current.filter((c) => plan.blockers.includes(c.number)) : [];
     const made = await open(parent, tickets, {
       head: o.head,
       waitFor: o.waitFor,

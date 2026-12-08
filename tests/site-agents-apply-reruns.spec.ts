@@ -487,6 +487,28 @@ test.describe('#947: a late split that stopped midway is safe to run again', () 
     }
   });
 
+  test("two-step flow: a newer late change confirmed after a stopped split closes what the stopped one half opened, and leaves it out of its plan", () => {
+    const dir = setUp({ ...world(['ready-for-agent']), fail: [{ match: 'POST /issues/601/labels', times: 1 }] }, answer);
+    try {
+      apply(dir, { TICKET: String(REQUEST), MODE: 'split' });
+      // Before anyone re-ran it, a later reply was judged an addition and Request Summary 3 was confirmed.
+      const file = join(dir, 'world.json');
+      const w0 = JSON.parse(readFileSync(file, 'utf8')) as World;
+      const s0 = parseState(w0.issues[REQUEST].body)!;
+      w0.issues[REQUEST].body = withState(w0.issues[REQUEST].body, { ...s0, n: 3, prior: { n: 2, items: ITEMS } });
+      writeFileSync(file, JSON.stringify(w0));
+      const again = apply(dir, { TICKET: String(REQUEST), MODE: 'split' });
+      expect(again.status, again.out).toBe(0);
+      const w = again.world;
+      for (const n of [600, 601]) expect([w.issues[n].state, w.issues[n].state_reason]).toEqual(['closed', 'not_planned']);
+      expect(live(w).map((i) => i.title)).toEqual(['Hero heading', 'Hero button']);
+      for (const i of live(w)) expect(w.blockedBy[String(i.number)] ?? []).not.toContain(600);
+      finished(w);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
   test('two-step flow: Cancel request pressed between a stopped late split and its re-run splits nothing more', () => {
     const dir = setUp({ ...world(['ready-for-agent']), fail: [{ match: 'POST /issues/601/labels', times: 1 }] }, answer);
     try {
