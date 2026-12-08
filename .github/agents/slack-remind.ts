@@ -10,8 +10,19 @@
 // summary starts it again. Only a summary waiting for its buttons (stage
 // `summary`) is ever reminded or closed: a question, an Add something (#961)
 // waiting for its reply, a confirmed, cancelled or closed request never is.
+//
+// #939 (Q6 on #18, "same as summaries"): a round of questions for the
+// Requester (stage `question`) and an Add something waiting for its reply
+// (stage `change`) are reminded and closed the same way, their clock started
+// when they were asked (`waitStarts()`, written by coordinator-apply.ts and
+// slack-receive.ts). The Project Manager's questions (`pm-question`) wait on
+// GitHub and never are. Their reminder is one plain line, with no buttons and
+// no stand-ins: only a summary's reminder lets someone stand in (decision 26).
 
-import { standInText, summaryMessage, type IntakeState, type SummaryItem } from './slack-summary.ts';
+import { standInText, summaryMessage, type IntakeState, type Stage, type SummaryItem } from './slack-summary.ts';
+
+/** #939: the stages waiting on someone in Slack, so timed: a summary's buttons, a round of questions, an Add something's reply. */
+const TIMED: readonly Stage[] = ['summary', 'question', 'change'];
 
 export const HOUR_MS = 60 * 60 * 1000;
 /** Decision 22: one reminder after 24 hours. */
@@ -37,9 +48,9 @@ export type DueStep = { do: 'none'; why: string } | { do: 'remind' } | { do: 'cl
  */
 export function dueStep(s: IntakeState | null, now: Date): DueStep {
   if (!s) return { do: 'none', why: 'not taken in yet' };
-  if (s.stage !== 'summary') return { do: 'none', why: `stage ${s.stage}, not a Request Summary waiting for its buttons` };
+  if (!TIMED.includes(s.stage)) return { do: 'none', why: `stage ${s.stage}, not a Request Summary, question or Add something waiting in Slack` };
   const at = s.at ? Date.parse(s.at) : NaN;
-  if (Number.isNaN(at)) return { do: 'none', why: `Request Summary ${s.n} has no posting time (posted before #923)` };
+  if (Number.isNaN(at)) return { do: 'none', why: s.stage === 'summary' ? `Request Summary ${s.n} has no posting time (posted before #923)` : `its ${s.stage} has no asking time (asked before #939)` };
   const waited = now.getTime() - at;
   if (waited >= CLOSE_AFTER_MS && s.reminded) return s.late && s.prior ? { do: 'drop' } : { do: 'close' };
   if (waited >= REMIND_AFTER_MS && !s.reminded) return { do: 'remind' };
@@ -138,4 +149,54 @@ export function cancelledChangeReply(standIn: { by: string; for: string } | null
 
 export function expiredComment(n: number): string {
   return `${EXPIRED_MARK}\nRequest Summary ${n} had no answer for 5 days, so this request closes as not planned with no Role tickets, and its thread was told they can post again (ADR-0016 decision 22).`;
+}
+
+// ---------------------------------------------------------------- #939: a question or an Add something
+
+/**
+ * #939: the state fields that start a question's or an Add something's clock
+ * when it is asked: its time, and no reminder carried over from the summary
+ * before it (one carried over would close it with no reminder of its own).
+ */
+export const waitStarts = (now: Date = new Date()): Pick<IntakeState, 'at' | 'reminded'> => ({ at: now.toISOString(), reminded: undefined });
+
+/**
+ * #939: the state once a question or an Add something is answered (the reply
+ * copied, the intake restarted): its clock stops, so a slow or stopped intake
+ * never reminds or closes someone who did answer. Null for any other stage.
+ */
+export function waitAnswered(s: IntakeState | null): IntakeState | null {
+  if (!s || (s.stage !== 'question' && s.stage !== 'change') || !s.at) return null;
+  return { ...s, at: undefined, reminded: undefined };
+}
+
+/** #939: the thread's reminder on a round of questions or an Add something waiting for its reply (no buttons: they are above). */
+export function waitReminder(stage: 'question' | 'change', late: boolean): string {
+  const since = stage === 'question' ? 'the questions were asked' : 'Add something was pressed';
+  const end = late ? `the change is dropped 5 days after ${since}, and the rest of the request carries on as confirmed before` : `it closes 5 days after ${since}`;
+  return stage === 'question'
+    ? `A reminder: this request is still waiting for your answers to the questions above. Please reply in this thread. If it stays unanswered, ${end}.`
+    : `A reminder: this request is still waiting for what you'd like to add or change. Please reply in this thread, or press That's everything, start on the summary above. If it stays unanswered, ${end}.`;
+}
+
+/** What waited, in the record's words. */
+function waited(s: IntakeState): string {
+  if (s.stage === 'question') return `The questions asked in its thread${s.rounds ? ` (round ${s.rounds})` : ''}`;
+  if (s.stage === 'change') return `Add something, pressed on Request Summary ${s.n},`;
+  return `Request Summary ${s.n}`;
+}
+
+/** #939: the record's comment when a question's or an Add something's reminder went out. */
+export function waitRemindedComment(s: IntakeState): string {
+  return `${REMINDED_MARK}\n${waited(s)} had no answer for 24 hours, so its thread got one reminder (ADR-0016 decision 22, #939).`;
+}
+
+/** #939: the record's comment when a question or an Add something had no answer for 5 days. */
+export function waitExpiredComment(s: IntakeState): string {
+  return `${EXPIRED_MARK}\n${waited(s)} had no answer for 5 days, so this request closes as not planned with no Role tickets, and its thread was told they can post again (ADR-0016 decision 22, #939).`;
+}
+
+/** #939: the record's comment when a late change's question or Add something had no answer for 5 days. */
+export function waitDroppedComment(s: IntakeState): string {
+  return `${DROPPED_MARK}\n${waited(s)} on a late change, had no answer for 5 days, so only the change is dropped: the request keeps Request Summary ${s.prior!.n}, confirmed before it, and its Role tickets carry on (ADR-0016 decisions 22 and 23, #939).`;
 }

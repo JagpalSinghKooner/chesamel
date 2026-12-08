@@ -113,8 +113,10 @@ test.describe('the run summary lists the session tools', () => {
 
   test('flags each allowed tool the session lacked', () => {
     const allowed = roleTools('developer', 659).allowed;
-    expect(missingTools(['Bash', 'Read', 'Edit', 'MultiEdit', 'Write', 'TodoWrite'], allowed)).toEqual(['Glob', 'Grep']);
-    expect(missingTools(['Bash', 'Read', 'Glob', 'Grep', 'Edit', 'MultiEdit', 'Write', 'TodoWrite'], allowed)).toEqual([]);
+    // #969: the Developer also allows its skills, so a session has the Skill tool too.
+    expect(missingTools(['Bash', 'Read', 'Edit', 'MultiEdit', 'Write', 'TodoWrite', 'Skill'], allowed)).toEqual(['Glob', 'Grep']);
+    expect(missingTools(['Bash', 'Read', 'Glob', 'Grep', 'Edit', 'MultiEdit', 'Write', 'TodoWrite', 'Skill'], allowed)).toEqual([]);
+    expect(missingTools(['Bash', 'Read', 'Glob', 'Grep', 'Edit', 'MultiEdit', 'Write', 'TodoWrite'], allowed)).toEqual(['Skill']);
   });
 
   test('renders the tools and what is missing, or says it is unknown', () => {

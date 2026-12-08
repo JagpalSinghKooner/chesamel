@@ -28,6 +28,11 @@
 // `production-red` holds its work more than about 30 minutes, and told again
 // when it resumes (slack-running-late.ts). The record's marker line first.
 //
+// #939: a round of questions for the Requester, or an Add something waiting
+// for its reply, is reminded, closed or (on a late change) dropped the same
+// way; its reminder is one plain line (slack-remind.ts waitReminder), and a
+// question's `needs-info` comes off the record once it is dropped or closed.
+//
 // A Slack error is a warning, never a failure: the record is already right.
 //
 //   GITHUB_TOKEN=… GITHUB_REPOSITORY=owner/repo SLACK_BOT_TOKEN=… node .github/agents/slack-due.ts
@@ -70,7 +75,7 @@ import {
 } from "./slack-approval.ts";
 import { changeOf, pmWait, strictOf } from "./slack-approved.ts";
 import { pmOnly, type ChangedFile } from "../policy/policy.ts";
-import { all, api, post, type Issue } from "./github.ts";
+import { all, api, labels, post, removeLabel, type Issue } from "./github.ts";
 import {
   lateCauses,
   lateStep,
@@ -80,6 +85,21 @@ import {
   type LateMark,
 } from "./slack-running-late.ts";
 import { MAX_WAIT_MINUTES } from "./usage-limit.ts";
+import {
+  waitDroppedComment,
+  waitExpiredComment,
+  waitReminder,
+  waitRemindedComment,
+} from "./slack-remind.ts";
+
+/** #939: a round of questions or an Add something waiting in Slack, or null for a Request Summary. */
+const waitingStage = (s: IntakeState) =>
+  s.stage === "question" || s.stage === "change" ? s.stage : null;
+/** #939: a question's `needs-info` comes off once nothing waits for the answer. */
+const dropNeedsInfo = async (issue: Issue) => {
+  if (labels(issue).includes(NEEDS_INFO))
+    await removeLabel(issue.number, NEEDS_INFO);
+};
 
 const slackToken = process.env.SLACK_BOT_TOKEN ?? "";
 const now = new Date();
@@ -341,6 +361,14 @@ for (const issue of open) {
     }
   }
   if (step.do === "none") continue;
+  // #939: what waits: a round of questions or an Add something (null: a Request Summary).
+  const q = waitingStage(state!);
+  const what =
+    q === "question"
+      ? "its questions"
+      : q === "change"
+        ? `Add something on Request Summary ${state!.n}`
+        : `Request Summary ${state!.n}`;
   if (step.do === "remind") {
     await post(
       `/issues/${n}`,
@@ -355,7 +383,12 @@ for (const issue of open) {
     let ts = "";
     try {
       ts = await postToSlack(
-        { ...here, ...reminderMessage(n, state!.n, state!.items) },
+        {
+          ...here,
+          ...(q
+            ? { text: waitReminder(q, !!(state!.late && state!.prior)) }
+            : reminderMessage(n, state!.n, state!.items)),
+        },
         slackToken,
       );
     } catch (e) {
@@ -364,7 +397,8 @@ for (const issue of open) {
       );
     }
     // #932: the reminder carries the same buttons, so they come off with the summary's (recordButtons never throws).
-    if (ts)
+    // #939: a question's or Add something's reminder is one plain line with no buttons, so nothing to record.
+    if (ts && !q)
       await recordButtons({
         channel: record.channel,
         issue: n,
@@ -374,8 +408,10 @@ for (const issue of open) {
         token: slackToken,
         gh: { api, post },
       });
-    await post(`/issues/${n}/comments`, { body: remindedComment(state!.n) });
-    say(`#${n}: reminded on Request Summary ${state!.n}`);
+    await post(`/issues/${n}/comments`, {
+      body: q ? waitRemindedComment(state!) : remindedComment(state!.n),
+    });
+    say(`#${n}: reminded on ${what}`);
     continue;
   }
   if (step.do === "drop") {
@@ -400,8 +436,11 @@ for (const issue of open) {
       );
     }
     await post(`/issues/${n}/comments`, {
-      body: droppedComment(state!.n, state!.prior!.n),
+      body: q
+        ? waitDroppedComment(state!)
+        : droppedComment(state!.n, state!.prior!.n),
     });
+    await dropNeedsInfo(issue);
     // Reopened for the change after its work was live: every Role ticket is closed, so it closes again.
     const children = await all<Issue>(`/issues/${n}/sub_issues`, 100);
     if (children.length && children.every((c) => c.state !== "open"))
@@ -411,7 +450,7 @@ for (const issue of open) {
         "PATCH",
       );
     say(
-      `#${n}: dropped late Request Summary ${state!.n} after 5 days with no answer, back to ${state!.prior!.n}`,
+      `#${n}: dropped the late change (${what}) after 5 days with no answer, back to Request Summary ${state!.prior!.n}`,
     );
     continue;
   }
@@ -440,14 +479,17 @@ for (const issue of open) {
       `::warning::#${n}: the close note couldn't be posted in Slack: ${(e as Error).message}`,
     );
   }
-  await post(`/issues/${n}/comments`, { body: expiredComment(state!.n) });
+  await post(`/issues/${n}/comments`, {
+    body: q ? waitExpiredComment(state!) : expiredComment(state!.n),
+  });
+  await dropNeedsInfo(issue);
   await post(
     `/issues/${n}`,
     { state: "closed", state_reason: "not_planned" },
     "PATCH",
   );
   say(
-    `#${n}: closed after 5 days with no answer on Request Summary ${state!.n}`,
+    `#${n}: closed after 5 days with no answer on ${what}`,
   );
 }
 

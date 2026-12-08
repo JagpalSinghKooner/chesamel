@@ -220,6 +220,11 @@ jobs:
           settings: ${{ steps.tools.outputs.settings }}
           # #659: Glob and Grep are named at session start, as only that brings them back on Linux (session-tools.ts).
           claude_args: --model ${{ vars.AGENT_MODEL }} --max-turns 300 --allowedTools Glob,Grep
+          # Skills (#969, ADR-0016 decision 31): this Role's own plugin, from our
+          # copy of Matt Pocock's in main's checkout (a local path, never his
+          # repository's URL; .github/agents/skills.ts). The Content Writer has none.
+          plugin_marketplaces: ./site-agents/skills/mattpocock
+          plugins: harness-developer@mattpocock-copy
           prompt: |
             Read .site-agent/context.md in full before anything else, then do the job it gives you, following its rules exactly. It is the only source for the ticket and its comments.
 

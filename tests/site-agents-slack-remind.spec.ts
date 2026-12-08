@@ -86,8 +86,9 @@ test.describe('the due rule: one reminder after 24 hours, closed after 5 days (d
     expect(dueStep(christmasEve, new Date('2026-12-29T09:00:00.000Z'))).toEqual({ do: 'close' });
   });
 
-  test('only a Request Summary waiting for its buttons is reminded or closed', () => {
-    for (const stage of ['question', 'pm-question', 'change', 'confirmed', 'cancelled', 'expired'] as const) {
+  // #939: a Requester's question and an Add something are timed too (tests/site-agents-slack-unanswered.spec.ts).
+  test('only a Request Summary, question or Add something waiting in Slack is reminded or closed', () => {
+    for (const stage of ['pm-question', 'confirmed', 'cancelled', 'expired'] as const) {
       expect(dueStep(state({ stage }), at(500)), stage).toMatchObject({ do: 'none' });
     }
     expect(dueStep(null, at(500))).toMatchObject({ do: 'none' });

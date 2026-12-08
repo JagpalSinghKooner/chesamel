@@ -370,6 +370,12 @@ jobs:
           allowed_bots: chesamel-bot,chesamel-maintainer,github-actions
           settings: ${{ steps.tools.outputs.settings }}
           claude_args: ${{ steps.tools.outputs.args }}
+          # #969, ADR-0016 decision 31: the Reviewer's skill (`code-review`),
+          # from our own copy of Matt Pocock's in main's checkout at the
+          # workspace (never pr/, never his repository's URL), and only its own
+          # plugin (.github/agents/skills.ts).
+          plugin_marketplaces: ./site-agents/skills/mattpocock
+          plugins: reviewer@mattpocock-copy
           prompt: |
             Read .site-agent/review.md in full before anything else, then review the pull request as it says. It is the only source for the pull request, its ticket and their comments. End with the verdict JSON only.
 
