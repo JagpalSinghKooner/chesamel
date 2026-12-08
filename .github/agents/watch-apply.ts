@@ -31,6 +31,7 @@ import { WAIT_WORKFLOW, limitHit } from './usage-limit.ts';
 import { fetchWithLimit } from './rate-limit.ts';
 import { HttpError, all, api, labels, post, removeLabel, repo, type Issue } from './github.ts';
 import { childState, closeSplitParent, requestDoneOutput } from './parent-close.ts';
+import { checkHeld } from './slack-late-check.ts';
 import {
   CIRCLE,
   HARNESS_ROLE,
@@ -183,7 +184,7 @@ async function mergedTickets(runs: RoleRun[], openPulls: Set<number>, merged: Ma
     await post(`/issues/${n}`, { state: 'closed', state_reason: 'completed' }, 'PATCH');
     say(`#${n}: closed, #${verdict.pull} merged`);
     const parent = await closeSplitParent({ api, post, all }, n, say);
-    if (parent) closedParents.push(parent);
+    if (parent && !(await checkHeld(parent, say))) closedParents.push(parent);
   }
 }
 

@@ -91,6 +91,7 @@ import { closedRecordQuery, filesFailedText, parseChannels, parsePeople, parseRe
 import { PM_KIND, REPLY, cancelPlan, parseAction, cancelReply, carried, parseState, replyComment, standInText, threadStep, ticketsWithOpenPulls, withState, type IntakeState } from './slack-summary.ts';
 import { ATTACHMENTS_BRANCH, SKIP_PAGES, attachmentPlan, attachmentUrl, attachmentsOf, liveRequest, tooBigText, withAttachments, type KeptAttachments } from './slack-split.ts';
 import { ALREADY_DROPPED_TEXT, cancelStep, cancelledChangeComment, cancelledChangeReply, dropLate, waitAnswered, waitStarts } from './slack-remind.ts';
+import { startOwedCheck } from './slack-late-check.ts';
 import { HttpError, all, api, dispatch, labels, post, removeLabel, repo, type Issue } from './github.ts';
 import { isStatusQuestion, partState, statusText } from './slack-status.ts';
 import { GO_AHEAD_MARK } from './slack-split.ts';
@@ -700,6 +701,8 @@ async function cancelChange(issue: Issue, record: RequestRecord, state: IntakeSt
   await comment(n, cancelledChangeComment(state.n, state.prior!.n, standIn ?? record.name, standIn ? record.name : null, state.stage === 'pm-question' ? PROJECT_MANAGER : null));
   const children = await all<Issue>(`/issues/${n}/sub_issues`, 100);
   if (children.length && children.every((c) => c.state !== 'open')) await post(`/issues/${n}`, { state: 'closed', state_reason: 'completed' }, 'PATCH');
+  // #945: a whole-request check the change held back runs now, without it.
+  await startOwedCheck(n, 'its late change was cancelled');
   await postToSlack({ ...here, text: cancelledChangeReply(standIn ? { by: standIn, for: record.name } : null) }, slackToken);
   return `#${n}: cancelled late Request Summary ${state.n}; only the change is dropped, back to ${state.prior!.n} (#944)`;
 }

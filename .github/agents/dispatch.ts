@@ -40,6 +40,7 @@ import {
   type Ticket,
 } from './engine.ts';
 import { coordinatorMode, type Mode } from './coordinator-rules.ts';
+import { lateWaiting } from './slack-remind.ts';
 import { childState } from './parent-close.ts';
 import { listedRequester, parsePeople } from './slack-intake.ts';
 import { parseState } from './slack-summary.ts';
@@ -176,6 +177,8 @@ async function coordinatorFor(issue: Issue): Promise<Mode | null> {
       slackStage: state?.stage ?? null,
       slackJudge: !!state?.judge,
       slackLate: !!state?.late,
+      // #945: a late change still waiting in Slack holds back the whole-request check.
+      slackLateWaiting: lateWaiting(state),
     },
     // #948: an open `parked` follow-up doesn't keep the whole-request check waiting.
     children.map(childState),
@@ -264,7 +267,7 @@ async function slackCheck(ticket: number, pr: number, workflows: Set<string>) {
 /** Q11, decision 35: the Coordinator's whole-request check on a split parent that closed with its last child. */
 async function requestDone(parent: number, workflows: Set<string>) {
   const issue = await api<Issue>(`/issues/${parent}`);
-  if ((await coordinatorFor(issue)) !== 'check') return say(`#${parent}: some sub-issues are still open, so no whole-request check yet`);
+  if ((await coordinatorFor(issue)) !== 'check') return say(`#${parent}: some sub-issues are still open, or a late change in its Slack thread still waits (#945), so no whole-request check yet`);
   await startCoordinator(parent, 'check', workflows);
 }
 
