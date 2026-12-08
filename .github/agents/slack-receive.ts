@@ -27,6 +27,12 @@
 //   `slack-restart`, so the intake judges it; a request whose work is live
 //   (closed as completed, slack-split.ts liveRequest) reopens first. A late
 //   change's Confirm asks for its split, keeping the attachments already kept.
+// - #944: Cancel request, or a typed "cancel", while a late change is still
+//   being settled drops only the change (slack-remind.ts cancelStep): the
+//   request keeps the summary confirmed before it and carries on.
+// - #961: Confirm and Change something are now That's everything, start and
+//   Add something (same action ids); the Requester's typed reply to a waiting
+//   summary is judged too (slack-summary.ts threadStep).
 // - #922: Confirm also keeps the request's attachments on the `attachments`
 //   branch (one over 25 MB gets the thread's link reply), writes them into the
 //   request's body, and sends kind `request` again, so the dispatcher starts
@@ -88,9 +94,10 @@ import { coordinatorRunInFlight, intakeNotStarted } from './coordinator-rules.ts
 import { pmOnly, type ChangedFile } from '../policy/policy.ts';
 import { receivedReply, slackPayloadProblem, slackSummary, type SlackPayload } from './slack-rules.ts';
 import { closedRecordQuery, filesFailedText, parseChannels, parsePeople, parseRequest, personOf, requestBody, requestTitle, sameMessage, sameThread, slackStep, type RequestRecord } from './slack-intake.ts';
-import { PM_KIND, REPLY, cancelPlan, cancelReply, carried, parseState, replyComment, standInText, threadStep, withState, type IntakeState } from './slack-summary.ts';
+import { PM_KIND, REPLY, cancelPlan, parseAction, cancelReply, carried, parseState, replyComment, standInText, threadStep, ticketsWithOpenPulls, withState, type IntakeState } from './slack-summary.ts';
 import { ATTACHMENTS_BRANCH, SKIP_PAGES, attachmentPlan, attachmentUrl, attachmentsOf, liveRequest, tooBigText, withAttachments, type KeptAttachments } from './slack-split.ts';
-import { HttpError, all, api, dispatch, labels, post, repo, type Issue } from './github.ts';
+import { ALREADY_DROPPED_TEXT, cancelStep, cancelledChangeComment, cancelledChangeReply, dropLate } from './slack-remind.ts';
+import { HttpError, all, api, dispatch, labels, post, removeLabel, repo, type Issue } from './github.ts';
 import { CHANGE_LOOKS, CHANGE_WAIT_MS, DELETED_MARK, DELETED_REPLY, EDIT_ASKED_MARK, deleteStep, editStep, withoutWords } from './slack-edits.ts';
 import { isRequestChannel } from './slack-intake.ts';
 import { progressText } from './slack-split.ts';
@@ -281,7 +288,7 @@ async function thread(p: SlackPayload): Promise<string> {
     case 'confirm': {
       const confirmed = withState(body, { ...state!, stage: 'confirmed', by: actor, ...standIn });
       await post(`/issues/${n}`, { body: confirmed }, 'PATCH');
-      const how = step.standIn ? `${standInText('confirm', actor, record.name)} With the Confirm button in Slack, after the 24-hour reminder went unanswered` : `Confirmed by ${record.name} with the Confirm button in Slack`;
+      const how = step.standIn ? `${standInText('confirm', actor, record.name)} With That's everything, start in Slack, after the 24-hour reminder went unanswered` : `Confirmed by ${record.name} with That's everything, start in Slack (#961)`;
       await comment(n, `<!-- slack: confirmed -->\nRequest Summary ${step.n}: ${how} (ADR-0016 decisions 19, 21 and 26). It is in this issue's body, and wins where it differs from the original words.`);
       await postToSlack({ ...here, text: step.standIn ? `${standInText('confirm', actor, record.name)} Thank you.` : REPLY.confirmed }, slackToken);
       // #924: a late change's confirm keeps the attachments already kept at the first confirm.
@@ -295,15 +302,23 @@ async function thread(p: SlackPayload): Promise<string> {
       return `#${n}: Request Summary ${step.n} confirmed; attachments kept ${kept.kept.length}, over 25 MB ${kept.tooBig.length}, failed ${kept.failed.length}; asked for the split`;
     }
     case 'change': {
-      // #923: a stand-in's Change something lets their next reply restart it too (mayStandIn's `change` stage).
+      // #923: a stand-in's Change something (since #961, Add something) lets their next reply restart it too (mayStandIn's `change` stage).
       await post(`/issues/${n}`, { body: withState(body, { ...state!, stage: 'change', standIn: undefined, for: undefined, ...standIn }) }, 'PATCH');
       const who = step.standIn ? `${actor}, standing in for ${record.name} after the 24-hour reminder went unanswered (decision 26),` : record.name;
-      await comment(n, `<!-- slack: change -->\n${who} pressed Change something on Request Summary ${step.n}. Their next reply in the thread restarts the Coordinator for a revised summary (ADR-0016 decision 20).`);
+      await comment(n, `<!-- slack: change -->\n${who} pressed Add something on Request Summary ${step.n} (#961). Their next reply in the thread restarts the Coordinator for a revised summary (ADR-0016 decision 20).`);
       await postToSlack({ ...here, text: named('change', REPLY.changeAsk) }, slackToken);
-      return `#${n}: Change something on Request Summary ${step.n}`;
+      return `#${n}: Add something on Request Summary ${step.n}`;
     }
-    case 'cancel':
+    case 'cancel': {
+      // #944: while a late change is being settled, only the change is dropped; a dropped change's own Cancel button only gets a reply.
+      const how = cancelStep(state, parseAction(p.slack.action)?.n ?? null);
+      if (how === 'drop-change') return cancelChange(issue, record, state!, here, step.standIn ? actor : null);
+      if (how === 'already-dropped') {
+        await postToSlack({ ...here, text: ALREADY_DROPPED_TEXT }, slackToken);
+        return `#${n}: Cancel pressed on a change already dropped; replied "${ALREADY_DROPPED_TEXT}" (#944)`;
+      }
       return cancel(issue, record, state, here, step.standIn ? actor : null);
+    }
     case 'needs-changes':
       return changesReply(p, issue, record, state!, step);
   }
@@ -587,14 +602,16 @@ async function pushAttachments(n: number, blobs: { path: string; mode: '100644';
 /**
  * Decision 13 and Q45: the Cancel request button, or a typed "cancel". The
  * request's tickets not yet started close as not planned; any already under
- * way get `needs-human` and are put to the Project Manager. The request
- * closes as not planned when nothing is under way; otherwise it stays open
- * for the Project Manager.
+ * way (an open pull request included, #933) get `needs-human` and are put to
+ * the Project Manager. The request closes as not planned when nothing is
+ * under way; otherwise it stays open for the Project Manager.
  */
 async function cancel(issue: Issue, record: RequestRecord, state: IntakeState | null, here: { channel: string; thread: string }, standIn: string | null): Promise<string> {
   const n = issue.number;
   const children = await all<Issue>(`/issues/${n}/sub_issues`, 100);
-  const plan = cancelPlan(children.map((c) => ({ number: c.number, open: c.state === 'open', labels: labels(c) })));
+  // #933: a ticket with an open pull request has started too (decision 33).
+  const withPr = ticketsWithOpenPulls(await all<{ number: number; body: string | null; head: { ref: string } }>('/pulls?state=open', 1000));
+  const plan = cancelPlan(children.map((c) => ({ number: c.number, open: c.state === 'open', labels: labels(c), openPr: withPr.has(c.number) })));
   // #923 (decision 26): a stand-in is named, with the Requester they stand in for.
   const by = standIn ? `${standIn}, standing in for ${record.name},` : record.name;
   const who = standIn ? { by: standIn, for: record.name } : { by: record.name };
@@ -664,19 +681,38 @@ The request's first message was deleted in Slack, so its words are removed from 
     return `#${n}: a deletion; words removed (already cancelled or closed)`;
   }
   if (step.do === 'cancel') {
-    await comment(n, `${said} It hadn't been confirmed, so no work had started: cancelled (ADR-0016 decision 40).`);
+    await comment(n, `${said} That's everything, start had never been pressed, so no work had started: cancelled (ADR-0016 decision 40).`);
     await post(`/issues/${n}`, { state: 'closed', state_reason: 'not_planned' }, 'PATCH');
     await postToSlack({ ...here, text: DELETED_REPLY }, slackToken);
     return `#${n}: a deletion before it was confirmed; cancelled`;
   }
   await comment(
     n,
-    `${said}\n\n@${PROJECT_MANAGER}, it had already been confirmed${issue.state === 'open' ? '' : ' and its work is live'}, so it is put to you (ADR-0016 decision 40): its Role tickets may still quote the words. Close or carry on, then take \`${NEEDS_HUMAN}\` off.`,
+    `${said}\n\n@${PROJECT_MANAGER}, That's everything, start had already been pressed${issue.state === 'open' ? '' : ' and its work is live'}, so it is put to you (ADR-0016 decision 40): its Role tickets may still quote the words. Close or carry on, then take \`${NEEDS_HUMAN}\` off.`,
   );
   await post(`/issues/${n}/labels`, { labels: [NEEDS_HUMAN] });
   // status.yml's progress reply tells an open request's thread; a closed one's is told here.
   if (issue.state !== 'open') await postToSlack({ ...here, text: progressText('needs-human', null) }, slackToken);
   return `#${n}: a deletion after it was confirmed; put to the Project Manager`;
+}
+
+/**
+ * #944 (the Project Manager's answer, Q8 on ADR-0016 PR #959): Cancel request,
+ * or a typed "cancel", on a late change still being settled drops only the
+ * change (slack-remind.ts cancelStep and dropLate), as the 5-day drop does:
+ * the request is confirmed again with the summary confirmed before it, its
+ * Role tickets carry on, a question the change asked stops waiting, and a
+ * request reopened for the change with every Role ticket closed closes again.
+ */
+async function cancelChange(issue: Issue, record: RequestRecord, state: IntakeState, here: { channel: string; thread: string }, standIn: string | null): Promise<string> {
+  const n = issue.number;
+  await post(`/issues/${n}`, { body: withState(issue.body ?? '', dropLate(state)) }, 'PATCH');
+  if (labels(issue).includes(NEEDS_INFO)) await removeLabel(n, NEEDS_INFO);
+  await comment(n, cancelledChangeComment(state.n, state.prior!.n, standIn ?? record.name, standIn ? record.name : null, state.stage === 'pm-question' ? PROJECT_MANAGER : null));
+  const children = await all<Issue>(`/issues/${n}/sub_issues`, 100);
+  if (children.length && children.every((c) => c.state !== 'open')) await post(`/issues/${n}`, { state: 'closed', state_reason: 'completed' }, 'PATCH');
+  await postToSlack({ ...here, text: cancelledChangeReply(standIn ? { by: standIn, for: record.name } : null) }, slackToken);
+  return `#${n}: cancelled late Request Summary ${state.n}; only the change is dropped, back to ${state.prior!.n} (#944)`;
 }
 
 const problem = slackPayloadProblem(event.client_payload, event.sender?.login);

@@ -1,0 +1,36 @@
+// Matt Pocock's skills, from our own copy (#960, ADR-0016 decision 31).
+//
+// The copy lives in site-agents/skills/mattpocock/ (on the Project Manager's
+// list), pinned to the commit in its UPSTREAM.md, and is a local plugin
+// marketplace: claude-code-action's `plugin_marketplaces` takes the folder's
+// path, never his repository's URL, so nothing is fetched from github.com at
+// run time. Each Role installs one plugin, named after it, listing only its
+// own skills, and its settings allow only those skills (`skillRules()`).
+// Tests in tests/site-agents-skills.spec.ts.
+
+/** The copy's folder, as `plugin_marketplaces` takes it: a local path. */
+export const SKILLS_MARKETPLACE_PATH = './site-agents/skills/mattpocock';
+/** The `name` in the copy's .claude-plugin/marketplace.json. */
+export const SKILLS_MARKETPLACE = 'mattpocock-copy';
+/** The commit the copy was taken from (UPSTREAM.md). */
+export const SKILLS_COMMIT = '9169c92c5e536f285f006f878095963b4afc675e';
+
+/**
+ * Each installed Role's skills, by the `name` in their SKILL.md. Only the
+ * Coordinator so far; the other Roles' come in their own ticket (#960).
+ */
+export const ROLE_SKILLS = {
+  coordinator: ['grilling', 'domain-modeling', 'to-tickets', 'triage'],
+} as const satisfies Record<string, readonly string[]>;
+
+export type SkillRole = keyof typeof ROLE_SKILLS;
+
+/** The `plugins` entry for a Role: its plugin in our marketplace. */
+export const pluginFor = (role: SkillRole) => `${role}@${SKILLS_MARKETPLACE}`;
+
+/**
+ * The permission rules that let a Role use its own skills and no other: each
+ * by its plugin's name (`coordinator:grilling`), as a plugin's skills are
+ * called, and by its bare name.
+ */
+export const skillRules = (role: SkillRole) => ROLE_SKILLS[role].flatMap((s) => [`Skill(${role}:${s})`, `Skill(${s})`]);

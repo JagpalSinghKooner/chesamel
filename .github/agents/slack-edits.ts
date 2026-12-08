@@ -7,8 +7,9 @@
 // - edited: one reply in the request's thread asking for the change as a
 //   reply (decision 13: edits to the first message are ignored), once per
 //   request (EDIT_ASKED_MARK on the request);
-// - deleted before the request is confirmed (its state never reached
-//   `confirmed`, nor a late change of a confirmed one): cancelled, with
+// - deleted before work starts, that is before That's everything, start is
+//   pressed (#961; its state never reached `confirmed`, nor a late change of
+//   a confirmed one): cancelled, with
 //   DELETED_REPLY in the thread, and closed as not planned;
 // - deleted once confirmed, or once its work is live: put to the Project
 //   Manager (`needs-human` and an @mention);
@@ -47,7 +48,7 @@ interface Where {
 const live = (w: Where) => !w.open && w.reason === 'completed';
 const stopped = (w: Where) => (!w.open && !live(w)) || w.state?.stage === 'cancelled' || w.state?.stage === 'expired';
 
-/** The request was confirmed at least once: `confirmed`, or a late change to a confirmed one (#924), or its work is live. */
+/** The request was confirmed (That's everything, start, #961) at least once: `confirmed`, or a late change to a confirmed one (#924), or its work is live. */
 export const confirmedBefore = (w: Where) => live(w) || w.state?.stage === 'confirmed' || !!w.state?.late;
 
 export function editStep(o: Where & { botComments: string[]; user: string; requester: string }): { do: 'ignore'; why: string } | { do: 'reply'; text: string } {

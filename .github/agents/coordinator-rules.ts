@@ -18,6 +18,7 @@ import { blockedAnswerProblems } from './required-steps.ts';
 import { isAudience, type Audience } from './audience.ts';
 import { intakeProblems, type IntakeAnswer } from './slack-intake.ts';
 import { changeProblems, type ChangeKind } from './slack-split.ts';
+import { skillRules } from './skills.ts';
 import { parseState } from './slack-summary.ts';
 import { WAIT_MARK } from './usage-limit.ts';
 
@@ -442,6 +443,8 @@ export function sendBackAllowed(botComments: string[]): boolean {
 /** The Coordinator's allowed and banned tools (Q60). Read only; `check` and (#950) `pr-check` add measuring the Preview. A ban wins over an allow. */
 export function coordinatorTools(mode: Mode) {
   const allowed = ['Read', 'Glob', 'Grep', GREP_RULE, 'Bash(git log:*)', 'Bash(git show:*)', 'Bash(git diff:*)'];
+  // #960: its own skills from our copy of Matt Pocock's, in every mode.
+  allowed.push(...skillRules('coordinator'));
   if (measures(mode)) {
     // #153 Q3: motion.mjs to hover on the Preview, text.mjs to read its wording.
     for (const script of ['measure.mjs', 'shots.mjs', 'motion.mjs', 'text.mjs']) {
