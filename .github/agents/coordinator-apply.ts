@@ -18,6 +18,9 @@
 //   a closed or missing one is named in the request's comment instead.
 // - intake (#920): a Slack request's judgement, posted to Slack (`intake()` below),
 //   then (#921) a clarifying question or the Request Summary (`nextStep()`).
+// - split of a confirmed Slack request (#922, `slackSplit()`): the Role tickets
+//   with the Request Summary, words, channel and attachments, the gate (start
+//   now, or wait for the Project Manager's go-ahead) and one thread reply.
 //
 // #322: a run that ended on the Claude usage limit waits for the reset and
 // runs again (usage-limit-github.ts) instead of `needs-human`.
@@ -34,6 +37,7 @@ import { BOT, NEEDS_HUMAN, NEEDS_INFO, PROJECT_MANAGER, READY, SLACK_REQUEST, wh
 import { copyFiles, permalinkOf, postToSlack } from './slack.ts';
 import { channelById, filesFailedText, intakePlan, movedText, parseChannels, parseRequest, requestBody, type IntakeAnswer, type RequestRecord } from './slack-intake.ts';
 import { REPLY, ghSafe, parseState, slackSafe, summaryMessage, withState, type IntakeState } from './slack-summary.ts';
+import { attachmentsOf, gateOf, goAheadComment, openedText, slackChildHead } from './slack-split.ts';
 import { decideAudience, questionHead } from './audience.ts';
 import { decode, render } from './run-summary.ts';
 import { blockedAnswerText, blockedReason } from './required-steps.ts';
@@ -84,19 +88,32 @@ async function stop(why: string) {
   console.log(`#${ticket} stopped: ${why}`);
 }
 
-/** Creates the tickets, links each as a sub-issue with its blockers, then labels them all ready. */
-async function open(parent: Full, tickets: NewTicket[]) {
+/**
+ * Creates the tickets, links each as a sub-issue with its blockers, then labels them all ready.
+ * #922: a Slack request's tickets get `slackHead` in place of the parent's words, and
+ * `waitFor` (Q5 on #18) asks the Project Manager "Go ahead?" on each with `needs-info`,
+ * before `ready-for-agent`, so none starts before its go-ahead.
+ */
+async function open(parent: Full, tickets: NewTicket[], slack: { head: string; waitFor: ((n: number) => string) | null } | null = null) {
   const words = { number: parent.number, author: parent.user?.login ?? '', body: parent.body ?? '', changeRequest: labels(parent).includes(CHANGE_REQUEST) };
   const parentBlockers = (await all<Full>(`/issues/${parent.number}/dependencies/blocked_by`, 200)).filter((b) => b.state === 'open');
   const made = new Map<string, Full>();
   for (const t of inOrder(tickets)) {
-    const child = await post<Full>('/issues', { title: quietMentions(t.title), body: childBody(words, t), labels: [`role:${t.role}`] });
+    const body = slack ? `${slack.head}\n${quietMentions(t.body.trim())}\n` : childBody(words, t);
+    const child = await post<Full>('/issues', { title: quietMentions(t.title), body, labels: [`role:${t.role}`] });
     made.set(t.key, child);
     await post(`/issues/${parent.number}/sub_issues`, { sub_issue_id: child.id });
     for (const b of [...t.blockedBy.map((k) => made.get(k)!), ...parentBlockers]) {
       await post(`/issues/${child.number}/dependencies/blocked_by`, { issue_id: b.id });
     }
     console.log(`Opened #${child.number} (role:${t.role})`);
+  }
+  // #922, Q5 on #18: the question first, then `needs-info`, so status.yml's progress reply sees the go-ahead's marker.
+  if (slack?.waitFor) {
+    for (const child of made.values()) {
+      await comment(child.number, slack.waitFor(child.number));
+      await post(`/issues/${child.number}/labels`, { labels: [NEEDS_INFO] });
+    }
   }
   // Last, so the dispatcher never sees a child before its blockers exist.
   for (const child of made.values()) await post(`/issues/${child.number}/labels`, { labels: [READY] });
@@ -170,7 +187,9 @@ async function main() {
   if (!file || !existsSync(file)) return stop('it gave no answer.');
 
   const children = await all<Full>(`/issues/${ticket}/sub_issues`, 100);
-  const parsed = parseOutput(readFileSync(file, 'utf8'), mode, children.map((c) => c.number));
+  // #922: a confirmed Slack request's split names each ticket's change kind.
+  const slack = mode === 'split' && parent.user?.login === BOT && labels(parent).includes(SLACK_REQUEST);
+  const parsed = parseOutput(readFileSync(file, 'utf8'), mode, children.map((c) => c.number), { slack });
   if (!parsed.ok) return stop(`its answer didn't validate:\n\n${parsed.problems.map((p) => `- ${p}`).join('\n')}`);
   const { action, summary, tickets, related, audience } = parsed.output;
   const text = quietMentions(summary.trim());
@@ -188,12 +207,15 @@ async function main() {
     const { head } = await askHead(ticket, audience, summary.trim());
     await post(`/issues/${ticket}/labels`, { labels: [NEEDS_INFO] });
     await comment(ticket, `${MARK.ask}\n${head}\n\n@${PROJECT_MANAGER}, a question before this request is split:\n\n${text}\n\nAnswer here from your own account; that restarts the Coordinator.`);
+    // #922: a Slack request's thread is told it waits (decision 14: the Project Manager's question is on GitHub until #865).
+    if (slack) await tellThread(parent, REPLY.pmQuestion);
     return console.log(`#${ticket}: asked`);
   }
 
   const childNumbers = children.map((c) => c.number);
   if (action === 'split') {
     if (children.length) return console.log(`#${ticket} already has sub-issues: not split again`);
+    if (slack) return slackSplit(parent, tickets, related ?? [], text);
     const { lines, opened } = await open(parent, tickets);
     const overlaps = await tellRelated(related ?? [], childNumbers, opened);
     await comment(ticket, `${MARK.split}\nSplit into ${tickets.length} Role ticket${tickets.length > 1 ? 's' : ''}:\n\n${[...lines, ...overlaps].join('\n')}\n\n${text}`);
@@ -338,6 +360,54 @@ async function nextStep(issue: Full, body: string, record: RequestRecord, state:
     `${MARK.summary}\nRequest Summary ${m} posted in its thread in #${channel}, with Confirm, Change something and Cancel request (ADR-0016 decisions 19 to 21). It is kept in this issue's body; no Role ticket opens until it is confirmed.\n\n${text}`,
   );
   console.log(`#${ticket}: Request Summary ${m} posted`);
+}
+
+/** #922: one reply in a Slack request's thread. A Slack error is logged, never a stop: the GitHub work is done. */
+async function tellThread(issue: Full, text: string) {
+  const record = parseRequest(issue.body);
+  if (!record) return console.log(`::warning::#${issue.number} has no Slack record: nothing told`);
+  try {
+    await postToSlack({ channel: record.channel, thread: record.thread, text }, env('SLACK_BOT_TOKEN'));
+  } catch (e) {
+    console.log(`::warning::#${issue.number}: couldn't reply in its Slack thread: ${e instanceof Error ? e.message : String(e)}`);
+  }
+}
+
+/**
+ * #922 (part (c) of #18; ADR-0016 decisions 2, 10, 12 and 21, Q5 on #18): a
+ * confirmed Slack request becomes one Role ticket per piece, with native
+ * blockers, each carrying the confirmed Request Summary, the first name, the
+ * first message word for word, the channel first posted in and the links to
+ * its attachments (slack-split.ts slackChildHead). The gate is the whole
+ * request's (gateOf): content and repair start at once; design, layout or SEO
+ * anywhere in it, or a request living in #web-design or #web-seo, makes every
+ * ticket wait with `needs-info` and a "Go ahead?" question to the Project
+ * Manager, whose own comment restarts it. Then one reply in its thread.
+ */
+async function slackSplit(parent: Full, tickets: NewTicket[], related: Related[], text: string) {
+  const record = parseRequest(parent.body);
+  const state = parseState(parent.body);
+  if (!record || state?.stage !== 'confirmed') return stop(`#${ticket}'s Request Summary isn't confirmed, so nothing was split (#922).`);
+  const channels = parseChannels(readFileSync('.github/policy/channels.json', 'utf8'));
+  const name = (id: string) => channelById(channels, id)?.name ?? id;
+  const gate = gateOf(
+    tickets.map((t) => t.change!),
+    channelById(channels, record.channel)?.name ?? null,
+  );
+  const head = slackChildHead({ request: ticket, record, state, channelName: name, attachments: attachmentsOf(parent.body) });
+  const waitFor = gate.start ? null : () => goAheadComment({ request: ticket, name: record.name, channel: name(record.channel), why: gate.why, pm: PROJECT_MANAGER });
+  const { lines, opened } = await open(parent, tickets, { head, waitFor });
+  const overlaps = await tellRelated(related, [], opened);
+  const gateLine = gate.start
+    ? 'Content and repair only, so every ticket starts at once (#922).'
+    : `It changes ${gate.why.join(', ')}, so every ticket waits for your go-ahead with \`${NEEDS_INFO}\` and a "Go ahead?" question (Q5 on #18): comment on each from your own account to start it.`;
+  const kinds = inOrder(tickets).map((t) => `${t.key}: ${t.change}`).join(', ');
+  await comment(
+    ticket,
+    `${MARK.split}\n${gate.start ? '' : `@${PROJECT_MANAGER}, `}Split the confirmed Request Summary into ${tickets.length} Role ticket${tickets.length > 1 ? 's' : ''} (${kinds}):\n\n${[...lines, ...overlaps].join('\n')}\n\n${gateLine}\n\n${text}`,
+  );
+  await tellThread(parent, openedText(tickets.length, gate));
+  console.log(`#${ticket}: Slack request split, ${gate.start ? 'started' : 'waiting for the go-ahead'}`);
 }
 
 await main();

@@ -190,3 +190,40 @@ jobs:
           token: ${{ steps.token.outputs.token }}
           app: ${{ steps.token.outputs.app-slug }}
           when: end
+
+  # #922 (part (c) of #18): progress in a Slack request's thread. When
+  # `needs-info` or `needs-human` is added to one of its Role tickets (or
+  # `needs-human` to the request itself), one short reply in its thread
+  # (.github/agents/slack-progress.ts, rules progressStep() in slack-split.ts):
+  # never the "Go ahead?" wait, already told when the tickets opened, and
+  # never a cancelled request. It rides the `issues` labeled event this file
+  # already runs on, so no new Actions policy (#264), and only for a label the
+  # Project Manager or chesamel-bot added. It reads with the job's own token
+  # (Issues read) and mints no App token; SLACK_BOT_TOKEN is the `agents`
+  # environment's, which only main can use.
+  slack-progress:
+    name: Tell a Slack request's thread
+    if: >-
+      github.event_name == 'issues' && github.event.action == 'labeled' &&
+      contains(fromJSON('["needs-info","needs-human"]'), github.event.label.name) &&
+      contains(fromJSON('["JagpalSinghKooner","chesamel-bot[bot]"]'), github.event.sender.login)
+    runs-on: ubuntu-latest
+    timeout-minutes: 70 # #485: github.ts waits out GitHub's API limit
+    environment: agents
+    permissions:
+      issues: read
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: main
+          persist-credentials: false
+          sparse-checkout: .github/agents
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .node-version
+
+      - run: node .github/agents/slack-progress.ts
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          SLACK_BOT_TOKEN: ${{ secrets.SLACK_BOT_TOKEN }}

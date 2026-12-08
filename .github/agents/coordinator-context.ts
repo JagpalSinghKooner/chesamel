@@ -14,6 +14,7 @@ import { dirname } from 'node:path';
 import { BOT, PROJECT_MANAGER, isTrusted, roleOf, ticketOf } from './engine.ts';
 import { CHANGE_REQUEST, MAX_SEND_BACKS, PREVIEW, SLACK_REQUEST, type Mode } from './coordinator-rules.ts';
 import { STRICTEST_FIRST, channelById, listedRequester, parseChannels, parsePeople, parseRequest } from './slack-intake.ts';
+import { parseState } from './slack-summary.ts';
 import { all, api, labels, type Issue } from './github.ts';
 
 const ticket = Number(process.env.TICKET);
@@ -31,27 +32,32 @@ const issue = await api<Issue>(`/issues/${ticket}`);
 const author = issue.user?.login ?? '';
 // A split needs the Project Manager's own request (#79); a check runs on any trusted split parent (decision 35).
 // #920: an intake needs chesamel-bot's slack-request record for someone in people.json (Q1 on #18).
-if (mode === 'split' && author !== PROJECT_MANAGER) throw new Error(`#${ticket}'s body was written by ${author}: not started`);
+// #922: so does the split of a Slack request, once its Request Summary is confirmed.
+const slack = labels(issue).includes(SLACK_REQUEST) && author === BOT && mode !== 'check';
+if (mode === 'split' && author !== PROJECT_MANAGER && !slack) throw new Error(`#${ticket}'s body was written by ${author}: not started`);
 if (mode === 'check' && !isTrusted(author)) throw new Error(`#${ticket}'s body was written by ${author}: not started`);
-const people = mode === 'intake' ? parsePeople(readFileSync('.github/policy/people.json', 'utf8')) : [];
-const channels = mode === 'intake' ? parseChannels(readFileSync('.github/policy/channels.json', 'utf8')) : [];
-const requester = mode === 'intake' ? listedRequester({ author, labels: labels(issue), body: issue.body }, people, BOT) : null;
-if (mode === 'intake' && !requester) throw new Error(`#${ticket} isn't a ${SLACK_REQUEST} record by ${BOT} for someone in people.json: not started`);
+const people = slack || mode === 'intake' ? parsePeople(readFileSync('.github/policy/people.json', 'utf8')) : [];
+const channels = slack || mode === 'intake' ? parseChannels(readFileSync('.github/policy/channels.json', 'utf8')) : [];
+const requester = slack || mode === 'intake' ? listedRequester({ author, labels: labels(issue), body: issue.body }, people, BOT) : null;
+if ((slack || mode === 'intake') && !requester) throw new Error(`#${ticket} isn't a ${SLACK_REQUEST} record by ${BOT} for someone in people.json: not started`);
+if (mode === 'split' && slack && parseState(issue.body)?.stage !== 'confirmed') throw new Error(`#${ticket}'s Request Summary isn't confirmed: not split (#922)`);
 
 const comments = await trustedComments(ticket);
 const vars: Record<string, string> = { TICKET: String(ticket), MODE: mode, REPO: process.env.GITHUB_REPOSITORY ?? '', PREVIEW, SHA: sha, MAX: String(MAX_SEND_BACKS) };
 const runRules = readFileSync('.github/agents/run-coordinator.md', 'utf8').replace(/\{([A-Z]+)\}/g, (m, k: string) => vars[k] ?? m);
 
-const record = mode === 'intake' ? parseRequest(issue.body)! : null;
+const record = slack || mode === 'intake' ? parseRequest(issue.body)! : null;
 const job =
-  mode === 'split'
+  mode === 'split' && slack
+    ? `Split Slack request #${ticket} into Role tickets by its confirmed Request Summary, naming what each ticket changes (#922), or ask the Project Manager a clarifying question first.`
+    : mode === 'split'
     ? `Split request #${ticket} into Role tickets, or ask the Project Manager a clarifying question first.`
     : mode === 'intake'
       ? `Take in Slack request #${ticket}, posted in #${channelById(channels, record!.channel)?.name ?? record!.channel}: say whether it asks for a change to the website, and if it does, which Request Channels its parts belong to and its next step: a clarifying question or the Request Summary (#921).`
       : `Check the finished whole of #${ticket} against its words on the Preview (${PREVIEW}, \`main\` at ${sha.slice(0, 7) || 'its latest commit'}), and answer \`match\` or \`mismatch\`.`;
 const heading = labels(issue).includes(CHANGE_REQUEST) ? 'Change Request' : labels(issue).includes(SLACK_REQUEST) ? 'Slack request' : 'Split parent';
 const requestChannels =
-  mode === 'intake'
+  slack || mode === 'intake'
     ? [
         `## The Request Channels (ADR-0016 decision 7, \`.github/policy/channels.json\`), strictest first`,
         STRICTEST_FIRST.map((name) => {

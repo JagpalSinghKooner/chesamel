@@ -27,7 +27,10 @@ name: Coordinator
 # strictest part's channel (.github/agents/slack-intake.ts); then (#921) a
 # clarifying question or the Request Summary with its three buttons
 # (.github/agents/slack-summary.ts). The Requester's answer runs it again
-# (kind `slack-restart`).
+# (kind `slack-restart`). Once the Request Summary is confirmed (#922), the
+# same request runs in mode `split`: one Role ticket per piece, each naming its
+# change kind, opened at once or waiting for the Project Manager's go-ahead,
+# and its thread told which (.github/agents/slack-split.ts).
 #
 # `refresh` (#633, ADR-0013 decision 6): the dispatcher starts it instead of a
 # `stale` ticket's Role, holding the ticket's slot. The model reads the ticket

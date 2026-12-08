@@ -20,7 +20,12 @@
           "title": { "type": "string", "minLength": 1, "maxLength": 200 },
           "body": { "type": "string", "minLength": 1, "maxLength": 20000 },
           "blockedBy": { "type": "array", "maxItems": 10, "items": { "type": "string", "pattern": "^[a-z0-9-]{1,20}$" } },
-          "sentBack": { "type": "integer", "minimum": 0 }
+          "sentBack": { "type": "integer", "minimum": 0 },
+          "change": {
+            "description": "#922: only on the split of a Slack request, and then required. What the ticket changes: content and repair start at once, design, layout and seo wait for the go-ahead of the Project Manager. Checked again by .github/agents/slack-split.ts (changeProblems, gateOf).",
+            "type": "string",
+            "enum": ["content", "repair", "design", "layout", "seo"]
+          }
         }
       }
     },

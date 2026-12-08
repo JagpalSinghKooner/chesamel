@@ -132,6 +132,22 @@ export async function copyFiles(
   return { copied, failed };
 }
 
+/** #922: one Slack file's name, size in bytes and private download URL (files.info). */
+export async function fileInfo(file: string, token: string, fetchImpl?: RawFetch): Promise<{ id: string; name: string; size: number; url: string }> {
+  const info = await slackForm<{ file?: { name?: string; size?: number; url_private_download?: string } }>('files.info', { file }, token, fetchImpl);
+  const f = info.file ?? {};
+  if (!f.name || typeof f.size !== 'number') throw new Error('files.info gave no name or size');
+  return { id: file, name: f.name, size: f.size, url: f.url_private_download ?? '' };
+}
+
+/** #922: a Slack file's bytes, from its private download URL, with the bot token. */
+export async function downloadFile(url: string, token: string, fetchImpl: RawFetch = fetch as unknown as RawFetch): Promise<Uint8Array> {
+  if (!url) throw new Error('no download URL');
+  const down = await fetchImpl(url, { method: 'GET', headers: { authorization: `Bearer ${token}` } });
+  if (!down.ok) throw new Error(`download: HTTP ${down.status}`);
+  return new Uint8Array(await down.arrayBuffer());
+}
+
 const isMain = (() => {
   try {
     return !!process.argv[1] && realpathSync(process.argv[1]) === realpathSync(fileURLToPath(import.meta.url));
