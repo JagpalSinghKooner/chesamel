@@ -44,6 +44,7 @@ import { withRetry, withRetryUnlessApplied } from './retry.ts';
 import { lastPosted, samePosted, waitsOnReview, type PostedCheck } from './reuse.ts';
 import { fetchWithLimit } from './rate-limit.ts';
 import { approvedBy, changeOf, isSlackRequest, pmApprovedBy, pmWait, strictOf } from './slack-approved.ts';
+import { CHAIN_MARK, chainComment, chainProblem, isSlackParent } from './slack-chain.ts';
 // #466: fetchWithLimit() counts every attempt for the run's summary line, each retry included.
 import { printCallCountAtExit } from './call-count.ts';
 
@@ -211,6 +212,23 @@ async function slackApproval(pr: Pull): Promise<PolicyInput['slack']> {
   };
 }
 
+/**
+ * #962 (ADR-0016 decision 30): when the pull request's ticket is a sub-issue
+ * of any issue labelled `slack-request`, the request's number and why it is
+ * outside the chain (slack-chain.ts), else null. The same cached parent read
+ * as slackApproval(); a failed read fails the check, which says it couldn't
+ * run, rather than pass a pull request the chain never saw.
+ */
+async function slackChain(pr: Pull): Promise<PolicyInput['slackChain']> {
+  const { ticket } = ticketOf(pr.body ?? '', pr.head.ref);
+  if (ticket === null) return null;
+  const parent = (await issueParent(ticket))?.parent ?? null;
+  const labels = parent?.labels.nodes.map((l) => l.name) ?? [];
+  if (!parent?.number || !isSlackParent(labels)) return null;
+  const author = parent.author?.__typename === 'Bot' ? `${parent.author.login}[bot]` : (parent.author?.login ?? '');
+  return { request: parent.number, problem: chainProblem({ labels, author, body: parent.body }) };
+}
+
 /** #676: the head's check runs as headChecks() read them, with their output; null when it didn't read them. */
 let headRuns: PostedCheck[] | null = null;
 
@@ -277,6 +295,8 @@ async function main() {
     input.slack = await slackApproval(pr);
     // #935: a Slack request's pull request carries the Requester line and quote too.
     input.isChangeRequest = heldToRequester(input.isChangeRequest, input.slack);
+    // #962: and merges only from a request confirmed with That's everything, start.
+    input.slackChain = await slackChain(pr);
     // #430: only read when something would wait on it, to spare the App's API budget.
     // #676: and only when a green review could change the verdict (a wait it clears is there).
     const approvedAlready = input.author === PROJECT_MANAGER;
@@ -294,6 +314,8 @@ async function main() {
     // #430: only the Project Manager's list asks them for an approval.
     const forPm = result.failures.find((f) => f.rule === 'risky-path');
     if (forPm) await commentOnce(forPm.files ?? []);
+    // #962: outside the Slack chain goes to the Project Manager, once per pull request.
+    if (result.failures.some((f) => f.rule === 'slack-chain') && input.slackChain?.problem) await outsideChainOnce(input.slackChain.request, input.slackChain.problem);
   } catch (err) {
     // Never leave a stale green check behind: say the check itself broke.
     if (!dryRun) {
@@ -301,6 +323,25 @@ async function main() {
       await postCheck(headSha, 'failure', { title: 'The policy check could not run', summary: couldNotRunSummary(String(err)) }, runId).catch(() => {});
     }
     throw err;
+  }
+}
+
+/**
+ * #962 (ADR-0016 decision 30): a pull request outside the Slack chain gets one
+ * comment @mentioning the Project Manager; the red check keeps it from
+ * merging. No `needs-human` from here: this job's GITHUB_TOKEN would add it
+ * without firing the event that turns auto-merge off (#286), and its App
+ * token holds Checks write only. The ticket already carries it from the
+ * dispatcher's fill.
+ */
+async function outsideChainOnce(request: number, problem: string) {
+  const path = `/repos/${repo}/issues/${number}/comments`;
+  const marked = async () => (await all<{ body: string }>(path, 1000)).some((c) => (c.body ?? '').includes(CHAIN_MARK));
+  if (!(await marked())) {
+    const body = chainComment({ request, problem, pm: PROJECT_MANAGER, where: 'merge' });
+    const req = { method: 'POST', headers, body: JSON.stringify({ body }) };
+    const res = await withRetryUnlessApplied(() => fetchWithLimit(`${API}${path}`, req), marked);
+    if (res) await parse(res, 'POST', path);
   }
 }
 
