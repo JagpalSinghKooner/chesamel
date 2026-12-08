@@ -153,12 +153,11 @@ test.describe('the state keeps the time, the reminder and who posted (#923)', ()
 test.describe('stand-ins (decision 26, Q2 on #18)', () => {
   const reminded = state({ reminded: at(24).toISOString(), posted: [COLLEAGUE] });
 
-  test('nobody stands in before the reminder', () => {
+  test('nobody stands in before the reminder (but the Project Manager, at any time since #963)', () => {
     expect(mayStandIn({ user: COLLEAGUE, requester: REQUESTER, state: state({ posted: [COLLEAGUE] }), people: PEOPLE })).toBe(false);
-    expect(mayStandIn({ user: PM, requester: REQUESTER, state: state(), people: PEOPLE })).toBe(false);
     expect(step({ user: COLLEAGUE, state: state({ posted: [COLLEAGUE] }), action: click('confirm') })).toMatchObject({ do: 'ignore' });
     // A typed "cancel" from them is only noted as having posted, never a cancel.
-    expect(step({ user: PM, text: 'cancel' })).toEqual({ do: 'posted' });
+    expect(step({ user: COLLEAGUE, state: state({ stage: 'question' }), text: 'cancel' })).toEqual({ do: 'posted' });
   });
 
   test('after the reminder, someone listed who has posted in the thread may confirm, change or cancel', () => {

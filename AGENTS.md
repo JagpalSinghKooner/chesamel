@@ -83,6 +83,7 @@ Tickets are run by Site Agents on GitHub Actions (`anthropics/claude-code-action
 - [Approving each pull request](docs/agents/slack/approval.md) (#950)
 - [Nothing outside the chain](docs/agents/slack/chain.md) (#962)
 - [Slack requests are grilled](docs/agents/slack/grilling.md) (#961)
+- [Handover and the Project Manager at any time](docs/agents/slack/handover.md) (#963)
 - [Intake](docs/agents/slack/intake.md) (#920)
 - [A late change waiting when the last ticket closes](docs/agents/slack/late-change-at-close.md) (#945)
 - [Late changes, stricter changes and additions by others](docs/agents/slack/late-changes.md) (#924, #944)
