@@ -30,6 +30,7 @@ import { slackForm } from './slack.ts';
 import { pmOnly, type ChangedFile } from '../policy/policy.ts';
 import { batchOf, isLessonPr, type Pull } from './consolidation-rules.ts';
 import { HttpError, all, api, labels, post, repo, type Issue } from './github.ts';
+import { undoWaiting } from './slack-undo-run.ts';
 
 const say = (text: string) => {
   console.log(text);
@@ -139,13 +140,16 @@ async function pr() {
   const checks = await api<{ check_runs: { name: string; conclusion: string | null; app?: { slug?: string } | null }[] }>(`/commits/${sha}/check-runs?check_name=${encodeURIComponent('Agent review')}`);
   if (!checks.check_runs.some((c) => c.app?.slug === 'chesamel-bot' && c.conclusion === 'success')) return say(`#${n}: no green Agent review on ${sha.slice(0, 7)}, so it doesn't wait on the Project Manager yet`);
   const files = await all<ChangedFile>(`/pulls/${n}/files`, 3000);
-  if (!files.some(pmOnly)) return say(`#${n}: nothing on the Project Manager's list, so it waits on nobody in #web-pm`);
-  const reviews = await all<{ user: { login: string } | null; state: string; commit_id: string }>(`/pulls/${n}/reviews`, 1000);
+  // #970: an undo's pull request waits for the Project Manager's Approve press, on their list or not.
+  const undo = ticket ? await undoWaiting({ n, ticket, title: pull.title, sha, files }) : null;
+  if (typeof undo === 'string') return say(undo);
+  if (!undo && !files.some(pmOnly)) return say(`#${n}: nothing on the Project Manager's list, so it waits on nobody in #web-pm`);
+  const reviews = undo ? [] : await all<{ user: { login: string } | null; state: string; commit_id: string }>(`/pulls/${n}/reviews`, 1000);
   if (reviews.some((r) => r.user?.login === PROJECT_MANAGER && r.state === 'APPROVED' && r.commit_id === sha)) return say(`#${n}: already approved by the Project Manager on ${sha.slice(0, 7)}`);
-  const item: PmItem = { kind: 'pr-waiting', number: n, pr: true, title: pull.title, repo, sha };
+  const item: PmItem = undo ?? { kind: 'pr-waiting', number: n, pr: true, title: pull.title, repo, sha };
   try {
     const history = await slackForm<{ messages?: Parameters<typeof alreadyPosted>[0] }>('conversations.history', { channel: pmChannelOf(channels)!.id, limit: '200', include_all_metadata: 'true' }, token);
-    if (alreadyPosted(history.messages ?? [], item)) return say(`#${n}: already in #web-pm for ${sha.slice(0, 7)}`);
+    if (alreadyPosted(history.messages ?? [], { ...item, sha: item.approveSha ?? item.sha })) return say(`#${n}: already in #web-pm for ${sha.slice(0, 7)}`);
   } catch (e) {
     return say(`::warning::#web-pm: couldn't read its recent messages, so #${n} isn't posted (it might be twice): ${(e as Error).message}`);
   }

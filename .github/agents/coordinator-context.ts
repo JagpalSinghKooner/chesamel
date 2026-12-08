@@ -16,6 +16,7 @@ import { CHANGE_REQUEST, MAX_SEND_BACKS, PARKED_CHILD_NOTE, PREVIEW, SLACK_REQUE
 import { STRICTEST_FIRST, channelById, listedRequester, parseChannels, parsePeople, parseRequest } from './slack-intake.ts';
 import { ROUNDS_CAP, parseState } from './slack-summary.ts';
 import { latePlan } from './slack-split.ts';
+import { overlapListing, type ListedRequest } from './slack-overlap.ts';
 import { all, api, labels, type Issue } from './github.ts';
 
 const ticket = Number(process.env.TICKET);
@@ -103,6 +104,20 @@ if (lateChildren.length) {
   for (const c of lateChildren.sort((a, b) => a.number - b.number)) {
     parts.push(`- #${c.number}: ${isTrusted(c.user?.login) ? c.title : `(title not shown: written by ${c.user?.login ?? 'unknown'})`}. Role: ${roleOf(labels(c)) ?? 'none'}. State: ${c.state}. Labels: ${labels(c).join(', ') || 'none'}.`);
   }
+}
+
+// #964 (decision 35, Q39): every other open confirmed Slack request, so the split can name an overlap.
+if (mode === 'split' && slack) {
+  const others: ListedRequest[] = [];
+  for (const o of await all<Issue>(`/issues?labels=${SLACK_REQUEST}&state=open`, 200)) {
+    const r = o.number !== ticket && o.user?.login === BOT ? parseRequest(o.body) : null;
+    const s = r ? parseState(o.body) : null;
+    if (!r || s?.stage !== 'confirmed') continue;
+    const kids = await all<Issue>(`/issues/${o.number}/sub_issues`, 100);
+    others.push({ number: o.number, name: r.name, user: r.user, state: s, children: kids.map((c) => ({ number: c.number, open: c.state === 'open', labels: labels(c), title: isTrusted(c.user?.login) ? c.title : '(title not shown)', role: roleOf(labels(c)) })) });
+  }
+  const selfChildren = (state?.late ? lateChildren : await all<Issue>(`/issues/${ticket}/sub_issues`, 100)).map((c) => ({ number: c.number, open: c.state === 'open', labels: labels(c) }));
+  parts.push(overlapListing({ number: ticket, user: record!.user, children: selfChildren }, others));
 }
 
 if (mode === 'check') {

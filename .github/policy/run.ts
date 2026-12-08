@@ -45,6 +45,7 @@ import { lastPosted, onlyWaitsOnReview, samePosted, waitsOnReview, type PostedCh
 import { fetchWithLimit } from './rate-limit.ts';
 import { approvedBy, changeOf, isSlackRequest, pmApprovedBy, pmWait, strictOf } from './slack-approved.ts';
 import { CHAIN_MARK, chainComment, chainProblem, isSlackParent } from './slack-chain.ts';
+import { undoOf } from './slack-undo.ts';
 // #466: fetchWithLimit() counts every attempt for the run's summary line, each retry included.
 import { printCallCountAtExit } from './call-count.ts';
 
@@ -229,6 +230,22 @@ async function slackChain(pr: Pull): Promise<PolicyInput['slackChain']> {
   return { request: parent.number, problem: chainProblem({ labels, author, body: parent.body }) };
 }
 
+/**
+ * #970 (ADR-0016 decision 34): when the pull request's ticket undoes a live
+ * change (its first line's `slack-undo` marker), the merged pull request it
+ * undoes and who pressed Approve as the Project Manager on the head, else
+ * null. The ticket's body comes from the same cached read as issueParent(); a
+ * failed read fails the check, rather than pass an undo unapproved.
+ */
+async function slackUndo(pr: Pull): Promise<PolicyInput['slackUndo']> {
+  const { ticket } = ticketOf(pr.body ?? '', pr.head.ref);
+  if (ticket === null) return null;
+  const undo = undoOf((await issueParent(ticket))?.body);
+  if (!undo) return null;
+  const comments = await all<{ user: { login: string } | null; body: string | null }>(`/repos/${repo}/issues/${number}/comments`, 1000);
+  return { pr: undo.pr, approvedBy: pmApprovedBy(comments, pr.head.sha) };
+}
+
 /** #676: the head's check runs as headChecks() read them, with their output; null when it didn't read them. */
 let headRuns: PostedCheck[] | null = null;
 
@@ -297,6 +314,8 @@ async function main() {
     input.isChangeRequest = heldToRequester(input.isChangeRequest, input.slack);
     // #962: and merges only from a request confirmed with That's everything, start.
     input.slackChain = await slackChain(pr);
+    // #970: an undo of a live change waits for the Project Manager's Approve press in #web-pm.
+    input.slackUndo = await slackUndo(pr);
     // #430: only read when something would wait on it, to spare the App's API budget.
     // #676: and only when a green review could change the verdict (a wait it clears is there).
     const approvedAlready = input.author === PROJECT_MANAGER;

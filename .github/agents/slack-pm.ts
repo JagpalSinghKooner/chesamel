@@ -14,6 +14,8 @@
 //                    request's change waiting for their press,   Approve (their list too:
 //                    or on their list, with its Preview)         also GitHub; else none)
 //   lesson           consolidation.yml Apply, one per Lesson     Approve, Reject
+//   live             slack-live.ts, a Slack request's change     Undo (#970, slack-undo.ts)
+//                    once production passed on it
 //   (relay alert)    the Worker itself (worker/src/relay.ts)     none
 //
 // Each item carries Slack message metadata (PM_EVENT_TYPE: its kind and
@@ -54,8 +56,8 @@ import { postToSlack } from './slack.ts';
 /** Slack message metadata's `event_type` on every #web-pm item (Slack: lower case, letters and underscores). */
 export const PM_EVENT_TYPE = 'chesamel_web_pm';
 
-/** The kinds of item (#865). #970 adds `live`, #972 `skills-update`. */
-export const PM_ITEM_KINDS = ['question', 'needs-human', 'production-red', 'pr-waiting', 'lesson', 'consolidation-failed'] as const;
+/** The kinds of item (#865). #970 added `live`, #373 `consolidation-failed`; #972 adds `skills-update`. */
+export const PM_ITEM_KINDS = ['question', 'needs-human', 'production-red', 'pr-waiting', 'lesson', 'live', 'consolidation-failed'] as const;
 export type PmItemKind = (typeof PM_ITEM_KINDS)[number];
 
 /** The buttons' action ids, each value naming what it acts on. #970 and #972 add theirs here. */
@@ -63,6 +65,8 @@ export const PM_ACTION = {
   approve: 'web_pm_approve',
   lessonApprove: 'web_pm_lesson_approve',
   lessonReject: 'web_pm_lesson_reject',
+  /** #970: Undo on an "It's live" item, valued `<pull request>:<merge sha>` (approveValue()). */
+  undo: 'web_pm_undo',
 } as const;
 
 /** The #web-pm channel, from channels.json (kind `project-manager`), or null. */
@@ -90,7 +94,7 @@ export interface PmItem {
   approveSha?: string;
   /** `pr-waiting`: it also touches their list, so their GitHub approval is needed too. */
   pmGitHub?: boolean;
-  /** `pr-waiting` with no button: the head it waits on, kept in the metadata so it is posted once per head. */
+  /** `pr-waiting` with no button: the head it waits on, kept in the metadata so it is posted once per head; `live`: the merge commit Undo reverts. */
   sha?: string;
   /** `lesson`: its id (L1, L2…) and the Consolidation batch it belongs to. */
   lesson?: { id: string; batch: string; role: string };
@@ -151,6 +155,8 @@ function lead(i: PmItem): string {
         : i.alert === 'again'
           ? `Consolidation failed again (${link}), so it posted nothing. The error and the run are in the issue's latest comment.`
           : `Consolidation failed (${link}), so it posted nothing. The error and the run are on the issue; the next due check retries, or start one from the Consolidation workflow.`;
+    case 'live':
+      return `It's live: ${link} *${title}* is now on the website.`;
     case 'lesson':
       return `Lesson ${i.lesson!.id} for ${/^company/i.test(i.lesson!.role) ? 'every Role' : `the ${oneLine(i.lesson!.role)}`}, from Consolidation ${i.lesson!.batch} (${link}): *${title}*`;
   }
@@ -202,6 +208,8 @@ export function pmItemMessage(i: PmItem): { text: string; blocks: unknown[]; met
       ? `\n${PM_REPLY_HINT}`
       : i.kind === 'pr-waiting' && i.approveSha
         ? `\nPress Approve to approve its head \`${i.approveSha.slice(0, 7)}\` as the Project Manager.${i.pmGitHub ? ' It also touches your list, so it needs your GitHub approval too.' : ''}`
+        : i.kind === 'live'
+          ? '\nPress Undo, or reply "undo" in this thread, to take it back: its Role builds the reverse as a new pull request, which passes every check and waits for your Approve (ADR-0016 decision 34, #970).'
         : i.kind === 'lesson'
           ? '\nApprove keeps it; Reject drops it from the Lesson pull request. Nothing merges from here: once every Lesson has an answer, your GitHub approval is given in the local window.'
           : '';
@@ -212,7 +220,9 @@ export function pmItemMessage(i: PmItem): { text: string; blocks: unknown[]; met
       ? [button(PM_ACTION.approve, 'Approve', approveValue(i.number, i.approveSha), 'primary')]
       : i.kind === 'lesson'
         ? [button(PM_ACTION.lessonApprove, 'Approve', lessonValue(i.number, i.lesson!.batch, i.lesson!.id), 'primary'), button(PM_ACTION.lessonReject, 'Reject', lessonValue(i.number, i.lesson!.batch, i.lesson!.id), 'danger')]
-        : [];
+        : i.kind === 'live' && i.sha
+          ? [button(PM_ACTION.undo, 'Undo', approveValue(i.number, i.sha), 'danger')]
+          : [];
   const blocks: unknown[] = [{ type: 'section', text: { type: 'mrkdwn', text } }];
   if (buttons.length) blocks.push({ type: 'actions', block_id: `web_pm_${i.kind}_${i.number}${i.lesson ? `_${i.lesson.id}` : ''}`, elements: buttons });
   return { text, blocks, metadata: itemMetadata(i) };

@@ -197,8 +197,8 @@ test.describe('a Preview button click', () => {
     expect(step()).toEqual({ do: 'approve', pr: 77, sha: SHA, as: ['requester'] });
   });
 
-  test('the Project Manager\'s press records theirs, where it is needed', () => {
-    expect(step({ user: 'UPM' })).toEqual({ do: 'approve', pr: 77, sha: SHA, as: ['project-manager'] });
+  test('the Project Manager\'s press records theirs, where it is needed (and the Requester\'s, standing in at any time since #963)', () => {
+    expect(step({ user: 'UPM' })).toEqual({ do: 'approve', pr: 77, sha: SHA, as: ['requester', 'project-manager'], standIn: true });
     expect(step({ user: 'UPM', pr: { ...pr, approved: true } })).toEqual({ do: 'approve', pr: 77, sha: SHA, as: ['project-manager'] });
   });
 
@@ -206,18 +206,18 @@ test.describe('a Preview button click', () => {
     expect(step({ user: 'UPM', requester: 'UPM' })).toEqual({ do: 'approve', pr: 77, sha: SHA, as: ['requester', 'project-manager'] });
   });
 
-  test('on a content or repair change the Project Manager\'s press doesn\'t count (stand-ins are #953)', () => {
-    expect(step({ user: 'UPM', pr: { ...pr, needsPm: false } })).toEqual({ do: 'private', text: onlyText('Sam') });
+  test('on a content or repair change the Project Manager\'s press counts for the Requester, at any time (#963)', () => {
+    expect(step({ user: 'UPM', pr: { ...pr, needsPm: false } })).toEqual({ do: 'approve', pr: 77, sha: SHA, as: ['requester'], standIn: true });
   });
 
   test('a press already recorded gets "already approved"', () => {
-    expect(step({ user: 'UPM', pr: { ...pr, pmApproved: true } })).toEqual({ do: 'reply', text: PREVIEW_REPLY.alreadyApproved });
+    expect(step({ user: 'UPM', pr: { ...pr, pmApproved: true, approved: true } })).toEqual({ do: 'reply', text: PREVIEW_REPLY.alreadyApproved });
     expect(step({ pr: { ...pr, approved: true } })).toEqual({ do: 'reply', text: PREVIEW_REPLY.alreadyApproved });
   });
 
-  test('anyone else still gets the private note, and the Project Manager\'s Needs changes waits for #953', () => {
+  test('anyone else still gets the private note, and the Project Manager\'s Needs changes counts at any time (#963)', () => {
     expect(step({ user: 'U2' })).toEqual({ do: 'private', text: onlyText('Sam') });
-    expect(step({ user: 'UPM', action: changes })).toEqual({ do: 'private', text: onlyText('Sam') });
+    expect(step({ user: 'UPM', action: changes })).toMatchObject({ do: 'changes', standIn: true });
     // #952: the Requester's own Needs changes now does something.
     expect(step({ action: changes }).do).toBe('changes');
   });

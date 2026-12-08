@@ -47,7 +47,7 @@ if (hasBody && !list.some((s) => s.type === 'body')) {
 
 const caseStudies = await getCaseStudies();
 // A Pillar shows live's own hand-picked list, in live's order (#855); a
-// Section without one (What We Do's) pads to 6, newest first.
+// Section without one (What We Do's) shows live's 3 newest (#891).
 const caseStudiesFor = (pillar?: PillarSlug) => {
   const picked = pillar && pillarCaseStudies[pillar];
   if (picked) {
@@ -57,7 +57,7 @@ const caseStudiesFor = (pillar?: PillarSlug) => {
       return summariseCaseStudy(found);
     });
   }
-  return caseStudies.slice(0, 6).map(summariseCaseStudy);
+  return caseStudies.slice(0, 3).map(summariseCaseStudy);
 };
 ---
 

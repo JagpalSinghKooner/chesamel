@@ -1,5 +1,7 @@
 # Alerts to the Project Manager in #web-pm
 
+**Alerts** (#373, `docs/agents/slack/alerts.md`): Consolidation's Alert job posts one message there each time it opens or comments on its `consolidation-failed` issue (the `web-pm` job leaves that issue's `needs-human` to it), and a Slack error never fails it.
+
 Ticket #373. The Project Manager, 8 Dec 2026: "production-red, consolidation-failed and needs-human each post to #web-pm through .github/agents/slack.ts."
 
 GitHub stays the record and its @mentions carry on. Each alert is one top-level message in `#web-pm` (the `project-manager` channel in `.github/policy/channels.json`) that names the event and links the issue or pull request. Nothing from the issue's body goes into the message, because the repository is public.

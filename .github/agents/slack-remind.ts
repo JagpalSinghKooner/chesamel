@@ -19,7 +19,7 @@
 // GitHub and never are. Their reminder is one plain line, with no buttons and
 // no stand-ins: only a summary's reminder lets someone stand in (decision 26).
 
-import { standInText, summaryMessage, type IntakeState, type Stage, type SummaryItem } from './slack-summary.ts';
+import { parseState, standInText, summaryMessage, type IntakeState, type Stage, type SummaryItem } from './slack-summary.ts';
 
 /** #939: the stages waiting on someone in Slack, so timed: a summary's buttons, a round of questions, an Add something's reply. */
 const TIMED: readonly Stage[] = ['summary', 'question', 'change'];
@@ -135,8 +135,9 @@ export const CANCELLED_CHANGE_MARK = '<!-- slack: late-change-cancelled -->';
  * the Requester a stand-in acted for, and `pm` (the Project Manager's login,
  * when the change's question was waiting for them) tells them it no longer does.
  */
-export function cancelledChangeComment(n: number, back: number, by: string, standInFor: string | null, pm: string | null = null): string {
-  const who = standInFor ? `${by}, standing in for ${standInFor} after the 24-hour reminder went unanswered (decision 26),` : by;
+export function cancelledChangeComment(n: number, back: number, by: string, standInFor: string | null, pm: string | null = null, why = 'after the 24-hour reminder went unanswered (decision 26)'): string {
+  // #963: `why` names the Project Manager's standing in at any time (slack-handover.ts standInWhy).
+  const who = standInFor ? `${by}, standing in for ${standInFor} ${why},` : by;
   const asked = pm ? `\n\n@${pm}, the question this change asked you no longer waits for an answer.` : '';
   return `${CANCELLED_CHANGE_MARK}\n${who} cancelled Request Summary ${n}, a late change, in Slack, so only the change is dropped: the request keeps Request Summary ${back}, confirmed before it, and its Role tickets carry on (ADR-0016 decisions 13 and 23, #944).${asked}`;
 }
@@ -200,3 +201,25 @@ export function waitExpiredComment(s: IntakeState): string {
 export function waitDroppedComment(s: IntakeState): string {
   return `${DROPPED_MARK}\n${waited(s)} on a late change, had no answer for 5 days, so only the change is dropped: the request keeps Request Summary ${s.prior!.n}, confirmed before it, and its Role tickets carry on (ADR-0016 decisions 22 and 23, #939).`;
 }
+
+// ---------------------------------------------------------------- #945: a late change waiting when the last ticket closes
+
+/**
+ * #945 (Q9 on #18): a late change still waiting in Slack, for its buttons, an
+ * answer in the thread or an Add something's reply (the timed stages). When
+ * the request's last Role ticket closes meanwhile (the record closes with it,
+ * parent-close.ts), the whole-request check waits for it (coordinatorMode,
+ * and lateHoldsCheck for the watch and a refresh), and slack-due.ts still
+ * reminds and drops it. A Project Manager's round on GitHub is never timed,
+ * so it never holds the check (nothing would ever drop it).
+ */
+export const lateWaiting = (s: IntakeState | null | undefined): boolean => !!s && !!s.late && !!s.prior && TIMED.includes(s.stage);
+/** #945: a request's body says its whole-request check waits for a late change. */
+export const lateHoldsCheck = (body: string | null | undefined): boolean => lateWaiting(parseState(body));
+
+/**
+ * #945: how far back slack-due.ts reads closed records (GitHub's `since`, by
+ * `updated_at`). The clock's start and its reminder each update the record,
+ * so one due a reminder or a drop was updated well inside this window.
+ */
+export const LATE_CLOSED_WINDOW_MS = CLOSE_AFTER_MS + 2 * 24 * HOUR_MS;
