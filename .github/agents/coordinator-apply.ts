@@ -38,7 +38,7 @@ import { copyFiles, permalinkOf, postToSlack } from './slack.ts';
 import { channelById, filesFailedText, intakePlan, movedText, parseChannels, parsePeople, parseRequest, personOf, requestBody, type IntakeAnswer, type RequestRecord } from './slack-intake.ts';
 import { REPLY, additionText, carried, ghSafe, parseState, slackSafe, summaryMessage, withState, type IntakeState } from './slack-summary.ts';
 import { attachmentsOf, gateOf, goAheadComment, lateOpenedText, latePlan, openedText, rewrittenComment, slackChildHead, stricter } from './slack-split.ts';
-import { changeMark } from '../policy/slack-approved.ts';
+import { changeMark } from './slack-approved.ts';
 import { decideAudience, questionHead } from './audience.ts';
 import { decode, render } from './run-summary.ts';
 import { blockedAnswerText, blockedReason } from './required-steps.ts';

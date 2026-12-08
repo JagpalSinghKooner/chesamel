@@ -62,7 +62,7 @@ import {
   previewStandInText,
   previewStep,
 } from './slack-approval.ts';
-import { approvalRecord, approvedBy, changeOf, pmApprovedBy, pmWait, strictOf } from '../policy/slack-approved.ts';
+import { approvalRecord, approvedBy, changeOf, pmApprovedBy, pmWait, strictOf } from './slack-approved.ts';
 import { pmOnly, type ChangedFile } from '../policy/policy.ts';
 import { receivedReply, slackPayloadProblem, slackSummary, type SlackPayload } from './slack-rules.ts';
 import { filesFailedText, parseChannels, parsePeople, parseRequest, personOf, requestBody, requestTitle, sameMessage, sameThread, slackStep, type RequestRecord } from './slack-intake.ts';
