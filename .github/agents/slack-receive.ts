@@ -36,6 +36,10 @@
 //   pull request and sends kind `fix` (chesamel-bot's token), and the
 //   request's second Needs changes adds `needs-human` to it and its open pull
 //   requests instead (slack-approval.ts).
+// - #928: the same top-level message delivered again (a re-run, or a repeat
+//   from the Worker) finds its record; while it is open with no Coordinator
+//   outcome yet (coordinator-rules.ts intakeNotStarted), kind `request` is
+//   sent again, so a dispatch that failed after the issue opened is retried.
 // - #953: once a Preview has had its 24-hour reminder (slack-due.ts), a
 //   stand-in (someone listed who has posted in the thread, or the Project
 //   Manager) may press Approve or Needs changes for the Requester; the record
@@ -63,6 +67,7 @@ import {
   previewStep,
 } from './slack-approval.ts';
 import { approvalRecord, approvedBy, changeOf, pmApprovedBy, pmWait, strictOf } from './slack-approved.ts';
+import { coordinatorRunInFlight, intakeNotStarted } from './coordinator-rules.ts';
 import { pmOnly, type ChangedFile } from '../policy/policy.ts';
 import { receivedReply, slackPayloadProblem, slackSummary, type SlackPayload } from './slack-rules.ts';
 import { filesFailedText, parseChannels, parsePeople, parseRequest, personOf, requestBody, requestTitle, sameMessage, sameThread, slackStep, type RequestRecord } from './slack-intake.ts';
@@ -85,13 +90,48 @@ async function intake(p: SlackPayload): Promise<string> {
   if (!person) return 'nothing: the member is not in people.json';
   const records = await all<Issue>(`/issues?state=all&labels=${SLACK_REQUEST}`, 1000);
   const known = records.find((i) => !i.pull_request && i.user?.login === BOT && sameMessage(parseRequest(i.body), p.slack.channel, p.slack.thread));
-  if (known) return `nothing: this message is already #${known.number}`;
+  if (known) return knownRecord(known);
   const channels = parseChannels(readFileSync('.github/policy/channels.json', 'utf8'));
   const words = p.message.replace(/\r\n/g, '\n');
   const record = { channel: p.slack.channel, thread: p.slack.thread, user: person.slack, name: person.name, files: p.slack.files, first: { channel: p.slack.channel, thread: p.slack.thread }, words };
   const issue = await post<Issue>('/issues', { title: requestTitle(record), body: requestBody(record, channels), labels: [SLACK_REQUEST] });
   await dispatch({ kind: 'request', ticket: issue.number, actor: BOT, message: `#${issue.number}: a Slack request (#920)` });
   return `opened #${issue.number} (\`${SLACK_REQUEST}\`) and asked for the Coordinator's intake`;
+}
+
+/**
+ * #928 (#272): the same message delivered again finds its record. While the
+ * Coordinator has left no outcome on it (coordinator-rules.ts
+ * intakeNotStarted), the `request` dispatch is sent again, so one that failed
+ * after the issue opened still reaches the Coordinator; otherwise nothing.
+ */
+async function knownRecord(known: Issue): Promise<string> {
+  const n = known.number;
+  const comments = known.state === 'open' ? await all<{ user: { login: string } | null; body: string | null }>(`/issues/${n}/comments`, 1000) : [];
+  const again = intakeNotStarted({ open: known.state === 'open', labels: labels(known), body: known.body, comments: comments.map((c) => ({ author: c.user?.login, body: c.body })) });
+  if (!again) return `nothing: this message is already #${n}`;
+  // A run already queued or running takes it in; a second would reply in its thread twice.
+  if (coordinatorRunInFlight(await coordinatorRuns(), n)) return `nothing: this message is already #${n}, and a Coordinator run for it is queued or running`;
+  await dispatch({ kind: 'request', ticket: n, actor: BOT, message: `#${n}: a Slack request, its intake asked for again (#928)` });
+  return `this message is already #${n}, with no Coordinator outcome yet, so its intake was asked for again (#928)`;
+}
+
+/**
+ * #928: role-coordinator.yml's latest runs, read with the job's own token
+ * (JOB_TOKEN, `actions: write`, which reads them too). Without it, none:
+ * the dispatch is then sent again on the record's facts alone.
+ */
+async function coordinatorRuns(): Promise<{ display_title: string; status: string | null }[]> {
+  const token = process.env.JOB_TOKEN ?? '';
+  if (!token) {
+    console.log('::warning::No JOB_TOKEN: the Coordinator runs in flight were not read (#928)');
+    return [];
+  }
+  const res = await fetch(`https://api.github.com/repos/${repo}/actions/workflows/role-coordinator.yml/runs?per_page=50`, {
+    headers: { authorization: `Bearer ${token}`, accept: 'application/vnd.github+json' },
+  });
+  if (!res.ok) throw new Error(`role-coordinator.yml runs: ${res.status} ${await res.text()}`);
+  return ((await res.json()) as { workflow_runs: { display_title: string; status: string | null }[] }).workflow_runs;
 }
 
 /** #921: a thread reply or a button click, on the open request whose thread it is. */
