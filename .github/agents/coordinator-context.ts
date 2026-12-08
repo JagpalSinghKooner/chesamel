@@ -47,7 +47,7 @@ const job =
   mode === 'split'
     ? `Split request #${ticket} into Role tickets, or ask the Project Manager a clarifying question first.`
     : mode === 'intake'
-      ? `Take in Slack request #${ticket}, posted in #${channelById(channels, record!.channel)?.name ?? record!.channel}: say whether it asks for a change to the website, and if it does, which Request Channels its parts belong to.`
+      ? `Take in Slack request #${ticket}, posted in #${channelById(channels, record!.channel)?.name ?? record!.channel}: say whether it asks for a change to the website, and if it does, which Request Channels its parts belong to and its next step: a clarifying question or the Request Summary (#921).`
       : `Check the finished whole of #${ticket} against its words on the Preview (${PREVIEW}, \`main\` at ${sha.slice(0, 7) || 'its latest commit'}), and answer \`match\` or \`mismatch\`.`;
 const heading = labels(issue).includes(CHANGE_REQUEST) ? 'Change Request' : labels(issue).includes(SLACK_REQUEST) ? 'Slack request' : 'Split parent';
 const requestChannels =

@@ -16,7 +16,8 @@
 // - split or mismatch with `related` (#158): one comment on each open related
 //   issue saying what the request covers, never a label, edit or blocker;
 //   a closed or missing one is named in the request's comment instead.
-// - intake (#920): a Slack request's judgement, posted to Slack (`intake()` below).
+// - intake (#920): a Slack request's judgement, posted to Slack (`intake()` below),
+//   then (#921) a clarifying question or the Request Summary (`nextStep()`).
 //
 // #322: a run that ended on the Claude usage limit waits for the reset and
 // runs again (usage-limit-github.ts) instead of `needs-human`.
@@ -31,8 +32,9 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { BOT, NEEDS_HUMAN, NEEDS_INFO, PROJECT_MANAGER, READY, SLACK_REQUEST, whichCap } from './engine.ts';
 import { copyFiles, permalinkOf, postToSlack } from './slack.ts';
-import { RECEIVED } from './slack-rules.ts';
-import { channelById, filesFailedText, intakePlan, movedText, parseChannels, parseRequest, requestBody, type IntakeAnswer } from './slack-intake.ts';
+import { channelById, filesFailedText, intakePlan, movedText, parseChannels, parseRequest, requestBody, type IntakeAnswer, type RequestRecord } from './slack-intake.ts';
+import { REPLY, ghSafe, parseState, slackSafe, summaryMessage, withState, type IntakeState } from './slack-summary.ts';
+import { decideAudience, questionHead } from './audience.ts';
 import { decode, render } from './run-summary.ts';
 import { blockedAnswerText, blockedReason } from './required-steps.ts';
 import {
@@ -57,7 +59,7 @@ import {
 import { askHead } from './audience-github.ts';
 import { waitForApiLimit, waitForLimit, waitsSoFar } from './usage-limit-github.ts';
 import { MODEL_JOBS } from './usage-limit.ts';
-import { HttpError, all, api, labels, post, type Issue } from './github.ts';
+import { HttpError, all, api, labels, post, removeLabel, type Issue } from './github.ts';
 
 const env = (k: string) => process.env[k] ?? '';
 const ticket = Number(env('TICKET'));
@@ -227,12 +229,16 @@ async function main() {
  * Slack request, applied with SLACK_BOT_TOKEN (slack.ts), as intakePlan() in
  * slack-intake.ts plans it:
  * - not a request: the one reply in its thread, then the issue closes as not planned;
- * - a request already in its strictest part's channel: "Received" in its
- *   thread, with the Coordinator's plain why, and it waits there for #921's Request Summary;
+ * - a request already in its strictest part's channel: the Coordinator's
+ *   plain why in its thread;
  * - anywhere else: reposted in that channel (first name, words quoted,
  *   attachments copied into the repost's thread, then the plain why there),
  *   the old thread linked to it ("Moved to …, carry on there", word for word),
  *   and the record's marker moved to the new thread, keeping where it was first posted.
+ * #921: then, in the request's thread, the next step (`nextStep()`): a
+ * clarifying question or the Request Summary with its three buttons. A later
+ * run (the Requester answered, or pressed Change something) posts only the
+ * next step: the request was already taken in.
  * A refused Slack or GitHub call stops the run with needs-human, naming the error.
  */
 async function intake(issue: Full, answer: IntakeAnswer, text: string) {
@@ -242,8 +248,14 @@ async function intake(issue: Full, answer: IntakeAnswer, text: string) {
   const channels = parseChannels(readFileSync('.github/policy/channels.json', 'utf8'));
   const token = env('SLACK_BOT_TOKEN');
   const name = (id: string) => channelById(channels, id)?.name ?? id;
+  const state = parseState(issue.body);
   try {
-    const plan = intakePlan(record, answer, channels, RECEIVED);
+    if (state) {
+      if (state.stage === 'confirmed' || state.stage === 'cancelled') return console.log(`#${ticket} is ${state.stage}: nothing posted`);
+      if (!answer.request) return stop(`its answer says #${ticket} isn't a request, but it was already taken in, so nothing was posted (#921).`);
+      return nextStep(issue, issue.body ?? '', record, state, answer, text, name(record.channel));
+    }
+    const plan = intakePlan(record, answer, channels);
     const parts = answer.channels.map((c) => `#${c}`).join(', ');
     if (plan.do === 'close') {
       await postToSlack(plan.reply, token);
@@ -253,8 +265,9 @@ async function intake(issue: Full, answer: IntakeAnswer, text: string) {
     }
     if (plan.do === 'take') {
       await postToSlack(plan.reply, token);
-      await comment(ticket, `${MARK.taken}\nTaken in, in #${plan.to.name} (its parts: ${parts}; ADR-0016 decision 9). It waits there for its Request Summary (#921). Its thread was told: "${quietAllMentions(plan.reply.text)}"\n\n${text}`);
-      return console.log(`#${ticket}: taken in, in #${plan.to.name}`);
+      await comment(ticket, `${MARK.taken}\nTaken in, in #${plan.to.name} (its parts: ${parts}; ADR-0016 decision 9). Its thread was told: "${quietAllMentions(plan.reply.text)}"\n\n${text}`);
+      console.log(`#${ticket}: taken in, in #${plan.to.name}`);
+      return nextStep(issue, issue.body ?? '', record, null, answer, text, plan.to.name);
     }
     const ts = await postToSlack(plan.repost, token);
     const copy = plan.files.length ? await copyFiles(plan.files, { channel: plan.to.id, thread: ts }, token) : { copied: [], failed: [] };
@@ -263,16 +276,68 @@ async function intake(issue: Full, answer: IntakeAnswer, text: string) {
     await postToSlack({ channel: plan.to.id, thread: ts, text: plan.why }, token);
     await postToSlack({ ...plan.oldThread, text: movedText(plan.to.name, await permalinkOf(plan.to.id, ts, token)) }, token);
     const from = name(record.channel);
-    await post(`/issues/${ticket}`, { body: requestBody({ ...record, channel: plan.to.id, thread: ts }, channels) }, 'PATCH');
+    const moved = { ...record, channel: plan.to.id, thread: ts };
+    const body = requestBody(moved, channels);
+    await post(`/issues/${ticket}`, { body }, 'PATCH');
     const failed = copy.failed.map((f) => `- \`${f.file}\`: ${quietAllMentions(f.why)}`);
     await comment(
       ticket,
       `${MARK.moved}\nMoved from #${from} to #${plan.to.name} (its parts: ${parts}; ADR-0016 decisions 8 and 9): reposted there, and the old thread links to it. The conversation carries on only in the new thread, which was told why: "${quietAllMentions(plan.why)}".${record.files.length ? `\n\nAttachments: ${copy.copied.length} of ${record.files.length} copied.${failed.length ? ` Not copied, so the new thread asks for them again:\n\n${failed.join('\n')}` : ''}` : ''}\n\n${text}`,
     );
     console.log(`#${ticket}: moved from #${from} to #${plan.to.name}`);
+    return nextStep(issue, body, moved, null, answer, text, plan.to.name);
   } catch (e) {
     return stop(`applying the intake failed (a Slack or GitHub call): ${quietAllMentions(e instanceof Error ? e.message : String(e))}`);
   }
+}
+
+/**
+ * #921 (decisions 14 and 19 to 21): the request's next step, in its thread.
+ * The issue's state section is written first, so a click on the new
+ * summary's buttons never finds an older state.
+ * - a question for the Requester: posted in the thread, `needs-info` on the
+ *   issue; their reply there restarts the Coordinator (Q2 on #18);
+ * - a question for the Project Manager (or a Requester question that isn't in
+ *   plain words, audience.ts): on the issue with `needs-info`, @mentioning
+ *   them, until #865; the thread is told it waits for them;
+ * - a Request Summary: "Here's what I'll do:", its lines and the three
+ *   buttons, numbered one more than the last; kept on the issue beside the
+ *   original words. No Role ticket opens until it is confirmed.
+ */
+async function nextStep(issue: Full, body: string, record: RequestRecord, state: IntakeState | null, answer: IntakeAnswer, text: string, channel: string) {
+  const token = env('SLACK_BOT_TOKEN');
+  const here = { channel: record.channel, thread: record.thread };
+  const n = state?.n ?? 0;
+  const items = state?.items ?? [];
+  if (answer.question) {
+    const d = decideAudience(answer.question.audience, answer.question.text, true);
+    await post(`/issues/${ticket}`, { body: withState(body, { stage: d.audience === 'requester' ? 'question' : 'pm-question', n, items }) }, 'PATCH');
+    await post(`/issues/${ticket}/labels`, { labels: [NEEDS_INFO] });
+    if (d.audience === 'requester') {
+      await postToSlack({ ...here, text: slackSafe(answer.question.text) }, token);
+      await comment(
+        ticket,
+        `${MARK.slackQuestion}\n**Question for the Requester, asked in Slack** (#921)\n\nAsked in the request's thread in #${channel}: "${ghSafe(answer.question.text)}"\n\nTheir reply there is copied here and restarts the Coordinator (Q2 on #18).\n\n${text}`,
+      );
+      return console.log(`#${ticket}: asked the Requester in #${channel}`);
+    }
+    await postToSlack({ ...here, text: REPLY.pmQuestion }, token);
+    await comment(
+      ticket,
+      `${MARK.slackQuestion}\n${questionHead(d)}\n\n@${PROJECT_MANAGER}, a question before this Slack request's Request Summary:\n\n${quietMentions(answer.question.text.trim())}\n\nAnswer here from your own account; that restarts the Coordinator. Its thread in #${channel} was told it waits for you.\n\n${text}`,
+    );
+    return console.log(`#${ticket}: asked the Project Manager`);
+  }
+  const m = n + 1;
+  const summaryItems = answer.requestSummary!;
+  await post(`/issues/${ticket}`, { body: withState(body, { stage: 'summary', n: m, items: summaryItems }) }, 'PATCH');
+  if (labels(issue).includes(NEEDS_INFO)) await removeLabel(ticket, NEEDS_INFO);
+  await postToSlack({ ...here, ...summaryMessage(ticket, m, summaryItems) }, token);
+  await comment(
+    ticket,
+    `${MARK.summary}\nRequest Summary ${m} posted in its thread in #${channel}, with Confirm, Change something and Cancel request (ADR-0016 decisions 19 to 21). It is kept in this issue's body; no Role ticket opens until it is confirmed.\n\n${text}`,
+  );
+  console.log(`#${ticket}: Request Summary ${m} posted`);
 }
 
 await main();

@@ -27,7 +27,10 @@ name: Site Agents dispatcher
 #   issue as chesamel-bot and sends kind `request` for it (chesamel-bot's
 #   token, so this workflow runs again as chesamel-bot and the `event` job
 #   starts the Coordinator's `intake`); a new message elsewhere (#web-pm) gets
-#   "Received" with SLACK_BOT_TOKEN. The other three jobs never run on
+#   "Received" with SLACK_BOT_TOKEN. Since #921 a thread reply or button
+#   click from a request's Requester is acted on here (Confirm, Change
+#   something, cancel), or copied onto the issue, sending kind `slack-restart`
+#   when it answers a question. The other three jobs never run on
 #   anything chesamel-slack sends, whatever its payload's actor says, so the
 #   Worker's key can start nothing else.
 

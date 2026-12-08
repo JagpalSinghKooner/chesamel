@@ -14,6 +14,7 @@
 // the channel first posted in.
 
 import { SLACK_REQUEST } from './engine.ts';
+import { QUESTION_MAX, summaryItemsProblems, type SummaryItem } from './slack-summary.ts';
 
 export { SLACK_REQUEST };
 
@@ -87,7 +88,8 @@ export const personOf = (people: Person[], slack: string) => people.find((p) => 
  * What the `slack` job does with one message (#920):
  * - `intake`: a new top-level message in a Request Channel opens a slack-request issue;
  * - `received`: a new top-level message anywhere else (#web-pm, which #865 handles) keeps #863's "Received";
- * - `record`: a thread reply or a button click is only recorded, for (b) and (d) to act on.
+ * - `record`: a thread reply or a button click; since #921 the job finds its
+ *   request by the thread and acts on it (slack-summary.ts threadStep).
  */
 export function slackStep(p: { slack: { channel: string; reply: boolean; action?: unknown } }, channels: Channel[]): 'intake' | 'received' | 'record' {
   if (p.slack.reply || p.slack.action) return 'record';
@@ -178,6 +180,9 @@ export function parseRequest(body: string | null | undefined): RequestRecord | n
   return { channel: q.channel, thread: q.thread, user: q.user, name: q.name, files: q.files, first: { channel: f.channel, thread: f.thread }, words: lines.slice(open + 1, close).join('\n') };
 }
 
+/** #921: the record a thread reply or button click belongs to: where its thread lives now (after any move). */
+export const sameThread = (r: RequestRecord | null, channel: string, thread: string) => !!r && r.channel === channel && r.thread === thread;
+
 /** The same Slack message already has a record (any state): the `slack` job never opens a second. */
 export const sameMessage = (r: RequestRecord | null, channel: string, thread: string) => !!r && r.first.channel === channel && r.first.thread === thread;
 
@@ -247,11 +252,6 @@ export function whyText(why: string): string {
   return slackEscape(why.replace(/\s+/g, ' ').trim()).replace(/@/g, '@⁠');
 }
 
-/** A request taken in where it was posted: "Received", then why it stays in that channel. */
-export function receivedText(received: string, why: string): string {
-  return `${received}. ${whyText(why)}`;
-}
-
 /** An attachment the move couldn't copy: asked for again in the new thread. */
 export function filesFailedText(n: number): string {
   return n === 1 ? "Couldn't copy 1 attachment here, please post it again in this thread" : `Couldn't copy ${n} attachments here, please post them again in this thread`;
@@ -268,7 +268,8 @@ export interface ThreadReply {
  * What the apply step does with the Coordinator's `intake` answer (decisions
  * 8, 9 and 11), before any call:
  * - `close`: the one reply in the request's thread, then the issue closes as not planned;
- * - `take`: "Received" in its thread, with the Coordinator's plain `why`; it stays where it is;
+ * - `take`: the Coordinator's plain `why` in its thread; it stays where it is
+ *   (#921: no "Received", the question or Request Summary follows it);
  * - `move`: the repost (a new top-level message in `to`), then its thread gets
  *   the copied attachments and the Coordinator's plain `why` (`why`, posted in
  *   the new thread), and the old thread gets "Moved to …", word for word, once
@@ -279,12 +280,12 @@ export type IntakePlan =
   | { do: 'take'; to: Channel; reply: ThreadReply }
   | { do: 'move'; from: Channel | null; to: Channel; repost: { channel: string; text: string }; files: string[]; why: string; oldThread: { channel: string; thread: string } };
 
-export function intakePlan(record: RequestRecord, answer: IntakeAnswer, channels: Channel[], received: string): IntakePlan {
+export function intakePlan(record: RequestRecord, answer: IntakeAnswer, channels: Channel[]): IntakePlan {
   const here = { channel: record.channel, thread: record.thread };
   if (!answer.request) return { do: 'close', reply: { ...here, text: NOT_A_REQUEST }, stateReason: 'not_planned' };
   if (!answer.why?.trim()) throw new Error('a request carries its why');
   const r = route(record.channel, answer.channels, channels);
-  if (r.do === 'take') return { do: 'take', to: r.to, reply: { ...here, text: receivedText(received, answer.why) } };
+  if (r.do === 'take') return { do: 'take', to: r.to, reply: { ...here, text: whyText(answer.why) } };
   const from = channelById(channels, record.channel);
   return {
     do: 'move',
@@ -304,11 +305,18 @@ export function intakePlan(record: RequestRecord, answer: IntakeAnswer, channels
  * its parts belong to, and (a request only) `why`: plain words for the
  * Requester on why it stays in, or moves to, its strictest part's channel
  * (decision 8, "the thread says why in plain words").
+ *
+ * #921 (decisions 14 and 19): a request also carries exactly one next step,
+ * `question` (a clarifying question, for the Requester in its thread or for
+ * the Project Manager on GitHub) or `requestSummary` (the Request Summary's
+ * lines: which page, what changes, what stays the same).
  */
 export interface IntakeAnswer {
   request: boolean;
   channels: RequestChannelName[];
   why?: string;
+  question?: { audience: 'requester' | 'project-manager'; text: string };
+  requestSummary?: SummaryItem[];
 }
 
 /** What is wrong with an answer's `intake` field, if anything. */
@@ -316,7 +324,7 @@ export function intakeProblems(v: unknown): string[] {
   if (!v || typeof v !== 'object' || Array.isArray(v)) return ['intake must be an object'];
   const q = v as Record<string, unknown>;
   const problems: string[] = [];
-  const extra = Object.keys(q).filter((k) => !['request', 'channels', 'why'].includes(k));
+  const extra = Object.keys(q).filter((k) => !['request', 'channels', 'why', 'question', 'requestSummary'].includes(k));
   if (extra.length) problems.push(`intake: unknown fields ${extra.join(', ')}`);
   if (typeof q.request !== 'boolean') problems.push('intake.request must be true or false');
   if (q.request === true && (typeof q.why !== 'string' || !q.why.trim())) problems.push('a request says why, in plain words, in intake.why');
@@ -328,5 +336,24 @@ export function intakeProblems(v: unknown): string[] {
   if (new Set(q.channels).size !== q.channels.length) problems.push('intake.channels: a channel listed twice');
   if (q.request === true && !q.channels.length) problems.push('a request names the Request Channel of each of its parts');
   if (q.request === false && q.channels.length) problems.push('not a request: intake.channels must be empty');
+  // #921: a request's next step, exactly one; not a request has none.
+  const asks = q.question !== undefined;
+  const sums = q.requestSummary !== undefined;
+  if (q.request === false && (asks || sums)) problems.push('not a request: no intake.question or intake.requestSummary');
+  if (q.request === true && asks === sums) problems.push('a request carries exactly one of intake.question and intake.requestSummary');
+  if (asks) problems.push(...questionProblems(q.question));
+  if (sums) problems.push(...summaryItemsProblems(q.requestSummary));
+  return problems;
+}
+
+/** #921: what is wrong with an intake question, if anything. */
+function questionProblems(v: unknown): string[] {
+  if (!v || typeof v !== 'object' || Array.isArray(v)) return ['intake.question must be an object'];
+  const q = v as Record<string, unknown>;
+  const problems: string[] = [];
+  const extra = Object.keys(q).filter((k) => !['audience', 'text'].includes(k));
+  if (extra.length) problems.push(`intake.question: unknown fields ${extra.join(', ')}`);
+  if (q.audience !== 'requester' && q.audience !== 'project-manager') problems.push('intake.question.audience must be requester or project-manager');
+  if (typeof q.text !== 'string' || !q.text.trim() || q.text.length > QUESTION_MAX) problems.push(`intake.question.text must be 1 to ${QUESTION_MAX} characters`);
   return problems;
 }

@@ -19,7 +19,6 @@ import {
   parseChannels,
   parsePeople,
   parseRequest,
-  receivedText,
   repostText,
   requestBody,
   requestTitle,
@@ -36,7 +35,9 @@ import { BOT, PROJECT_MANAGER, SLACK_REQUEST } from '../.github/agents/engine.ts
 import { closeMerged, duplicateSkip, gateSkip, type IssueFacts } from '../.github/agents/watch-rules.ts';
 import { WAITING_WORKFLOWS } from '../.github/agents/usage-limit.ts';
 import { JOBS } from '../.github/agents/apps.ts';
-import { RECEIVED } from '../.github/agents/slack-rules.ts';
+
+/** #921: a request carries one next step; these tests are about routing, so a one-line Request Summary. */
+const NEXT = { requestSummary: [{ page: 'Home page', change: 'The hero heading changes.', same: 'Everything else.' }] };
 
 const CHANNELS = parseChannels(readFileSync('.github/policy/channels.json', 'utf8'));
 const PEOPLE = parsePeople(readFileSync('.github/policy/people.json', 'utf8'));
@@ -206,7 +207,7 @@ test.describe("the Coordinator's intake answer (#920)", () => {
   const answer = (intake: unknown, action = 'intake', tickets: unknown[] = []) => JSON.stringify({ action, summary: 'Asks to change the hero heading.', tickets, intake });
 
   test('mode intake takes only action intake, with its judgement and no tickets', () => {
-    expect(parseOutput(answer({ request: true, channels: ['web-content'], why: WHY }), 'intake', [])).toMatchObject({ ok: true, output: { intake: { request: true, why: WHY } } });
+    expect(parseOutput(answer({ request: true, channels: ['web-content'], why: WHY, ...NEXT }), 'intake', [])).toMatchObject({ ok: true, output: { intake: { request: true, why: WHY } } });
     expect(parseOutput(answer({ request: false, channels: [] }), 'intake', [])).toMatchObject({ ok: true });
     expect(parseOutput(answer(undefined), 'intake', [])).toMatchObject({ ok: false });
     expect(parseOutput(JSON.stringify({ action: 'ask', summary: 'Which page?', tickets: [] }), 'intake', [])).toMatchObject({ ok: false });
@@ -214,19 +215,19 @@ test.describe("the Coordinator's intake answer (#920)", () => {
   });
 
   test('a request names at least one Request Channel; not a request names none', () => {
-    expect(intakeProblems({ request: true, channels: [], why: WHY })).toEqual(['a request names the Request Channel of each of its parts']);
+    expect(intakeProblems({ request: true, channels: [], why: WHY, ...NEXT })).toEqual(['a request names the Request Channel of each of its parts']);
     expect(intakeProblems({ request: false, channels: ['web-content'] })).toEqual(['not a request: intake.channels must be empty']);
-    expect(intakeProblems({ request: true, channels: ['web-pm'], why: WHY })[0]).toMatch(/isn't a Request Channel/);
-    expect(intakeProblems({ request: true, channels: ['web-seo', 'web-seo'], why: WHY })[0]).toMatch(/listed twice/);
+    expect(intakeProblems({ request: true, channels: ['web-pm'], why: WHY, ...NEXT })[0]).toMatch(/isn't a Request Channel/);
+    expect(intakeProblems({ request: true, channels: ['web-seo', 'web-seo'], why: WHY, ...NEXT })[0]).toMatch(/listed twice/);
     expect(intakeProblems({ request: 'yes', channels: [] })[0]).toMatch(/true or false/);
-    expect(intakeProblems({ request: true, channels: ['web-seo'], why: WHY, extra: 1 })[0]).toMatch(/unknown fields/);
+    expect(intakeProblems({ request: true, channels: ['web-seo'], why: WHY, ...NEXT, extra: 1 })[0]).toMatch(/unknown fields/);
   });
 
   test('a request says why in plain words (decision 8); not a request has no why, its one reply is fixed', () => {
-    expect(intakeProblems({ request: true, channels: ['web-design'], why: WHY })).toEqual([]);
-    expect(intakeProblems({ request: true, channels: ['web-design'] })).toEqual(['a request says why, in plain words, in intake.why']);
-    expect(intakeProblems({ request: true, channels: ['web-design'], why: '  ' })).toEqual(['a request says why, in plain words, in intake.why']);
-    expect(intakeProblems({ request: true, channels: ['web-design'], why: 'x'.repeat(WHY_MAX + 1) })).toEqual([`intake.why is over ${WHY_MAX} characters`]);
+    expect(intakeProblems({ request: true, channels: ['web-design'], why: WHY, ...NEXT })).toEqual([]);
+    expect(intakeProblems({ request: true, channels: ['web-design'], ...NEXT })).toEqual(['a request says why, in plain words, in intake.why']);
+    expect(intakeProblems({ request: true, channels: ['web-design'], why: '  ', ...NEXT })).toEqual(['a request says why, in plain words, in intake.why']);
+    expect(intakeProblems({ request: true, channels: ['web-design'], why: 'x'.repeat(WHY_MAX + 1), ...NEXT })).toEqual([`intake.why is over ${WHY_MAX} characters`]);
     expect(intakeProblems({ request: false, channels: [], why: WHY })).toEqual(['not a request: no intake.why (its one reply is fixed, decision 11)']);
     const schema = JSON.parse(readFileSync('.github/agents/coordinator-output.schema.json', 'utf8'));
     expect(schema.properties.intake.properties.why).toEqual({ type: 'string', minLength: 1, maxLength: WHY_MAX });
@@ -250,25 +251,25 @@ test.describe('what the apply step does (#920, ADR-0016 decisions 8 and 11)', ()
   test('not a request: the one reply in its thread, then the issue closes as not planned', () => {
     const r = record();
     expect(NOT_A_REQUEST).toBe('This channel is for website requests, nothing started');
-    expect(intakePlan(r, { request: false, channels: [] }, CHANNELS, RECEIVED)).toEqual({
+    expect(intakePlan(r, { request: false, channels: [] }, CHANNELS)).toEqual({
       do: 'close',
       reply: { channel: r.channel, thread: r.thread, text: NOT_A_REQUEST },
       stateReason: 'not_planned',
     });
   });
 
-  test('a request in its strictest channel gets "Received" in its thread, with why it stays there', () => {
+  test('a request in its strictest channel gets why it stays there in its thread, no "Received" (#921)', () => {
     const r = record();
     const why = 'Changing the words on a page is a content change, so it stays in #web-content.';
-    expect(intakePlan(r, { request: true, channels: ['web-content', 'web-fixes'], why }, CHANNELS, RECEIVED)).toMatchObject({
+    expect(intakePlan(r, { request: true, channels: ['web-content', 'web-fixes'], why, ...NEXT }, CHANNELS)).toMatchObject({
       do: 'take',
-      reply: { channel: r.channel, thread: r.thread, text: `Received. ${why}` },
+      reply: { channel: r.channel, thread: r.thread, text: why },
     });
   });
 
   test('a misplaced request is reposted in the strictest channel with the first name and the words quoted, attachments included, and its new thread says why', () => {
     const r = record({ files: ['F0FILE1'], words: 'Make the hero blue\n\nand change its words' });
-    const plan = intakePlan(r, { request: true, channels: ['web-content', 'web-design'], why: WHY }, CHANNELS, RECEIVED);
+    const plan = intakePlan(r, { request: true, channels: ['web-content', 'web-design'], why: WHY, ...NEXT }, CHANNELS);
     expect(plan).toEqual({
       do: 'move',
       from: CHANNELS.find((c) => c.name === 'web-content'),
@@ -282,8 +283,7 @@ test.describe('what the apply step does (#920, ADR-0016 decisions 8 and 11)', ()
 
   test("the why is one line with mentions quieted, and a request without one isn't planned", () => {
     expect(whyText('Hi <@U0CQALB9XJM> and <!here>,\n  see @channel & co')).toBe('Hi &lt;@⁠U0CQALB9XJM&gt; and &lt;!here&gt;, see @⁠channel &amp; co');
-    expect(receivedText(RECEIVED, 'It is a fix.')).toBe('Received. It is a fix.');
-    expect(() => intakePlan(record(), { request: true, channels: ['web-content'] }, CHANNELS, RECEIVED)).toThrow(/why/);
+    expect(() => intakePlan(record(), { request: true, channels: ['web-content'] }, CHANNELS)).toThrow(/why/);
   });
 
   test('the apply step posts the why in the new thread before the old thread\'s "Moved to …", which stays word for word', () => {
