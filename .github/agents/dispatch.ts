@@ -22,6 +22,7 @@ import {
   NEEDS_HUMAN,
   NEEDS_INFO,
   PAUSED,
+  PROJECT_MANAGER,
   READY,
   RESTART_WAITING,
   SLACK_REQUEST,
@@ -32,7 +33,6 @@ import {
   plan,
   restartsOnResume,
   prRole,
-  readNeededBlockers,
   roleTitle,
   roleWorkflow,
   ticketOf,
@@ -46,6 +46,9 @@ import { parseState } from './slack-summary.ts';
 import { HttpError, all, api, labels, openBlockers, post, removeLabel, type Issue } from './github.ts';
 // The one hold rule (#218), shared with the Policy check: dispatcher.yml checks out .github/policy too.
 import { readHold, type Hold } from '../policy/hold.ts';
+// #962: nothing outside the Slack chain starts; the rule is shared with the Policy check.
+import { CHAIN_MARK, chainComment, chainProblem, isSlackParent } from '../policy/slack-chain.ts';
+import { planInChain } from './slack-chain-start.ts';
 
 const dryRun = !!process.env.DRY_RUN;
 const event = JSON.parse(readFileSync(process.env.GITHUB_EVENT_PATH ?? '', 'utf8')) as { client_payload?: Payload };
@@ -329,6 +332,33 @@ async function resume(workflows: Set<string>) {
   if (!waited) say('Resume: no restart waited');
 }
 
+/**
+ * #962 (ADR-0016 decision 30, Q21): the ticket's parent is labelled
+ * `slack-request` and isn't confirmed with That's everything, start
+ * (.github/policy/slack-chain.ts), or null. REST's `/issues/{n}/parent`
+ * answers 404 only when there is no parent (#249); any other error fails the
+ * fill, so nothing starts unchecked.
+ */
+async function outsideChain(n: number): Promise<{ request: number; problem: string } | null> {
+  const parent = await api<Issue>(`/issues/${n}/parent`).catch((e: HttpError) => {
+    if (e.status === 404) return null;
+    throw e;
+  });
+  if (!parent || !isSlackParent(labels(parent))) return null;
+  const problem = chainProblem({ labels: labels(parent), author: parent.user?.login ?? '', body: parent.body });
+  return problem ? { request: parent.number, problem } : null;
+}
+
+/** #962: `needs-human` and a comment @mentioning the Project Manager (unless it is already the newest), so the ticket waits for them. */
+async function holdOutsideChain(n: number, request: number, problem: string) {
+  say(`#${n} is outside the Slack chain (#${request}: ${problem}): ${NEEDS_HUMAN}, for the Project Manager (#962)`);
+  if (dryRun) return;
+  await post(`/issues/${n}/labels`, { labels: [NEEDS_HUMAN] });
+  const comments = await all<{ body: string | null }>(`/issues/${n}/comments`, 1000);
+  // Once per hold: again after the Project Manager took it off while the request was still outside the chain.
+  if (!(comments.at(-1)?.body ?? '').includes(CHAIN_MARK)) await post(`/issues/${n}/comments`, { body: chainComment({ request, problem, pm: PROJECT_MANAGER, where: 'start' }) });
+}
+
 async function fill(workflows: Set<string>, preferred: number | null) {
   const red = await productionRed();
   if (red) {
@@ -345,8 +375,9 @@ async function fill(workflows: Set<string>, preferred: number | null) {
   const byNumber = new Map<number, Issue>([...ready, ...flying].map((i) => [i.number, i]));
   const tickets: Ticket[] = [...byNumber.values()].map((i) => ({ number: i.number, open: i.state === 'open', author: i.user?.login ?? '', labels: labels(i), openBlockers: [] }));
   // #677: blockers only for frontier candidates whose lane still has a slot, stopping once the slots are full.
-  await readNeededBlockers(tickets, workflows, preferred, openBlockers);
-  const p = plan(tickets, workflows, preferred);
+  // #962: a Slack request's ticket outside the chain goes to the Project Manager, and its slot to the next.
+  const { plan: p, outside } = await planInChain({ tickets, workflows, preferred, blockersOf: openBlockers, outsideChain });
+  for (const o of outside) await holdOutsideChain(o.ticket, o.request, o.problem);
   say(`In flight: ${p.inFlight.map((n) => `#${n}`).join(', ') || 'none'}`);
   for (const s of p.skipped) say(`Skipped #${s.ticket}: ${s.reason}`);
   if (!p.start.length) say('Nothing to start');
