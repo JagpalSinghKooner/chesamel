@@ -410,13 +410,16 @@ export const isCancel = (text: string) => /^\s*cancel\s*[.!]*\s*$/i.test(text);
  * - `cancel`: the button or a typed "cancel" (decision 13, Q45);
  * - `needs-changes` (#952): the Requester's typed reply after Needs changes on
  *   a Preview (the state's `changes`): copied onto the request and the pull
- *   request, and sent back to its Role unless `escalated`.
+ *   request, and sent back to its Role unless `escalated`;
  * - `answer` (#936, decision 14 on #18): the Requester's typed reply while
  *   Role tickets wait on their question (`asking`, asked in this thread by
  *   slack-progress.ts): copied onto each of those tickets, each restarted
  *   (kind `slack-restart`), before any late-change judging. A request's
  *   tickets all belong to this one thread, so the reply answers only this
- *   request's questions.
+ *   request's questions;
+ * - `too-early` (#941): a listed person pressed one of the waiting summary's
+ *   buttons before its 24-hour reminder, so they may not stand in yet: a
+ *   private note (`tooEarlyText()`), nothing else.
  * A reaction never reaches here, and a typed "ok" is only copied (decision 19).
  */
 export type ThreadStep =
@@ -428,7 +431,23 @@ export type ThreadStep =
   | { do: 'change'; n: number; standIn?: boolean }
   | { do: 'cancel'; standIn?: boolean }
   | { do: 'needs-changes'; pr: number; sha: string; escalated: boolean; standIn?: boolean }
-  | { do: 'answer'; tickets: number[] };
+  | { do: 'answer'; tickets: number[] }
+  | { do: 'too-early' };
+
+/** #941 (the Project Manager's answer, Q7), word for word: the private note for a press before the 24-hour reminder. */
+export const tooEarlyText = (name: string) => `Only ${slackSafe(name)} can confirm this for now; you can stand in after the 24-hour reminder.`;
+
+/**
+ * #941: a press on one of the waiting Request Summary's buttons (its own
+ * request and number, stage `summary`) before its 24-hour reminder has gone
+ * out, so nobody but the Requester may answer it yet. Not the `change` stage
+ * (Add something pressed): no reminder ever comes there (slack-remind.ts
+ * dueStep), so the note's promise would be false.
+ */
+function beforeReminder(action: { id: string; value: string }, issue: number, s: IntakeState | null): boolean {
+  const a = parseAction(action);
+  return !!a && !!s && a.issue === issue && a.n === s.n && s.stage === 'summary' && !s.reminded;
+}
 
 /** A Project Manager in people.json (ADR-0016 decision 6): they may stand in without having posted in the thread. */
 export const PM_KIND = 'Project Manager';
@@ -492,6 +511,8 @@ export function threadStep(p: {
   if (p.user !== p.requester && !standIn) {
     const listed = people.some((x) => x.slack === p.user);
     const isNew = !!p.state && !(p.state.posted ?? []).includes(p.user);
+    // #941: a listed person's press before they may stand in is told why, privately (`too-early`).
+    if (listed && p.action && beforeReminder(p.action, p.issue, p.state)) return { do: 'too-early' };
     // #924 (decision 25): a listed person's addition is folded into a revised Request Summary, before or after it is confirmed.
     if (listed && (lateJudged || (!p.action && !isCancel(p.text) && p.state?.stage === 'summary'))) return { do: 'copy', restart: true, judge: true, ...(isNew ? { posted: true as const } : {}) };
     // #923: a typed reply from someone listed counts as having posted in the thread (decision 26).

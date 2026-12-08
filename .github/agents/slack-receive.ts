@@ -86,7 +86,7 @@ import { coordinatorRunInFlight, intakeNotStarted } from './coordinator-rules.ts
 import { pmOnly, type ChangedFile } from '../policy/policy.ts';
 import { receivedReply, slackPayloadProblem, slackSummary, type SlackPayload } from './slack-rules.ts';
 import { closedRecordQuery, filesFailedText, parseChannels, parsePeople, parseRequest, personOf, requestBody, requestTitle, sameMessage, sameThread, slackStep, type RequestRecord } from './slack-intake.ts';
-import { PM_KIND, REPLY, cancelPlan, cancelReply, carried, parseState, replyComment, standInText, threadStep, ticketsWithOpenPulls, withState, type IntakeState } from './slack-summary.ts';
+import { PM_KIND, REPLY, cancelPlan, cancelReply, carried, parseState, replyComment, standInText, threadStep, ticketsWithOpenPulls, tooEarlyText, withState, type IntakeState } from './slack-summary.ts';
 import { ATTACHMENTS_BRANCH, SKIP_PAGES, attachmentPlan, attachmentUrl, attachmentsOf, liveRequest, tooBigText, withAttachments, type KeptAttachments } from './slack-split.ts';
 import { HttpError, all, api, dispatch, labels, post, repo, type Issue } from './github.ts';
 
@@ -262,6 +262,10 @@ async function thread(p: SlackPayload): Promise<string> {
       }
       return `#${n}: copied the Requester's answer onto ${step.tickets.map((t) => `#${t}`).join(', ')} and restarted ${step.tickets.length === 1 ? 'it' : 'them'} (slack-restart, #936)`;
     }
+    case 'too-early':
+      // #941: a listed person pressed before the 24-hour reminder; only they see why nothing happened.
+      await postPrivately({ ...here, user: p.slack.user, text: tooEarlyText(record.name) }, slackToken);
+      return `#${n}: told ${p.slack.user} privately that only ${record.name} can confirm it before the 24-hour reminder (#941)`;
     case 'copy': {
       // #924: a reply to judge names its writer in the state first (and notes them as having posted), so the intake knows whose it is.
       const writer = step.judge ? (personOf(people, p.slack.user)?.name ?? p.slack.user) : actor;
