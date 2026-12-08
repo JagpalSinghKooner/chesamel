@@ -151,9 +151,9 @@ test.describe('stand-ins on a Preview (decision 26)', () => {
   test("the Project Manager after the reminder stands in on a content change, and counts as both on a design change", () => {
     expect(step({ user: 'UPM', pr: { ...pr, reminded: true } })).toEqual({ do: 'approve', pr: 77, sha: SHA, as: ['requester'], standIn: true });
     expect(step({ user: 'UPM', pr: { ...pr, reminded: true, needsPm: true } })).toEqual({ do: 'approve', pr: 77, sha: SHA, as: ['requester', 'project-manager'], standIn: true });
-    // Before the reminder, as #951: their own Approve on a design change, the private note on a content one.
-    expect(step({ user: 'UPM', pr: { ...pr, needsPm: true } })).toEqual({ do: 'approve', pr: 77, sha: SHA, as: ['project-manager'] });
-    expect(step({ user: 'UPM' })).toEqual({ do: 'private', text: onlyText('Sam') });
+    // #963 (decision 32): before the reminder too, the Project Manager stands in at any time.
+    expect(step({ user: 'UPM', pr: { ...pr, needsPm: true } })).toEqual({ do: 'approve', pr: 77, sha: SHA, as: ['requester', 'project-manager'], standIn: true });
+    expect(step({ user: 'UPM' })).toEqual({ do: 'approve', pr: 77, sha: SHA, as: ['requester'], standIn: true });
     // The Requester's Approve already recorded: the Project Manager's press is only their own, with no stand-in.
     expect(step({ user: 'UPM', pr: { ...pr, reminded: true, needsPm: true, approved: true } })).toEqual({ do: 'approve', pr: 77, sha: SHA, as: ['project-manager'] });
   });
