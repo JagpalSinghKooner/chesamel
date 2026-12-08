@@ -61,6 +61,9 @@ export const PM_ACTION = {
   approve: 'web_pm_approve',
   lessonApprove: 'web_pm_lesson_approve',
   lessonReject: 'web_pm_lesson_reject',
+  // #972: the weekly skills update check's Update and Skip (skills-update.ts).
+  skillsUpdate: 'web_pm_skills_update',
+  skillsSkip: 'web_pm_skills_skip',
 } as const;
 
 /** The #web-pm channel, from channels.json (kind `project-manager`), or null. */
