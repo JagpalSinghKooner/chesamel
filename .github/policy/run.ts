@@ -42,7 +42,7 @@ import { isContentFile, ticketOf, type ScopeInput, type Scopes } from './scope.t
 import { withRetry, withRetryUnlessApplied } from './retry.ts';
 import { lastPosted, samePosted, waitsOnReview, type PostedCheck } from './reuse.ts';
 import { fetchWithLimit } from './rate-limit.ts';
-import { approvedBy, isSlackRequest } from './slack-approved.ts';
+import { approvedBy, changeOf, isSlackRequest, pmApprovedBy, pmWait, strictOf } from './slack-approved.ts';
 // #466: fetchWithLimit() counts every attempt for the run's summary line, each retry included.
 import { printCallCountAtExit } from './call-count.ts';
 
@@ -120,9 +120,11 @@ interface Pull {
 
 const [owner, name] = repo.split('/');
 // #950: the parent's number and author too, for a Slack request (slackApproval below).
+// #951: and its body (the request's `strict`), beside the ticket's own body (its change kind), read only by issueParent().
 const PARENT = 'parent { number author { __typename login } labels(first: 50) { nodes { name } } }';
-type Parent = { number?: number; author?: { __typename?: string; login: string } | null; labels: { nodes: { name: string }[] } };
-type Labelled = { parent: Parent | null } | null;
+const PARENT_WITH_BODY = 'body parent { number body author { __typename login } labels(first: 50) { nodes { name } } }';
+type Parent = { number?: number; body?: string | null; author?: { __typename?: string; login: string } | null; labels: { nodes: { name: string }[] } };
+type Labelled = { body?: string | null; parent: Parent | null } | null;
 const isRequestParent = (i: Labelled) => !!i?.parent?.labels.nodes.some((l) => l.name === 'change-request');
 
 /**
@@ -137,7 +139,7 @@ function issueParent(n: number): Promise<Labelled> {
     parents.set(
       n,
       graphql<{ repository: { issue: Labelled } }>(
-        `query($owner: String!, $name: String!, $n: Int!) { repository(owner: $owner, name: $name) { issue(number: $n) { ${PARENT} } } }`,
+        `query($owner: String!, $name: String!, $n: Int!) { repository(owner: $owner, name: $name) { issue(number: $n) { ${PARENT_WITH_BODY} } } }`,
         { owner, name, n },
       ).then((d) => d?.repository?.issue ?? null),
     );
@@ -194,11 +196,18 @@ async function roleScope(pr: Pull, files: ChangedFile[], mergeBase: () => Promis
 async function slackApproval(pr: Pull): Promise<PolicyInput['slack']> {
   const { ticket } = ticketOf(pr.body ?? '', pr.head.ref);
   if (ticket === null) return null;
-  const parent = (await issueParent(ticket))?.parent ?? null;
+  const issue = await issueParent(ticket);
+  const parent = issue?.parent ?? null;
   const author = parent?.author?.__typename === 'Bot' ? `${parent.author.login}[bot]` : (parent?.author?.login ?? '');
   if (!parent?.number || !isSlackRequest({ labels: parent.labels.nodes.map((l) => l.name), author })) return null;
   const comments = await all<{ user: { login: string } | null; body: string | null }>(`/repos/${repo}/issues/${number}/comments`, 1000);
-  return { request: parent.number, approvedBy: approvedBy(comments, pr.head.sha) };
+  // #951 (Q2 on #19): the ticket's change kind and the request's `strict` decide whether the Project Manager's Approve is needed too.
+  const pm = pmWait({ change: changeOf(issue?.body), strict: strictOf(parent.body) });
+  return {
+    request: parent.number,
+    approvedBy: approvedBy(comments, pr.head.sha),
+    ...(pm.needed ? { pm: { approvedBy: pmApprovedBy(comments, pr.head.sha), kinds: pm.kinds } } : {}),
+  };
 }
 
 /** #676: the head's check runs as headChecks() read them, with their output; null when it didn't read them. */
