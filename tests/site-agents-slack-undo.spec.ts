@@ -1,0 +1,354 @@
+// #970 (ADR-0016 decisions 33 and 34, Q14, Q17, Pre-settled on #970): Undo
+// one live change from #web-pm. Each live Slack change's "It's live" item in
+// #web-pm carries Undo (or a typed "undo" in its thread); the original
+// ticket's Role builds a `git revert` of its merge as a new pull request; a
+// conflict goes to needs-human; the Project Manager approves it with their
+// Approve press (the #951 record), plus their GitHub approval for their list;
+// once it is live, the item's thread is told "Undone, now live".
+import { test, expect } from '@playwright/test';
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join, resolve } from 'node:path';
+import { spawnSync } from 'node:child_process';
+import { parse } from 'yaml';
+import { BOT, PROJECT_MANAGER } from '../.github/agents/engine.ts';
+import { parseChannels, parsePeople, requestBody } from '../.github/agents/slack-intake.ts';
+import { PM_ACTION, PM_EVENT_TYPE, approveValue, pmItemMessage, pmItemOf } from '../.github/agents/slack-pm.ts';
+import { isUndoCommand, liveItem, undoTicket, UNDO_TICKET_MARK, UNDONE_MARK, UNDO_REPLY } from '../.github/agents/slack-undo.ts';
+import { undoMark, undoOf } from '../.github/policy/slack-undo.ts';
+import { namesFile } from '../.github/agents/stale-rules.ts';
+import { pmApprovedBy, webPmApprovalRecord } from '../.github/policy/slack-approved.ts';
+import { APPROVAL_ONLY_MARKER, evaluate, report, type PolicyInput } from '../.github/policy/policy.ts';
+
+const SHA = 'a'.repeat(40);
+const MERGED = 'c'.repeat(40);
+const REPO = 'JagpalSinghKooner/chesamel';
+const channels = parseChannels(readFileSync('.github/policy/channels.json', 'utf8'));
+const people = parsePeople(readFileSync('.github/policy/people.json', 'utf8'));
+const PM = people.find((p) => p.kind === 'Project Manager')!.slack;
+const PM_NAME = people.find((p) => p.kind === 'Project Manager')!.name;
+const WEB_PM = channels.find((c) => c.kind === 'project-manager')!.id;
+const THREAD = '1765100000.000100';
+const REQ = channels.find((c) => c.kind === 'request')!.id;
+const bot = (body: string) => ({ user: { login: BOT }, body });
+
+const base = (over: Partial<PolicyInput> = {}): PolicyInput => ({
+  author: BOT,
+  headSha: SHA,
+  body: 'Ticket: #130',
+  commitMessages: ['Revert "Footer (#77)"'],
+  files: [{ filename: 'src/content/pages/about.md', status: 'modified' }],
+  reviews: [],
+  isChangeRequest: false,
+  ...over,
+});
+
+test.describe("the undo ticket's marker (#970)", () => {
+  test('it is read from the first line only, and round-trips', () => {
+    const mark = undoMark({ pr: 77, sha: MERGED, thread: THREAD });
+    expect(undoOf(`${mark}\n## Parent`)).toEqual({ pr: 77, sha: MERGED, thread: THREAD });
+    expect(undoOf(`Some words\n${mark}`)).toBeNull();
+    expect(undoOf(null)).toBeNull();
+    expect(undoOf('<!-- slack-undo: pr=0 sha=abc thread=x -->')).toBeNull();
+    expect(() => undoMark({ pr: 77, sha: 'abc', thread: THREAD })).toThrow();
+  });
+});
+
+test.describe("the Policy check: an undo waits for the Project Manager's Approve press (#970)", () => {
+  test('without the press it waits, approval only; a green review or their GitHub approval never clears it', () => {
+    const undo = { pr: 77, approvedBy: null };
+    for (const over of [{}, { agentReviewGreen: true }, { reviews: [{ user: PROJECT_MANAGER, state: 'APPROVED', commit_id: SHA, submitted_at: '2026-12-08T10:00:00Z' }] }]) {
+      const result = evaluate(base({ ...over, slackUndo: undo }));
+      expect(result.failures.map((f) => f.rule), JSON.stringify(over)).toEqual(['slack-pm-approval']);
+      expect(result.approvalOnly).toBe(true);
+    }
+    const out = report(evaluate(base({ slackUndo: undo })));
+    expect(out.title).toBe("Waiting for the Project Manager's Approve in Slack (approval only)");
+    expect(out.summary).toContain(APPROVAL_ONLY_MARKER);
+    expect(out.summary).toContain('Undoes pull request #77');
+  });
+
+  test('their press on the head passes it, and the summary says so', () => {
+    const result = evaluate(base({ slackUndo: { pr: 77, approvedBy: PM_NAME } }));
+    expect(result.conclusion).toBe('success');
+    expect(report(result).summary).toContain(`Approved in Slack by ${PM_NAME} as the Project Manager`);
+  });
+
+  test("their list still needs their GitHub approval after the press", () => {
+    const result = evaluate(base({ files: [{ filename: 'public/_redirects', status: 'modified' }], slackUndo: { pr: 77, approvedBy: PM_NAME } }));
+    expect(result.failures.map((f) => f.rule)).toEqual(['risky-path']);
+  });
+
+  test("the Project Manager's own pull request passes", () => {
+    expect(evaluate(base({ author: PROJECT_MANAGER, slackUndo: { pr: 77, approvedBy: null } })).conclusion).toBe('success');
+  });
+
+  test('run.ts reads the undo from the ticket, and the press from the comments', () => {
+    const run = readFileSync('.github/policy/run.ts', 'utf8');
+    expect(run).toContain('input.slackUndo = await slackUndo(pr)');
+    expect(run).toMatch(/undoOf\(/);
+  });
+});
+
+test.describe("the It's live item and its Undo (#970)", () => {
+  test('a live item carries Undo with the pull request and its merge commit, and reads back as an item', () => {
+    const msg = pmItemMessage(liveItem({ pr: 77, sha: MERGED, title: 'Footer links', request: 40, repo: REPO }));
+    expect(msg.text).toContain("It's live");
+    expect(msg.text).toContain('https://github.com/JagpalSinghKooner/chesamel/pull/77');
+    expect(msg.text).toContain('Slack request #40');
+    expect(msg.text).toContain('undo');
+    const actions = msg.blocks.find((b) => (b as { type: string }).type === 'actions') as { elements: { action_id: string; value: string; text: { text: string } }[] };
+    expect(actions.elements.map((e) => [e.action_id, e.text.text, e.value])).toEqual([[PM_ACTION.undo, 'Undo', approveValue(77, MERGED)]]);
+    expect(msg.metadata).toEqual({ event_type: PM_EVENT_TYPE, event_payload: { kind: 'live', number: 77, pr: true, sha: MERGED } });
+    expect(pmItemOf({ bot_id: 'B1', metadata: msg.metadata })).toEqual({ kind: 'live', number: 77, pr: true });
+  });
+
+  test('"undo" typed alone is the command; a sentence about it is an answer', () => {
+    for (const t of ['undo', 'Undo', ' undo. ', 'UNDO!']) expect(isUndoCommand(t), t).toBe(true);
+    for (const t of ['undo the footer please?', "don't undo", 'redo']) expect(isUndoCommand(t), t).toBe(false);
+  });
+
+  test("the undo ticket settles a plain git revert, a conflict to needs-human, and the Project Manager's press", () => {
+    const t = undoTicket({ pr: 77, sha: MERGED, thread: THREAD, title: 'Footer links', ticket: 61, request: 40, by: PM_NAME });
+    expect(undoOf(t.body)).toEqual({ pr: 77, sha: MERGED, thread: THREAD });
+    expect(t.title).toBe('Undo #77: Footer links');
+    expect(t.body).toContain('## Settled decisions');
+    expect(t.body).toContain(`git revert --no-edit ${MERGED}`);
+    expect(t.body).toContain('git revert --abort');
+    expect(t.body).toContain('needs-human');
+    expect(t.body).toContain('Approve');
+    // It names no file, so a later merge never marks it stale (#633) while it waits for a slot.
+    for (const f of ['docs/changes-from-live.md', 'src/content/pages/about.md', 'tests/pages.ts']) expect(namesFile(t.body, f), f).toBe(false);
+  });
+});
+
+// ---------------------------------------------------------------- the scripts, against a stand-in GitHub and Slack
+
+type Route = { match: string; method?: string; body: unknown; status?: number };
+
+function runScript(script: string, routes: Route[], env: Record<string, string>, slack: Record<string, unknown> = {}) {
+  const dir = mkdtempSync(join(tmpdir(), 'slack-undo-'));
+  try {
+    const log = join(dir, 'calls.jsonl');
+    const stub = join(dir, 'stub.mjs');
+    writeFileSync(
+      stub,
+      `import { appendFileSync } from 'node:fs';
+const routes = ${JSON.stringify(routes)};
+const slack = ${JSON.stringify(slack)};
+globalThis.setTimeout = ((orig) => (fn, ms, ...a) => orig(fn, 0, ...a))(globalThis.setTimeout);
+globalThis.fetch = async (url, init = {}) => {
+  const method = init.method ?? 'GET';
+  appendFileSync(${JSON.stringify(log)}, JSON.stringify({ method, url: String(url), body: init.body ? String(init.body) : '' }) + '\\n');
+  if (String(url).startsWith('https://slack.com/')) {
+    const m = String(url).split('/').pop();
+    return new Response(JSON.stringify(slack[m] ?? { ok: true, ts: '1.2' }), { status: 200, headers: { 'content-type': 'application/json' } });
+  }
+  const r = routes.find((r) => String(url).includes(r.match) && (r.method ?? 'GET') === method);
+  if (!r) return new Response(method === 'GET' ? '[]' : '{}', { status: method === 'GET' ? 200 : 201, headers: { 'content-type': 'application/json' } });
+  return new Response(JSON.stringify(r.body), { status: r.status ?? 200, headers: { 'content-type': 'application/json' } });
+};
+`,
+    );
+    const res = spawnSync(process.execPath, ['--import', stub, resolve(`.github/agents/${script}`)], {
+      env: { PATH: process.env.PATH, GITHUB_REPOSITORY: 'o/r', GITHUB_TOKEN: 'bot', SLACK_BOT_TOKEN: 'xoxb', ...env },
+      encoding: 'utf8',
+    });
+    let calls: { method: string; url: string; body: string }[] = [];
+    try {
+      calls = readFileSync(log, 'utf8')
+        .trim()
+        .split('\n')
+        .filter(Boolean)
+        .map((l) => JSON.parse(l));
+    } catch {}
+    return { status: res.status, out: `${res.stdout}${res.stderr}`, calls };
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+}
+
+function receive(o: { user: string; reply?: boolean; text?: string; action?: { id: string; value: string } }, routes: Route[], slack: Record<string, unknown> = {}) {
+  const dir = mkdtempSync(join(tmpdir(), 'slack-undo-event-'));
+  try {
+    const path = join(dir, 'event.json');
+    writeFileSync(
+      path,
+      JSON.stringify({
+        sender: { login: 'chesamel-slack[bot]' },
+        client_payload: { kind: 'slack', ticket: null, actor: 'chesamel-slack[bot]', message: o.text ?? 'undo', slack: { channel: WEB_PM, thread: THREAD, user: o.user, files: [], reply: o.reply ?? true, ...(o.action ? { action: o.action } : {}) } },
+      }),
+    );
+    return runScript('slack-receive.ts', routes, { GITHUB_EVENT_PATH: path, JOB_TOKEN: 'job' }, slack);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+}
+
+const itemThread = (kind: string, number: number, pr = true) => ({
+  'conversations.replies': { ok: true, messages: [{ ts: THREAD, bot_id: 'B0BOT', metadata: { event_type: PM_EVENT_TYPE, event_payload: { kind, number, pr } } }] },
+});
+const writes = (calls: { method: string; url: string; body: string }[]) => calls.filter((c) => c.method !== 'GET' && !c.url.includes('slack.com'));
+const path = (c: { url: string }) => c.url.replace('https://api.github.com/repos/o/r', '');
+const slackPosts = (calls: { url: string; body: string }[]) => calls.filter((c) => c.url.endsWith('chat.postMessage')).map((c) => JSON.parse(c.body));
+
+const merged = (over: Record<string, unknown> = {}) => ({ number: 77, title: 'Footer links', state: 'closed', merged_at: '2026-12-08T09:00:00Z', merge_commit_sha: MERGED, body: 'Ticket: #61', head: { ref: '61-footer' }, ...over });
+const ticket61 = { number: 61, title: 'Footer links', state: 'closed', user: { login: BOT }, labels: [{ name: 'role:developer' }], body: '' };
+const undoRoutes = (over: { pull?: Record<string, unknown>; comments?: unknown[]; ticket?: unknown } = {}): Route[] => [
+  { match: '/issues/77/comments', body: over.comments ?? [] },
+  { match: '/pulls/77', body: merged(over.pull) },
+  { match: '/issues/61/parent', body: { number: 40, user: { login: BOT }, labels: [{ name: 'slack-request' }], body: '' } },
+  { match: '/issues/61', body: over.ticket ?? ticket61 },
+  { match: '/issues/130/labels', method: 'POST', body: [] },
+  { match: '/issues', method: 'POST', body: { number: 130 } },
+];
+
+test.describe('slack-receive.ts: Undo in #web-pm (#970)', () => {
+  test("Undo opens the reverse as a ticket for the original's Role, ready-for-agent last, and records it once", () => {
+    const r = receive({ user: PM, action: { id: PM_ACTION.undo, value: approveValue(77, MERGED) } }, undoRoutes());
+    expect(r.status, r.out).toBe(0);
+    const w = writes(r.calls);
+    expect(w.map((c) => `${c.method} ${path(c)}`)).toEqual(['POST /issues', 'POST /issues/77/comments', 'POST /issues/130/labels']);
+    const opened = JSON.parse(w[0].body);
+    expect(opened.labels).toEqual(['role:developer']);
+    expect(undoOf(opened.body)).toEqual({ pr: 77, sha: MERGED, thread: THREAD });
+    expect(opened.body).toContain('Slack request #40');
+    // The record straight after the ticket, so a second press points to it; ready-for-agent last.
+    expect(JSON.parse(w[1].body).body.startsWith(UNDO_TICKET_MARK(130))).toBe(true);
+    expect(JSON.parse(w[2].body)).toEqual({ labels: ['ready-for-agent'] });
+    expect(slackPosts(r.calls).map((p) => p.text)).toEqual([UNDO_REPLY.started(77, 130)]);
+    expect(slackPosts(r.calls)[0].thread_ts).toBe(THREAD);
+    // Never automatic, never a merge or a skipped check from here.
+    expect(r.calls.some((c) => /\/merge|\/reviews|check-runs/.test(c.url))).toBe(false);
+  });
+
+  test('a typed "undo" in the It\'s live thread does the same', () => {
+    const r = receive({ user: PM, text: 'undo' }, undoRoutes(), itemThread('live', 77));
+    expect(r.status, r.out).toBe(0);
+    expect(writes(r.calls).map((c) => `${c.method} ${path(c)}`)).toEqual(['POST /issues', 'POST /issues/77/comments', 'POST /issues/130/labels']);
+  });
+
+  test('a second Undo points to the ticket already open, and opens nothing', () => {
+    const r = receive({ user: PM, action: { id: PM_ACTION.undo, value: approveValue(77, MERGED) } }, undoRoutes({ comments: [bot(`${UNDO_TICKET_MARK(130)}\nUndo.`)] }));
+    expect(r.status, r.out).toBe(0);
+    expect(writes(r.calls)).toEqual([]);
+    expect(slackPosts(r.calls).map((p) => p.text)).toEqual([UNDO_REPLY.already(77, 130)]);
+  });
+
+  test('nothing is opened for an unmerged pull request, another merge commit, or a ticket without one Role', () => {
+    for (const over of [{ pull: { merged_at: null, merge_commit_sha: null } }, { pull: { merge_commit_sha: SHA } }, { ticket: { ...ticket61, labels: [] } }]) {
+      const r = receive({ user: PM, action: { id: PM_ACTION.undo, value: approveValue(77, MERGED) } }, undoRoutes(over));
+      expect(r.status, r.out).toBe(0);
+      expect(writes(r.calls), JSON.stringify(over)).toEqual([]);
+      expect(slackPosts(r.calls)).toHaveLength(1);
+    }
+  });
+
+  test("someone else's Undo, or \"undo\" in another item's thread, does nothing of the sort", () => {
+    const other = receive({ user: 'U0STRANGER1', action: { id: PM_ACTION.undo, value: approveValue(77, MERGED) } }, undoRoutes());
+    expect(writes(other.calls)).toEqual([]);
+    const question = receive({ user: PM, text: 'undo' }, undoRoutes(), itemThread('question', 61, false));
+    expect(question.status, question.out).toBe(0);
+    expect(writes(question.calls)).toEqual([]);
+    expect(slackPosts(question.calls).map((p) => p.text)).toEqual([UNDO_REPLY.notLive]);
+  });
+});
+
+test.describe("slack-pm-post.ts: the undo's pull request is put to the Project Manager with Approve (#970)", () => {
+  const routes = (o: { files?: string[]; comments?: unknown[] } = {}): Route[] => [
+    { match: `/commits/${SHA}/check-runs`, body: { check_runs: [{ name: 'Agent review', conclusion: 'success', app: { slug: 'chesamel-bot' } }] } },
+    { match: '/pulls/131/files', body: (o.files ?? ['src/content/pages/about.md']).map((filename) => ({ filename, status: 'modified' })) },
+    { match: '/pulls/131/reviews', body: [] },
+    { match: '/pulls/131', body: { title: 'Undo #77: Footer links', state: 'open', body: 'Ticket: #130', user: { login: BOT }, head: { sha: SHA, ref: '130-undo-77' } } },
+    { match: '/issues/131/comments', body: o.comments ?? [] },
+    { match: '/issues/130/parent', body: {}, status: 404 },
+    { match: '/issues/130', body: { number: 130, title: 'Undo #77: Footer links', state: 'open', user: { login: BOT }, labels: [{ name: 'role:developer' }], body: `${undoMark({ pr: 77, sha: MERGED, thread: THREAD })}\n## Parent` } },
+  ];
+  const env = { MODE: 'pr', PR: '131', SHA };
+  const none = { 'conversations.history': { ok: true, messages: [] } };
+
+  test('after a green review it is posted once per head, with Approve, even off their list', () => {
+    const r = runScript('slack-pm-post.ts', routes(), env, none);
+    expect(r.status, r.out).toBe(0);
+    const posts = slackPosts(r.calls);
+    expect(posts).toHaveLength(1);
+    expect(posts[0].metadata.event_payload).toEqual({ kind: 'pr-waiting', number: 131, pr: true, sha: SHA });
+    const actions = posts[0].blocks.find((b: { type: string }) => b.type === 'actions');
+    expect(actions.elements.map((e: { action_id: string; value: string }) => [e.action_id, e.value])).toEqual([[PM_ACTION.approve, approveValue(131, SHA)]]);
+    expect(writes(r.calls)).toEqual([]);
+    const seen = { 'conversations.history': { ok: true, messages: [{ bot_id: 'B1', metadata: posts[0].metadata }] } };
+    expect(slackPosts(runScript('slack-pm-post.ts', routes(), env, seen).calls)).toHaveLength(0);
+  });
+
+  test('on their list it says their GitHub approval is needed too; already pressed, nothing is posted', () => {
+    const list = slackPosts(runScript('slack-pm-post.ts', routes({ files: ['public/_redirects'] }), env, none).calls);
+    expect(list).toHaveLength(1);
+    expect(list[0].text).toContain('GitHub approval too');
+    const pressed = runScript('slack-pm-post.ts', routes({ comments: [bot(webPmApprovalRecord({ sha: SHA, name: PM_NAME }))] }), env, none);
+    expect(pressed.status, pressed.out).toBe(0);
+    expect(slackPosts(pressed.calls)).toHaveLength(0);
+  });
+});
+
+test.describe("slack-live.ts: It's live in #web-pm with Undo, then Undone, now live (#970)", () => {
+  const live = (pulls: Record<string, unknown>[], routes: Route[]) =>
+    runScript('slack-live.ts', [{ match: '/commits?sha=', body: [{ sha: MERGED }] }, { match: `/commits/${MERGED}/pulls`, body: pulls }, ...routes], { SHA: MERGED, RUN_URL: 'https://run', GITHUB_EVENT_NAME: 'push' });
+
+  test("a Slack request's change gets its thread note and one #web-pm item with Undo", () => {
+    const request = { number: 40, title: 'R', state: 'open', user: { login: BOT }, labels: [{ name: 'slack-request' }], body: requestBody({ channel: REQ, thread: '1765000000.000100', user: PM, name: PM_NAME, files: [], first: { channel: REQ, thread: '1765000000.000100' }, words: 'Fix the footer' } as Parameters<typeof requestBody>[0], channels) };
+    const r = live([merged()], [
+      { match: '/issues/61/parent', body: request },
+      { match: '/issues/77/comments', body: [] },
+      { match: '/issues/61', body: ticket61 },
+    ]);
+    expect(r.status, r.out).toBe(0);
+    const items = slackPosts(r.calls).filter((p) => p.channel === WEB_PM);
+    expect(items).toHaveLength(1);
+    expect(items[0].metadata.event_payload).toEqual({ kind: 'live', number: 77, pr: true, sha: MERGED });
+  });
+
+  test('the undo going live tells the Undo thread "Undone, now live", once, recorded first', () => {
+    const undoPull = { ...merged({ number: 131, title: 'Undo #77: Footer links', body: 'Ticket: #130', head: { ref: '130-undo-77' } }) };
+    const undoIssue = { number: 130, title: 'Undo #77: Footer links', state: 'closed', user: { login: BOT }, labels: [{ name: 'role:developer' }], body: `${undoMark({ pr: 77, sha: 'd'.repeat(40), thread: THREAD })}\n## Parent` };
+    const routes = (comments: unknown[]): Route[] => [
+      { match: '/issues/130/parent', body: {}, status: 404 },
+      { match: '/issues/131/comments', body: comments },
+      { match: '/issues/130', body: undoIssue },
+    ];
+    const r = live([undoPull], routes([]));
+    expect(r.status, r.out).toBe(0);
+    expect(writes(r.calls).map((c) => `${c.method} ${path(c)}`)).toEqual(['POST /issues/131/comments']);
+    expect(JSON.parse(writes(r.calls)[0].body).body.startsWith(UNDONE_MARK(MERGED))).toBe(true);
+    const posts = slackPosts(r.calls);
+    expect(posts).toHaveLength(1);
+    expect(posts[0]).toMatchObject({ channel: WEB_PM, thread_ts: THREAD });
+    expect(posts[0].text).toBe('Undone, now live: pull request #77 (Footer links) is taken back on the website.');
+    // Someone else's ticket carrying the marker tells nothing.
+    const forged = live([undoPull], [{ match: '/issues/130/parent', body: {}, status: 404 }, { match: '/issues/131/comments', body: [] }, { match: '/issues/130', body: { ...undoIssue, user: { login: 'someone' } } }]);
+    expect(slackPosts(forged.calls)).toHaveLength(0);
+    // Told already: nothing again.
+    const again = live([undoPull], routes([bot(`${UNDONE_MARK(MERGED)}\nUndone.`)]));
+    expect(slackPosts(again.calls)).toHaveLength(0);
+    expect(writes(again.calls)).toEqual([]);
+  });
+});
+
+test.describe('the wiring (#970)', () => {
+  test('the registries carry Undo, and the item kind is known', () => {
+    const code = `const m = await import(${JSON.stringify(resolve('.github/agents/slack-pm-receive.ts'))}); console.log(JSON.stringify({ buttons: Object.keys(m.PM_BUTTONS), thread: m.PM_THREAD_COMMANDS.map((c) => c.name) }));`;
+    const res = spawnSync(process.execPath, ['--input-type=module', '-e', code], { env: { PATH: process.env.PATH, GITHUB_REPOSITORY: 'o/r', GITHUB_TOKEN: 't' }, encoding: 'utf8' });
+    expect(res.status, res.stderr).toBe(0);
+    const m = JSON.parse(res.stdout.trim().split('\n').at(-1)!);
+    expect(m.buttons).toContain(PM_ACTION.undo);
+    expect(m.thread).toContain('undo');
+  });
+
+  test("review.yml's web-pm job can read the ticket (Issues read)", () => {
+    const wf = parse(readFileSync('.github/workflows/review.yml', 'utf8')) as { jobs: Record<string, { permissions?: Record<string, string> }> };
+    expect(wf.jobs['web-pm'].permissions?.issues).toBe('read');
+  });
+
+  test('pmApprovedBy reads the press the Approve button writes', () => {
+    expect(pmApprovedBy([bot(webPmApprovalRecord({ sha: SHA, name: PM_NAME }))], SHA)).toBe(PM_NAME);
+  });
+});
