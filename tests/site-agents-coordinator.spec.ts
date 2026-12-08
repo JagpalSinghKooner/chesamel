@@ -151,7 +151,13 @@ test('workflow: started only by workflow_dispatch, read-only model job, and only
   // #632: one group per ticket, and one for every watch.
   expect(w).toMatch(/group: coordinator-\$\{\{ inputs\.mode == 'watch' && 'watch' \|\| inputs\.ticket \}\}/);
   expect(w).toMatch(/timeout-minutes: 30 # Q62/);
-  expect(w).not.toMatch(/permission-contents: write|contents: write|permission-checks|checks: write|[^-]in-progress/);
+  // #945 (settled by the Decider): only the slack-due job's token, which runs no model, may send `request-done` (Contents write).
+  const jobs = w.split(/\n(?= {2}[a-z-]+:\n)/);
+  const slackDue = jobs.filter((j) => j.startsWith('  slack-due:'));
+  expect(slackDue).toHaveLength(1);
+  expect(slackDue[0]).not.toMatch(/claude-code-action/);
+  expect(slackDue[0].match(/permission-contents: write/g)).toHaveLength(1);
+  expect(jobs.filter((j) => !j.startsWith('  slack-due:')).join('\n')).not.toMatch(/permission-contents: write|contents: write|permission-checks|checks: write|[^-]in-progress/);
   const work = w.slice(w.indexOf('  work:'), w.indexOf('  apply:'));
   const apply = w.slice(w.indexOf('  apply:'));
   expect(work).not.toMatch(/: write/);

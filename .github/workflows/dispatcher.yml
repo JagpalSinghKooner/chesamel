@@ -51,7 +51,10 @@ name: Site Agents dispatcher
 #   the Coordinator's watch runs the same job. One `slack-due` group across
 #   both workflows, so two runs never send the same reminder. Since #953 it
 #   also sends a Slack request's Preview unanswered for 24 hours its one
-#   reminder (it never closes by itself).
+#   reminder (it never closes by itself). Since #945 it also times a late
+#   change still waiting on a request closed with its last Role ticket, and
+#   once it drops that change sends `request-done` (Contents write), so the
+#   whole-request check that waited for it runs.
 
 on:
   repository_dispatch:
@@ -209,6 +212,7 @@ jobs:
           private-key: ${{ secrets.CHESAMEL_BOT_PRIVATE_KEY }}
           permission-issues: write
           permission-pull-requests: read # #953: the open pull requests and their files, for a Preview's reminder
+          permission-contents: write # #945: repository_dispatch request-done once a late change is dropped
 
       - name: API budget at the start (#433)
         if: always() && steps.token.outputs.token != ''

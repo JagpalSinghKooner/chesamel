@@ -37,6 +37,7 @@ import { MODEL_JOBS } from './usage-limit.ts';
 import { all, api, labels, post, removeLabel, type Issue } from './github.ts';
 import { duplicateSkip, keeperOf, type IssueFacts } from './watch-rules.ts';
 import { closeSplitParent, requestDoneOutput } from './parent-close.ts';
+import { checkHeld } from './slack-late-check.ts';
 import {
   STALE,
   applyEdits,
@@ -70,7 +71,7 @@ const closedParents: number[] = [];
 async function close(n: number, reason: 'completed' | 'duplicate') {
   await post(`/issues/${n}`, { state: 'closed', state_reason: reason }, 'PATCH');
   const parent = await closeSplitParent({ api, post, all }, n, say);
-  if (parent) closedParents.push(parent);
+  if (parent && !(await checkHeld(parent, say))) closedParents.push(parent);
 }
 
 /**
