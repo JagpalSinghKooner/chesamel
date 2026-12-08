@@ -350,11 +350,13 @@ test.describe("the dispatcher's sender check (#863)", () => {
     for (const job of ['event', 'fill']) expect(ifOf(job), job).toContain("github.event.client_payload.kind != 'slack'");
     const slack = wf.jobs.slack;
     expect(slack.environment).toBe('agents');
-    expect(slack.permissions).toEqual({});
+    // #950: the job's own token starts policy.yml again after an Approve in Slack.
+    expect(slack.permissions).toEqual({ actions: 'write' });
     const run = slack.steps.find((s: { run?: string }) => s.run);
     expect(run.run).toBe('node .github/agents/slack-receive.ts');
     // #920: chesamel-bot's token opens the slack-request record.
-    expect(run.env).toEqual({ GITHUB_TOKEN: '${{ steps.token.outputs.token }}', SLACK_BOT_TOKEN: '${{ secrets.SLACK_BOT_TOKEN }}' });
+    // #950: the job's own token (Actions write only) starts policy.yml again after an Approve.
+    expect(run.env).toEqual({ GITHUB_TOKEN: '${{ steps.token.outputs.token }}', SLACK_BOT_TOKEN: '${{ secrets.SLACK_BOT_TOKEN }}', JOB_TOKEN: '${{ github.token }}' });
   });
 });
 

@@ -35,8 +35,10 @@
 //   GITHUB_EVENT_PATH=event.json GITHUB_TOKEN=… GITHUB_REPOSITORY=owner/repo SLACK_BOT_TOKEN=… node .github/agents/slack-receive.ts
 
 import { appendFileSync, readFileSync } from 'node:fs';
-import { BOT, NEEDS_HUMAN, PROJECT_MANAGER, SLACK_REQUEST } from './engine.ts';
-import { downloadFile, fileInfo, postToSlack } from './slack.ts';
+import { BOT, NEEDS_HUMAN, PROJECT_MANAGER, SLACK_REQUEST, ticketOf } from './engine.ts';
+import { downloadFile, fileInfo, postPrivately, postToSlack } from './slack.ts';
+import { PREVIEW_REPLY, PR_MARK, isPreviewAction, parsePreviewAction, previewStep } from './slack-approval.ts';
+import { approvalRecord, approvedBy } from '../policy/slack-approved.ts';
 import { receivedReply, slackPayloadProblem, slackSummary, type SlackPayload } from './slack-rules.ts';
 import { filesFailedText, parseChannels, parsePeople, parseRequest, personOf, requestBody, requestTitle, sameMessage, sameThread, slackStep, type RequestRecord } from './slack-intake.ts';
 import { REPLY, cancelPlan, cancelReply, carried, parseState, replyComment, standInText, threadStep, withState, type IntakeState } from './slack-summary.ts';
@@ -79,6 +81,8 @@ async function thread(p: SlackPayload): Promise<string> {
   const people = parsePeople(readFileSync('.github/policy/people.json', 'utf8'));
   // Q1 on #18: a record counts only for someone in people.json.
   if (!personOf(people, record.user)) return `recorded only: #${issue.number}'s Requester isn't in people.json`;
+  // #950: a Preview's Approve or Needs changes, on one of the request's pull requests.
+  if (isPreviewAction(p.slack.action)) return previewClick(p, issue, record);
   const state = parseState(issue.body);
   const live = issue.state !== 'open';
   // #924: a confirmed request with Role tickets judges a later typed reply (decision 23).
@@ -148,6 +152,74 @@ async function thread(p: SlackPayload): Promise<string> {
     case 'cancel':
       return cancel(issue, record, state, here, step.standIn ? actor : null);
   }
+}
+
+/**
+ * #950 (part (a) of #19; ADR-0016 decision 15, Q1 on #19): a Preview button
+ * click (slack-approval.ts previewStep). The Requester's Approve on the head
+ * whose Preview was posted leaves "Approved in Slack by <first name>" on the
+ * pull request as chesamel-bot (.github/policy/slack-approved.ts), replies in
+ * the thread and runs the `Policy check` again (policy.yml, with the job's own
+ * token, JOB_TOKEN, `actions: write`). Anyone else gets "only <first name> can
+ * approve this", privately. Needs changes is recorded only until #952.
+ */
+async function previewClick(p: SlackPayload, issue: Issue, record: RequestRecord): Promise<string> {
+  const a = parsePreviewAction(p.slack.action);
+  const here = { channel: record.channel, thread: record.thread };
+  let pr: Parameters<typeof previewStep>[0]['pr'] = null;
+  let comments: { user: { login: string } | null; body: string | null }[] = [];
+  if (a && p.slack.user === record.user && a.kind === 'approve') {
+    const pull = await api<{ state: string; body: string | null; head: { sha: string; ref: string } }>(`/pulls/${a.pr}`).catch((e: HttpError) => {
+      if (e.status === 404) return null;
+      throw e;
+    });
+    const ticket = pull ? ticketOf(pull.body, pull.head.ref) : null;
+    const parent = ticket
+      ? await api<Issue>(`/issues/${ticket}/parent`).catch((e: HttpError) => {
+          if (e.status === 404) return null;
+          throw e;
+        })
+      : null;
+    if (pull) {
+      comments = await all<{ user: { login: string } | null; body: string | null }>(`/issues/${a.pr}/comments`, 1000);
+      pr = {
+        open: pull.state === 'open',
+        head: pull.head.sha,
+        request: parent ? parent.number : null,
+        previewPosted: comments.some((c) => c.user?.login === BOT && (c.body ?? '').startsWith(PR_MARK.preview(pull.head.sha))),
+        approved: approvedBy(comments, pull.head.sha) !== null,
+      };
+    }
+  }
+  const step = previewStep({ request: issue.number, action: p.slack.action!, user: p.slack.user, requester: record.user, requesterName: record.name, pr });
+  switch (step.do) {
+    case 'ignore':
+      return `recorded only (#${issue.number}): ${step.why}`;
+    case 'private':
+      await postPrivately({ ...here, user: p.slack.user, text: step.text }, slackToken);
+      return `#${issue.number}: told ${p.slack.user} privately "${step.text}"`;
+    case 'reply':
+      await postToSlack({ ...here, text: step.text }, slackToken);
+      return `#${issue.number}: replied "${step.text}"`;
+    case 'approve': {
+      await comment(step.pr, approvalRecord({ sha: step.sha, name: record.name, request: issue.number }));
+      await postToSlack({ ...here, text: PREVIEW_REPLY.approved }, slackToken);
+      await rerunPolicy(step.pr);
+      return `#${issue.number}: Approved in Slack by ${record.name}, pull request #${step.pr} at ${step.sha.slice(0, 7)}; the Policy check runs again`;
+    }
+  }
+}
+
+/** #950: the `Policy check` again, on main's code (policy.yml by workflow_dispatch, as review.yml's `policy` job starts it). */
+async function rerunPolicy(pr: number) {
+  const token = process.env.JOB_TOKEN ?? '';
+  if (!token) return console.log(`::warning::No JOB_TOKEN: the Policy check of #${pr} runs again only on its next event`);
+  const res = await fetch(`https://api.github.com/repos/${repo}/actions/workflows/policy.yml/dispatches`, {
+    method: 'POST',
+    headers: { authorization: `Bearer ${token}`, accept: 'application/vnd.github+json' },
+    body: JSON.stringify({ ref: 'main', inputs: { pr: String(pr) } }),
+  });
+  if (!res.ok) throw new Error(`policy.yml for #${pr}: ${res.status} ${await res.text()}`);
 }
 
 /**

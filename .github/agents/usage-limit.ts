@@ -52,7 +52,8 @@ export const WAITING_WORKFLOWS: Record<string, readonly string[]> = {
   'role-harness-developer.yml': ['build', 'fix', 'rebase'],
   'role-designer.yml': ['build'],
   // #633: a refresh holds its stale ticket's slot while it waits.
-  'role-coordinator.yml': ['split', 'check', 'refresh', 'intake'],
+  // #950: a pull request's check (`pr-check`, named by the pull request) waits as the others do.
+  'role-coordinator.yml': ['split', 'check', 'refresh', 'intake', 'pr-check'],
   'review.yml': ['review'],
 };
 

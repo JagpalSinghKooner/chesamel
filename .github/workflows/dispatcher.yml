@@ -32,7 +32,12 @@ name: Site Agents dispatcher
 #   something, cancel), or copied onto the issue, sending kind `slack-restart`
 #   when it answers a question. Since #922 Confirm also copies the request's
 #   attachments to the `attachments` branch (Contents write) and sends kind
-#   `request` again, which starts the Coordinator's `split`. The other jobs never run on
+#   `request` again, which starts the Coordinator's `split`. Since #950 the
+#   Requester's Approve on a pull request's Preview leaves "Approved in Slack
+#   by <first name>" on it and starts policy.yml again (the job's own token,
+#   Actions write only); anyone else's press gets a private note. The `event`
+#   job turns kind `slack-check` (review.yml's verdict, after a green review of
+#   a Slack request's pull request) into the Coordinator's `pr-check`. The other jobs never run on
 #   anything chesamel-slack sends, whatever its payload's actor says, so the
 #   Worker's key can start nothing else.
 # - slack-due (#923, ADR-0016 decision 22, Q3 on #18): on every other
@@ -240,7 +245,8 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 70 # #485: github.ts waits out GitHub's API limit
     environment: agents
-    permissions: {}
+    permissions:
+      actions: write # #950: an Approve in Slack runs the Policy check again (policy.yml, JOB_TOKEN)
     steps:
       # #920: opens the slack-request issue and sends kind `request` for it
       # (Contents write is repository_dispatch's), as chesamel-bot.
@@ -277,6 +283,7 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ steps.token.outputs.token }}
           SLACK_BOT_TOKEN: ${{ secrets.SLACK_BOT_TOKEN }}
+          JOB_TOKEN: ${{ github.token }} # #950: actions write only, to start policy.yml after an Approve
 
       - name: API budget at the end (#433)
         if: always() && steps.token.outputs.token != ''

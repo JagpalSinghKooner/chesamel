@@ -5,16 +5,16 @@
 //   MODEL=… MODE=split node .github/agents/coordinator-tools.ts   (appends settings= and args= to $GITHUB_OUTPUT when set)
 
 import { appendFileSync, readFileSync } from 'node:fs';
-import { COORDINATOR_MAX_TURNS, coordinatorTools, type Mode } from './coordinator-rules.ts';
+import { COORDINATOR_MAX_TURNS, MODES, coordinatorTools, measures, type Mode } from './coordinator-rules.ts';
 import { SESSION_TOOLS_ARG } from './session-tools.ts';
 
 const model = process.env.MODEL ?? '';
 const mode = process.env.MODE as Mode | 'watch' | 'refresh';
 if (!/^[a-z0-9.-]+$/.test(model)) throw new Error('MODEL (the AGENT_MODEL variable) is required');
-if (!['split', 'check', 'intake', 'watch', 'refresh'].includes(mode)) throw new Error('MODE must be split, check, intake, watch or refresh');
+if (![...MODES, 'watch', 'refresh'].includes(mode)) throw new Error(`MODE must be ${[...MODES, 'watch', 'refresh'].join(', ')}`);
 
-// #632, #633, #920: watch, refresh and intake read only, as a split does; only check measures the Preview.
-const { allowed, banned } = coordinatorTools(mode === 'check' ? 'check' : 'split');
+// #632, #633, #920: watch, refresh and intake read only, as a split does; only check and (#950) pr-check measure a Preview.
+const { allowed, banned } = coordinatorTools(measures(mode) ? (mode as Mode) : 'split');
 const settings = JSON.stringify({ permissions: { allow: allowed, deny: banned } });
 
 // claude_args is split like a shell line, so the schema goes in single quotes

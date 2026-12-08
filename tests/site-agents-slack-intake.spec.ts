@@ -335,14 +335,15 @@ test.describe('the workflows (#920)', () => {
   test("dispatcher.yml's slack job opens the record as chesamel-bot, reading people.json and channels.json from main", () => {
     const job = dispatcher.jobs.slack;
     expect(job.environment).toBe('agents');
-    expect(job.permissions).toEqual({});
+    // #950: the job's own token starts policy.yml again after an Approve in Slack.
+    expect(job.permissions).toEqual({ actions: 'write' });
     expect(job['timeout-minutes']).toBe(70);
     const token = job.steps.find((s: { id?: string }) => s.id === 'token');
     expect(token.with).toMatchObject({ 'app-id': '${{ secrets.CHESAMEL_BOT_APP_ID }}', 'permission-issues': 'write', 'permission-contents': 'write' });
     const checkout = job.steps.find((s: { uses?: string }) => s.uses?.startsWith('actions/checkout'));
     expect(checkout.with['sparse-checkout']).toContain('.github/policy');
     const run = job.steps.find((s: { run?: string }) => s.run === 'node .github/agents/slack-receive.ts');
-    expect(run.env).toEqual({ GITHUB_TOKEN: '${{ steps.token.outputs.token }}', SLACK_BOT_TOKEN: '${{ secrets.SLACK_BOT_TOKEN }}' });
+    expect(run.env).toEqual({ GITHUB_TOKEN: '${{ steps.token.outputs.token }}', SLACK_BOT_TOKEN: '${{ secrets.SLACK_BOT_TOKEN }}', JOB_TOKEN: '${{ github.token }}' });
     expect(JOBS['dispatcher.yml:slack']).toBe('bot');
   });
 

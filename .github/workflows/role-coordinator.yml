@@ -32,6 +32,15 @@ name: Coordinator
 # change kind, opened at once or waiting for the Project Manager's go-ahead,
 # and its thread told which (.github/agents/slack-split.ts).
 #
+# `pr-check` (#950, part (a) of #19; Q1 on #19): the dispatcher starts it
+# (kind `slack-check`) when a Slack request's pull request gets a green
+# `Agent review`; its ticket input is the pull request's number. The model
+# checks that pull request on its own Preview against the confirmed Request
+# Summary and the words. The apply job (.github/agents/pr-check-apply.ts)
+# posts its Preview in the thread with Approve and Needs changes, or sends it
+# back to its Role (the `fix-round` job below starts the fix run), twice at
+# most; the third mismatch adds needs-human.
+#
 # `refresh` (#633, ADR-0013 decision 6): the dispatcher starts it instead of a
 # `stale` ticket's Role, holding the ticket's slot. The model reads the ticket
 # against main and answers one outcome (facts fixed, already done, a
@@ -61,7 +70,7 @@ on:
   workflow_dispatch:
     inputs:
       ticket:
-        description: Request, Slack request, split parent or stale ticket number (none for watch)
+        description: Request, Slack request, split parent or stale ticket number (none for watch; the pull request for pr-check)
         required: false
         type: number
         default: 0
@@ -69,7 +78,7 @@ on:
         description: What to do
         required: true
         type: choice
-        options: [split, check, watch, refresh, intake]
+        options: [split, check, watch, refresh, intake, pr-check]
       waits:
         description: Waits for the Claude usage limit before this run (#322, set by usage-limit-wait.yml)
         required: false
@@ -121,10 +130,14 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 30 # Q62; hitting it ends in needs-human (apply job)
     environment: agents
-    permissions: {}
+    permissions:
+      checks: read # #950: pr-check reads the pull request's Preview from its Cloudflare Pages check (JOB_TOKEN)
     outputs:
       cap: ${{ steps.cap.outputs.cap }}
       summary: ${{ steps.summary.outputs.summary }}
+      # #950: the head commit a pr-check checked, and its Preview.
+      head: ${{ steps.context.outputs.head }}
+      preview: ${{ steps.context.outputs.preview }}
       # #806: the Apply job's time cap, read without the API (as review.yml's Review job, #790).
       started: ${{ steps.started.outputs.at }}
       ended: ${{ steps.ended.outputs.at }}
@@ -186,14 +199,16 @@ jobs:
           cache: npm
 
       - name: Install the measuring tools
-        if: inputs.mode == 'check'
+        if: inputs.mode == 'check' || inputs.mode == 'pr-check'
         run: |
           npm ci
           npx playwright install --with-deps chromium
 
       - name: Write the context file
+        id: context
         env:
           GITHUB_TOKEN: ${{ steps.token.outputs.token }}
+          JOB_TOKEN: ${{ github.token }} # #950: checks read only, the pull request's Preview
           TICKET: ${{ inputs.ticket }}
           MODE: ${{ inputs.mode }}
           MAIN_SHA: ${{ needs.preview.outputs.sha }}
@@ -202,6 +217,7 @@ jobs:
           echo .site-agent/ >> .git/info/exclude
           if [ "$MODE" = watch ]; then node .github/agents/watch-context.ts
           elif [ "$MODE" = refresh ]; then node .github/agents/refresh-context.ts
+          elif [ "$MODE" = pr-check ]; then node .github/agents/pr-check-context.ts
           else node .github/agents/coordinator-context.ts; fi
 
       - name: Allowed commands and arguments
@@ -295,6 +311,7 @@ jobs:
     runs-on: ubuntu-latest
     outputs:
       wait: ${{ steps.closeout.outputs.wait }} # #322: a WaitPayload, base64
+      fix: ${{ steps.closeout.outputs.fix }} # #950: "<role workflow> <ticket>", a pr-check's send-back
       # #680: split parents a watch or refresh closed with their last child, space-separated
       request-done: ${{ steps.closeout.outputs.request-done || steps.watch.outputs.request-done }}
     timeout-minutes: 70
@@ -360,6 +377,7 @@ jobs:
         if: inputs.mode != 'watch'
         run: |
           if [ "$MODE" = refresh ]; then node .github/agents/refresh-apply.ts
+          elif [ "$MODE" = pr-check ]; then node .github/agents/pr-check-apply.ts
           else node .github/agents/coordinator-apply.ts; fi
         env:
           WAITS: ${{ inputs.waits }} # #322
@@ -375,6 +393,8 @@ jobs:
           MINUTES: ${{ steps.time.outputs.minutes }}
           OUTPUT_FILE: answer/answer.json
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+          HEAD: ${{ needs.work.outputs.head }} # #950: the commit a pr-check checked
+          PREVIEW: ${{ needs.work.outputs.preview }}
 
       # #632: stalls and merged-but-open tickets from GitHub's own data, then
       # the model's duplicates, priorities and gate tickets, each checked.
@@ -450,6 +470,33 @@ jobs:
             gh workflow run role-coordinator.yml --repo "$GITHUB_REPOSITORY" --ref main -f mode=check -f ticket="$n"
             echo "Started the whole-request check of #$n"
           done
+
+  # #950 (Q1 on #950): a pr-check that didn't match sent its pull request back
+  # (a marked comment the fix run reads), so its ticket's Role works a fix
+  # round, as the dispatcher's `fix` starts one. Apply can't start it (no
+  # Contents write, decision 41), so this job does. No secret: this job's own
+  # token, which may only start workflows.
+  fix-round:
+    name: Start the fix round
+    needs: apply
+    if: always() && needs.apply.outputs.fix != ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 70 # #586: room to wait out the job token's API limit
+    permissions:
+      actions: write # start the ticket's role-<role>.yml mode fix only
+    steps:
+      - name: gh waits out the API limit (#586)
+        uses: JagpalSinghKooner/chesamel/.github/actions/gh-api-limit@main
+
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          FIX: ${{ needs.apply.outputs.fix }}
+        run: |
+          read -r file ticket <<<"$FIX"
+          [[ "$file" =~ ^role-[a-z-]+\.yml$ ]] || { echo "::error::Not a Role workflow: $file"; exit 1; }
+          [[ "$ticket" =~ ^[1-9][0-9]*$ ]] || { echo "::error::Not an issue number: $ticket"; exit 1; }
+          gh workflow run "$file" --repo "$GITHUB_REPOSITORY" --ref main -f ticket="$ticket" -f mode=fix
+          echo "Started $file fix #$ticket"
 
   # #923 (ADR-0016 decision 22, Q3 on #18): every watch also sends a Request
   # Summary unanswered for 24 hours its one reminder and closes one unanswered

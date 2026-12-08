@@ -43,6 +43,7 @@ import { countedFetch } from './call-count.ts';
 import { waitForApiLimit, waitForLimit, waitsSoFar } from './usage-limit-github.ts';
 import { MODEL_JOBS } from './usage-limit.ts';
 import { CLEANUP_LABEL, cleanupPlan, isCleanup, onMainFindings } from './cleanup-rules.ts';
+import { isSlackRequest } from './slack-approval.ts';
 import {
   AGENT_REVIEW,
   BOT_APP,
@@ -219,6 +220,8 @@ async function main() {
     await removeLabel(ticket!, IN_PROGRESS);
     await dispatch({ kind: 'freed', ticket: ticket!, actor: BOT, message: `#${ticket} stopped: needs-human (Agent review)` });
   }
+  // #950 (Q1 on #19): a green review of a Slack request's pull request asks the Coordinator to check it.
+  if (p.conclusion === 'success' && agentPr && ticket) await slackCheck();
   if (j.outcome === 'send-back' && ticket) await diary(j.verdict!, review);
   if (j.verdict) await cleanup(j.verdict);
 }
@@ -278,6 +281,28 @@ async function diary(verdict: Verdict, review: { id: number; html_url: string; s
     }
   } catch (e) {
     console.log(`::error::The Diary entry wasn't written: ${(e as Error).message}`);
+    process.exitCode = 1;
+  }
+}
+
+/**
+ * #950 (Q1 on #19): this head's `Agent review` passed (so `Build and test`,
+ * `URL parity on Preview` and `Cloudflare Pages` are green), and the ticket is
+ * a Slack request's: kind `slack-check`, so the dispatcher starts the
+ * Coordinator's `pr-check`, which posts its Preview with Approve or sends it
+ * back. REST's `/issues/{n}/parent` answers 404 only when there is none (#249).
+ * A failed lookup fails the job, so it shows, after the check is posted.
+ */
+async function slackCheck() {
+  try {
+    const parent = await api<Issue>(`/issues/${ticket}/parent`).catch((e: { status?: number }) => {
+      if (e.status === 404) return null;
+      throw e;
+    });
+    if (!isSlackRequest(parent ? { labels: labels(parent), author: parent.user?.login ?? '' } : null)) return;
+    await dispatch({ kind: 'slack-check', ticket: ticket!, actor: BOT, message: String(number) });
+  } catch (e) {
+    console.log(`::error::The Coordinator's check of this Slack request's pull request wasn't asked for: ${(e as Error).message}`);
     process.exitCode = 1;
   }
 }

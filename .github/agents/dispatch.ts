@@ -217,6 +217,21 @@ async function slackRestart(n: number, workflows: Set<string>) {
   await startCoordinator(n, 'intake', workflows);
 }
 
+/**
+ * #950 (Q1 on #19): a Slack request's pull request got a green `Agent review`
+ * (verdict.ts, chesamel-bot only, payloadProblem). The Coordinator checks that
+ * one pull request against the confirmed Request Summary and the words (mode
+ * `pr-check`, named by the pull request's number), then posts its Preview in
+ * the thread or sends it back. Like every Coordinator run on open work, it
+ * takes no slot and isn't held by the pause switch (#632).
+ */
+async function slackCheck(ticket: number, pr: number, workflows: Set<string>) {
+  const pull = await api<{ state: string; body: string | null; head: { ref: string } }>(`/pulls/${pr}`);
+  if (pull.state !== 'open') return say(`#${pr} is ${pull.state}: no check (#950)`);
+  if (ticketOf(pull.body, pull.head.ref) !== ticket) return say(`#${pr} isn't ticket #${ticket}'s pull request: no check (#950)`);
+  await startCoordinator(pr, 'pr-check', workflows);
+}
+
 /** Q11, decision 35: the Coordinator's whole-request check on a split parent that closed with its last child. */
 async function requestDone(parent: number, workflows: Set<string>) {
   const issue = await api<Issue>(`/issues/${parent}`);
@@ -343,6 +358,7 @@ async function main() {
     if (p.kind === 'request') await request(p.ticket!, workflows);
     if (p.kind === 'request-done') await requestDone(p.ticket!, workflows);
     if (p.kind === 'slack-restart') await slackRestart(p.ticket!, workflows);
+    if (p.kind === 'slack-check') await slackCheck(p.ticket!, Number(p.message), workflows);
     if (p.kind === 'merged') {
       await conflicts(workflows);
       // #632: the Coordinator's watch runs after every merged pull request.
