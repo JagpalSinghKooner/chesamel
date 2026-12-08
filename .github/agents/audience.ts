@@ -6,21 +6,26 @@
 //   designer-apply.ts     role-designer.yml           a Brief's `ask`
 //   coordinator-apply.ts  role-coordinator.yml        a request's `ask`
 //   audience-github.ts    all three                   whether the ticket has a Requester
+//   slack-progress.ts     status.yml                  a Slack Role ticket's Requester question, to its thread (#936)
+//   slack-receive.ts      dispatcher.yml `slack`      the Requester's answer there, back to that ticket (#936)
 //
 // - The Developer, Content Writer and SEO Specialist start every question with
 //   a first line `Audience: Requester` or `Audience: Project Manager`; the
 //   Designer and the Coordinator carry `audience` in their `ask` answer.
 // - Only a ticket under a `change-request` parent, or the Change Request
-//   itself (the Coordinator's `ask`, #249), may ask its Requester. Every other
-//   question goes to the Project Manager.
+//   itself (the Coordinator's `ask`, #249), may ask its Requester, and since
+//   #936 a Role ticket under a `slack-request` parent, whose question goes to
+//   the request's Slack thread (Q5 on #936, ADR-0016 decision 29). Every
+//   other question goes to the Project Manager.
 // - A Requester question fails the plain-words check if it has backticks, a
 //   file path, a label name, "ADR", "PR" or "pull request", a `#` and a number,
 //   or more than one question mark. A failure is relabelled, never rejected.
 // - A missing audience is the Project Manager ("when unsure, the Project Manager").
-// - The comment opens with a bold top line naming the audience. Until Slack
-//   (#18), both reach the Project Manager.
+// - The comment opens with a bold top line naming the audience. On a GitHub
+//   Change Request both still reach the Project Manager; a Slack request's
+//   Role ticket's Requester question is asked in its thread (#936).
 
-import { AGENT_PR, CHANGE_REQUEST, IN_PROGRESS, NEEDS_HUMAN, NEEDS_INFO, PRODUCTION_RED, READY } from './engine.ts';
+import { AGENT_PR, CHANGE_REQUEST, IN_PROGRESS, NEEDS_HUMAN, NEEDS_INFO, PRODUCTION_RED, READY, SLACK_REQUEST } from './engine.ts';
 
 export const AUDIENCES = ['requester', 'project-manager'] as const;
 export type Audience = (typeof AUDIENCES)[number];
@@ -70,10 +75,13 @@ export function plainWordsProblems(question: string): string[] {
  * Only a ticket under a `change-request` parent may ask its Requester (the
  * grilling's answer), and so may the Change Request itself, whose author is its
  * Requester: its own `change-request` label counts too (#249, the Project
- * Manager's answer of 3 Dec 2026).
+ * Manager's answer of 3 Dec 2026). Since #936 a Role ticket under a
+ * `slack-request` parent may too: its question goes to the request's thread
+ * (the Project Manager's answer, Q5 on #936). A `slack-request`'s own label
+ * doesn't count here: the intake asks in its thread by its own path (#921).
  */
 export const hasRequester = (parentLabels: string[] | null, ownLabels: string[] = []) =>
-  (parentLabels ?? []).includes(CHANGE_REQUEST) || ownLabels.includes(CHANGE_REQUEST);
+  (parentLabels ?? []).includes(CHANGE_REQUEST) || (parentLabels ?? []).includes(SLACK_REQUEST) || ownLabels.includes(CHANGE_REQUEST);
 
 export interface Decision {
   audience: Audience;
@@ -144,6 +152,28 @@ export function stopComment<C extends { user: { login: string } | null; created_
   const since = Date.parse(labelledAt) - slackMinutes * 60_000;
   const mine = comments.filter((c) => c.user?.login === bot && Date.parse(c.created_at) >= since);
   return mine.sort((a, b) => Date.parse(a.created_at) - Date.parse(b.created_at)).at(-1) ?? null;
+}
+
+/**
+ * #936: where a question for the Requester ends in its comment, when the
+ * comment carries more after it (the Designer's note to the Project Manager).
+ */
+export const QUESTION_END = '<!-- question-end -->';
+
+/**
+ * #936: the question a Role's `needs-info` comment puts to the Requester, on a
+ * ticket that has one (a Slack request's Role ticket), or null when it goes to
+ * the Project Manager. It reads the comment as the Report job leaves it, or as
+ * the Role wrote it before that rewrite (`Audience: Requester`), with the same
+ * rules (relabelStopComment), so the thread and GitHub always agree. The
+ * question is the text after the top line, up to QUESTION_END when present.
+ */
+export function requesterQuestion(body: string): string | null {
+  const end = body.indexOf(QUESTION_END);
+  const out = relabelStopComment(end < 0 ? body : body.slice(0, end), true);
+  if (out.decision?.audience !== 'requester') return null;
+  const text = out.body.replace(/\r\n/g, '\n').trim();
+  return text.slice(text.split('\n')[0].length).trim() || null;
 }
 
 /** Whether an answer's `audience` field is valid: absent, or one of AUDIENCES. */
