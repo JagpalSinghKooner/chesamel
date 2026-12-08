@@ -117,7 +117,8 @@ export const isTrusted = (login: string | undefined | null) => !!login && (TRUST
  * - `rebase`: `Agent review` found the pull request only behind `main`'s redirects (#221); `message` is the pull request's number.
  * - `resume`: the `paused` issue closed or lost its label (#632); restarts that waited run now, then the frontier fills.
  * - `slack-restart` (#921, Q2 on #18): the Requester answered in a Slack request's thread; only chesamel-bot sends it,
- *   from the dispatcher's `slack` job, and it runs that request's intake again.
+ *   from the dispatcher's `slack` job, and it runs that request's intake again, or (#936) restarts one of its Role
+ *   tickets whose question for the Requester they answered, as the Project Manager's answer would.
  * - `slack-check` (#950, Q1 on #19): a Slack request's pull request got a green `Agent review`; only chesamel-bot
  *   sends it, from review.yml's verdict job. `ticket` is the pull request's ticket, `message` its number, and the
  *   Coordinator checks that one pull request (mode `pr-check`).
