@@ -332,6 +332,15 @@ export function progressText(label: ProgressLabel, title: string | null): string
 }
 
 /**
+ * #936: a Role ticket's question for the Requester, asked in the request's
+ * thread word for word (it passed the plain-words check), naming the part.
+ * The Requester's reply there answers it (slack-summary.ts threadStep).
+ */
+export function requesterQuestionText(title: string, question: string): string {
+  return `One part of this request ("${slackSafe(title.replace(/\s+/g, ' '))}") has a question for you: ${slackSafe(question)} Reply here in this thread to answer it.`;
+}
+
+/**
  * Progress (#922): what status.yml's `slack-progress` job does when
  * `needs-info` or `needs-human` is added to an issue.
  * - the label is on a Slack request itself: `needs-human` only (a stopped
@@ -348,6 +357,8 @@ export function progressStep(o: {
   parent: { number: number; labels: string[]; author: string; body: string | null; open: boolean } | null;
   /** The labelled issue's comments by chesamel-bot, oldest first (a Role ticket's, or since #952 the request's own on `needs-human`). */
   botComments: string[];
+  /** #936: on a Role ticket's `needs-info`, the question its stop comment puts to the Requester (audience.ts requesterQuestion), else null. */
+  requesterQuestion?: string | null;
 }): { do: 'skip'; why: string } | { do: 'post'; request: number; record: RequestRecord; text: string } {
   if (o.label !== 'needs-info' && o.label !== 'needs-human') return { do: 'skip', why: `not needs-info or needs-human (${o.label})` };
   const label = o.label as ProgressLabel;
@@ -361,6 +372,9 @@ export function progressStep(o: {
   if (parseState(req.body)?.stage === 'cancelled') return { do: 'skip', why: `#${req.number} was cancelled` };
   if (own && label === 'needs-info') return { do: 'skip', why: `#${req.number}'s own question is already in its thread` };
   if (own && o.botComments.at(-1)?.includes(CHANGES_ESCALATED_MARK)) return { do: 'skip', why: `#${req.number}'s second Needs changes, already told in its thread (#952)` };
+  // #936 (Q5 on #936, decision 14 on #18): a question for the Requester is asked in the thread itself
+  // (its stop comment came after the label, so it is never the go-ahead's).
+  if (!own && label === 'needs-info' && o.requesterQuestion) return { do: 'post', request: req.number, record, text: requesterQuestionText(o.issue.title, o.requesterQuestion) };
   if (!own && label === 'needs-info' && o.botComments.at(-1)?.includes(GO_AHEAD_MARK)) return { do: 'skip', why: `#${o.issue.number} waits for the go-ahead, already told` };
   return { do: 'post', request: req.number, record, text: progressText(label, own ? null : o.issue.title) };
 }

@@ -5,12 +5,19 @@
 // only reads GitHub (the job's own token, Issues read) and posts with
 // SLACK_BOT_TOKEN. A Slack error is a warning, never a failed run.
 //
+// #936 (Q5 on #936, decision 14 on #18): a Role ticket's `needs-info` whose
+// stop comment is a question for the Requester (audience.ts
+// requesterQuestion) asks that question in the thread, word for word; the
+// Requester's reply there answers it (slack-receive.ts). Any other question
+// still says it waits for the Project Manager.
+//
 //   GITHUB_EVENT_PATH=event.json GITHUB_TOKEN=… GITHUB_REPOSITORY=owner/repo SLACK_BOT_TOKEN=… node .github/agents/slack-progress.ts
 
 import { appendFileSync, readFileSync } from 'node:fs';
 import { BOT, SLACK_REQUEST } from './engine.ts';
 import { postToSlack } from './slack.ts';
 import { progressStep } from './slack-split.ts';
+import { pendingRequesterQuestion } from './audience-github.ts';
 import { HttpError, all, api, labels, type Issue } from './github.ts';
 
 const event = JSON.parse(readFileSync(process.env.GITHUB_EVENT_PATH ?? '', 'utf8')) as { label?: { name?: string }; issue?: { number?: number } };
@@ -38,7 +45,20 @@ const botComments =
   (!own && parent && labels(parent).includes(SLACK_REQUEST)) || (own && label === 'needs-human')
     ? (await all<{ user: { login: string } | null; body: string }>(`/issues/${n}/comments`, 1000)).filter((c) => c.user?.login === BOT).map((c) => c.body)
     : [];
-const step = progressStep({ label, issue: view(issue), parent: parent ? view(parent) : null, botComments });
+// #936 (Q5 on #936): a Slack Role ticket's question for its Requester is asked in the thread. A Role labels
+// first and comments after, so this waits up to 3 minutes for the stop comment; with none, the Project Manager's line.
+const WAIT_MS = 30_000;
+const WAITS = 6; // 6 × 30 seconds
+let question: string | null = null;
+if (!own && label === 'needs-info' && parent && labels(parent).includes(SLACK_REQUEST)) {
+  for (let i = 0; ; i++) {
+    const q = await pendingRequesterQuestion(n, 0);
+    if (q !== undefined) question = q;
+    if (q !== undefined || i === WAITS) break;
+    await new Promise((r) => setTimeout(r, WAIT_MS));
+  }
+}
+const step = progressStep({ label, issue: view(issue), parent: parent ? view(parent) : null, botComments, requesterQuestion: question });
 if (step.do === 'skip') {
   say(`#${n} (${label}): nothing posted: ${step.why}`);
 } else {
