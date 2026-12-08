@@ -262,9 +262,9 @@ jobs:
         with:
           app-id: ${{ secrets.CHESAMEL_BOT_APP_ID }}
           private-key: ${{ secrets.CHESAMEL_BOT_PRIVATE_KEY }}
-          permission-contents: write # repository_dispatch kind request; #922: the attachments branch
+          permission-contents: write # repository_dispatch kind request; #922: the attachments branch; #971: the people-list branch
           permission-issues: write # also labels a pull request (#952: needs-human on the second Needs changes)
-          permission-pull-requests: read # #952: a Slack request's open pull requests
+          permission-pull-requests: write # #952: a Slack request's open pull requests; #971: opens the people-list pull request
 
       - name: API budget at the start (#433)
         if: always() && steps.token.outputs.token != ''

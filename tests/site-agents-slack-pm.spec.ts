@@ -204,7 +204,8 @@ test.describe("the Project Manager's reply counts as them (decision 14)", () => 
     expect(res.status, res.stderr).toBe(0);
     const out = JSON.parse(res.stdout.trim().split('\n').filter((l) => l.startsWith('{')).at(-1)!);
     expect(out.buttons.sort()).toEqual(Object.values(PM_ACTION).sort());
-    expect(out).toMatchObject({ commands: 0, thread: 0 });
+    expect(out.commands).toBe(1); // #971: the people list (slack-pm-people.ts)
+    expect(out.thread).toBe(0);
   });
 });
 
