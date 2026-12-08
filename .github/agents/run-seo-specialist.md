@@ -54,6 +54,7 @@ Something outside this scope that the ticket needs is a stop too: `needs-info`, 
 6. Commit with a plain message ending `(#{TICKET})`. Push only now: `git push origin {TICKET}-<short-slug>`.
 7. Open the pull request: `gh pr create --base main --head <branch> --label agent-pr --title "<what changed> (#{TICKET})" --body-file <file>`. The body, in this order:
    - `Ticket: #{TICKET}` on its own line. **Never** put `close`, `fix` or `resolve` (in any form: closes, closed, fixes, fixed, resolves, resolved) right before an issue number, anywhere in the body, handoff included: GitHub then closes that issue when the pull request merges, even in ordinary prose. Write "the after-merge workflow will close the ticket" instead. The after-merge workflow closes the ticket.
+   - When the ticket's body has a `Requester:` line (a Change Request's or a Slack request's ticket), copy that line as written and quote the Requester's original words from the ticket as `> …` lines, right under `Ticket: #{TICKET}`: the `Policy check` fails a body missing either (#935).
    - What changed and why, in a few lines.
    - `## Register`: the rows you added to `docs/changes-from-live.md`.
    - `## Measurements`: "No layout or colour change" (you never make one).
