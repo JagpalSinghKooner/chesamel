@@ -31,7 +31,7 @@
 //   `| priority: high|medium|low`, which becomes its `priority:` label; any
 //   other line may.
 
-import { NEEDS_INFO, PARKED, PROJECT_MANAGER, READY } from './engine.ts';
+import { NEEDS_HUMAN, NEEDS_INFO, PARKED, PROJECT_MANAGER, READY } from './engine.ts';
 import { TOP_LINE } from './audience.ts';
 import { TICKET_ROLES, quietMentions } from './coordinator-rules.ts';
 import { ghSafe } from './slack-summary.ts';
@@ -215,7 +215,17 @@ export interface ParentInfo {
    * and quote the Policy check holds their pull requests to. Null or left out otherwise.
    */
   requester?: { name: string; words: string } | null;
+  /**
+   * #962 (Q38): the parent is a Slack request (labelled `slack-request`). Its
+   * follow-ups were never grilled in the thread, so each opens `needs-human`
+   * for the Project Manager to decide, never started by itself.
+   */
+  slack?: boolean;
 }
+
+/** #962: the Settled decisions line of a Slack request's follow-up. */
+const slackLine = (f: FollowUp) =>
+  `- **A Slack request's follow-up** (ADR-0016 decision 30, #962, Q38): it was never grilled in the request's thread, so it opened with \`${NEEDS_HUMAN}\` for the Project Manager to decide, and nothing starts it by itself. Kind: ${f.kind}.`;
 
 /** The `## Settled decisions` section of an issue body, without its heading, or null. */
 export function settledDecisions(body: string | null | undefined): string | null {
@@ -316,6 +326,8 @@ export function followUpBody(o: {
     '',
     o.park
       ? `- **Parked** (#634): ${o.park}. It opened labelled \`${PARKED}\`${f.priority ? ` and \`priority:${f.priority}\`` : ''}, so it isn't in the frontier and nothing starts it. The Coordinator's watch promotes a \`priority:high\` one to \`needs-triage\`; the Project Manager promotes the rest (ADR-0013 decision 7). Kind: ${f.kind}${f.kind === 'decide' ? ", so it needs the Project Manager's answer before it starts" : ''}.`
+      : parent.slack
+      ? slackLine(f)
       : copyLive
       ? '- **Kind: copy-live** (#230): this copies live\'s content, colours, interactions or structure (ADR-0008 R1 as amended by ADR-0015, or R2 to R5 as settled above), so it started by itself. A choice the above doesn\'t settle stops it with `needs-info`.'
       : o.briefBy
@@ -391,6 +403,8 @@ export function planFollowUps(items: FollowUp[], origin: Origin, parent: ParentI
   const tickets: PlannedTicket[] = [];
   const existing: Plan['existing'] = [];
   const park = parkReason(parking.harness, parking.depth);
+  // #962 (Q38): a Slack request's follow-ups wait for the Project Manager with needs-human, in place of needs-info.
+  const stop = (decide: boolean) => (parent.slack ? [NEEDS_HUMAN] : decide ? [NEEDS_INFO] : []);
   for (const [i, f] of items.entries()) {
     if (f.existing) {
       const mark = followUpMark(origin, i);
@@ -409,7 +423,7 @@ export function planFollowUps(items: FollowUp[], origin: Origin, parent: ParentI
         item: i,
         title: `Design Brief: ${title}`,
         body: () => followUpBody({ item: f, origin, parent, briefFor: title, mark, park }),
-        labels: ['role:designer', ...(decide ? [NEEDS_INFO] : []), ...parkLabels(park, f)],
+        labels: ['role:designer', ...stop(decide), ...parkLabels(park, f)],
         blockedBy: [],
         question: decide ? decideQuestion(f, origin, title) : null,
         mark,
@@ -423,7 +437,7 @@ export function planFollowUps(items: FollowUp[], origin: Origin, parent: ParentI
       title,
       body: (opened) => followUpBody({ item: f, origin, parent, mark, briefBy: f.brief ? opened[briefKey] : undefined, park }),
       // A decide item with a Brief asks once, on the Designer ticket; the Brief carries the answer here (PM, 3 Dec 2026, on #230).
-      labels: [`role:${f.role}`, ...(decide && !f.brief ? [NEEDS_INFO] : []), ...parkLabels(park, f)],
+      labels: [`role:${f.role}`, ...stop(decide && !f.brief), ...parkLabels(park, f)],
       blockedBy: f.brief ? [briefKey] : [],
       question: decide && !f.brief ? decideQuestion(f, origin) : null,
       mark,

@@ -27,6 +27,9 @@
 //   `slack-restart`, so the intake judges it; a request whose work is live
 //   (closed as completed, slack-split.ts liveRequest) reopens first. A late
 //   change's Confirm asks for its split, keeping the attachments already kept.
+// - #944: Cancel request, or a typed "cancel", while a late change is still
+//   being settled drops only the change (slack-remind.ts cancelStep): the
+//   request keeps the summary confirmed before it and carries on.
 // - #961: Confirm and Change something are now That's everything, start and
 //   Add something (same action ids); the Requester's typed reply to a waiting
 //   summary is judged too (slack-summary.ts threadStep).
@@ -88,10 +91,11 @@ import { coordinatorRunInFlight, intakeNotStarted } from './coordinator-rules.ts
 import { pmOnly, type ChangedFile } from '../policy/policy.ts';
 import { receivedReply, slackPayloadProblem, slackSummary, type SlackPayload } from './slack-rules.ts';
 import { closedRecordQuery, filesFailedText, parseChannels, parsePeople, parseRequest, personOf, requestBody, requestTitle, sameMessage, sameThread, slackStep, type RequestRecord } from './slack-intake.ts';
-import { PM_KIND, REPLY, cancelPlan, cancelReply, carried, parseState, replyComment, standInText, threadStep, ticketsWithOpenPulls, withState, type IntakeState } from './slack-summary.ts';
+import { PM_KIND, REPLY, cancelPlan, parseAction, cancelReply, carried, parseState, replyComment, standInText, threadStep, ticketsWithOpenPulls, withState, type IntakeState } from './slack-summary.ts';
 import { handoverComment, handoverStep, handoverText, standInWhy, withRequester, type HandoverStep } from './slack-handover.ts';
 import { ATTACHMENTS_BRANCH, SKIP_PAGES, attachmentPlan, attachmentUrl, attachmentsOf, liveRequest, tooBigText, withAttachments, type KeptAttachments } from './slack-split.ts';
-import { HttpError, all, api, dispatch, labels, post, repo, type Issue } from './github.ts';
+import { ALREADY_DROPPED_TEXT, cancelStep, cancelledChangeComment, cancelledChangeReply, dropLate } from './slack-remind.ts';
+import { HttpError, all, api, dispatch, labels, post, removeLabel, repo, type Issue } from './github.ts';
 
 const event = JSON.parse(readFileSync(process.env.GITHUB_EVENT_PATH ?? '', 'utf8')) as { client_payload?: unknown; sender?: { login?: string } };
 const summary = (text: string) => {
@@ -327,8 +331,16 @@ async function thread(p: SlackPayload): Promise<string> {
       await postToSlack({ ...here, text: named('change', REPLY.changeAsk) }, slackToken);
       return `#${n}: Add something on Request Summary ${step.n}`;
     }
-    case 'cancel':
+    case 'cancel': {
+      // #944: while a late change is being settled, only the change is dropped; a dropped change's own Cancel button only gets a reply.
+      const how = cancelStep(state, parseAction(p.slack.action)?.n ?? null);
+      if (how === 'drop-change') return cancelChange(issue, record, state!, here, step.standIn ? actor : null, pmStandIn);
+      if (how === 'already-dropped') {
+        await postToSlack({ ...here, text: ALREADY_DROPPED_TEXT }, slackToken);
+        return `#${n}: Cancel pressed on a change already dropped; replied "${ALREADY_DROPPED_TEXT}" (#944)`;
+      }
       return cancel(issue, record, state, here, step.standIn ? actor : null, pmStandIn);
+    }
     case 'needs-changes':
       return changesReply(p, issue, record, state!, step);
   }
@@ -645,6 +657,25 @@ async function cancel(issue: Issue, record: RequestRecord, state: IntakeState | 
   if (!plan.toPM.length) await post(`/issues/${n}`, { state: 'closed', state_reason: 'not_planned' }, 'PATCH');
   await postToSlack({ ...here, text: cancelReply(plan.toPM.length, standIn ? { by: standIn, for: record.name } : null) }, slackToken);
   return `#${n}: cancelled (closed ${plan.close.length}, put ${plan.toPM.length} to the Project Manager)`;
+}
+
+/**
+ * #944 (the Project Manager's answer, Q8 on ADR-0016 PR #959): Cancel request,
+ * or a typed "cancel", on a late change still being settled drops only the
+ * change (slack-remind.ts cancelStep and dropLate), as the 5-day drop does:
+ * the request is confirmed again with the summary confirmed before it, its
+ * Role tickets carry on, a question the change asked stops waiting, and a
+ * request reopened for the change with every Role ticket closed closes again.
+ */
+async function cancelChange(issue: Issue, record: RequestRecord, state: IntakeState, here: { channel: string; thread: string }, standIn: string | null, pm = false): Promise<string> {
+  const n = issue.number;
+  await post(`/issues/${n}`, { body: withState(issue.body ?? '', dropLate(state)) }, 'PATCH');
+  if (labels(issue).includes(NEEDS_INFO)) await removeLabel(n, NEEDS_INFO);
+  await comment(n, cancelledChangeComment(state.n, state.prior!.n, standIn ?? record.name, standIn ? record.name : null, state.stage === 'pm-question' ? PROJECT_MANAGER : null, standIn ? standInWhy(pm, 'summary') : undefined));
+  const children = await all<Issue>(`/issues/${n}/sub_issues`, 100);
+  if (children.length && children.every((c) => c.state !== 'open')) await post(`/issues/${n}`, { state: 'closed', state_reason: 'completed' }, 'PATCH');
+  await postToSlack({ ...here, text: cancelledChangeReply(standIn ? { by: standIn, for: record.name } : null) }, slackToken);
+  return `#${n}: cancelled late Request Summary ${state.n}; only the change is dropped, back to ${state.prior!.n} (#944)`;
 }
 
 const problem = slackPayloadProblem(event.client_payload, event.sender?.login);
