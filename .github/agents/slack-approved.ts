@@ -63,7 +63,7 @@ const plainName = (s: string) =>
  * The record's text: the marker, then "Approved in Slack by <first name>"
  * (decision 15, first names only, decision 2), then what it approves.
  */
-export function approvalRecord(o: { sha: string; name: string; request: number; as?: ApprovedAs[]; standInFor?: string }): string {
+export function approvalRecord(o: { sha: string; name: string; request: number; as?: ApprovedAs[]; standInFor?: string; standInPm?: boolean }): string {
   if (!SHA.test(o.sha)) throw new Error(`bad head commit ${JSON.stringify(o.sha)}`);
   const as = o.as?.length ? o.as : ['requester'];
   const requester = as.includes('requester');
@@ -71,10 +71,14 @@ export function approvalRecord(o: { sha: string; name: string; request: number; 
   // #953 (ADR-0016 decision 26): a stand-in's press for the Requester names both.
   const standIn = requester && o.standInFor ? `, standing in for ${plainName(o.standInFor)}` : '';
   // #951: the Project Manager's press says so, since it counts for what only they approve.
+  // #963 (decision 32): the Project Manager stands in at any time, so their reason is that, not the reminder.
+  const forRequester = o.standInPm
+    ? ', for the Requester as the Project Manager, who may stand in at any time (decision 32, #963),'
+    : ', for the Requester after the Preview had its 24-hour reminder (decision 26, #953),';
   const who = standIn
     ? pm
-      ? ', for the Requester after the Preview had its 24-hour reminder (decision 26, #953), and as the Project Manager,'
-      : ', for the Requester after the Preview had its 24-hour reminder (decision 26, #953),'
+      ? `${forRequester} and as the Project Manager,`
+      : forRequester
     : requester && pm
       ? ', as the Requester and the Project Manager,'
       : pm

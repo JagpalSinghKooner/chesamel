@@ -79,9 +79,9 @@ test.describe('the Needs changes press (Q3 on #19)', () => {
     expect(step({ pr: { ...pr, request: 41 } }).do).toBe('ignore');
   });
 
-  test('anyone else, the Project Manager included, gets the private note before the reminder (stand-ins after it: #953)', () => {
+  test('anyone else gets the private note before the reminder (stand-ins after it: #953; the Project Manager at any time: #963)', () => {
     expect(step({ user: 'U2' })).toEqual({ do: 'private', text: onlyText('Sam') });
-    expect(step({ user: 'UPM' })).toEqual({ do: 'private', text: onlyText('Sam') });
+    expect(step({ user: 'UPM' })).toMatchObject({ do: 'changes', standIn: true });
   });
 
   test('presses are counted from chesamel-bot\'s marked comments on the request', () => {

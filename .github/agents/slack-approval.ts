@@ -305,8 +305,10 @@ export function previewStep(p: {
   if (!p.pr.open) return { do: 'reply', text: PREVIEW_REPLY.closed };
   if (p.pr.head !== a.sha) return { do: 'reply', text: PREVIEW_REPLY.replaced };
   if (!p.pr.previewPosted) return { do: 'ignore', why: `no Preview of ${a.sha.slice(0, 7)} was posted for #${a.pr}` };
-  // #953 (decision 26): a stand-in only once this head's Preview has had its 24-hour reminder.
-  const standIn = couldStandIn && !!p.pr.reminded;
+  // #953 (decision 26): a stand-in only once this head's Preview has had its 24-hour reminder;
+  // #963 (decision 32): the Project Manager at any time.
+  const pmAnyTime = !isRequester && (isPm || (p.people ?? []).some((x) => x.slack === p.user && x.kind === PM_KIND));
+  const standIn = (couldStandIn && !!p.pr.reminded) || pmAnyTime;
   const by = standIn ? { standIn: true as const } : {};
   if (a.kind === 'changes') {
     // #952: the Requester's Needs changes; since #953 a stand-in's too, after the reminder.
@@ -393,9 +395,10 @@ function fenced(words: string): string {
  * `needs-human` added just after it (the thread is told here), and @mentions
  * the Project Manager.
  */
-export function needsChangesPressComment(o: { pr: number; sha: string; name: string; escalate: boolean; open: number[]; pm: string; standInFor?: string }): string {
-  // #953 (decision 26): a stand-in is named, with the Requester they stand in for.
-  const who = o.standInFor ? `${nameSafe(o.name)}, standing in for ${nameSafe(o.standInFor)} after the Preview's 24-hour reminder (decision 26, #953),` : nameSafe(o.name);
+export function needsChangesPressComment(o: { pr: number; sha: string; name: string; escalate: boolean; open: number[]; pm: string; standInFor?: string; standInPm?: boolean }): string {
+  // #953 (decision 26): a stand-in is named, with the Requester they stand in for; #963: the Project Manager's reason is decision 32.
+  const why = o.standInPm ? ' as the Project Manager, who may stand in at any time (decision 32, #963),' : " after the Preview's 24-hour reminder (decision 26, #953),";
+  const who = o.standInFor ? `${nameSafe(o.name)}, standing in for ${nameSafe(o.standInFor)}${why}` : nameSafe(o.name);
   const lines = [needsChangesMark(o.pr, o.sha)];
   if (o.escalate) {
     const list = o.open.length ? o.open.map((n) => `#${n}`).join(', ') : 'none open';
