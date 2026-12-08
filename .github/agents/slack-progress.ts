@@ -32,9 +32,10 @@ const parent = own
       throw e;
     });
 const view = (i: Issue) => ({ number: i.number, title: i.title, labels: labels(i), author: i.user?.login ?? '', body: i.body, open: i.state === 'open' });
-// Only the Role ticket's comments matter (the go-ahead's marker), and only when its parent is a Slack request.
+// Only the Role ticket's comments matter (the go-ahead's marker), and only when its parent is a Slack request;
+// #952: and the request's own on `needs-human` (its second Needs changes, already told in the thread).
 const botComments =
-  !own && parent && labels(parent).includes(SLACK_REQUEST)
+  (!own && parent && labels(parent).includes(SLACK_REQUEST)) || (own && label === 'needs-human')
     ? (await all<{ user: { login: string } | null; body: string }>(`/issues/${n}/comments`, 1000)).filter((c) => c.user?.login === BOT).map((c) => c.body)
     : [];
 const step = progressStep({ label, issue: view(issue), parent: parent ? view(parent) : null, botComments });

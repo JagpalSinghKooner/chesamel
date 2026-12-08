@@ -217,10 +217,9 @@ test.describe('a Preview button click (decision 15)', () => {
     expect(step({ pr: { ...pr, previewPosted: false } }).do).toBe('ignore');
   });
 
-  test('Needs changes is recorded only until #952', () => {
+  test('since #952 the Requester\'s Needs changes asks what should be different', () => {
     const s = step({ action: { id: PREVIEW_ACTION.changes, value: previewValue(77, SHA) } });
-    expect(s.do).toBe('ignore');
-    expect(s.do === 'ignore' && s.why).toContain('#952');
+    expect(s).toEqual({ do: 'changes', pr: 77, sha: SHA, escalate: false });
   });
 });
 

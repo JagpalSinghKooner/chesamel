@@ -35,7 +35,11 @@ name: Site Agents dispatcher
 #   `request` again, which starts the Coordinator's `split`. Since #950 the
 #   Requester's Approve on a pull request's Preview leaves "Approved in Slack
 #   by <first name>" on it and starts policy.yml again (the job's own token,
-#   Actions write only); anyone else's press gets a private note. The `event`
+#   Actions write only); anyone else's press gets a private note. Since #952
+#   the Requester's Needs changes asks what should be different, and their
+#   reply is copied onto the request and the pull request and sends kind `fix`
+#   (chesamel-bot's token); a request's second Needs changes adds
+#   `needs-human` to it and its open pull requests instead. The `event`
 #   job turns kind `slack-check` (review.yml's verdict, after a green review of
 #   a Slack request's pull request) into the Coordinator's `pr-check`. The other jobs never run on
 #   anything chesamel-slack sends, whatever its payload's actor says, so the
@@ -256,7 +260,8 @@ jobs:
           app-id: ${{ secrets.CHESAMEL_BOT_APP_ID }}
           private-key: ${{ secrets.CHESAMEL_BOT_PRIVATE_KEY }}
           permission-contents: write # repository_dispatch kind request; #922: the attachments branch
-          permission-issues: write
+          permission-issues: write # also labels a pull request (#952: needs-human on the second Needs changes)
+          permission-pull-requests: read # #952: a Slack request's open pull requests
 
       - name: API budget at the start (#433)
         if: always() && steps.token.outputs.token != ''

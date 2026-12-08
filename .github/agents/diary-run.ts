@@ -7,6 +7,9 @@
 //   while the ticket carried `needs-info` (2 Dec 2026, #81).
 // - issues (opened): a Coordinator send-back, a ticket chesamel-bot opened
 //   with one `Sent back: #<n>` line (Q2). The entry goes to ticket #<n>'s Role.
+// - issue_comment (#950, #952): chesamel-bot's Coordinator send-back, or its
+//   copy of a Slack Requester's Needs changes reply, on a Slack request's pull
+//   request. The entry goes to the pull request's ticket's Role.
 // - workflow_run of "Diary relay": the Project Manager reviewed a pull
 //   request. The relay's run is only a wake-up; this sweeps the pull
 //   request's reviews and inline comments through the API, so nothing in the
@@ -16,7 +19,7 @@
 
 import { readFileSync } from 'node:fs';
 import { BOT, ticketOf } from './engine.ts';
-import { sendBackFeedback, sendBackSha } from './slack-approval.ts';
+import { changesFeedback, changesSha, sendBackFeedback, sendBackSha } from './slack-approval.ts';
 import { all, api, labels, type Issue } from './github.ts';
 import { answersQuestion, diaryRole, pmFeedback, sentBackFeedback, sentBackOf, type Entry } from './diary-rules.ts';
 import { prOfTicket, writeEntry } from './diary.ts';
@@ -68,8 +71,37 @@ async function fromPrSendBack(): Promise<boolean> {
   return true;
 }
 
+/**
+ * #952 (Q3 on #19): the Requester's reply to Needs changes on a Slack
+ * request's pull request, a chesamel-bot comment on the pull request opening
+ * with its marker. The entry goes to the pull request's ticket's Role.
+ */
+async function fromNeedsChanges(): Promise<boolean> {
+  const c = event.comment as { id: number; user: { login: string }; body: string; html_url: string; created_at: string };
+  const issue = event.issue as { number: number; pull_request?: unknown };
+  if (c.user?.login !== BOT || !issue.pull_request || !changesSha(c.body)) return false;
+  const pull = await api<Pull>(`/pulls/${issue.number}`);
+  const ticket = ticketOf(pull.body, pull.head.ref);
+  if (!ticket) {
+    console.log(`Pull request #${issue.number} names no ticket`);
+    return true;
+  }
+  await record({
+    kind: 'requester-needs-changes',
+    ticket,
+    pr: issue.number,
+    source: c.html_url,
+    author: c.user.login,
+    date: c.created_at,
+    id: `c${c.id}`,
+    feedback: `The Requester pressed Needs changes on pull request #${issue.number}'s Preview in Slack (#952).\n\n${changesFeedback(c.body)}`,
+  });
+  return true;
+}
+
 async function fromComment() {
   if (await fromPrSendBack()) return;
+  if (await fromNeedsChanges()) return;
   const c = event.comment as { id: number; user: { login: string }; body: string; html_url: string; created_at: string };
   const feedback = pmFeedback(event.sender?.login === c.user?.login ? c.user?.login : null, c.body);
   if (!feedback) return console.log('Not a non-empty comment from the Project Manager’s own account');

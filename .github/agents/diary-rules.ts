@@ -18,11 +18,13 @@ export const SKIP_PAGES = '[CF-Pages-Skip]';
 /** Keeps one entry readable; anything longer is cut, with a link to the source. */
 export const MAX_FEEDBACK = 20_000;
 
-export type FeedbackKind = 'review-send-back' | 'pm-comment' | 'coordinator-send-back';
+/** #952 (Q3 on #19): `requester-needs-changes`, a Slack Requester's reply to Needs changes on a Preview. */
+export type FeedbackKind = 'review-send-back' | 'pm-comment' | 'coordinator-send-back' | 'requester-needs-changes';
 export const KIND_TITLES: Record<FeedbackKind, string> = {
   'review-send-back': 'Reviewer send-back',
   'pm-comment': 'Project Manager comment',
   'coordinator-send-back': 'Coordinator send-back',
+  'requester-needs-changes': 'Requester Needs changes',
 };
 
 /** One Diary entry. Every kind has this one shape (#25). */

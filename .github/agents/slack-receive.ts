@@ -31,13 +31,18 @@
 //   branch (one over 25 MB gets the thread's link reply), writes them into the
 //   request's body, and sends kind `request` again, so the dispatcher starts
 //   the Coordinator's `split` of the confirmed Request Summary.
+// - #952: a Preview's Needs changes from the Requester asks "What should be
+//   different?"; their next typed reply is copied onto the request and the
+//   pull request and sends kind `fix` (chesamel-bot's token), and the
+//   request's second Needs changes adds `needs-human` to it and its open pull
+//   requests instead (slack-approval.ts).
 //
 //   GITHUB_EVENT_PATH=event.json GITHUB_TOKEN=… GITHUB_REPOSITORY=owner/repo SLACK_BOT_TOKEN=… node .github/agents/slack-receive.ts
 
 import { appendFileSync, readFileSync } from 'node:fs';
 import { BOT, NEEDS_HUMAN, PROJECT_MANAGER, SLACK_REQUEST, ticketOf } from './engine.ts';
 import { downloadFile, fileInfo, postPrivately, postToSlack } from './slack.ts';
-import { PR_MARK, approvedText, isPreviewAction, parsePreviewAction, previewStep } from './slack-approval.ts';
+import { PREVIEW_REPLY, PR_MARK, approvedText, changesComment, changesRequestComment, changesSha, changesSoFar, isPreviewAction, needsChangesPressComment, parsePreviewAction, previewStep } from './slack-approval.ts';
 import { approvalRecord, approvedBy, changeOf, pmApprovedBy, pmWait, strictOf } from '../policy/slack-approved.ts';
 import { pmOnly, type ChangedFile } from '../policy/policy.ts';
 import { receivedReply, slackPayloadProblem, slackSummary, type SlackPayload } from './slack-rules.ts';
@@ -152,7 +157,82 @@ async function thread(p: SlackPayload): Promise<string> {
     }
     case 'cancel':
       return cancel(issue, record, state, here, step.standIn ? actor : null);
+    case 'needs-changes':
+      return changesReply(p, issue, record, state!, step);
   }
+}
+
+/**
+ * #952 (Q3 on #19): the Requester's reply to "What should be different?".
+ * Copied onto the request and the pull request (the marked comment a fix run
+ * reads and diary.yml records in its Role's Diary), then kind `fix` for its
+ * ticket, unless it followed the request's second Needs changes, which went to
+ * the Project Manager.
+ */
+async function changesReply(p: SlackPayload, issue: Issue, record: RequestRecord, state: IntakeState, step: { pr: number; sha: string; escalated: boolean }): Promise<string> {
+  const n = issue.number;
+  const here = { channel: record.channel, thread: record.thread };
+  // The question is answered: the next reply is an ordinary one again.
+  await post(`/issues/${n}`, { body: withState(issue.body ?? '', { ...state, changes: undefined }) }, 'PATCH');
+  await comment(n, changesRequestComment({ pr: step.pr, name: record.name, words: p.message, escalated: step.escalated }));
+  const pull = await api<{ state: string; body: string | null; head: { sha: string; ref: string } }>(`/pulls/${step.pr}`).catch((e: HttpError) => {
+    if (e.status === 404) return null;
+    throw e;
+  });
+  if (!pull || pull.state !== 'open') {
+    await postToSlack({ ...here, text: PREVIEW_REPLY.closed }, slackToken);
+    return `#${n}: Needs changes reply copied; pull request #${step.pr} is no longer open, so nothing is sent back`;
+  }
+  // The head it lands on now, so a fix run on that head reads it (context.ts, slackFixInput()).
+  const head = pull.head.sha;
+  await comment(step.pr, changesComment({ sha: head, name: record.name, request: n, words: p.message, escalated: step.escalated }));
+  if (step.escalated) {
+    await postToSlack({ ...here, text: PREVIEW_REPLY.changesNoted }, slackToken);
+    return `#${n}: Needs changes reply copied onto #${step.pr} for the Project Manager (the second, #952); no fix round`;
+  }
+  const ticket = ticketOf(pull.body, pull.head.ref);
+  if (!ticket) {
+    await postToSlack({ ...here, text: PREVIEW_REPLY.toPm }, slackToken);
+    return `::warning::#${n}: pull request #${step.pr} names no ticket, so its fix round can't start`;
+  }
+  await dispatch({ kind: 'fix', ticket, actor: BOT, message: String(step.pr) });
+  await postToSlack({ ...here, text: PREVIEW_REPLY.changesSent }, slackToken);
+  return `#${n}: Needs changes reply copied onto #${step.pr} at ${head.slice(0, 7)}; asked for a fix round on #${ticket} (kind fix, #952)`;
+}
+
+/** #952: the request's open pull requests, those whose ticket is one of its sub-issues. */
+async function openPullsOf(request: number): Promise<number[]> {
+  const children = new Set((await all<Issue>(`/issues/${request}/sub_issues`, 100)).map((c) => c.number));
+  const pulls = await all<{ number: number; body: string | null; head: { ref: string } }>('/pulls?state=open', 1000);
+  return pulls.filter((x) => children.has(ticketOf(x.body, x.head.ref) ?? 0)).map((x) => x.number);
+}
+
+/**
+ * #952 (Q3 on #19): the Requester pressed Needs changes on a Preview. The
+ * first on the request asks "What should be different?"; the second, counted
+ * across all its pull requests, puts the request and its open pull requests to
+ * the Project Manager with `needs-human` and tells the thread. Either way the
+ * state keeps which pull request and head it was, for the reply.
+ */
+async function needsChanges(issue: Issue, record: RequestRecord, step: { pr: number; sha: string; escalate: boolean }): Promise<string> {
+  const n = issue.number;
+  const here = { channel: record.channel, thread: record.thread };
+  const state = parseState(issue.body);
+  if (!state) return `recorded only (#${n}): it has no Request Summary state, so there is nothing to keep the question in`;
+  await post(`/issues/${n}`, { body: withState(issue.body ?? '', { ...state, changes: { pr: step.pr, sha: step.sha, ...(step.escalate ? { escalated: true as const } : {}) } }) }, 'PATCH');
+  if (!step.escalate) {
+    await comment(n, needsChangesPressComment({ pr: step.pr, sha: step.sha, name: record.name, escalate: false, open: [], pm: PROJECT_MANAGER }));
+    await postToSlack({ ...here, text: PREVIEW_REPLY.changesAsk }, slackToken);
+    return `#${n}: Needs changes on #${step.pr} at ${step.sha.slice(0, 7)}; asked what should be different`;
+  }
+  const open = await openPullsOf(n);
+  // The marked comment first, so status.yml's progress reply skips the `needs-human` below (the thread is told here).
+  await comment(n, needsChangesPressComment({ pr: step.pr, sha: step.sha, name: record.name, escalate: true, open, pm: PROJECT_MANAGER }));
+  await post(`/issues/${n}/labels`, { labels: [NEEDS_HUMAN] });
+  // `needs-human` on an agent pull request turns its auto-merge off (#286, status.yml's auto-merge-off).
+  for (const x of open) await post(`/issues/${x}/labels`, { labels: [NEEDS_HUMAN] });
+  await postToSlack({ ...here, text: PREVIEW_REPLY.changesToPm }, slackToken);
+  return `#${n}: second Needs changes (on #${step.pr}), so needs-human on the request and ${open.length ? open.map((x) => `#${x}`).join(', ') : 'no open pull request'} (#952)`;
 }
 
 /**
@@ -162,7 +242,9 @@ async function thread(p: SlackPayload): Promise<string> {
  * pull request as chesamel-bot (.github/policy/slack-approved.ts), replies in
  * the thread and runs the `Policy check` again (policy.yml, with the job's own
  * token, JOB_TOKEN, `actions: write`). Anyone else gets "only <first name> can
- * approve this", privately. Needs changes is recorded only until #952.
+ * approve this", privately. Since #952 the Requester's Needs changes asks
+ * "What should be different?" (needsChanges()), and the request's second puts
+ * it to the Project Manager.
  */
 async function previewClick(p: SlackPayload, issue: Issue, record: RequestRecord): Promise<string> {
   const a = parsePreviewAction(p.slack.action);
@@ -173,7 +255,14 @@ async function previewClick(p: SlackPayload, issue: Issue, record: RequestRecord
   const pms = parsePeople(readFileSync('.github/policy/people.json', 'utf8'))
     .filter((x) => x.kind === PM_KIND)
     .map((x) => x.slack);
-  if (a && (p.slack.user === record.user || pms.includes(p.slack.user)) && a.kind === 'approve') {
+  // #952: the Requester's Needs changes reads the same, and the request's own presses so far.
+  const reads = !!a && ((a.kind === 'approve' && (p.slack.user === record.user || pms.includes(p.slack.user))) || (a.kind === 'changes' && p.slack.user === record.user));
+  let changesBefore = 0;
+  if (reads && a!.kind === 'changes') {
+    const own = await all<{ user: { login: string } | null; body: string | null }>(`/issues/${issue.number}/comments`, 1000);
+    changesBefore = changesSoFar(own.filter((c) => c.user?.login === BOT).map((c) => c.body ?? ''));
+  }
+  if (a && reads) {
     const pull = await api<{ state: string; body: string | null; head: { sha: string; ref: string } }>(`/pulls/${a.pr}`).catch((e: HttpError) => {
       if (e.status === 404) return null;
       throw e;
@@ -198,11 +287,15 @@ async function previewClick(p: SlackPayload, issue: Issue, record: RequestRecord
         approved: approvedBy(comments, pull.head.sha) !== null,
         needsPm: wait.needed,
         pmApproved: pmApprovedBy(comments, pull.head.sha) !== null,
+        changesSent: comments.some((c) => c.user?.login === BOT && changesSha(c.body) === pull.head.sha),
       };
     }
   }
-  const step = previewStep({ request: issue.number, action: p.slack.action!, user: p.slack.user, requester: record.user, requesterName: record.name, pms, pr });
+  const pending = parseState(issue.body)?.changes ?? null;
+  const step = previewStep({ request: issue.number, action: p.slack.action!, user: p.slack.user, requester: record.user, requesterName: record.name, pms, pr, pending, changesSoFar: changesBefore });
   switch (step.do) {
+    case 'changes':
+      return needsChanges(issue, record, step);
     case 'ignore':
       return `recorded only (#${issue.number}): ${step.why}`;
     case 'private':
