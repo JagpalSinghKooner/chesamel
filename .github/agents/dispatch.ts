@@ -43,6 +43,7 @@ import { coordinatorMode, type Mode } from './coordinator-rules.ts';
 import { childState } from './parent-close.ts';
 import { listedRequester, parsePeople } from './slack-intake.ts';
 import { parseState } from './slack-summary.ts';
+import { restartReleasesPulls } from './slack-approval.ts';
 import { HttpError, all, api, labels, openBlockers, post, removeLabel, type Issue } from './github.ts';
 // The one hold rule (#218), shared with the Policy check: dispatcher.yml checks out .github/policy too.
 import { readHold, type Hold } from '../policy/hold.ts';
@@ -101,6 +102,15 @@ async function restart(n: number, workflows: Set<string>) {
   const stops = labels(issue).filter((l) => l === NEEDS_INFO || l === NEEDS_HUMAN);
   if (!dryRun) for (const l of stops) await removeLabel(n, l);
   say(`Restart #${n}: removed ${stops.join(', ') || 'nothing (already cleared)'}`);
+  // #974: a Slack request whose last Needs changes went to the Project Manager put `needs-human` on its open pull
+  // requests too; their restart takes it off them, so the extra round's fix run turns auto-merge back on (#577).
+  if (labels(issue).includes(SLACK_REQUEST) && issue.user?.login === BOT) {
+    const own = await all<{ user: { login: string } | null; body: string | null }>(`/issues/${n}/comments`, 1000);
+    if (restartReleasesPulls(own.filter((c) => c.user?.login === BOT).map((c) => c.body ?? ''))) {
+      if (!dryRun) for (const x of await requestPulls(n)) await removeLabel(x, NEEDS_HUMAN);
+      say(`#${n}: its last Needs changes went to the Project Manager, so ${NEEDS_HUMAN} is off its open pull requests too (#974)`);
+    }
+  }
   // #79: a request or a split parent restarts the Coordinator, never the Developer.
   const mode = await coordinatorFor(issue);
   if (mode) return startCoordinator(n, mode, workflows);
@@ -117,6 +127,13 @@ async function restart(n: number, workflows: Set<string>) {
   }
   say(`#${n} has pull request #${pr} open: one more fix round (#24 Q3)`);
   await startJob(roleWorkflow(role), { ticket: String(n), mode: 'fix' });
+}
+
+/** #974: a Slack request's open pull requests, those whose ticket is one of its sub-issues (as slack-receive.ts's escalation found them). */
+async function requestPulls(request: number): Promise<number[]> {
+  const children = new Set((await all<Issue>(`/issues/${request}/sub_issues`, 100)).map((c) => c.number));
+  const pulls = await all<{ number: number; body: string | null; head: { ref: string } }>('/pulls?state=open', 1000);
+  return pulls.filter((x) => children.has(ticketOf(x.body, x.head.ref) ?? 0)).map((x) => x.number);
 }
 
 /** A fix run for ticket `n` already queued or running (its run-name is `<Role>: fix #<n>`, e.g. `Developer: fix #12`). */
