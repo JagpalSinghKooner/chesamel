@@ -266,6 +266,7 @@ test.describe('the dispatcher\'s slack job', () => {
     expect(job.permissions).toEqual({ actions: 'write' });
     const token = job.steps.find((s: { id?: string }) => s.id === 'token');
     expect(token.with['permission-issues']).toBe('write');
+    // #972 and #971: write, since the skills Update and the people-list change each open a pull request.
     expect(token.with['permission-pull-requests']).toBe('write');
     expect(token.with['permission-contents']).toBe('write');
   });

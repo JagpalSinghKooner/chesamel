@@ -38,6 +38,7 @@ import {
 } from './slack-pm.ts';
 import { batchOf, isLessonPr, type Pull } from './consolidation-rules.ts';
 import { webPmApprovalRecord } from './slack-approved.ts';
+import { SKILLS_BUTTONS } from './slack-pm-skills.ts';
 import { pmOnly, type ChangedFile } from '../policy/policy.ts';
 import { HttpError, all, api, dispatch, labels, post, repo, type Issue } from './github.ts';
 import { PEOPLE_COMMANDS } from './slack-pm-people.ts';
@@ -79,6 +80,7 @@ export const PM_BUTTONS: Record<string, PmButton> = {
   [PM_ACTION.approve]: approvePull,
   [PM_ACTION.lessonApprove]: (ctx, value) => lessonPress(ctx, value, 'approve'),
   [PM_ACTION.lessonReject]: (ctx, value) => lessonPress(ctx, value, 'reject'),
+  ...SKILLS_BUTTONS, // #972: Update and Skip
   ...UNDO_BUTTONS, // #970
 };
 

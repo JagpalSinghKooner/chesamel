@@ -54,7 +54,8 @@ name: Site Agents dispatcher
 #   reminder (it never closes by itself). Since #945 it also times a late
 #   change still waiting on a request closed with its last Role ticket, and
 #   once it drops that change sends `request-done` (Contents write), so the
-#   whole-request check that waited for it runs.
+#   whole-request check that waited for it runs. Since #972 it also runs the
+#   weekly skills update check (skills-update-check.ts), at most once a week.
 
 on:
   repository_dispatch:
@@ -212,7 +213,7 @@ jobs:
           private-key: ${{ secrets.CHESAMEL_BOT_PRIVATE_KEY }}
           permission-issues: write
           permission-pull-requests: read # #953: the open pull requests and their files, for a Preview's reminder
-          permission-contents: write # #945: repository_dispatch request-done once a late change is dropped
+          permission-contents: write # #945: repository_dispatch request-done once a late change is dropped; #972: the skills update check reads our copy on main
 
       - name: API budget at the start (#433)
         if: always() && steps.token.outputs.token != ''
@@ -239,6 +240,35 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ steps.token.outputs.token }}
           SLACK_BOT_TOKEN: ${{ secrets.SLACK_BOT_TOKEN }}
+
+      # #972 (ADR-0016 decision 31): the weekly skills update check rides on
+      # this job, so on every normal run with no `cron:` line, and compares
+      # at most once a week. The last check is kept in the Actions cache:
+      # the newest `skills-check-*` is restored, and a new one saved when the
+      # step says so. It reads GitHub only, and never fails the job.
+      - name: Restore the last skills update check
+        if: ${{ !cancelled() && steps.token.outputs.token != '' }}
+        uses: actions/cache/restore@v6
+        with:
+          path: .skills-check
+          key: skills-check-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: skills-check-
+
+      - name: Skills update check (#972)
+        id: skills
+        if: ${{ !cancelled() && steps.token.outputs.token != '' }}
+        run: node .github/agents/skills-update-check.ts
+        env:
+          SKILLS_CHECK_DIR: .skills-check
+          GITHUB_TOKEN: ${{ steps.token.outputs.token }}
+          SLACK_BOT_TOKEN: ${{ secrets.SLACK_BOT_TOKEN }}
+
+      - name: Save the skills update check
+        if: ${{ !cancelled() && steps.skills.outputs.save == 'true' }}
+        uses: actions/cache/save@v6
+        with:
+          path: .skills-check
+          key: skills-check-${{ github.run_id }}-${{ github.run_attempt }}
 
       - name: API budget at the end (#433)
         if: always() && steps.token.outputs.token != ''
@@ -268,7 +298,7 @@ jobs:
           private-key: ${{ secrets.CHESAMEL_BOT_PRIVATE_KEY }}
           permission-contents: write # repository_dispatch kind request; #922: the attachments branch; #971: the people-list branch
           permission-issues: write # also labels a pull request (#952: needs-human on the second Needs changes)
-          permission-pull-requests: write # #952: a Slack request's open pull requests; #971: opens the people-list pull request
+          permission-pull-requests: write # #952: a Slack request's open pull requests; #972: Update opens the skills pull request; #971: opens the people-list pull request
 
       - name: API budget at the start (#433)
         if: always() && steps.token.outputs.token != ''
