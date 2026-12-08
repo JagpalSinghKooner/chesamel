@@ -216,7 +216,8 @@ export function parseOutput(raw: string, mode: Mode, children: number[], opts: {
   // #964: overlapping Slack requests, only on a Slack request's split or ask.
   problems.push(...overlapProblems(o.overlaps, o.action, !!opts.slack));
   // #965: an urgent breakage, only on a Slack request's split.
-  problems.push(...urgentProblems(o.urgent, o.action, !!opts.slack));
+  // the Project Manager, 8 Dec 2026 ("ping at once"): an intake that is a request may be urgent too.
+  problems.push(...urgentProblems(o.urgent, o.action, !!opts.slack, (o.intake as { request?: unknown } | undefined)?.request === true));
   if (problems.length) return { ok: false, problems };
 
   for (const t of o.tickets) {

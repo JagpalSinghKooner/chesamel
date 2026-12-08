@@ -41,7 +41,7 @@ import { channelById, filesFailedText, intakePlan, movedText, parseChannels, par
 import { REPLY, ROUNDS_CAP, additionText, carried, ghSafe, parseState, roundComment, roundMessage, summaryMessage, withState, type IntakeState } from './slack-summary.ts';
 import { and, attachmentsOf, gateOf, goAheadComment, lateOpenedText, latePlan, openedText, rewrittenComment, slackChildHead, stricter } from './slack-split.ts';
 import { changeMark } from './slack-approved.ts';
-import { URGENT_PRIORITY, pmChannel, pmSlackId, urgentPing, type Urgent } from './slack-urgent.ts';
+import { URGENT_MARK, URGENT_PRIORITY, pmChannel, pmSlackId, urgentEarlyPing, urgentOpenedNote, urgentPing, type Urgent } from './slack-urgent.ts';
 import { combinedState, overlapIneligible, overlapLines, overlapOtherText, overlapPlan, overlapRequestComment, overlapRequestMark, overlapSelfText, type Overlap, type OtherRequest } from './slack-overlap.ts';
 import { TOP_LINE } from './audience.ts';
 import { decode, render } from './run-summary.ts';
@@ -294,6 +294,9 @@ async function intake(issue: Full, answer: IntakeAnswer, text: string, children:
   const token = env('SLACK_BOT_TOKEN');
   const name = (id: string) => channelById(channels, id)?.name ?? id;
   const state = parseState(issue.body);
+  // #965, the Project Manager (8 Dec 2026): "ping at once", the first time it is judged urgent
+  // (a later reply only when it adds to the request, never one judged unrelated or no change).
+  if (slackUrgent && answer.request && (!state?.judge || answer.addition === 'addition')) await pingUrgent(record, name(record.channel), slackUrgent, null);
   try {
     // #924: a later reply in the thread, judged.
     if (state?.judge && state.stage !== 'cancelled' && state.stage !== 'expired') return judgeReply(issue, record, state, answer, text, name(record.channel), children);
@@ -465,21 +468,47 @@ async function tellThread(issue: Full, text: string) {
 /**
  * #965 (decision 36): an urgent breakage pings the Project Manager in #web-pm
  * (channels.json), @mentioning their Slack member (people.json), and the
- * request says so. A Slack error is logged, never a stop: the tickets are open.
+ * request says so. The Project Manager (8 Dec 2026): "ping at once": the first
+ * urgent judgement pings, at intake or in the grilling (`opened` null) or at
+ * the split, once per request (URGENT_MARK, written only once a ping went
+ * out); when an already-pinged request's tickets open, #web-pm gets a short
+ * note naming no one. A Slack or GitHub error is logged, never a stop: the
+ * request's own work goes on. Only a comment that starts with the marker
+ * counts, so text quoted in a comment can't forge it.
  */
-async function pingUrgent(record: RequestRecord, channel: string, urgent: Urgent, count: number, waits: boolean) {
+async function pingUrgent(record: RequestRecord, channel: string, urgent: Urgent, opened: { count: number; waits: boolean } | null) {
+  try {
+    await pingUrgentOnce(record, channel, urgent, opened);
+  } catch (e) {
+    console.log(`::warning::#${ticket}: the urgent ping failed: ${e instanceof Error ? e.message : String(e)}`);
+  }
+}
+
+async function pingUrgentOnce(record: RequestRecord, channel: string, urgent: Urgent, opened: { count: number; waits: boolean } | null) {
+  const pinged = (await all<{ user: { login: string } | null; body: string }>(`/issues/${ticket}/comments`, 1000)).some((c) => c.user?.login === BOT && c.body.startsWith(URGENT_MARK));
+  if (pinged && !opened) return console.log(`#${ticket}: urgent, the Project Manager was already pinged`);
   const pm = pmChannel(parseChannels(readFileSync('.github/policy/channels.json', 'utf8')));
   const link = `${env('GITHUB_SERVER_URL') || 'https://github.com'}/${env('GITHUB_REPOSITORY')}/issues/${ticket}`;
-  const text = urgentPing({ request: ticket, name: record.name, channel, why: urgent.why, link, pm: pmSlackId(parsePeople(readFileSync('.github/policy/people.json', 'utf8'))), count, waits });
-  let told = 'pinged in #web-pm';
+  const pmId = pmSlackId(parsePeople(readFileSync('.github/policy/people.json', 'utf8')));
+  const text = !opened
+    ? urgentEarlyPing({ name: record.name, channel, why: urgent.why, link, pm: pmId })
+    : pinged
+      ? urgentOpenedNote({ count: opened.count, waits: opened.waits, link })
+      : urgentPing({ request: ticket, name: record.name, channel, why: urgent.why, link, pm: pmId, count: opened.count, waits: opened.waits });
+  let sent = false;
+  let told = pinged ? 'a short note posted in #web-pm' : 'pinged in #web-pm';
   try {
     if (!pm) throw new Error('channels.json has no Project Manager channel');
     await postToSlack({ channel: pm.id, text }, env('SLACK_BOT_TOKEN'));
+    sent = !pinged;
   } catch (e) {
-    told = `not pinged in Slack (${quietAllMentions(e instanceof Error ? e.message : String(e))})`;
+    told = `not posted in Slack (${quietAllMentions(e instanceof Error ? e.message : String(e))})`;
     console.log(`::warning::#${ticket}: ${told}`);
   }
-  await comment(ticket, `@${PROJECT_MANAGER}, urgent (ADR-0016 decision 36, #965): its ${count === 1 ? 'ticket opened' : 'tickets opened'} with \`${URGENT_PRIORITY}\`, so ${count === 1 ? 'it starts' : 'they start'} first; ${told}.\n\n${quietMentions(urgent.why.trim())}`);
+  const what = opened
+    ? `its ${opened.count === 1 ? 'ticket opened' : 'tickets opened'} with \`${URGENT_PRIORITY}\`, so ${opened.count === 1 ? 'it starts' : 'they start'} first`
+    : `judged urgent while it is still being clarified, so its tickets will open with \`${URGENT_PRIORITY}\``;
+  await comment(ticket, `${sent ? `${URGENT_MARK}\n` : ''}${pinged ? '' : `@${PROJECT_MANAGER}, `}urgent (ADR-0016 decision 36, #965): ${what}; ${told}.\n\n${quietAllMentions(urgent.why.trim()).replace(/<!--/g, '&lt;!--')}`);
 }
 
 const lateChild = (c: Full) => ({ number: c.number, open: c.state === 'open', labels: labels(c) });
@@ -659,7 +688,7 @@ async function slackSplit(parent: Full, tickets: NewTicket[], related: Related[]
     `${MARK.split}\n${gate.start ? '' : `@${PROJECT_MANAGER}, `}Split the confirmed Request Summary into ${tickets.length} Role ticket${tickets.length > 1 ? 's' : ''} (${kinds}):\n\n${[...lines, ...overlaps].join('\n')}\n\n${gateLine}\n\n${text}`,
   );
   await tellThread(parent, openedText(tickets.length, gate));
-  if (slackUrgent) await pingUrgent(record, name(record.channel), slackUrgent, opened.length, !gate.start);
+  if (slackUrgent) await pingUrgent(record, name(record.channel), slackUrgent, { count: opened.length, waits: !gate.start });
   console.log(`#${ticket}: Slack request split, ${gate.start ? 'started' : 'waiting for the go-ahead'}`);
 }
 
@@ -713,7 +742,7 @@ async function lateSplit(
     `${MARK.lateSplit}\n${o.gate.start ? '' : `@${PROJECT_MANAGER}, `}Request Summary ${o.state.n}, a late change, confirmed (ADR-0016 decision 23, #924). ${what}\n\n${[...lines, ...overlaps].join('\n')}\n\n${gateLine}\n\n${text}`,
   );
   await tellThread(parent, lateOpenedText({ count: tickets.length, plan, gate: o.gate, stricter: isStricter }));
-  if (slackUrgent) await pingUrgent(o.record, o.channelName ?? o.record.channel, slackUrgent, opened.length, !o.gate.start);
+  if (slackUrgent) await pingUrgent(o.record, o.channelName ?? o.record.channel, slackUrgent, { count: opened.length, waits: !o.gate.start });
   console.log(`#${ticket}: late change split (${plan.do}), ${o.gate.start ? 'started' : 'waiting for the go-ahead'}`);
 }
 

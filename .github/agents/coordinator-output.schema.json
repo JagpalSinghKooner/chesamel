@@ -59,7 +59,7 @@
       }
     },
     "urgent": {
-      "$comment": "#965 (ADR-0016 decision 36, Q30): optional, only on the split of a Slack request. A breakage: the site broken, something legal, or the business losing work or money, never the word urgent alone, and a typo never is. The apply step opens every ticket with priority:high and pings the Project Manager in #web-pm. Checked again by .github/agents/slack-urgent.ts (urgentProblems).",
+      "$comment": "#965 (ADR-0016 decision 36, Q30): optional, only on the split of a Slack request or an intake that is a request (ping at once, the Project Manager, 8 Dec 2026). A breakage: the site broken, something legal, or the business losing work or money, never the word urgent alone, and a typo never is. The first one pings the Project Manager in #web-pm, once per request; a split opens every ticket with priority:high. Checked again by .github/agents/slack-urgent.ts (urgentProblems).",
       "type": "object",
       "additionalProperties": false,
       "required": ["why"],
