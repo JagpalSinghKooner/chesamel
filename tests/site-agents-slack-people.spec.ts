@@ -2,9 +2,9 @@
 // The Project Manager types "add @Priya", "add @Priya as content editor" or
 // "remove @Sam" there; the change is made to .github/policy/people.json as a
 // pull request that waits for their GitHub approval (decision 15), a leaver's
-// open requests are listed to them, and nobody else may. Pure rules from
-// .github/agents/slack-people.ts, then slack-receive.ts against a stand-in
-// GitHub and Slack, and the slack job's token.
+// open requests pass to them as Requester (Q32, decision 32), and nobody else
+// may. Pure rules from .github/agents/slack-people.ts, then slack-receive.ts
+// against a stand-in GitHub and Slack, and the slack job's token.
 
 import { test, expect } from '@playwright/test';
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
@@ -13,11 +13,15 @@ import { join, resolve } from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { parse } from 'yaml';
 import { BOT } from '../.github/agents/engine.ts';
-import { parseChannels, parsePeople, requestBody, type Person } from '../.github/agents/slack-intake.ts';
+import { parseChannels, parsePeople, parseRequest, requestBody, type Person } from '../.github/agents/slack-intake.ts';
 import {
+  HANDED_TO_PM_MARK,
   PEOPLE_BRANCH,
   PEOPLE_PATH,
+  PEOPLE_REPLY,
   firstNameOf,
+  handToPm,
+  handedToPmComment,
   leaverRequests,
   parsePeopleCommand,
   peopleChange,
@@ -133,9 +137,25 @@ test.describe("a leaver's open requests (#971)", () => {
     body: requestBody({ channel: REQUEST_CHANNEL, thread: THREAD, user, name: 'X', files: [], first: { channel: REQUEST_CHANNEL, thread: THREAD }, words: 'w' }, channels),
   });
 
-  test("lists only chesamel-bot's open records for that person", () => {
+  test("finds only chesamel-bot's open records for that person", () => {
     const issues = [record(1, SAM), record(2, PRIYA), record(3, SAM, 'someone'), { ...record(4, SAM), pull_request: {} }];
-    expect(leaverRequests(issues, SAM, BOT)).toEqual([{ number: 1, title: 'Slack request from X: thing 1', channel: REQUEST_CHANNEL, thread: THREAD }]);
+    expect(leaverRequests(issues, SAM, BOT)).toEqual([{ number: 1, title: 'Slack request from X: thing 1', channel: REQUEST_CHANNEL, thread: THREAD, body: issues[0].body }]);
+  });
+
+  test('Q32: each passes to the Project Manager, who counts as its Requester; only the marker changes', () => {
+    const before = `${record(1, SAM).body}\n## Request Summary\n\nkept as it is\n`;
+    const after = handToPm(before, PM);
+    expect(parseRequest(after)).toMatchObject({ user: PM.slack, name: PM.name, channel: REQUEST_CHANNEL, thread: THREAD, words: 'w' });
+    expect(after.replace(/^<!-- slack-request: .* -->$/m, '')).toBe(before.replace(/^<!-- slack-request: .* -->$/m, ''));
+    expect(() => handToPm('no marker', PM)).toThrow();
+  });
+
+  test('the thread is told "<first name> has this now", from people.json, and the issue records why', () => {
+    expect(PEOPLE_REPLY.handedToPm(PM.name)).toBe(`${PM.name} has this now.`);
+    const c = handedToPmComment({ from: 'Sam', pm: PM.name });
+    expect(c.startsWith(HANDED_TO_PM_MARK)).toBe(true);
+    expect(c).toContain(`${PM.name} now counts as the Requester`);
+    expect(c).toContain('ADR-0016 decisions 32 and 38');
   });
 });
 
@@ -237,7 +257,7 @@ test.describe('slack-receive.ts in #web-pm (#971)', () => {
     expect(JSON.parse(w[1].body).title).toBe('People list: add Priya, add Sam');
   });
 
-  test('"remove @Sam" lists their open requests to the Project Manager to reassign or cancel', () => {
+  test('"remove @Sam" passes each open request of theirs to the Project Manager as its Requester, and each thread is told (Q32)', () => {
     const listed = renderPeople(PEOPLE_TEXT, [...people, sam]);
     const r = receive({ user: PM.slack, text: `remove <@${SAM}>` }, [
       { match: `/pulls?state=open&head=o:${PEOPLE_BRANCH}`, body: [] },
@@ -251,15 +271,24 @@ test.describe('slack-receive.ts in #web-pm (#971)', () => {
     ], { 'chat.getPermalink': { ok: true, permalink: 'https://x.slack.com/archives/C/p1' } });
     expect(r.status, r.out).toBe(0);
     // A leftover branch from a closed pull request is reset to main first.
-    expect(writes(r.calls).map(short)).toEqual([`PATCH /git/refs/heads/${PEOPLE_BRANCH}`, `PUT /contents/${PEOPLE_PATH}`, 'POST /pulls']);
-    expect(JSON.parse(writes(r.calls)[0].body)).toEqual({ sha: MAIN.object.sha, force: true });
-    const posts = slackPosts(r.calls);
-    expect(posts).toHaveLength(2);
-    expect(posts[1]).toContain('Sam has 1 open request');
-    expect(posts[1]).toContain('https://github.com/o/r/issues/33');
-    expect(posts[1]).toContain('https://x.slack.com/archives/C/p1');
-    // Nothing is cancelled or moved by itself.
-    expect(writes(r.calls).some((c) => c.url.includes('/issues/33'))).toBe(false);
+    const w = writes(r.calls);
+    expect(w.map(short)).toEqual([`PATCH /git/refs/heads/${PEOPLE_BRANCH}`, `PUT /contents/${PEOPLE_PATH}`, 'POST /pulls', 'PATCH /issues/33', 'POST /issues/33/comments']);
+    expect(JSON.parse(w[0].body)).toEqual({ sha: MAIN.object.sha, force: true });
+    // The marker now names the Project Manager, so every later step reads them as the Requester.
+    expect(parseRequest(JSON.parse(w[3].body).body)).toMatchObject({ user: PM.slack, name: PM.name });
+    expect(JSON.parse(w[4].body).body.startsWith(HANDED_TO_PM_MARK)).toBe(true);
+    const posted = r.calls.filter((c) => c.url.endsWith('chat.postMessage')).map((c) => JSON.parse(c.body) as { channel: string; thread_ts?: string; text: string });
+    expect(posted).toHaveLength(3);
+    // The request's own thread hears it.
+    expect(posted[1]).toMatchObject({ channel: REQUEST_CHANNEL, thread_ts: THREAD, text: `${PM.name} has this now.` });
+    // #web-pm gets the list, with links, and how to hand one on.
+    expect(posted[2].channel).toBe(WEB_PM);
+    expect(posted[2].text).toContain("Sam's 1 open request");
+    expect(posted[2].text).toContain('https://github.com/o/r/issues/33');
+    expect(posted[2].text).toContain('https://x.slack.com/archives/C/p1');
+    expect(posted[2].text).toContain('handing this to');
+    // Nothing is cancelled or closed.
+    expect(w.some((c) => /"state":"closed"/.test(c.body))).toBe(false);
   });
 
   test("a change that leaves the list as main's closes the open pull request", () => {

@@ -17,7 +17,13 @@
 - `people.json` is on the Project Manager's list, so the pull request merges only on their GitHub approval (decision 15). Nothing merges or approves from Slack. It takes effect once it merges: the relay reads the file from `main`.
 - The bot never adds anyone to a Slack channel: the Project Manager does that by hand (Q44). The reply says so.
 - An `add` of someone already listed as the other kind changes their kind. The Project Manager is never removed or changed from Slack.
-- A `remove` lists the leaver's open Slack requests in the thread, each with its ticket and Slack thread, for the Project Manager to reassign or cancel. Nothing is cancelled or moved by itself.
+- A `remove` passes each of the leaver's open Slack requests to the Project Manager (Q32, settled 8 Dec 2026), who then counts as its Requester, as after a handover (decision 32):
+  - the request's marker names the Project Manager, so every later step reads them as the Requester (`handToPm()`);
+  - the issue gets a `<!-- slack: handed-to-pm -->` comment saying why;
+  - the request's thread is told "<first name> has this now", the Project Manager's first name from `people.json`;
+  - `#web-pm` lists them, each with its ticket and Slack thread. The Project Manager can hand any of them on as usual ("handing this to Priya" in its thread, #963).
+
+  Nothing is cancelled. It happens when the Project Manager types `remove`, not when the pull request merges. If one request can't be passed on, `#web-pm` is told and the rest carry on.
 
 ## Gotchas
 

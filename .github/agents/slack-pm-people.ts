@@ -7,18 +7,21 @@
 // from main, or reset to it, when no pull request is open) and open or
 // retitle the pull request, as chesamel-bot (Contents and Pull requests
 // write). It never merges or approves: people.json is on the Project
-// Manager's list. A remove also lists the leaver's open requests in the
-// thread. Nothing is written when the change, or the name, can't be worked out.
+// Manager's list. A remove also passes the leaver's open requests to the
+// Project Manager (Q32), telling each thread and listing them in #web-pm.
+// Nothing is written when the change, or the name, can't be worked out.
 
 import { BOT, SLACK_REQUEST } from './engine.ts';
 import { HttpError, all, api, post, repo } from './github.ts';
-import { permalinkOf, slackForm } from './slack.ts';
-import { parsePeople } from './slack-intake.ts';
+import { permalinkOf, postToSlack, slackForm } from './slack.ts';
+import { parsePeople, parseRequest, type Person } from './slack-intake.ts';
 import {
   PEOPLE_BRANCH,
   PEOPLE_PATH,
   PEOPLE_REPLY,
   firstNameOf,
+  handToPm,
+  handedToPmComment,
   leaverRequests,
   parsePeopleCommand,
   peopleChange,
@@ -59,19 +62,40 @@ async function branchFromMain() {
   else await post('/git/refs', { ref: `refs/heads/${PEOPLE_BRANCH}`, sha });
 }
 
-/** The leaver's open requests, each with its GitHub and Slack links. */
-async function leaverList(user: string): Promise<string[]> {
+/**
+ * Q32 (settled 8 Dec 2026): each of the leaver's open requests passes to the
+ * Project Manager, who then counts as its Requester (decision 32's handover):
+ * its marker names them, the issue records it and its thread is told
+ * "<first name> has this now". Returns one line per request, with its GitHub
+ * and Slack links, for #web-pm. One that fails is said so and the rest go on.
+ */
+async function passToPm(leaver: string, pm: Person, say: (text: string) => Promise<void>): Promise<{ passed: string[]; failed: number }> {
   const issues = await all<OpenIssue>(`/issues?state=open&labels=${SLACK_REQUEST}`, 1000);
-  const out: string[] = [];
-  for (const r of leaverRequests(issues, user, BOT)) {
+  const passed: string[] = [];
+  let failed = 0;
+  for (const r of leaverRequests(issues, leaver, BOT)) {
+    try {
+      const from = parseRequest(r.body)!.name;
+      await post(`/issues/${r.number}`, { body: handToPm(r.body, pm) }, 'PATCH');
+      await post(`/issues/${r.number}/comments`, { body: handedToPmComment({ from, pm: pm.name }) });
+    } catch (e) {
+      failed++;
+      console.log(`::warning::#${r.number} couldn't pass to the Project Manager: ${(e as Error).message}`);
+      await say(PEOPLE_REPLY.handFailed(r.number, slackSafe((e as Error).message.slice(0, 200))));
+      continue;
+    }
+    // The request's own thread hears it; a Slack error there is a warning only.
+    await postToSlack({ channel: r.channel, thread: r.thread, text: PEOPLE_REPLY.handedToPm(slackSafe(pm.name)) }, slackToken()).catch((e: Error) =>
+      console.log(`::warning::#${r.number}: couldn't tell its thread: ${e.message}`),
+    );
     const link = `<https://github.com/${repo}/issues/${r.number}|#${r.number}> ${slackSafe(r.title)}`;
     const thread = await permalinkOf(r.channel, r.thread, slackToken()).then(
       (url) => ` (<${url}|its thread>)`,
       () => '',
     );
-    out.push(`${link}${thread}`);
+    passed.push(`${link}${thread}`);
   }
-  return out;
+  return { passed, failed };
 }
 
 async function run(ctx: PmContext): Promise<string> {
@@ -125,9 +149,9 @@ async function run(ctx: PmContext): Promise<string> {
 
   if (cmd.do === 'remove') {
     const leaver = current.find((p) => p.slack === cmd.user)!;
-    const list = await leaverList(cmd.user);
-    if (list.length) await ctx.say(PEOPLE_REPLY.leaver(slackSafe(leaver.name), list));
-    return `#web-pm: ${step.line} on pull request #${pull.number}; ${list.length} open request(s) listed to reassign or cancel`;
+    const { passed, failed } = await passToPm(cmd.user, ctx.person, ctx.say);
+    if (passed.length) await ctx.say(PEOPLE_REPLY.leaver(slackSafe(leaver.name), passed));
+    return `#web-pm: ${step.line} on pull request #${pull.number}; ${passed.length} open request(s) passed to the Project Manager (Q32)${failed ? `, ${failed} couldn't be` : ''}`;
   }
   return `#web-pm: ${step.line} on pull request #${pull.number}`;
 }

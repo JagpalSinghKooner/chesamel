@@ -10,9 +10,11 @@
 // PEOPLE_BRANCH, with one pull request: it is on the Project Manager's list
 // (PM_ONLY_PATHS), so it merges only on their GitHub approval (decision 15).
 // The bot never adds anyone to a Slack channel; the Project Manager does
-// (Q44). A leaver's open requests are listed to the Project Manager to
-// reassign or cancel; nothing is cancelled by itself. Only the Project
-// Manager's message gets here (slack-pm.ts pmStep).
+// (Q44). A leaver's open requests pass to the Project Manager (Q32, settled
+// 8 Dec 2026): each one's marker names them, so they count as its Requester
+// as after a handover (decision 32), its thread is told "<first name> has
+// this now", and they can hand it on as usual; nothing is cancelled. Only
+// the Project Manager's message gets here (slack-pm.ts pmStep).
 
 import { SLACK_REQUEST } from './engine.ts';
 import { parseRequest, type Person } from './slack-intake.ts';
@@ -55,8 +57,12 @@ export const PEOPLE_REPLY = {
     `${o.line}: ${o.fresh ? 'opened' : 'added to'} <${o.url}|pull request #${o.pr}>. It changes who may use Slack, so approve it on GitHub; it takes effect once it is merged. Add new people to the Slack channels yourself: the bot never does.`,
   undone: (o: { url: string; pr: number; line: string }) => `${o.line}: the list is back to what it is now, so I closed <${o.url}|pull request #${o.pr}>.`,
   failed: (why: string) => `I couldn't make that change (${why}). Please send it again; if it fails twice, change it on GitHub.`,
+  /** Q32: each of the leaver's requests' own thread. */
+  handedToPm: (pm: string) => `${pm} has this now.`,
+  /** Q32: #web-pm, the list of what passed to them. */
   leaver: (name: string, list: string[]) =>
-    `${name} has ${list.length} open request${list.length === 1 ? '' : 's'}. Each needs reassigning to someone else or cancelling:\n${list.map((l) => `• ${l}`).join('\n')}`,
+    `${name}'s ${list.length} open request${list.length === 1 ? '' : 's'} now pass${list.length === 1 ? 'es' : ''} to you, and you count as the Requester; each thread was told. To hand one on, type "handing this to <name>" in its thread:\n${list.map((l) => `• ${l}`).join('\n')}`,
+  handFailed: (n: number, why: string) => `#${n} couldn't pass to you (${why}); it still names its old Requester, so please take it on GitHub.`,
 } as const;
 
 /** One line naming the change, for the thread and the commit; `listed`: an add of someone already listed changes their kind. */
@@ -167,19 +173,45 @@ export interface LeaverRequest {
   title: string;
   channel: string;
   thread: string;
+  /** The issue's body, whose marker handToPm() rewrites. */
+  body: string;
 }
 
-/** A leaver's open requests: chesamel-bot's open `slack-request` records whose Requester is them (Q32: listed to the Project Manager). */
-export function leaverRequests(
-  issues: OpenIssue[],
-  leaver: string,
-  bot: string,
-): LeaverRequest[] {
+/** A leaver's open requests: chesamel-bot's open `slack-request` records whose Requester is them (Q32: they pass to the Project Manager). */
+export function leaverRequests(issues: OpenIssue[], leaver: string, bot: string): LeaverRequest[] {
   const out: LeaverRequest[] = [];
   for (const i of issues) {
     if (i.pull_request || i.user?.login !== bot || !i.labels.some((l) => l.name === SLACK_REQUEST)) continue;
     const r = parseRequest(i.body);
-    if (r?.user === leaver) out.push({ number: i.number, title: i.title, channel: r.channel, thread: r.thread });
+    if (r?.user === leaver) out.push({ number: i.number, title: i.title, channel: r.channel, thread: r.thread, body: i.body ?? '' });
   }
   return out;
+}
+
+const MARKER = /^<!-- slack-request: (\{.*\}) -->$/m;
+/** JSON safe inside an HTML comment, as slack-intake.ts writes the marker. */
+const commentJson = (v: unknown) => JSON.stringify(v).replace(/</g, '\\u003c').replace(/>/g, '\\u003e');
+
+/**
+ * Q32 (settled 8 Dec 2026): the request's body with its marker naming the
+ * Project Manager as the Requester, as a handover does (decision 32); nothing
+ * else changes, so every later step reads them as the Requester. #963's
+ * withRequester() (slack-handover.ts, PR #996) does the same for a typed
+ * handover: once both are on main, one can call the other. Throws when the
+ * body has no marker.
+ */
+export function handToPm(body: string, pm: Pick<Person, 'slack' | 'name'>): string {
+  const m = body.match(MARKER);
+  if (!m) throw new Error('no slack-request marker in the issue body');
+  const record = { ...(JSON.parse(m[1]) as Record<string, unknown>), user: pm.slack, name: pm.name };
+  return body.replace(MARKER, () => `<!-- slack-request: ${commentJson(record)} -->`);
+}
+
+/** The issue's record that the request passed to the Project Manager. */
+export const HANDED_TO_PM_MARK = '<!-- slack: handed-to-pm -->';
+export function handedToPmComment(o: { from: string; pm: string }): string {
+  return [
+    HANDED_TO_PM_MARK,
+    `${ghSafe(o.from)} was taken off the people list in #web-pm, so this request passed to the Project Manager: ${ghSafe(o.pm)} now counts as the Requester, confirms, changes, cancels and approves from here, and may hand it on as usual. The marker above names them (ADR-0016 decisions 32 and 38, Q32, #971).`,
+  ].join('\n');
 }
