@@ -9,6 +9,7 @@
 
 import { PROJECT_MANAGER, BOT, roleTitle } from './engine.ts';
 import { GREP_RULE } from './grep-rule.ts';
+import { skillRules } from './skills.ts';
 
 export const AGENT_REVIEW = 'Agent review';
 export const REBASE = 'Rebase';
@@ -653,6 +654,8 @@ export function escalation(o: { ticket: number; pr: number; why: 'rounds' | 'run
 export function reviewerTools(preview: string | null) {
   const measure = 'node tools/scripts/measure-live/measure.mjs';
   const allowed = ['Read', 'Glob', 'Grep', GREP_RULE, 'Bash(git diff:*)', 'Bash(git -C pr diff:*)', `Bash(${measure}:*)`];
+  // #969, ADR-0016 decision 31: its own skill, `code-review`, from our copy.
+  allowed.push(...skillRules('reviewer'));
   if (preview && /^https:\/\/[0-9a-f]{8}\.chesamel\.pages\.dev$/.test(preview)) {
     // #153: flags, since an allow rule never matches past BASE=… in front. The
     // live rule above already allows any arguments; this one documents the
