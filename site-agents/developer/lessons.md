@@ -89,3 +89,11 @@ Check each `## Follow-ups` item before you push. An `existing: #<n>` must name a
 
 From: [2026-12-07-review-send-back-667-pr696-r6215296844](diary/2026-12-07-review-send-back-667-pr696-r6215296844.md), [2026-12-07-review-send-back-667-pr696-r6215380534](diary/2026-12-07-review-send-back-667-pr696-r6215380534.md), [2026-12-07-review-send-back-555-pr708-r6215865514](diary/2026-12-07-review-send-back-555-pr708-r6215865514.md) (Consolidation 2026-12-07).
 <!-- /lesson -->
+
+<!-- lesson 2026-12-08 L1 -->
+### Compare the whole page with live
+
+Before you open the pull request, compare the whole page with live, not only the items your ticket names. Run `text.mjs` on live and on your build, and check every word, every button and every `link:` line, links inside paragraphs included. Run `motion.mjs` on each card or tile live changes on hover. Run `shots.mjs` at 390 to check the slider controls on phones. A difference your ticket doesn't cover is a Follow-ups item, never silence. The Coordinator's whole-request check compares the finished page with live. Anything you never compared comes back as a new ticket.
+
+From: [2026-12-08-coordinator-send-back-67-i1032](diary/2026-12-08-coordinator-send-back-67-i1032.md), [2026-12-08-coordinator-send-back-67-i1033](diary/2026-12-08-coordinator-send-back-67-i1033.md), [2026-12-08-coordinator-send-back-89-i1031](diary/2026-12-08-coordinator-send-back-89-i1031.md) (Consolidation 2026-12-08).
+<!-- /lesson -->
