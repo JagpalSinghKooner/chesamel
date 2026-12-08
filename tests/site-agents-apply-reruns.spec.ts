@@ -283,6 +283,92 @@ test.describe('#927: a restarted intake never reposts the Slack request a second
     }
   });
 
+  // #961's two-step flow: the move's next step is a round of questions (or the Request Summary), asked once in the new thread.
+  const settled = ['The hero is the big picture at the top of the home page.'];
+  const round = (audience: 'requester' | 'project-manager') => ({
+    ...answer,
+    intake: { request: true, channels: ['web-design'], why: WHY, round: { audience, questions: [{ text: 'Which blue should the hero be?', recommended: 'The blue already used for the buttons.' }] }, settled },
+  });
+  for (const [who, told] of [
+    ['the Requester', 'One question so I get this right.'],
+    ['the Project Manager', 'This needs one answer from the Project Manager first.'],
+  ] as const) {
+    test(`two-step flow: a move that stopped before its round for ${who} asks round 1 once, in the new thread, with its settled answers`, () => {
+      const dir = setUp({ ...world(), fail: [{ match: 'slack chat.getPermalink', times: 1 }] }, round(who === 'the Requester' ? 'requester' : 'project-manager'));
+      try {
+        apply(dir, { TICKET: '500', MODE: 'intake' });
+        liftStop(dir);
+        const again = apply(dir, { TICKET: '500', MODE: 'intake' });
+        expect(again.status, again.out).toBe(0);
+        const w = again.world;
+        expect(reposts(w)).toHaveLength(1);
+        const newThread = '1765200000.000001';
+        expect(inThread(w, told).map((s) => s.thread)).toEqual([newThread]);
+        expect(w.slack.filter((s) => s.thread === newThread)).toHaveLength(2); // the why, then the round
+        const state = parseState(w.issues[500].body)!;
+        expect(state.stage).toBe(who === 'the Requester' ? 'question' : 'pm-question');
+        expect(state.rounds, 'the stopped move asked no round, so this is round 1').toBe(1);
+        expect(state.settled).toEqual(settled);
+        expect(w.issues[500].labels.map((l) => l.name)).toContain('needs-info');
+        expect(w.comments['500'].filter((c) => c.includes('<!-- coordinator: moved'))).toHaveLength(1);
+        expect(w.comments['500'].filter((c) => c.includes('Round 1 of at most'))).toHaveLength(1);
+        expect(readSteps(w.issues[500].body).move?.done).toContain('comment');
+      } finally {
+        rmSync(dir, { recursive: true, force: true });
+      }
+    });
+  }
+
+  test("two-step flow: a round refused by Slack after the move stops the run with needs-human, the move kept done", () => {
+    // The repost, the why and the old thread's link go through; the round's post is refused.
+    const dir = setUp({ ...world(), fail: [{ match: 'slack chat.postMessage', times: 1, after: 3 }] }, round('requester'));
+    try {
+      const first = apply(dir, { TICKET: '500', MODE: 'intake' });
+      const w = first.world;
+      expect(w.issues[500].labels.map((l) => l.name), first.out).toContain('needs-human');
+      expect(w.comments['500'].at(-1)).toContain('applying the intake failed');
+      expect(reposts(w)).toHaveLength(1);
+      expect(readSteps(w.issues[500].body).move?.done).toContain('comment');
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  test('two-step flow: a later round refused by Slack stops the run with needs-human, never a silent red run', () => {
+    const w0 = world();
+    w0.issues![500].body = withState(requestBody(record(), CHANNELS), { stage: 'question', n: 0, items: [], rounds: 1 });
+    const dir = setUp({ ...w0, fail: [{ match: 'slack chat.postMessage', times: 1 }] }, round('requester'));
+    try {
+      const first = apply(dir, { TICKET: '500', MODE: 'intake' });
+      expect(first.world.issues[500].labels.map((l) => l.name), first.out).toContain('needs-human');
+      expect(first.world.comments['500'].at(-1)).toContain('applying the intake failed');
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  test("two-step flow: a later round on a moved request never reposts it, and counts on from the move's round", () => {
+    const dir = setUp({ ...world(), fail: [{ match: 'slack chat.getPermalink', times: 1 }] }, round('requester'));
+    try {
+      apply(dir, { TICKET: '500', MODE: 'intake' });
+      liftStop(dir);
+      apply(dir, { TICKET: '500', MODE: 'intake' });
+      // The Requester answered round 1 in the new thread: the next intake posts the Request Summary there, nothing else.
+      writeFileSync(join(dir, 'answer.json'), JSON.stringify(answer));
+      const next = apply(dir, { TICKET: '500', MODE: 'intake' });
+      expect(next.status, next.out).toBe(0);
+      const w = next.world;
+      expect(reposts(w)).toHaveLength(1);
+      expect(inThread(w, 'carry on there')).toHaveLength(1);
+      expect(w.comments['500'].filter((c) => c.includes('<!-- coordinator: moved'))).toHaveLength(1);
+      const state = parseState(w.issues[500].body)!;
+      expect(state).toMatchObject({ stage: 'summary', n: 1, rounds: 1, settled });
+      expect(w.slack.filter((s) => s.thread === '1765200000.000001')).toHaveLength(3); // the why, round 1, the Request Summary
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
   test('a move with no stop reposts once and comments once', () => {
     const dir = setUp(world(), answer);
     try {
@@ -377,6 +463,49 @@ test.describe('#947: a late split that stopped midway is safe to run again', () 
     expect(live(w).map((i) => i.title)).toEqual(['Hero heading', 'Hero button']);
     for (const i of live(w)) expect(w.blockedBy[String(i.number)]).toEqual([701]);
     finished(w);
+  });
+
+  test('two-step flow: a late change grilled in rounds keeps its rounds and settled answers once the stopped split finishes', () => {
+    const settledLines = ['The button keeps its colour.', 'Only the home page changes.'];
+    const grilled: IntakeState = { ...state, rounds: 2, settled: settledLines };
+    const w0 = world(['ready-for-agent']);
+    w0.issues![REQUEST].body = withState(requestBody(record, CHANNELS), grilled);
+    const dir = setUp({ ...w0, fail: [{ match: 'POST /issues/601/labels', times: 1 }] }, answer);
+    try {
+      const first = apply(dir, { TICKET: String(REQUEST), MODE: 'split' });
+      expect(first.status, first.out).not.toBe(0);
+      const again = apply(dir, { TICKET: String(REQUEST), MODE: 'split' });
+      expect(again.status, again.out).toBe(0);
+      const w = again.world;
+      finished(w);
+      const after = parseState(w.issues[REQUEST].body)!;
+      expect(after).toMatchObject({ stage: 'confirmed', n: 2, rounds: 2, settled: settledLines });
+      expect(live(w)).toHaveLength(2);
+      for (const i of live(w)) for (const line of settledLines) expect(i.body).toContain(`- ${line}`);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  test('two-step flow: Cancel request pressed between a stopped late split and its re-run splits nothing more', () => {
+    const dir = setUp({ ...world(['ready-for-agent']), fail: [{ match: 'POST /issues/601/labels', times: 1 }] }, answer);
+    try {
+      apply(dir, { TICKET: String(REQUEST), MODE: 'split' });
+      // The Requester pressed Cancel request: the slack job wrote the cancelled state (carried() keeps late).
+      const file = join(dir, 'world.json');
+      const w0 = JSON.parse(readFileSync(file, 'utf8')) as World;
+      const s0 = parseState(w0.issues[REQUEST].body)!;
+      w0.issues[REQUEST].body = withState(w0.issues[REQUEST].body, { ...s0, stage: 'cancelled' });
+      const before = Object.keys(w0.issues).length;
+      writeFileSync(file, JSON.stringify(w0));
+      const again = apply(dir, { TICKET: String(REQUEST), MODE: 'split' });
+      const w = again.world;
+      expect(Object.keys(w.issues)).toHaveLength(before);
+      expect(w.comments[String(REQUEST)].filter((c) => c.includes('<!-- coordinator: late-split'))).toHaveLength(0);
+      expect(w.comments[String(REQUEST)].at(-1)).toContain("isn't confirmed, so nothing was split");
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
   });
 
   test('a ticket a stopped attempt opened and that has since started stops the re-run for a person', () => {

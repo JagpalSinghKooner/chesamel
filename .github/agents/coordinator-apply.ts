@@ -288,12 +288,12 @@ async function intake(issue: Full, answer: IntakeAnswer, text: string, children:
   const name = (id: string) => channelById(channels, id)?.name ?? id;
   const state = parseState(issue.body);
   try {
-    // #924: a later reply in the thread, judged.
-    if (state?.judge && state.stage !== 'cancelled' && state.stage !== 'expired') return judgeReply(issue, record, state, answer, text, name(record.channel), children);
+    // #924: a later reply in the thread, judged. Each next step is awaited inside the try, so a refused call stops with needs-human (#927).
+    if (state?.judge && state.stage !== 'cancelled' && state.stage !== 'expired') return await judgeReply(issue, record, state, answer, text, name(record.channel), children);
     if (state) {
       if (state.stage === 'confirmed' || state.stage === 'cancelled' || state.stage === 'expired') return console.log(`#${ticket} is ${state.stage}: nothing posted`);
       if (!answer.request) return stop(`its answer says #${ticket} isn't a request, but it was already taken in, so nothing was posted (#921).`);
-      return nextStep(issue, issue.body ?? '', record, state, answer, text, name(record.channel));
+      return await nextStep(issue, issue.body ?? '', record, state, answer, text, name(record.channel));
     }
     // #927: a move that stopped halfway carries on from its marker, never reposting the request.
     const steps = readSteps(issue.body);
@@ -319,7 +319,7 @@ async function intake(issue: Full, answer: IntakeAnswer, text: string, children:
       await postToSlack(plan.reply, token);
       await comment(ticket, `${MARK.taken}\nTaken in, in #${plan.to.name} (its parts: ${parts}; ADR-0016 decision 9). Its thread was told: "${quietAllMentions(plan.reply.text)}"\n\n${text}`);
       console.log(`#${ticket}: taken in, in #${plan.to.name}`);
-      return nextStep(issue, issue.body ?? '', record, null, answer, text, plan.to.name);
+      return await nextStep(issue, issue.body ?? '', record, null, answer, text, plan.to.name);
     }
     return await moveRequest(issue, record, plan, answer, text, parts, channels);
   } catch (e) {
