@@ -4,7 +4,7 @@
 // unparked child, and its parked follow-ups stay open on their own. One rule for every
 // script that closes a ticket (#680):
 //
-//   after-merge.ts     a merged agent pull request's ticket; fires `request-done`
+//   after-merge.ts     a merged agent pull request's ticket, and each its `Also:` line names (#1029); fires `request-done`
 //   designer-apply.ts  the Designer's ticket, once its Brief is posted; fires `request-done`
 //   watch-apply.ts     a ticket whose pull request merged but stayed open (#632)
 //   refresh-apply.ts   a stale ticket closed as done or a duplicate (#633)
