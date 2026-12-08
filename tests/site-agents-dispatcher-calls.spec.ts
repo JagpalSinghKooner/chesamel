@@ -88,19 +88,22 @@ function sample(o: { siteFlying?: number; harnessFlying?: number } = {}) {
     { match: '/issues?state=open&labels=paused', body: [] },
     { match: '/issues?state=open&per_page=100&page=1', body: open },
     ...open.map((i) => ({ match: `/issues/${i.number}/dependencies/blocked_by`, body: unblocked.has(i.number) ? [] : [{ number: 1, state: 'open' }] })),
+    // #962: a ticket about to start has its parent read, for the Slack chain; none here is a Slack request's.
+    ...open.map((i) => ({ match: `/issues/${i.number}/parent`, body: issue(1, ['change-request']) })),
   ];
 }
 
 const blockerReads = (calls: { path: string }[]) => calls.filter((c) => c.path.includes('/dependencies/blocked_by')).map((c) => Number(c.path.match(/^\/issues\/(\d+)\//)?.[1]));
 
 test.describe('a sample run counts its calls (#677)', () => {
-  test("the busy evening's fill: 17 calls, not 55, starting the same tickets", () => {
+  test("the busy evening's fill: 19 calls, not 55, starting the same tickets", () => {
     const r = runFill(sample());
     expect(r.status, r.out).toBe(0);
     // Before #677: the workflows, the hold, the pause, the ready and in-progress listings, and one blocker read for each of the 50 candidates (55 in all, whether or not a slot was free).
     expect(blockerReads(r.calls)).toEqual([...Array.from({ length: 11 }, (_, i) => 100 + i), 200, 201]);
     expect(r.calls.filter((c) => c.path.startsWith('/issues?state=open&per_page'))).toHaveLength(1);
-    expect(r.summary).toContain('This run: 17 GitHub calls (REST 17, GraphQL 0)');
+    // #962: plus one parent read for each of the 2 tickets it starts (the Slack chain).
+    expect(r.summary).toContain('This run: 19 GitHub calls (REST 19, GraphQL 0)');
     expect(r.out).toContain('(dry run) would start role-developer.yml {"ticket":"110","mode":"build"}');
     expect(r.out).toContain('(dry run) would start role-harness-developer.yml {"ticket":"201","mode":"build"}');
     expect(r.calls.filter((c) => c.method !== 'GET')).toEqual([]);
