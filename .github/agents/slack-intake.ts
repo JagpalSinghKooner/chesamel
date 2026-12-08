@@ -14,7 +14,8 @@
 // the channel first posted in.
 
 import { SLACK_REQUEST } from './engine.ts';
-import { QUESTION_MAX, summaryItemsProblems, type SummaryItem } from './slack-summary.ts';
+import { QUESTION_MAX, RECOMMEND_MAX, ROUNDS_CAP, ROUND_MAX, SETTLED_LINE_MAX, SETTLED_MAX, summaryItemsProblems, type RoundQuestion, type SummaryItem } from './slack-summary.ts';
+import { decideAudience, type Audience } from './audience.ts';
 
 export { SLACK_REQUEST };
 
@@ -321,20 +322,24 @@ export function intakePlan(record: RequestRecord, answer: IntakeAnswer, channels
  * (decision 8, "the thread says why in plain words").
  *
  * #921 (decisions 14 and 19): a request also carries exactly one next step,
- * `question` (a clarifying question, for the Requester in its thread or for
- * the Project Manager on GitHub) or `requestSummary` (the Request Summary's
- * lines: which page, what changes, what stays the same).
+ * a question or `requestSummary` (the Request Summary's lines: which page,
+ * what changes, what stays the same). #961 (decision 27, Q18): the question
+ * is a `round` of 1 to 3 numbered questions, each with its recommended
+ * answer, for one audience (the Requester in its thread, or the Project
+ * Manager on GitHub), and `settled` lists every answer settled so far.
  */
 export interface IntakeAnswer {
   request: boolean;
   channels: RequestChannelName[];
   why?: string;
-  question?: { audience: 'requester' | 'project-manager'; text: string };
+  round?: Round;
   requestSummary?: SummaryItem[];
+  /** #961 (decision 29, Q20): every answer settled in the conversation so far, one plain line each. */
+  settled?: string[];
   /**
    * #924 (decisions 23 and 25): only when the run judges a later thread reply
    * (the state's `judge`), and then required: `addition` (it adds to or
-   * changes this request: with exactly one of `question` and
+   * changes this request: with exactly one of `round` and
    * `requestSummary`, a revised summary listing every change again),
    * `unrelated` (it asks for something else: "Please post that as a new
    * request") or `none` (no change at all, such as thanks: nothing posted).
@@ -355,7 +360,7 @@ export function intakeProblems(v: unknown, opts: { judging?: boolean } = {}): st
   if (!v || typeof v !== 'object' || Array.isArray(v)) return ['intake must be an object'];
   const q = v as Record<string, unknown>;
   const problems: string[] = [];
-  const extra = Object.keys(q).filter((k) => !['request', 'channels', 'why', 'question', 'requestSummary', 'addition'].includes(k));
+  const extra = Object.keys(q).filter((k) => !['request', 'channels', 'why', 'round', 'requestSummary', 'addition', 'settled'].includes(k));
   if (extra.length) problems.push(`intake: unknown fields ${extra.join(', ')}`);
   if (typeof q.request !== 'boolean') problems.push('intake.request must be true or false');
   if (opts.judging) {
@@ -364,12 +369,14 @@ export function intakeProblems(v: unknown, opts: { judging?: boolean } = {}): st
     if (q.why !== undefined && (typeof q.why !== 'string' || q.why.length > WHY_MAX)) problems.push(`intake.why must be text of at most ${WHY_MAX} characters`);
     if (!Array.isArray(q.channels) || !q.channels.length || q.channels.some((c) => !(STRICTEST_FIRST as readonly unknown[]).includes(c))) problems.push('intake.channels lists the Request Channel of each part, as before');
     else if (new Set(q.channels).size !== q.channels.length) problems.push('intake.channels: a channel listed twice');
-    const asks = q.question !== undefined;
+    const asks = q.round !== undefined;
     const sums = q.requestSummary !== undefined;
-    if (q.addition === 'addition' && asks === sums) problems.push('an addition carries exactly one of intake.question and intake.requestSummary');
-    if (q.addition !== 'addition' && (asks || sums)) problems.push(`${String(q.addition)}: no intake.question or intake.requestSummary`);
-    if (asks) problems.push(...questionProblems(q.question));
+    if (q.addition === 'addition' && asks === sums) problems.push('an addition carries exactly one of intake.round and intake.requestSummary');
+    if (q.addition !== 'addition' && (asks || sums)) problems.push(`${String(q.addition)}: no intake.round or intake.requestSummary`);
+    if (q.addition !== 'addition' && q.settled !== undefined) problems.push(`${String(q.addition)}: no intake.settled`);
+    if (asks) problems.push(...roundProblems(q.round));
     if (sums) problems.push(...summaryItemsProblems(q.requestSummary));
+    if (q.settled !== undefined) problems.push(...settledProblems(q.settled));
     return problems;
   }
   if (q.addition !== undefined) problems.push('intake.addition is only for judging a later reply (#924)');
@@ -383,23 +390,69 @@ export function intakeProblems(v: unknown, opts: { judging?: boolean } = {}): st
   if (q.request === true && !q.channels.length) problems.push('a request names the Request Channel of each of its parts');
   if (q.request === false && q.channels.length) problems.push('not a request: intake.channels must be empty');
   // #921: a request's next step, exactly one; not a request has none.
-  const asks = q.question !== undefined;
+  const asks = q.round !== undefined;
   const sums = q.requestSummary !== undefined;
-  if (q.request === false && (asks || sums)) problems.push('not a request: no intake.question or intake.requestSummary');
-  if (q.request === true && asks === sums) problems.push('a request carries exactly one of intake.question and intake.requestSummary');
-  if (asks) problems.push(...questionProblems(q.question));
+  if (q.request === false && (asks || sums)) problems.push('not a request: no intake.round or intake.requestSummary');
+  if (q.request === true && asks === sums) problems.push('a request carries exactly one of intake.round and intake.requestSummary');
+  if (q.request === false && q.settled !== undefined) problems.push('not a request: no intake.settled');
+  if (asks) problems.push(...roundProblems(q.round));
   if (sums) problems.push(...summaryItemsProblems(q.requestSummary));
+  if (q.request === true && q.settled !== undefined) problems.push(...settledProblems(q.settled));
   return problems;
 }
 
-/** #921: what is wrong with an intake question, if anything. */
-function questionProblems(v: unknown): string[] {
-  if (!v || typeof v !== 'object' || Array.isArray(v)) return ['intake.question must be an object'];
+/** #961 (decision 27, Q18): a round of 1 to 3 questions for one audience, each with its recommended answer. */
+export interface Round {
+  audience: Audience;
+  questions: RoundQuestion[];
+}
+
+/** #961: what is wrong with a round, if anything. */
+function roundProblems(v: unknown): string[] {
+  if (!v || typeof v !== 'object' || Array.isArray(v)) return ['intake.round must be an object'];
   const q = v as Record<string, unknown>;
   const problems: string[] = [];
-  const extra = Object.keys(q).filter((k) => !['audience', 'text'].includes(k));
-  if (extra.length) problems.push(`intake.question: unknown fields ${extra.join(', ')}`);
-  if (q.audience !== 'requester' && q.audience !== 'project-manager') problems.push('intake.question.audience must be requester or project-manager');
-  if (typeof q.text !== 'string' || !q.text.trim() || q.text.length > QUESTION_MAX) problems.push(`intake.question.text must be 1 to ${QUESTION_MAX} characters`);
+  const extra = Object.keys(q).filter((k) => !['audience', 'questions'].includes(k));
+  if (extra.length) problems.push(`intake.round: unknown fields ${extra.join(', ')}`);
+  if (q.audience !== 'requester' && q.audience !== 'project-manager') problems.push('intake.round.audience must be requester or project-manager');
+  if (!Array.isArray(q.questions) || !q.questions.length || q.questions.length > ROUND_MAX) return [...problems, `intake.round.questions lists 1 to ${ROUND_MAX} questions`];
+  for (const [k, item] of q.questions.entries()) {
+    const at = `intake.round.questions ${k + 1}`;
+    if (!item || typeof item !== 'object' || Array.isArray(item)) {
+      problems.push(`${at} isn't an object`);
+      continue;
+    }
+    const i = item as Record<string, unknown>;
+    const more = Object.keys(i).filter((f) => !['text', 'recommended'].includes(f));
+    if (more.length) problems.push(`${at}: unknown fields ${more.join(', ')}`);
+    if (typeof i.text !== 'string' || !i.text.trim() || i.text.length > QUESTION_MAX) problems.push(`${at}: text must be 1 to ${QUESTION_MAX} characters`);
+    if (typeof i.recommended !== 'string' || !i.recommended.trim() || i.recommended.length > RECOMMEND_MAX) problems.push(`${at}: recommended must be 1 to ${RECOMMEND_MAX} characters`);
+  }
   return problems;
+}
+
+/** #961 (decision 29, Q20): what is wrong with the answers settled so far, if anything. */
+function settledProblems(v: unknown): string[] {
+  if (!Array.isArray(v)) return ['intake.settled must be a list'];
+  if (v.length > SETTLED_MAX) return [`intake.settled lists at most ${SETTLED_MAX} answers`];
+  return v.flatMap((a, k) => (typeof a !== 'string' || !a.trim() || a.length > SETTLED_LINE_MAX ? [`intake.settled ${k + 1} must be 1 to ${SETTLED_LINE_MAX} characters`] : []));
+}
+
+/**
+ * #961 (decision 29, Q35, Q37): who a round goes to. The Requester's, when it
+ * asked for them and every question and recommendation is in plain words
+ * (audience.ts); the Project Manager's otherwise, on GitHub until #865. After
+ * `ROUNDS_CAP` rounds (`asked`, the rounds asked so far) a request still not
+ * clear goes to the Project Manager (`capped`).
+ */
+export function roundPlan(round: Round, asked: number): { audience: Audience; why: string | null; capped: boolean } {
+  if (asked >= ROUNDS_CAP) return { audience: 'project-manager', why: `it is still not clear after ${ROUNDS_CAP} rounds of questions (Q37 on #961)`, capped: true };
+  if (round.audience !== 'requester') return { audience: 'project-manager', why: null, capped: false };
+  for (const [k, q] of round.questions.entries()) {
+    for (const words of [q.text, q.recommended]) {
+      const d = decideAudience('requester', words, true);
+      if (d.audience !== 'requester') return { audience: 'project-manager', why: `question ${k + 1}: ${d.why}`, capped: false };
+    }
+  }
+  return { audience: 'requester', why: null, capped: false };
 }

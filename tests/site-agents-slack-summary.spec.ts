@@ -60,24 +60,25 @@ const click = (kind: keyof typeof ACTION, n = 1, issue = 42) => ({ id: ACTION[ki
 test.describe("the Coordinator's next step (#921, decisions 14 and 19)", () => {
   const base = { request: true, channels: ['web-content'], why: WHY };
 
-  test('a request carries exactly one next step: a question or the Request Summary', () => {
+  test('a request carries exactly one next step: a round of questions (#961) or the Request Summary', () => {
     expect(intakeProblems({ ...base, requestSummary: ITEMS })).toEqual([]);
-    expect(intakeProblems({ ...base, question: { audience: 'requester', text: 'Which page is the heading on?' } })).toEqual([]);
-    expect(intakeProblems(base)).toEqual(['a request carries exactly one of intake.question and intake.requestSummary']);
-    expect(intakeProblems({ ...base, requestSummary: ITEMS, question: { audience: 'requester', text: 'Which page?' } })).toEqual([
-      'a request carries exactly one of intake.question and intake.requestSummary',
+    expect(intakeProblems({ ...base, round: { audience: 'requester', questions: [{ text: 'Which page is the heading on?', recommended: 'The home page.' }] } })).toEqual([]);
+    expect(intakeProblems(base)).toEqual(['a request carries exactly one of intake.round and intake.requestSummary']);
+    expect(intakeProblems({ ...base, requestSummary: ITEMS, round: { audience: 'requester', questions: [{ text: 'Which page is the heading on?', recommended: 'The home page.' }] } })).toEqual([
+      'a request carries exactly one of intake.round and intake.requestSummary',
     ]);
   });
 
   test('not a request has no next step', () => {
     expect(intakeProblems({ request: false, channels: [] })).toEqual([]);
-    expect(intakeProblems({ request: false, channels: [], requestSummary: ITEMS })).toEqual(['not a request: no intake.question or intake.requestSummary']);
+    expect(intakeProblems({ request: false, channels: [], requestSummary: ITEMS })).toEqual(['not a request: no intake.round or intake.requestSummary']);
   });
 
-  test('a question names its audience and its words; a summary lists which page, what changes and what stays the same', () => {
-    expect(intakeProblems({ ...base, question: { audience: 'designer', text: 'Which page?' } })).toEqual(['intake.question.audience must be requester or project-manager']);
-    expect(intakeProblems({ ...base, question: { audience: 'requester', text: '' } })[0]).toMatch(/text must be 1 to 500/);
-    expect(intakeProblems({ ...base, question: { audience: 'requester', text: 'Which?', why: 'x' } })[0]).toMatch(/unknown fields why/);
+  test('a round names its audience and its questions; a summary lists which page, what changes and what stays the same', () => {
+    const q = (over: object) => ({ ...base, round: { audience: 'requester', questions: [{ text: 'Which page?', recommended: 'Home.', ...over }] } });
+    expect(intakeProblems({ ...base, round: { audience: 'designer', questions: [{ text: 'Which page?', recommended: 'Home.' }] } })).toEqual(['intake.round.audience must be requester or project-manager']);
+    expect(intakeProblems(q({ text: '' }))[0]).toMatch(/text must be 1 to 500/);
+    expect(intakeProblems(q({ why: 'x' }))[0]).toMatch(/unknown fields why/);
     expect(intakeProblems({ ...base, requestSummary: [] })).toEqual(['requestSummary lists at least one change']);
     expect(summaryItemsProblems([{ page: 'Home', change: 'x' }])).toEqual(['requestSummary 1: same must be 1 to 300 characters']);
     expect(summaryItemsProblems([{ page: 'Home', change: 'x', same: 'y', extra: 1 }])[0]).toMatch(/unknown fields extra/);
@@ -90,8 +91,8 @@ test.describe("the Coordinator's next step (#921, decisions 14 and 19)", () => {
     expect(parseOutput(answer(base), 'intake', [])).toMatchObject({ ok: false });
     const schema = JSON.parse(readFileSync('.github/agents/coordinator-output.schema.json', 'utf8'));
     const intake = schema.properties.intake.properties;
-    expect(intake.question.properties.audience.enum).toEqual(['requester', 'project-manager']);
-    expect(intake.question.properties.text.maxLength).toBe(500);
+    expect(intake.round.properties.audience.enum).toEqual(['requester', 'project-manager']);
+    expect(intake.round.properties.questions.items.properties.text.maxLength).toBe(500);
     expect(intake.requestSummary.items.required).toEqual(['page', 'change', 'same']);
     expect(intake.requestSummary.maxItems).toBe(10);
     const { $comment: _, ...sent } = schema;
@@ -100,7 +101,7 @@ test.describe("the Coordinator's next step (#921, decisions 14 and 19)", () => {
 });
 
 test.describe('the Request Summary in Slack (#921, decision 19)', () => {
-  test('"Here\'s what I\'ll do:", one line per change, then Confirm, Change something and Cancel request', () => {
+  test('"Here\'s what I\'ll do:", one line per change, then (#961) That\'s everything, start, Add something and Cancel request', () => {
     const m = summaryMessage(42, 2, ITEMS);
     expect(SUMMARY_HEAD).toBe("Here's what I'll do:");
     expect(m.text.split('\n')[0]).toBe(SUMMARY_HEAD);
@@ -108,11 +109,12 @@ test.describe('the Request Summary in Slack (#921, decision 19)', () => {
     const actions = m.blocks.at(-1) as { type: string; elements: { action_id: string; value: string; text: { text: string }; style?: string }[] };
     expect(actions.type).toBe('actions');
     expect(actions.elements.map((e) => [e.action_id, e.text.text, e.value, e.style])).toEqual([
-      ['request_confirm', 'Confirm', '42:2', 'primary'],
-      ['request_change', 'Change something', '42:2', undefined],
+      ['request_confirm', "That's everything, start", '42:2', 'primary'],
+      ['request_change', 'Add something', '42:2', undefined],
       ['request_cancel', 'Cancel request', '42:2', 'danger'],
     ]);
-    expect(m.blocks).toHaveLength(ITEMS.length + 2);
+    // #961: "Is that everything before I start?" sits above the buttons.
+    expect(m.blocks).toHaveLength(ITEMS.length + 3);
   });
 
   test("the model's words can't ping anyone or break Slack's formatting", () => {
@@ -138,7 +140,7 @@ test.describe('the Request Summary is kept on the issue (#921, decision 21)', ()
     const one = withState(body, state());
     expect(one.startsWith(body.replace(/\n+$/, ''))).toBe(true);
     expect(one).toContain('## Request Summary');
-    expect(one).toContain('Request Summary 1, waiting for Confirm, Change something or Cancel request. It wins where it differs from the words above');
+    expect(one).toContain("Request Summary 1, waiting for That's everything, start, Add something or Cancel request. It wins where it differs from the words above");
     expect(one).toContain('- **Home page**: The hero heading reads "Built for growth". Stays the same: The picture');
     expect(parseState(one)).toEqual(state());
     // the record still reads back, words and all
@@ -150,7 +152,7 @@ test.describe('the Request Summary is kept on the issue (#921, decision 21)', ()
   });
 
   test('before the first summary, and a body with no state', () => {
-    expect(stateSection({ stage: 'question', n: 0, items: [] })).toContain('None yet: a clarifying question for the Requester is out');
+    expect(stateSection({ stage: 'question', n: 0, items: [] })).toContain('None yet: a round of questions for the Requester is out');
     expect(parseState(requestBody(record(), CHANNELS))).toBeNull();
     expect(parseState(null)).toBeNull();
     expect(parseState('<!-- slack-intake-state: {"stage":"done","n":1,"items":[]} -->')).toBeNull();
@@ -191,15 +193,15 @@ test.describe('a reply or a click in the thread (#921)', () => {
     expect(step({ state: null, action: click('confirm', 1) })).toEqual({ do: 'reply', text: REPLY.oldSummary });
   });
 
-  test('a reaction or a typed "ok" never confirms: the reply is copied and points to the buttons', () => {
+  test('a reaction or a typed "ok" never confirms: since #961 the reply is judged, and a "none" is told to use the buttons', () => {
     for (const text of ['ok', 'OK!', 'yes', 'looks good', 'Confirm']) {
-      expect(step({ text }), text).toEqual({ do: 'copy', restart: false, reply: REPLY.useButtons });
+      expect(step({ text }), text).toEqual({ do: 'copy', restart: true, judge: true });
     }
   });
 
-  test('Change something asks what is different; the next reply restarts the intake for a revised summary', () => {
+  test('Add something (#961; was Change something) asks what is different; the next reply restarts the intake for a revised summary', () => {
     expect(step({ action: click('change', 1) })).toEqual({ do: 'change', n: 1 });
-    expect(REPLY.changeAsk).toBe("What would you like to change? Reply in this thread and I'll post a revised summary.");
+    expect(REPLY.changeAsk).toBe("What would you like to add or change? Reply in this thread and I'll post a revised summary.");
     expect(step({ state: state({ stage: 'change' }), text: 'Make it "Built to grow" instead' })).toEqual({ do: 'copy', restart: true });
     // Confirm still works on the same summary after Change something was pressed
     expect(step({ state: state({ stage: 'change' }), action: click('confirm', 1) })).toEqual({ do: 'confirm', n: 1 });
@@ -286,7 +288,7 @@ test.describe('the apply step (#921)', () => {
   test('every routing outcome that keeps the request goes on to its next step; no "Received" in a Request Channel', () => {
     expect(src.match(/return nextStep\(/g)).toHaveLength(3);
     expect(src).not.toContain('RECEIVED');
-    // a Requester question that isn't in plain words goes to the Project Manager (audience.ts)
-    expect(src).toContain('decideAudience(answer.question.audience, answer.question.text, true)');
+    // #961: a Requester round that isn't in plain words, or the 5th round, goes to the Project Manager (roundPlan, audience.ts)
+    expect(src).toContain('roundPlan(answer.round, asked)');
   });
 });

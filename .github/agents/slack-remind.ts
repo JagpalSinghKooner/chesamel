@@ -8,7 +8,7 @@
 // The clock is the current Request Summary's: it starts when summary `n` is
 // posted (the state's `at`, written by coordinator-apply.ts), and a revised
 // summary starts it again. Only a summary waiting for its buttons (stage
-// `summary`) is ever reminded or closed: a question, a Change something
+// `summary`) is ever reminded or closed: a question, an Add something (#961)
 // waiting for its reply, a confirmed, cancelled or closed request never is.
 
 import { summaryMessage, type IntakeState, type SummaryItem } from './slack-summary.ts';
@@ -46,11 +46,11 @@ export function dueStep(s: IntakeState | null, now: Date): DueStep {
   return { do: 'none', why: s.reminded ? 'reminded, not yet 5 days' : 'not yet 24 hours' };
 }
 
-/** The reminder's first line, then the summary again with the same three buttons (decision 22). */
+/** The reminder's first line, then the summary again with the same three buttons (decision 22; #961's one set, Q36). */
 export const REMINDER_HEAD =
-  'A reminder: this request is still waiting. Please press Confirm to go ahead, Change something, or Cancel request. If it stays unanswered, anyone who has posted in this thread, or the Project Manager, can answer instead, and it closes 5 days after the summary was posted.';
+  "A reminder: this request is still waiting. Please press That's everything, start to go ahead, Add something, or Cancel request. If it stays unanswered, anyone who has posted in this thread, or the Project Manager, can answer instead, and it closes 5 days after the summary was posted.";
 
-/** The reminder message: the head, then Request Summary `n` with Confirm, Change something and Cancel request. */
+/** The reminder message: the head, then Request Summary `n` with That's everything, start, Add something and Cancel request (#961). */
 export function reminderMessage(issue: number, n: number, items: SummaryItem[]): { text: string; blocks: unknown[] } {
   const m = summaryMessage(issue, n, items);
   return { text: `${REMINDER_HEAD}\n${m.text}`, blocks: [{ type: 'section', text: { type: 'mrkdwn', text: REMINDER_HEAD } }, ...m.blocks] };
@@ -64,7 +64,7 @@ export const REMINDED_MARK = '<!-- slack: reminded -->';
 export const EXPIRED_MARK = '<!-- slack: expired -->';
 
 export function remindedComment(n: number): string {
-  return `${REMINDED_MARK}\nRequest Summary ${n} had no answer for 24 hours, so its thread got one reminder with the same three buttons (ADR-0016 decision 22). From now on, anyone in people.json who has posted in the thread, or the Project Manager, may confirm, change or cancel it instead (decision 26).`;
+  return `${REMINDED_MARK}\nRequest Summary ${n} had no answer for 24 hours, so its thread got one reminder with the same three buttons (ADR-0016 decision 22). From now on, anyone in people.json who has posted in the thread, or the Project Manager, may start, add to or cancel it instead (decision 26).`;
 }
 
 /** #924: the thread's note when a late change had no answer for 5 days. */
