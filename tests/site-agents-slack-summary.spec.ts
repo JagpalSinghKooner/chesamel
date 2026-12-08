@@ -286,7 +286,7 @@ test.describe('the apply step (#921)', () => {
   });
 
   test('every routing outcome that keeps the request goes on to its next step; no "Received" in a Request Channel', () => {
-    expect(src.match(/return nextStep\(/g)).toHaveLength(3);
+    expect(src.match(/return (await )?nextStep\(/g)).toHaveLength(3);
     expect(src).not.toContain('RECEIVED');
     // #961: a Requester round that isn't in plain words, or the 5th round, goes to the Project Manager (roundPlan, audience.ts)
     expect(src).toContain('roundPlan(answer.round, asked)');

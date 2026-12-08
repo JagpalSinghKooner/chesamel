@@ -2,6 +2,8 @@
 
 Decided by the Project Manager on 6 Dec 2026 in a grilling window (session chesamel-36), Q1 to Q25, parent ticket #627. Q4, Q9 and Q22 were one-off cleanups, not rules: closing #433, #460, #464 and #465 (merged) and #620, #621, #622 and #551 (duplicates of the settled #417, #416, #419 and #539), and merging #590 into #604. Amends ADR-0009 decision 26 (no Workflows permission on Actions) and ADR-0011 decisions 2, 4, 5 and 6 (two local roles, the bootstrap exception, the Keychain and the Builder loop).
 
+Amended by ADR-0017 (8 Dec 2026): Q3's one local window may also build tickets in parallel, each in its own subagent and worktree; GitHub's lanes and Roles are unchanged.
+
 ## Why
 
 The Project Manager: "we have been working locally to build out the engine but it only builds and works if i am here unlike the site workers. also every ticket gives another and we have come to a point where we have multiple windows open and become lost. so many tickets become old or duplicate work", and "there needs to be an agent or orchestrator whos looking after the tickets and making sure they are running. when something halts or breaks nothing is reasigning or assigning tickets."

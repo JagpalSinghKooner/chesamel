@@ -18,6 +18,7 @@
 // in coordinator-rules.ts.
 
 import { GREP_RULE } from './grep-rule.ts';
+import { skillRules } from './skills.ts';
 
 export const PROJECT_MANAGER = 'JagpalSinghKooner';
 export const BOT = 'chesamel-bot[bot]';
@@ -515,8 +516,21 @@ export const VIDEO_TOOL = 'Bash(node scripts/compress-video.mjs:*)';
  */
 export const CHECKOUT_TOOLS = ['Bash(node scripts/copy-in-checkout.mjs:*)', 'Bash(node scripts/keep-log.mjs:*)'] as const;
 
-/** The Developer's allowed and banned tools (#17 item 3). A ban wins over an allow. */
+/**
+ * The Developer's allowed and banned tools (#17 item 3), plus its own skills
+ * (#969, ADR-0016 decision 31). A ban wins over an allow.
+ */
 export function developerTools(ticket: number) {
+  const base = builderTools(ticket);
+  return { allowed: [...base.allowed, ...skillRules('developer')], banned: base.banned };
+}
+
+/**
+ * The commands every builder Role shares, with no skill: the Developer's list
+ * before #969. Each Role adds its own skills to it (`skillRules()`); the
+ * Content Writer has none (decision 31).
+ */
+function builderTools(ticket: number) {
   const allowed = [
     'Read',
     'Glob',
@@ -587,7 +601,8 @@ export function developerTools(ticket: number) {
  * uploads to the same path under public/ (Q66).
  */
 export function contentWriterTools(ticket: number) {
-  const dev = developerTools(ticket);
+  // #969: the Developer's commands without its skills (decision 31: none).
+  const dev = builderTools(ticket);
   const allowed = [
     ...dev.allowed,
     'WebFetch(domain:chesamel.com)',
@@ -607,8 +622,9 @@ export function contentWriterTools(ticket: number) {
  * images are fetched by seo:live.
  */
 export function seoSpecialistTools(ticket: number) {
-  const dev = developerTools(ticket);
-  const allowed = [...dev.allowed, 'WebFetch(domain:chesamel.com)', 'WebFetch(domain:www.chesamel.com)'];
+  // #969: the Developer's commands, with its own skill (`research`) in place of the Developer's.
+  const dev = builderTools(ticket);
+  const allowed = [...dev.allowed, 'WebFetch(domain:chesamel.com)', 'WebFetch(domain:www.chesamel.com)', ...skillRules('seo-specialist')];
   const banned = dev.banned.filter((b) => b !== 'WebFetch');
   return { allowed, banned };
 }
@@ -623,8 +639,9 @@ export function seoSpecialistTools(ticket: number) {
  * `gh pr edit` (#337).
  */
 export function harnessDeveloperTools(ticket: number) {
-  const dev = developerTools(ticket);
-  const allowed = dev.allowed.filter((a) => a !== 'Bash(gh pr create:*)');
+  // #969: the Developer's commands, with its own skills in place of the Developer's.
+  const dev = builderTools(ticket);
+  const allowed = [...dev.allowed.filter((a) => a !== 'Bash(gh pr create:*)'), ...skillRules('harness-developer')];
   const banned = [...dev.banned, 'Bash(git push:*)', 'Bash(gh pr create:*)'];
   return { allowed, banned };
 }

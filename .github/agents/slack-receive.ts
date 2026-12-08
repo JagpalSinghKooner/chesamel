@@ -97,6 +97,9 @@ import { ALREADY_DROPPED_TEXT, cancelStep, cancelledChangeComment, cancelledChan
 import { HttpError, all, api, dispatch, labels, post, removeLabel, repo, type Issue } from './github.ts';
 import { isPmChannel } from './slack-pm.ts';
 import { webPm } from './slack-pm-receive.ts';
+import { isStatusQuestion, partState, statusText } from './slack-status.ts';
+import { GO_AHEAD_MARK } from './slack-split.ts';
+import { PARKED } from './engine.ts';
 
 const event = JSON.parse(readFileSync(process.env.GITHUB_EVENT_PATH ?? '', 'utf8')) as { client_payload?: unknown; sender?: { login?: string } };
 const summary = (text: string) => {
@@ -211,6 +214,9 @@ async function thread(p: SlackPayload): Promise<string> {
   // #929: looked for among the closed ones (findRecord) only when no open record lives in it.
   const isThis = (i: Issue) => sameThread(parseRequest(i.body), p.slack.channel, p.slack.thread);
   const issue = await findRecord(p.slack.thread, isThis, (i) => isThis(i) && liveRequest(i));
+  // #966 (decision 37): "Where's my request?" gets a plain status at once, before anything else, with no model;
+  // with no open or live record, any record in the thread (a closed one) answers it.
+  if (!p.slack.action && isStatusQuestion(p.message)) return statusAnswer(p, issue ?? (await findRecord(p.slack.thread, isThis, isThis)));
   if (!issue) return 'recorded only: no open Slack request, nor one whose work is live, lives in this thread';
   const record = parseRequest(issue.body)!;
   const people = parsePeople(readFileSync('.github/policy/people.json', 'utf8'));
@@ -318,6 +324,57 @@ async function thread(p: SlackPayload): Promise<string> {
     case 'needs-changes':
       return changesReply(p, issue, record, state!, step);
   }
+}
+
+/**
+ * #966 (ADR-0016 decision 37, Q31, Q40): a status question in a request's
+ * thread, from anyone in people.json, gets the request's plain status
+ * (slack-status.ts statusText) in the thread. Nothing is copied onto the
+ * request and no run starts; a listed person other than the Requester is
+ * only noted as having posted (decision 26, as threadStep's `posted`). The newest
+ * request in the thread answers, a cancelled or closed one included.
+ */
+async function statusAnswer(p: SlackPayload, issue: Issue | null): Promise<string> {
+  if (!issue) return 'recorded only: a status question, but no Slack request lives in this thread';
+  const record = parseRequest(issue.body)!;
+  const people = parsePeople(readFileSync('.github/policy/people.json', 'utf8'));
+  if (!personOf(people, p.slack.user) || !personOf(people, record.user)) return `recorded only (#${issue.number}): a status question from, or about, someone not in people.json`;
+  const n = issue.number;
+  type Comment = { user: { login: string } | null; body: string | null };
+  const reason = (i: Issue) => (i as Issue & { state_reason?: string | null }).state_reason ?? null;
+  const children = await all<Issue>(`/issues/${n}/sub_issues`, 100);
+  const strict = strictOf(issue.body);
+  // Only an open part that isn't stopped can have a pull request worth reading.
+  const mayHavePull = (c: Issue) => c.state === 'open' && ![NEEDS_HUMAN, NEEDS_INFO, PARKED].some((l) => labels(c).includes(l));
+  const pulls = children.some(mayHavePull) ? await all<{ number: number; body: string | null; head: { sha: string; ref: string } }>('/pulls?state=open', 1000) : [];
+  const parts = [];
+  for (const c of children) {
+    let goAhead = false;
+    if (c.state === 'open' && labels(c).includes(NEEDS_INFO)) {
+      const own = (await all<Comment>(`/issues/${c.number}/comments`, 1000)).filter((x) => x.user?.login === BOT);
+      goAhead = (own.at(-1)?.body ?? '').includes(GO_AHEAD_MARK);
+    }
+    const pull = mayHavePull(c) ? pulls.find((x) => ticketOf(x.body, x.head.ref) === c.number) : undefined;
+    let seen: Parameters<typeof partState>[0]['pull'] = null;
+    if (pull) {
+      const comments = await all<Comment>(`/issues/${pull.number}/comments`, 1000);
+      seen = {
+        previewPosted: comments.some((x) => x.user?.login === BOT && (x.body ?? '').startsWith(PR_MARK.preview(pull.head.sha))),
+        approved: approvedBy(comments, pull.head.sha) !== null,
+        needsPm: pmWait({ change: changeOf(c.body), strict }).needed,
+        pmApproved: pmApprovedBy(comments, pull.head.sha) !== null,
+      };
+    }
+    parts.push({ state: partState({ open: c.state === 'open', stateReason: reason(c), labels: labels(c), goAhead, pull: seen }), change: changeOf(c.body) });
+  }
+  const pm = people.find((x) => x.kind === PM_KIND)?.name ?? 'the Project Manager';
+  const state = parseState(issue.body);
+  const text = statusText({ requester: record.name, pm, open: issue.state === 'open', stateReason: reason(issue), labels: labels(issue), state, parts });
+  // Decision 26: a listed person's status question still counts as having posted in the thread, so they may stand in later.
+  const note = issue.state === 'open' && !!state && p.slack.user !== record.user && !(state.posted ?? []).includes(p.slack.user);
+  if (note) await post(`/issues/${n}`, { body: withState(issue.body ?? '', { ...state!, posted: [...(state!.posted ?? []), p.slack.user] }) }, 'PATCH');
+  await postToSlack({ channel: record.channel, thread: record.thread, text }, slackToken);
+  return `#${n}: a status question${note ? ' (its asker noted as having posted, #923)' : ''}; replied "${text}" (#966)`;
 }
 
 /**
