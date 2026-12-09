@@ -46,6 +46,7 @@ for (const width of [390, 1440]) {
       await expect.poll(async () => rgb((await look(link)).background)).toEqual([0, 0, 0]);
       const hovered = await look(link);
       expect(rgb(hovered.color)).toEqual([255, 255, 255]);
+      expect(rgb(hovered.border)).toEqual([0, 0, 0]);
       expect(rgb(hovered.arrow)).toEqual([115, 66, 255]);
     });
   });
