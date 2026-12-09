@@ -454,7 +454,6 @@ jobs:
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
           # #435: the work job's log, to tell GitHub's API limit from a real failure (actions: read above)
           JOB_TOKEN: ${{ github.token }}
-          ROLE: seo-specialist
           # #652: a failed push job posts its own stop, so no second comment.
           PUSH_RESULT: ${{ needs.push.result }}
 
@@ -547,6 +546,7 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ steps.token.outputs.token }}
           TICKET: ${{ inputs.ticket }}
+          ROLE: seo-specialist
 
       - name: API budget at the end (#433)
         if: always() && steps.token.outputs.token != ''

@@ -157,6 +157,16 @@ test('the three site builders push with chesamel-bot’s token, fast-forward onl
   }
 });
 
+// mark-rebase.ts names the Role from ROLE, else the Developer: the Content
+// Writer's and SEO Specialist's Rebase check must keep naming their own Role.
+test('the rebase mark names the Content Writer and the SEO Specialist, as on main', () => {
+  for (const role of ['content-writer', 'seo-specialist']) {
+    const mark = (parse(readFileSync(WORKFLOW(role), 'utf8')).jobs as Record<string, Job>)['mark-rebase'];
+    const step = mark.steps.find((s) => s.run === 'node .github/agents/mark-rebase.ts')!;
+    expect(step.env?.ROLE).toBe(role);
+  }
+});
+
 // The bundle step names what the push job has to do, run against a scratch repository.
 test('bundle: outbox=yes when the model left a stop, a body or screenshots, even with nothing to push', () => {
   const root = mkdtempSync(join(tmpdir(), 'builder-push-'));
