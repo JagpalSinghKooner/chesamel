@@ -14,3 +14,13 @@ test('Contact office cards show live’s address lines, commas included', async 
     await expect(address).toHaveText([...lines]);
   }
 });
+
+// The Project Manager, 9 Dec 2026 (#1142): the JSON-LD street address drops
+// the trailing comma the visible card keeps.
+test('the office JSON-LD street addresses carry no trailing comma', async ({ page }) => {
+  await page.goto('/contact/');
+  const json = (await page.locator('script[type="application/ld+json"]').allTextContents()).join('\n');
+  const streets = [...json.matchAll(/"streetAddress":\s*"([^"]*)"/g)].map((m) => m[1]);
+  expect(streets).toEqual(expect.arrayContaining(['6th Floor, Samama Tower, King Fahad Road', '580 California Street', 'Kungsbro Strand 29']));
+  for (const street of streets) expect(street).not.toMatch(/,\s*$/);
+});
