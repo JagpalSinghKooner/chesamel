@@ -163,6 +163,20 @@ test.describe('postRecord (#1131)', () => {
     }
   });
 
+  test("a Needs changes press posts its record before it saves the request's state, so a refused record leaves nothing behind", () => {
+    const src = readFileSync('.github/agents/slack-receive.ts', 'utf8');
+    const body = src.slice(src.indexOf('async function needsChanges('), src.indexOf('async function previewClick('));
+    expect(body).toContain('const saveState = () =>');
+    const branches = body.split('const open = await openPullsOf(n);');
+    expect(branches).toHaveLength(2);
+    for (const b of branches) {
+      const record = b.indexOf('await postRecord(n, needsChangesPressComment(');
+      expect(record).toBeGreaterThan(-1);
+      expect(b.indexOf('await saveState();')).toBeGreaterThan(record);
+    }
+    expect(body).not.toMatch(/await post\(`\/issues\/\$\{n\}`, \{ body: withState/);
+  });
+
   test('only the slack job\'s scripts call postRecord', () => {
     const callers = readdirSync('.github/agents')
       .filter((f) => f.endsWith('.ts') && f !== 'slack-records.ts')

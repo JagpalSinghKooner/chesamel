@@ -497,15 +497,19 @@ async function needsChanges(issue: Issue, record: RequestRecord, step: { pr: num
   const name = step.by ? step.by.name : record.name;
   const standIn = step.by ? { standInFor: record.name, ...(step.by.pm ? { standInPm: true } : {}) } : {};
   const said = (text: string) => (step.by ? `${previewStandInText('changes', step.by.name, record.name)} ${text}` : text);
-  await post(`/issues/${n}`, { body: withState(issue.body ?? '', { ...state, changes: { pr: step.pr, sha: step.sha, ...(step.escalate ? { escalated: true as const } : {}), ...(step.by ? { by: step.by.user } : {}) } }) }, 'PATCH');
+  // #1131: the record before the state, so a press chesamel-records can't record leaves the request as it was.
+  const saveState = () =>
+    post(`/issues/${n}`, { body: withState(issue.body ?? '', { ...state, changes: { pr: step.pr, sha: step.sha, ...(step.escalate ? { escalated: true as const } : {}), ...(step.by ? { by: step.by.user } : {}) } }) }, 'PATCH');
   if (!step.escalate) {
     await postRecord(n, needsChangesPressComment({ pr: step.pr, sha: step.sha, name, escalate: false, open: [], pm: PROJECT_MANAGER, ...standIn }));
+    await saveState();
     await postToSlack({ ...here, text: said(PREVIEW_REPLY.changesAsk) }, slackToken);
     return `#${n}: Needs changes on #${step.pr} at ${step.sha.slice(0, 7)}${step.by ? ` by ${step.by.name}, standing in for ${record.name}` : ''}; asked what should be different`;
   }
   const open = await openPullsOf(n);
   // The marked comment first, so status.yml's progress reply skips the `needs-human` below (the thread is told here).
   await postRecord(n, needsChangesPressComment({ pr: step.pr, sha: step.sha, name, escalate: true, open, pm: PROJECT_MANAGER, ...standIn }));
+  await saveState();
   await post(`/issues/${n}/labels`, { labels: [NEEDS_HUMAN] });
   // `needs-human` on an agent pull request turns its auto-merge off (#286, status.yml's auto-merge-off).
   for (const x of open) await post(`/issues/${x}/labels`, { labels: [NEEDS_HUMAN] });
