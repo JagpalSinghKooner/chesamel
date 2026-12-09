@@ -158,6 +158,27 @@ export function pagesChecked(jobs: Job[]): boolean {
   return jobs.some((j) => j.name === CHECK_JOB && (j.steps ?? []).some((s) => s.name === PAGES_STEP && s.conclusion === 'success'));
 }
 
+/**
+ * The check job's step that runs only when the commit's green `Cloudflare
+ * Pages` is chesamel-bot's stand-in (#1089): an engine-only merge, which
+ * Cloudflare doesn't deploy, so production still served the deploy before it.
+ * A test pins the name in production-check.yml.
+ */
+export const STAND_IN_STEP = 'No deploy of its own, a stand-in Cloudflare Pages';
+
+/**
+ * Whether a production check run loaded the pages on its own commit's deploy
+ * (#1089 decision 3): pagesChecked(), unless its commit's green `Cloudflare
+ * Pages` was chesamel-bot's stand-in. Cloudflare holds no deployment of such
+ * a commit, so the rollback skips it for the real deploy behind it. The hold
+ * keeps reading pagesChecked(): a stand-in's passing check still shows
+ * production works on main's head.
+ */
+export function realDeploy(jobs: Job[]): boolean {
+  const standIn = jobs.some((j) => j.name === CHECK_JOB && (j.steps ?? []).some((s) => s.name === STAND_IN_STEP && s.conclusion === 'success'));
+  return pagesChecked(jobs) && !standIn;
+}
+
 export interface DeployWait {
   /** The run's commit (GITHUB_SHA). */
   sha: string;
