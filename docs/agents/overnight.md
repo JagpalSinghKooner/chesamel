@@ -68,6 +68,6 @@ Follow docs/agents/overnight.md. Post as chesamel-bot: T=$(node scripts/bot-toke
 1. Settle first: check both tickets settle every choice; bring anything open to me now with AskUserQuestion (one round, numbered, a recommendation each), record my answers in each ticket's Settled decisions, then start.
 2. Coordinate: ListAgents, message the live windows your files and ports (use <ports>), agree the order for shared files.
 3. Run the saved Workflow overnight-tickets with one entry per ticket. Watch it for stalls. [Answer its questions on my behalf: yes/no.]
-4. After it: push branches without a .github/workflows change as chesamel-bot and open their PRs; a workflow change waits for my Keychain. [Approvals: I'll approve / you may approve in Chrome once Agent review passes.] [Merging: I'll merge / you may merge] in the agreed order, only when GitHub shows production isn't red and the Policy check is green.
-5. Log every hiccup as its own file. In the morning, give me one plain-words summary: what merged (links), what waits on my Keychain or approval, every answer given on my behalf, and every open question.
+4. After it: push branches without a .github/workflows change as chesamel-bot and open their PRs; a ticket with a .github/workflows change goes to the Harness Developer on GitHub Actions, never pushed from the Mac. [Approvals: I'll approve / you may approve in Chrome once Agent review passes.] [Merging: I'll merge / you may merge] in the agreed order, only when GitHub shows production isn't red and the Policy check is green.
+5. Log every hiccup as its own file. In the morning, give me one plain-words summary: what merged (links), what waits on my approval, every answer given on my behalf, and every open question.
 ```
