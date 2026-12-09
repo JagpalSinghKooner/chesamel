@@ -545,6 +545,13 @@ export const VIDEO_TOOL = 'Bash(node scripts/compress-video.mjs:*)';
 export const CHECKOUT_TOOLS = ['Bash(node scripts/copy-in-checkout.mjs:*)', 'Bash(node scripts/keep-log.mjs:*)'] as const;
 
 /**
+ * The one type check (#1040, the Project Manager: "one documented type-check
+ * command that exits 0 on a clean main"): `astro sync`, then
+ * `tsc --noEmit -p .`. Exact, with no arguments.
+ */
+export const TYPECHECK_TOOL = 'Bash(node scripts/typecheck.mjs)';
+
+/**
  * The Developer's allowed and banned tools (#17 item 3), plus its own skills
  * (#969, ADR-0016 decision 31). A ban wins over an allow.
  */
@@ -584,6 +591,8 @@ function builderTools(ticket: number) {
     VIDEO_TOOL,
     // #870: copies and logs inside the checkout only.
     ...CHECKOUT_TOOLS,
+    // #1040: the one type check.
+    TYPECHECK_TOOL,
     'Bash(git:*)',
     'Bash(ls:*)',
     'Bash(mkdir:*)',

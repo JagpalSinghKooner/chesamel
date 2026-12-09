@@ -188,11 +188,13 @@ test.describe('a builder’s context file', () => {
 // value, so adding to any of them fails here: put new reference text in a
 // look-up page instead (#1037). lessons.md is left out: Consolidation adds to
 // it with the Project Manager's approval, and a part holds what it adds.
+// #1040 re-pinned each one sentence higher (31 or 32 tokens): the Project
+// Manager settled that the run rules name the type-check command.
 const FIXED_BUDGET: Record<(typeof BUILDERS)[number], number> = {
-  developer: 13_425,
-  'content-writer': 13_655,
-  'seo-specialist': 14_276,
-  'harness-developer': 12_274,
+  developer: 13_457,
+  'content-writer': 13_686,
+  'seo-specialist': 14_307,
+  'harness-developer': 12_306,
 };
 
 test.describe('the always-included parts', () => {

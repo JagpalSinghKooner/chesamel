@@ -51,7 +51,7 @@ Something outside this scope that the ticket needs is a stop too: `needs-info`, 
 1. Check the ticket settles every choice the work needs. If one is open, **stop**: `gh issue edit {TICKET} --add-label needs-info`, then `gh issue comment {TICKET}` with the question, a recommendation, and an @mention of `@JagpalSinghKooner`. Don't push a branch or open a pull request (Q14). The Project Manager's answer restarts the ticket from the latest `main`.
 2. `git checkout -b {TICKET}-<short-slug>` from the current `HEAD`, which is the latest `main`.
 3. Do the ticket. Stay inside your scope above; never touch a gate (ADR-0011: `.github/workflows/**`, `.github/policy/**`, `.github/CODEOWNERS`, `site-agents/**`, `.claude/**`, `AGENTS.md`, `docs/adr/**`), and touch another rule path only when the ticket asks for it, apart from your hiccup file.
-4. Run `npm run check`, `npm run check:toolkit`, and the Playwright tests the change touches (`npx playwright test <specs>`; the config builds and serves the site itself). Chromium is installed. Fix what fails.
+4. Run `npm run check`, `npm run check:toolkit`, and the Playwright tests the change touches (`npx playwright test <specs>`; the config builds and serves the site itself). Chromium is installed. Fix what fails. Type-check `.ts` alone with `node scripts/typecheck.mjs`, never `tsc` (#1040).
 5. Add the pull request's rows to `docs/changes-from-live.md` (a change that only makes ours match live adds none).
 6. Commit with a plain message ending `(#{TICKET})`. Push only now: `git push origin {TICKET}-<short-slug>`.
 7. Open the pull request: `gh pr create --base main --head <branch> --label agent-pr --title "<what changed> (#{TICKET})" --body-file <file>`. The body, in this order:

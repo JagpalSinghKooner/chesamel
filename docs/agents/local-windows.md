@@ -78,6 +78,10 @@ Every local worktree runs `node scripts/worktree-setup.mjs` first, in the worktr
 
 Never link a worktree's `node_modules` to the main checkout's: that install may be older than `main`'s lockfile (six hiccups, the last `2026-12-08-936-shared-node-modules-missing-pagefind.md`, were a linked install without `pagefind`, so `npm run check` and Playwright's web server failed). The script takes such a link off (the link only, never the main checkout's install) and installs.
 
+## The type check (#1040)
+
+To type-check the `.ts` files on their own, run `node scripts/typecheck.mjs` (#1040) in the worktree. It runs `astro sync`, writes a config into the ignored `.astro/typecheck/` that tells TypeScript an `.astro` import is a component, then runs `tsc --noEmit` on it, and exits 0 on a clean `main`. Never plain `npx tsc --noEmit -p .`: it fails on a clean `main` with 62 `TS2307` errors for `.astro` imports (the 2026-12-02 hiccups for #216, #217 and #219). `npm run check` stays the Required check.
+
 ## Standing prompt
 
 Paste into a fresh window while you're at the Mac. Nothing in it changes from ticket to ticket.
