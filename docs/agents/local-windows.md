@@ -38,7 +38,7 @@ Before starting, the window runs `ListAgents`: a second local window on Chesamel
 
 ## Keychain (Q5)
 
-The maintainer key stays "always ask". A ticket that changes `.github/workflows/**` stays on GitHub's Harness Developer unless the Project Manager agrees, in the chat, to that push's Keychain prompt (ADR-0017 decision 4). Before such a push the window runs the Harness Developer's workflow-permission check by hand, on a bundle of the branch (`origin/main` fetched first), and pushes only when it prints `No refusals`:
+The maintainer key stays "always ask". chesamel-bot's Mac key lives in its own keychain, `chesamel-bot.keychain-db` (#1169, ADR-0019 decision 8): the Mac asks the Project Manager for its password the first time a window mints a token, then it stays open while they work and locks itself after 30 minutes idle and when the Mac sleeps, so with no one at the Mac nothing can mint `chesamel-bot` silently. The reader key stays in the login keychain: it can only read. A ticket that changes `.github/workflows/**` stays on GitHub's Harness Developer unless the Project Manager agrees, in the chat, to that push's Keychain prompt (ADR-0017 decision 4). Before such a push the window runs the Harness Developer's workflow-permission check by hand, on a bundle of the branch (`origin/main` fetched first), and pushes only when it prints `No refusals`:
 
 ```sh
 git bundle create /tmp/<n>.bundle origin/main..<branch>
