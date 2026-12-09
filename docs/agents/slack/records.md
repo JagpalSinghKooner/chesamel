@@ -30,17 +30,27 @@ Each reader trusts only `RECORDS_LOGIN` (`chesamel-records[bot]`, in `.github/po
 - A record lives on the pull request or request the press named, and `chesamel-records` writes nowhere else. Text copied onto another pull request is written by whoever copied it, so it never counts.
 - A Lesson answer names its batch, and each Lesson pull request has its own batch.
 
-## Checked, and not moved
+## Moved next, by #1199
 
-These `slack-*` markers and Slack actions were checked. None of them is a person's press that a Role could forge to loosen a check, so they stay as they were.
+The Project Manager decided on 9 Dec 2026 ("C, then A", on #1131) that #1131 moves only the five press records above, and #1199 moves what the `slack` job itself writes:
 
-- **The undo request** (#970). The undo ticket's first line, `<!-- slack-undo: … -->`, only adds the wait for the Project Manager's Approve. The `slack` job opens that ticket itself, and no Role's commands can open an issue. Its approval is the `slack-approved-pm` record above. `<!-- slack-undo-ticket: <n> -->` and `<!-- slack-undone: <sha> -->` only point to a ticket or stop a repeated message.
-- **Pause, resume and close** (#1047). They leave no record that is read back. The `slack` job opens or closes the issue itself. A `paused` issue only stops work.
+- **The undo request** (#970): the undo ticket's first line, `<!-- slack-undo: … -->`, and its `<!-- slack-undo-ticket: <n> -->` note, both written by `undoLive()` in `slack-undo-run.ts`.
+- **The `slack-request` issue** (#920): opening it, with every `isSlackRequest()` caller and the dispatcher's `intake` gate trusting only `chesamel-records`.
+- **Pause, resume and close** (#1047): a `chesamel-records` record for each press, for #1165 to read. Today they leave no record that is read back: the `slack` job opens or closes the issue itself, and a `paused` issue only stops work.
+
+Until #1199 merges, these stay `chesamel-bot`'s.
+
+## Checked, and staying `chesamel-bot`'s
+
+The Project Manager decided these stay `chesamel-bot`'s (9 Dec 2026, on #1131). They are machine state, not a person's press, and #1161 protects them, because no model will hold `chesamel-bot`'s write token. Their key never goes to a job that acts on a model's output.
+
+- **`<!-- slack-undone: <sha> -->`**, written by production-check.yml's `live` job (`tellUndone()` in `slack-undo-run.ts`). It only stops a repeated message.
+- **The Coordinator's `pr-send-back`** on a Slack request's pull request, written by its apply job (`pr-check-apply.ts`).
+- **The Preview and its reminder**: `<!-- slack-preview: <sha> -->` (the Coordinator's apply job) and `<!-- slack-preview-reminded: <sha> -->` (the `slack-due` jobs).
+- **The `slack-request` issue's intake state** (`slack-intake-state`, `stage: confirmed`) where it is edited outside the `slack` job: `coordinator-apply.ts`, `slack-split.ts`, `slack-remind.ts` and `slack-running-late.ts`.
 - **Restarts** (`slack-restart`, `slack-pm-restart`, `slack-check`). These are `repository_dispatch` kinds, not comments. The dispatcher takes them only from `chesamel-bot`, and no Role's commands can send one.
 - **`<!-- slack-change: <kind> -->`**, a Role ticket's first line (#951). It only adds waits, and an unreadable one waits for the Project Manager.
 - **`<!-- slack-live: <sha> -->`** (#953). It only stops "It's live" being posted twice.
-- **The Preview and its reminder**: `<!-- slack-preview: <sha> -->` (the Coordinator's apply job) and `<!-- slack-preview-reminded: <sha> -->` (the `slack-due` jobs). A press still needs a real button in Slack. But the reminder record lets a stand-in press, and both records are written outside the `slack` job. So they stay `chesamel-bot`'s until the Project Manager decides; a follow-up asks.
-- **The `slack-request` issue and its `slack-intake-state`**. The intake and the chain rule trust them because `chesamel-bot` wrote the issue. The Coordinator's apply job also edits that body. A follow-up asks whether they move too.
 
 ## Records made before #1131
 
