@@ -17,10 +17,11 @@ import Slider from '../../molecules/Slider.astro';
 import SliderItem from '../../molecules/SliderItem.astro';
 import { contactLink } from '../../../data/site';
 
+// The tags word for word as live's: the third has no space (#1079, `text.mjs /` printed "P: /improve").
 const steps = [
   { tag: '/ change', lead: 'Evolving the', accent: 'way you work', colour: 'text-step-1', text: 'We get to know your business in depth, so we can plan your unique transformation.' },
   { tag: '/ innovate', lead: 'Going beyond the', accent: 'status quo', colour: 'text-step-2', text: 'We help you think outside your current limitations, and show you how to overcome these.' },
-  { tag: '/ improve', lead: 'Finding the right', accent: 'solution', colour: 'text-step-3', text: 'We optimise our solutions in real-time, growing our offering as your business grows.' },
+  { tag: '/improve', lead: 'Finding the right', accent: 'solution', colour: 'text-step-3', text: 'We optimise our solutions in real-time, growing our offering as your business grows.' },
 ];
 ---
 
