@@ -7,7 +7,7 @@
 //   audience.ts), relabelled to the Project Manager when a rule says so;
 // - a build that opened its pull request: `agent-pr` is made sure of;
 // - a build that ended with neither: `needs-human`, and a comment unless the
-//   Harness Developer's push job failed and posted its own (#652);
+//   Role's push job failed and posted its own (#652; every builder's since #1161);
 // - #171 Q2: a Required step whose command was refused and never ran
 //   afterwards (the run summary's `blocked`): `needs-human` on the ticket and
 //   each of its open pull requests, naming the step and quoting the refusal,

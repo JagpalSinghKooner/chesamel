@@ -216,6 +216,8 @@ test('every job running gh on the job token is found', () => {
       // own times, so they run no gh on the job token.
       'role-content-writer.yml:review-again', // #793
       'role-content-writer.yml:usage-limit',
+      // #1161: a builder's work job reads with the job token alone.
+      'role-content-writer.yml:work',
       'role-coordinator.yml:fix-round', // #950
       'role-coordinator.yml:preview',
       'role-coordinator.yml:request-done',
@@ -223,10 +225,13 @@ test('every job running gh on the job token is found', () => {
       'role-designer.yml:usage-limit',
       'role-developer.yml:review-again', // #793
       'role-developer.yml:usage-limit',
+      'role-developer.yml:work',
       'role-harness-developer.yml:review-again', // #793
       'role-harness-developer.yml:usage-limit',
+      'role-harness-developer.yml:work',
       'role-seo-specialist.yml:review-again', // #793
       'role-seo-specialist.yml:usage-limit',
+      'role-seo-specialist.yml:work',
     ].sort(),
   );
 });

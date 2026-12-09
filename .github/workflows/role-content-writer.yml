@@ -9,13 +9,19 @@ name: Content Writer
 # request event, so it always runs main's copy and only main can use the
 # `agents` environment that holds its secrets (decision 26).
 #
-# This is the one job that runs code next to a secret, because building and
-# testing is the work. Its App token is minted for this run only (Contents,
-# Issues and Pull requests write, never Checks) and expires within the hour.
-# The model reads only the context file a step writes (.github/agents/context.ts)
-# and may run only the commands in .github/agents/engine.ts (contentWriterTools):
-# the Developer's, plus WebFetch on chesamel.com only (Q65) and
-# scripts/copy-live-upload.mjs (Q66). Caps are the Developer's (Q69).
+# This is the one job that runs code next to the model, because building and
+# testing is the work. Since #1161 (ADR-0019 decision 4) it holds no write
+# token and no App key: only the job's own read-only token, and the Claude
+# login the model needs. No checkout keeps a token, and installs run no
+# package's scripts. The model reads only the context file a step writes
+# (.github/agents/context.ts) and may run only the commands in
+# .github/agents/engine.ts (contentWriterTools: the Developer's, plus
+# WebFetch on chesamel.com only, Q65, and scripts/copy-live-upload.mjs, Q66;
+# caps are the Developer's, Q69); it commits on its branch and
+# leaves its pull request, stop and comment as files in .site-agent/. The
+# `push` job, with no model in it, pushes the branch as a fast-forward with
+# chesamel-bot's token and applies those files to the run's own pull request
+# and ticket (.github/agents/builder-push.ts).
 #
 # Modes: `build` a ticket; `rebase` merges main into a conflicted pull request
 # (Q7, Q9: no force-push); `fix` works an `Agent review` send-back, a red
@@ -54,11 +60,15 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 120 # Q5; hitting it ends in needs-human (report job)
     environment: agents
-    # #867: the job's own token reads a red check's runs, annotations and log
-    # for the context step only (JOB_TOKEN there); the model never gets it.
+    # #1161: the job's own token, read-only, is the only GitHub token here.
+    # #867: it also reads a red check's runs, annotations and log for the
+    # context step (JOB_TOKEN there).
     permissions:
       actions: read
       checks: read
+      contents: read
+      issues: read
+      pull-requests: read
     outputs:
       skipped: ${{ steps.guard.outputs.skipped }}
       cap: ${{ steps.cap.outputs.cap }}
@@ -70,7 +80,15 @@ jobs:
       # #806: the Report job's time cap, read without the API (as review.yml's Review job, #790).
       started: ${{ steps.started.outputs.at }}
       ended: ${{ steps.ended.outputs.at }}
+      # #1161: what the push job pushes and applies.
+      push: ${{ steps.bundle.outputs.push }}
+      outbox: ${{ steps.bundle.outputs.outbox }}
+      branch: ${{ steps.bundle.outputs.branch }}
     steps:
+      # #586: the guard's gh calls run on the job token (#1161).
+      - name: gh waits out the API limit (#586)
+        uses: JagpalSinghKooner/chesamel/.github/actions/gh-api-limit@main
+
       - id: started
         run: echo "at=$(date +%s)" >> "$GITHUB_OUTPUT"
 
@@ -85,35 +103,19 @@ jobs:
           MODEL: ${{ vars.AGENT_MODEL }}
         run: '[ -n "$MODEL" ] || { echo "::error::The repository variable AGENT_MODEL is not set (#17 Q5, Q15)"; exit 1; }'
 
-      - id: token
-        uses: actions/create-github-app-token@v3
-        with:
-          app-id: ${{ secrets.CHESAMEL_BOT_APP_ID }}
-          private-key: ${{ secrets.CHESAMEL_BOT_PRIVATE_KEY }}
-          permission-contents: write
-          permission-issues: write
-          permission-pull-requests: write
-
-      - name: API budget at the start (#433)
-        if: always() && steps.token.outputs.token != ''
-        uses: JagpalSinghKooner/chesamel/.github/actions/api-budget@main
-        with:
-          token: ${{ steps.token.outputs.token }}
-          app: ${{ steps.token.outputs.app-slug }}
-          when: start
-
       - uses: actions/checkout@v7
         with:
           ref: main
-          token: ${{ steps.token.outputs.token }}
           fetch-depth: 0
+          # #1161: the model never pushes; the push job does.
+          persist-credentials: false
 
       # A build exits at once if its ticket already has an open pull request or
       # a branch; a rebase or fix needs its pull request.
       - name: Check for existing work
         id: guard
         env:
-          GH_TOKEN: ${{ steps.token.outputs.token }}
+          GH_TOKEN: ${{ github.token }}
           TICKET: ${{ inputs.ticket }}
           MODE: ${{ inputs.mode }}
         run: |
@@ -142,10 +144,11 @@ jobs:
         with:
           python-version: '3.13'
 
+      # #1161 (ADR-0019 decision 4): no package's install scripts run.
       - name: Install
         if: steps.guard.outputs.skipped == ''
         run: |
-          npm ci
+          npm ci --ignore-scripts
           npx playwright install --with-deps chromium
           python3 -m pip install --quiet pillow
           # #489: scripts/compress-video.mjs needs ffmpeg, which the runner
@@ -162,7 +165,7 @@ jobs:
         id: context
         if: steps.guard.outputs.skipped == ''
         env:
-          GITHUB_TOKEN: ${{ steps.token.outputs.token }}
+          GITHUB_TOKEN: ${{ github.token }}
           TICKET: ${{ inputs.ticket }}
           ROLE: content-writer
           MODE: ${{ inputs.mode }}
@@ -180,15 +183,14 @@ jobs:
           ROLE: content-writer
         run: node .github/agents/tools.ts
 
+      # #1161: no GH_TOKEN, and the job's read-only token for the action.
       - name: Content Writer
         id: claude
         if: steps.guard.outputs.skipped == ''
         uses: anthropics/claude-code-action@v1
-        env:
-          GH_TOKEN: ${{ steps.token.outputs.token }}
         with:
           claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
-          github_token: ${{ steps.token.outputs.token }}
+          github_token: ${{ github.token }}
           # The dispatcher starts this run with GITHUB_TOKEN (#17), so its actor is
           # github-actions[bot], which the action refuses unless listed. Safe:
           # only workflow_dispatch reaches this job, and its first step refuses
@@ -235,6 +237,33 @@ jobs:
           SETTINGS: ${{ steps.tools.outputs.settings }}
         run: node .run-summary/.github/agents/run-summary-step.ts
 
+      # #1161: the model's new commits leave the job as a bundle, with the
+      # files it left for the push job (OUTBOX in builder-push-rules.ts).
+      # main's copy of the script, as the run summary's.
+      - name: Bundle the branch
+        id: bundle
+        if: steps.claude.outcome == 'success'
+        env:
+          TICKET: ${{ inputs.ticket }}
+          MODE: ${{ inputs.mode }}
+          BRANCH: ${{ steps.guard.outputs.branch }}
+        run: node .run-summary/.github/agents/builder-push.ts bundle
+
+      - uses: actions/upload-artifact@v7
+        if: steps.bundle.outputs.push == 'yes' || steps.bundle.outputs.outbox == 'yes'
+        with:
+          name: builder-push-${{ inputs.ticket }}
+          path: |
+            .site-agent/push.bundle
+            .site-agent/pr-title.txt
+            .site-agent/pr.md
+            .site-agent/stop.txt
+            .site-agent/comment.md
+            .site-agent/screenshots/
+          retention-days: 1
+          include-hidden-files: true
+          if-no-files-found: error
+
       - uses: actions/upload-artifact@v7
         if: always() && steps.guard.outputs.skipped == ''
         with:
@@ -248,6 +277,89 @@ jobs:
         if: always()
         run: echo "at=$(date +%s)" >> "$GITHUB_OUTPUT"
 
+  # The push job (#1161, ADR-0019 decision 4; the Harness Developer's since
+  # #630). No model runs here. It pushes the work job's bundle as a
+  # fast-forward, never forced, to `<n>-<slug>` only, then applies the files
+  # the model left: it opens the build's pull request or replaces the fix's or
+  # rebase's body, pushes the screenshots, and adds the stop label and the
+  # comment, on the run's own pull request and ticket only.
+  push:
+    name: Push the branch
+    needs: work
+    if: needs.work.result == 'success' && (needs.work.outputs.push == 'yes' || needs.work.outputs.outbox == 'yes')
+    runs-on: ubuntu-latest
+    timeout-minutes: 70
+    environment: agents
+    permissions: {}
+    steps:
+      - id: token
+        uses: actions/create-github-app-token@v3
+        with:
+          app-id: ${{ secrets.CHESAMEL_BOT_APP_ID }}
+          private-key: ${{ secrets.CHESAMEL_BOT_PRIVATE_KEY }}
+          permission-contents: write
+          permission-issues: write
+          permission-pull-requests: write
+
+      - name: API budget at the start (#433)
+        if: always() && steps.token.outputs.token != ''
+        uses: JagpalSinghKooner/chesamel/.github/actions/api-budget@main
+        with:
+          token: ${{ steps.token.outputs.token }}
+          app: ${{ steps.token.outputs.app-slug }}
+          when: start
+
+      - uses: actions/checkout@v7
+        with:
+          ref: main
+          fetch-depth: 0
+          persist-credentials: false
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .node-version
+
+      - uses: actions/download-artifact@v7
+        with:
+          name: builder-push-${{ inputs.ticket }}
+          path: ${{ runner.temp }}/builder-push
+
+      # A fast-forward only, never forced, and only to `<n>-<slug>`.
+      - name: Push the branch
+        id: push
+        if: needs.work.outputs.push == 'yes'
+        env:
+          TICKET: ${{ inputs.ticket }}
+          BRANCH: ${{ needs.work.outputs.branch }}
+          BUNDLE: ${{ runner.temp }}/builder-push/push.bundle
+          PUSH_URL: https://x-access-token:${{ steps.token.outputs.token }}@github.com/${{ github.repository }}.git
+        run: node .github/agents/builder-push.ts push
+
+      - name: Apply the run's pull request and stop
+        id: outbox
+        env:
+          GITHUB_TOKEN: ${{ steps.token.outputs.token }}
+          TICKET: ${{ inputs.ticket }}
+          MODE: ${{ inputs.mode }}
+          BRANCH: ${{ needs.work.outputs.branch }}
+          PR_NUMBER: ${{ needs.work.outputs.pr }}
+          PUSHED: ${{ steps.push.outputs.pushed }}
+          DIR: ${{ runner.temp }}/builder-push
+        run: node .github/agents/builder-push.ts outbox
+
+      - name: A failed push stops the ticket
+        if: failure()
+        env:
+          GH_TOKEN: ${{ steps.token.outputs.token }}
+          TICKET: ${{ inputs.ticket }}
+          ROLE: ${{ github.workflow }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          gh issue edit "$TICKET" --repo "$GITHUB_REPOSITORY" --add-label needs-human
+          gh issue comment "$TICKET" --repo "$GITHUB_REPOSITORY" --body "@JagpalSinghKooner, the $ROLE's push job failed, so its work on #$TICKET isn't pushed (or its pull request, stop or comment isn't written). The error is in the run: $RUN_URL
+
+          Take \`needs-human\` off, or comment here, to restart it from the latest \`main\` (Q14)."
+
       - name: API budget at the end (#433)
         if: always() && steps.token.outputs.token != ''
         uses: JagpalSinghKooner/chesamel/.github/actions/api-budget@main
@@ -255,12 +367,13 @@ jobs:
           token: ${{ steps.token.outputs.token }}
           app: ${{ steps.token.outputs.app-slug }}
           when: end
+  # end push job
 
   # Runs even when the work job hit its time cap. Never checks out the pull
   # request: only main's .github/agents.
   report:
     name: Report
-    needs: work
+    needs: [work, push]
     if: always()
     runs-on: ubuntu-latest
     outputs:
@@ -335,6 +448,8 @@ jobs:
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
           # #435: the work job's log, to tell GitHub's API limit from a real failure (actions: read above)
           JOB_TOKEN: ${{ github.token }}
+          # #652: a failed push job posts its own stop, so no second comment.
+          PUSH_RESULT: ${{ needs.push.result }}
 
       # #24 item 6: a workflow step, never the agent. Until #76 turns on
       # "Allow auto-merge" the command fails; that is logged, not a failure.
@@ -388,8 +503,8 @@ jobs:
   # doesn't count it as a fix round. The only job here with Checks write.
   mark-rebase:
     name: Mark the rebase
-    needs: work
-    if: inputs.mode == 'rebase' && needs.work.result == 'success' && needs.work.outputs.skipped == ''
+    needs: [work, push]
+    if: inputs.mode == 'rebase' && needs.work.result == 'success' && needs.work.outputs.skipped == '' && needs.push.result == 'success'
     runs-on: ubuntu-latest
     timeout-minutes: 70
     environment: agents

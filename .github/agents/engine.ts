@@ -576,7 +576,8 @@ function builderTools(ticket: number) {
     'MultiEdit',
     'Write',
     'TodoWrite',
-    'Bash(npm ci)',
+    // #1161 (ADR-0019 decision 4): installs run no package's scripts.
+    'Bash(npm ci --ignore-scripts)',
     'Bash(npm run:*)',
     'Bash(npm test:*)',
     'Bash(npx playwright:*)',
@@ -600,22 +601,19 @@ function builderTools(ticket: number) {
     'Bash(mv:*)',
     'Bash(rm:*)',
     'Bash(sleep:*)',
-    'Bash(gh pr create:*)',
-    'Bash(gh pr edit:*)',
-    `Bash(gh issue comment ${ticket}:*)`,
-    `Bash(gh issue edit ${ticket} --add-label ${NEEDS_INFO})`,
-    `Bash(gh issue edit ${ticket} --add-label ${NEEDS_HUMAN})`,
   ];
+  // #1161 (ADR-0019 decision 4): the model runs with a read-only token and
+  // writes nothing on GitHub. It leaves its pull request, its stop and its
+  // comment as files in `.site-agent/`, which the workflow's push job, with no
+  // model in it, applies (builder-push-rules.ts).
   const banned = [
     'WebFetch',
     'WebSearch',
-    'Bash(git push --force:*)',
-    'Bash(git push -f:*)',
-    'Bash(git push --force-with-lease:*)',
-    'Bash(git push --mirror:*)',
-    'Bash(git push --delete:*)',
-    'Bash(git push origin --delete:*)',
-    'Bash(git push origin main:*)',
+    'Bash(git push:*)',
+    'Bash(gh pr create:*)',
+    'Bash(gh pr edit:*)',
+    'Bash(gh issue comment:*)',
+    'Bash(gh issue edit:*)',
     'Bash(gh issue view:*)',
     'Bash(gh pr view:*)',
     'Bash(gh pr merge:*)',
@@ -667,20 +665,16 @@ export function seoSpecialistTools(ticket: number) {
 }
 
 /**
- * The Harness Developer's tools (#630, ADR-0013 decision 1): the Developer's,
- * minus opening a pull request, and never `git push`. The model only commits
- * on its `<n>-<slug>` branch and writes the pull request's title and body to
- * `.site-agent/`; the workflow's push job pushes the branch with
- * chesamel-maintainer's key (workflow files need it) and opens the pull
- * request with chesamel-bot's. A fix run still edits its body in place with
- * `gh pr edit` (#337).
+ * The Harness Developer's tools (#630, ADR-0013 decision 1): the Developer's.
+ * Like every builder Role since #1161, the model only commits on its
+ * `<n>-<slug>` branch and leaves its writes in `.site-agent/`; its push job
+ * pushes the branch with chesamel-maintainer's key (workflow files need it)
+ * and opens the pull request with chesamel-bot's.
  */
 export function harnessDeveloperTools(ticket: number) {
   // #969: the Developer's commands, with its own skills in place of the Developer's.
   const dev = builderTools(ticket);
-  const allowed = [...dev.allowed.filter((a) => a !== 'Bash(gh pr create:*)'), ...skillRules('harness-developer')];
-  const banned = [...dev.banned, 'Bash(git push:*)', 'Bash(gh pr create:*)'];
-  return { allowed, banned };
+  return { allowed: [...dev.allowed, ...skillRules('harness-developer')], banned: dev.banned };
 }
 
 /** The allowed and banned tools for a Role that opens pull requests. */

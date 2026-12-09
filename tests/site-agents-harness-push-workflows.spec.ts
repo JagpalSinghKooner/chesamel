@@ -200,7 +200,8 @@ test.describe('reading the bundle’s workflows', () => {
   const bundleOf = (work: string) => {
     const out = join(root, `out-${Math.random()}`);
     writeFileSync(out, '');
-    const r = spawnSync(process.execPath, [resolve('.github/agents/harness-push.ts'), 'bundle'], { cwd: work, encoding: 'utf8', env: { ...process.env, GITHUB_OUTPUT: out, TICKET: '651', MODE: 'build' } });
+    // #1161: every builder's bundle is builder-push.ts's.
+    const r = spawnSync(process.execPath, [resolve('.github/agents/builder-push.ts'), 'bundle'], { cwd: work, encoding: 'utf8', env: { ...process.env, GITHUB_OUTPUT: out, TICKET: '651', MODE: 'build' } });
     expect(r.status, r.stderr).toBe(0);
     return join(work, '.site-agent/push.bundle');
   };
