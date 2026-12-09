@@ -64,6 +64,9 @@ const REQUEST_CHANNEL = channels.find((c) => c.kind === 'request')!.id;
 const STRANGER = 'U0STRANGER1';
 const THREAD = '1765100000.000100';
 const bot = (body: string) => ({ user: { login: BOT }, body });
+// #1131: a press's record (an Approve, a Lesson answer) is chesamel-records'.
+const RECORDS = 'chesamel-records[bot]';
+const rec = (body: string) => ({ user: { login: RECORDS }, body });
 
 // ---------------------------------------------------------------- the items
 
@@ -222,8 +225,9 @@ test.describe("the Policy check trusts the Project Manager's Approve in Slack, t
     const record = webPmApprovalRecord({ sha: SHA, name: 'Jagpal' });
     expect(agentsCopy({ sha: SHA, name: 'Jagpal' })).toBe(record);
     expect(record).toContain('Approved in Slack by Jagpal');
-    expect(pmApprovedBy([bot(record)], SHA)).toBe('Jagpal');
-    expect(pmApprovedBy([bot(record)], OTHER)).toBeNull();
+    expect(pmApprovedBy([rec(record)], SHA)).toBe('Jagpal');
+    expect(pmApprovedBy([rec(record)], OTHER)).toBeNull();
+    expect(pmApprovedBy([bot(record)], SHA)).toBeNull();
     expect(pmApprovedBy([{ user: { login: 'someone' }, body: record }], SHA)).toBeNull();
     expect(() => webPmApprovalRecord({ sha: 'abc', name: 'J' })).toThrow();
   });
@@ -291,11 +295,11 @@ test.describe('weekly Lessons in #web-pm (Pre-settled on #865)', () => {
     const pr = { open: true, lesson: true, batch: '2026-12-08', lessons: lessonsOf(body) };
     const none = new Map();
     expect(lessonStep({ answer: 'approve', id: 'L1', batch: '2026-12-08', answers: none, pr })).toEqual({ do: 'record', done: false, approved: ['L1'], rejected: [] });
-    const one = lessonAnswers([bot(lessonAnswerComment({ batch: '2026-12-08', id: 'L1', answer: 'approve', name: 'Jagpal' }))], '2026-12-08', BOT);
+    const one = lessonAnswers([rec(lessonAnswerComment({ batch: '2026-12-08', id: 'L1', answer: 'approve', name: 'Jagpal' }))], '2026-12-08');
     expect(lessonStep({ answer: 'reject', id: 'L2', batch: '2026-12-08', answers: one, pr })).toEqual({ do: 'record', done: true, approved: ['L1'], rejected: ['L2'] });
     expect(lessonStep({ answer: 'approve', id: 'L1', batch: '2026-12-08', answers: one, pr }).do).toBe('reply');
     // A rejected Lesson is already dropped: it can't be approved again.
-    const rejected = lessonAnswers([bot(lessonAnswerComment({ batch: '2026-12-08', id: 'L2', answer: 'reject', name: 'Jagpal' }))], '2026-12-08', BOT);
+    const rejected = lessonAnswers([rec(lessonAnswerComment({ batch: '2026-12-08', id: 'L2', answer: 'reject', name: 'Jagpal' }))], '2026-12-08');
     expect(lessonStep({ answer: 'approve', id: 'L2', batch: '2026-12-08', answers: rejected, pr }).do).toBe('reply');
     // Another batch, a closed pull request or an unknown Lesson records nothing.
     expect(lessonStep({ answer: 'approve', id: 'L1', batch: '2026-12-01', answers: none, pr }).do).toBe('reply');
@@ -303,14 +307,15 @@ test.describe('weekly Lessons in #web-pm (Pre-settled on #865)', () => {
     expect(lessonStep({ answer: 'approve', id: 'L9', batch: '2026-12-08', answers: none, pr }).do).toBe('reply');
   });
 
-  test("only chesamel-bot's Reject record drops, for its batch", () => {
+  test("only chesamel-records' Reject record drops (#1131), for its batch", () => {
     const reject = lessonAnswerComment({ batch: '2026-12-08', id: 'L2', answer: 'reject', name: 'Jagpal' });
     expect(reject.startsWith(lessonAnswerMark('2026-12-08', 'L2', 'reject'))).toBe(true);
-    expect(slackRejects([bot(reject)], '2026-12-08', BOT)).toEqual(['L2']);
-    expect(slackRejects([{ user: { login: 'someone' }, body: reject }], '2026-12-08', BOT)).toEqual([]);
-    expect(slackRejects([bot(reject)], '2026-12-01', BOT)).toEqual([]);
+    expect(slackRejects([rec(reject)], '2026-12-08')).toEqual(['L2']);
+    expect(slackRejects([{ user: { login: 'someone' }, body: reject }], '2026-12-08')).toEqual([]);
+    expect(slackRejects([bot(reject)], '2026-12-08')).toEqual([]);
+    expect(slackRejects([rec(reject)], '2026-12-01')).toEqual([]);
     // A later Approve after a Reject never resurrects it in the drop list's eyes? It does change the newest answer:
-    expect(slackRejects([bot(reject), bot(lessonAnswerComment({ batch: '2026-12-08', id: 'L1', answer: 'approve', name: 'J' }))], '2026-12-08', BOT)).toEqual(['L2']);
+    expect(slackRejects([rec(reject), rec(lessonAnswerComment({ batch: '2026-12-08', id: 'L1', answer: 'approve', name: 'J' }))], '2026-12-08')).toEqual(['L2']);
   });
 });
 
@@ -333,13 +338,16 @@ const posted = {};
 globalThis.setTimeout = ((orig) => (fn, ms, ...a) => orig(fn, 0, ...a))(globalThis.setTimeout);
 globalThis.fetch = async (url, init = {}) => {
   const method = init.method ?? 'GET';
-  appendFileSync(${JSON.stringify(log)}, JSON.stringify({ method, url: String(url), body: init.body ? String(init.body) : '' }) + '\\n');
+  const auth = (init.headers && (init.headers.authorization ?? init.headers.Authorization)) || '';
+  appendFileSync(${JSON.stringify(log)}, JSON.stringify({ method, url: String(url), body: init.body ? String(init.body) : '', auth }) + '\\n');
   if (String(url).startsWith('https://slack.com/')) {
     const m = String(url).split('/').pop();
     return new Response(JSON.stringify(slack[m] ?? { ok: true, ts: '1.2' }), { status: 200, headers: { 'content-type': 'application/json' } });
   }
   const path = String(url).split('?')[0];
-  if (method === 'POST' && path.endsWith('/comments')) (posted[path] ??= []).push({ user: { login: 'chesamel-bot[bot]' }, body: JSON.parse(String(init.body)).body });
+  // #1131: a comment posted with RECORDS_TOKEN ('rec') is chesamel-records'.
+  const login = auth === 'Bearer rec' ? 'chesamel-records[bot]' : 'chesamel-bot[bot]';
+  if (method === 'POST' && path.endsWith('/comments')) (posted[path] ??= []).push({ user: { login }, body: JSON.parse(String(init.body)).body });
   const r = routes.find((r) => String(url).includes(r.match) && (r.method ?? 'GET') === method);
   if (r && method === 'GET' && Array.isArray(r.body) && posted[path]) return new Response(JSON.stringify([...r.body, ...posted[path]]), { status: 200, headers: { 'content-type': 'application/json' } });
   if (!r) return new Response(method === 'GET' ? '[]' : '{}', { status: method === 'GET' ? 200 : 201, headers: { 'content-type': 'application/json' } });
@@ -351,7 +359,7 @@ globalThis.fetch = async (url, init = {}) => {
       env: { PATH: process.env.PATH, GITHUB_REPOSITORY: 'o/r', GITHUB_TOKEN: 'bot', SLACK_BOT_TOKEN: 'xoxb', ...env },
       encoding: 'utf8',
     });
-    let calls: { method: string; url: string; body: string }[] = [];
+    let calls: { method: string; url: string; body: string; auth?: string }[] = [];
     try {
       calls = readFileSync(log, 'utf8')
         .trim()
@@ -377,7 +385,7 @@ function receive(o: { user: string; reply?: boolean; text?: string; action?: { i
         client_payload: { kind: 'slack', ticket: null, actor: 'chesamel-slack[bot]', message: o.text ?? 'Use the blue one', slack: { channel: WEB_PM, thread: THREAD, user: o.user, files: [], reply: o.reply ?? true, ...(o.action ? { action: o.action } : {}) } },
       }),
     );
-    return runScript('slack-receive.ts', routes, { GITHUB_EVENT_PATH: path, JOB_TOKEN: 'job' }, slack);
+    return runScript('slack-receive.ts', routes, { GITHUB_EVENT_PATH: path, JOB_TOKEN: 'job', RECORDS_TOKEN: 'rec' }, slack);
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
@@ -386,7 +394,7 @@ function receive(o: { user: string; reply?: boolean; text?: string; action?: { i
 const itemThread = (kind: string, number: number, pr = false) => ({
   'conversations.replies': { ok: true, messages: [{ ts: THREAD, bot_id: 'B0BOT', metadata: { event_type: PM_EVENT_TYPE, event_payload: { kind, number, pr } } }] },
 });
-const writes = (calls: { method: string; url: string; body: string }[]) => calls.filter((c) => c.method !== 'GET' && !c.url.includes('slack.com'));
+const writes = (calls: { method: string; url: string; body: string; auth?: string }[]) => calls.filter((c) => c.method !== 'GET' && !c.url.includes('slack.com'));
 
 test.describe('slack-receive.ts in #web-pm (#865)', () => {
   test("the Project Manager's reply on a needs-info ticket is written there and restarts it", () => {
@@ -424,7 +432,23 @@ test.describe('slack-receive.ts in #web-pm (#865)', () => {
     expect(ok.status, ok.out).toBe(0);
     const w = writes(ok.calls);
     expect(w.map((c) => c.url.replace('https://api.github.com/repos/o/r', ''))).toEqual(['/issues/77/comments', '/actions/workflows/policy.yml/dispatches']);
-    expect(pmApprovedBy([bot(JSON.parse(w[0].body).body)], SHA)).toBe(people.find((p) => p.slack === PM)!.name);
+    expect(pmApprovedBy([rec(JSON.parse(w[0].body).body)], SHA)).toBe(people.find((p) => p.slack === PM)!.name);
+    // #1131: the record is posted with chesamel-records' token, never chesamel-bot's.
+    expect(w[0].auth).toBe('Bearer rec');
+    // Without that token nothing is recorded, and the run says why.
+    const none = runScript(
+      'slack-receive.ts',
+      routes(SHA),
+      (() => {
+        const dir = mkdtempSync(join(tmpdir(), 'slack-pm-norec-'));
+        const path = join(dir, 'event.json');
+        writeFileSync(path, JSON.stringify({ sender: { login: 'chesamel-slack[bot]' }, client_payload: { kind: 'slack', ticket: null, actor: 'chesamel-slack[bot]', message: '', slack: { channel: WEB_PM, thread: THREAD, user: PM, files: [], reply: true, action: { id: PM_ACTION.approve, value: approveValue(77, SHA) } } } }));
+        return { GITHUB_EVENT_PATH: path, JOB_TOKEN: 'job', RECORDS_TOKEN: '' };
+      })(),
+    );
+    expect(none.status).not.toBe(0);
+    expect(none.out).toContain('No chesamel-records token');
+    expect(writes(none.calls)).toEqual([]);
     // #1046: the reply never sends them to GitHub, their list or not.
     const said = ok.calls.filter((c) => c.url.endsWith('chat.postMessage')).map((c) => JSON.parse(c.body).text as string);
     expect(said).toEqual([PM_REPLY.approved(77, 'The Policy check runs again.')]);
@@ -445,11 +469,14 @@ test.describe('slack-receive.ts in #web-pm (#865)', () => {
     const pull = { number: 90, state: 'open', user: { login: BOT }, head: { ref: 'consolidation-2026-12-08', sha: SHA }, labels: [{ name: 'consolidation' }], body };
     const r = receive({ user: PM, action: { id: PM_ACTION.lessonReject, value: lessonValue(90, '2026-12-08', 'L2') } }, [
       { match: '/pulls/90', body: pull },
-      { match: '/issues/90/comments', body: [bot(lessonAnswerComment({ batch: '2026-12-08', id: 'L1', answer: 'approve', name: 'Jagpal' }))] },
+      { match: '/issues/90/comments', body: [rec(lessonAnswerComment({ batch: '2026-12-08', id: 'L1', answer: 'approve', name: 'Jagpal' }))] },
     ]);
     expect(r.status, r.out).toBe(0);
     const bodies = writes(r.calls).map((c) => JSON.parse(c.body).body as string);
     expect(bodies[0].startsWith(lessonAnswerMark('2026-12-08', 'L2', 'reject'))).toBe(true);
+    // #1131: the answer is chesamel-records'; the "every Lesson has an answer" notice stays chesamel-bot's.
+    expect(writes(r.calls)[0].auth).toBe('Bearer rec');
+    expect(writes(r.calls)[1].auth).toBe('Bearer bot');
     expect(bodies[1].startsWith(LESSONS_ANSWERED_MARK)).toBe(true);
     expect(bodies[1]).toContain(`@${PROJECT_MANAGER}`);
     // #1048 (ADR-0018 decision 5): the last answer turns on auto-merge and runs the Policy check again;

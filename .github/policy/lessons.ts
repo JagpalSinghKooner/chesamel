@@ -16,15 +16,17 @@
 //   batch's Lesson blocks alone (and the "No Lessons yet." sentence they
 //   replace): any other change waits for the Project Manager, as today;
 // - every Lesson the body lists has an answer: an Approve or Reject recorded
-//   from #web-pm (`<!-- slack-lesson: <batch> L2 approve -->`, chesamel-bot's
-//   comment), or a drop (its heading struck through, as `Drop L2` typed on
-//   GitHub does);
+//   from #web-pm (`<!-- slack-lesson: <batch> L2 approve -->`, chesamel-records'
+//   comment, #1131: chesamel-bot's never counts), or a drop (its heading struck
+//   through, as `Drop L2` typed on GitHub does);
 // - every Lesson still in the files has an Approve. A Reject whose drop isn't
 //   pushed yet waits for that push.
 // Answers count across heads (the records name no commit), so a Reject's drop
 // commit needs no fresh press for the other Lessons.
 
-/** Who writes the answer records (engine.ts BOT). */
+import { RECORDS_LOGIN } from './slack-approved.ts';
+
+/** Who opens a Lesson pull request (engine.ts BOT). */
 export const BOT_LOGIN = 'chesamel-bot[bot]';
 /** consolidation-rules.ts LABEL and BRANCH_PREFIX. */
 export const LESSON_LABEL = 'consolidation';
@@ -53,11 +55,11 @@ export type LessonAnswer = 'approve' | 'reject';
 /** slack-pm.ts lessonAnswerMark()'s record, read back. */
 const ANSWER_MARK = /^<!-- slack-lesson: (\d{4}-\d{2}-\d{2}(?:-\d+)?) (L\d+) (approve|reject) -->$/;
 
-/** The newest answer to each Lesson of `batch`, from chesamel-bot's records (slack-pm.ts lessonAnswers()). */
+/** The newest answer to each Lesson of `batch`, from chesamel-records' records (slack-pm.ts lessonAnswers()); #1131: chesamel-bot's never count. */
 export function recordedAnswers(comments: { user: { login: string } | null; body: string | null }[], batch: string): Map<string, LessonAnswer> {
   const out = new Map<string, LessonAnswer>();
   for (const c of comments) {
-    if (c.user?.login !== BOT_LOGIN) continue;
+    if (c.user?.login !== RECORDS_LOGIN) continue;
     const m = (c.body ?? '').replace(/\r\n/g, '\n').split('\n')[0].match(ANSWER_MARK);
     if (m && m[1] === batch) out.set(m[2], m[3] as LessonAnswer);
   }

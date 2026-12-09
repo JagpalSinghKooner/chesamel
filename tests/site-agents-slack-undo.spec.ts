@@ -31,6 +31,8 @@ const WEB_PM = channels.find((c) => c.kind === 'project-manager')!.id;
 const THREAD = '1765100000.000100';
 const REQ = channels.find((c) => c.kind === 'request')!.id;
 const bot = (body: string) => ({ user: { login: BOT }, body });
+// #1131: the Project Manager's Approve is chesamel-records' record.
+const rec = (body: string) => ({ user: { login: 'chesamel-records[bot]' }, body });
 
 const base = (over: Partial<PolicyInput> = {}): PolicyInput => ({
   author: BOT,
@@ -287,7 +289,7 @@ test.describe("slack-pm-post.ts: the undo's pull request is put to the Project M
     expect(list[0].text).toContain('your Approve here counts for that too');
     expect(list[0].text).toContain('`public/_redirects`');
     expect(list[0].text).not.toContain('GitHub');
-    const pressed = runScript('slack-pm-post.ts', routes({ comments: [bot(webPmApprovalRecord({ sha: SHA, name: PM_NAME }))] }), env, none);
+    const pressed = runScript('slack-pm-post.ts', routes({ comments: [rec(webPmApprovalRecord({ sha: SHA, name: PM_NAME }))] }), env, none);
     expect(pressed.status, pressed.out).toBe(0);
     expect(slackPosts(pressed.calls)).toHaveLength(0);
   });
@@ -366,6 +368,7 @@ test.describe('the wiring (#970)', () => {
   });
 
   test('pmApprovedBy reads the press the Approve button writes', () => {
-    expect(pmApprovedBy([bot(webPmApprovalRecord({ sha: SHA, name: PM_NAME }))], SHA)).toBe(PM_NAME);
+    expect(pmApprovedBy([rec(webPmApprovalRecord({ sha: SHA, name: PM_NAME }))], SHA)).toBe(PM_NAME);
+    expect(pmApprovedBy([bot(webPmApprovalRecord({ sha: SHA, name: PM_NAME }))], SHA)).toBeNull();
   });
 });

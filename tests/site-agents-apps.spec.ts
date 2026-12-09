@@ -1,6 +1,6 @@
 import { test, expect } from '@playwright/test';
 import { readdirSync, readFileSync } from 'node:fs';
-import { ALLOWANCE_TOKENS, JOBS, PUSH_TOKENS, SECRETS, SLACK_LOGIN, SLACK_SECRETS, SLACK_SECRET_WORKFLOWS, type App } from '../.github/agents/apps.ts';
+import { ALLOWANCE_TOKENS, JOBS, PUSH_TOKENS, RECORDS_TOKENS, SECRETS, SLACK_LOGIN, SLACK_SECRETS, SLACK_SECRET_WORKFLOWS, type App } from '../.github/agents/apps.ts';
 
 // #465 (ADR-0012 decision 8): every workflow job that mints an App token is
 // on the map in .github/agents/apps.ts, with that App's secrets, so a new job
@@ -40,7 +40,7 @@ test('apps: every mint step has an id', () => {
 test('apps: the map names exactly the jobs that mint a token, once each', () => {
   expect(tokens.map((m) => m.job).sort()).toEqual(Object.keys(JOBS).sort());
   expect(new Set(tokens.map((m) => m.job)).size).toBe(tokens.length);
-  expect(extra.map((m) => `${m.job}:${m.id}`).sort()).toEqual([...Object.keys(ALLOWANCE_TOKENS), ...Object.keys(PUSH_TOKENS)].sort());
+  expect(extra.map((m) => `${m.job}:${m.id}`).sort()).toEqual([...Object.keys(ALLOWANCE_TOKENS), ...Object.keys(PUSH_TOKENS), ...Object.keys(RECORDS_TOKENS)].sort());
 });
 
 test('apps: chesamel-ops runs the status, Diary and Consolidation-read jobs only (#465 decision 2)', () => {
@@ -52,7 +52,7 @@ test('apps: chesamel-ops runs the status, Diary and Consolidation-read jobs only
 });
 
 for (const m of mints) {
-  const app: App | undefined = m.id === 'token' ? JOBS[m.job] : (ALLOWANCE_TOKENS[`${m.job}:${m.id}`] ?? PUSH_TOKENS[`${m.job}:${m.id}`]);
+  const app: App | undefined = m.id === 'token' ? JOBS[m.job] : (ALLOWANCE_TOKENS[`${m.job}:${m.id}`] ?? PUSH_TOKENS[`${m.job}:${m.id}`] ?? RECORDS_TOKENS[`${m.job}:${m.id}`]);
   test(`apps: ${m.job} ${m.id} mints with ${app ?? 'an App not on the map'}'s secrets`, () => {
     expect(app).toBeDefined();
     expect(value(m.step, 'app-id')).toBe(SECRETS[app!].appId);
@@ -83,10 +83,13 @@ test('apps: no workflow names another App\'s secrets (chesamel-reader stays on t
   const secretsOf = (app: App) => `${SECRETS[app].appId} ${SECRETS[app].privateKey}`.match(/CHESAMEL_[A-Z_]+/g)!;
   const known = new Set((['bot', 'ops'] as App[]).flatMap(secretsOf));
   const maintainerFiles = new Set(Object.keys(PUSH_TOKENS).map((k) => k.split(':')[0]));
+  // #1131: chesamel-records only where RECORDS_TOKENS says (tests/site-agents-slack-records.spec.ts checks the one step).
+  const recordsFiles = new Set(Object.keys(RECORDS_TOKENS).map((k) => k.split(':')[0]));
   for (const file of files) {
     const allowed = new Set([
       ...known,
       ...(maintainerFiles.has(file) ? secretsOf('maintainer') : []),
+      ...(recordsFiles.has(file) ? secretsOf('records') : []),
       ...(SLACK_SECRET_WORKFLOWS.includes(file) ? SLACK_SECRETS : []),
     ]);
     const named = readFileSync(`.github/workflows/${file}`, 'utf8').match(/secrets\.CHESAMEL_[A-Z_]+/g) ?? [];

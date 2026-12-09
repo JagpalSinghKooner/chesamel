@@ -17,6 +17,7 @@ import { appendFileSync, readFileSync } from 'node:fs';
 import { BOT, SLACK_REQUEST } from './engine.ts';
 import { postToSlack } from './slack.ts';
 import { progressStep } from './slack-split.ts';
+import { RECORDS_LOGIN } from './slack-approved.ts';
 import { pendingRequesterQuestion } from './audience-github.ts';
 import { HttpError, all, api, labels, type Issue } from './github.ts';
 
@@ -40,10 +41,12 @@ const parent = own
     });
 const view = (i: Issue) => ({ number: i.number, title: i.title, labels: labels(i), author: i.user?.login ?? '', body: i.body, open: i.state === 'open' });
 // Only the Role ticket's comments matter (the go-ahead's marker), and only when its parent is a Slack request;
-// #952: and the request's own on `needs-human` (its second Needs changes, already told in the thread).
+// #952: and the request's own on `needs-human` (its second Needs changes, already told in the thread),
+// whose press is chesamel-records' record since #1131, so the request's own read both logins, in order.
+const writers = own ? [BOT, RECORDS_LOGIN] : [BOT];
 const botComments =
   (!own && parent && labels(parent).includes(SLACK_REQUEST)) || (own && label === 'needs-human')
-    ? (await all<{ user: { login: string } | null; body: string }>(`/issues/${n}/comments`, 1000)).filter((c) => c.user?.login === BOT).map((c) => c.body)
+    ? (await all<{ user: { login: string } | null; body: string }>(`/issues/${n}/comments`, 1000)).filter((c) => writers.includes(c.user?.login ?? '')).map((c) => c.body)
     : [];
 // #936 (Q5 on #936): a Slack Role ticket's question for its Requester is asked in the thread. A Role labels
 // first and comments after, so this waits up to 3 minutes for the stop comment; with none, the Project Manager's line.

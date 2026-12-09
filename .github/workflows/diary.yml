@@ -13,8 +13,8 @@ name: Diary
 #   request opening with `<!-- coordinator: pr-send-back <sha> -->`. The entry
 #   goes to the pull request's ticket's Role.
 # - issue_comment (#952, Q3 on #19): the Slack Requester pressed Needs changes
-#   on a pull request's Preview, and chesamel-bot copied their reply onto the
-#   pull request, opening with `<!-- slack-needs-changes: <sha> -->`. The entry
+#   on a pull request's Preview, and chesamel-records (#1131) recorded their
+#   reply on the pull request, opening with `<!-- slack-needs-changes: <sha> -->`. The entry
 #   (`requester-needs-changes`) goes to the pull request's ticket's Role.
 # - workflow_run of "Diary relay": the Project Manager reviewed a pull
 #   request. The relay holds no secret and is only a wake-up; the script reads
@@ -45,7 +45,7 @@ jobs:
     if: >-
       (github.event_name == 'issue_comment' && github.event.comment.user.login == 'JagpalSinghKooner' && github.event.sender.login == 'JagpalSinghKooner') ||
       (github.event_name == 'issue_comment' && github.event.comment.user.login == 'chesamel-bot[bot]' && github.event.issue.pull_request && startsWith(github.event.comment.body, '<!-- coordinator: pr-send-back ')) ||
-      (github.event_name == 'issue_comment' && github.event.comment.user.login == 'chesamel-bot[bot]' && github.event.issue.pull_request && startsWith(github.event.comment.body, '<!-- slack-needs-changes: ')) ||
+      (github.event_name == 'issue_comment' && github.event.comment.user.login == 'chesamel-records[bot]' && github.event.issue.pull_request && startsWith(github.event.comment.body, '<!-- slack-needs-changes: ')) ||
       (github.event_name == 'issues' && github.event.issue.user.login == 'chesamel-bot[bot]' && contains(github.event.issue.body, 'Sent back: #')) ||
       (github.event_name == 'workflow_run' && github.event.workflow_run.conclusion == 'success')
     runs-on: ubuntu-latest

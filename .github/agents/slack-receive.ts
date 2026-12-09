@@ -73,8 +73,11 @@
 //
 // - #865: everything from #web-pm, the Project Manager's channel, goes to
 //   slack-pm-receive.ts (webPm): no "Received", no request.
+// - #1131: a press's record (Approve, Needs changes and its reply, a Lesson
+//   answer) is posted with chesamel-records' token, RECORDS_TOKEN
+//   (slack-records.ts), and only chesamel-records' records are read back.
 //
-//   GITHUB_EVENT_PATH=event.json GITHUB_TOKEN=… GITHUB_REPOSITORY=owner/repo SLACK_BOT_TOKEN=… node .github/agents/slack-receive.ts
+//   GITHUB_EVENT_PATH=event.json GITHUB_TOKEN=… RECORDS_TOKEN=… GITHUB_REPOSITORY=owner/repo SLACK_BOT_TOKEN=… node .github/agents/slack-receive.ts
 
 import { appendFileSync, readFileSync } from 'node:fs';
 import { BOT, NEEDS_HUMAN, NEEDS_INFO, PROJECT_MANAGER, SLACK_REQUEST, ticketOf } from './engine.ts';
@@ -97,7 +100,8 @@ import {
   previewStandInText,
   previewStep,
 } from './slack-approval.ts';
-import { approvalRecord, approvedBy, changeOf, pmApprovedBy, pmWait, strictOf } from './slack-approved.ts';
+import { RECORDS_LOGIN, approvalRecord, approvedBy, changeOf, pmApprovedBy, pmWait, strictOf } from './slack-approved.ts';
+import { postRecord } from './slack-records.ts';
 import { coordinatorRunInFlight, intakeNotStarted } from './coordinator-rules.ts';
 import { pmOnly, type ChangedFile } from '../policy/policy.ts';
 import { receivedReply, slackPayloadProblem, slackSummary, type SlackPayload } from './slack-rules.ts';
@@ -454,7 +458,8 @@ async function changesReply(p: SlackPayload, issue: Issue, record: RequestRecord
   }
   // The head it lands on now, so a fix run on that head reads it (context.ts, slackFixInput()).
   const head = pull.head.sha;
-  await comment(step.pr, changesComment({ sha: head, name, request: n, words: p.message, escalated: step.escalated, ...standIn }));
+  // #1131: a record, so chesamel-records writes it (slack-records.ts).
+  await postRecord(step.pr, changesComment({ sha: head, name, request: n, words: p.message, escalated: step.escalated, ...standIn }));
   if (step.escalated) {
     await postToSlack({ ...here, text: PREVIEW_REPLY.changesNoted }, slackToken);
     return `#${n}: Needs changes reply copied onto #${step.pr} for the Project Manager (the second, #952); no fix round`;
@@ -494,13 +499,13 @@ async function needsChanges(issue: Issue, record: RequestRecord, step: { pr: num
   const said = (text: string) => (step.by ? `${previewStandInText('changes', step.by.name, record.name)} ${text}` : text);
   await post(`/issues/${n}`, { body: withState(issue.body ?? '', { ...state, changes: { pr: step.pr, sha: step.sha, ...(step.escalate ? { escalated: true as const } : {}), ...(step.by ? { by: step.by.user } : {}) } }) }, 'PATCH');
   if (!step.escalate) {
-    await comment(n, needsChangesPressComment({ pr: step.pr, sha: step.sha, name, escalate: false, open: [], pm: PROJECT_MANAGER, ...standIn }));
+    await postRecord(n, needsChangesPressComment({ pr: step.pr, sha: step.sha, name, escalate: false, open: [], pm: PROJECT_MANAGER, ...standIn }));
     await postToSlack({ ...here, text: said(PREVIEW_REPLY.changesAsk) }, slackToken);
     return `#${n}: Needs changes on #${step.pr} at ${step.sha.slice(0, 7)}${step.by ? ` by ${step.by.name}, standing in for ${record.name}` : ''}; asked what should be different`;
   }
   const open = await openPullsOf(n);
   // The marked comment first, so status.yml's progress reply skips the `needs-human` below (the thread is told here).
-  await comment(n, needsChangesPressComment({ pr: step.pr, sha: step.sha, name, escalate: true, open, pm: PROJECT_MANAGER, ...standIn }));
+  await postRecord(n, needsChangesPressComment({ pr: step.pr, sha: step.sha, name, escalate: true, open, pm: PROJECT_MANAGER, ...standIn }));
   await post(`/issues/${n}/labels`, { labels: [NEEDS_HUMAN] });
   // `needs-human` on an agent pull request turns its auto-merge off (#286, status.yml's auto-merge-off).
   for (const x of open) await post(`/issues/${x}/labels`, { labels: [NEEDS_HUMAN] });
@@ -512,7 +517,7 @@ async function needsChanges(issue: Issue, record: RequestRecord, step: { pr: num
  * #950 (part (a) of #19; ADR-0016 decision 15, Q1 on #19): a Preview button
  * click (slack-approval.ts previewStep). The Requester's Approve on the head
  * whose Preview was posted leaves "Approved in Slack by <first name>" on the
- * pull request as chesamel-bot (.github/policy/slack-approved.ts), replies in
+ * pull request as chesamel-records (#1131, .github/policy/slack-approved.ts), replies in
  * the thread and runs the `Policy check` again (policy.yml, with the job's own
  * token, JOB_TOKEN, `actions: write`). Anyone else gets "only <first name> can
  * approve this", privately. Since #952 the Requester's Needs changes asks
@@ -536,7 +541,8 @@ async function previewClick(p: SlackPayload, issue: Issue, record: RequestRecord
   let withPm = false;
   if (reads && a!.kind === 'changes') {
     const own = await all<{ user: { login: string } | null; body: string | null }>(`/issues/${issue.number}/comments`, 1000);
-    const bodies = own.filter((c) => c.user?.login === BOT).map((c) => c.body ?? '');
+    // #1131: the presses are chesamel-records' records; chesamel-bot's copies never count.
+    const bodies = own.filter((c) => c.user?.login === RECORDS_LOGIN).map((c) => c.body ?? '');
     // #974: counted since the last press that went to the Project Manager; until they restart it, every press goes to them.
     changesBefore = changesSinceRestart(bodies);
     withPm = changesWithPm(bodies, labels(issue));
@@ -567,7 +573,7 @@ async function previewClick(p: SlackPayload, issue: Issue, record: RequestRecord
         needsPm: wait.needed,
         pmApproved: pmApprovedBy(comments, pull.head.sha) !== null,
         // #974: a reply kept for the Project Manager sent nothing back, so after their restart the same head takes the extra round.
-        changesSent: changesSentOn(comments.filter((c) => c.user?.login === BOT).map((c) => c.body ?? ''), pull.head.sha),
+        changesSent: changesSentOn(comments.filter((c) => c.user?.login === RECORDS_LOGIN).map((c) => c.body ?? ''), pull.head.sha),
         // #953: the head's Preview got its 24-hour reminder, so a stand-in may press.
         reminded: comments.some((c) => c.user?.login === BOT && (c.body ?? '').startsWith(PR_MARK.reminded(pull.head.sha))),
       };
@@ -594,7 +600,8 @@ async function previewClick(p: SlackPayload, issue: Issue, record: RequestRecord
       // #951: the one who pressed is named: the Requester, or the Project Manager pressing as themselves;
       // #953: or a stand-in, with the Requester they stand in for (decision 26).
       const name = step.standIn ? standInName : step.as.includes('requester') ? record.name : (personOf(people, p.slack.user)?.name ?? 'the Project Manager');
-      await comment(step.pr, approvalRecord({ sha: step.sha, name, request: issue.number, as: step.as, ...(step.standIn ? { standInFor: record.name, ...(standInPm ? { standInPm: true } : {}) } : {}) }));
+      // #1131: chesamel-records writes it; the `Policy check` trusts no other login's.
+      await postRecord(step.pr, approvalRecord({ sha: step.sha, name, request: issue.number, as: step.as, ...(step.standIn ? { standInFor: record.name, ...(standInPm ? { standInPm: true } : {}) } : {}) }));
       // #951: the thread hears what it still waits for, in plain words.
       const files = await all<ChangedFile>(`/pulls/${step.pr}/files`, 3000);
       const text = approvedText({

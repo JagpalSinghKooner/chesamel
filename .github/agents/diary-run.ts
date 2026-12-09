@@ -20,6 +20,7 @@
 import { readFileSync } from 'node:fs';
 import { BOT, ticketOf } from './engine.ts';
 import { changesFeedback, changesSha, sendBackFeedback, sendBackSha } from './slack-approval.ts';
+import { RECORDS_LOGIN } from './slack-approved.ts';
 import { all, api, labels, type Issue } from './github.ts';
 import { answersQuestion, diaryRole, pmFeedback, sentBackFeedback, sentBackOf, type Entry } from './diary-rules.ts';
 import { prOfTicket, writeEntry } from './diary.ts';
@@ -73,13 +74,14 @@ async function fromPrSendBack(): Promise<boolean> {
 
 /**
  * #952 (Q3 on #19): the Requester's reply to Needs changes on a Slack
- * request's pull request, a chesamel-bot comment on the pull request opening
+ * request's pull request, a chesamel-records comment (#1131) on the pull request opening
  * with its marker. The entry goes to the pull request's ticket's Role.
  */
 async function fromNeedsChanges(): Promise<boolean> {
   const c = event.comment as { id: number; user: { login: string }; body: string; html_url: string; created_at: string };
   const issue = event.issue as { number: number; pull_request?: unknown };
-  if (c.user?.login !== BOT || !issue.pull_request || !changesSha(c.body)) return false;
+  // #1131: the reply is chesamel-records' record; chesamel-bot's copy is no Feedback.
+  if (c.user?.login !== RECORDS_LOGIN || !issue.pull_request || !changesSha(c.body)) return false;
   const pull = await api<Pull>(`/pulls/${issue.number}`);
   const ticket = ticketOf(pull.body, pull.head.ref);
   if (!ticket) {
