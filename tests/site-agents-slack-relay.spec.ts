@@ -201,7 +201,7 @@ test.describe('the Worker: what it does with each message (#863)', () => {
     expect(payload.message).toBe('Also the header');
   });
 
-  test("the bot's own messages, other bots', edits and other subtypes are never dispatched (no loop)", async () => {
+  test("the bot's own messages, other bots', bare edits and other subtypes are never dispatched (no loop)", async () => {
     for (const e of [
       { bot_id: 'B0BOT', user: 'U0BOTUSER', text: RECEIVED },
       { subtype: 'bot_message', bot_id: 'B0BOT', text: REPLIES.notListed },
@@ -213,7 +213,8 @@ test.describe('the Worker: what it does with each message (#863)', () => {
       await w.send(event(e));
       expect(w.calls, JSON.stringify(e)).toEqual([]);
     }
-    expect(classifyEvent({ type: 'message', subtype: 'message_changed', channel: CHANNEL, user: PM, ts: '1.1' })).toEqual({ do: 'ignore', why: 'an edit' });
+    // #968: a real edit of a top-level message is passed on (tests/site-agents-slack-edits.spec.ts); a bare one is not.
+    expect(classifyEvent({ type: 'message', subtype: 'message_changed', channel: CHANNEL, user: PM, ts: '1.1' })).toMatchObject({ do: 'ignore' });
   });
 
   test('GitHub unreachable: the retry reply in the thread and an alert in #web-pm, nothing dispatched', async () => {
