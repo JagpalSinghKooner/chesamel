@@ -1,8 +1,8 @@
 // Contact hero's icons as live's (#1138, from `colours.mjs /contact/` and a
 // hover probe, 9 Dec 2026): the email's envelope and the phone are drawn in
 // Indigo (live's stroke 115,66,255), and each social tile is Indigo at 5%
-// (live's `li` fill 115,66,255@0.05) with no border and an Indigo logo,
-// turning solid Indigo with a light logo hovered, as live's.
+// (live's `li` fill 115,66,255@0.05, the `social-tile` role) with no border
+// and an Indigo logo, turning solid Indigo with a light logo hovered, as live's.
 import { test, expect, type Locator } from '@playwright/test';
 
 test.use({ reducedMotion: 'reduce' });
@@ -35,7 +35,7 @@ test('each social tile is an Indigo tint with no border and an Indigo logo', asy
   await page.goto('/contact/');
   const tiles = page.locator('[data-component="contact-details"] ul a');
   await expect(tiles).toHaveCount(3);
-  const tint = await probe(tiles.first(), 'bg-primary/5', 'backgroundColor');
+  const tint = await probe(tiles.first(), 'bg-social-tile', 'backgroundColor');
   const indigo = await probe(tiles.first(), 'text-emphasis', 'color');
   // Live's tint is Indigo at 5%: the same colour as the logo, at alpha 0.05.
   expect(tint).toMatch(/[,/] ?0\.05\)$/);
