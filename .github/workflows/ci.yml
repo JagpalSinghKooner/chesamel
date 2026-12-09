@@ -213,7 +213,9 @@ jobs:
     name: URL parity on Preview
     if: github.event_name == 'pull_request'
     runs-on: ubuntu-latest
-    timeout-minutes: 25
+    # #1063: the Preview wait is 30 minutes, plus the API limit's 5, the
+    # install and the parity tests.
+    timeout-minutes: 50
     permissions:
       contents: read
       checks: read
@@ -224,16 +226,6 @@ jobs:
       - uses: actions/checkout@v7
         with:
           fetch-depth: 2
-
-      # #586: the Preview wait's gh calls wait out the job token's API limit,
-      # or fail saying so. This job runs the pull request's own code anyway, so
-      # it takes its checkout's copy. At most 5 minutes (#790: fail fast, not
-      # sleep), so the wait, the 10-minute poll (#791) and the parity tests stay
-      # inside the 25-minute cap (#485).
-      - name: gh waits out the API limit (#586)
-        uses: ./.github/actions/gh-api-limit
-        with:
-          max-wait-minutes: '5'
 
       - uses: actions/setup-node@v7
         with:
@@ -264,62 +256,58 @@ jobs:
         run: |
           rule=.main-rules/.github/agents/docs-only-check.ts
           if [ -f "$rule" ]; then node "$rule"; else echo "only=false" >> "$GITHUB_OUTPUT"; fi
+
+      # #1063: Cloudflare builds a Preview only when the website changes
+      # (needsPreview in .github/agents/test-selection.ts, the list its build
+      # watch paths copy). main's copy decides, from git, with no API call; any
+      # doubt, or a main without the rule, waits for the Preview. With none
+      # needed this check is green at once, and review.yml posts chesamel-bot's
+      # green `Cloudflare Pages` in place of Cloudflare's.
+      - name: Preview needed?
+        id: need
+        env:
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          rule=.main-rules/.github/agents/preview-check.ts
+          if [ -f "$rule" ]; then node "$rule"; else echo "needed=true" >> "$GITHUB_OUTPUT"; fi
           rm -rf .main-rules
 
       - run: npm ci
-        if: steps.docs.outputs.only != 'true'
+        if: steps.docs.outputs.only != 'true' && steps.need.outputs.needed != 'false'
 
       # Cloudflare deploys the Preview through its Git integration and reports
       # it only as the "Cloudflare Pages" check run. Its summary holds the
-      # Preview URL for this exact commit. Docs only waits too (#132 Q6):
-      # review.yml's gate fires only when CI finishes and needs Cloudflare
-      # green by then, so a CI run that ended first would never be reviewed.
-      # Every 60 seconds (#576, #586: every 15 spent up to 80 of the job
-      # token's 1,000 calls an hour per run), for at most 10 minutes (#791):
-      # then the next step fails, the marked reason review.yml's gate reads.
+      # Preview URL. #1063: waits for Cloudflare's own check to finish, up to 30
+      # minutes, on the head or a commit below it with the same website (a push
+      # Cloudflare's watch paths skip gets no check). Every 60 seconds (#576),
+      # on the job token, whose API limit github.ts waits out for at most 5
+      # minutes (#790). Then the next step fails, the marked reason review.yml's
+      # gate reads. Docs only waits too when the website changes (#132 Q6).
       - name: Wait for the Cloudflare Preview
         id: preview
+        if: steps.need.outputs.needed != 'false'
         env:
-          GH_TOKEN: ${{ github.token }}
+          GITHUB_TOKEN: ${{ github.token }}
           SHA: ${{ github.event.pull_request.head.sha }}
-        run: |
-          deadline=$((SECONDS + 600))
-          while :; do
-            run=$(gh api "repos/$GITHUB_REPOSITORY/commits/$SHA/check-runs?check_name=Cloudflare%20Pages" --jq '.check_runs[0] // {}')
-            status=$(jq -r '.status // "not started"' <<<"$run")
-            if [ "$status" = completed ]; then
-              conclusion=$(jq -r .conclusion <<<"$run")
-              [ "$conclusion" = success ] || { echo "::error::Cloudflare Pages deploy concluded $conclusion"; exit 1; }
-              url=$(jq -r .output.summary <<<"$run" | grep -oE 'https://[0-9a-f]{8}\.chesamel\.pages\.dev' | head -1)
-              [ -n "$url" ] || { echo "::error::No Preview URL in the Cloudflare Pages check"; exit 1; }
-              echo "Preview: $url"
-              echo "url=$url" >> "$GITHUB_OUTPUT"
-              exit 0
-            fi
-            if [ "$SECONDS" -ge "$deadline" ]; then
-              echo "Cloudflare Pages: still $status after 10 minutes"
-              echo "timed_out=true" >> "$GITHUB_OUTPUT"
-              exit 0
-            fi
-            echo "Cloudflare Pages: $status"
-            sleep 60
-          done
+        run: node .github/agents/preview-wait.ts
 
       # #791: the marked reason. This step's name is PREVIEW_TIMEOUT_STEP in
       # .github/agents/preview-retry.ts: on a first attempt, review.yml's gate
       # sees it failed and its `preview-retry` job (main only) retries the
-      # Cloudflare deploy, then re-runs this CI once. A second one is red.
-      - name: Preview not up after 10 minutes
+      # Cloudflare deploy, then re-runs this CI once. A later one alone is
+      # `preview-down` (#1063): never a fix round, one #web-pm message per
+      # outage, and preview-late.yml re-runs this CI once Cloudflare finishes.
+      - name: Preview not up after 30 minutes
         if: steps.preview.outputs.timed_out == 'true'
         env:
           SHA: ${{ github.event.pull_request.head.sha }}
         run: |
-          echo "::error::Cloudflare Pages didn't deploy the Preview for ${SHA:0:7} within 10 minutes. On a first attempt the review gate retries the deploy once and re-runs this CI (#791)."
+          echo "::error::Cloudflare Pages didn't deploy the Preview for ${SHA:0:7} within 30 minutes. On a first attempt the review gate retries the deploy once and re-runs this CI (#791); after that, CI re-runs by itself once Cloudflare finishes (#1063)."
           exit 1
 
       # Also checks the Preview sends noindex, so it never reaches search (#54).
       - name: Check URL parity against the Preview
-        if: steps.docs.outputs.only != 'true'
+        if: steps.docs.outputs.only != 'true' && steps.need.outputs.needed != 'false'
         run: npx playwright test tests/url-parity/site.spec.ts tests/url-parity/preview-noindex.spec.ts
         env:
           BASE_URL: ${{ steps.preview.outputs.url }}
@@ -332,5 +320,9 @@ jobs:
           retention-days: 14
 
       - name: Docs only, so no parity to check
-        if: steps.docs.outputs.only == 'true'
+        if: steps.docs.outputs.only == 'true' && steps.need.outputs.needed != 'false'
         run: echo "Only Markdown docs changed (#132), so URL parity on the Preview was skipped once the Preview was up." >> "$GITHUB_STEP_SUMMARY"
+
+      - name: No Preview needed, so no parity to check
+        if: steps.need.outputs.needed == 'false'
+        run: echo "Nothing on the website changes (#1063), so there is no Preview to check." >> "$GITHUB_STEP_SUMMARY"
