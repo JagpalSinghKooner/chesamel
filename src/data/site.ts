@@ -123,8 +123,13 @@ export const accreditations = [
 
 // How to reach Chesamel, as Contact's hero lists it on live.
 export const contactEmail: Link = { label: 'enquiries@chesamel.com', href: 'mailto:enquiries@chesamel.com' };
-export const contactPhones: Link[] = [
-  { label: 'UK: +44 203 371 8331', href: 'tel:+442033718331' },
-  { label: 'QA: +974 40078422', href: 'tel:+97440078422' },
+// A phone line: `prefix` is plain text before the link, as live's UK and QA
+// lines link only the number while its KSA line links the whole line (#1141).
+export interface ContactPhone extends Link {
+  prefix?: string;
+}
+export const contactPhones: ContactPhone[] = [
+  { prefix: 'UK: ', label: '+44 203 371 8331', href: 'tel:+442033718331' },
+  { prefix: 'QA: ', label: '+974 40078422', href: 'tel:+97440078422' },
   { label: 'KSA: +966 011 2432 694', href: 'tel:+9660112432694' },
 ];
