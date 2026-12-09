@@ -1,7 +1,7 @@
-// review.yml's `preview-retry` job (#791): CI's Preview wait ran out after 10
+// review.yml's `preview-retry` job (#791): CI's Preview wait ran out after 30
 // minutes on its first attempt, so the gate handed over. Asks Cloudflare to
 // retry the commit's Preview deployment (rules in preview-retry.ts), then
-// re-runs CI's failed jobs once, which waits up to 10 minutes again. It runs
+// re-runs CI's failed jobs once, which waits up to 30 minutes again. It runs
 // from main, never the pull request's code, and the Cloudflare token is used
 // only for that one retry. A Cloudflare error never stops the CI re-run.
 //

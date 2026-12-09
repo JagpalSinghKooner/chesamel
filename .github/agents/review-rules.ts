@@ -10,6 +10,7 @@
 import { PROJECT_MANAGER, BOT, roleTitle } from './engine.ts';
 import { GREP_RULE } from './grep-rule.ts';
 import { skillRules } from './skills.ts';
+import { CLOUDFLARE_PAGES } from './preview-retry.ts';
 
 export const AGENT_REVIEW = 'Agent review';
 export const REBASE = 'Rebase';
@@ -183,6 +184,20 @@ export function redReasons(checks: CheckRun[]): string[] {
 /** Whether the three CI checks are all green (Q1): only then does the model run. */
 export const ciGreen = (checks: CheckRun[]) => CI_CHECKS.every((name) => checks.find((c) => c.name === name)?.conclusion === 'success');
 
+/** Cloudflare's Preview check, required by name only (any App may post it). */
+export { CLOUDFLARE_PAGES };
+
+/**
+ * #1063 decision 2: a head whose pull request changes nothing on the website
+ * needs no Preview, so Cloudflare's own `Cloudflare Pages` (missing, skipped,
+ * still queued or red) doesn't count: a green one, chesamel-bot's, stands in.
+ * The gate and the sweep read the checks through this; the gate's `pages` job
+ * then posts that green check, so the ruleset sees it too.
+ */
+export function withoutPreview(checks: CheckRun[]): CheckRun[] {
+  return [...checks.filter((c) => c.name !== CLOUDFLARE_PAGES), { name: CLOUDFLARE_PAGES, status: 'completed', conclusion: 'success', summary: '' }];
+}
+
 // ---------------------------------------------------------------------------
 // A Policy check that couldn't run (#371)
 
@@ -297,6 +312,14 @@ export interface SweepPull {
    * red first attempt the sweep would re-run; unreadable is false (a plain re-run).
    */
   previewTimedOut?: boolean;
+  /**
+   * #1063 decision 5: a later CI attempt (2 on) ended red only because the
+   * Preview wait ran out (onlyPreviewTimedOut). Never reviewed, never a fix
+   * round: preview-late.yml re-runs CI once Cloudflare's check finishes.
+   */
+  previewDown?: boolean;
+  /** #1063 decision 2: the pull request changes nothing on the website, so its checks are read through withoutPreview. */
+  previewFree?: boolean;
 }
 
 export type SweepAction =
@@ -305,7 +328,30 @@ export type SweepAction =
   | { do: 'retry-preview'; run: number }
   | { do: 'retry-policy'; run: number }
   | { do: 'recheck-policy'; since: string }
-  | { do: 'skip'; why: string };
+  /**
+   * `recheckAt` (#1030): set only on a skip for the grace whose head would be
+   * reviewed once the grace ends, as the time (ms) it ends. The sweep then
+   * waits and looks at that head once more (recheckWait).
+   */
+  | { do: 'skip'; why: string; recheckAt?: number };
+
+/** #1030: how long after the last grace ends the sweep looks again, so the head is past it. */
+export const RECHECK_MARGIN_MS = 5_000;
+
+/**
+ * #1030: how long the sweep waits before it looks once more at the heads it
+ * skipped only for the grace (each skip's `recheckAt`), or null when there are
+ * none. On 8 Dec six heads whose CI went green on a re-run sat on a "didn't
+ * run" `Agent review` for about 90 minutes: their CI finish woke the sweep
+ * inside the grace, and nothing woke it again. The wait ends after the last
+ * grace, plus RECHECK_MARGIN_MS, and is never longer than the grace itself
+ * (plus the margin), so the job stays far inside its timeout.
+ */
+export function recheckWait(actions: SweepAction[], now = Date.now()): number | null {
+  const at = actions.map((a) => (a.do === 'skip' ? a.recheckAt : undefined)).filter((t): t is number => typeof t === 'number');
+  if (!at.length) return null;
+  return Math.min(Math.max(Math.max(...at) - now, 0), SWEEP_GRACE_MINUTES * 60_000) + RECHECK_MARGIN_MS;
+}
 
 /**
  * #805: a head with a green `Agent review` whose newest `Policy check` isn't
@@ -369,9 +415,24 @@ export function sweepAction(p: SweepPull, now = Date.now()): SweepAction {
     !!p.policyRun.updatedAt &&
     !!p.ci.finishedAt &&
     Date.parse(p.policyRun.updatedAt) > Date.parse(p.ci.finishedAt);
-  if (!policyRetried && p.ci.finishedAt && now - Date.parse(p.ci.finishedAt) < SWEEP_GRACE_MINUTES * 60_000)
-    return { do: 'skip', why: `CI finished under ${SWEEP_GRACE_MINUTES} minutes ago: its own review may still be starting` };
+  if (!policyRetried && p.ci.finishedAt && now - Date.parse(p.ci.finishedAt) < SWEEP_GRACE_MINUTES * 60_000) {
+    const why = `CI finished under ${SWEEP_GRACE_MINUTES} minutes ago: its own review may still be starting`;
+    // #1030: the CI finish that woke this sweep may be the last event for a while, so a head that would be
+    // reviewed once the grace ends says when; the sweep waits and looks once more. Anything else gets no time: a
+    // head still skipped then (a red check under a didn't-run review, an unfinished Policy check) waits for its
+    // next event, and a red first attempt's one re-run stays the gate's, as before.
+    const recheckAt = Date.parse(p.ci.finishedAt) + SWEEP_GRACE_MINUTES * 60_000;
+    return sweepAction(p, recheckAt).do === 'review' ? { do: 'skip', why, recheckAt } : { do: 'skip', why };
+  }
   if (shouldRetry(p.ci.conclusion ?? '', p.ci.attempt, false)) return p.previewTimedOut ? { do: 'retry-preview', run: p.ci.id } : { do: 'retry', run: p.ci.id };
+  // #1063: a later attempt red only on the Preview wait waits for Cloudflare. Its own check finished on the head
+  // means preview-late.yml's re-run was missed, so the sweep re-runs CI; else nothing, and never a review.
+  if (p.previewDown) {
+    const cf = p.checks.find((c) => c.name === CLOUDFLARE_PAGES && c.app !== BOT_APP);
+    if (cf?.status === 'completed') return { do: 'retry', run: p.ci.id };
+    return { do: 'skip', why: "CI's Preview wait ran out again and Cloudflare hasn't finished: CI re-runs when it does (#1063), never a fix round" };
+  }
+  if (p.previewFree) p = { ...p, checks: withoutPreview(p.checks) };
   const policy = policyAction(p.checks, p.policyRun ?? null);
   if (policy?.do === 'wait-policy') return { do: 'skip', why: policy.why };
   if (policy?.do === 'retry-policy') return policy;

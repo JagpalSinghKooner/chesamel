@@ -6,8 +6,8 @@
 //
 //   GITHUB_TOKEN=… GITHUB_REPOSITORY=owner/repo TICKET=123 OUT=.site-agent/context.md node .github/agents/designer-context.ts
 
-import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
-import { dirname } from 'node:path';
+import { readFileSync } from 'node:fs';
+import { writeContext } from './context-parts.ts';
 import { BOT, PROJECT_MANAGER, isTrusted, roleOf } from './engine.ts';
 import { DESIGNER_MAX_TURNS, MAX_SCREENSHOTS, SHOTS_DIR } from './designer-rules.ts';
 import { all, api, labels, type Issue } from './github.ts';
@@ -52,6 +52,5 @@ for (const b of blocks.sort((x, y) => x.number - y.number)) {
   parts.push(`### #${b.number}: ${b.title}`, `Role: ${roleOf(labels(b)) ?? 'none'}. Body by ${bAuthor}.`, isTrusted(bAuthor) ? (b.body ?? '').trim() : `(Body not shown: written by ${bAuthor}.)`);
 }
 
-mkdirSync(dirname(out), { recursive: true });
-writeFileSync(out, parts.join('\n\n') + '\n');
+writeContext(out, parts.join('\n\n'));
 console.log(`Wrote ${out}: #${ticket}, ${comments.length} trusted comments, blocks ${blocks.length}`);

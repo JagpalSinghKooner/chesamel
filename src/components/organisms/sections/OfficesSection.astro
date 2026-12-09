@@ -39,8 +39,11 @@ const map = head.data.image ? await servePhoto(head.data.image.src, '100vw', 192
           <Heading level={2} look="heading-2" id={headId} class="mt-4 text-inverse">{head.data.name}</Heading>
         </hgroup>
         {head.body?.trim() && <p class="mt-4 text-muted-on-dark">{head.body.trim()}</p>}
-        <div class="mt-6 flex gap-4 text-inverse">
-          <Icon name="map-pin" class="mt-1 size-5 shrink-0" />
+        {/* Live's address row (#904, `measure.mjs /contact/`): the pin
+            stacked above the address and centred below md, beside it from
+            md; the address text stays left-aligned. */}
+        <div data-office-address class="mt-6 flex flex-col items-center gap-4 text-inverse md:flex-row md:items-start">
+          <Icon name="map-pin" class="size-5 shrink-0 md:mt-1" />
           <address class="not-italic">{head.data.address.join(', ')}</address>
         </div>
         {/* Live's Get Directions (#873's Brief, #874): a full-width box with a

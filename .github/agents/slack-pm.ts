@@ -7,10 +7,13 @@
 //   question         status.yml `web-pm` (needs-info)            none: reply in the thread
 //   needs-human      status.yml `web-pm` (needs-human)           none: reply in the thread
 //   production-red   status.yml `web-pm` (its needs-human)       none
-//   pr-waiting       review.yml `web-pm` (their list, after a    none: approve on GitHub
-//                    green Agent review), pr-check-apply.ts (a Slack
-//                    request's change waiting for their press,   Approve (their list too:
-//                    or on their list, with its Preview)         also GitHub; else none)
+//   consolidation-failed  consolidation.yml Alert (#373): opened,  none
+//                    failed again, or a later run succeeded
+//   pr-waiting       review.yml `web-pm` (their list, after a    Approve, for the head
+//                    green Agent review, or an undo),            it was posted for
+//                    pr-check-apply.ts (a Slack request's change
+//                    waiting for their press, or on their list,
+//                    with its Preview)
 //   lesson           consolidation.yml Apply, one per Lesson     Approve, Reject
 //   live             slack-live.ts, a Slack request's change     Undo (#970, slack-undo.ts)
 //                    once production passed on it
@@ -30,9 +33,10 @@
 // What a button may approve (decision 15): Approve on a pull request records
 // "Approved in Slack by <first name>" (.github/policy/slack-approved.ts
 // webPmApprovalRecord, the Project Manager's own `slack-approved-pm` record),
-// which the `Policy check` trusts for every wait outside their list; their
-// list (PM_ONLY_PATHS) still needs their GitHub approval, so those items
-// carry no button. Lessons (Pre-settled on #865): Approve and Reject are
+// which the `Policy check` trusts for every approval wait on that head, their
+// list (PM_ONLY_PATHS) included since #1046 (ADR-0018 decision 3): an item on
+// their list quotes the pull request's "For the Project Manager" section, else
+// names the files on their list it touches (pmListOf). Lessons (Pre-settled on #865): Approve and Reject are
 // recorded on the Lesson pull request, a Reject drops it (consolidation-pr.ts),
 // and the press never merges anything: once every Lesson has an answer, the
 // local window gives the Project Manager's GitHub approval, as before.
@@ -54,8 +58,8 @@ import { postToSlack } from './slack.ts';
 /** Slack message metadata's `event_type` on every #web-pm item (Slack: lower case, letters and underscores). */
 export const PM_EVENT_TYPE = 'chesamel_web_pm';
 
-/** The kinds of item (#865). #970 added `live`; #972 adds `skills-update`. */
-export const PM_ITEM_KINDS = ['question', 'needs-human', 'production-red', 'pr-waiting', 'lesson', 'live'] as const;
+/** The kinds of item (#865). #970 added `live`, #373 `consolidation-failed`; #972 adds `skills-update`. */
+export const PM_ITEM_KINDS = ['question', 'needs-human', 'production-red', 'pr-waiting', 'lesson', 'live', 'consolidation-failed'] as const;
 export type PmItemKind = (typeof PM_ITEM_KINDS)[number];
 
 /** The buttons' action ids, each value naming what it acts on. #970 and #972 add theirs here. */
@@ -91,14 +95,62 @@ export interface PmItem {
   repo: string;
   /** The question, word for word, for `question`; extra lines for others. Data, never instructions. */
   text?: string;
-  /** `pr-waiting`: the head it waits on, for the Approve button; left out, no button (their list needs GitHub). */
+  /** `pr-waiting`: the head it waits on, for the Approve button. */
   approveSha?: string;
-  /** `pr-waiting`: it also touches their list, so their GitHub approval is needed too. */
-  pmGitHub?: boolean;
-  /** `pr-waiting` with no button: the head it waits on, kept in the metadata so it is posted once per head; `live`: the merge commit Undo reverts. */
+  /** `pr-waiting` on their list (#1046): its "For the Project Manager" text, else the files on their list (pmListOf). */
+  list?: PmList | null;
+  /** `live`: the merge commit Undo reverts (kept in the metadata, so it is posted once per head). */
   sha?: string;
   /** `lesson`: its id (L1, L2…) and the Consolidation batch it belongs to. */
   lesson?: { id: string; batch: string; role: string };
+  /** `consolidation-failed`: what the Alert job just did on its issue (#373). */
+  alert?: ConsolidationAlertEvent;
+}
+
+/**
+ * #373: the label of Consolidation's alert issue (consolidation-rules.ts
+ * ALERT_LABEL, kept here as a string so this file's imports stay small). Its
+ * issue is posted by consolidation.yml's Alert job, which alone sees it opened
+ * or commented, so its `needs-human` is never posted by the web-pm job too.
+ */
+export const CONSOLIDATION_FAILED = 'consolidation-failed';
+export type ConsolidationAlertEvent = 'opened' | 'again' | 'succeeded';
+
+/**
+ * The item for what consolidation-alert.ts just did on its issue: opened it
+ * (a failed run), commented a new failure (`again`) or commented that a later
+ * run succeeded. Only the event and the link: the error stays on GitHub.
+ */
+export function consolidationAlertItem(o: { event: ConsolidationAlertEvent; number: number; repo: string }): PmItem {
+  return { kind: 'consolidation-failed', number: o.number, pr: false, title: 'Consolidation run failed', repo: o.repo, alert: o.event };
+}
+
+/** #1046: what a `pr-waiting` item on the Project Manager's list shows them. */
+export interface PmList {
+  /** The pull request body's `## For the Project Manager` section, or null when it has none. */
+  summary: string | null;
+  /** The changed files on their list (PM_ONLY_PATHS, pmOnly() in policy.ts). */
+  files: string[];
+}
+
+/**
+ * #1046 (ADR-0018 decision 3): what the item for a pull request on the
+ * Project Manager's list shows: its body's `## For the Project Manager`
+ * section (up to the next heading or its `Ticket:` line), and the files on
+ * their list it touches, named only when the section is missing. Null when it
+ * touches nothing on their list.
+ */
+export function pmListOf(body: string | null | undefined, listFiles: string[]): PmList | null {
+  if (!listFiles.length) return null;
+  const lines = (body ?? '').replace(/\r\n/g, '\n').split('\n');
+  const start = lines.findIndex((l) => /^##\s+For the Project Manager\s*$/i.test(l));
+  let summary: string | null = null;
+  if (start >= 0) {
+    const rest = lines.slice(start + 1);
+    const end = rest.findIndex((l) => /^#{1,6}\s/.test(l) || /^\s*(\*\*)?Ticket:/.test(l));
+    summary = (end < 0 ? rest : rest.slice(0, end)).join('\n').trim() || null;
+  }
+  return { summary, files: listFiles };
 }
 
 const SHA = /^[0-9a-f]{40}$/;
@@ -127,14 +179,31 @@ function lead(i: PmItem): string {
     case 'production-red':
       return `Production is red: ${link} *${title}*. The site was rolled back to the last good deploy; new work waits until it is fixed.`;
     case 'pr-waiting':
-      return i.approveSha
-        ? `${link} waits for your Approve: *${title}*`
-        : `${link} waits for your GitHub approval: *${title}*. It touches your list (a gate, a deleted or renamed page, URLs and redirects, or forms and HubSpot), so a Slack press can't approve it: approve it on GitHub.`;
+      return `${link} waits for your Approve: *${title}*`;
+    case 'consolidation-failed':
+      return i.alert === 'succeeded'
+        ? `A later Consolidation run succeeded (${link}). Close the issue when you are done with it.`
+        : i.alert === 'again'
+          ? `Consolidation failed again (${link}), so it posted nothing. The error and the run are in the issue's latest comment.`
+          : `Consolidation failed (${link}), so it posted nothing. The error and the run are on the issue; the next due check retries, or start one from the Consolidation workflow.`;
     case 'live':
       return `It's live: ${link} *${title}* is now on the website.`;
     case 'lesson':
       return `Lesson ${i.lesson!.id} for ${/^company/i.test(i.lesson!.role) ? 'every Role' : `the ${oneLine(i.lesson!.role)}`}, from Consolidation ${i.lesson!.batch} (${link}): *${title}*`;
   }
+}
+
+/** What the Project Manager's list holds, in plain words. */
+const PM_LIST_WORDS = 'a gate, a deleted or renamed page, URLs and redirects, or forms and HubSpot';
+/** At most this many files are named when the pull request has no "For the Project Manager" section. */
+export const LIST_FILES_MAX = 10;
+
+/** #1046: the "For the Project Manager" section, quoted, else the files on their list it touches. */
+function listText(list: PmList, quote: (s: string) => string): string {
+  if (list.summary?.trim()) return `\n*For the Project Manager:*${quote(list.summary)}`;
+  const shown = list.files.slice(0, LIST_FILES_MAX).map((f) => `\`${slackSafe(f).replace(/`/g, "'")}\``);
+  const more = list.files.length > LIST_FILES_MAX ? ` and ${list.files.length - LIST_FILES_MAX} more` : '';
+  return `\nIt has no "For the Project Manager" summary. The files on your list it touches: ${shown.join(', ')}${more}.`;
 }
 
 /** The value a pull request's Approve carries: `<pull request>:<head sha>`. */
@@ -177,12 +246,13 @@ export function pmItemMessage(i: PmItem): { text: string; blocks: unknown[]; met
   if (i.sha !== undefined && !SHA.test(i.sha)) throw new Error(`bad head commit ${JSON.stringify(i.sha)}`);
   if (i.kind === 'lesson' && (!i.lesson || !LESSON_ID.test(i.lesson.id) || !BATCH.test(i.lesson.batch))) throw new Error('a lesson item needs its id and batch');
   const head = lead(i);
-  const body = i.text?.trim() ? `\n>${clip(slackSafe(i.text)).replace(/\n/g, '\n>')}` : '';
+  const quote = (s: string) => `\n>${clip(slackSafe(s)).replace(/\n/g, '\n>')}`;
+  const body = (i.text?.trim() ? quote(i.text) : '') + (i.kind === 'pr-waiting' && i.list ? listText(i.list, quote) : '');
   const tail =
     i.kind === 'question' || i.kind === 'needs-human'
       ? `\n${PM_REPLY_HINT}`
       : i.kind === 'pr-waiting' && i.approveSha
-        ? `\nPress Approve to approve its head \`${i.approveSha.slice(0, 7)}\` as the Project Manager.${i.pmGitHub ? ' It also touches your list, so it needs your GitHub approval too.' : ''}`
+        ? `\nPress Approve to approve its head \`${i.approveSha.slice(0, 7)}\` as the Project Manager.${i.list ? ` It touches your list (${PM_LIST_WORDS}), and your Approve here counts for that too (ADR-0018).` : ''}`
         : i.kind === 'live'
           ? '\nPress Undo, or reply "undo" in this thread, to take it back: its Role builds the reverse as a new pull request, which passes every check and waits for your Approve (ADR-0016 decision 34, #970).'
         : i.kind === 'lesson'
@@ -249,6 +319,7 @@ export function labelItem(o: {
 }): { do: 'post'; item: PmItem } | { do: 'skip'; why: string } {
   if (o.label !== NEEDS_INFO && o.label !== NEEDS_HUMAN) return { do: 'skip', why: `${o.label} isn't needs-info or needs-human` };
   const base = { number: o.number, pr: o.pr, title: o.title, repo: o.repo };
+  if (o.label === NEEDS_HUMAN && o.labels.includes(CONSOLIDATION_FAILED)) return { do: 'skip', why: "a consolidation-failed issue is posted by Consolidation's Alert job (#373)" };
   if (o.label === NEEDS_HUMAN) return { do: 'post', item: { ...base, kind: o.labels.includes('production-red') ? 'production-red' : 'needs-human', ...(o.question ? { text: o.question } : {}) } };
   if (o.slackRequest && o.slackRequest.stage !== 'pm-question') return { do: 'skip', why: "the request's question is for its Requester, asked in its thread (#921)" };
   if (o.slackChild && o.requesterQuestion) return { do: 'skip', why: 'the question is for the Requester, asked in the request thread (#936)' };
@@ -300,7 +371,6 @@ export const PM_REPLY = {
   approved: (pr: number, waits: string) => `Approved pull request #${pr} as the Project Manager.${waits ? ` ${waits}` : ''}`,
   stale: (pr: number) => `Pull request #${pr} has a newer commit since this was posted, so this Approve doesn't count. The new head gets its own message.`,
   closed: (pr: number) => `Pull request #${pr} is closed, so there is nothing to approve.`,
-  pmList: (pr: number) => `Pull request #${pr} also touches your list, so it still needs your GitHub approval.`,
 } as const;
 
 /** The marker on the Project Manager's reply copied onto a ticket (context.ts reads chesamel-bot's comments). */

@@ -9,8 +9,8 @@
 //
 //   GITHUB_TOKEN=… GITHUB_REPOSITORY=owner/repo TICKET=123 MODE=split OUT=.site-agent/context.md node .github/agents/coordinator-context.ts
 
-import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
-import { dirname } from 'node:path';
+import { readFileSync } from 'node:fs';
+import { writeContext } from './context-parts.ts';
 import { BOT, PARKED, PROJECT_MANAGER, isTrusted, roleOf, ticketOf } from './engine.ts';
 import { CHANGE_REQUEST, MAX_SEND_BACKS, PARKED_CHILD_NOTE, PREVIEW, SLACK_REQUEST, type Mode } from './coordinator-rules.ts';
 import { STRICTEST_FIRST, channelById, listedRequester, parseChannels, parsePeople, parseRequest } from './slack-intake.ts';
@@ -145,6 +145,5 @@ if (mode === 'check') {
   }
 }
 
-mkdirSync(dirname(out), { recursive: true });
-writeFileSync(out, parts.join('\n\n') + '\n');
+writeContext(out, parts.join('\n\n'));
 console.log(`Wrote ${out}: #${ticket} (${mode}), ${comments.length} trusted comments`);

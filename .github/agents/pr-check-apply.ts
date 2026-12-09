@@ -26,7 +26,7 @@ import { appendFileSync, existsSync, readFileSync } from 'node:fs';
 import { NEEDS_HUMAN, PROJECT_MANAGER, prRole, roleWorkflow, ticketOf, whichCap } from './engine.ts';
 import { postToSlack } from './slack.ts';
 import { parseChannels, parseRequest } from './slack-intake.ts';
-import { postPmItem } from './slack-pm.ts';
+import { pmListOf, postPmItem } from './slack-pm.ts';
 import { COORDINATOR_TIMEOUT_MINUTES, parseOutput } from './coordinator-rules.ts';
 import { MAX_PR_SEND_BACKS, PREVIEW_REPLY, PR_MARK, SEND_BACK_PREFIX, isSlackRequest, prSendBackAllowed, previewMessage, quietText, sendBackComment } from './slack-approval.ts';
 import { changeOf, pmWait, strictOf } from './slack-approved.ts';
@@ -104,10 +104,12 @@ async function main() {
     // #951 (Q2 on #19): whose Approve it waits for, as the `Policy check` reads it, told in the thread.
     const change = changeOf(issue.body);
     const files = await all<ChangedFile>(`/pulls/${pr}/files`, 3000);
-    const waits = { name: record.name, change, pm: pmWait({ change, strict: strictOf(parent.body) }), pmGitHub: files.some(pmOnly) };
+    const listFiles = files.filter(pmOnly).map((f) => f.filename);
+    const waits = { name: record.name, change, pm: pmWait({ change, strict: strictOf(parent.body) }), pmList: listFiles.length > 0 };
+    // #1046 (ADR-0018 decision 3): the Project Manager's own press also clears their list.
     const also = [
       ...(waits.pm.needed ? [`the Project Manager's own Approve press in Slack (${waits.pm.kinds.length ? waits.pm.kinds.join(', ') : 'no change kind recorded on its ticket'}, Q2 on #19, #951)`] : []),
-      ...(waits.pmGitHub ? ["the Project Manager's approval on GitHub (a path on their list)"] : []),
+      ...(waits.pmList && !waits.pm.needed ? ["the Project Manager's own Approve press in Slack (a path on their list, #1046)"] : []),
     ];
     // The mark first: an Approve press counts only for a head whose Preview was posted.
     await comment(
@@ -119,10 +121,11 @@ async function main() {
     } catch (e) {
       return stop(`its Preview couldn't be posted in Slack: ${quietText(e instanceof Error ? e.message : String(e))}`);
     }
-    // #865 (decision 16): a change that also waits for the Project Manager is put to them in #web-pm:
-    // with Approve for their own press, else (their list alone) a link for their GitHub approval.
-    if (waits.pm.needed || waits.pmGitHub)
-      await postPmItem(parseChannels(readFileSync('.github/policy/channels.json', 'utf8')), { kind: 'pr-waiting', number: pr, pr: true, title: issue.title, repo: process.env.GITHUB_REPOSITORY ?? '', ...(waits.pm.needed ? { approveSha: head, pmGitHub: waits.pmGitHub } : { sha: head }) }, env('SLACK_BOT_TOKEN')).catch(
+    // #865 (decision 16): a change that also waits for the Project Manager is put to them in #web-pm,
+    // with Approve for their own press, which since #1046 counts for their list too.
+    const list = pmListOf(pull.body, listFiles);
+    if (waits.pm.needed || list)
+      await postPmItem(parseChannels(readFileSync('.github/policy/channels.json', 'utf8')), { kind: 'pr-waiting', number: pr, pr: true, title: issue.title, repo: process.env.GITHUB_REPOSITORY ?? '', approveSha: head, ...(list ? { list } : {}) }, env('SLACK_BOT_TOKEN')).catch(
         (e: Error) => console.log(`::warning::#${pr}: couldn't post in #web-pm: ${e.message}`),
       );
     return console.log(`#${pr}: match, Preview of ${head.slice(0, 7)} posted in #${parent.number}'s thread`);

@@ -16,7 +16,6 @@ import type { PmButton, PmCommand, PmContext, PmItemRef } from './slack-pm-recei
 import { UNDO_REPLY, isUndoCommand, liveItem, toldUndone, undoTicket, undoTicketOf, undoTicketRecord, undoneRecord } from './slack-undo.ts';
 import { undoOf } from '../policy/slack-undo.ts';
 import { pmApprovedBy } from '../policy/slack-approved.ts';
-import { pmOnly, type ChangedFile } from '../policy/policy.ts';
 import type { PmItem } from './slack-pm.ts';
 import { HttpError, all, api, labels, post, repo, type Issue } from './github.ts';
 
@@ -146,13 +145,14 @@ export async function tellUndone(o: { pull: { number: number; body: string | nul
 /**
  * slack-pm-post.ts MODE=pr, after a green `Agent review`: an undo's pull
  * request (its ticket opens with the marker) is put to the Project Manager
- * with Approve on its head, on their list or not; their list also needs their
- * GitHub approval. Null when it is no undo; a reason when nothing is posted.
+ * with Approve on its head, on their list or not; the press counts for their
+ * list too (#1046, ADR-0018 decision 3), and slack-pm-post.ts adds what it
+ * touches there. Null when it is no undo; a reason when nothing is posted.
  */
-export async function undoWaiting(o: { n: number; ticket: number; title: string; sha: string; files: ChangedFile[] }): Promise<PmItem | string | null> {
+export async function undoWaiting(o: { n: number; ticket: number; title: string; sha: string }): Promise<PmItem | string | null> {
   const issue = await api<Issue>(`/issues/${o.ticket}`).catch((e: HttpError) => notFound<Issue>(e));
   const undo = issue && !issue.pull_request ? undoOf(issue.body) : null;
   if (!undo) return null;
   if (pmApprovedBy(await all<Comment>(`/issues/${o.n}/comments`, 1000), o.sha)) return `#${o.n}: the undo of #${undo.pr} is already approved in Slack on ${o.sha.slice(0, 7)}`;
-  return { kind: 'pr-waiting', number: o.n, pr: true, title: o.title, repo, approveSha: o.sha, pmGitHub: o.files.some(pmOnly) };
+  return { kind: 'pr-waiting', number: o.n, pr: true, title: o.title, repo, approveSha: o.sha };
 }

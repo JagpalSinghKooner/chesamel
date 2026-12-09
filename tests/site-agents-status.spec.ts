@@ -125,7 +125,7 @@ test.describe('status issue body (#77)', () => {
         '',
         '- #48 HubSpot forms: `needs-human`, waiting since 29 Nov, 06:08 UTC',
         '- #85 Theme parity: build: `needs-info`, waiting since 2 Dec, 14:09 UTC',
-        '- #190 Hiccups from @​someone: your approval (risky path), waiting since 2 Dec, 14:15 UTC',
+        '- #190 Hiccups from @​someone: your Approve in #web-pm (your list), waiting since 2 Dec, 14:15 UTC',
       ].join('\n'),
     );
   });

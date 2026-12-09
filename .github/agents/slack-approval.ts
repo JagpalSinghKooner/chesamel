@@ -19,7 +19,8 @@
 // Approve alone; `design`, `layout` and `seo`, or a strict request, also wait
 // for the Project Manager's own Approve press, which their press records with
 // its own marker; the Preview post and each Approve reply say, in plain words,
-// what it still waits for, the Project Manager's GitHub approval included.
+// what it still waits for, the Project Manager's own list included (since
+// #1046, their Approve press, never GitHub).
 // Stand-ins came in their own part (#953, below).
 //
 // #952 (part (c), Q3 on #19): the Requester's Needs changes asks "What should
@@ -124,19 +125,20 @@ export const onlyText = (name: string) => `only ${slackSafe(name)} can approve t
 /**
  * #951 (Q2 on #19): who a Preview waits for, told in the thread in plain
  * words. `change` is its ticket's kind (null when not recorded); `pm` is
- * pmWait()'s answer (.github/policy/slack-approved.ts); `pmGitHub` is true
+ * pmWait()'s answer (.github/policy/slack-approved.ts); `pmList` is true
  * when it touches the Project Manager's list (PM_ONLY_PATHS, pmOnly() in
- * policy.ts), which still needs their real GitHub approval.
+ * policy.ts), which waits for their own Approve press too (#1046, ADR-0018
+ * decision 3; before it, their GitHub approval).
  */
 export interface PreviewWaits {
   name: string;
   change: ChangeKind | null;
   pm: { needed: boolean; kinds: ChangeKind[] };
-  pmGitHub: boolean;
+  pmList: boolean;
 }
 
-const GITHUB_TEXT =
-  "It also changes something only the Project Manager signs off on GitHub (a web address, a redirect, a form or the site's own rules), so it waits for their approval there as well.";
+const PM_LIST_TEXT =
+  "It also changes something only the Project Manager signs off (a web address, a redirect, a form or the site's own rules), so it waits for the Project Manager's Approve as well.";
 
 /** #951: the Preview post's sentence on what it waits for. */
 export function waitsText(w: PreviewWaits): string {
@@ -149,19 +151,21 @@ export function waitsText(w: PreviewWaits): string {
       ? `${subject} changes ${and(w.pm.kinds.map((k) => KIND_WORDS[k]))}, so it goes ahead once ${both}.`
       : `It goes ahead once ${both}.`;
   }
-  return w.pmGitHub ? `${text} ${GITHUB_TEXT}` : text;
+  // #1046: with their own press already asked for, the same press covers their list.
+  return w.pmList && !w.pm.needed ? `${text} ${PM_LIST_TEXT}` : text;
 }
 
 /**
  * #951: the thread reply after an Approve press, saying what it still waits
  * for, if anything. With nothing left it is #950's "Approved, thank you."
  */
-export function approvedText(o: { name: string; requesterDone: boolean; pmDone: boolean; pmGitHub: boolean; standIn?: string }): string {
+export function approvedText(o: { name: string; requesterDone: boolean; pmDone: boolean; pmList: boolean; standIn?: string }): string {
   const left = [...(o.requesterDone ? [] : [`${slackSafe(o.name)}'s Approve`]), ...(o.pmDone ? [] : ["the Project Manager's Approve here"])];
   // #953 (decision 26): a stand-in's Approve says who, and for whom.
   const parts = [o.standIn ? `${previewStandInText('approve', o.standIn, o.name)} Thank you.` : PREVIEW_REPLY.approved];
   if (left.length) parts.push(`It still waits for ${and(left)}.`);
-  if (o.pmGitHub) parts.push(GITHUB_TEXT.replace(/^It also changes/, 'It changes'));
+  // #1046: `pmList` is their list still waiting on their press; when their press is already listed above, nothing more.
+  if (o.pmList && o.pmDone) parts.push(PM_LIST_TEXT.replace(/^It also changes/, 'It changes'));
   return parts.join(' ');
 }
 

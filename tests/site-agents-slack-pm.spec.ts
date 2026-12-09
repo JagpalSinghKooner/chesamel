@@ -2,7 +2,8 @@
 // Project Manager's channel. What reaches them is posted there, one message per
 // item linking its ticket or pull request; their reply in an item's thread is
 // written to the ticket and restarts it (anyone else's doesn't); an Approve
-// there is trusted by the `Policy check` for every wait outside their list;
+// there is trusted by the `Policy check` for every approval wait, their list
+// included since #1046 (ADR-0018 decision 3);
 // and the weekly Lessons are answered one by one, a Reject dropping one, with
 // nothing merged from Slack. Pure rules from .github/agents/slack-pm.ts and
 // .github/policy/policy.ts, the scripts against a stand-in GitHub and Slack,
@@ -20,6 +21,7 @@ import {
   LESSONS_POSTED_MARK,
   PM_ACTION,
   PM_EVENT_TYPE,
+  PM_REPLY,
   PM_REPLY_MARK,
   alreadyPosted,
   approveValue,
@@ -47,7 +49,7 @@ import { BATCH_MARK, numbered, prBody, bodyAfterDrops } from '../.github/agents/
 import { pmApprovedBy, webPmApprovalRecord } from '../.github/policy/slack-approved.ts';
 import { webPmApprovalRecord as agentsCopy } from '../.github/agents/slack-approved.ts';
 import { evaluate, report, type ChangedFile, type PolicyInput } from '../.github/policy/policy.ts';
-import { onlyWaitsOnReview, waitsOnReview } from '../.github/policy/reuse.ts';
+import { onlyWaitsOnPmPress, waitsOnReview } from '../.github/policy/reuse.ts';
 import { handle, type Deps, type Env, type Kv } from '../worker/src/relay.ts';
 import { createHmac } from 'node:crypto';
 
@@ -87,16 +89,17 @@ test.describe('#web-pm items (#865, decision 16)', () => {
     expect(pmItemMessage(kinds[2]).text).toContain('Production is red');
   });
 
-  test('only an Approve-able pull request and a Lesson carry buttons; their list says GitHub', () => {
+  test('only an Approve-able pull request and a Lesson carry buttons; their list is Approve-able too (#1046)', () => {
     const buttons = (i: PmItem) => (pmItemMessage(i).blocks.find((b) => (b as { type: string }).type === 'actions') as { elements: { action_id: string; value: string }[] } | undefined)?.elements ?? [];
     expect(buttons({ ...base, kind: 'question' })).toEqual([]);
     expect(buttons({ ...base, kind: 'needs-human' })).toEqual([]);
     const list = { ...base, kind: 'pr-waiting' as const, pr: true };
     expect(buttons(list)).toEqual([]);
-    expect(pmItemMessage(list).text).toContain('approve it on GitHub');
     const approve = buttons({ ...list, approveSha: SHA });
     expect(approve.map((b) => [b.action_id, b.value])).toEqual([[PM_ACTION.approve, approveValue(123, SHA)]]);
-    expect(pmItemMessage({ ...list, approveSha: SHA, pmGitHub: true }).text).toContain('needs your GitHub approval too');
+    const onList = pmItemMessage({ ...list, approveSha: SHA, list: { summary: null, files: ['public/_redirects'] } }).text;
+    expect(onList).toContain('your Approve here counts for that too');
+    expect(onList).not.toContain('GitHub');
     const lesson = buttons({ ...base, kind: 'lesson', pr: true, lesson: { id: 'L2', batch: '2026-12-08', role: 'Developer' } });
     expect(lesson.map((b) => b.action_id)).toEqual([PM_ACTION.lessonApprove, PM_ACTION.lessonReject]);
     expect(parseLessonValue(lesson[1].value)).toEqual({ pr: 123, batch: '2026-12-08', id: 'L2' });
@@ -204,14 +207,14 @@ test.describe("the Project Manager's reply counts as them (decision 14)", () => 
     expect(res.status, res.stderr).toBe(0);
     const out = JSON.parse(res.stdout.trim().split('\n').filter((l) => l.startsWith('{')).at(-1)!);
     expect(out.buttons.sort()).toEqual(Object.values(PM_ACTION).sort());
+    expect(out.commands).toBe(1); // #971: the people list (slack-pm-people.ts)
     // #970 registers "undo" in PM_THREAD_COMMANDS (tests/site-agents-slack-undo.spec.ts).
-    expect(out).toMatchObject({ commands: 0 });
   });
 });
 
 // ---------------------------------------------------------------- the Policy check's trust rule
 
-test.describe("the Policy check trusts the Project Manager's Approve in Slack, except their list (decision 15)", () => {
+test.describe("the Policy check trusts the Project Manager's Approve in Slack, their list too since #1046 (decision 15, ADR-0018)", () => {
   const file = (filename: string, status: ChangedFile['status'] = 'modified'): ChangedFile => ({ filename, status });
   const pr = (over: Partial<PolicyInput>): PolicyInput => ({ author: BOT, headSha: SHA, body: 'Ticket: #123', commitMessages: ['Work (#123)'], files: [], reviews: [], isChangeRequest: false, ...over });
 
@@ -243,23 +246,22 @@ test.describe("the Policy check trusts the Project Manager's Approve in Slack, e
   });
 
   test('run.ts looks the record up only when it could turn the check green', () => {
-    expect(onlyWaitsOnReview(evaluate(pr({ files: [file('src/styles/theme.css')] })))).toBe(true);
+    expect(onlyWaitsOnPmPress(evaluate(pr({ files: [file('src/styles/theme.css')] })))).toBe(true);
     const both = evaluate(pr({ files: [file('src/styles/theme.css'), file('public/_redirects')] }));
     expect(waitsOnReview(both)).toBe(true);
-    expect(onlyWaitsOnReview(both)).toBe(false);
-    expect(onlyWaitsOnReview(evaluate(pr({})))).toBe(false);
-    expect(readFileSync('.github/policy/run.ts', 'utf8')).toMatch(/onlyWaitsOnReview\(evaluate\(input\)\)\)\s+input\.slackPmApproved = pmApprovedBy\(/);
+    // #1046: their list is cleared by the press too, so it is looked up here as well.
+    expect(onlyWaitsOnPmPress(both)).toBe(true);
+    expect(onlyWaitsOnPmPress(evaluate(pr({})))).toBe(false);
+    expect(readFileSync('.github/policy/run.ts', 'utf8')).toMatch(/onlyWaitsOnPmPress\(evaluate\(input\)\)\)\s+input\.slackPmApproved = pmApprovedBy\(/);
   });
 
-  test("it never clears their list (PM_ONLY_PATHS), nor production-red", () => {
+  test("since #1046 it clears their list (PM_ONLY_PATHS) too, but never production-red", () => {
     for (const path of ['public/_redirects', 'src/data/forms.ts', '.github/workflows/ci.yml', 'site-agents/developer/role.md']) {
-      const r = evaluate(pr({ files: [file(path)], slackPmApproved: 'Jagpal' }));
-      expect(r.conclusion, path).toBe('failure');
-      expect(r.failures.map((f) => f.rule), path).toEqual(['risky-path']);
+      expect(evaluate(pr({ files: [file(path)] })).failures.map((f) => f.rule), path).toEqual(['risky-path']);
+      expect(evaluate(pr({ files: [file(path)], slackPmApproved: 'Jagpal' })).conclusion, path).toBe('success');
     }
-    // With a design token beside it, only the list still waits.
     const both = evaluate(pr({ files: [file('src/styles/theme.css'), file('public/_redirects')], slackPmApproved: 'Jagpal' }));
-    expect(both.failures.map((f) => f.rule)).toEqual(['risky-path']);
+    expect(both.conclusion).toBe('success');
     expect(evaluate(pr({ files: [file('src/styles/theme.css')], slackPmApproved: 'Jagpal', productionRed: 9 })).failures.map((f) => f.rule)).toEqual(['production-red']);
   });
 });
@@ -415,7 +417,7 @@ test.describe('slack-receive.ts in #web-pm (#865)', () => {
 
   test('Approve on the posted head records it and runs the Policy check again; a moved head records nothing', () => {
     const routes = (sha: string): Route[] => [
-      { match: '/pulls/77/files', body: [{ filename: 'src/styles/theme.css', status: 'modified' }] },
+      { match: '/pulls/77/files', body: [{ filename: 'public/_redirects', status: 'modified' }] },
       { match: '/pulls/77', body: { state: 'open', head: { sha } } },
     ];
     const ok = receive({ user: PM, action: { id: PM_ACTION.approve, value: approveValue(77, SHA) } }, routes(SHA));
@@ -423,6 +425,9 @@ test.describe('slack-receive.ts in #web-pm (#865)', () => {
     const w = writes(ok.calls);
     expect(w.map((c) => c.url.replace('https://api.github.com/repos/o/r', ''))).toEqual(['/issues/77/comments', '/actions/workflows/policy.yml/dispatches']);
     expect(pmApprovedBy([bot(JSON.parse(w[0].body).body)], SHA)).toBe(people.find((p) => p.slack === PM)!.name);
+    // #1046: the reply never sends them to GitHub, their list or not.
+    const said = ok.calls.filter((c) => c.url.endsWith('chat.postMessage')).map((c) => JSON.parse(c.body).text as string);
+    expect(said).toEqual([PM_REPLY.approved(77, 'The Policy check runs again.')]);
     const stale = receive({ user: PM, action: { id: PM_ACTION.approve, value: approveValue(77, SHA) } }, routes(OTHER));
     expect(stale.status, stale.out).toBe(0);
     expect(writes(stale.calls)).toEqual([]);
@@ -510,11 +515,11 @@ test.describe('slack-pm-post.ts (#865)', () => {
   });
 
   test('a pull request on their list, with a green review, is posted once per head and only then', () => {
-    const routes = (o: { author?: string; review?: string; files?: string[]; approved?: boolean } = {}): Route[] => [
+    const routes = (o: { author?: string; review?: string; files?: string[]; approved?: boolean; body?: string } = {}): Route[] => [
       { match: `/commits/${SHA}/check-runs`, body: { check_runs: [{ name: 'Agent review', conclusion: o.review ?? 'success', app: { slug: 'chesamel-bot' } }] } },
       { match: '/pulls/88/files', body: (o.files ?? ['public/_redirects']).map((filename) => ({ filename, status: 'modified' })) },
       { match: '/pulls/88/reviews', body: o.approved ? [{ user: { login: PROJECT_MANAGER }, state: 'APPROVED', commit_id: SHA }] : [] },
-      { match: '/pulls/88', body: { title: 'Redirects', state: 'open', user: { login: o.author ?? BOT }, head: { sha: SHA } } },
+      { match: '/pulls/88', body: { title: 'Redirects', state: 'open', body: o.body ?? null, user: { login: o.author ?? BOT }, head: { sha: SHA } } },
     ];
     const posts = (r: ReturnType<typeof runScript>) => r.calls.filter((c) => c.url.endsWith('chat.postMessage')).map((c) => JSON.parse(c.body));
     const env = { MODE: 'pr', PR: '88', SHA };
@@ -522,7 +527,14 @@ test.describe('slack-pm-post.ts (#865)', () => {
     expect(ok.status, ok.out).toBe(0);
     expect(posts(ok)).toHaveLength(1);
     expect(posts(ok)[0].metadata.event_payload).toEqual({ kind: 'pr-waiting', number: 88, pr: true, sha: SHA });
-    expect(posts(ok)[0].blocks.some((b: { type: string }) => b.type === 'actions')).toBe(false);
+    // #1046 (ADR-0018 decision 3): Approve on the head, counting for their list too; no summary, so the files.
+    const actions = posts(ok)[0].attachments[0].blocks.find((b: { type: string }) => b.type === 'actions');
+    expect(actions.elements.map((e: { action_id: string; value: string }) => [e.action_id, e.value])).toEqual([[PM_ACTION.approve, approveValue(88, SHA)]]);
+    expect(posts(ok)[0].text).toContain('`public/_redirects`');
+    expect(posts(ok)[0].text).not.toContain('GitHub');
+    const summarised = runScript('slack-pm-post.ts', routes({ body: '## For the Project Manager\n\nThis moves two old addresses.\n\nTicket: #61' }), env, { 'conversations.history': { ok: true, messages: [] } });
+    expect(posts(summarised)[0].text).toContain('>This moves two old addresses.');
+    expect(posts(summarised)[0].text).not.toContain('Ticket: #61');
     expect(writes(ok.calls)).toEqual([]);
     const seen = { ok: true, messages: [{ bot_id: 'B1', metadata: posts(ok)[0].metadata }] };
     expect(posts(runScript('slack-pm-post.ts', routes(), env, { 'conversations.history': seen }))).toHaveLength(0);

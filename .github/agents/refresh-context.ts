@@ -6,8 +6,8 @@
 //
 //   GITHUB_TOKEN=… GITHUB_REPOSITORY=owner/repo TICKET=123 MAIN_SHA=… OUT=.site-agent/context.md node .github/agents/refresh-context.ts
 
-import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
-import { dirname } from 'node:path';
+import { readFileSync } from 'node:fs';
+import { writeContext } from './context-parts.ts';
 import { BOT, PROJECT_MANAGER, isTrusted } from './engine.ts';
 import { MAX_SEND_BACKS, PREVIEW } from './coordinator-rules.ts';
 import { all, api, labels, repo, type Issue } from './github.ts';
@@ -63,6 +63,5 @@ const parts = [
   ...others.flatMap((i) => [`### #${i.number}: ${i.title}`, `Labels: ${labels(i).join(', ') || 'none'}. Opened ${i.created_at} by ${i.user?.login}.`, cut(i.body)]),
 ];
 
-mkdirSync(dirname(out), { recursive: true });
-writeFileSync(out, parts.join('\n\n') + '\n');
+writeContext(out, parts.join('\n\n'));
 console.log(`Wrote ${out}: #${ticket} (refresh), ${comments.length} trusted comments, ${others.length} other open tickets`);

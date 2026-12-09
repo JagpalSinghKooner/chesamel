@@ -202,7 +202,7 @@ const found = readdirSync('.github/workflows')
 test('every job running gh on the job token is found', () => {
   expect(found.map((j) => j.id).sort()).toEqual(
     [
-      'ci.yml:preview-parity',
+      // #1063: CI's Preview wait is preview-wait.ts, on github.ts, so no gh.
       // #853: Consolidation's Apply counts the Consolidate job's own times.
       'coordinator-watch.yml:watch',
       'main-red.yml:main-red', // #792
@@ -253,14 +253,14 @@ for (const job of found) {
   });
 }
 
-test("CI's Preview wait polls every 60 seconds and waits at most 5 minutes for a reset, inside its 25-minute cap (#790)", () => {
-  const ci = found.find((j) => j.id === 'ci.yml:preview-parity')!;
-  expect(ci.body).toMatch(/^ {4}timeout-minutes: 25$/m);
-  const install = ci.steps.find((s) => s.includes(LOCAL))!;
-  expect(install).toMatch(/max-wait-minutes: '?5'?/);
+test("CI's Preview wait runs no gh: github.ts on the job token, which waits at most 5 minutes for a reset, inside its 50-minute cap (#790, #1063)", () => {
+  const ci = jobs(readFileSync('.github/workflows/ci.yml', 'utf8')).find((j) => j.name === 'preview-parity')!;
+  expect(ci.body).toMatch(/^ {4}timeout-minutes: 50$/m);
+  expect(ci.body).not.toContain(JOB_TOKEN_GH);
   const wait = ci.steps.find((s) => s.includes('name: Wait for the Cloudflare Preview'))!;
-  expect(wait).toContain('sleep 60');
-  expect(wait).not.toContain('sleep 15');
+  expect(wait).toContain('GITHUB_TOKEN: ${{ github.token }}');
+  expect(wait).toContain('run: node .github/agents/preview-wait.ts');
+  expect(readFileSync('.github/agents/preview-wait.ts', 'utf8')).toContain("from './github.ts'");
 });
 
 test('no time-cap read goes through gh, so none can write GitHub\'s error into $GITHUB_OUTPUT (#586, PR #580)', () => {

@@ -11,6 +11,10 @@
 // Slack answers HTTP 200 with `ok: false` on most errors, so `ok` is what
 // counts; a 429 waits for its `retry-after` (at most 60 seconds) and tries
 // once more.
+//
+// #1043: slackApi gives every top-level message the Indigo brand bar
+// (brandBar() below); a chat.update keeps it only when its body names
+// `thread_ts` equal to its own `ts`.
 
 import { realpathSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
@@ -36,6 +40,58 @@ type Fetch = (url: string, init: { method: string; headers: Record<string, strin
 
 const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
+/** #1043: the brand bar's colour, Indigo (Brand Guidelines page 16), and only that. */
+export const BRAND_BAR = '#7342FF';
+
+/** Slack's limits: 3,000 characters in a section's text, 50 blocks in a message. */
+const SECTION_MAX = 3000;
+const BLOCKS_MAX = 50;
+
+/**
+ * `text` as mrkdwn sections of at most 3,000 characters, cut at a line break,
+ * else a space, and never inside a `<…>` link or an emoji's surrogate pair
+ * (a link longer than a whole section is the one cut it can't avoid).
+ */
+function sections(text: string): { type: 'section'; text: { type: 'mrkdwn'; text: string } }[] {
+  const out: string[] = [];
+  let rest = text;
+  while (rest.length > SECTION_MAX) {
+    let cut = rest.lastIndexOf('\n', SECTION_MAX);
+    if (cut <= 0) cut = rest.lastIndexOf(' ', SECTION_MAX);
+    if (cut <= 0) cut = /[\uD800-\uDBFF]/.test(rest[SECTION_MAX - 1]) ? SECTION_MAX - 1 : SECTION_MAX;
+    const open = rest.lastIndexOf('<', cut - 1);
+    if (open > 0 && rest.indexOf('>', open) >= cut) cut = open;
+    out.push(rest.slice(0, cut));
+    rest = rest.slice(cut).replace(/^[\n ]/, '');
+  }
+  out.push(rest);
+  return out.filter((s) => s.trim()).map((s) => ({ type: 'section', text: { type: 'mrkdwn', text: s } }));
+}
+
+/**
+ * #1043 (the Project Manager's answer, option A): a top-level message (a
+ * chat.postMessage with no `thread_ts`, or a chat.update whose `thread_ts` is
+ * its own `ts`) gets the Indigo side bar. Top-level `text` stays, for
+ * notifications and screen readers; one divider is the only top-level block,
+ * so Slack doesn't show `text` as well; the content (the caller's blocks, or
+ * sections made from `text`) and its buttons go in one attachment with the
+ * colour. A chat.update's `thread_ts` only says where the message is, and is
+ * never sent. Thread replies, a message with no words and one over Slack's
+ * 50 blocks stay as they are.
+ */
+export function brandBar(method: string, body: Record<string, any>): Record<string, any> {
+  let top = method === 'chat.postMessage' && !body.thread_ts;
+  if (method === 'chat.update' && 'thread_ts' in body) {
+    const { thread_ts, ...rest } = body;
+    top = !!thread_ts && thread_ts === body.ts;
+    body = rest;
+  }
+  if (!top) return body;
+  const content: unknown[] = Array.isArray(body.blocks) && body.blocks.length ? body.blocks : sections(String(body.text ?? ''));
+  if (!content.length || content.length + 1 > BLOCKS_MAX) return body;
+  return { ...body, blocks: [{ type: 'divider' }], attachments: [{ color: BRAND_BAR, blocks: content }] };
+}
+
 /** Calls one Slack Web API method with a JSON body; throws unless Slack says `ok`. */
 export async function slackApi<T = Record<string, unknown>>(
   method: string,
@@ -45,6 +101,7 @@ export async function slackApi<T = Record<string, unknown>>(
   sleep: (ms: number) => Promise<unknown> = wait,
 ): Promise<T> {
   if (!token) throw new Error('No Slack bot token (SLACK_BOT_TOKEN)');
+  body = brandBar(method, body);
   for (let attempt = 1; ; attempt++) {
     const res = await fetchImpl(`${SLACK_API}/${method}`, {
       method: 'POST',
@@ -85,10 +142,14 @@ export async function postPrivately(message: SlackMessage & { user: string }, to
 /**
  * #932: edits a message the bot posted, in place (chat.update), such as a
  * Request Summary with its buttons taken off once it is replaced, confirmed
- * or cancelled.
+ * or cancelled. #1053: a caller editing a top-level message passes
+ * `thread_ts` (its own `ts`), forwarded so brandBar() keeps the bar; a thread
+ * reply's caller carries a `// slack-update: reply` comment instead
+ * (tests/site-agents-slack-update-guard.spec.ts).
  */
-export async function updateSlack(message: { channel: string; ts: string; text: string; blocks?: unknown[] }, token: string, fetchImpl?: Fetch, sleep?: (ms: number) => Promise<unknown>): Promise<void> {
+export async function updateSlack(message: { channel: string; ts: string; thread_ts?: string; text: string; blocks?: unknown[] }, token: string, fetchImpl?: Fetch, sleep?: (ms: number) => Promise<unknown>): Promise<void> {
   const body: Record<string, unknown> = { channel: message.channel, ts: message.ts, text: message.text };
+  if (message.thread_ts !== undefined) body.thread_ts = message.thread_ts;
   if (message.blocks) body.blocks = message.blocks;
   await slackApi('chat.update', body, token, fetchImpl, sleep);
 }

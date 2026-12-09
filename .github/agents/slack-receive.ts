@@ -601,7 +601,8 @@ async function previewClick(p: SlackPayload, issue: Issue, record: RequestRecord
         name: record.name,
         requesterDone: !!pr?.approved || step.as.includes('requester'),
         pmDone: !pr?.needsPm || !!pr.pmApproved || step.as.includes('project-manager'),
-        pmGitHub: files.some(pmOnly),
+        // #1046: their list waits for their own press, here or in #web-pm, until one is recorded.
+        pmList: files.some(pmOnly) && !(pr?.pmApproved || step.as.includes('project-manager')),
         ...(step.standIn ? { standIn: standInName } : {}),
       });
       await postToSlack({ ...here, text }, slackToken);

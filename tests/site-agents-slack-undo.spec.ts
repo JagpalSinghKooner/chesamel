@@ -3,7 +3,7 @@
 // #web-pm carries Undo (or a typed "undo" in its thread); the original
 // ticket's Role builds a `git revert` of its merge as a new pull request; a
 // conflict goes to needs-human; the Project Manager approves it with their
-// Approve press (the #951 record), plus their GitHub approval for their list;
+// Approve press (the #951 record), which counts for their list too (#1046);
 // once it is live, the item's thread is told "Undone, now live".
 import { test, expect } from '@playwright/test';
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
@@ -74,9 +74,10 @@ test.describe("the Policy check: an undo waits for the Project Manager's Approve
     expect(report(result).summary).toContain(`Approved in Slack by ${PM_NAME} as the Project Manager`);
   });
 
-  test("their list still needs their GitHub approval after the press", () => {
-    const result = evaluate(base({ files: [{ filename: 'public/_redirects', status: 'modified' }], slackUndo: { pr: 77, approvedBy: PM_NAME } }));
-    expect(result.failures.map((f) => f.rule)).toEqual(['risky-path']);
+  test("their list: the same press (run.ts reads it as slackPmApproved too) clears it since #1046", () => {
+    const files = [{ filename: 'public/_redirects', status: 'modified' as const }];
+    expect(evaluate(base({ files, slackUndo: { pr: 77, approvedBy: PM_NAME } })).failures.map((f) => f.rule)).toEqual(['risky-path']);
+    expect(evaluate(base({ files, slackUndo: { pr: 77, approvedBy: PM_NAME }, slackPmApproved: PM_NAME })).conclusion).toBe('success');
   });
 
   test("the Project Manager's own pull request passes", () => {
@@ -273,17 +274,19 @@ test.describe("slack-pm-post.ts: the undo's pull request is put to the Project M
     const posts = slackPosts(r.calls);
     expect(posts).toHaveLength(1);
     expect(posts[0].metadata.event_payload).toEqual({ kind: 'pr-waiting', number: 131, pr: true, sha: SHA });
-    const actions = posts[0].blocks.find((b: { type: string }) => b.type === 'actions');
+    const actions = posts[0].attachments[0].blocks.find((b: { type: string }) => b.type === 'actions');
     expect(actions.elements.map((e: { action_id: string; value: string }) => [e.action_id, e.value])).toEqual([[PM_ACTION.approve, approveValue(131, SHA)]]);
     expect(writes(r.calls)).toEqual([]);
     const seen = { 'conversations.history': { ok: true, messages: [{ bot_id: 'B1', metadata: posts[0].metadata }] } };
     expect(slackPosts(runScript('slack-pm-post.ts', routes(), env, seen).calls)).toHaveLength(0);
   });
 
-  test('on their list it says their GitHub approval is needed too; already pressed, nothing is posted', () => {
+  test('on their list the same press counts for it (#1046); already pressed, nothing is posted', () => {
     const list = slackPosts(runScript('slack-pm-post.ts', routes({ files: ['public/_redirects'] }), env, none).calls);
     expect(list).toHaveLength(1);
-    expect(list[0].text).toContain('GitHub approval too');
+    expect(list[0].text).toContain('your Approve here counts for that too');
+    expect(list[0].text).toContain('`public/_redirects`');
+    expect(list[0].text).not.toContain('GitHub');
     const pressed = runScript('slack-pm-post.ts', routes({ comments: [bot(webPmApprovalRecord({ sha: SHA, name: PM_NAME }))] }), env, none);
     expect(pressed.status, pressed.out).toBe(0);
     expect(slackPosts(pressed.calls)).toHaveLength(0);

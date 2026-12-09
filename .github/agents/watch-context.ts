@@ -6,8 +6,8 @@
 //
 //   GITHUB_TOKEN=… GITHUB_REPOSITORY=owner/repo OUT=.site-agent/context.md node .github/agents/watch-context.ts
 
-import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
-import { dirname } from 'node:path';
+import { readFileSync } from 'node:fs';
+import { writeContext } from './context-parts.ts';
 import { BOT, PROJECT_MANAGER, isTrusted } from './engine.ts';
 import { MAX_SEND_BACKS, PREVIEW } from './coordinator-rules.ts';
 import { CIRCLE_DAYS, CIRCLE_MIN, NEEDS_TRIAGE, WATCH_MARK } from './watch-rules.ts';
@@ -68,6 +68,5 @@ for (const i of shown) {
   );
 }
 
-mkdirSync(dirname(out), { recursive: true });
-writeFileSync(out, parts.join('\n\n') + '\n');
+writeContext(out, parts.join('\n\n'));
 console.log(`Wrote ${out}: ${shown.length} open tickets shown, ${answered.size} with the Project Manager's comments`);

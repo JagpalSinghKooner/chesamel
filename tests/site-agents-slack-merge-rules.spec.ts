@@ -2,7 +2,8 @@
 // `content` and `repair` pull requests clear the `Policy check` on the
 // Requester's Approve record; `design`, `layout`, `seo` and strict requests
 // also need the Project Manager's own Approve press in Slack; the Project
-// Manager's list still needs their GitHub approval. The thread is told in
+// Manager's list waits for that press too (#1046; before it, their GitHub
+// approval). The thread is told in
 // plain words what each one waits for. Pure rules from
 // .github/policy/slack-approved.ts, .github/policy/policy.ts and
 // .github/agents/slack-approval.ts, and the scripts that use them.
@@ -169,10 +170,11 @@ test.describe('the Policy check', () => {
     expect(out.summary).toContain('no change kind recorded');
   });
 
-  test('the Project Manager\'s list still needs their GitHub approval, both presses given', () => {
+  test('the Project Manager\'s list: their press (run.ts reads it as slackPmApproved, #1046) or their GitHub approval clears it', () => {
     const files = [{ filename: 'src/data/forms.ts', status: 'modified' as const }];
     const result = evaluate(base({ files, slack: { request: 40, approvedBy: 'Sam', pm: pm('Jagpal') } }));
     expect(result.failures.map((f) => f.rule)).toEqual(['risky-path']);
+    expect(evaluate(base({ files, slackPmApproved: 'Jagpal', slack: { request: 40, approvedBy: 'Sam', pm: pm('Jagpal') } })).conclusion).toBe('success');
     const approved = [{ user: PROJECT_MANAGER, state: 'APPROVED', commit_id: SHA, submitted_at: '2026-12-08T10:00:00Z' }];
     expect(evaluate(base({ files, reviews: approved, slack: { request: 40, approvedBy: 'Sam', pm: pm('Jagpal') } })).conclusion).toBe('success');
     const waiting = report(evaluate(base({ files, slack: { request: 40, approvedBy: 'Sam', pm: pm(null) } })));
@@ -232,27 +234,32 @@ test.describe('the thread is told what each one waits for, in plain words', () =
   const none = { needed: false, kinds: [] };
 
   test('content: the Requester alone', () => {
-    expect(waitsText({ name: 'Sam', change: 'content', pm: none, pmGitHub: false })).toBe('It goes ahead once Sam presses Approve.');
+    expect(waitsText({ name: 'Sam', change: 'content', pm: none, pmList: false })).toBe('It goes ahead once Sam presses Approve.');
   });
 
   test('design: the Requester and the Project Manager, saying why', () => {
-    expect(waitsText({ name: 'Sam', change: 'design', pm: { needed: true, kinds: ['design'] }, pmGitHub: false })).toBe(
+    expect(waitsText({ name: 'Sam', change: 'design', pm: { needed: true, kinds: ['design'] }, pmList: false })).toBe(
       'This part changes the design, so it goes ahead once Sam and the Project Manager have both pressed Approve.',
     );
-    expect(waitsText({ name: 'Sam', change: 'content', pm: { needed: true, kinds: ['layout', 'seo'] }, pmGitHub: false })).toBe(
+    expect(waitsText({ name: 'Sam', change: 'content', pm: { needed: true, kinds: ['layout', 'seo'] }, pmList: false })).toBe(
       'This request changes the layout and how the site shows in search results, so it goes ahead once Sam and the Project Manager have both pressed Approve.',
     );
-    expect(waitsText({ name: 'Sam', change: null, pm: { needed: true, kinds: [] }, pmGitHub: false })).toBe('It goes ahead once Sam and the Project Manager have both pressed Approve.');
+    expect(waitsText({ name: 'Sam', change: null, pm: { needed: true, kinds: [] }, pmList: false })).toBe('It goes ahead once Sam and the Project Manager have both pressed Approve.');
   });
 
-  test('the Project Manager\'s list: their GitHub approval as well', () => {
-    const t = waitsText({ name: 'Sam', change: 'repair', pm: none, pmGitHub: true });
+  test('the Project Manager\'s list: their Approve as well (#1046), said once', () => {
+    const t = waitsText({ name: 'Sam', change: 'repair', pm: none, pmList: true });
     expect(t).toContain('It goes ahead once Sam presses Approve.');
-    expect(t).toContain('only the Project Manager signs off on GitHub');
+    expect(t).toContain("so it waits for the Project Manager's Approve as well");
+    expect(t).not.toContain('GitHub');
+    // Their press is already asked for: the same press covers the list.
+    expect(waitsText({ name: 'Sam', change: 'design', pm: { needed: true, kinds: ['design'] }, pmList: true })).toBe(
+      'This part changes the design, so it goes ahead once Sam and the Project Manager have both pressed Approve.',
+    );
   });
 
   test('the Preview post carries it, with no code words', () => {
-    const m = previewMessage({ pr: 77, sha: SHA, url: URL, part: 'New hero', waits: { name: 'Sam', change: 'design', pm: { needed: true, kinds: ['design'] }, pmGitHub: false } });
+    const m = previewMessage({ pr: 77, sha: SHA, url: URL, part: 'New hero', waits: { name: 'Sam', change: 'design', pm: { needed: true, kinds: ['design'] }, pmList: false } });
     const text = JSON.stringify(m.blocks);
     expect(text).toContain('Sam and the Project Manager have both pressed Approve');
     expect(text).not.toMatch(/Policy check|PM_ONLY|slack-|#951/);
@@ -260,14 +267,15 @@ test.describe('the thread is told what each one waits for, in plain words', () =
   });
 
   test('after each press, what it still waits for', () => {
-    expect(approvedText({ name: 'Sam', requesterDone: true, pmDone: true, pmGitHub: false })).toBe(PREVIEW_REPLY.approved);
-    expect(approvedText({ name: 'Sam', requesterDone: true, pmDone: false, pmGitHub: false })).toBe(`${PREVIEW_REPLY.approved} It still waits for the Project Manager's Approve here.`);
-    expect(approvedText({ name: 'Sam', requesterDone: false, pmDone: true, pmGitHub: false })).toBe(`${PREVIEW_REPLY.approved} It still waits for Sam's Approve.`);
-    expect(approvedText({ name: 'Sam', requesterDone: true, pmDone: true, pmGitHub: true })).toContain('waits for their approval there as well');
+    expect(approvedText({ name: 'Sam', requesterDone: true, pmDone: true, pmList: false })).toBe(PREVIEW_REPLY.approved);
+    expect(approvedText({ name: 'Sam', requesterDone: true, pmDone: false, pmList: false })).toBe(`${PREVIEW_REPLY.approved} It still waits for the Project Manager's Approve here.`);
+    expect(approvedText({ name: 'Sam', requesterDone: false, pmDone: true, pmList: false })).toBe(`${PREVIEW_REPLY.approved} It still waits for Sam's Approve.`);
+    expect(approvedText({ name: 'Sam', requesterDone: true, pmDone: true, pmList: true })).toContain("waits for the Project Manager's Approve as well");
+    expect(approvedText({ name: 'Sam', requesterDone: true, pmDone: false, pmList: true })).toBe(`${PREVIEW_REPLY.approved} It still waits for the Project Manager's Approve here.`);
   });
 
   test('a name can\'t mention anyone in Slack', () => {
-    expect(waitsText({ name: '<!here> @all', change: 'content', pm: none, pmGitHub: false })).not.toMatch(/<!here>|@all/);
+    expect(waitsText({ name: '<!here> @all', change: 'content', pm: none, pmList: false })).not.toMatch(/<!here>|@all/);
   });
 });
 

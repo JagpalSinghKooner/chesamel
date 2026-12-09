@@ -11,8 +11,10 @@
 //   MODE=pr       review.yml `web-pm`, after each verdict: pull request PR at
 //                 head SHA has a green `Agent review`, touches the Project
 //                 Manager's list (PM_ONLY_PATHS) and has no approval of theirs
-//                 on that head, so it waits only for their GitHub approval: no
-//                 button (decision 15). Once per head, found in #web-pm's
+//                 on that head, so it waits for them: Approve on that head,
+//                 which counts for their list too (#1046, ADR-0018 decision 3),
+//                 with the body's "For the Project Manager" section, else the
+//                 files on their list (pmListOf). Once per head, found in #web-pm's
 //                 recent messages (alreadyPosted), so it writes nothing to GitHub.
 //   MODE=lessons  consolidation.yml Apply: one message per Lesson of each open
 //                 Lesson pull request not yet asked (LESSONS_POSTED_MARK, which
@@ -25,7 +27,7 @@ import { BOT, PROJECT_MANAGER, SLACK_REQUEST, ticketOf } from './engine.ts';
 import { requesterQuestion, stopComment } from './audience.ts';
 import { parseChannels } from './slack-intake.ts';
 import { parseState } from './slack-summary.ts';
-import { LESSONS_POSTED_MARK, alreadyPosted, labelItem, lessonsOf, pmChannelOf, postPmItem, type PmItem } from './slack-pm.ts';
+import { CONSOLIDATION_FAILED, LESSONS_POSTED_MARK, alreadyPosted, labelItem, lessonsOf, pmChannelOf, pmListOf, postPmItem, type PmItem } from './slack-pm.ts';
 import { slackForm } from './slack.ts';
 import { pmOnly, type ChangedFile } from '../policy/policy.ts';
 import { batchOf, isLessonPr, type Pull } from './consolidation-rules.ts';
@@ -102,6 +104,8 @@ async function label() {
     }
   }
   const own = labels(issue);
+  // #373: Consolidation's Alert job posts its own issue; skip before waiting for a stop comment.
+  if (name === 'needs-human' && own.includes(CONSOLIDATION_FAILED)) return say(`#${issue.number}: a consolidation-failed issue, posted by Consolidation's Alert job (#373)`);
   const slackRequest = own.includes(SLACK_REQUEST) ? { stage: parseState(issue.body)?.stage ?? null } : null;
   const parent =
     slackRequest || issue.pull_request ? null : await api<Issue>(`/issues/${n}/parent`).catch((e: HttpError) => notFound<Issue>(e));
@@ -139,12 +143,14 @@ async function pr() {
   if (!checks.check_runs.some((c) => c.app?.slug === 'chesamel-bot' && c.conclusion === 'success')) return say(`#${n}: no green Agent review on ${sha.slice(0, 7)}, so it doesn't wait on the Project Manager yet`);
   const files = await all<ChangedFile>(`/pulls/${n}/files`, 3000);
   // #970: an undo's pull request waits for the Project Manager's Approve press, on their list or not.
-  const undo = ticket ? await undoWaiting({ n, ticket, title: pull.title, sha, files }) : null;
+  const undo = ticket ? await undoWaiting({ n, ticket, title: pull.title, sha }) : null;
   if (typeof undo === 'string') return say(undo);
-  if (!undo && !files.some(pmOnly)) return say(`#${n}: nothing on the Project Manager's list, so it waits on nobody in #web-pm`);
+  const list = pmListOf(pull.body, files.filter(pmOnly).map((f) => f.filename));
+  if (!undo && !list) return say(`#${n}: nothing on the Project Manager's list, so it waits on nobody in #web-pm`);
   const reviews = undo ? [] : await all<{ user: { login: string } | null; state: string; commit_id: string }>(`/pulls/${n}/reviews`, 1000);
   if (reviews.some((r) => r.user?.login === PROJECT_MANAGER && r.state === 'APPROVED' && r.commit_id === sha)) return say(`#${n}: already approved by the Project Manager on ${sha.slice(0, 7)}`);
-  const item: PmItem = undo ?? { kind: 'pr-waiting', number: n, pr: true, title: pull.title, repo, sha };
+  // #1046 (ADR-0018 decision 3): Approve on this head counts for their list too.
+  const item: PmItem = { ...(undo ?? { kind: 'pr-waiting', number: n, pr: true, title: pull.title, repo, approveSha: sha }), ...(list ? { list } : {}) };
   try {
     const history = await slackForm<{ messages?: Parameters<typeof alreadyPosted>[0] }>('conversations.history', { channel: pmChannelOf(channels)!.id, limit: '200', include_all_metadata: 'true' }, token);
     if (alreadyPosted(history.messages ?? [], { ...item, sha: item.approveSha ?? item.sha })) return say(`#${n}: already in #web-pm for ${sha.slice(0, 7)}`);
