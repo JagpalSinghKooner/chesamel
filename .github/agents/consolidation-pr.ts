@@ -15,14 +15,19 @@
 // - #865 (Pre-settled on #865): a Reject pressed on a Lesson in #web-pm is
 //   recorded on the pull request by chesamel-bot (slack-pm.ts
 //   lessonAnswerComment, `<!-- slack-lesson: <batch> L2 reject -->`), and
-//   drops it the same way; a Slack press never approves or merges.
+//   drops it the same way.
+// - #1048 (ADR-0018 decision 5): when a drop leaves every Lesson answered (a
+//   record from #web-pm, or a drop), auto-merge is turned on
+//   (lesson-auto-merge.ts); the `Policy check` counts the answers as the
+//   Project Manager's approval (.github/policy/lessons.ts).
 //
 // Only a Lesson pull request counts (opened by chesamel-bot from a
 // consolidation branch, labelled), and nothing from the pull request is run.
 
 import { readFileSync, writeFileSync, existsSync } from 'node:fs';
 import { BOT, PROJECT_MANAGER } from './engine.ts';
-import { slackRejects } from './slack-pm.ts';
+import { everyLessonAnswered, lessonAnswers, lessonsOf, slackRejects } from './slack-pm.ts';
+import { turnOnLessonAutoMerge } from './lesson-auto-merge.ts';
 import { batchOf, bodyAfterDrops, dropsOf, isLessonPr, lessonFile, mergeOnApproval, onReview, pendingDrops, removeLesson, COMPANY, type Pull, type Review } from './consolidation-rules.ts';
 import { git } from './consolidation-git.ts';
 import { all, api, post, repo } from './github.ts';
@@ -95,12 +100,16 @@ async function drops() {
   await comment(
     pull.number,
     [
-      dropped.length ? `Dropped ${dropped.join(', ')}. Approve when the rest is right; your approval turns on auto-merge.` : '',
+      dropped.length ? `Dropped ${dropped.join(', ')}. Once every Lesson has an answer in #web-pm (or a drop), it merges by itself (ADR-0018 decision 5, #1048); your approval here still works too.` : '',
       missing.length ? `Already gone, so nothing to drop for: ${missing.join(', ')} (dropped by an earlier comment, deleted in the diff, or no such Lesson).` : '',
     ]
       .filter(Boolean)
       .join('\n\n'),
   );
+  // #1048: a drop may be the last answer (`Drop L2` typed here, or a Reject from #web-pm): auto-merge goes on.
+  const body = dropped.length ? bodyAfterDrops(pull.body ?? '', dropped) : pull.body;
+  const answers = lessonAnswers(await all<{ user: { login: string } | null; body: string | null }>(`/issues/${pull.number}/comments`, 1000), batchOf(pull.body) ?? '', BOT);
+  if (everyLessonAnswered(lessonsOf(body), answers)) console.log(await turnOnLessonAutoMerge(pull.number));
 }
 
 async function approval() {

@@ -4,8 +4,8 @@
 // written to the ticket and restarts it (anyone else's doesn't); an Approve
 // there is trusted by the `Policy check` for every approval wait, their list
 // included since #1046 (ADR-0018 decision 3);
-// and the weekly Lessons are answered one by one, a Reject dropping one, with
-// nothing merged from Slack. Pure rules from .github/agents/slack-pm.ts and
+// and the weekly Lessons are answered one by one, a Reject dropping one, the
+// last answer turning on auto-merge (#1048). Pure rules from .github/agents/slack-pm.ts and
 // .github/policy/policy.ts, the scripts against a stand-in GitHub and Slack,
 // the workflows that run them and the Worker's 👀.
 
@@ -452,8 +452,28 @@ test.describe('slack-receive.ts in #web-pm (#865)', () => {
     expect(bodies[0].startsWith(lessonAnswerMark('2026-12-08', 'L2', 'reject'))).toBe(true);
     expect(bodies[1].startsWith(LESSONS_ANSWERED_MARK)).toBe(true);
     expect(bodies[1]).toContain(`@${PROJECT_MANAGER}`);
-    // Nothing merges and nothing is approved from Slack.
-    expect(r.calls.some((c) => /\/merge|\/reviews|graphql/.test(c.url))).toBe(false);
+    // #1048 (ADR-0018 decision 5): the last answer turns on auto-merge and runs the Policy check again;
+    // nothing is approved as a GitHub review, and nothing is merged directly.
+    const w = writes(r.calls).map((c) => c.url.replace('https://api.github.com/repos/o/r', ''));
+    expect(w).toContain('https://api.github.com/graphql');
+    expect(JSON.parse(writes(r.calls).find((c) => c.url.endsWith('/graphql'))!.body).query).toContain('enablePullRequestAutoMerge');
+    expect(w).toContain('/actions/workflows/policy.yml/dispatches');
+    expect(r.calls.some((c) => /\/merge|\/reviews/.test(c.url))).toBe(false);
+  });
+
+  test('a Lesson answer that leaves one unanswered turns nothing on and runs no Policy check (#1048)', () => {
+    const lessons = numbered([
+      { role: 'developer', title: 'A', text: 'a', entries: ['x'] },
+      { role: 'developer', title: 'B', text: 'b', entries: ['x'] },
+    ]);
+    const body = prBody({ batch: '2026-12-08', lessons, flagged: [], batchEntries: ['x'], summary: 's', why: 'w', run: 'r' });
+    const pull = { number: 90, state: 'open', user: { login: BOT }, head: { ref: 'consolidation-2026-12-08', sha: SHA }, labels: [{ name: 'consolidation' }], body };
+    const r = receive({ user: PM, action: { id: PM_ACTION.lessonApprove, value: lessonValue(90, '2026-12-08', 'L1') } }, [
+      { match: '/pulls/90', body: pull },
+      { match: '/issues/90/comments', body: [] },
+    ]);
+    expect(r.status, r.out).toBe(0);
+    expect(writes(r.calls).map((c) => c.url.replace('https://api.github.com/repos/o/r', ''))).toEqual(['/issues/90/comments']);
   });
 });
 

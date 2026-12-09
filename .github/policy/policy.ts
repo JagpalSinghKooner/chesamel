@@ -31,8 +31,13 @@
 // request is judged by its files like any other: #630's PM_ONLY_ROLES is
 // gone, so a green `Agent review` clears it except the guardrails
 // (PM_ONLY_PATHS), which wait for the Project Manager.
+//
+// #1048 (ADR-0018 decision 5): a Lesson pull request whose every Lesson has
+// the Project Manager's answer in #web-pm, with only Lessons and Diary entries
+// changed, counts as approved by them (lessons.ts, `lessons` below).
 
 import { globRegExp, outOfScope, type ScopeInput } from './scope.ts';
+import type { LessonsAnswered } from './lessons.ts';
 
 export const PROJECT_MANAGER = 'JagpalSinghKooner';
 /** The same label as engine.ts's PRODUCTION_RED; this folder is checked out alone, so it can't import it. */
@@ -122,6 +127,14 @@ export interface PolicyInput {
    * Left out (or null), it is no undo.
    */
   slackUndo?: { pr: number; approvedBy: string | null } | null;
+  /**
+   * #1048 (ADR-0018 decision 5): on a Lesson pull request, whether every
+   * Lesson has the Project Manager's answer in #web-pm with only Lessons and
+   * Diary entries changed (lessons.ts lessonsAnswered()). `answered` counts as
+   * their approval, their list included; otherwise `why` is added to the wait.
+   * Left out (or null), it is no Lesson pull request.
+   */
+  lessons?: LessonsAnswered | null;
 }
 
 export interface Failure {
@@ -142,6 +155,8 @@ export interface PolicyResult {
   reviewCleared: boolean;
   /** #865: the Project Manager's Approve in Slack cleared the waits outside their list (no green review did). */
   slackCleared?: boolean;
+  /** #1048: every Lesson had the Project Manager's answer in #web-pm, which counted as their approval. */
+  lessonsCleared?: boolean;
   /** Every failure only waits (an approval, or production-red closing): nothing to fix. */
   approvalOnly: boolean;
   /** #950: who approved the head in Slack, on a Slack request's pull request; null otherwise. */
@@ -382,7 +397,12 @@ export function evaluate(input: PolicyInput): PolicyResult {
     .filter((r): r is { file: string; why: string; pm: boolean } => r.why !== null);
   const riskyFiles = risky.map((r) => r.file);
   // Q4: the Project Manager's own pull requests pass a risky path.
-  const approved = input.author === PROJECT_MANAGER || approvedOnHead(input.reviews, input.headSha);
+  const approvedByPm = input.author === PROJECT_MANAGER || approvedOnHead(input.reviews, input.headSha);
+  // #1048 (ADR-0018 decision 5, ADR-0016 decision 15's exception): a Lesson
+  // pull request whose every Lesson has their answer in #web-pm, with only
+  // Lessons and Diary entries changed, counts as approved by them.
+  const lessonsCleared = !approvedByPm && input.lessons?.answered === true;
+  const approved = approvedByPm || lessonsCleared;
   // #1046 (ADR-0018 decision 3, amending ADR-0016 decision 15): the Project
   // Manager's own Approve in Slack on this head counts as their approval, their list included.
   const pressed = !approved && !!input.slackPmApproved;
@@ -398,7 +418,10 @@ export function evaluate(input: PolicyInput): PolicyResult {
     failures.push({
       rule: 'risky-path',
       message:
-        "Touches a path on the Project Manager's list (a gate, a deleted or renamed page, URLs and redirects, or forms and HubSpot) and waits for their Approve on its item in #web-pm, or their approving review, on the current head commit (ADR-0018). A green `Agent review` doesn't clear it.",
+        "Touches a path on the Project Manager's list (a gate, a deleted or renamed page, URLs and redirects, or forms and HubSpot) and waits for their Approve on its item in #web-pm, or their approving review, on the current head commit (ADR-0018). A green `Agent review` doesn't clear it." +
+        (input.lessons && !input.lessons.answered
+          ? ` A Lesson pull request also merges by itself once every Lesson has their answer in #web-pm, with only Lessons and Diary entries changed (ADR-0018 decision 5, #1048); this one waits because ${input.lessons.why}.`
+          : ''),
       files: named(forPm),
     });
   }
@@ -506,6 +529,7 @@ export function evaluate(input: PolicyInput): PolicyResult {
     riskyFiles,
     outOfScope: scoped,
     approved,
+    ...(lessonsCleared ? { lessonsCleared: true } : {}),
     reviewCleared: byReview && (forReview.length > 0 || scoped.length > 0),
     ...(pressed && (forPm.length > 0 || (bySlack && (forReview.length > 0 || scoped.length > 0))) ? { slackCleared: true } : {}),
     approvalOnly: failures.length > 0 && failures.every((f) => WAITING.includes(f.rule)),
@@ -556,6 +580,8 @@ export function report(result: PolicyResult): { title: string; summary: string }
     ];
     const title = !waived.length
       ? 'Passed'
+      : result.lessonsCleared
+        ? "Passed: every Lesson has the Project Manager's answer in #web-pm (#1048)"
       : result.approved
         ? 'Passed: approved by, or opened by, the Project Manager'
         : result.slackCleared
