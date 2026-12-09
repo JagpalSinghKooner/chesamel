@@ -108,18 +108,26 @@ jobs:
       - name: gh waits out the API limit (#586)
         uses: JagpalSinghKooner/chesamel/.github/actions/gh-api-limit@main
 
+      # #1102: a green check is taken before any other, and a `skipped` one
+      # (Cloudflare's watch paths skip an engine-only commit) is never the
+      # answer: the wait goes on for chesamel-bot's green stand-in
+      # (main-pages.yml, #1089), and names the skip if none comes.
       - id: wait
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           sha=$(gh api "repos/$GITHUB_REPOSITORY/commits/main" --jq .sha)
           echo "sha=$sha" >> "$GITHUB_OUTPUT"
+          skipped=false
           for i in $(seq 1 40); do
-            c=$(gh api "repos/$GITHUB_REPOSITORY/commits/$sha/check-runs?check_name=Cloudflare%20Pages" --jq '[.check_runs[] | select(.status == "completed")][0].conclusion // ""')
+            r=$(gh api "repos/$GITHUB_REPOSITORY/commits/$sha/check-runs?check_name=Cloudflare%20Pages" --jq '[.check_runs[] | select(.status == "completed")] | . as $done | (map(select(.conclusion == "success"))[0] // map(select(.conclusion != "skipped"))[0] // {}) | "\(.conclusion // "") \(.app.slug // "") \($done | any(.conclusion == "skipped"))"')
+            c="${r%% *}"
+            if [ "${r##* }" = true ]; then skipped=true; fi
             if [ "$c" = success ]; then echo "Cloudflare Pages is green on $sha"; exit 0; fi
             if [ -n "$c" ]; then echo "::error::Cloudflare Pages ended $c on $sha"; exit 1; fi
             sleep 30
           done
+          if [ "$skipped" = true ]; then echo "::error::Cloudflare Pages ended skipped on $sha and no green check came within 20 minutes"; exit 1; fi
           echo "::error::Cloudflare Pages wasn't green on $sha within 20 minutes"
           exit 1
 

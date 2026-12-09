@@ -183,7 +183,8 @@ test.describe('3. A stand-in never counts as a deploy for the rollback', () => {
   test("production-check.yml's wait marks a green stand-in, prefers a green check, and names the step realDeploy reads", () => {
     const check = job('production-check.yml', 'check');
     const deploy = step(check, "Wait for main's Cloudflare Pages deploy");
-    expect(deploy).toContain('map(select(.conclusion == "success"))[0] // .[0] // {}');
+    // #1102: past a skipped check too (tests/site-agents-pages-skipped.spec.ts runs it).
+    expect(deploy).toContain('map(select(.conclusion == "success"))[0] // map(select(.conclusion != "skipped"))[0] // {}');
     expect(deploy).toContain('.app.slug');
     expect(deploy).toContain('chesamel-bot');
     expect(deploy).toContain('echo "standin=true" >> "$GITHUB_OUTPUT"');
