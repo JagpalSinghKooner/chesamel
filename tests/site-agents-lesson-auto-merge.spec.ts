@@ -31,7 +31,7 @@ import {
 } from '../.github/agents/consolidation-rules.ts';
 import { BOT, PROJECT_MANAGER } from '../.github/agents/engine.ts';
 import { LESSON_REPLY, everyLessonAnswered, lessonAnswerComment, lessonAnswers, lessonStep, lessonsAnsweredComment, lessonsOf, pmItemMessage } from '../.github/agents/slack-pm.ts';
-import { lessonAutoMerge, lessonMergeComment } from '../.github/agents/lesson-auto-merge.ts';
+import { lessonAutoMerge, lessonMergeComment } from '../.github/agents/lesson-auto-merge-rules.ts';
 import {
   BOT_LOGIN,
   COMPANY_FILE,
@@ -220,6 +220,16 @@ test.describe('turning on auto-merge once every Lesson has an answer (#1048)', (
     const receive = readFileSync('.github/agents/slack-pm-receive.ts', 'utf8');
     expect(receive).toContain('const merge = done ? `; ${await turnOnLessonAutoMerge(v.pr)}` : \'\';');
     expect(receive).toContain('if (done) await rerunPolicy(v.pr);');
+  });
+
+  test('the rules file loads with no GitHub environment, so this spec runs in CI without a token', () => {
+    // CI's selected-test run has no GITHUB_TOKEN; github.ts throws on import without one.
+    const res = spawnSync(process.execPath, ['--input-type=module', '--eval', `await import(${JSON.stringify(pathToFileURL(resolve('.github/agents/lesson-auto-merge-rules.ts')).href)});`], {
+      env: { PATH: process.env.PATH ?? '' },
+      encoding: 'utf8',
+    });
+    expect(res.status, `${res.stdout}${res.stderr}`).toBe(0);
+    expect(readFileSync('.github/agents/lesson-auto-merge-rules.ts', 'utf8')).not.toContain("from './github.ts'");
   });
 
   test('consolidation-pr.ts loads (it runs nothing for another event)', () => {
