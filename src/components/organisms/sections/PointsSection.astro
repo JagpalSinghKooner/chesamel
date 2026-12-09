@@ -77,6 +77,15 @@ const mark = accent ? 'text-pillar' : 'text-emphasis';
             </div>
           )
         }
+        {
+          !note && link && (
+            <div class="lg:col-span-5 lg:mt-10">
+              {/* Live's placeholder quote is left out, but its button stays where it
+                  sits under a quote, with no quote above it (the Project Manager, #1152). */}
+              <ButtonRow actions={[{ ...link, tone: link.tone ?? 'outline' }]} class="lg:ps-28" />
+            </div>
+          )
+        }
       </Container>
     </Band>
   )
