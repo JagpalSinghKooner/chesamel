@@ -5,7 +5,7 @@
 // builder writes through writeContext(). Pure but for writeContext(), so it is
 // tested without GitHub (tests/site-agents-context-parts.spec.ts).
 
-import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname } from 'node:path';
 
 /** The Read tool's cap on one call, in tokens. */
@@ -27,9 +27,6 @@ export const BYTES_PER_TOKEN = 2.5;
 
 /** The most lines in a part, under the Read tool's 2,000-line default. */
 export const PART_LINES = 1_500;
-
-/** The most parts a context is written in: a larger one throws, never silently drops text. */
-export const MAX_PARTS = 20;
 
 export const estimateTokens = (text: string): number => Math.ceil(Buffer.byteLength(text, 'utf8') / BYTES_PER_TOKEN);
 
@@ -105,9 +102,9 @@ export function splitParts(text: string, max = PART_TOKENS, maxLines = PART_LINE
   return pack(blocks(text), fits, byLines);
 }
 
-/** Room each part keeps for its own header lines. */
-const HEADER_TOKENS = 600;
-const HEADER_LINES = MAX_PARTS + 4;
+/** Room each part keeps for its own header lines: enough for part 1 to list 50 parts (2.75 MB). */
+const HEADER_TOKENS = 1_000;
+const HEADER_LINES = 60;
 
 /** Part 1's first lines: every part's path, in order. */
 export function partsHeader(paths: string[]): string {
@@ -125,8 +122,8 @@ export const partLine = (n: number, paths: string[]): string =>
 export function contextFiles(out: string, text: string, max = PART_TOKENS): { path: string; content: string }[] {
   const body = text.trimEnd() + '\n';
   if (estimateTokens(body) <= max && lineCount(body) <= PART_LINES) return [{ path: out, content: body }];
+  // Never a limit on the number of parts: the run never stops for size (#1037).
   const chunks = splitParts(body.trimEnd(), max - HEADER_TOKENS, PART_LINES - HEADER_LINES);
-  if (chunks.length > MAX_PARTS) throw new Error(`The context file would need ${chunks.length} parts, over ${MAX_PARTS}: not written (#1037)`);
   const paths = chunks.map((_, i) => partPath(out, i + 1));
   return chunks.map((c, i) => ({
     path: paths[i],
@@ -138,7 +135,7 @@ export function contextFiles(out: string, text: string, max = PART_TOKENS): { pa
 export function writeContext(out: string, text: string): string {
   const files = contextFiles(out, text);
   mkdirSync(dirname(out), { recursive: true });
-  for (let n = files.length + 1; n <= MAX_PARTS; n++) rmSync(partPath(out, n), { force: true });
+  for (let n = files.length + 1; existsSync(partPath(out, n)); n++) rmSync(partPath(out, n));
   for (const f of files) writeFileSync(f.path, f.content);
   return files.length === 1 ? `one file, about ${estimateTokens(files[0].content)} tokens` : `${files.length} parts: ${files.map((f) => f.path).join(', ')}`;
 }

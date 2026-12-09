@@ -1,9 +1,8 @@
 import { test, expect } from '@playwright/test';
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync } from 'node:fs';
 import { spawnSync } from 'node:child_process';
 import { join } from 'node:path';
 import {
-  MAX_PARTS,
   PART_LINES,
   PART_TOKENS,
   READ_CAP_TOKENS,
@@ -100,14 +99,19 @@ test.describe('parts', () => {
     const out = join(dir, 'context.md');
     writeContext(out, `# C\n\n${Array.from({ length: 5 }, (_, i) => `## S${i}\n\n${words(5_000)}`).join('\n\n')}`);
     expect(existsSync(partPath(out, 2))).toBe(true);
-    writeFileSync(partPath(out, MAX_PARTS), 'left over');
+    const many = writeContext(out, `# C\n\n${Array.from({ length: 30 }, (_, i) => `## S${i}\n\n${words(5_000)}`).join('\n\n')}`);
+    expect(existsSync(partPath(out, 6))).toBe(true);
+    expect(many).toContain(partPath(out, 6));
     expect(writeContext(out, '# C\n\nShort.')).toContain('one file');
     expect(read(out)).toBe('# C\n\nShort.\n');
-    for (let n = 2; n <= MAX_PARTS; n++) expect(existsSync(partPath(out, n))).toBe(false);
+    for (let n = 2; n <= 40; n++) expect(existsSync(partPath(out, n))).toBe(false);
   });
 
-  test('a context needing more than MAX_PARTS parts throws, never drops text', () => {
-    expect(() => contextFiles('c.md', 'x'.repeat((MAX_PARTS + 2) * PART_TOKENS * 3))).toThrow(/over 20: not written/);
+  test('a context of any size is written, in as many parts as it needs: the run never stops for size', () => {
+    const files = contextFiles('c.md', 'x'.repeat(30 * PART_TOKENS * 3));
+    expect(files.length).toBeGreaterThan(30);
+    for (const f of files) expect(estimateTokens(f.content)).toBeLessThanOrEqual(PART_TOKENS);
+    expect(files[0].content).toContain(`${files.length}. \`${partPath('c.md', files.length)}\``);
   });
 });
 
