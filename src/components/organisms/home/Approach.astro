@@ -5,8 +5,10 @@
 // Indigo underline). A card's text shows only hovered, tapped or focused, as
 // live's (#1031).
 //
-// On phones the steps slide one at a time, as on the live site; from 640px all
-// three fit, so the slider's controls hide. Each step is an <article>.
+// Below 1024px the steps slide, as live's (#1054, `measure.mjs
+// --widths=1440,1024,768,640,390 /`: about 3/4 of a card in view at 390, 2/3
+// at 640 and 1/2 at 768); from 1024px the three sit side by side, fixed, with
+// no drag and no controls. Each step is an <article>.
 // No props.
 import { focusOutline } from '../../lib/button';
 import Band from '../../atoms/Band.astro';
@@ -18,10 +20,12 @@ import SliderItem from '../../molecules/SliderItem.astro';
 import { contactLink } from '../../../data/site';
 
 // The tags word for word as live's: the third has no space (#1079, `text.mjs /` printed "P: /improve").
+// `hoverBox`: the number box's hover fill, each card's own, as live's (#1054:
+// live's `.expand` fills Indigo, then the second and third steps' colours).
 const steps = [
-  { tag: '/ change', lead: 'Evolving the', accent: 'way you work', colour: 'text-step-1', text: 'We get to know your business in depth, so we can plan your unique transformation.' },
-  { tag: '/ innovate', lead: 'Going beyond the', accent: 'status quo', colour: 'text-step-2', text: 'We help you think outside your current limitations, and show you how to overcome these.' },
-  { tag: '/improve', lead: 'Finding the right', accent: 'solution', colour: 'text-step-3', text: 'We optimise our solutions in real-time, growing our offering as your business grows.' },
+  { tag: '/ change', lead: 'Evolving the', accent: 'way you work', colour: 'text-step-1', hoverBox: 'bg-primary', text: 'We get to know your business in depth, so we can plan your unique transformation.' },
+  { tag: '/ innovate', lead: 'Going beyond the', accent: 'status quo', colour: 'text-step-2', hoverBox: 'bg-step-2', text: 'We help you think outside your current limitations, and show you how to overcome these.' },
+  { tag: '/improve', lead: 'Finding the right', accent: 'solution', colour: 'text-step-3', hoverBox: 'bg-step-3', text: 'We optimise our solutions in real-time, growing our offering as your business grows.' },
 ];
 ---
 
@@ -34,15 +38,26 @@ const steps = [
     </div>
     {/* Live's phone controls are its track alone, grey with an Indigo bar (#1031, `shots.mjs /` and `colours.mjs --widths=390 /`). */}
     {/* A tapped card glides into view over live's 3s linear (#1055). */}
-    <Slider labelledby="holding-back" tone="dark" look="box" arrows={false} glideOnTap class="min-w-0 lg:col-span-2">
+    {/* From 1024px the slider is off (#1054): live's three cards sit side by side and don't drag. */}
+    <Slider
+      labelledby="holding-back"
+      tone="dark"
+      look="box"
+      arrows={false}
+      glideOnTap
+      options={{ breakpoints: { '(min-width: 1024px)': { active: false } } }}
+      class="min-w-0 lg:col-span-2"
+    >
       {
         steps.map((s, i) => (
-          <SliderItem class="basis-5/6 sm:basis-1/3">
+          <SliderItem class="basis-3/4 sm:basis-2/3 md:basis-1/2 lg:basis-1/3">
             {/* As live's (#1031, `motion.mjs "--select=.swiper-slide:has(h3)" --shots /`): a square card, its words at the
                 bottom, showing only the tag and heading at rest. Hovered, or tapped (live's stays open until something
-                else is tapped), the text opens under the heading over 0.3s ease and the number box fills Indigo with a
-                white number over 0.15s. Keyboard focus shows the same (R2), so each card takes focus, which also moves
-                the slider to it. The text is in the page at rest, read out but not shown, and needs no JavaScript. */}
+                else is tapped), the text opens under the heading over 0.3s ease and the number box fills in the card's
+                own colour with a white number over 0.15s (#1054). At rest the number keeps our AA grey in live's opaque
+                box, where live's is 20% white (R2, the Project Manager's option A on #1054). Keyboard focus shows the
+                same (R2), so each card takes focus, which also moves the slider to it. The text is in the page at rest,
+                read out but not shown, and needs no JavaScript. */}
             <article
               tabindex="0"
               data-component="home-step"
@@ -54,7 +69,7 @@ const steps = [
                 data-step-number
                 class="absolute top-0 right-0 bg-step-number px-3 py-2 text-xl font-medium text-muted-on-dark transition-colors duration-150 group-hover:text-inverse group-focus:text-inverse"
               >
-                <span data-step-fill class="absolute top-0 right-0 size-0 bg-primary transition-all duration-150 group-hover:size-full group-focus:size-full" />
+                <span data-step-fill class:list={['absolute top-0 right-0 size-0 transition-all duration-150 group-hover:size-full group-focus:size-full', s.hoverBox]} />
                 <span class="relative">{String(i + 1).padStart(2, '0')}</span>
               </span>
               <p class="text-sm text-muted-on-dark">{s.tag}</p>
