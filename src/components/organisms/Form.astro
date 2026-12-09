@@ -6,6 +6,8 @@
 //
 //   contact:    the Contact hero's form, on a light surface
 //   newsletter: the newsletter band's form, on Indigo
+//   podcast:    the podcast listing's "Stay in the know" form (#877), on
+//               Indigo like the newsletter's, with no consent checkbox
 //
 // Each label is hidden and the placeholder shows in the field, as on the live
 // site; screen readers still read the label. Errors are white text on a Rose
@@ -27,17 +29,20 @@ import FormField from '../molecules/FormField.astro';
 import LinkedText from '../molecules/LinkedText.astro';
 import { brandButton, buttonFills, buttonTones, focusOutline } from '../lib/button';
 import { errorText, smallText, formTones } from '../lib/form-styles';
-import { contactForm, newsletterForm, formMessages } from '../../data/forms';
+import { contactForm, newsletterForm, podcastForm, formMessages } from '../../data/forms';
+
+const forms = { contact: contactForm, newsletter: newsletterForm, podcast: podcastForm };
 
 interface Props {
-  kind: 'contact' | 'newsletter';
+  kind: keyof typeof forms;
   // Prefixes every id, so one page can show a form more than once.
   idPrefix?: string;
   preview?: 'errors' | 'success';
 }
 const { kind, idPrefix = kind, preview } = Astro.props;
-const form = kind === 'contact' ? contactForm : newsletterForm;
-const indigo = kind === 'newsletter';
+const form = forms[kind];
+const { consent } = form;
+const indigo = kind !== 'contact';
 const id = `${idPrefix}-form`;
 const showErrors = preview === 'errors';
 
@@ -71,38 +76,40 @@ const submitClass = indigo
     }
   </div>
 
-  <div class:list={[!indigo && 'flex flex-col gap-7 sm:flex-row sm:items-start sm:justify-between sm:gap-10']}>
-    <div class:list={[smallText, tone.consent]}>
-      <div class="flex items-center gap-4">
-        <input
-          id={`${idPrefix}-consent`}
-          name={form.consent.name}
-          type="checkbox"
-          value="true"
-          class:list={['size-6 shrink-0', focusOutline, tone.checkbox]}
-        />
-        <label for={`${idPrefix}-consent`}>
-          <LinkedText text={form.consent.label} linkClass={tone.link} />
-        </label>
+  {
+    (consent || !indigo) && (
+      <div class:list={[!indigo && 'flex flex-col gap-7 sm:flex-row sm:items-start sm:justify-between sm:gap-10']}>
+        {consent && (
+          <div class:list={[smallText, tone.consent]}>
+            <div class="flex items-center gap-4">
+              <input
+                id={`${idPrefix}-consent`}
+                name={consent.name}
+                type="checkbox"
+                value="true"
+                class:list={['size-6 shrink-0', focusOutline, tone.checkbox]}
+              />
+              <label for={`${idPrefix}-consent`}>
+                <LinkedText text={consent.label} linkClass={tone.link} />
+              </label>
+            </div>
+            <div class:list={['mt-3 grid gap-1', !indigo && 'ps-10']}>
+              {consent.notes.map((note) => (
+                <p>
+                  <LinkedText text={note} linkClass={tone.link} />
+                </p>
+              ))}
+            </div>
+          </div>
+        )}
+        {!indigo && (
+          <Button type="submit" disabled data-form-submit class:list={[brandButton, focusOutline, submitClass]}>
+            {form.submitLabel}
+          </Button>
+        )}
       </div>
-      <div class:list={['mt-3 grid gap-1', !indigo && 'ps-10']}>
-        {
-          form.consent.notes.map((note) => (
-            <p>
-              <LinkedText text={note} linkClass={tone.link} />
-            </p>
-          ))
-        }
-      </div>
-    </div>
-    {
-      !indigo && (
-        <Button type="submit" disabled data-form-submit class:list={[brandButton, focusOutline, submitClass]}>
-          {form.submitLabel}
-        </Button>
-      )
-    }
-  </div>
+    )
+  }
 
   <p data-form-summary hidden={!showErrors} class:list={[errorText, tone.error]}>{formMessages.summary}</p>
 </form>
