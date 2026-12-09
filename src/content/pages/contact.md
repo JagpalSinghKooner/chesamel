@@ -7,7 +7,7 @@
 title: Get in touch
 hero:
   title: Get in touch
-  subtitle: Curious about working with us? We'd love to chat.
+  subtitle: Curious about working with us? We’d love to chat.
   space: { top: hero-tall, bottom: article }
 sections:
   - type: offices
