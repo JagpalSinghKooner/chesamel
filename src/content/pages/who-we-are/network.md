@@ -23,7 +23,7 @@ sections:
     tone: light
   - type: joinUs
     heading: + Join us
-    text: Looking for your next opportunity? We're always looking for talented people to join our expert collective.
+    text: Looking for your next opportunity? We’re always looking for talented people to join our expert collective.
     members: [christina-germino, olivia-bennett, izaac-nicholas-chong]
     links:
       - { label: Our Team, href: /who-we-are/our-team/, tone: light }
