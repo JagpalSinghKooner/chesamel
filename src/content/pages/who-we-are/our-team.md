@@ -1,7 +1,7 @@
 ---
 # Migrated by hand from the live page; `npm run import` doesn't touch it.
 # The people come from src/content/team/.
-title: Our Team
+title: Our team
 hero:
   title: Our Team
   subtitle: Meet our incredibly talented people
