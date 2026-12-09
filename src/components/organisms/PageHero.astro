@@ -77,7 +77,22 @@ const hasAside = Astro.slots.has('aside');
     <div class="max-w-4xl">
       {eyebrow && <p class="font-subheading">{eyebrow}</p>}
       <Heading level={headingLevel} id={headingId} class:list={[heroTitle, eyebrow && 'mt-3', indigo ? 'text-inverse' : accent && 'text-hero-title']}>{title}</Heading>
-      {subtitle && <p class={cn(looks.subheading, 'mt-6 text-xl lg:text-2xl', indigo && 'text-inverse')}>{subtitle}</p>}
+      {
+        subtitle && (
+          <p
+            data-hero-subtitle
+            class={
+              indigo
+                ? cn(looks.subheading, 'mt-6 text-xl text-inverse lg:text-2xl')
+                : // A light hero's subtitle is live's grey body text, as the
+                  // details under it (Contact, an Industry; #1070): our AA `body`.
+                  'mt-6 text-sm font-medium text-body lg:text-xl'
+            }
+          >
+            {subtitle}
+          </p>
+        )
+      }
       {paragraphs.map((p, i) => <p class:list={[i === 0 ? 'mt-6 text-lg lg:text-xl' : 'mt-4', 'max-w-3xl']}>{p}</p>)}
       {details.length > 0 && <p class:list={['font-subheading mt-6 flex flex-wrap gap-x-6 gap-y-2', !indigo && 'text-body']}>{details.map((d) => <span>{d}</span>)}</p>}
       {
