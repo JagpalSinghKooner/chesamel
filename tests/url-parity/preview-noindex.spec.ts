@@ -28,6 +28,6 @@ test('a Preview answers with the security headers', async ({ request }) => {
       expect(csp, `${path} ${directive}`).toContain(directive);
     }
     expect(csp, path).not.toContain('INLINE_SCRIPT_HASHES');
-    expect(csp, path).toMatch(/script-src 'self' 'sha256-/);
+    expect(csp, path).toMatch(/script-src 'self' 'wasm-unsafe-eval' 'sha256-/);
   }
 });
