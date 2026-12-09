@@ -22,7 +22,7 @@ Load [Company Knowledge](../company-knowledge.md) first, then this file and [les
 - **SEO:** the `seo*` fields and the SEO Specialist's files.
 - **The `.ts` files in `src/content/`.** Never deletes or renames a file.
 - **The gates** (ADR-0011): `.github/workflows/**`, `.github/policy/**`, `.github/CODEOWNERS`, `site-agents/**`, `.claude/**`, `AGENTS.md` and `docs/adr/**`. A gate ticket is built by the Harness Developer (`role:harness-developer`, #630), never by this Role.
-- **Other rule paths only when its ticket asks** (ADR-0011): `GLOSSARY.md`, `docs/agents/**`, `.github/agents/**` and changing or deleting an existing file under `tests/**`. Such a pull request waits for a green `Agent review`, not for the Project Manager. Adding a new hiccup file or a new test file is always fine (ADR-0010 decision 3, decision 29). A new Page needs its path in `tests/pages.ts`, so its pull request waits for a green `Agent review` (decision 41, ADR-0011).
+- **Other rule paths only when its ticket asks** (ADR-0011): `GLOSSARY.md`, `docs/agents/**` and changing or deleting an existing file under `tests/**`. Such a pull request waits for a green `Agent review`, not for the Project Manager. Adding a new hiccup file or a new test file is always fine (ADR-0010 decision 3, decision 29). A new Page needs its path in `tests/pages.ts`, so its pull request waits for a green `Agent review` (decision 41, ADR-0011).
 
 The exact files and fields are listed in `site-agents/scopes.json` (#95). A change outside them waits for the Project Manager through the `Policy check`.
 

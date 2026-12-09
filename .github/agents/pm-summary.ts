@@ -1,6 +1,7 @@
 // #658 (ADR-0014 decision 3): a Harness Developer pull request that waits for
 // the Project Manager, because it touches a guardrail (PM_ONLY_PATHS: the
-// gates, page deletion, URLs and redirects, forms and HubSpot), starts its
+// gates, code that runs with secrets and the dependency files since #1160,
+// page deletion, URLs and redirects, forms and HubSpot), starts its
 // body with `## For the Project Manager`: two or three plain sentences on what
 // it changes for them and what could go wrong. review-context.ts adds what
 // this finds to the Reviewer's prompt; the Reviewer judges it is plain.

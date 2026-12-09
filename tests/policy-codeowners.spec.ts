@@ -6,7 +6,8 @@ import { PM_ONLY_PATHS } from '../.github/policy/policy.ts';
 // requires a code-owner review, so whatever .github/CODEOWNERS owns waits for
 // the Project Manager even when the `Policy check` lets a green `Agent review`
 // clear it. CODEOWNERS therefore lists exactly the Project Manager's list
-// (PM_ONLY_PATHS: the gates, URLs and redirects, forms and HubSpot), no more
+// (PM_ONLY_PATHS: the gates, the Slack relay, code that runs with secrets and
+// the dependency files since #1160, URLs and redirects, forms and HubSpot), no more
 // and no less. Page deletion is a status, not a path, so only the `Policy
 // check` enforces it.
 
@@ -49,10 +50,17 @@ test.describe('CODEOWNERS follows the Policy check (#642)', () => {
     }
   });
 
-  test('design tokens, GLOSSARY.md, docs/agents and .github/agents are owned by no one', () => {
+  test('design tokens, GLOSSARY.md, docs/agents and the rest of .github are owned by no one', () => {
     const patterns = codeowners.map((c) => c.pattern);
-    for (const p of ['src/styles/theme.css', 'src/data/theme.ts', 'src/design-system/colours.ts', 'GLOSSARY.md', 'docs/agents/**', '.github/**', '.github/agents/**']) {
+    for (const p of ['src/styles/theme.css', 'src/data/theme.ts', 'src/design-system/colours.ts', 'GLOSSARY.md', 'docs/agents/**', '.github/**', '.github/ISSUE_TEMPLATE/**']) {
       expect(patterns, p).not.toContain(p);
+    }
+  });
+
+  test('#1160: code that runs with secrets and the dependency files are on both lists', () => {
+    for (const p of ['.github/agents/**', '.github/actions/**', 'scripts/**', 'package.json', 'package-lock.json', '.node-version']) {
+      expect(PM_ONLY_PATHS, p).toContain(p);
+      expect(codeowners.map((c) => c.pattern), p).toContain(p);
     }
   });
 });

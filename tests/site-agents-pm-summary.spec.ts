@@ -16,9 +16,12 @@ test('the heading is exactly as the ADR names it', () => {
 });
 
 test('guardrails are the Project Manager list, found by file and by a rename', () => {
-  expect(guardrailFiles([f('scripts/x.mjs'), f('.github/agents/engine.ts'), f('docs/agents/handoff.md'), f('tests/site-agents-x.spec.ts')])).toEqual([]);
-  expect(guardrailFiles([f('.github/workflows/x.yml'), f('scripts/x.mjs'), f('AGENTS.md')])).toEqual(['.github/workflows/x.yml', 'AGENTS.md']);
-  expect(guardrailFiles([f('scripts/y.mjs', 'renamed', 'site-agents/x.md')])).toEqual(['scripts/y.mjs']);
+  expect(guardrailFiles([f('.github/ISSUE_TEMPLATE/x.md'), f('docs/agents/handoff.md'), f('tests/site-agents-x.spec.ts')])).toEqual([]);
+  expect(guardrailFiles([f('.github/workflows/x.yml'), f('docs/agents/handoff.md'), f('AGENTS.md')])).toEqual(['.github/workflows/x.yml', 'AGENTS.md']);
+  expect(guardrailFiles([f('docs/agents/y.md', 'renamed', 'site-agents/x.md')])).toEqual(['docs/agents/y.md']);
+  // #1160 (ADR-0019 decision 5): code that runs with secrets and the dependency files.
+  const secretCode = ['.github/agents/engine.ts', '.github/actions/api-budget/budget.mjs', 'scripts/x.mjs', 'package.json', 'package-lock.json', '.node-version'];
+  expect(guardrailFiles(secretCode.map((p) => f(p)))).toEqual(secretCode);
 });
 
 test('the section must come first, under its heading, with text in it', () => {
@@ -32,7 +35,8 @@ test('the section must come first, under its heading, with text in it', () => {
 
 test('the Reviewer section: only a Harness Developer pull request touching a guardrail needs it', () => {
   expect(pmSummarySection('developer', [f('.github/workflows/x.yml')], 'Ticket: #700')).toBeNull();
-  expect(pmSummarySection('harness-developer', [f('scripts/x.mjs')], 'Ticket: #700')).toBeNull();
+  expect(pmSummarySection('harness-developer', [f('docs/agents/handoff.md')], 'Ticket: #700')).toBeNull();
+  expect(pmSummarySection('harness-developer', [f('scripts/x.mjs')], 'Ticket: #700')).toMatch(/no `## For the Project Manager` section/);
   const ok = pmSummarySection('harness-developer', [f('.github/workflows/x.yml')], GOOD)!;
   expect(ok).toContain('### For the Project Manager (#658, ADR-0014)');
   expect(ok).toContain('`.github/workflows/x.yml`');
