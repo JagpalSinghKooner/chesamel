@@ -14,9 +14,10 @@ import { spaceSteps } from '../lib/space-steps';
 import { cardIconNames } from '../design-system/card-icons';
 
 // A button. `tone` copies live where a Section's buttons differ from the
-// usual (src/components/lib/button.ts, linkTones). `arrow: none` drops the ↗
-// where live's button has none (Systango's "Read more", #1064).
-const link = z.object({ label: text, href: text, tone: z.enum(['cta', 'primary', 'dark', 'light', 'outline', 'outline-muted', 'partner']).optional(), arrow: z.enum(['none']).optional() });
+// usual (src/components/lib/button.ts, linkTones). `icon: none` drops the ↗
+// where live's button has none (Systango's "Read more", #1064): `icon` is a
+// design field on the Developer's list in site-agents/scopes.json.
+const link = z.object({ label: text, href: text, tone: z.enum(['cta', 'primary', 'dark', 'light', 'outline', 'outline-muted', 'partner']).optional(), icon: z.enum(['none']).optional() });
 const heading = { eyebrow: text.optional(), heading: text };
 
 // Every Section may set its vertical padding, a step from
