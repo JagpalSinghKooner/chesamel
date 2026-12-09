@@ -1,7 +1,7 @@
 name: Harness Developer
 
 # The Harness Developer works one gate ticket (#630, ADR-0013 decision 1):
-# the workflows, the Policy check, CODEOWNERS, the Role folders, .claude/,
+# the workflows, the Policy check, the Role folders, .claude/,
 # AGENTS.md and the engine's scripts, docs and tests. The same safety rules as
 # role-developer.yml, which this copies; its run rules
 # (.github/agents/run-harness-developer.md) and tools (harnessDeveloperTools in

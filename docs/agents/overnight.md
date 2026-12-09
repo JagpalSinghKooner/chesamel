@@ -25,11 +25,11 @@ It is for local windows the Project Manager opens: the one local window building
 5. **Watch it for stalls.** A watcher on the Workflow's transcript folder that speaks up after 20 minutes without a write, with a timeout. Answer the build's open questions only if the Project Manager has delegated them by name, record each answer in the ticket as "answered on the Project Manager's behalf", and run a short follow-up Workflow to apply them.
 6. **Push.**
    - No `.github/workflows/` change: push as `chesamel-bot` and open the pull request with `Ticket: #<n>` and no closing keyword. Check that `closingIssuesReferences` is empty.
-   - A workflow change: it waits for the Project Manager's Keychain (`bot-token.mjs --maintainer`). When the Project Manager is at the Mac, mint the token straight away, so one sitting allows every window's push.
+   - A workflow change: never pushed from the Mac. The ticket goes to the Harness Developer on GitHub Actions (ADR-0018 decision 7).
 7. **Get it reviewed and approved.** Wait for `Agent review` to pass on the head, with every other check green. The Workflow allows one fix round: if its final review still sends the work back, or `Agent review` does, fix it in the window (a new commit, never a force-push), and a new head needs a fresh `Agent review` and approval.
 8. **Merge.** The local window (`local-windows.md`, ADR-0011 decision 7, ADR-0013) approves and merges its own pull request in Chrome from the Project Manager's account once `Agent review` and every other check are green. Any other window merges only when the Project Manager tells it to, in its chat. Either way, merge in the agreed order (squash, `--match-head-commit`), only when GitHub shows no open `production-red` issue and a green `Policy check`. Without that go-ahead, leave the merge to them.
 9. **After the merge:** post the handoff yourself (step "Handoffs" below), tick the criteria met with a link each, raise every follow-up as a ticket, and remove your worktrees and branches.
-10. **Report** to the Project Manager in plain words: what merged (links), what waits for their approval or Keychain, the questions answered on their behalf, every open question, and the follow-up tickets.
+10. **Report** to the Project Manager in plain words: what merged (links), what waits for their approval, the questions answered on their behalf, every open question, and the follow-up tickets.
 
 ## The protocol between windows
 

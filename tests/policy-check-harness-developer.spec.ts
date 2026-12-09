@@ -39,7 +39,7 @@ const CLEARS: [string, ChangedFile[]][] = [
 ];
 
 // The guardrails: still the Project Manager's, whatever the Role.
-const GUARDRAILS = ['.github/workflows/x.yml', '.github/policy/policy.ts', '.github/CODEOWNERS', 'site-agents/scopes.json', '.claude/settings.json', 'AGENTS.md'];
+const GUARDRAILS = ['.github/workflows/x.yml', '.github/policy/policy.ts', 'site-agents/scopes.json', '.claude/settings.json', 'AGENTS.md'];
 
 test('PM_ONLY_ROLES is gone: no Role waits for the Project Manager whatever it changes (ADR-0014)', () => {
   expect('PM_ONLY_ROLES' in policy).toBe(false);
@@ -105,7 +105,6 @@ test('harness developer scope: the gates, the engine and its tests; never the si
   const own = [
     file('.github/workflows/role-x.yml'),
     file('.github/policy/policy.ts'),
-    file('.github/CODEOWNERS'),
     file('site-agents/scopes.json'),
     file('.claude/settings.json'),
     file('AGENTS.md'),

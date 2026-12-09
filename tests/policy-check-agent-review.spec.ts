@@ -66,7 +66,6 @@ const CLEARED: [string, Partial<PolicyInput>][] = [
 const PM_LIST: [string, ChangedFile][] = [
   ['a workflow', file('.github/workflows/ci.yml')],
   ['the policy script', file('.github/policy/policy.ts')],
-  ['CODEOWNERS', file('.github/CODEOWNERS')],
   ['a Role file', file('site-agents/developer/role.md')],
   ['scopes.json', file('site-agents/scopes.json')],
   ['a hook', file('.claude/hooks/no-ai-attribution.sh')],
@@ -158,7 +157,7 @@ test.describe('a green Agent review clears waits outside the Project Manager\'s 
   });
 
   test('the Project Manager\'s list is the ticket\'s gates, URLs and redirects, and forms and HubSpot', () => {
-    expect(PM_ONLY_PATHS.slice(0, 7)).toEqual(['.github/workflows/**', '.github/policy/**', '.github/CODEOWNERS', 'site-agents/**', '.claude/**', 'AGENTS.md', 'docs/adr/**']);
+    expect(PM_ONLY_PATHS.slice(0, 6)).toEqual(['.github/workflows/**', '.github/policy/**', 'site-agents/**', '.claude/**', 'AGENTS.md', 'docs/adr/**']);
     expect(PM_ONLY_PATHS).not.toContain('GLOSSARY.md');
     expect(PM_ONLY_PATHS).not.toContain('docs/agents/**');
     expect(PM_ONLY_PATHS).not.toContain('src/styles/theme.css');

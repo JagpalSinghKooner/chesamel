@@ -211,7 +211,6 @@ export const PM_ONLY_PATHS: string[] = [
   // The gates
   '.github/workflows/**',
   '.github/policy/**',
-  '.github/CODEOWNERS',
   'site-agents/**',
   '.claude/**',
   'AGENTS.md',
