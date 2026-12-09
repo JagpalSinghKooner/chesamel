@@ -32,7 +32,11 @@ const { base, last } = Astro.props;
     if (live.pillar) query.set('pillar', live.pillar.split(',')[0]);
     if (live.industry) query.set('industry', live.industry.split(',')[0]);
     const n = Math.max(parseInt(live.pages ?? '1', 10) || 1, 1);
-    let path = location.pathname;
+    // Built from `base`, never from the address as typed: `//host/…` would
+    // otherwise send the visitor to another site (#1186). Only the listing's
+    // own `page/N/` is kept from the address.
+    const rest = location.pathname.startsWith(base) ? location.pathname.slice(base.length) : '';
+    let path = base + (/^page\/\d+\/?$/.test(rest) ? rest : '');
     if (live.pillar || live.industry) {
       // A page of the filtered matches; FilteredListing keeps it in range.
       if (live.pages !== null) path = base;

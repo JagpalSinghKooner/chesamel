@@ -23,8 +23,9 @@
 // #430 (ADR-0011): a green `Agent review` on the head commit, with every
 // other check green, clears every approval-only wait except the Project
 // Manager's list (PM_ONLY_PATHS, page deletion and renames). So design tokens,
-// changed tests, GLOSSARY.md, docs/agents/**, .github/agents/** and Role
-// scope wait for the review, not for the Project Manager. Production-red is
+// changed tests, GLOSSARY.md, docs/agents/** and Role scope wait for the
+// review, not for the Project Manager (.github/agents/** moved onto their
+// list with #1160). Production-red is
 // never cleared by a review.
 //
 // #658 (ADR-0014, amending ADR-0013 decision 1): a Harness Developer pull
@@ -194,6 +195,13 @@ const RISKY_PATHS: string[] = [
   'docs/agents/**',
   // The Slack relay, the front door (#863, ADR-0016 decision 4)
   'worker/**',
+  // Code that runs with secrets outside .github/ (.github/agents/** and
+  // .github/actions/** are under .github/** above), and the dependency files
+  // it installs from (#1160, ADR-0019 decision 5)
+  'scripts/**',
+  'package.json',
+  'package-lock.json',
+  '.node-version',
 ];
 
 // ADR-0010 decision 3 (#173): a new file here doesn't wait. Changing, renaming
@@ -204,9 +212,10 @@ export const NEW_FILE_PATHS: string[] = ['docs/agents/hiccups/*.md'];
 const GLOBAL_CSS = 'src/styles/global.css';
 
 // #430 Q3 (ADR-0011): what still waits for the Project Manager after a green
-// `Agent review`. The gates, the Slack relay (worker/**, #863), URLs and
-// redirects, and forms and HubSpot, plus
-// a deleted or renamed page or content file (riskyReason's own reasons).
+// `Agent review`. The gates, the Slack relay (worker/**, #863), code that runs
+// with secrets and the dependency files (#1160), URLs and redirects, and forms
+// and HubSpot, plus a deleted or renamed page or content file (riskyReason's
+// own reasons). Every entry is on RISKY_PATHS too, or it would never wait.
 export const PM_ONLY_PATHS: string[] = [
   // The gates
   '.github/workflows/**',
@@ -217,6 +226,16 @@ export const PM_ONLY_PATHS: string[] = [
   'docs/adr/**',
   // The Slack relay, the front door (#863, ADR-0016 decision 4)
   'worker/**',
+  // Code that runs with secrets: privileged jobs run it with the App tokens,
+  // the maintainer key, the Slack token and the Cloudflare token, and
+  // scripts/bot-token.mjs runs on the Mac. And the dependency files it
+  // installs from (#1160, ADR-0019 decision 5).
+  '.github/agents/**',
+  '.github/actions/**',
+  'scripts/**',
+  'package.json',
+  'package-lock.json',
+  '.node-version',
   // URL or redirect changes
   'public/_redirects',
   'public/_headers',
@@ -417,7 +436,7 @@ export function evaluate(input: PolicyInput): PolicyResult {
     failures.push({
       rule: 'risky-path',
       message:
-        "Touches a path on the Project Manager's list (a gate, a deleted or renamed page, URLs and redirects, or forms and HubSpot) and waits for their Approve on its item in #web-pm, or their approving review, on the current head commit (ADR-0018). A green `Agent review` doesn't clear it." +
+        "Touches a path on the Project Manager's list (a gate, code that runs with secrets, a dependency file, a deleted or renamed page, URLs and redirects, or forms and HubSpot) and waits for their Approve on its item in #web-pm, or their approving review, on the current head commit (ADR-0018). A green `Agent review` doesn't clear it." +
         (input.lessons && !input.lessons.answered
           ? ` A Lesson pull request also merges by itself once every Lesson has their answer in #web-pm, with only Lessons and Diary entries changed (ADR-0018 decision 5, #1048); this one waits because ${input.lessons.why}.`
           : ''),

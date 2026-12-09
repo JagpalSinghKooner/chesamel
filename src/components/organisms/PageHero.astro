@@ -8,9 +8,11 @@
 //   light:  Pillars, Services and Contact. Pillars and Services
 //           pass their `accent`: the rings and the last button take it, as
 //           live's pink, blue and orange (ADR-0006).
+//   light and `solid`: an Industry, live's black title and solid Indigo
+//           rings at full strength, as an open role's hero (#1143).
 //
 // Props: `title`, `eyebrow`, `subtitle`, `paragraphs`, `details`, `links`
-// (the buttons), `tone`, `accent`, `space` (its padding: live's
+// (the buttons), `tone`, `accent`, `solid`, `space` (its padding: live's
 // 200px top, less the header, and 64px foot by default), `headingLevel` (1 by
 // default) and `id`. The default slot follows the text (Contact's details);
 // the `aside` slot sits beside the text from 1024px.
@@ -38,15 +40,21 @@ interface Props {
   tone?: 'brand' | 'light';
   // Light tone only: the Pillar accent of a Pillar or Service.
   accent?: PillarAccent;
+  // Light tone only, with no accent: a black title and solid Indigo rings.
+  solid?: boolean;
   space?: Spacing;
   // 1 on a page; lower where the hero is shown as a sample.
   headingLevel?: HeadingLevel;
   // Keeps the heading's id unique when a page shows more than one hero.
   id?: string;
 }
-const { title, eyebrow, subtitle, paragraphs = [], details = [], links = [], tone = 'brand', accent, space = { top: 'hero', bottom: 'hero-foot' }, headingLevel = 1, id = 'page-hero' } = Astro.props;
+const { title, eyebrow, subtitle, paragraphs = [], details = [], links = [], tone = 'brand', accent, solid: solidProp = false, space = { top: 'hero', bottom: 'hero-foot' }, headingLevel = 1, id = 'page-hero' } = Astro.props;
 const headingId = `${id}-heading`;
 const indigo = tone === 'brand';
+// An Industry's light hero (#1143): live's black title (0,0,0) and its rings
+// in Indigo at full strength, the open role's colours (`role-title`,
+// `rings-on-role`).
+const solid = !indigo && !accent && solidProp;
 // The buttons' tones: one stands out (`lead`, first or last) and the rest share a tone.
 const buttonTones = {
   // An Indigo hero: an outline button, then dark ones.
@@ -72,12 +80,27 @@ const hasAside = Astro.slots.has('aside');
   data-component="page-hero"
   data-tone={tone}
 >
-  <BrandmarkRings on={indigo ? 'brand' : 'light'} accent={indigo ? undefined : accent} class:list={[heroRings, 'opacity-90']} />
+  <BrandmarkRings on={indigo ? 'brand' : solid ? 'role' : 'light'} accent={indigo ? undefined : accent} class:list={[heroRings, !solid && 'opacity-90']} />
   <Container class:list={[hasAside && 'lg:grid lg:grid-cols-2 lg:items-center lg:gap-4']}>
     <div class="max-w-4xl">
       {eyebrow && <p class="font-subheading">{eyebrow}</p>}
-      <Heading level={headingLevel} id={headingId} class:list={[heroTitle, eyebrow && 'mt-3', indigo ? 'text-inverse' : accent && 'text-hero-title']}>{title}</Heading>
-      {subtitle && <p class={cn(looks.subheading, 'mt-6 text-xl lg:text-2xl', indigo && 'text-inverse')}>{subtitle}</p>}
+      <Heading level={headingLevel} id={headingId} class:list={[heroTitle, eyebrow && 'mt-3', indigo ? 'text-inverse' : accent ? 'text-hero-title' : solid && 'text-role-title']}>{title}</Heading>
+      {
+        subtitle && (
+          <p
+            data-hero-subtitle
+            class={
+              indigo
+                ? cn(looks.subheading, 'mt-6 text-xl text-inverse lg:text-2xl')
+                : // A light hero's subtitle is live's grey body text, as the
+                  // details under it (Contact, an Industry; #1070): our AA `body`.
+                  'mt-6 text-sm font-medium text-body lg:text-xl'
+            }
+          >
+            {subtitle}
+          </p>
+        )
+      }
       {paragraphs.map((p, i) => <p class:list={[i === 0 ? 'mt-6 text-lg lg:text-xl' : 'mt-4', 'max-w-3xl']}>{p}</p>)}
       {details.length > 0 && <p class:list={['font-subheading mt-6 flex flex-wrap gap-x-6 gap-y-2', !indigo && 'text-body']}>{details.map((d) => <span>{d}</span>)}</p>}
       {

@@ -2,7 +2,7 @@
 
 Ticket #1046, ADR-0018 decision 3 (decided by the Project Manager on 8 Dec 2026), amending ADR-0016 decision 15.
 
-The Project Manager's **Approve** press in `#web-pm` counts as their approval for their own list too. Their list is `PM_ONLY_PATHS` in `.github/policy/policy.ts`: the gates, the Slack relay (`worker/**`), URLs and redirects, and forms and HubSpot, plus a deleted or renamed page or content file. So they never need GitHub on a laptop to approve a pull request.
+The Project Manager's **Approve** press in `#web-pm` counts as their approval for their own list too. Their list is `PM_ONLY_PATHS` in `.github/policy/policy.ts`: the gates, the Slack relay (`worker/**`), code that runs with secrets and the dependency files (#1160), URLs and redirects, and forms and HubSpot, plus a deleted or renamed page or content file. So they never need GitHub on a laptop to approve a pull request.
 
 ## The rule
 

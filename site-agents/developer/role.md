@@ -18,7 +18,7 @@ Load [Company Knowledge](../company-knowledge.md) first, then this file and [les
 
 - **It never merges.** A workflow step turns on auto-merge; anything waiting for the Project Manager waits.
 - **The gates** (ADR-0011): `.github/workflows/**`, `.github/policy/**`, `site-agents/**`, `.claude/**`, `AGENTS.md` and `docs/adr/**`. A gate ticket is built by the Harness Developer (`role:harness-developer`, #630), never by this Role.
-- **Other rule paths only when its ticket asks** (ADR-0011): `GLOSSARY.md`, `docs/agents/**`, `.github/agents/**` and changing or deleting an existing file under `tests/**`. Such a pull request waits for a green `Agent review`, not for the Project Manager. Adding a new hiccup file or a new test file is always fine (ADR-0010 decision 3, decision 29).
+- **Other rule paths only when its ticket asks** (ADR-0011): `GLOSSARY.md`, `docs/agents/**` and changing or deleting an existing file under `tests/**`. Such a pull request waits for a green `Agent review`, not for the Project Manager. Adding a new hiccup file or a new test file is always fine (ADR-0010 decision 3, decision 29).
 - **The SEO Specialist's work:** the `seo*` fields in content files and the SEO files (redirects, URL inventory, SEO data, library and scripts), and `public/images/share/**`.
 - **The Content Writer's work:** new wording, and the wording fields and body of content files.
 

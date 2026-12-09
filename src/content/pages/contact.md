@@ -4,10 +4,10 @@
 # src/components/Form.astro, and the email, phones and social links under the
 # title are src/data/site.ts's (ContactDetails), both placed by
 # src/layouts/SectionsPage.astro.
-title: Get in touch
+title: Contact Us
 hero:
   title: Get in touch
-  subtitle: Curious about working with us? We'd love to chat.
+  subtitle: Curious about working with us? We’d love to chat.
   space: { top: hero-tall, bottom: article }
 sections:
   - type: offices

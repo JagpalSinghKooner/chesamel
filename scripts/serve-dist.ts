@@ -1,6 +1,6 @@
 // Serves the built site the way Cloudflare Pages does, so local tests see the
-// same answers as a Preview: _redirects, /x to /x/, and 404.html for unknown
-// addresses. `astro preview` does none of these.
+// same answers as a Preview: _redirects, _headers' path rules (#1178), /x to
+// /x/, and 404.html for unknown addresses. `astro preview` does none of these.
 // Run: node scripts/serve-dist.ts [port]
 
 import { createServer } from 'node:http';
@@ -38,6 +38,52 @@ function matchRedirect(from: string, path: string): string | null {
   const escaped = from.split('*').map((part) => part.replace(/[.+?^${}()|[\]\\]/g, '\\$&'));
   const match = new RegExp(`^${escaped.join('(.*)')}$`).exec(path);
   return match ? (match[1] ?? '') : null;
+}
+
+export interface HeaderRule {
+  pattern: string;
+  headers: [string, string][];
+}
+
+// A _headers file's rules (#1178): an address line, then its indented
+// `Name: value` lines. A rule for a full URL (https://…) is kept but never
+// matches a path, as the local server has no host to match it against.
+export function parseHeaders(text: string): HeaderRule[] {
+  const rules: HeaderRule[] = [];
+  for (const line of text.split('\n')) {
+    if (!line.trim() || line.trim().startsWith('#')) continue;
+    if (!/^\s/.test(line)) {
+      rules.push({ pattern: line.trim(), headers: [] });
+      continue;
+    }
+    const rule = rules.at(-1);
+    const colon = line.indexOf(':');
+    if (!rule || colon < 0) throw new Error(`Not a header line under an address in _headers: ${line}`);
+    rule.headers.push([line.slice(0, colon).trim(), line.slice(colon + 1).trim()]);
+  }
+  return rules;
+}
+
+// The headers Cloudflare Pages adds to a file served at `pathname`: every
+// matching rule's, in file order. A * matches anything, / included; a
+// :placeholder one path segment.
+export function headersFor(pathname: string, rules: HeaderRule[]): [string, string][] {
+  let path = pathname;
+  try {
+    path = decodeURI(pathname);
+  } catch {
+    // A malformed percent-encoding is matched as written.
+  }
+  return rules
+    .filter(({ pattern }) => {
+      if (!pattern.startsWith('/')) return false;
+      const source = pattern
+        .split(/(\*|:[A-Za-z]\w*)/)
+        .map((part) => (part === '*' ? '.*' : part.startsWith(':') ? '[^/]+' : part.replace(/[.+?^${}()|[\]\\]/g, '\\$&')))
+        .join('');
+      return new RegExp(`^${source}$`).test(path);
+    })
+    .flatMap(({ headers }) => headers);
 }
 
 export function route(
@@ -85,6 +131,8 @@ const TYPES: Record<string, string> = {
 
 function serve(dir: string, port: number) {
   const redirectsFile = join(dir, '_redirects');
+  const headersFile = join(dir, '_headers');
+  const headerRules = existsSync(headersFile) ? parseHeaders(readFileSync(headersFile, 'utf8')) : [];
   const site = {
     redirects: existsSync(redirectsFile) ? parseRedirects(readFileSync(redirectsFile, 'utf8')) : [],
     exists: (file: string) => {
@@ -106,7 +154,9 @@ function serve(dir: string, port: number) {
       return;
     }
     const type = TYPES[extname(answer.file).slice(1).toLowerCase()] ?? 'application/octet-stream';
-    res.writeHead(answer.status, { 'content-type': type }).end(readFileSync(join(dir, answer.file)));
+    // Cloudflare adds _headers to the files it serves, not to _redirects' answers.
+    const extra = headersFor(url.pathname, headerRules);
+    res.writeHead(answer.status, [['content-type', type], ...extra].flat()).end(readFileSync(join(dir, answer.file)));
   }).listen(port, () => console.log(`Serving ${dir} like Cloudflare Pages on http://localhost:${port}`));
 }
 

@@ -40,6 +40,8 @@ Before starting, the window runs `ListAgents`: a second local window on Chesamel
 
 A local window never pushes workflow files from the Mac. A ticket that changes `.github/workflows/**` goes to the Harness Developer on GitHub Actions, whose push step checks the branch's workflow permissions and pushes it with `chesamel-maintainer`'s key from the `agents` environment (#630). This replaces ADR-0017 decision 4's Keychain-prompt route.
 
+chesamel-bot's Mac key lives in its own keychain, `chesamel-bot.keychain-db` (#1169, ADR-0019 decision 8): the Mac asks the Project Manager for its password the first time a window mints a token, then it stays open while they work and locks itself after 30 minutes idle and when the Mac sleeps, so with no one at the Mac nothing can mint `chesamel-bot` silently. The reader key stays in the login keychain: it can only read.
+
 ## Agents first (Q8)
 
 The window starts a ticket only when fewer than 3 tickets carry `in-progress` and none is waiting on the usage limit (#322): no `usage-limit-wait.yml` run queued or in progress.

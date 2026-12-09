@@ -22,6 +22,12 @@ test.describe('no CODEOWNERS: the Policy check is the one list (#1049)', () => {
     for (const g of GATES) expect(PM_ONLY_PATHS, g).toContain(g);
   });
 
+  test('#1160: code that runs with secrets and the dependency files are on PM_ONLY_PATHS', () => {
+    for (const p of ['.github/agents/**', '.github/actions/**', 'scripts/**', 'package.json', 'package-lock.json', '.node-version']) {
+      expect(PM_ONLY_PATHS, p).toContain(p);
+    }
+  });
+
   test("no Role's scope names CODEOWNERS", () => {
     expect(readFileSync('site-agents/scopes.json', 'utf8')).not.toContain('CODEOWNERS');
   });

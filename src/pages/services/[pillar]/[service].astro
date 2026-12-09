@@ -2,6 +2,7 @@
 // Service pages at their original addresses, /services/<pillar>/<service>/.
 import SectionsPage from '../../../layouts/SectionsPage.astro';
 import { getPillars, getServices, pillarAddress, type Service } from '../../../content/pages';
+import { serviceParents } from '../../../data/service-trails';
 
 export async function getStaticPaths() {
   const pillars = await getPillars();
@@ -12,9 +13,8 @@ export async function getStaticPaths() {
 }
 
 const { service, pillar } = Astro.props as { service: Service; pillar: Awaited<ReturnType<typeof getPillars>>[number] };
+// Its Pillar, unless live shows another step there (#1092).
+const parent = serviceParents[service.id] ?? { label: pillar.data.title, href: pillarAddress(pillar) };
 ---
 
-<SectionsPage
-  entry={service}
-  trail={[{ label: 'Home', href: '/' }, { label: 'What We Do', href: '/what-we-do/' }, { label: pillar.data.title, href: pillarAddress(pillar) }]}
-/>
+<SectionsPage entry={service} trail={[{ label: 'Home', href: '/' }, { label: 'What We Do', href: '/what-we-do/' }, parent]} />

@@ -1,7 +1,8 @@
 // #430 (ADR-0011): a green `Agent review` on the head commit, with every other
 // check green, clears the `Policy check`'s approval-only waits, except the
-// Project Manager's list: the gates, a deleted or renamed page, URLs and
-// redirects, and forms and HubSpot. Production-red is never cleared by it.
+// Project Manager's list: the gates, code that runs with secrets and the
+// dependency files (#1160), a deleted or renamed page, URLs and redirects, and
+// forms and HubSpot. Production-red is never cleared by it.
 
 import { test, expect } from '@playwright/test';
 import { readFileSync } from 'node:fs';
@@ -55,8 +56,6 @@ const CLEARED: [string, Partial<PolicyInput>][] = [
   ['the agent docs', { files: [file('docs/agents/handoff.md')] }],
   ['a changed hiccup file', { files: [file('docs/agents/hiccups/2026-12-01-131-session-name.md')] }],
   ['the glossary', { files: [file('GLOSSARY.md')] }],
-  ['an engine rule file', { files: [file('.github/agents/engine.ts')] }],
-  ['a Role run rule file', { files: [file('.github/agents/run-developer.md')] }],
   ['an out-of-scope Component change by the SEO Specialist', { scope: { scopes, ticket: 123, role: 'seo-specialist', contents: {} }, files: [file('src/components/atoms/Button.astro')] }],
   ['a pull request with no ticket', { scope: { scopes, ticket: null, role: null, problem: 'no `Ticket: #<n>` line and no `<n>-slug` branch', contents: {} }, files: [file('src/components/atoms/Button.astro')] }],
   ['the Developer changing GLOSSARY.md and a test', developer([file('GLOSSARY.md'), file('tests/pages.ts')])],
@@ -87,6 +86,16 @@ const PM_LIST: [string, ChangedFile][] = [
   ['the form field', file('src/components/molecules/FormField.astro')],
   ['the form library', file('src/components/lib/form.ts')],
   ['the form styles', file('src/components/lib/form-styles.ts')],
+  // #1160 (ADR-0019 decision 5): code that runs with secrets, and what it installs.
+  ['an engine rule file', file('.github/agents/engine.ts')],
+  ['a Role run rule file', file('.github/agents/run-developer.md')],
+  ['an action', file('.github/actions/api-budget/budget.mjs')],
+  ['a new action', file('.github/actions/x/action.yml', 'added')],
+  ['a script', file('scripts/bot-token.mjs')],
+  ['a new script', file('scripts/x.mjs', 'added')],
+  ['the package file', file('package.json')],
+  ['the lock file', file('package-lock.json')],
+  ['the Node version', file('.node-version')],
 ];
 
 test.describe('a green Agent review clears waits outside the Project Manager\'s list (#430)', () => {
@@ -161,6 +170,21 @@ test.describe('a green Agent review clears waits outside the Project Manager\'s 
     expect(PM_ONLY_PATHS).not.toContain('GLOSSARY.md');
     expect(PM_ONLY_PATHS).not.toContain('docs/agents/**');
     expect(PM_ONLY_PATHS).not.toContain('src/styles/theme.css');
+  });
+
+  test('#1160: code that runs with secrets and the dependency files are on the Project Manager\'s list, nothing removed', () => {
+    for (const p of ['.github/agents/**', '.github/actions/**', 'scripts/**', 'package.json', 'package-lock.json', '.node-version']) {
+      expect(PM_ONLY_PATHS, p).toContain(p);
+    }
+    // 25 with #1160, less `.github/CODEOWNERS`, which #1049 removed.
+    expect(PM_ONLY_PATHS).toHaveLength(24);
+  });
+
+  test('#1160: a nested package.json or a lookalike name stays off the list', () => {
+    for (const name of ['tools/package.json', 'scripts-old/x.mjs', '.github/agents-x/y.ts', 'docs/.node-version']) {
+      const result = evaluate(pr({ files: [file(name)], agentReviewGreen: true }));
+      expect(result.failures.map((f) => f.rule), name).not.toContain('risky-path');
+    }
   });
 });
 

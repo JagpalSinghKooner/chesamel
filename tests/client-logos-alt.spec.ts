@@ -9,7 +9,9 @@ const strips = [
   {
     path: '/',
     tone: 'light',
-    names: ['Nepremacy', 'Systango', 'Wilson James', 'Comgest', 'Google', 'eBay', 'Malomatia', 'Ancoris'],
+    // Live's order (#1121): text.mjs on / lists ancoris-colour.svg first,
+    // then nepremacy-color.svg … customLogo.png.
+    names: ['Ancoris', 'Nepremacy', 'Systango', 'Wilson James', 'Comgest', 'Google', 'eBay', 'Malomatia'],
   },
   { path: '/who-we-are/', tone: 'dark', names: ['Ancoris', 'Nepremacy', 'eBay', 'Wilson James', 'Google'] },
 ];

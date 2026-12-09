@@ -71,7 +71,7 @@ sections:
   - type: joinUs
     heading: Join us
     layout: full
-    text: We're always looking for talented people who thrive within a dynamic team, and have a passion to drive positive change.
+    text: We’re always looking for talented people who thrive within a dynamic team, and have a passion to drive positive change.
     links:
       - { label: Get in touch, href: /contact/ }
   - type: roles

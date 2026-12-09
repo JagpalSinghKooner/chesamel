@@ -2,23 +2,30 @@
 // ContactDetails: how to reach Chesamel, under Contact's title, as on live:
 // the email by an open envelope, the phone numbers by a phone, then square
 // tiles with the social networks' logos. From src/data/site.ts.
+// Below md (768px) the email and the phones stack, each icon centred above
+// its text; from md they sit side by side, each icon beside its text, as
+// live's (#1070, `measure.mjs --widths=767,768 /contact/`).
 import Icon from '../atoms/Icon.astro';
 import { focusOutline } from '../lib/button';
 import { contactEmail, contactPhones, socialLinks } from '../../data/site';
 
 // socialLinks is already in live's order here: YouTube, Instagram, LinkedIn.
 const link = 'text-body underline-offset-4 hover:text-emphasis hover:underline';
+// From md the icon is centred on its text's height, as live's phone icon on
+// its three numbers.
+const detail = 'flex w-fit flex-col items-center gap-4 md:flex-row';
+const icon = 'size-5 shrink-0 text-heading';
 ---
 
 <address class="mt-10 not-italic" data-component="contact-details">
-  <div class="flex flex-col gap-6 sm:flex-row sm:gap-10">
-    <p class="flex items-start gap-4">
-      <Icon name="mail-open" class="mt-0.5 size-5 shrink-0 text-heading" />
-      <a href={contactEmail.href} class={link}>{contactEmail.label}</a>
+  <div class="flex flex-col gap-6 md:flex-row md:gap-10">
+    <p class={detail} data-contact-detail>
+      <Icon name="mail-open" class={icon} />
+      <a href={contactEmail.href} class={link} data-contact-text>{contactEmail.label}</a>
     </p>
-    <p class="flex items-start gap-4">
-      <Icon name="smartphone" class="mt-0.5 size-5 shrink-0 text-heading" />
-      <span class="flex flex-col gap-1.5">
+    <p class={detail} data-contact-detail>
+      <Icon name="smartphone" class={icon} />
+      <span class="flex flex-col gap-1.5" data-contact-text>
         {contactPhones.map((phone) => <a href={phone.href} class={link}>{phone.label}</a>)}
       </span>
     </p>
