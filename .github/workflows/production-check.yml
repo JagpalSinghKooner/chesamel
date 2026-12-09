@@ -115,6 +115,12 @@ jobs:
       # job is green with its page steps skipped; pagesChecked() in
       # production-rules.ts and hold.ts reads that step through the jobs API,
       # so the run never counts as a checked deploy. Otherwise it fails, as before.
+      # #1089: an engine-only commit gets chesamel-bot's stand-in green check
+      # (main-pages.yml) instead of a deploy. A green check is taken before any
+      # other, and when it is chesamel-bot's the step sets `standin=true`: the
+      # pages are still checked (production serves the deploy before it, the
+      # same website), but the step below marks the run, so the rollback never
+      # takes it for a deploy (realDeploy() in production-rules.ts).
       - name: Wait for main's Cloudflare Pages deploy
         id: deploy
         if: github.event_name == 'push'
@@ -123,8 +129,18 @@ jobs:
         run: |
           why=""
           for i in $(seq 1 40); do
-            c=$(gh api "repos/$GITHUB_REPOSITORY/commits/$GITHUB_SHA/check-runs?check_name=Cloudflare%20Pages" --jq '[.check_runs[] | select(.status == "completed")][0].conclusion // ""')
-            if [ "$c" = success ]; then echo "Cloudflare Pages is green on $GITHUB_SHA"; exit 0; fi
+            r=$(gh api "repos/$GITHUB_REPOSITORY/commits/$GITHUB_SHA/check-runs?check_name=Cloudflare%20Pages" --jq '[.check_runs[] | select(.status == "completed")] | (map(select(.conclusion == "success"))[0] // .[0] // {}) | "\(.conclusion // "") \(.app.slug // "")"')
+            c="${r%% *}"
+            app="${r#* }"
+            if [ "$c" = success ]; then
+              if [ "$app" = chesamel-bot ]; then
+                echo "standin=true" >> "$GITHUB_OUTPUT"
+                echo "Cloudflare Pages is chesamel-bot's stand-in on $GITHUB_SHA: nothing on the website changed, so production serves the deploy before it (#1089)"
+              else
+                echo "Cloudflare Pages is green on $GITHUB_SHA"
+              fi
+              exit 0
+            fi
             if [ -n "$c" ]; then why="Cloudflare Pages ended $c on $GITHUB_SHA, so production still serves the deploy before it. Nothing was checked or rolled back."; break; fi
             sleep 30
           done
@@ -133,6 +149,13 @@ jobs:
           compare=""
           if [ -n "$head" ]; then compare=$(gh api "repos/$GITHUB_REPOSITORY/compare/$GITHUB_SHA...$head" --jq .status) || compare=""; fi
           SHA="$GITHUB_SHA" MAIN_HEAD="$head" COMPARE="$compare" WHY="$why" node .github/agents/production-superseded.ts
+
+      # #1089: runs only on a stand-in, so its success in the jobs API is how
+      # realDeploy() (STAND_IN_STEP in production-rules.ts) tells this run
+      # checked no deploy of its own.
+      - name: No deploy of its own, a stand-in Cloudflare Pages
+        if: steps.deploy.outputs.standin == 'true'
+        run: echo "::notice::Commit $GITHUB_SHA changes nothing on the website, so Cloudflare deployed nothing for it. The pages below are checked on the deploy before it, and this run is never a rollback target (#1089)."
 
       - if: steps.deploy.outputs.superseded != 'true'
         run: npm ci

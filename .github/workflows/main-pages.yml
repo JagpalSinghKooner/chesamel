@@ -1,0 +1,101 @@
+name: Stand-in Cloudflare Pages on main
+
+# #1089 (extends #1063's decision 2 to main): Cloudflare's build watch paths
+# leave out NO_PREVIEW_PATHS (test-selection.ts), and they apply to main's
+# production deploys too, so an engine-only merge gets no deploy and no
+# `Cloudflare Pages` check from Cloudflare. Production keeps serving the deploy
+# before it, which is the same website. The production check and the
+# Coordinator's `preview` job both wait for a green `Cloudflare Pages` on
+# main's commit, so on a push to main whose commit (against its first parent)
+# needs no deploy by the same needsPreview() rule, chesamel-bot posts the
+# same green stand-in a pull request gets (pages-check.ts).
+#
+# - decide: no secret. preview-check.ts with MAIN_SHA reads the commit's
+#   changed paths with git; any doubt says a deploy is needed.
+# - pages: only when no deploy is needed. chesamel-bot's token (Checks write),
+#   main's code. A commit that changes the website is never touched: Cloudflare's
+#   own check decides (#1089 decision 2).
+#
+# The production check marks a run whose green check is this stand-in, and
+# the rollback never takes such a run for a deploy (realDeploy() in
+# production-rules.ts, #1089 decision 3).
+
+on:
+  push:
+    branches: [main]
+
+permissions: {}
+
+jobs:
+  decide:
+    name: Does main's commit change the website
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    outputs:
+      needed: ${{ steps.need.outputs.needed }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+          # The commit and its first parent, for the diff.
+          fetch-depth: 2
+          sparse-checkout: .github/agents
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .node-version
+
+      - name: Website changed?
+        id: need
+        env:
+          MAIN_SHA: ${{ github.sha }}
+        run: node .github/agents/preview-check.ts
+
+  pages:
+    name: No deploy needed
+    needs: decide
+    if: needs.decide.outputs.needed == 'false'
+    runs-on: ubuntu-latest
+    timeout-minutes: 70 # #485: github.ts waits out GitHub's API limit
+    environment: agents
+    permissions: {}
+    steps:
+      - id: token
+        uses: actions/create-github-app-token@v3
+        with:
+          app-id: ${{ secrets.CHESAMEL_BOT_APP_ID }}
+          private-key: ${{ secrets.CHESAMEL_BOT_PRIVATE_KEY }}
+          permission-checks: write
+
+      - name: API budget at the start (#433)
+        if: always() && steps.token.outputs.token != ''
+        uses: JagpalSinghKooner/chesamel/.github/actions/api-budget@main
+        with:
+          token: ${{ steps.token.outputs.token }}
+          app: ${{ steps.token.outputs.app-slug }}
+          when: start
+
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+          sparse-checkout: .github/agents
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .node-version
+
+      - run: node .github/agents/pages-check.ts
+        env:
+          GITHUB_TOKEN: ${{ steps.token.outputs.token }}
+          PR: main
+          SHA: ${{ github.sha }}
+
+      - name: API budget at the end (#433)
+        if: always() && steps.token.outputs.token != ''
+        uses: JagpalSinghKooner/chesamel/.github/actions/api-budget@main
+        with:
+          token: ${{ steps.token.outputs.token }}
+          app: ${{ steps.token.outputs.app-slug }}
+          when: end
