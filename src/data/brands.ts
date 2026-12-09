@@ -1,8 +1,8 @@
 // The Chesamel Group brands, shown as "Our Group Brands" on Who We Are, What
 // We Do and Our Network, and as "Elevate your business" on Pillar pages.
-// Live gives some pages their own Modern link and lines (#1108): `brandsFor()`
-// picks a page's set, copied from live page by page; every other page shows
-// `brands`.
+// Live gives some pages their own Modern link, lines or order (#1108, #1125):
+// `brandsFor()` picks a page's set, copied from live page by page; every other
+// page shows `brands`.
 export interface Brand {
   name: string;
   summary: string;
@@ -33,25 +33,19 @@ const modernLine = 'A dedicated in-house creative studio that playfully challeng
 const sybariteLine = 'A luxury experience, lifestyle and media company, providing high-end experiences and inspiring content.';
 const discoverWorkLine = 'A values-driven recruitment platform that connects candidates and employers through shared purpose and cultural fit.';
 
-// Every page without its own set below (the Pillar pages and the style guide).
-export const brands: Brand[] = [
-  { ...modern, summary: modernLine, href: 'https://www.moderncreative.studio/' },
-  { ...sybarite, summary: sybariteLine },
-  { ...discoverWork, summary: discoverWorkLine },
-];
+const modernBrand: Brand = { ...modern, summary: modernLine, href: 'https://modernworldwide.co/' };
+const sybariteBrand: Brand = { ...sybarite, summary: sybariteLine };
+const discoverWorkBrand: Brand = { ...discoverWork, summary: discoverWorkLine };
 
-// Who We Are and Our Network, as live's. Live's Our Network line for Discover
-// Work starts "values-driven" with no "A"; ours keeps the "A" (a live typo,
-// docs/changes-from-live.md).
-const network: Brand[] = [
-  { ...modern, summary: modernLine, href: 'https://modernworldwide.co/' },
-  { ...sybarite, summary: sybariteLine },
-  { ...discoverWork, summary: discoverWorkLine },
-];
+// Every page without its own set below, as live's on Who We Are, Our Network
+// and three of the four Pillar pages (#1125), and the style guide. Live's Our
+// Network line for Discover Work starts "values-driven" with no "A"; ours keeps
+// the "A" (a live typo, docs/changes-from-live.md).
+export const brands: Brand[] = [modernBrand, sybariteBrand, discoverWorkBrand];
 
 const byPage: Record<string, Brand[]> = {
-  '/who-we-are/': network,
-  '/who-we-are/network/': network,
+  // Live's Hybrid Workforce puts Discover Work before The Sybarite (#1125).
+  '/services/hybrid-workforce/': [modernBrand, discoverWorkBrand, sybariteBrand],
   '/what-we-do/': [
     {
       ...modern,
