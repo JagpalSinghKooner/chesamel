@@ -2,8 +2,9 @@
 # ADR-0009 decisions 7 and 13, ADR-0011, ADR-0014). GitHub's ruleset on `main`
 # requires a code-owner review, so this file lists exactly the Project
 # Manager's list in the `Policy check` (PM_ONLY_PATHS in
-# .github/policy/policy.ts): the gates, the Slack relay (worker/, #863), URLs
-# and redirects, and forms and HubSpot. Nothing more, or GitHub holds a pull request the `Policy check`
+# .github/policy/policy.ts): the gates, the Slack relay (worker/, #863), code
+# that runs with secrets and the dependency files (#1160), URLs and redirects,
+# and forms and HubSpot. Nothing more, or GitHub holds a pull request the `Policy check`
 # already cleared on a green `Agent review` (#642); nothing less, or a gate
 # could merge without the Project Manager. tests/policy-codeowners.spec.ts
 # keeps the two in step.
@@ -11,7 +12,7 @@
 # The `Policy check` also enforces what CODEOWNERS can't express or doesn't
 # list: deleted or renamed pages and content files, design tokens (whole files
 # and global.css's @theme lines), GLOSSARY.md, docs/agents/**, the rest of
-# .github/ and changed or deleted tests and hiccup files. A green `Agent
+# .github/ (.github/ISSUE_TEMPLATE/, actions-policies.json) and changed or deleted tests and hiccup files. A green `Agent
 # review` clears those.
 
 # The gates
@@ -25,6 +26,14 @@
 
 # The Slack relay, the front door (#863, ADR-0016 decision 4)
 /worker/ @JagpalSinghKooner
+
+# Code that runs with secrets, and the dependency files (#1160, ADR-0019 decision 5)
+/.github/agents/ @JagpalSinghKooner
+/.github/actions/ @JagpalSinghKooner
+/scripts/ @JagpalSinghKooner
+/package.json @JagpalSinghKooner
+/package-lock.json @JagpalSinghKooner
+/.node-version @JagpalSinghKooner
 
 # URL or redirect changes
 /public/_redirects @JagpalSinghKooner

@@ -196,7 +196,7 @@ function lead(i: PmItem): string {
 }
 
 /** What the Project Manager's list holds, in plain words. */
-const PM_LIST_WORDS = 'a gate, a deleted or renamed page, URLs and redirects, or forms and HubSpot';
+const PM_LIST_WORDS = 'a gate, code that runs with secrets, a dependency file, a deleted or renamed page, URLs and redirects, or forms and HubSpot';
 /** At most this many files are named when the pull request has no "For the Project Manager" section. */
 export const LIST_FILES_MAX = 10;
 

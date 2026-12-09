@@ -408,7 +408,7 @@ async function commentOnce(risky: string[]) {
   const marked = async () => (await all<{ body: string }>(path, 1000)).some((c) => c.body.includes(COMMENT_MARKER));
   if (await marked()) return;
   const list = risky.map((f) => `- \`${f}\``).join('\n');
-  const body = `${COMMENT_MARKER}\n@${PROJECT_MANAGER}, this pull request touches a path on your list (#16, #430: a gate, a deleted or renamed page, URLs and redirects, or forms and HubSpot), so it waits for your Approve on its item in #web-pm, or your approving review here, on its current head commit (ADR-0018). A green \`Agent review\` doesn't clear it. A later push needs a fresh Approve.\n\nPaths:\n${list}`;
+  const body = `${COMMENT_MARKER}\n@${PROJECT_MANAGER}, this pull request touches a path on your list (#16, #430, #1160: a gate, code that runs with secrets, a dependency file, a deleted or renamed page, URLs and redirects, or forms and HubSpot), so it waits for your Approve on its item in #web-pm, or your approving review here, on its current head commit (ADR-0018). A green \`Agent review\` doesn't clear it. A later push needs a fresh Approve.\n\nPaths:\n${list}`;
   // #474: a 5xx may come after GitHub posted it, so each retry first looks for the marker again.
   const req = { method: 'POST', headers, body: JSON.stringify({ body }) };
   const res = await withRetryUnlessApplied(() => fetchWithLimit(`${API}${path}`, req), marked);
