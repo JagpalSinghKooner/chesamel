@@ -160,6 +160,34 @@ export function ticketOf(body: string | null | undefined, branch?: string): numb
 }
 
 /**
+ * #1029: the other tickets a pull request names on an `Also:` line (`Also: #965`,
+ * `**Also:** #11, #12`, `Also tickets: #11`), read only in the part of the body
+ * holding the `Ticket:` line (up to the headings around it), so an "Also:" in a
+ * Follow-ups item or the handoff's prose is never read. Each once, in order,
+ * never the `Ticket:` one. None without a `Ticket:` line.
+ */
+export function alsoTicketsOf(body: string | null | undefined): number[] {
+  const lines = (body ?? '').replace(/\r\n/g, '\n').split('\n');
+  const at = lines.findIndex((l) => /^Ticket:\s*#\d+\b/.test(l));
+  if (at < 0) return [];
+  const ticket = Number(lines[at].match(/#(\d+)/)![1]);
+  let start = at;
+  while (start > 0 && !/^#/.test(lines[start - 1])) start--;
+  let end = at + 1;
+  while (end < lines.length && !/^#/.test(lines[end])) end++;
+  const out: number[] = [];
+  for (const line of lines.slice(start, end)) {
+    const m = line.match(/^\s*(?:\*\*)?also(?:\s+tickets?)?\s*:\s*(?:\*\*)?(.*)$/i);
+    if (!m) continue;
+    for (const [, n] of m[1].matchAll(/#(\d+)\b/g)) {
+      const k = Number(n);
+      if (k !== ticket && !out.includes(k)) out.push(k);
+    }
+  }
+  return out;
+}
+
+/**
  * Turns one GitHub event into the payload, or null when it must not reach the
  * dispatcher. Anyone other than the Project Manager or chesamel-bot is ignored
  * (decision 5), but for a merge by chesamel-maintainer (#807), and only the
@@ -517,6 +545,13 @@ export const VIDEO_TOOL = 'Bash(node scripts/compress-video.mjs:*)';
 export const CHECKOUT_TOOLS = ['Bash(node scripts/copy-in-checkout.mjs:*)', 'Bash(node scripts/keep-log.mjs:*)'] as const;
 
 /**
+ * The one type check (#1040, the Project Manager: "one documented type-check
+ * command that exits 0 on a clean main"): `astro sync`, then
+ * `tsc --noEmit -p .`. Exact, with no arguments.
+ */
+export const TYPECHECK_TOOL = 'Bash(node scripts/typecheck.mjs)';
+
+/**
  * The Developer's allowed and banned tools (#17 item 3), plus its own skills
  * (#969, ADR-0016 decision 31). A ban wins over an allow.
  */
@@ -556,6 +591,8 @@ function builderTools(ticket: number) {
     VIDEO_TOOL,
     // #870: copies and logs inside the checkout only.
     ...CHECKOUT_TOOLS,
+    // #1040: the one type check.
+    TYPECHECK_TOOL,
     'Bash(git:*)',
     'Bash(ls:*)',
     'Bash(mkdir:*)',

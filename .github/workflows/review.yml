@@ -81,8 +81,11 @@ jobs:
     if: github.event_name == 'schedule'
     runs-on: ubuntu-latest
     timeout-minutes: 70
+    # #1030: the same group as review-sweep.yml, so the scheduled sweep and an
+    # event sweep never run at once and both start a review for one head (as
+    # on #1019 and #1022, 8 Dec).
     concurrency:
-      group: agent-review-sweep
+      group: review-sweep
       cancel-in-progress: false
     permissions:
       actions: write # Q7's one CI re-run, and starting this workflow for a missed review
@@ -377,7 +380,7 @@ jobs:
           plugin_marketplaces: ./site-agents/skills/mattpocock
           plugins: reviewer@mattpocock-copy
           prompt: |
-            Read .site-agent/review.md in full before anything else, then review the pull request as it says. It is the only source for the pull request, its ticket and their comments. End with the verdict JSON only.
+            Read .site-agent/review.md before anything else, and every further part its first lines name, in order (#1037), then review the pull request as it says. It is the only source for the pull request, its ticket and their comments. End with the verdict JSON only.
 
       - name: Which cap was hit
         id: cap

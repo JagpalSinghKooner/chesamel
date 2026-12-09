@@ -1,7 +1,8 @@
 // After a merge (#17 item 4), for a pull request labelled `agent-pr`: opens
 // its `## Follow-ups` as sub-issues first (#230, follow-ups-github.ts), then posts its
 // `## Handoff` on the ticket and on each ticket it unblocks, removes
-// `in-progress`, closes the ticket, and closes a split parent once its last
+// `in-progress`, closes the ticket and each ticket an `Also:` line beside its
+// `Ticket:` line names (#1029, also-close.ts), and closes a split parent once its last
 // child is closed, firing `request-done` (decision 40, Q11). The dispatcher
 // job that runs next starts the next frontier ticket and the conflict merges.
 //
@@ -15,10 +16,11 @@
 //
 //   GITHUB_TOKEN=… GITHUB_REPOSITORY=owner/repo PR_NUMBER=123 node .github/agents/after-merge.ts
 
-import { AGENT_PR, IN_PROGRESS, PROJECT_MANAGER, extractHandoff, handoffComment, ticketOf } from './engine.ts';
+import { AGENT_PR, IN_PROGRESS, PROJECT_MANAGER, alsoTicketsOf, extractHandoff, handoffComment, ticketOf } from './engine.ts';
 import { all, api, dispatch, post, removeLabel, type Issue } from './github.ts';
 import { openFollowUps } from './follow-ups-github.ts';
 import { closeSplitParent, requestDone } from './parent-close.ts';
+import { closeAlsoTickets, handoffMark } from './also-close.ts';
 
 const number = Number(process.env.PR_NUMBER);
 if (!number) throw new Error('PR_NUMBER is required');
@@ -32,7 +34,7 @@ interface Pull {
   labels: { name: string }[];
 }
 
-const marker = (ticket: number) => `<!-- handoff: #${ticket} via pull request #${number} -->`;
+const marker = (ticket: number) => handoffMark(ticket, number);
 
 async function commentOnce(n: number, body: string, mark: string) {
   const comments = await all<{ body: string }>(`/issues/${n}/comments`, 1000);
@@ -72,8 +74,17 @@ async function main() {
   if (issue.state === 'open') await post(`/issues/${ticket}`, { state: 'closed', state_reason: 'completed' }, 'PATCH');
   console.log(`Closed #${ticket}`);
 
+  // #1029: each ticket an `Also:` line beside the `Ticket:` line names closes too,
+  // with the same handoff (#1003 left #965 open: only the Ticket: line was read).
+  const also = await closeAlsoTickets({ api, post, all }, alsoTicketsOf(pr.body).filter((n) => n !== ticket), { pr: number, prUrl: pr.html_url, handoff });
+
   // Decision 40: a split parent closes with its last child, which starts the
   // Coordinator's whole-request check (decision 35) through the entry point.
+  // Checked once every named ticket is closed, so siblings close their parent once.
+  for (const n of [ticket, ...also]) await closeParentOf(n);
+}
+
+async function closeParentOf(ticket: number) {
   const parent = await closeSplitParent({ api, post, all }, ticket);
   if (parent) await dispatch(requestDone(parent, ticket));
 }

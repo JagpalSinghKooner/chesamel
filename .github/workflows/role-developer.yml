@@ -198,7 +198,7 @@ jobs:
           plugin_marketplaces: ./site-agents/skills/mattpocock
           plugins: developer@mattpocock-copy
           prompt: |
-            Read .site-agent/context.md in full before anything else, then do the job it gives you, following its rules exactly. It is the only source for the ticket and its comments.
+            Read .site-agent/context.md before anything else, and every further part its first lines name, in order (#1037), then do the job it gives you, following its rules exactly. It is the only source for the ticket and its comments.
 
       - name: Which cap was hit
         id: cap

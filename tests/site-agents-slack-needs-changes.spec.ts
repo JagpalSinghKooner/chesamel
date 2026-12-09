@@ -261,12 +261,13 @@ test.describe('the Diary (Q3 on #19)', () => {
 });
 
 test.describe('the dispatcher\'s slack job', () => {
-  test('its chesamel-bot token reads pull requests and labels them, its own token still only starts policy.yml', () => {
+  test('its chesamel-bot token reads pull requests (#971: and opens the people-list one) and labels them, its own token still only starts policy.yml', () => {
     const job = yml('.github/workflows/dispatcher.yml').jobs.slack;
     expect(job.permissions).toEqual({ actions: 'write' });
     const token = job.steps.find((s: { id?: string }) => s.id === 'token');
     expect(token.with['permission-issues']).toBe('write');
-    expect(token.with['permission-pull-requests']).toBe('read');
+    // #972 and #971: write, since the skills Update and the people-list change each open a pull request.
+    expect(token.with['permission-pull-requests']).toBe('write');
     expect(token.with['permission-contents']).toBe('write');
   });
 

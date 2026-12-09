@@ -155,7 +155,8 @@ test.describe('stand-ins (decision 26, Q2 on #18)', () => {
 
   test('nobody stands in before the reminder (but the Project Manager, at any time since #963)', () => {
     expect(mayStandIn({ user: COLLEAGUE, requester: REQUESTER, state: state({ posted: [COLLEAGUE] }), people: PEOPLE })).toBe(false);
-    expect(step({ user: COLLEAGUE, state: state({ posted: [COLLEAGUE] }), action: click('confirm') })).toMatchObject({ do: 'ignore' });
+    // #941: their press does nothing but a private note saying why (tests/site-agents-slack-early-press.spec.ts).
+    expect(step({ user: COLLEAGUE, state: state({ posted: [COLLEAGUE] }), action: click('confirm') })).toMatchObject({ do: 'too-early' });
     // A typed "cancel" from them is only noted as having posted, never a cancel.
     expect(step({ user: COLLEAGUE, state: state({ stage: 'question' }), text: 'cancel' })).toEqual({ do: 'posted' });
   });
@@ -189,7 +190,8 @@ test.describe('stand-ins (decision 26, Q2 on #18)', () => {
     expect(step({ user: COLLEAGUE, state: state({ stage: 'question' }), text: 'Looks right to me' })).toEqual({ do: 'posted' });
     expect(step({ user: COLLEAGUE, state: state({ stage: 'question', posted: [COLLEAGUE] }), text: 'Again' })).toMatchObject({ do: 'ignore' });
     // A click isn't a post, and a stranger is never noted.
-    expect(step({ user: COLLEAGUE, action: click('confirm') })).toMatchObject({ do: 'ignore' });
+    // #941: before the reminder the click gets only the private note, never a post.
+    expect(step({ user: COLLEAGUE, action: click('confirm') })).toMatchObject({ do: 'too-early' });
     expect(step({ user: STRANGER, text: 'Hi' })).toMatchObject({ do: 'ignore' });
     // Without people.json (as before #923), only the Requester counts.
     expect(step({ user: COLLEAGUE, people: undefined, state: reminded, action: click('confirm') })).toMatchObject({ do: 'ignore' });
