@@ -66,6 +66,7 @@ export async function takeButtonsOff(p: {
   for (const b of s.buttons) {
     const m = b.reminder ? reminderMessage(p.issue, s.n, s.items) : summaryMessage(p.issue, s.n, s.items);
     try {
+      // slack-update: reply (#1053): a Request Summary and its reminder are posted in the request's thread.
       await updateSlack({ channel: p.channel, ts: b.ts, ...withoutButtons(m) }, p.token, p.fetchImpl);
       done++;
     } catch (e) {
