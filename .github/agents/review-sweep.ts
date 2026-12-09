@@ -39,6 +39,11 @@
 //   the pull request's number (as that job does), once per head: never when a
 //   Policy run for the pull request was started since the review.
 //
+// #1030: a head skipped only because its CI finished inside the grace, which
+// would be reviewed once the grace ends, is looked at once more by this same
+// sweep after the grace (recheckWait in review-rules.ts): its CI finish may be
+// the last event that wakes a sweep for a while.
+//
 // It never starts a second review: a head with a real `Agent review`, or a review run
 // for the pull request queued or running (read from the runs' titles), is skipped,
 // and so is a head whose CI finished under SWEEP_GRACE_MINUTES ago. A review
@@ -49,7 +54,7 @@
 
 import { appendFileSync } from 'node:fs';
 import { all, api, post } from './github.ts';
-import { AGENT_REVIEW, BOT_APP, CLOUDFLARE_PAGES, POLICY_CHECK, alreadyRerunning, shouldRetry, policyRecheckedSince, SWEEP_GRACE_MINUTES, couldNotRunPolicy, fromPolicySource, onlyDidntRun, policyRunId, reviewRunPull, sweepAction, type CheckRun, type PolicyRun, type SweepPull, unreadablePolicyRun } from './review-rules.ts';
+import { AGENT_REVIEW, BOT_APP, CLOUDFLARE_PAGES, POLICY_CHECK, alreadyRerunning, shouldRetry, policyRecheckedSince, SWEEP_GRACE_MINUTES, couldNotRunPolicy, fromPolicySource, onlyDidntRun, policyRunId, recheckWait, reviewRunPull, sweepAction, type CheckRun, type PolicyRun, type SweepAction, type SweepPull, unreadablePolicyRun } from './review-rules.ts';
 import { WAIT_WORKFLOW, waitRunPull } from './usage-limit.ts';
 import { onlyPreviewTimedOut, previewTimedOut, type Job } from './preview-retry.ts';
 import { changedPaths, needsPreview } from './test-selection.ts';
@@ -208,35 +213,61 @@ async function rerun(run: number): Promise<boolean> {
   }
 }
 
+/** Does what sweepAction picked for one pull request; true when it started a review. */
+async function act(pr: Pull, action: SweepAction): Promise<boolean> {
+  const at = `#${pr.number} at ${pr.head.sha.slice(0, 7)}`;
+  if (action.do === 'skip') {
+    console.log(`${at}: skip, ${action.why}`);
+  } else if (action.do === 'retry') {
+    if (!dryRun && !(await rerun(action.run))) say(`${at}: the red first CI attempt (run ${action.run}) is already re-running (#474)`);
+    else say(`${at}: ${dryRun ? '(dry run) would re-run' : 're-ran'} the red first CI attempt's failed jobs once (Q7)`);
+  } else if (action.do === 'retry-preview') {
+    // #819: the gate of the run this starts hands CI run `action.run` to `preview-retry` (#791).
+    if (!dryRun) await post(`/actions/workflows/${REVIEW}/dispatches`, { ref: 'main', inputs: { pr: String(pr.number), sweep: 'true' } });
+    say(`${at}: CI's Preview wait ran out on its first attempt (run ${action.run}); ${dryRun ? '(dry run) would start' : 'started'} review.yml, whose \`preview-retry\` job retries the Cloudflare deploy, then re-runs CI once (#791, #819)`);
+  } else if (action.do === 'retry-policy') {
+    if (!dryRun && !(await rerun(action.run))) say(`${at}: Policy run ${action.run}, whose check couldn't run, is already re-running (#474)`);
+    else say(`${at}: ${dryRun ? '(dry run) would re-run' : 're-ran'} Policy run ${action.run}, whose check couldn't run, once (#371)`);
+  } else if (action.do === 'recheck-policy') {
+    if (await policyRechecked(pr.number, action.since)) console.log(`${at}: skip, a Policy run was already started since its green \`Agent review\` (#805)`);
+    else {
+      if (!dryRun) await post(`/actions/workflows/${POLICY}/dispatches`, { ref: 'main', inputs: { pr: String(pr.number) } });
+      say(`${at}: ${dryRun ? '(dry run) would start' : 'started'} the \`Policy check\` again: it finished before its green \`Agent review\` and nothing re-ran it (#805)`);
+    }
+  } else {
+    if (!dryRun) await post(`/actions/workflows/${REVIEW}/dispatches`, { ref: 'main', inputs: { pr: String(pr.number), sweep: 'true' } });
+    say(`${at}: ${dryRun ? '(dry run) would start' : 'started'} the review its \`workflow_run\` missed`);
+    return true;
+  }
+  return false;
+}
+
 async function main() {
   const pulls = await all<Pull>('/pulls?state=open', 300);
   const running = await inFlight();
   let started = 0;
+  const waiting: SweepAction[] = [];
+  const again = new Set<number>();
   for (const pr of pulls) {
-    const at = `#${pr.number} at ${pr.head.sha.slice(0, 7)}`;
     const action = sweepAction(await look(pr, running));
-    if (action.do === 'skip') {
-      console.log(`${at}: skip, ${action.why}`);
-    } else if (action.do === 'retry') {
-      if (!dryRun && !(await rerun(action.run))) say(`${at}: the red first CI attempt (run ${action.run}) is already re-running (#474)`);
-      else say(`${at}: ${dryRun ? '(dry run) would re-run' : 're-ran'} the red first CI attempt's failed jobs once (Q7)`);
-    } else if (action.do === 'retry-preview') {
-      // #819: the gate of the run this starts hands CI run `action.run` to `preview-retry` (#791).
-      if (!dryRun) await post(`/actions/workflows/${REVIEW}/dispatches`, { ref: 'main', inputs: { pr: String(pr.number), sweep: 'true' } });
-      say(`${at}: CI's Preview wait ran out on its first attempt (run ${action.run}); ${dryRun ? '(dry run) would start' : 'started'} review.yml, whose \`preview-retry\` job retries the Cloudflare deploy, then re-runs CI once (#791, #819)`);
-    } else if (action.do === 'retry-policy') {
-      if (!dryRun && !(await rerun(action.run))) say(`${at}: Policy run ${action.run}, whose check couldn't run, is already re-running (#474)`);
-      else say(`${at}: ${dryRun ? '(dry run) would re-run' : 're-ran'} Policy run ${action.run}, whose check couldn't run, once (#371)`);
-    } else if (action.do === 'recheck-policy') {
-      if (await policyRechecked(pr.number, action.since)) console.log(`${at}: skip, a Policy run was already started since its green \`Agent review\` (#805)`);
-      else {
-        if (!dryRun) await post(`/actions/workflows/${POLICY}/dispatches`, { ref: 'main', inputs: { pr: String(pr.number) } });
-        say(`${at}: ${dryRun ? '(dry run) would start' : 'started'} the \`Policy check\` again: it finished before its green \`Agent review\` and nothing re-ran it (#805)`);
-      }
-    } else {
-      if (!dryRun) await post(`/actions/workflows/${REVIEW}/dispatches`, { ref: 'main', inputs: { pr: String(pr.number), sweep: 'true' } });
-      say(`${at}: ${dryRun ? '(dry run) would start' : 'started'} the review its \`workflow_run\` missed`);
-      started++;
+    if (action.do === 'skip' && action.recheckAt !== undefined) {
+      waiting.push(action);
+      again.add(pr.number);
+    }
+    if (await act(pr, action)) started++;
+  }
+  // #1030: a head skipped only for the grace, which would be reviewed once it ends, is looked at once more by
+  // this same sweep: its CI finish may be the last event for a while (six heads waited about 90 minutes on 8 Dec).
+  // Only those heads, and only once: a skip in this second look never waits again, since a newer CI finish
+  // woke its own sweep. The `review-sweep` group keeps any other sweep queued meanwhile, so none races it.
+  const wait = recheckWait(waiting);
+  if (wait !== null) {
+    say(`${[...again].map((n) => `#${n}`).join(', ')}: CI finished inside the ${SWEEP_GRACE_MINUTES}-minute grace with no review in flight; looking again in ${Math.round(wait / 1000)} seconds (#1030)`);
+    await new Promise((r) => setTimeout(r, wait));
+    const now = await all<Pull>('/pulls?state=open', 300);
+    const runningNow = await inFlight();
+    for (const pr of now.filter((p) => again.has(p.number))) {
+      if (await act(pr, sweepAction(await look(pr, runningNow)))) started++;
     }
   }
   say(`Swept ${pulls.length} open pull request${pulls.length === 1 ? '' : 's'}; started ${started} review${started === 1 ? '' : 's'}`);

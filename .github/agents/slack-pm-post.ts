@@ -25,7 +25,7 @@ import { BOT, PROJECT_MANAGER, SLACK_REQUEST, ticketOf } from './engine.ts';
 import { requesterQuestion, stopComment } from './audience.ts';
 import { parseChannels } from './slack-intake.ts';
 import { parseState } from './slack-summary.ts';
-import { LESSONS_POSTED_MARK, alreadyPosted, labelItem, lessonsOf, pmChannelOf, postPmItem, type PmItem } from './slack-pm.ts';
+import { CONSOLIDATION_FAILED, LESSONS_POSTED_MARK, alreadyPosted, labelItem, lessonsOf, pmChannelOf, postPmItem, type PmItem } from './slack-pm.ts';
 import { slackForm } from './slack.ts';
 import { pmOnly, type ChangedFile } from '../policy/policy.ts';
 import { batchOf, isLessonPr, type Pull } from './consolidation-rules.ts';
@@ -102,6 +102,8 @@ async function label() {
     }
   }
   const own = labels(issue);
+  // #373: Consolidation's Alert job posts its own issue; skip before waiting for a stop comment.
+  if (name === 'needs-human' && own.includes(CONSOLIDATION_FAILED)) return say(`#${issue.number}: a consolidation-failed issue, posted by Consolidation's Alert job (#373)`);
   const slackRequest = own.includes(SLACK_REQUEST) ? { stage: parseState(issue.body)?.stage ?? null } : null;
   const parent =
     slackRequest || issue.pull_request ? null : await api<Issue>(`/issues/${n}/parent`).catch((e: HttpError) => notFound<Issue>(e));

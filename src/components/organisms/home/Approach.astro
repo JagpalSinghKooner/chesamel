@@ -17,10 +17,11 @@ import Slider from '../../molecules/Slider.astro';
 import SliderItem from '../../molecules/SliderItem.astro';
 import { contactLink } from '../../../data/site';
 
+// The tags word for word as live's: the third has no space (#1079, `text.mjs /` printed "P: /improve").
 const steps = [
   { tag: '/ change', lead: 'Evolving the', accent: 'way you work', colour: 'text-step-1', text: 'We get to know your business in depth, so we can plan your unique transformation.' },
   { tag: '/ innovate', lead: 'Going beyond the', accent: 'status quo', colour: 'text-step-2', text: 'We help you think outside your current limitations, and show you how to overcome these.' },
-  { tag: '/ improve', lead: 'Finding the right', accent: 'solution', colour: 'text-step-3', text: 'We optimise our solutions in real-time, growing our offering as your business grows.' },
+  { tag: '/improve', lead: 'Finding the right', accent: 'solution', colour: 'text-step-3', text: 'We optimise our solutions in real-time, growing our offering as your business grows.' },
 ];
 ---
 
@@ -32,7 +33,8 @@ const steps = [
       <div class="mt-8"><Button href={contactLink.href} tone="outline">{contactLink.label}</Button></div>
     </div>
     {/* Live's phone controls are its track alone, grey with an Indigo bar (#1031, `shots.mjs /` and `colours.mjs --widths=390 /`). */}
-    <Slider labelledby="holding-back" tone="dark" look="box" arrows={false} class="min-w-0 lg:col-span-2">
+    {/* A tapped card glides into view over live's 3s linear (#1055). */}
+    <Slider labelledby="holding-back" tone="dark" look="box" arrows={false} glideOnTap class="min-w-0 lg:col-span-2">
       {
         steps.map((s, i) => (
           <SliderItem class="basis-5/6 sm:basis-1/3">

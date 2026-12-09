@@ -200,7 +200,7 @@ jobs:
           # #659: Glob and Grep are named at session start, as only that brings them back on Linux (session-tools.ts).
           claude_args: --model ${{ vars.AGENT_MODEL }} --max-turns 300 --allowedTools Glob,Grep
           prompt: |
-            Read .site-agent/context.md in full before anything else, then do the job it gives you, following its rules exactly. It is the only source for the ticket and its comments.
+            Read .site-agent/context.md before anything else, and every further part its first lines name, in order (#1037), then do the job it gives you, following its rules exactly. It is the only source for the ticket and its comments.
 
       - name: Which cap was hit
         id: cap

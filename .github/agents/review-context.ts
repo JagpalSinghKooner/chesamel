@@ -5,8 +5,9 @@
 //
 //   GITHUB_TOKEN=… GITHUB_REPOSITORY=owner/repo PR_NUMBER=1 SHA=… BASE_SHA=… TICKET=2 AGENT_PR=true PREVIEW=https://… OUT=.site-agent/review.md node .github/agents/review-context.ts
 
-import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
-import { dirname } from 'node:path';
+import { readFileSync } from 'node:fs';
+import { writeContext } from './context-parts.ts';
+import { PR_SHAPE_CARD } from './context-rules.ts';
 import { BOT, PROJECT_MANAGER, isTrusted, roleOf } from './engine.ts';
 import { HttpError, all, api, type Issue } from './github.ts';
 import { unsourcedSection } from './review-rules.ts';
@@ -76,6 +77,8 @@ const parts = [
   file('site-agents/reviewer/role.md'),
   file('site-agents/reviewer/lessons.md'),
   file('docs/agents/handoff.md'),
+  // #1037: the card the builders get in place of handoff.md, to check the pull request's shape against.
+  file(PR_SHAPE_CARD),
   `## Pull request #${number}: ${pr.title}`,
   `Opened by ${pr.user.login}. Branch \`${pr.head.ref}\`. Labels: ${pr.labels.map((l) => l.name).join(', ') || 'none'}. Head \`${sha}\`, base \`${base}\`.`,
   `### Body\n\n${(pr.body ?? '').trim() || '(empty)'}`,
@@ -92,6 +95,5 @@ const parts = [
   ticketPart,
 ];
 
-mkdirSync(dirname(out), { recursive: true });
-writeFileSync(out, parts.join('\n\n') + '\n');
+writeContext(out, parts.join('\n\n'));
 console.log(`Wrote ${out}: #${number}, ${files.length} files, ticket ${ticket ?? 'none'}`);
