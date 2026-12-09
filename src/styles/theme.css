@@ -114,6 +114,10 @@
      AA: live's is rgb(61 69 77), 1.7:1 on the band's rgb(20 31 38); lifted
      evenly (same hue) just far enough for WCAG's 3:1 for a control's edge. */
   --cta-outline-border: rgb(97 105 113);
+  /* The muted outline button's text, white once hovered: Our Network's
+     "Partner with us" (#1093, `colours.mjs /who-we-are/network/`: text
+     181,186,191 on 20,31,38). Its border is `cta-outline-border`. */
+  --button-outline-muted-foreground: rgb(181 186 191);
   /* Small marks: the arrow on dark buttons, the hero's solution arrows. */
   --detail: rgb(194 240 15);
   --error: rgb(255 74 125);
@@ -376,6 +380,8 @@
   --button-outline-hover: #ffffff;
   --button-outline-hover-foreground: #141e25;
   --cta-outline-border: color-mix(in srgb, #ffffff 40%, transparent);
+  /* The guidelines' Medium Grey. */
+  --button-outline-muted-foreground: #b5bbbe;
   --detail: #c3f00f;
   --error: #ff4a7d;
   --error-fill: transparent;
@@ -599,6 +605,7 @@
   --color-button-outline-hover: var(--button-outline-hover);
   --color-button-outline-hover-foreground: var(--button-outline-hover-foreground);
   --color-cta-outline-border: var(--cta-outline-border);
+  --color-button-outline-muted-foreground: var(--button-outline-muted-foreground);
   --color-detail: var(--detail);
   --color-error: var(--error);
   --color-error-fill: var(--error-fill);

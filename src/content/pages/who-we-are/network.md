@@ -37,7 +37,7 @@ sections:
     space: { top: partners, bottom: hero-foot }
     text: Want to navigate the complex world of business within a dynamic partnership which fosters new opportunities for expansion and growth? We work with incredible forward-thinking brands because together we challenge accepted ways of thinking to deliver transformative business outcomes.
     links:
-      - { label: Partner with us, href: /contact/ }
+      - { label: Partner with us, href: /contact/, tone: outline-muted }
     items:
       - { heading: Google Cloud, text: Leading cloud technology to help businesses scale., image: { src: /images/partners/google-cloud.svg, alt: "" } }
       - { heading: Neuronlabs, text: "AI-powered solutions transforming industries with data-driven insights.", image: { src: /images/partners/neurons-lab.svg, alt: "" } }
