@@ -1,6 +1,6 @@
 ---
 # Migrated by hand from the live page; `npm run import` doesn't touch it.
-title: Who We Are
+title: Who we are
 hero:
   title: Who We Are
   subtitle: Daring. Different. Disruptive

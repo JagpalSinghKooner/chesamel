@@ -409,8 +409,10 @@
   --highlight-marker: #7342ff;
   --hero-eyebrow: #1cb280;
   --step-1: #ffffff;
-  --step-2: #ffffff;
-  --step-3: #ffffff;
+  /* Live's green and pink, the hover fill of steps 02 and 03 under their white
+     number (the Project Manager's answer on #1106); step 01 fills Indigo. */
+  --step-2: #1cb280;
+  --step-3: #df73f0;
   --step-underline: #7342ff;
   /* The guidelines have no map colour, so the brand palette keeps live's. */
   --map-land: #253741;
