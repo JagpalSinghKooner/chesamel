@@ -248,8 +248,8 @@
   --hero-shade-start: rgb(20 31 38 / 0.8);
   --hero-shade-middle: rgb(20 31 38 / 0.5);
   --hero-shade-end: rgb(20 31 38 / 0.1);
-  /* The number box on the homepage's steps. */
-  --step-number: rgb(20 31 38 / 0.6);
+  /* The number box on the homepage's steps: opaque, as live's (#1054). */
+  --step-number: rgb(20 31 38);
   /* A social tile, hovered. */
   --footer-social-hover: rgb(32 38 47);
 
@@ -459,7 +459,7 @@
   --hero-shade-start: color-mix(in srgb, #141e25 80%, transparent);
   --hero-shade-middle: color-mix(in srgb, #141e25 50%, transparent);
   --hero-shade-end: color-mix(in srgb, #141e25 10%, transparent);
-  --step-number: color-mix(in srgb, #141e25 60%, transparent);
+  --step-number: #141e25;
   --footer-social-hover: color-mix(in srgb, #ffffff 20%, #141e25);
 
   --band-deep: #141e25;
