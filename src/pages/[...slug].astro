@@ -15,7 +15,8 @@ export async function getStaticPaths() {
   return [...posts, ...pages];
 }
 
-// A Page's breadcrumb walks up its address: /who-we-are/our-team/ sits under Who We Are.
+// A Page's breadcrumb walks up its address: /who-we-are/our-team/ sits under
+// Who We Are, named by its `title` ("Who we are", as live's, #1109).
 async function trailOf(page: Page) {
   const all = await getPages();
   const parts = page.id.split('/').slice(0, -1);
