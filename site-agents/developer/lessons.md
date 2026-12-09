@@ -97,3 +97,11 @@ Before you open the pull request, compare the whole page with live, not only the
 
 From: [2026-12-08-coordinator-send-back-67-i1032](diary/2026-12-08-coordinator-send-back-67-i1032.md), [2026-12-08-coordinator-send-back-67-i1033](diary/2026-12-08-coordinator-send-back-67-i1033.md), [2026-12-08-coordinator-send-back-89-i1031](diary/2026-12-08-coordinator-send-back-89-i1031.md) (Consolidation 2026-12-08).
 <!-- /lesson -->
+
+<!-- lesson 2026-12-09 L3 -->
+### Work merged into your ticket is yours
+
+Before you write the handoff and `## Follow-ups`, read every comment on your ticket, the Coordinator's included. When it merged other tickets into yours (as a circle or a duplicate) and closed them, their work now belongs to this ticket. Build each piece, or give each one its own Follow-ups item with no `existing:`, because those tickets are closed. Each item needs its `where`, a `source` naming the merge comment and the original ticket, and a priority. Never call closed tickets "already ticketed". Otherwise merging your pull request closes your ticket, and that work is lost.
+
+From: [2026-12-09-review-send-back-1093-pr1104-r6255873565](diary/2026-12-09-review-send-back-1093-pr1104-r6255873565.md) (Consolidation 2026-12-09).
+<!-- /lesson -->
