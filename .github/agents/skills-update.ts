@@ -13,7 +13,8 @@
 //   or no answer, waits for his next change.
 // - Update (slack-pm-skills.ts) opens one pull request refreshing the copy at
 //   the commit asked about (updatePlan()); it is on the Project Manager's list
-//   (site-agents/**), so it waits for their GitHub approval (decision 15).
+//   (site-agents/**), so it waits for their Approve on its own #web-pm item
+//   (#1046, ADR-0018 decision 3).
 
 import { createHash } from 'node:crypto';
 import { PM_ACTION, PM_EVENT_TYPE } from './slack-pm.ts';
@@ -192,7 +193,7 @@ export function skillsMessage(o: { from: string; to: string; diff: SkillsDiff; f
   const text = [
     `Matt Pocock has changed the skills we copy (<${compareUrl(o.from, o.to)}|${o.from.slice(0, 7)} to ${o.to.slice(0, 7)}>):`,
     ...changeLines(o.diff),
-    '*Update?* Update opens a pull request refreshing our copy, which you approve on GitHub. Skip waits for his next change.',
+    '*Update?* Update opens a pull request refreshing our copy, which you approve with its own Approve here. Skip waits for his next change.',
   ].join('\n');
   const value = skillsValue(o.to, o.fingerprint);
   const button = (action_id: string, label: string, style?: 'primary') => ({ type: 'button', action_id, text: { type: 'plain_text', text: label }, value, ...(style ? { style } : {}) });
@@ -207,8 +208,8 @@ export function skillsMessage(o: { from: string; to: string; diff: SkillsDiff; f
 }
 
 export const SKILLS_REPLY = {
-  opened: (pr: number) => `Opened pull request #${pr} refreshing our copy. It touches your list, so it waits for your GitHub approval, then merges by itself.`,
-  open: (pr: number) => `Pull request #${pr} for this update is already open; it waits for your GitHub approval.`,
+  opened: (pr: number) => `Opened pull request #${pr} refreshing our copy. It touches your list, so it waits for your Approve on its own item here, posted once its review passes, then merges by itself.`,
+  open: (pr: number) => `Pull request #${pr} for this update is already open; it waits for your Approve on its own item here.`,
   matches: 'Our copy already matches his repository at that commit, so there is nothing to update.',
   skipped: "Skipped. I won't ask about this change again; I'll ask when he makes his next change.",
   older: (pin: string) => `Our copy is already at his commit ${pin.slice(0, 7)} or newer, so this older update would go backwards. Nothing was opened.`,
@@ -267,7 +268,7 @@ export function updatePrBody(o: { diff: SkillsDiff; from: string; to: string; na
     ...list,
     ...gone,
     '',
-    `The pin moves in \`${COPY_DIR}/UPSTREAM.md\` and \`${SKILLS_TS}\` (\`SKILLS_COMMIT\`). \`site-agents/**\` is on the Project Manager's list, so this waits for their GitHub approval (decision 15); the Slack button only opened it.`,
+    `The pin moves in \`${COPY_DIR}/UPSTREAM.md\` and \`${SKILLS_TS}\` (\`SKILLS_COMMIT\`). \`site-agents/**\` is on the Project Manager's list, so this waits for their Approve on its own item in \`#web-pm\` (ADR-0018, #1046); the Update button only opened it.`,
     '',
     '## Follow-ups',
     '',

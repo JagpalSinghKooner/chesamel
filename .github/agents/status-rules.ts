@@ -306,7 +306,8 @@ export const priorityLabel = (labels: string[] = []): string | null => PRIORITIE
 
 /** What a Needs you line asks of the Project Manager; any other `why` is shown as its label. */
 const NEEDS_YOU_WHAT: Partial<Record<Waiting['why'], (w: Waiting) => string>> = {
-  approval: () => 'your approval (risky path)',
+  // #1046 (ADR-0018 decision 3): their list is approved with Approve on its #web-pm item, as slack-approve is.
+  approval: () => 'your Approve in #web-pm (your list)',
   'code-owner': () => 'your code-owner review (GitHub)',
   // #957
   'slack-approve': (w) => `your Approve in Slack${w.request ? ` (request #${w.request}'s thread)` : ''}`,
@@ -567,14 +568,14 @@ export function knownSince(old: string | null | undefined, now: string): Map<str
   const out = new Map<string, string>();
   const text = sectionsOf(old);
   if (!text) return out;
-  const re = /^- #(\d+) .*: (?:`(needs-info|needs-human|circle)`|(your approval) \(risky path\)|(your code-owner review) \(GitHub\)), waiting since (\d{1,2}) (\w{3}), (\d{2}):(\d{2}) UTC$/gm;
+  const re = /^- #(\d+) .*: (?:`(needs-info|needs-human|circle)`|(your approval) \(risky path\)|(your Approve in #web-pm) \(your list\)|(your code-owner review) \(GitHub\)), waiting since (\d{1,2}) (\w{3}), (\d{2}):(\d{2}) UTC$/gm;
   const year = new Date(now).getUTCFullYear();
   for (const m of text.matchAll(re)) {
-    const month = MONTHS.indexOf(m[6]);
+    const month = MONTHS.indexOf(m[7]);
     if (month < 0) continue;
-    let at = Date.UTC(year, month, +m[5], +m[7], +m[8]);
-    if (at > Date.parse(now)) at = Date.UTC(year - 1, month, +m[5], +m[7], +m[8]);
-    out.set(sinceKey(+m[1], m[2] ?? (m[4] ? 'code-owner' : 'approval')), new Date(at).toISOString());
+    let at = Date.UTC(year, month, +m[6], +m[8], +m[9]);
+    if (at > Date.parse(now)) at = Date.UTC(year - 1, month, +m[6], +m[8], +m[9]);
+    out.set(sinceKey(+m[1], m[2] ?? (m[5] ? 'code-owner' : 'approval')), new Date(at).toISOString());
   }
   return out;
 }

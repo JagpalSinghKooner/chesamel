@@ -124,15 +124,16 @@ test.describe('#474: the Policy check retries only its reads', () => {
     expect(checks[1].body?.external_id).toBe('99');
   });
 
+  // #1046: the first comments read is the Project Manager's Slack Approve record (none here), since it now clears their list.
   test('a comment POST that answers 5xx after GitHub posted it makes no second comment', () => {
     const r = policy([
-      { match: COMMENTS, body: [], times: 1 },
+      { match: COMMENTS, body: [], times: 2 },
       { method: 'POST', match: COMMENTS, status: 502, body: 'Bad Gateway', times: 1 },
       { match: COMMENTS, body: MARKED },
     ]);
     expect(r.status, r.out).toBe(0);
     expect(count(r.calls, 'POST', COMMENTS)).toBe(1);
-    expect(count(r.calls, 'GET', COMMENTS)).toBe(2);
+    expect(count(r.calls, 'GET', COMMENTS)).toBe(3);
     expect(r.out).toContain('already posted');
   });
 
@@ -144,7 +145,7 @@ test.describe('#474: the Policy check retries only its reads', () => {
     expect(r.status, r.out).toBe(0);
     expect(count(r.calls, 'POST', COMMENTS)).toBe(2);
     const order = r.calls.filter((c) => c.path === COMMENTS).map((c) => c.method);
-    expect(order).toEqual(['GET', 'POST', 'GET', 'POST']);
+    expect(order).toEqual(['GET', 'GET', 'POST', 'GET', 'POST']);
   });
 
   test('a comment already there before the run: nothing is posted', () => {

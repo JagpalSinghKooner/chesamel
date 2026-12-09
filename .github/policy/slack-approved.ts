@@ -98,8 +98,8 @@ export function approvalRecord(o: { sha: string; name: string; request: number; 
  * #865 (ADR-0016 decision 15): the Project Manager's Approve on a pull request
  * from its item in #web-pm. The same `slack-approved-pm` record as their press
  * on a Slack request's Preview (#951), so pmApprovedBy() reads both, and the
- * `Policy check` trusts it for every wait outside their list (PM_ONLY_PATHS
- * still needs their GitHub approval). A later push needs a fresh Approve.
+ * `Policy check` trusts it for every approval wait, and since #1046 (ADR-0018
+ * decision 3) their list (PM_ONLY_PATHS) too. A later push needs a fresh Approve.
  */
 export function webPmApprovalRecord(o: { sha: string; name: string }): string {
   if (!SHA.test(o.sha)) throw new Error(`bad head commit ${JSON.stringify(o.sha)}`);
@@ -107,7 +107,7 @@ export function webPmApprovalRecord(o: { sha: string; name: string }): string {
     pmApprovedMark(o.sha),
     `Approved in Slack by ${plainName(o.name)}`,
     '',
-    `With the Approve button, as the Project Manager, on this pull request's item in #web-pm, for head commit \`${o.sha.slice(0, 7)}\` (ADR-0016 decision 15, #865). It clears every wait outside the Project Manager's list; their list still needs their GitHub approval. A later push needs a fresh Approve.`,
+    `With the Approve button, as the Project Manager, on this pull request's item in #web-pm, for head commit \`${o.sha.slice(0, 7)}\` (ADR-0016 decision 15, #865). It counts as the Project Manager's approval of this head, for their list too (ADR-0018, #1046). A later push needs a fresh Approve.`,
   ].join('\n');
 }
 

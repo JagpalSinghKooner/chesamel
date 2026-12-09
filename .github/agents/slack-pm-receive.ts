@@ -39,7 +39,6 @@ import {
 import { batchOf, isLessonPr, type Pull } from './consolidation-rules.ts';
 import { webPmApprovalRecord } from './slack-approved.ts';
 import { SKILLS_BUTTONS } from './slack-pm-skills.ts';
-import { pmOnly, type ChangedFile } from '../policy/policy.ts';
 import { HttpError, all, api, dispatch, labels, post, repo, type Issue } from './github.ts';
 import { PEOPLE_COMMANDS } from './slack-pm-people.ts';
 import { UNDO_BUTTONS, UNDO_THREAD_COMMANDS } from './slack-undo-run.ts';
@@ -183,8 +182,9 @@ async function rerunPolicy(pr: number) {
 /**
  * Decision 15: Approve on a pull request's item records "Approved in Slack by
  * <first name>" for the head it names (webPmApprovalRecord) and runs the
- * `Policy check` again, which trusts it for every wait outside the Project
- * Manager's list. A head that moved, or a closed pull request, gets a reply.
+ * `Policy check` again, which trusts it for every approval wait on that head,
+ * the Project Manager's list included since #1046 (ADR-0018 decision 3). A
+ * head that moved, or a closed pull request, gets a reply.
  */
 async function approvePull(ctx: PmContext, value: string): Promise<string> {
   const v = parseApproveValue(value);
@@ -199,11 +199,10 @@ async function approvePull(ctx: PmContext, value: string): Promise<string> {
     return `#web-pm: #${v.pr}'s head moved past ${v.sha.slice(0, 7)}, so its Approve was not recorded`;
   }
   await comment(v.pr, webPmApprovalRecord({ sha: v.sha, name: ctx.person.name }));
-  const files = await all<ChangedFile>(`/pulls/${v.pr}/files`, 3000);
-  const pmGitHub = files.some(pmOnly);
+  // #1046 (ADR-0018 decision 3): the record counts for their list too, so nothing is left for GitHub.
   await rerunPolicy(v.pr);
-  await ctx.say(PM_REPLY.approved(v.pr, pmGitHub ? PM_REPLY.pmList(v.pr) : 'The Policy check runs again.'));
-  return `#web-pm: Approved in Slack by ${ctx.person.name} as the Project Manager, pull request #${v.pr} at ${v.sha.slice(0, 7)}; the Policy check runs again${pmGitHub ? '; it still needs their GitHub approval (their list)' : ''}`;
+  await ctx.say(PM_REPLY.approved(v.pr, 'The Policy check runs again.'));
+  return `#web-pm: Approved in Slack by ${ctx.person.name} as the Project Manager, pull request #${v.pr} at ${v.sha.slice(0, 7)}; the Policy check runs again`;
 }
 
 // ---------------------------------------------------------------- Lessons
