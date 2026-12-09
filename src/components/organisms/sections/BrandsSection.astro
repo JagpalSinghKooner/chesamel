@@ -5,7 +5,7 @@
 // across the page, a bordered column each: the brand's banner (from 768px),
 // its logo, "/ click to visit website" and a line about it. Each card is an
 // <article> named by a visually hidden heading; its "visit website" link goes
-// to the brand's own site.
+// to the brand's own site, as live gives it on that page (`brandsFor()`).
 import Band from '../../atoms/Band.astro';
 import Container from '../../atoms/Container.astro';
 import Heading from '../../atoms/Heading.astro';
@@ -15,7 +15,7 @@ import { below } from '../../lib/heading';
 import { bandToneOf } from '../../lib/layout';
 import { linkTones, textLink } from '../../lib/button';
 import { onBand } from '../../lib/tone';
-import { brands } from '../../../data/brands';
+import { brandsFor } from '../../../data/brands';
 import type { Section } from '../../../content/page-schemas';
 import { servePhoto } from '../../../lib/photo';
 
@@ -23,6 +23,8 @@ type Props = { id: string; section: Extract<Section, { type: 'brands' }> };
 const { id, section } = Astro.props;
 const { heading, eyebrow, text, links, tone } = section;
 const actions = linkTones(links, tone);
+// Live gives some pages their own brand links and lines (#1108).
+const brands = brandsFor(Astro.url.pathname);
 // Each banner is a third of the screen from 768px; each logo 96px tall, never
 // wider than its 400px column (#220).
 const banners = await Promise.all(brands.map((brand) => servePhoto(brand.image, '33vw', 800)));
