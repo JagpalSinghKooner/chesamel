@@ -2,17 +2,18 @@
 
 import { NEEDS_HUMAN, NEEDS_INFO } from './engine.ts';
 
-// #652: the Harness Developer's push job posts its own stop comment when it
-// fails, naming why the push failed (Project Manager, 6 Dec 2026, option A).
-// The Report job then skips its "ended without a pull request" stop, so one
-// failure leaves one comment. PUSH_RESULT is `needs.push.result`, set only by
-// role-harness-developer.yml; any other Role passes nothing and stops as before.
+// #652: a builder Role's push job posts its own stop comment when it fails,
+// naming why the push failed (Project Manager, 6 Dec 2026, option A). The
+// Report job then skips its "ended without a pull request" stop, so one
+// failure leaves one comment. PUSH_RESULT is `needs.push.result`, set by every
+// builder Role's workflow since #1161 gave each a push job (the Harness
+// Developer's since #630).
 export function pushJobStopped(pushResult: string | undefined): boolean {
   return pushResult === 'failure';
 }
 
 // #793: a fix run that left its pull request's head unchanged (it only edited
-// the description with `gh pr edit`, or its merge of `main` was a no-op)
+// the description, through the push job since #1161, or its merge of `main` was a no-op)
 // pushed no commit, so no CI run and no review would start. The Report job
 // then starts `Agent review` again on that same head (the role workflow's
 // `review-again` job, review.yml with `unchanged: true`), and CI isn't re-run

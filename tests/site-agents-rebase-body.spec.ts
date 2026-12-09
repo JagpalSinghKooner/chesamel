@@ -39,7 +39,10 @@ for (const r of ['developer', 'content-writer', 'seo-specialist', 'harness-devel
     const rebase = md.slice(md.indexOf('### Mode `rebase`'), md.indexOf('### Mode `fix`'));
     expect(rebase).toContain('(#418)');
     expect(rebase).toContain('git diff origin/main...HEAD');
-    expect(rebase).toContain('gh pr edit {PR} --body-file');
+    // #1161: the push job replaces the body from the model's file.
+    expect(rebase).toContain('copy the body to `.site-agent/pr.md`');
+    expect(rebase).toContain('the push job replaces the body of #{PR} with it');
+    expect(rebase).not.toContain('gh pr edit');
     expect(rebase).toContain('Never rebuild the body from the diff');
     expect(rebase).toContain('`existing: #n`');
   });

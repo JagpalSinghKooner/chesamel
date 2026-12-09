@@ -87,26 +87,28 @@ export const JOBS: Record<string, App> = {
   'review.yml:pages': 'bot',
   'review.yml:review': 'bot',
   'review.yml:verdict': 'bot',
+  // #1161 (ADR-0019 decision 4): a builder Role's work job, where its model
+  // runs, mints no token; its push job pushes the branch and opens or edits
+  // the pull request.
   'role-content-writer.yml:mark-rebase': 'bot',
+  'role-content-writer.yml:push': 'bot',
   'role-content-writer.yml:report': 'bot',
-  'role-content-writer.yml:work': 'bot',
   'role-coordinator.yml:apply': 'bot',
   'role-coordinator.yml:slack-due': 'bot',
   'role-coordinator.yml:work': 'bot',
   'role-designer.yml:apply': 'bot',
   'role-designer.yml:work': 'bot',
   'role-developer.yml:mark-rebase': 'bot',
+  'role-developer.yml:push': 'bot',
   'role-developer.yml:report': 'bot',
-  'role-developer.yml:work': 'bot',
   'role-harness-developer.yml:mark-rebase': 'bot',
   // #630: reads the agents environment's deployment branches, comments, and
   // opens the pull request; its maintainer token is in PUSH_TOKENS.
   'role-harness-developer.yml:push': 'bot',
   'role-harness-developer.yml:report': 'bot',
-  'role-harness-developer.yml:work': 'bot',
   'role-seo-specialist.yml:mark-rebase': 'bot',
+  'role-seo-specialist.yml:push': 'bot',
   'role-seo-specialist.yml:report': 'bot',
-  'role-seo-specialist.yml:work': 'bot',
   'usage-limit-wait.yml:failed': 'bot',
 };
 

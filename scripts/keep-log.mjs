@@ -13,7 +13,7 @@
 //   node scripts/keep-log.mjs inventory npm run inventory
 //
 // Read the whole log afterwards with the Read or Grep tool. It runs only a
-// command a Role may already run on its own (`npm ci`, `npm run …`,
+// command a Role may already run on its own (`npm ci --ignore-scripts`, `npm run …`,
 // `npm test …`, `npx astro …`, `npx playwright …`), so it adds no command, and
 // it writes nowhere but `.site-agent/logs/`, which git ignores in a Role run.
 
@@ -35,7 +35,8 @@ export const validName = (name) => /^[a-z0-9][a-z0-9-]{0,59}$/.test(String(name 
 /** True for a command a Role may already run on its own (engine.ts's allow list). */
 export function allowedCommand(cmd) {
   const [tool, sub] = cmd;
-  if (tool === 'npm') return (sub === 'ci' && cmd.length === 2) || sub === 'run' || sub === 'test';
+  // #1161: `npm ci` only as engine.ts allows it, with no package's scripts.
+  if (tool === 'npm') return (sub === 'ci' && cmd.length === 3 && cmd[2] === '--ignore-scripts') || sub === 'run' || sub === 'test';
   if (tool === 'npx') return sub === 'astro' || sub === 'playwright';
   return false;
 }

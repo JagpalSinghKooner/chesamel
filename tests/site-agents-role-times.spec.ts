@@ -34,10 +34,14 @@ for (const [file, closeout] of ROLES) {
     const time = jobs[closeout].steps.find((s) => s.id === 'time')!;
 
     test('the work job records when it started, first, and when it ended, just before the closing API budget step', () => {
-      expect(work.steps[0]).toMatchObject({ id: 'started', run: STAMP });
-      // The API budget's closing step (#433) stays last.
-      expect(work.steps.at(-1)?.name).toBe('API budget at the end (#433)');
-      expect(work.steps.at(-2)).toMatchObject({ id: 'ended', if: 'always()', run: STAMP });
+      // #1161: a builder's work job reads with the job token's gh, so #586's wait comes first, then the stamp.
+      const first = work.steps[0].uses?.includes('/gh-api-limit') ? 1 : 0;
+      expect(work.steps[first]).toMatchObject({ id: 'started', run: STAMP });
+      // The API budget's closing step (#433) stays last, in a job that mints a token; a builder's mints none since #1161.
+      if (work.steps.some((s) => s.uses?.startsWith('actions/create-github-app-token'))) {
+        expect(work.steps.at(-1)?.name).toBe('API budget at the end (#433)');
+        expect(work.steps.at(-2)).toMatchObject({ id: 'ended', if: 'always()', run: STAMP });
+      } else expect(work.steps.at(-1)).toMatchObject({ id: 'ended', if: 'always()', run: STAMP });
       expect(work.outputs).toMatchObject({ started: '${{ steps.started.outputs.at }}', ended: '${{ steps.ended.outputs.at }}' });
     });
 

@@ -290,13 +290,16 @@ interface Step {
   with?: Record<string, unknown>;
 }
 for (const file of BUILDERS) {
-  test(`${file}: the work job reads checks and logs, and only the context step gets the job token (#867)`, () => {
+  // #1161: the job token, read-only, is now the work job's only GitHub token,
+  // so the guard and the model's action hold it too; only the context step
+  // passes it on as JOB_TOKEN, for a red check's logs.
+  test(`${file}: the work job reads checks and logs, and only the context step gets it as JOB_TOKEN (#867)`, () => {
     const wf = parse(readFileSync(`.github/workflows/${file}`, 'utf8')) as { jobs: { work: { permissions: Record<string, string>; steps: Step[] } } };
-    expect(wf.jobs.work.permissions).toEqual({ actions: 'read', checks: 'read' });
+    expect(wf.jobs.work.permissions).toEqual({ actions: 'read', checks: 'read', contents: 'read', issues: 'read', 'pull-requests': 'read' });
     const steps = wf.jobs.work.steps;
     const holders = steps.filter((s) => JSON.stringify(s).includes('github.token'));
-    expect(holders.map((s) => s.id)).toEqual(['context']);
-    expect(holders[0].env?.JOB_TOKEN).toBe('${{ github.token }}');
+    expect(holders.map((s) => s.id)).toEqual(['guard', 'context', 'claude']);
+    expect(steps.filter((s) => s.env?.JOB_TOKEN).map((s) => s.id)).toEqual(['context']);
   });
 }
 

@@ -115,8 +115,9 @@ test('the push job turns on auto-merge after the push, with the maintainer token
     TICKET: '${{ inputs.ticket }}',
     BRANCH: '${{ needs.work.outputs.branch }}',
   });
-  expect(auto).toBeGreaterThan(at((s) => s.run === 'node .github/agents/harness-push.ts push'));
-  expect(auto).toBeGreaterThan(at((s) => s.run === 'node .github/agents/harness-push.ts open-pr'));
+  expect(auto).toBeGreaterThan(at((s) => s.run === 'node .github/agents/builder-push.ts push'));
+  // #1161: after the run's pull request, stop label and comment, so a stop it asked for keeps auto-merge off.
+  expect(auto).toBeGreaterThan(at((s) => s.run === 'node .github/agents/builder-push.ts outbox'));
   // Before the stop step, so a failure here can never read as a failed push.
   expect(auto).toBeLessThan(at((s) => s.if === 'failure()'));
   // chesamel-maintainer's token may now turn on auto-merge: Pull requests write.

@@ -72,8 +72,9 @@ test('the pull request files: a title, and a body with its Ticket line and a Han
 
 // The work job bundles the model's commits; the push job, in a fresh checkout
 // of main, pushes them without force. Run against a local bare repository.
+// Every builder Role's since #1161 (builder-push.ts).
 test.describe('bundle and push, against a local origin', () => {
-  const script = resolve('.github/agents/harness-push.ts');
+  const script = resolve('.github/agents/builder-push.ts');
   let root: string;
   let origin: string;
   const git = (cwd: string, ...args: string[]) => execFileSync('git', args, { cwd, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }).trim();

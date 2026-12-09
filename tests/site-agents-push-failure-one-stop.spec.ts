@@ -3,28 +3,26 @@ import { readFileSync } from 'node:fs';
 import { parse } from 'yaml';
 import { pushJobStopped } from '../.github/agents/report-rules';
 
-// #652: a failed Harness Developer push job leaves one stop comment, its own.
+// #652: a failed push job leaves one stop comment, its own. The Harness
+// Developer's first; every builder Role's since #1161 gave each a push job.
 
 test('the Report job skips its no-pull-request stop only when the push job failed', () => {
   expect(pushJobStopped('failure')).toBe(true);
   for (const r of ['success', 'skipped', 'cancelled', '', undefined]) expect(pushJobStopped(r)).toBe(false);
 });
 
-test('role-harness-developer.yml passes the push job’s result to the Report job', () => {
-  const wf = parse(readFileSync('.github/workflows/role-harness-developer.yml', 'utf8'));
-  expect(wf.jobs.report.needs).toEqual(['work', 'push']);
-  const closeout = wf.jobs.report.steps.find((s: { id?: string }) => s.id === 'closeout');
-  expect(closeout.env.PUSH_RESULT).toBe('${{ needs.push.result }}');
-  // The push job keeps its own stop comment and label.
-  const failed = wf.jobs.push.steps.find((s: { if?: string }) => s.if === 'failure()');
-  expect(failed.run).toContain('--add-label needs-human');
-  expect(failed.run).toContain('gh issue comment');
-});
-
-test('no other Role passes PUSH_RESULT, so each stops as before', () => {
-  for (const f of ['role-developer.yml', 'role-content-writer.yml', 'role-seo-specialist.yml'])
-    expect(readFileSync(`.github/workflows/${f}`, 'utf8')).not.toContain('PUSH_RESULT');
-});
+for (const f of ['role-harness-developer.yml', 'role-developer.yml', 'role-content-writer.yml', 'role-seo-specialist.yml']) {
+  test(`${f} passes the push job’s result to the Report job`, () => {
+    const wf = parse(readFileSync(`.github/workflows/${f}`, 'utf8'));
+    expect(wf.jobs.report.needs).toEqual(['work', 'push']);
+    const closeout = wf.jobs.report.steps.find((s: { id?: string }) => s.id === 'closeout');
+    expect(closeout.env.PUSH_RESULT).toBe('${{ needs.push.result }}');
+    // The push job keeps its own stop comment and label.
+    const failed = wf.jobs.push.steps.find((s: { if?: string }) => s.if === 'failure()');
+    expect(failed.run).toContain('--add-label needs-human');
+    expect(failed.run).toContain('gh issue comment');
+  });
+}
 
 test('report.ts frees the slot without a second comment when the push job failed', () => {
   const src = readFileSync('.github/agents/report.ts', 'utf8');
