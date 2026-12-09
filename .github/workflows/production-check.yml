@@ -121,6 +121,9 @@ jobs:
       # pages are still checked (production serves the deploy before it, the
       # same website), but the step below marks the run, so the rollback never
       # takes it for a deploy (realDeploy() in production-rules.ts).
+      # #1102: a `skipped` Cloudflare Pages (Cloudflare's watch paths skip an
+      # engine-only commit) is never the answer: the wait goes on for
+      # chesamel-bot's green stand-in, and names the skip if none comes.
       - name: Wait for main's Cloudflare Pages deploy
         id: deploy
         if: github.event_name == 'push'
@@ -128,10 +131,13 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           why=""
+          skipped=false
           for i in $(seq 1 40); do
-            r=$(gh api "repos/$GITHUB_REPOSITORY/commits/$GITHUB_SHA/check-runs?check_name=Cloudflare%20Pages" --jq '[.check_runs[] | select(.status == "completed")] | (map(select(.conclusion == "success"))[0] // .[0] // {}) | "\(.conclusion // "") \(.app.slug // "")"')
+            r=$(gh api "repos/$GITHUB_REPOSITORY/commits/$GITHUB_SHA/check-runs?check_name=Cloudflare%20Pages" --jq '[.check_runs[] | select(.status == "completed")] | . as $done | (map(select(.conclusion == "success"))[0] // map(select(.conclusion != "skipped"))[0] // {}) | "\(.conclusion // "") \(.app.slug // "") \($done | any(.conclusion == "skipped"))"')
             c="${r%% *}"
-            app="${r#* }"
+            rest="${r#* }"
+            app="${rest%% *}"
+            if [ "${rest##* }" = true ]; then skipped=true; fi
             if [ "$c" = success ]; then
               if [ "$app" = chesamel-bot ]; then
                 echo "standin=true" >> "$GITHUB_OUTPUT"
@@ -144,7 +150,16 @@ jobs:
             if [ -n "$c" ]; then why="Cloudflare Pages ended $c on $GITHUB_SHA, so production still serves the deploy before it. Nothing was checked or rolled back."; break; fi
             sleep 30
           done
-          why="${why:-Cloudflare Pages wasn't green on $GITHUB_SHA within 20 minutes}"
+          # #1102: a plain `if`, never `${why:-… wasn't …}`: bash reads the
+          # apostrophe inside `${…}` as a quote, and the step died on a syntax
+          # error before production-superseded.ts could run.
+          if [ -z "$why" ]; then
+            if [ "$skipped" = true ]; then
+              why="Cloudflare Pages ended skipped on $GITHUB_SHA and no green check came within 20 minutes"
+            else
+              why="Cloudflare Pages wasn't green on $GITHUB_SHA within 20 minutes"
+            fi
+          fi
           head=$(gh api "repos/$GITHUB_REPOSITORY/commits/main" --jq .sha) || head=""
           compare=""
           if [ -n "$head" ]; then compare=$(gh api "repos/$GITHUB_REPOSITORY/compare/$GITHUB_SHA...$head" --jq .status) || compare=""; fi
