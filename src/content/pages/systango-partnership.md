@@ -1,6 +1,6 @@
 ---
 # Migrated by hand from the live page; `npm run import` doesn't touch it.
-title: Chesamel x Systango
+title: Systango Partnership
 hero:
   title: Chesamel x Systango
   paragraphs:

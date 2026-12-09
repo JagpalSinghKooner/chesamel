@@ -82,9 +82,11 @@ const gridId = `${id}-grid`;
               'title-az': () => items.sort(byTitle),
               'title-za': () => items.sort(byTitle).reverse(),
             };
-            if (orders[sort]) grid.append(...orders[sort]());
+            // Only the orders' own keys: `constructor` and the like aren't
+            // orders, and the value is escaped before it reaches a selector (#1186).
+            if (Object.hasOwn(orders, sort)) grid.append(...orders[sort]());
             const term = menu.parentElement.querySelector('[data-sort-term]');
-            const chosen = menu.querySelector(`[data-sort-option="${sort}"]`);
+            const chosen = menu.querySelector(`[data-sort-option="${CSS.escape(sort)}"]`);
             term.textContent = chosen ? chosen.textContent.trim() : '';
             for (const link of menu.querySelectorAll('[data-sort-option]')) {
               if (link === chosen) link.setAttribute('aria-current', 'true');
