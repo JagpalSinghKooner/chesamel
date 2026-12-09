@@ -7,9 +7,10 @@
 //   #970's Undo and #972's Update and Skip add theirs here.
 // - PM_COMMANDS: a top-level message from the Project Manager, tried in
 //   order; the first whose `match` says yes runs. #971's "add @Priya" and
-//   "remove @Sam" go here.
+//   "remove @Sam" go here, and #1047's "pause" and "resume".
 // - PM_THREAD_COMMANDS: a typed reply in an item's thread, tried before the
-//   reply is written to the ticket. #970's typed "undo" goes here.
+//   reply is written to the ticket. #970's typed "undo" goes here, and
+//   #1047's "close" (matched on its item's kind too).
 // Every handler gets a PmContext and returns one line for the run summary.
 
 import { readFileSync } from 'node:fs';
@@ -42,6 +43,7 @@ import { SKILLS_BUTTONS } from './slack-pm-skills.ts';
 import { HttpError, all, api, dispatch, labels, post, repo, type Issue } from './github.ts';
 import { PEOPLE_COMMANDS } from './slack-pm-people.ts';
 import { UNDO_BUTTONS, UNDO_THREAD_COMMANDS } from './slack-undo-run.ts';
+import { CLOSE_THREAD_COMMANDS, PAUSE_COMMANDS } from './slack-pm-close-pause-run.ts';
 
 export interface PmContext {
   p: SlackPayload;
@@ -61,7 +63,8 @@ export type PmButton = (ctx: PmContext, value: string) => Promise<string>;
 export interface PmCommand<C = PmContext> {
   /** For the run summary. */
   name: string;
-  match(text: string): boolean;
+  /** `item`: the thread's item, for PM_THREAD_COMMANDS (#1047's "close" matches on two kinds only). */
+  match(text: string, item?: PmItemRef): boolean;
   run(ctx: C): Promise<string>;
 }
 
@@ -83,11 +86,11 @@ export const PM_BUTTONS: Record<string, PmButton> = {
   ...UNDO_BUTTONS, // #970
 };
 
-/** Top-level messages from the Project Manager. #971: "add @Priya" and "remove @Sam" (slack-pm-people.ts). */
-export const PM_COMMANDS: PmCommand[] = [...PEOPLE_COMMANDS];
+/** Top-level messages from the Project Manager. #971: "add @Priya" and "remove @Sam" (slack-pm-people.ts); #1047: "pause" and "resume". */
+export const PM_COMMANDS: PmCommand[] = [...PEOPLE_COMMANDS, ...PAUSE_COMMANDS /* #1047 */];
 
-/** Typed replies in an item's thread that are commands, not answers: #970's "undo". */
-export const PM_THREAD_COMMANDS: PmCommand<PmContext & { item: PmItemRef }>[] = [...UNDO_THREAD_COMMANDS /* #970 */];
+/** Typed replies in an item's thread that are commands, not answers: #970's "undo"; #1047's "close" on a production-red or Consolidation alert. */
+export const PM_THREAD_COMMANDS: PmCommand<PmContext & { item: PmItemRef }>[] = [...UNDO_THREAD_COMMANDS /* #970 */, ...CLOSE_THREAD_COMMANDS /* #1047 */];
 
 // ---------------------------------------------------------------- the entry point
 
@@ -151,7 +154,7 @@ async function reply(ctx: PmContext, text: string): Promise<string> {
     if (parent?.bot_id) await ctx.say(PM_REPLY.notAnItem);
     return '#web-pm: recorded only: a reply in a thread that is no item';
   }
-  const command = PM_THREAD_COMMANDS.find((c) => c.match(text));
+  const command = PM_THREAD_COMMANDS.find((c) => c.match(text, item));
   if (command) return command.run({ ...ctx, item });
   const target = await api<Issue>(`/issues/${item.number}`).catch((e: HttpError) => notFound<Issue>(e));
   if (!target) {
