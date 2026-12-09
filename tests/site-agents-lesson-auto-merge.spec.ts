@@ -52,8 +52,10 @@ const BATCH = '2026-12-14';
 const SHA = 'a'.repeat(40);
 const DEV = 'site-agents/developer/lessons.md';
 const DIARY = 'site-agents/developer/diary/2026-12-10-review-send-back-1-pr2-r3.md';
-const bot = (body: string) => ({ user: { login: BOT }, body });
-const answer = (id: string, a: 'approve' | 'reject') => bot(lessonAnswerComment({ batch: BATCH, id, answer: a, name: 'Jagpal' }));
+// #1131: an answer's record is chesamel-records'; chesamel-bot's never counts.
+const RECORDS = 'chesamel-records[bot]';
+const rec = (body: string) => ({ user: { login: RECORDS }, body });
+const answer = (id: string, a: 'approve' | 'reject') => rec(lessonAnswerComment({ batch: BATCH, id, answer: a, name: 'Jagpal' }));
 
 // A Lesson pull request as consolidation-apply.ts writes it: L1 and L2 for the Developer, L3 for every Role.
 const lessons = numbered([
@@ -114,9 +116,11 @@ test.describe('the Policy check on a Lesson pull request (#1048)', () => {
     expect(r.result.conclusion).toBe('failure');
     expect(r.result.failures.map((f) => f.rule)).toContain('risky-path');
     expect(r.result.failures.find((f) => f.rule === 'risky-path')!.message).toContain('this one waits because L2 has no answer in #web-pm yet');
-    // A record from anyone but chesamel-bot, or for another batch, is no answer.
-    const forged = check({ comments: [answer('L1', 'approve'), { user: { login: 'someone' }, body: lessonAnswerComment({ batch: BATCH, id: 'L2', answer: 'approve', name: 'X' }) }, bot(lessonAnswerComment({ batch: '2026-12-07', id: 'L2', answer: 'approve', name: 'J' })), answer('L3', 'approve')] });
+    // A record from anyone but chesamel-records (chesamel-bot included, #1131), or for another batch, is no answer.
+    const forged = check({ comments: [answer('L1', 'approve'), { user: { login: 'someone' }, body: lessonAnswerComment({ batch: BATCH, id: 'L2', answer: 'approve', name: 'X' }) }, rec(lessonAnswerComment({ batch: '2026-12-07', id: 'L2', answer: 'approve', name: 'J' })), answer('L3', 'approve')] });
     expect(forged.result.conclusion).toBe('failure');
+    const asBot = check({ comments: [answer('L1', 'approve'), { user: { login: BOT }, body: lessonAnswerComment({ batch: BATCH, id: 'L2', answer: 'approve', name: 'J' }) }, answer('L3', 'approve')] });
+    expect(asBot.lessonState).toEqual({ answered: false, why: 'L2 has no answer in #web-pm yet' });
   });
 
   test('a Lesson pull request carrying another file still waits for the Project Manager', () => {
@@ -172,7 +176,8 @@ test.describe('the Policy check’s copies stay equal to Consolidation’s and #
 
   test('the answer records and the Lessons the body lists read the same both sides', () => {
     const comments = [answer('L1', 'approve'), answer('L2', 'reject'), answer('L2', 'approve')];
-    expect([...recordedAnswers(comments, BATCH)]).toEqual([...lessonAnswers(comments, BATCH, BOT)]);
+    expect([...recordedAnswers(comments, BATCH)]).toEqual([...lessonAnswers(comments, BATCH)]);
+    expect([...recordedAnswers(comments, BATCH)]).toEqual([['L1', 'approve'], ['L2', 'approve']]);
     const struck = bodyAfterDrops(BODY, ['L2']);
     expect(listedLessons(struck)).toEqual(lessonsOf(struck).map((l) => ({ id: l.id, dropped: l.dropped })));
   });

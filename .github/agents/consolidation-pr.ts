@@ -13,7 +13,7 @@
 //   approval of the current head is re-read (#186).
 //
 // - #865 (Pre-settled on #865): a Reject pressed on a Lesson in #web-pm is
-//   recorded on the pull request by chesamel-bot (slack-pm.ts
+//   recorded on the pull request by chesamel-records (#1131; slack-pm.ts
 //   lessonAnswerComment, `<!-- slack-lesson: <batch> L2 reject -->`), and
 //   drops it the same way.
 // - #1048 (ADR-0018 decision 5): when a drop leaves every Lesson answered (a
@@ -25,7 +25,8 @@
 // consolidation branch, labelled), and nothing from the pull request is run.
 
 import { readFileSync, writeFileSync, existsSync } from 'node:fs';
-import { BOT, PROJECT_MANAGER } from './engine.ts';
+import { PROJECT_MANAGER } from './engine.ts';
+import { RECORDS_LOGIN } from './slack-approved.ts';
 import { everyLessonAnswered, lessonAnswers, lessonsOf, slackRejects } from './slack-pm.ts';
 import { turnOnLessonAutoMerge } from './lesson-auto-merge.ts';
 import { batchOf, bodyAfterDrops, dropsOf, isLessonPr, lessonFile, mergeOnApproval, onReview, pendingDrops, removeLesson, COMPANY, type Pull, type Review } from './consolidation-rules.ts';
@@ -57,7 +58,7 @@ async function applyDrops(pull: Pull): Promise<string[]> {
   const comments = await all<{ user: { login: string } | null; body: string }>(`/issues/${pull.number}/comments`, 1000);
   const batch = batchOf(pull.body);
   // #865: and every Lesson rejected in #web-pm.
-  const asked = [...new Set([...pendingDrops(comments), ...(batch ? slackRejects(comments, batch, BOT) : [])])];
+  const asked = [...new Set([...pendingDrops(comments), ...(batch ? slackRejects(comments, batch) : [])])];
   if (!asked.length) return [];
   if (!batch) throw new Error(`#${pull.number}'s body has no batch mark`);
 
@@ -88,12 +89,12 @@ async function applyDrops(pull: Pull): Promise<string[]> {
 
 async function drops() {
   const c = event.comment as { user: { login: string }; body: string };
-  // #865: chesamel-bot's record of a Reject pressed in #web-pm drops too.
-  const slack = c.user?.login === BOT && event.sender?.login === BOT;
+  // #865: the record of a Reject pressed in #web-pm drops too; #1131: only chesamel-records writes one.
+  const slack = c.user?.login === RECORDS_LOGIN && event.sender?.login === RECORDS_LOGIN;
   if (!slack && (c.user?.login !== PROJECT_MANAGER || event.sender?.login !== PROJECT_MANAGER)) return console.log('Not the Project Manager’s own comment, nor a Reject recorded from #web-pm');
   const pull = await lessonPr(event.issue.number);
   if (!pull) return;
-  const ids = slack ? slackRejects([c], batchOf(pull.body) ?? '', BOT) : dropsOf(c.body);
+  const ids = slack ? slackRejects([c], batchOf(pull.body) ?? '') : dropsOf(c.body);
   if (!ids.length) return console.log(slack ? 'The comment is no Reject from #web-pm' : 'The comment names no Lesson to drop');
   const dropped = await applyDrops(pull);
   const missing = ids.filter((id) => !dropped.includes(id));
@@ -108,7 +109,7 @@ async function drops() {
   );
   // #1048: a drop may be the last answer (`Drop L2` typed here, or a Reject from #web-pm): auto-merge goes on.
   const body = dropped.length ? bodyAfterDrops(pull.body ?? '', dropped) : pull.body;
-  const answers = lessonAnswers(await all<{ user: { login: string } | null; body: string | null }>(`/issues/${pull.number}/comments`, 1000), batchOf(pull.body) ?? '', BOT);
+  const answers = lessonAnswers(await all<{ user: { login: string } | null; body: string | null }>(`/issues/${pull.number}/comments`, 1000), batchOf(pull.body) ?? '');
   if (everyLessonAnswered(lessonsOf(body), answers)) console.log(await turnOnLessonAutoMerge(pull.number));
 }
 

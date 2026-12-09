@@ -413,7 +413,7 @@ jobs:
     name: Drop or merge
     if: >-
       (github.event_name == 'issue_comment' && github.event.issue.pull_request && github.event.comment.user.login == 'JagpalSinghKooner' && github.event.sender.login == 'JagpalSinghKooner' && contains(github.event.issue.labels.*.name, 'consolidation')) ||
-      (github.event_name == 'issue_comment' && github.event.issue.pull_request && github.event.comment.user.login == 'chesamel-bot[bot]' && github.event.sender.login == 'chesamel-bot[bot]' && startsWith(github.event.comment.body, '<!-- slack-lesson: ') && contains(github.event.comment.body, ' reject -->') && contains(github.event.issue.labels.*.name, 'consolidation')) ||
+      (github.event_name == 'issue_comment' && github.event.issue.pull_request && github.event.comment.user.login == 'chesamel-records[bot]' && github.event.sender.login == 'chesamel-records[bot]' && startsWith(github.event.comment.body, '<!-- slack-lesson: ') && contains(github.event.comment.body, ' reject -->') && contains(github.event.issue.labels.*.name, 'consolidation')) ||
       (github.event_name == 'workflow_run' && github.event.workflow_run.conclusion == 'success' && startsWith(github.event.workflow_run.head_branch, 'consolidation-'))
     # One at a time per pull request, so two drops never push at once. A run
     # replaced in the queue loses nothing: each sweeps every Drop comment.

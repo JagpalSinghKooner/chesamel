@@ -61,7 +61,7 @@ test.describe("Status issue: the Project Manager's Approve in Slack (#957)", () 
 
   test('pressed drops it off at once, before the Policy check runs again', () => {
     const runs = [policyRun(summaryOf({ request: 40, approvedBy: 'Sam', pm: pm(null) }))];
-    const pressed = { user: { login: BOT }, body: approvalRecord({ sha: SHA, name: 'Jagpal', request: 40, as: ['project-manager'] }), created_at: '2026-12-08T10:00:00Z' };
+    const pressed = { user: { login: 'chesamel-records[bot]' }, body: approvalRecord({ sha: SHA, name: 'Jagpal', request: 40, as: ['project-manager'] }), created_at: '2026-12-08T10:00:00Z' };
     expect(slackPmWait({ runs, sha: SHA, comments: [preview(), pressed] })).toBeNull();
   });
 

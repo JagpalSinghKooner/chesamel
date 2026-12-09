@@ -153,6 +153,8 @@ test('workflows: the forwarder and dispatcher run no pull request code, and only
     'secrets.SLACK_BOT_TOKEN', // #972: slack-due's skills update check
     'secrets.CHESAMEL_BOT_APP_ID',
     'secrets.CHESAMEL_BOT_PRIVATE_KEY',
+    'secrets.CHESAMEL_RECORDS_APP_ID', // #1131: the slack job's records step, the one place it is read
+    'secrets.CHESAMEL_RECORDS_PRIVATE_KEY',
     'secrets.SLACK_BOT_TOKEN',
   ]);
   expect(disp).not.toMatch(/head\.(sha|ref)|npm (ci|install)|checks: write|permission-checks/);

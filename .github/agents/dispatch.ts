@@ -45,6 +45,7 @@ import { childState } from './parent-close.ts';
 import { listedRequester, parsePeople } from './slack-intake.ts';
 import { parseState } from './slack-summary.ts';
 import { restartReleasesPulls } from './slack-approval.ts';
+import { RECORDS_LOGIN } from './slack-approved.ts';
 import { HttpError, all, api, labels, openBlockers, post, removeLabel, type Issue } from './github.ts';
 // The one hold rule (#218), shared with the Policy check: dispatcher.yml checks out .github/policy too.
 import { readHold, type Hold } from '../policy/hold.ts';
@@ -108,7 +109,8 @@ async function restart(n: number, workflows: Set<string>) {
   // requests too; their restart takes it off them, so the extra round's fix run turns auto-merge back on (#577).
   if (labels(issue).includes(SLACK_REQUEST) && issue.user?.login === BOT) {
     const own = await all<{ user: { login: string } | null; body: string | null }>(`/issues/${n}/comments`, 1000);
-    if (restartReleasesPulls(own.filter((c) => c.user?.login === BOT).map((c) => c.body ?? ''))) {
+    // #1131: the presses are chesamel-records' records; chesamel-bot's copies never count.
+    if (restartReleasesPulls(own.filter((c) => c.user?.login === RECORDS_LOGIN).map((c) => c.body ?? ''))) {
       if (!dryRun) for (const x of await requestPulls(n)) await removeLabel(x, NEEDS_HUMAN);
       say(`#${n}: its last Needs changes went to the Project Manager, so ${NEEDS_HUMAN} is off its open pull requests too (#974)`);
     }

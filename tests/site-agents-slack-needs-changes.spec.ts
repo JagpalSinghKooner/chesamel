@@ -154,24 +154,30 @@ test.describe('the fix run\'s input (context.ts)', () => {
   const changes = { body: changesComment({ sha: SHA, name: 'Sam', request: 40, words: 'Green.', escalated: false }), created_at: '2026-12-08T12:00:00Z' };
   const REVIEW_AT = '2026-12-08T10:00:00Z';
 
+  // #1131: the send-back is chesamel-bot's comment, the reply chesamel-records' record.
   test('a Needs changes reply on the head, after a passed review, is the input', () => {
-    expect(slackFixInput({ head: SHA, passed: true, reviewAt: REVIEW_AT, botComments: [changes] })).toEqual({ kind: 'needs-changes', body: changes.body });
+    expect(slackFixInput({ head: SHA, passed: true, reviewAt: REVIEW_AT, botComments: [], recordComments: [changes] })).toEqual({ kind: 'needs-changes', body: changes.body });
   });
 
   test('the newest of a send-back and a Needs changes wins', () => {
-    expect(slackFixInput({ head: SHA, passed: true, reviewAt: REVIEW_AT, botComments: [back, changes] })?.kind).toBe('needs-changes');
-    expect(slackFixInput({ head: SHA, passed: true, reviewAt: REVIEW_AT, botComments: [changes, { ...back, created_at: '2026-12-08T13:00:00Z' }] })?.kind).toBe('send-back');
+    expect(slackFixInput({ head: SHA, passed: true, reviewAt: REVIEW_AT, botComments: [back], recordComments: [changes] })?.kind).toBe('needs-changes');
+    expect(slackFixInput({ head: SHA, passed: true, reviewAt: REVIEW_AT, botComments: [{ ...back, created_at: '2026-12-08T13:00:00Z' }], recordComments: [changes] })?.kind).toBe('send-back');
+  });
+
+  test('a reply among chesamel-bot\'s comments, or a send-back among the records, is never the input (#1131)', () => {
+    expect(slackFixInput({ head: SHA, passed: true, reviewAt: REVIEW_AT, botComments: [changes], recordComments: [] })).toBeNull();
+    expect(slackFixInput({ head: SHA, passed: true, reviewAt: REVIEW_AT, botComments: [], recordComments: [back] })).toBeNull();
   });
 
   test('another head\'s is never the input', () => {
     const old = { body: changesComment({ sha: OTHER, name: 'Sam', request: 40, words: 'Old.', escalated: false }), created_at: changes.created_at };
-    expect(slackFixInput({ head: SHA, passed: true, reviewAt: REVIEW_AT, botComments: [old] })).toBeNull();
+    expect(slackFixInput({ head: SHA, passed: true, reviewAt: REVIEW_AT, botComments: [], recordComments: [old] })).toBeNull();
   });
 
   test('with no review of the head yet, a Needs changes still counts; one older than a review that didn\'t pass doesn\'t', () => {
-    expect(slackFixInput({ head: SHA, passed: false, reviewAt: null, botComments: [changes] })?.kind).toBe('needs-changes');
-    expect(slackFixInput({ head: SHA, passed: false, reviewAt: '2026-12-08T13:00:00Z', botComments: [changes] })).toBeNull();
-    expect(slackFixInput({ head: SHA, passed: false, reviewAt: REVIEW_AT, botComments: [back] })).toBeNull();
+    expect(slackFixInput({ head: SHA, passed: false, reviewAt: null, botComments: [], recordComments: [changes] })?.kind).toBe('needs-changes');
+    expect(slackFixInput({ head: SHA, passed: false, reviewAt: '2026-12-08T13:00:00Z', botComments: [], recordComments: [changes] })).toBeNull();
+    expect(slackFixInput({ head: SHA, passed: false, reviewAt: REVIEW_AT, botComments: [back], recordComments: [] })).toBeNull();
   });
 });
 
@@ -239,9 +245,10 @@ test.describe('progress in the thread (status.yml)', () => {
     expect(progressStep({ label: 'needs-human', issue: request, parent: null, botComments: [first] }).do).toBe('post');
   });
 
-  test('slack-progress.ts reads the request\'s own comments on needs-human', () => {
+  test('slack-progress.ts reads the request\'s own comments on needs-human, chesamel-records\' press among them (#1131)', () => {
     const src = readFileSync('.github/agents/slack-progress.ts', 'utf8');
     expect(src).toContain("(own && label === 'needs-human')");
+    expect(src).toContain('const writers = own ? [BOT, RECORDS_LOGIN] : [BOT];');
   });
 });
 
@@ -253,10 +260,10 @@ test.describe('the Diary (Q3 on #19)', () => {
     expect(entryText(e, 'https://github.com', 'o/r')).toContain('# Requester Needs changes on #5');
   });
 
-  test('diary.yml records chesamel-bot\'s copy of the reply on a pull request', () => {
+  test('diary.yml records chesamel-records\' record of the reply on a pull request (#1131)', () => {
     const job = yml('.github/workflows/diary.yml').jobs.record;
     expect(job.if).toContain(`startsWith(github.event.comment.body, '${CHANGES_PREFIX}')`);
-    expect(job.if).toMatch(/comment\.user\.login == 'chesamel-bot\[bot\]' && github\.event\.issue\.pull_request && startsWith\(github\.event\.comment\.body, '<!-- slack-needs-changes: '\)/);
+    expect(job.if).toMatch(/comment\.user\.login == 'chesamel-records\[bot\]' && github\.event\.issue\.pull_request && startsWith\(github\.event\.comment\.body, '<!-- slack-needs-changes: '\)/);
   });
 });
 
@@ -318,7 +325,7 @@ globalThis.fetch = async (url) => {
 
 test.describe('a fix run started by Needs changes reads the reply as its input', () => {
   const passed = [{ user: { login: BOT }, commit_id: SHA, body: '## Agent review: passed\n\nLooks right.', submitted_at: '2026-12-08T10:00:00Z' }];
-  const reply = { user: { login: BOT }, body: changesComment({ sha: SHA, name: 'Sam', request: 40, words: 'The heading should say "Welcome".', escalated: false }), created_at: '2026-12-08T12:00:00Z' };
+  const reply = { user: { login: 'chesamel-records[bot]' }, body: changesComment({ sha: SHA, name: 'Sam', request: 40, words: 'The heading should say "Welcome".', escalated: false }), created_at: '2026-12-08T12:00:00Z' };
 
   test('after the passed review, the reply is the input, as data', () => {
     const r = fixContext(passed, [reply]);
@@ -330,11 +337,13 @@ test.describe('a fix run started by Needs changes reads the reply as its input',
     expect(r.text).not.toContain('Looks right.');
   });
 
-  test('someone else\'s copy of the marker is never read', () => {
-    const r = fixContext(passed, [{ ...reply, user: { login: 'someone' } }]);
-    expect(r.status, r.out).toBe(0);
-    expect(r.text).toContain('Looks right.');
-    expect(r.text).not.toContain('pressed Needs changes on this pull request');
+  test('someone else\'s copy of the marker is never read, chesamel-bot\'s included (#1131)', () => {
+    for (const login of ['someone', BOT]) {
+      const r = fixContext(passed, [{ ...reply, user: { login } }]);
+      expect(r.status, r.out).toBe(0);
+      expect(r.text).toContain('Looks right.');
+      expect(r.text).not.toContain('pressed Needs changes on this pull request');
+    }
   });
 
   test('with no review of the head yet, the reply is still the input', () => {

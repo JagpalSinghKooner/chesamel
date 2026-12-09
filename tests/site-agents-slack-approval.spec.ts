@@ -117,12 +117,14 @@ test.describe('the record (slack-approved.ts)', () => {
     expect(() => approvalRecord({ sha: 'abc', name: 'Sam', request: 40 })).toThrow();
   });
 
-  test('counts only chesamel-bot\'s, and only for the head it names', () => {
-    expect(approvedBy([{ user: { login: BOT }, body: record }], SHA)).toBe('Sam');
-    expect(approvedBy([{ user: { login: BOT }, body: record }], OTHER)).toBeNull();
+  test('counts only chesamel-records\' (#1131), and only for the head it names', () => {
+    const RECORDS = 'chesamel-records[bot]';
+    expect(approvedBy([{ user: { login: RECORDS }, body: record }], SHA)).toBe('Sam');
+    expect(approvedBy([{ user: { login: RECORDS }, body: record }], OTHER)).toBeNull();
+    expect(approvedBy([{ user: { login: BOT }, body: record }], SHA)).toBeNull();
     expect(approvedBy([{ user: { login: 'someone' }, body: record }], SHA)).toBeNull();
     expect(approvedBy([{ user: { login: PROJECT_MANAGER }, body: record }], SHA)).toBeNull();
-    expect(approvedBy([{ user: { login: BOT }, body: `quoted:\n${record}` }], SHA)).toBeNull();
+    expect(approvedBy([{ user: { login: RECORDS }, body: `quoted:\n${record}` }], SHA)).toBeNull();
     expect(approvedBy([], SHA)).toBeNull();
   });
 

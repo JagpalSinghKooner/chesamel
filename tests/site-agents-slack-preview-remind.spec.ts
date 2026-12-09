@@ -57,6 +57,8 @@ const PEOPLE = [
 ];
 const at = (iso: string) => new Date(iso);
 const bot = (body: string, created_at = '2026-12-08T10:00:00Z') => ({ user: { login: BOT }, body, created_at });
+// #1131: a press's record (an Approve, a Needs changes reply) is chesamel-records'.
+const rec = (body: string, created_at = '2026-12-08T10:00:00Z') => ({ user: { login: 'chesamel-records[bot]' }, body, created_at });
 
 test.describe('the Preview reminder (Q4 on #19)', () => {
   const preview = bot(`${PR_MARK.preview(SHA)}\nThe Coordinator's check of \`aaaaaaa\` matches, so its Preview (${URL}) was posted in the request's thread.`);
@@ -83,14 +85,17 @@ test.describe('the Preview reminder (Q4 on #19)', () => {
   });
 
   test("nothing once the Requester has approved, or Needs changes was pressed on it", () => {
-    expect(due([preview, bot(approvalRecord({ sha: SHA, name: 'Sam', request: 40 }))]).do).toBe('none');
+    expect(due([preview, rec(approvalRecord({ sha: SHA, name: 'Sam', request: 40 }))]).do).toBe('none');
     expect(due([preview], undefined, { pr: 77, sha: SHA }).do).toBe('none');
     expect(due([preview], undefined, { pr: 78, sha: SHA }).do).toBe('remind');
-    expect(due([preview, bot(changesComment({ sha: SHA, name: 'Sam', request: 40, words: 'x', escalated: false }))]).do).toBe('none');
+    expect(due([preview, rec(changesComment({ sha: SHA, name: 'Sam', request: 40, words: 'x', escalated: false }))]).do).toBe('none');
+    // #1131: chesamel-bot's copy of either record holds nothing back.
+    expect(due([preview, bot(approvalRecord({ sha: SHA, name: 'Sam', request: 40 }))]).do).toBe('remind');
+    expect(due([preview, bot(changesComment({ sha: SHA, name: 'Sam', request: 40, words: 'x', escalated: false }))]).do).toBe('remind');
   });
 
   test('the Project Manager\'s own Approve alone still leaves the Requester\'s waiting', () => {
-    expect(due([preview, bot(approvalRecord({ sha: SHA, name: 'Jag', request: 40, as: ['project-manager'] }))]).do).toBe('remind');
+    expect(due([preview, rec(approvalRecord({ sha: SHA, name: 'Jag', request: 40, as: ['project-manager'] }))]).do).toBe('remind');
   });
 
   test("only chesamel-bot's marks count", () => {
@@ -177,11 +182,11 @@ test.describe('stand-ins on a Preview (decision 26)', () => {
     expect(r.split('\n')[0]).toBe(approvedMark(SHA));
     expect(r).toContain('Approved in Slack by Alex, standing in for Sam');
     expect(r).toContain('24-hour reminder');
-    expect(approvedBy([{ user: { login: BOT }, body: r }], SHA)).toBe('Alex, standing in for Sam');
+    expect(approvedBy([rec(r)], SHA)).toBe('Alex, standing in for Sam');
     const both = approvalRecord({ sha: SHA, name: 'Jag', request: 40, as: ['requester', 'project-manager'], standInFor: 'Sam' });
     expect(both.split('\n').slice(0, 2)).toEqual([approvedMark(SHA), pmApprovedMark(SHA)]);
     expect(both).toContain('Approved in Slack by Jag, standing in for Sam');
-    expect(pmApprovedBy([{ user: { login: BOT }, body: both }], SHA)).toBe('Jag, standing in for Sam');
+    expect(pmApprovedBy([rec(both)], SHA)).toBe('Jag, standing in for Sam');
     // The Project Manager's own press only never says "standing in".
     expect(approvalRecord({ sha: SHA, name: 'Jag', request: 40, as: ['project-manager'], standInFor: 'Sam' })).not.toContain('standing in');
   });
