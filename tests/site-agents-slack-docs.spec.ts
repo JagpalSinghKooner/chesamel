@@ -40,6 +40,7 @@ const LEADS = [
   '**Alerts** (#373',
   '**Stale buttons come off**',
   '**A press too early**',
+  '**Edited and deleted requests**',
 ];
 /** One link line, title and ticket numbers included. */
 const MAX_LINE = 160;

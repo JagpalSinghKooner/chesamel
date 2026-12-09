@@ -85,6 +85,7 @@ Tickets are run by Site Agents on GitHub Actions (`anthropics/claude-code-action
 - [The Indigo brand bar on top-level posts](docs/agents/slack/brand-bar.md) (#1043)
 - [Nothing outside the chain](docs/agents/slack/chain.md) (#962)
 - [A press too early](docs/agents/slack/early-press.md) (#941)
+- [Edited and deleted requests](docs/agents/slack/edits-deletes.md) (#968)
 - [Slack requests are grilled](docs/agents/slack/grilling.md) (#961)
 - [Handover and the Project Manager at any time](docs/agents/slack/handover.md) (#963)
 - [Intake](docs/agents/slack/intake.md) (#920)

@@ -55,6 +55,12 @@
 //   Manager) may press Approve or Needs changes for the Requester; the record
 //   and the thread name them ("Approved in Slack by <first name>, standing in
 //   for <first name>"), and their reply answers "What should be different?".
+// - #968 (decision 40, Q42): the Requester edited or deleted the request's
+//   first message (`slack.change`, slack-edits.ts). An edit gets one reply
+//   asking for the change as a reply; a deletion before the request is
+//   confirmed cancels it ("Your message was deleted, so I've cancelled this.
+//   No work had started."), after that it goes to the Project Manager, and
+//   either way its words leave the issue ("Deleted in Slack by <first name>").
 // - #963 (decision 32): the Project Manager stands in at any time, with no
 //   reminder first; the Requester's typed handover ("handing this to Priya",
 //   slack-handover.ts) makes the named listed person the Requester.
@@ -102,10 +108,12 @@ import { ATTACHMENTS_BRANCH, SKIP_PAGES, attachmentPlan, attachmentUrl, attachme
 import { ALREADY_DROPPED_TEXT, cancelStep, cancelledChangeComment, cancelledChangeReply, dropLate, waitAnswered, waitStarts } from './slack-remind.ts';
 import { startOwedCheck } from './slack-late-check.ts';
 import { HttpError, all, api, dispatch, labels, post, removeLabel, repo, type Issue } from './github.ts';
+import { CHANGE_LOOKS, CHANGE_WAIT_MS, DELETED_MARK, DELETED_REPLY, EDIT_ASKED_MARK, deleteStep, editStep, withoutWords } from './slack-edits.ts';
+import { isRequestChannel } from './slack-intake.ts';
+import { GO_AHEAD_MARK, progressText } from './slack-split.ts';
 import { isPmChannel } from './slack-pm.ts';
 import { webPm } from './slack-pm-receive.ts';
 import { isStatusQuestion, partState, statusText } from './slack-status.ts';
-import { GO_AHEAD_MARK } from './slack-split.ts';
 import { PARKED } from './engine.ts';
 
 const event = JSON.parse(readFileSync(process.env.GITHUB_EVENT_PATH ?? '', 'utf8')) as { client_payload?: unknown; sender?: { login?: string } };
@@ -741,6 +749,67 @@ async function cancel(issue: Issue, record: RequestRecord, state: IntakeState | 
 }
 
 /**
+ * #968 (ADR-0016 decision 40, Q42): an edit or a deletion of the message a
+ * request was first posted as (slack-edits.ts). Replies go to the request's
+ * thread as it is now (after any move, #920).
+ */
+async function changed(p: SlackPayload): Promise<string> {
+  if (!isRequestChannel(parseChannels(readFileSync('.github/policy/channels.json', 'utf8')), p.slack.channel)) return `recorded only: a message ${p.slack.change} outside the Request Channels`;
+  // #929: the open records first, then the closed ones (findRecord), never every record of any state.
+  const isThis = (i: Issue) => sameMessage(parseRequest(i.body), p.slack.channel, p.slack.thread);
+  const find = () => findRecord(p.slack.thread, isThis, isThis);
+  // A message posted and deleted (or edited) at once: its own `slack` run may still be opening the request.
+  let issue = await find();
+  for (let look = 1; !issue && look <= CHANGE_LOOKS; look++) {
+    await new Promise((r) => setTimeout(r, CHANGE_WAIT_MS));
+    issue = await find();
+  }
+  if (!issue) return `recorded only: no Slack request was first posted as this message (${p.slack.change})`;
+  const n = issue.number;
+  const record = parseRequest(issue.body)!;
+  const here = { channel: record.channel, thread: record.thread };
+  const state = parseState(issue.body);
+  const where = { open: issue.state === 'open', reason: issue.state_reason, state };
+  if (p.slack.change === 'edited') {
+    const own = (await all<{ user: { login: string } | null; body: string | null }>(`/issues/${n}/comments`, 1000)).filter((c) => c.user?.login === BOT).map((c) => c.body ?? '');
+    const step = editStep({ ...where, botComments: own, user: p.slack.user, requester: record.user });
+    if (step.do === 'ignore') return `recorded only (#${n}): an edit, ${step.why}`;
+    // The mark first, so a second edit never asks twice.
+    await comment(n, `${EDIT_ASKED_MARK}
+${record.name} edited the request's first message in Slack; edits aren't read, so the thread was asked for the change as a reply (ADR-0016 decisions 13 and 40).`);
+    await postToSlack({ ...here, text: step.text }, slackToken);
+    return `#${n}: an edit; asked for the change as a reply`;
+  }
+  const step = deleteStep({ ...where, words: record.words, name: record.name });
+  if (step.do === 'ignore') return `recorded only (#${n}): a deletion, ${step.why}`;
+  // Q42: the words leave the issue first, whatever happens next.
+  const scrubbed = withoutWords(issue.body, record.name)!;
+  let body = scrubbed.body;
+  if (step.do === 'cancel') body = withState(body, { n: state?.n ?? 0, items: state?.items ?? [], ...carried(state), stage: 'cancelled', by: record.name });
+  await post(`/issues/${n}`, { title: scrubbed.title, body }, 'PATCH');
+  const said = `${DELETED_MARK}
+The request's first message was deleted in Slack, so its words are removed from this issue (Q42).`;
+  if (step.do === 'scrub') {
+    await comment(n, `${said} It was already cancelled or closed, so nothing else changes.`);
+    return `#${n}: a deletion; words removed (already cancelled or closed)`;
+  }
+  if (step.do === 'cancel') {
+    await comment(n, `${said} That's everything, start had never been pressed, so no work had started: cancelled (ADR-0016 decision 40).`);
+    await post(`/issues/${n}`, { state: 'closed', state_reason: 'not_planned' }, 'PATCH');
+    await postToSlack({ ...here, text: DELETED_REPLY }, slackToken);
+    return `#${n}: a deletion before it was confirmed; cancelled`;
+  }
+  await comment(
+    n,
+    `${said}\n\n@${PROJECT_MANAGER}, That's everything, start had already been pressed${issue.state === 'open' ? '' : ' and its work is live'}, so it is put to you (ADR-0016 decision 40): its Role tickets may still quote the words. Close or carry on, then take \`${NEEDS_HUMAN}\` off.`,
+  );
+  await post(`/issues/${n}/labels`, { labels: [NEEDS_HUMAN] });
+  // status.yml's progress reply tells an open request's thread; a closed one's is told here.
+  if (issue.state !== 'open') await postToSlack({ ...here, text: progressText('needs-human', null) }, slackToken);
+  return `#${n}: a deletion after it was confirmed; put to the Project Manager`;
+}
+
+/**
  * #944 (the Project Manager's answer, Q8 on ADR-0016 PR #959): Cancel request,
  * or a typed "cancel", on a late change still being settled drops only the
  * change (slack-remind.ts cancelStep and dropLate), as the 5-day drop does:
@@ -769,10 +838,12 @@ if (problem) {
 } else {
   const p = event.client_payload as SlackPayload;
   const channels = parseChannels(readFileSync('.github/policy/channels.json', 'utf8'));
-  // #865: #web-pm is the Project Manager's channel, never a request's.
-  const step = isPmChannel(channels, p.slack.channel) ? 'web-pm' : slackStep(p, channels);
+  // #865: #web-pm is the Project Manager's channel, never a request's, so it is
+  // routed first; #968's edits and deletions only ever concern a request.
+  const step = isPmChannel(channels, p.slack.channel) ? 'web-pm' : p.slack.change ? 'changed' : slackStep(p, channels);
   let outcome: string | undefined;
   if (step === 'web-pm') outcome = await webPm(p);
+  if (step === 'changed') outcome = await changed(p);
   if (step === 'intake') outcome = await intake(p);
   if (step === 'received') {
     const reply = receivedReply(p);
