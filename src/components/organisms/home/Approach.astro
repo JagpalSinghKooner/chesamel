@@ -32,7 +32,8 @@ const steps = [
       <div class="mt-8"><Button href={contactLink.href} tone="outline">{contactLink.label}</Button></div>
     </div>
     {/* Live's phone controls are its track alone, grey with an Indigo bar (#1031, `shots.mjs /` and `colours.mjs --widths=390 /`). */}
-    <Slider labelledby="holding-back" tone="dark" look="box" arrows={false} class="min-w-0 lg:col-span-2">
+    {/* A tapped card glides into view over live's 3s linear (#1055). */}
+    <Slider labelledby="holding-back" tone="dark" look="box" arrows={false} glideOnTap class="min-w-0 lg:col-span-2">
       {
         steps.map((s, i) => (
           <SliderItem class="basis-5/6 sm:basis-1/3">
