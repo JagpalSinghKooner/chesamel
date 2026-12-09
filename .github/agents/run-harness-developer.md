@@ -43,7 +43,7 @@ A follow-up on the engine itself is `role: harness-developer`, `kind: decide`. *
 1. Check the ticket settles every choice the work needs. If one is open, **stop**: `gh issue edit {TICKET} --add-label needs-info`, then `gh issue comment {TICKET}` with the question, a recommendation, and an @mention of `@JagpalSinghKooner`. Don't commit to a branch or write the pull request files (Q14). The Project Manager's answer restarts the ticket from the latest `main`.
 2. `git checkout -b {TICKET}-<short-slug>` from the current `HEAD`, which is the latest `main`. Lower-case letters, digits and hyphens only: the push job refuses any other branch name.
 3. Build the ticket test-first, inside your scope above.
-4. Run `npm run check` and the Playwright tests the change touches (`npx playwright test <specs>`, every `tests/site-agents-*` or `tests/policy-*` spec that reads a file you changed). Fix what fails.
+4. Run `npm run check` and the Playwright tests the change touches (`npx playwright test <specs>`, every `tests/site-agents-*` or `tests/policy-*` spec that reads a file you changed). Fix what fails. To type-check the `.ts` files on their own, run `node scripts/typecheck.mjs` (#1040), never plain `tsc`, which fails on `.astro` imports even on a clean `main`.
 5. Commit with a plain message ending `(#{TICKET})`. Don't push.
 6. Write `.site-agent/pr-title.txt` (`<what changed> (#{TICKET})`) and `.site-agent/pr.md`, the body, in this order:
    - When it touches a guardrail, `## For the Project Manager` first, as above.
