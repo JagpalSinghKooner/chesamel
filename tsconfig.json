@@ -6,7 +6,8 @@
   ],
   "exclude": [
     "dist",
-    "playwright-report"
+    "playwright-report",
+    "test-results"
   ],
   "compilerOptions": {
     "types": [
