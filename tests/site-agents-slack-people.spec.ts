@@ -1,7 +1,7 @@
 // #971 (ADR-0016 decision 38, Q32 and Q44): the people list from #web-pm.
 // The Project Manager types "add @Priya", "add @Priya as content editor" or
 // "remove @Sam" there; the change is made to .github/policy/people.json as a
-// pull request that waits for their GitHub approval (decision 15), a leaver's
+// pull request that waits for their Approve in #web-pm (#1046), a leaver's
 // open requests pass to them as Requester (Q32, decision 32), and nobody else
 // may. Pure rules from .github/agents/slack-people.ts, then slack-receive.ts
 // against a stand-in GitHub and Slack, and the slack job's token.
@@ -241,7 +241,7 @@ test.describe('slack-receive.ts in #web-pm (#971)', () => {
     const posts = slackPosts(r.calls);
     expect(posts).toHaveLength(1);
     expect(posts[0]).toContain('pull request #120');
-    expect(posts[0]).toContain('approve it on GitHub');
+    expect(posts[0]).toContain('it waits for your Approve on its own item here');
     expect(posts[0]).toContain('Slack channels yourself');
   });
 

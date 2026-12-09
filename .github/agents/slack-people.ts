@@ -8,7 +8,8 @@
 //   remove @Sam                   takes Sam off the list
 // Each change is a commit to .github/policy/people.json on one branch,
 // PEOPLE_BRANCH, with one pull request: it is on the Project Manager's list
-// (PM_ONLY_PATHS), so it merges only on their GitHub approval (decision 15).
+// (PM_ONLY_PATHS), so it merges only on their approval: since #1046 (ADR-0018
+// decision 3) their Approve on its item in #web-pm, posted once its review passes.
 // The bot never adds anyone to a Slack channel; the Project Manager does
 // (Q44). A leaver's open requests pass to the Project Manager (Q32, settled
 // 8 Dec 2026): each one's marker names them (#963's withRequester(), in
@@ -55,7 +56,7 @@ export const PEOPLE_REPLY = {
   noName: (user: string, why: string) =>
     `I couldn't read <@${user}>'s first name from Slack (${why}; the bot needs Slack's users:read permission), so nothing changed.`,
   opened: (o: { url: string; pr: number; line: string; fresh: boolean }) =>
-    `${o.line}: ${o.fresh ? 'opened' : 'added to'} <${o.url}|pull request #${o.pr}>. It changes who may use Slack, so approve it on GitHub; it takes effect once it is merged. Add new people to the Slack channels yourself: the bot never does.`,
+    `${o.line}: ${o.fresh ? 'opened' : 'added to'} <${o.url}|pull request #${o.pr}>. It changes who may use Slack, so it waits for your Approve on its own item here, posted once its review passes; it takes effect once it is merged. Add new people to the Slack channels yourself: the bot never does.`,
   undone: (o: { url: string; pr: number; line: string }) => `${o.line}: the list is back to what it is now, so I closed <${o.url}|pull request #${o.pr}>.`,
   failed: (why: string) => `I couldn't make that change (${why}). Please send it again; if it fails twice, change it on GitHub.`,
   /** Q32: each of the leaver's requests' own thread. */
@@ -154,9 +155,9 @@ export function peoplePr(main: Person[], after: Person[]): { title: string; body
   const body = [
     '## For the Project Manager',
     '',
-    'This changes who may use the Slack channels, as you asked in #web-pm. Approve it here on GitHub; it takes effect once it is merged, since the relay reads the list from main. The bot never adds anyone to a Slack channel, so do that yourself. If something is wrong, close this pull request and nothing changes.',
+    'This changes who may use the Slack channels, as you asked in #web-pm. Press Approve on its item in #web-pm; it takes effect once it is merged, since the relay reads the list from main. The bot never adds anyone to a Slack channel, so do that yourself. If something is wrong, close this pull request and nothing changes.',
     '',
-    `Made from #web-pm (#971, ADR-0016 decision 38). It changes \`${PEOPLE_PATH}\` only, which is on the Project Manager's list, so it waits for their GitHub approval. It has no ticket on purpose: each change comes from #web-pm. A later add or remove from #web-pm is added here while it is open.`,
+    `Made from #web-pm (#971, ADR-0016 decision 38). It changes \`${PEOPLE_PATH}\` only, which is on the Project Manager's list, so it waits for their Approve in #web-pm (ADR-0018, #1046). It has no ticket on purpose: each change comes from #web-pm. A later add or remove from #web-pm is added here while it is open.`,
     '',
     '## Changes',
     '',

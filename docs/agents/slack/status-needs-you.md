@@ -14,7 +14,7 @@ The pinned "Site Agent status" issue lists the pull request under **Needs you**:
 
 `slackPmWait()` in `.github/agents/status-rules.ts` decides it. A pull request is listed when all three of these hold:
 
-1. The newest `Policy check` on its head is an approval-only failure that names `slack-pm-approval`. The Requester's press may still be waiting too, and a risky path may be waiting too. A risky path is also listed separately as "your approval (risky path)", because it is a different action: a GitHub approval.
+1. The newest `Policy check` on its head is an approval-only failure that names `slack-pm-approval`. The Requester's press may still be waiting too, and a risky path may be waiting too. A risky path is also listed separately as "your Approve in #web-pm (your list)", from its own `Policy check` wait; since #1046 one press of theirs clears both (`docs/agents/slack/pm-list-approve.md`).
 2. The Preview of that head has been posted in the request's thread. This is `chesamel-bot`'s `<!-- slack-preview: <sha> -->` comment on the pull request. Before that there is no button to press.
 3. No record of the Project Manager's Approve exists for that head yet. That record is `<!-- slack-approved-pm: <sha> -->`, read with `pmApprovedBy()`.
 

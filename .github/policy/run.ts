@@ -41,7 +41,7 @@ import {
 import { readHold, type Hold } from './hold.ts';
 import { isContentFile, ticketOf, type ScopeInput, type Scopes } from './scope.ts';
 import { withRetry, withRetryUnlessApplied } from './retry.ts';
-import { lastPosted, onlyWaitsOnReview, samePosted, waitsOnReview, type PostedCheck } from './reuse.ts';
+import { lastPosted, onlyWaitsOnPmPress, samePosted, waitsOnReview, type PostedCheck } from './reuse.ts';
 import { fetchWithLimit } from './rate-limit.ts';
 import { approvedBy, changeOf, isSlackRequest, pmApprovedBy, pmWait, strictOf } from './slack-approved.ts';
 import { CHAIN_MARK, chainComment, chainProblem, isSlackParent } from './slack-chain.ts';
@@ -320,9 +320,9 @@ async function main() {
     // #676: and only when a green review could change the verdict (a wait it clears is there).
     const approvedAlready = input.author === PROJECT_MANAGER;
     if (!approvedAlready && waitsOnReview(evaluate(input))) input.agentReviewGreen = reviewCleared(await headChecks(headSha));
-    // #865 (ADR-0016 decision 15): with no green review, the Project Manager's own Approve in Slack on the head
-    // clears the same waits, never their list. Read only when it could turn the check green.
-    if (!approvedAlready && !input.agentReviewGreen && onlyWaitsOnReview(evaluate(input)))
+    // #865 (ADR-0016 decision 15): the Project Manager's own Approve in Slack on the head clears the same waits,
+    // and since #1046 (ADR-0018 decision 3) their list too. Read only when it could turn the check green.
+    if (!approvedAlready && onlyWaitsOnPmPress(evaluate(input)))
       input.slackPmApproved = pmApprovedBy(await all<{ user: { login: string } | null; body: string | null }>(`/repos/${repo}/issues/${number}/comments`, 1000), headSha);
 
     const result = evaluate(input);
@@ -382,7 +382,7 @@ async function commentOnce(risky: string[]) {
   const marked = async () => (await all<{ body: string }>(path, 1000)).some((c) => c.body.includes(COMMENT_MARKER));
   if (await marked()) return;
   const list = risky.map((f) => `- \`${f}\``).join('\n');
-  const body = `${COMMENT_MARKER}\n@${PROJECT_MANAGER}, this pull request touches a path on your list (#16, #430: a gate, a deleted or renamed page, URLs and redirects, or forms and HubSpot), so it waits for your approving review on its current head commit. A green \`Agent review\` doesn't clear it. A later push needs a fresh approval.\n\nPaths:\n${list}`;
+  const body = `${COMMENT_MARKER}\n@${PROJECT_MANAGER}, this pull request touches a path on your list (#16, #430: a gate, a deleted or renamed page, URLs and redirects, or forms and HubSpot), so it waits for your Approve on its item in #web-pm, or your approving review here, on its current head commit (ADR-0018). A green \`Agent review\` doesn't clear it. A later push needs a fresh Approve.\n\nPaths:\n${list}`;
   // #474: a 5xx may come after GitHub posted it, so each retry first looks for the marker again.
   const req = { method: 'POST', headers, body: JSON.stringify({ body }) };
   const res = await withRetryUnlessApplied(() => fetchWithLimit(`${API}${path}`, req), marked);

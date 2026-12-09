@@ -110,8 +110,8 @@ export interface PolicyInput {
    * #865 (ADR-0016 decision 15): the first name on the Project Manager's own
    * Approve press in Slack for the head (`slack-approved-pm`, from #web-pm or a
    * Slack request's Preview; pmApprovedBy() in slack-approved.ts), or null.
-   * Like their GitHub approval it clears every wait outside their list; unlike
-   * it, never their list (PM_ONLY_PATHS). Left out, it is null.
+   * #1046 (ADR-0018 decision 3): like their GitHub approval on the head, it
+   * clears every approval wait, their list (PM_ONLY_PATHS) included. Left out, it is null.
    */
   slackPmApproved?: string | null;
   /**
@@ -383,19 +383,22 @@ export function evaluate(input: PolicyInput): PolicyResult {
   const riskyFiles = risky.map((r) => r.file);
   // Q4: the Project Manager's own pull requests pass a risky path.
   const approved = input.author === PROJECT_MANAGER || approvedOnHead(input.reviews, input.headSha);
+  // #1046 (ADR-0018 decision 3, amending ADR-0016 decision 15): the Project
+  // Manager's own Approve in Slack on this head counts as their approval, their list included.
+  const pressed = !approved && !!input.slackPmApproved;
   // #430: a green `Agent review` clears everything but the Project Manager's list.
   const byReview = !approved && !!input.agentReviewGreen;
-  // #865 (decision 15): so does the Project Manager's own Approve in Slack on this head, never their list.
-  const bySlack = !approved && !byReview && !!input.slackPmApproved;
+  // #865 (decision 15): so does the Project Manager's own Approve in Slack on this head.
+  const bySlack = !byReview && pressed;
   const cleared = byReview || bySlack;
   const named = (rs: typeof risky) => rs.map((r) => `${r.file} (${r.why})`);
   const forPm = risky.filter((r) => r.pm);
   const forReview = risky.filter((r) => !r.pm);
-  if (forPm.length && !approved) {
+  if (forPm.length && !approved && !pressed) {
     failures.push({
       rule: 'risky-path',
       message:
-        "Touches a path on the Project Manager's list (a gate, a deleted or renamed page, URLs and redirects, or forms and HubSpot) and waits for their approval on the current head commit. A green `Agent review` doesn't clear it.",
+        "Touches a path on the Project Manager's list (a gate, a deleted or renamed page, URLs and redirects, or forms and HubSpot) and waits for their Approve on its item in #web-pm, or their approving review, on the current head commit (ADR-0018). A green `Agent review` doesn't clear it.",
       files: named(forPm),
     });
   }
@@ -465,7 +468,7 @@ export function evaluate(input: PolicyInput): PolicyResult {
   // #951 (Q2 on #19): design, layout and SEO, or a strict request, also wait
   // for the Project Manager's own Approve press in Slack on the head. Their
   // GitHub approval doesn't stand in for it, nor does a green `Agent review`;
-  // the Project Manager's list still needs that GitHub approval as well (above).
+  // the same press also clears the Project Manager's list (above, #1046).
   if (input.slack?.pm && !input.slack.pm.approvedBy) {
     const what = input.slack.pm.kinds.length ? `changes ${input.slack.pm.kinds.join(', ')}` : "has no change kind recorded on its ticket, so the stricter rule applies (ADR-0016 decision 8)";
     failures.push({
@@ -477,7 +480,7 @@ export function evaluate(input: PolicyInput): PolicyResult {
   // #970 (ADR-0016 decision 34, Pre-settled on #970): an undo of a live change
   // waits for the Project Manager's own Approve press in #web-pm on the head
   // (the #951 record). Neither a green `Agent review` nor their GitHub approval
-  // stands in for it; their list still needs that GitHub approval too (above).
+  // stands in for it; the same press also clears their list (above, #1046).
   if (input.slackUndo && !input.slackUndo.approvedBy && input.author !== PROJECT_MANAGER) {
     failures.push({
       rule: 'slack-pm-approval',
@@ -504,7 +507,7 @@ export function evaluate(input: PolicyInput): PolicyResult {
     outOfScope: scoped,
     approved,
     reviewCleared: byReview && (forReview.length > 0 || scoped.length > 0),
-    ...(bySlack && (forReview.length > 0 || scoped.length > 0) ? { slackCleared: true } : {}),
+    ...(pressed && (forPm.length > 0 || (bySlack && (forReview.length > 0 || scoped.length > 0))) ? { slackCleared: true } : {}),
     approvalOnly: failures.length > 0 && failures.every((f) => WAITING.includes(f.rule)),
     ...(input.slack ? { slackApprovedBy: input.slack.approvedBy } : {}),
     ...(input.slack?.pm ? { slackPmApprovedBy: input.slack.pm.approvedBy } : {}),
