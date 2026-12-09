@@ -11,12 +11,12 @@ sections:
     space: { top: section, bottom: short }
     paragraphs:
       - Our client base stretches across many continents and industries, from fast-growing startups to established multinationals. The Chesamel group work with organisations in technology, retail, finance, healthcare, and education. Adapting to the special challenges and goals of each sector.
-      - By partnering closely with our clients, we deliver solutions that inspire them to grow and lead in their markets.
+      - By partnering closely with our clients, [we deliver solutions](/what-we-do/) that inspire them to grow and lead in their markets.
   - type: intro
     heading: Digital Transformation Partnership
     tone: dark
     paragraphs:
-      - Together with Systango, we deliver a unique integrated solution that combines technical excellence with the strategic clarity, enablement, and change management capabilities required to create lasting impact at scale for our clients.
+      - Together with [Systango](https://www.systango.com/), we deliver a unique integrated solution that combines technical excellence with the strategic clarity, enablement, and change management capabilities required to create lasting impact at scale for our clients.
     links:
       - { label: Learn more, href: /systango-partnership/ }
   - type: logos

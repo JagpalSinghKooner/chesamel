@@ -12,7 +12,8 @@ test.describe('/who-we-are/network/ buttons', () => {
 
   test('Digital Transformation Partnership has one button, "Learn more"', async ({ page }) => {
     const band = page.getByRole('region', { name: 'Digital Transformation Partnership' });
-    const links = band.getByRole('link');
+    // Its paragraph's "Systango" link (#1033) isn't a button.
+    const links = band.locator(':not(p) > a');
     await expect(links).toHaveCount(1);
     await expect(links.first()).toHaveAccessibleName(/^Learn more/);
     await expect(links.first()).toHaveAttribute('href', '/systango-partnership/');
