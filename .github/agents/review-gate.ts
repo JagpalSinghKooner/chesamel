@@ -16,6 +16,15 @@
 //   "didn't run" `Agent review` (a required check was red) doesn't count
 //   (#454). A review by hand always runs.
 //
+// - #1063 decision 5: a later CI attempt (2 on) red only because the Preview
+//   wait ran out says `preview-down`: no `Agent review`, never a fix round.
+//   review.yml's `preview-down` job posts one #web-pm message per outage, and
+//   preview-late.yml re-runs CI once Cloudflare's own check finishes.
+// - #1063 decision 2: a pull request that changes nothing on the website
+//   (needsPreview in test-selection.ts) needs no Preview: Cloudflare's own
+//   `Cloudflare Pages` doesn't count (withoutPreview), and `pages=post` has
+//   review.yml's `pages` job post chesamel-bot's green one in its place.
+//
 // - docs_only: true when only Markdown docs changed (#132), so the review job
 //   skips its browser install. Any doubt says false.
 //
@@ -23,14 +32,15 @@
 //   re-review of a head the fix left unchanged only when that head already
 //   has chesamel-bot's `Agent review` (unchangedReReview); else a normal review.
 //
-// Writes go, pr, sha, base, ticket, agent_pr, preview, docs_only, reasons, unchanged and ci_run to $GITHUB_OUTPUT.
+// Writes go, pr, sha, base, ticket, agent_pr, preview, docs_only, reasons, unchanged, ci_run and pages to $GITHUB_OUTPUT.
 
 import { appendFileSync, readFileSync } from 'node:fs';
 import { AGENT_PR, ticketOf } from './engine.ts';
 import { isDocsOnly, type ChangedFile } from './docs-only.ts';
 import { all, api, post } from './github.ts';
-import { RETRY_PREVIEW, previewTimedOut, type Job } from './preview-retry.ts';
-import { AGENT_REVIEW, BOT_APP, REVIEWED_AUTHORS, alreadyRerunning, ciGreen, couldNotRunPolicy, fromPolicySource, hasRealReview, policyAction, unchangedReReview, policyRunId, redReasons, shouldRetry, unreadablePolicyRun, type CheckRun } from './review-rules.ts';
+import { PREVIEW_DOWN, RETRY_PREVIEW, onlyPreviewTimedOut, previewTimedOut, type Job } from './preview-retry.ts';
+import { changedPaths, needsPreview } from './test-selection.ts';
+import { AGENT_REVIEW, BOT_APP, CLOUDFLARE_PAGES, REVIEWED_AUTHORS, alreadyRerunning, ciGreen, withoutPreview, couldNotRunPolicy, fromPolicySource, hasRealReview, policyAction, unchangedReReview, policyRunId, redReasons, shouldRetry, unreadablePolicyRun, type CheckRun } from './review-rules.ts';
 
 interface Pull {
   number: number;
@@ -118,11 +128,19 @@ async function main() {
     }
     return say(`CI was ${run.conclusion} on ${sha.slice(0, 7)} (#${number}); re-ran its failed jobs once (Q7)`);
   }
+  // #1063 decision 5: a later attempt red only on the Preview wait is Cloudflare's, never the pull request's.
+  if (run && run.conclusion !== 'success' && Number(run.run_attempt) > 1) {
+    const jobs = await api<{ jobs?: Job[] }>(`/actions/runs/${run.id}/jobs?filter=latest`).then((r) => r?.jobs ?? []).catch(() => []);
+    if (onlyPreviewTimedOut(jobs)) {
+      Object.assign(out, { go: PREVIEW_DOWN, pr: String(number), sha, ci_run: String(run.id) });
+      return say(`#${number} at ${sha.slice(0, 7)}: CI's Preview wait ran out again; no review and no fix round, and CI re-runs once Cloudflare finishes (#1063)`);
+    }
+  }
 
   const runs = await api<{ check_runs: (CheckRun & { output?: { summary?: string | null }; app?: { slug: string }; external_id?: string | null })[] }>(
     `/commits/${sha}/check-runs?filter=latest&per_page=100`,
   );
-  const checks: CheckRun[] = runs.check_runs
+  let checks: CheckRun[] = runs.check_runs
     .filter(fromPolicySource)
     .map((c) => ({ name: c.name, status: c.status, conclusion: c.conclusion, summary: c.output?.summary ?? '', externalId: c.external_id ?? null }));
 
@@ -145,8 +163,17 @@ async function main() {
     }
     if (action?.do === 'wait-policy') return say(`#${number} at ${sha.slice(0, 7)}: ${action.why}; no review until it finishes (#371)`);
   }
+  // #1063 decision 2: the files say whether the website changes. Any doubt (unread, or cut short) needs a Preview.
+  const files = await all<ChangedFile>(`/pulls/${number}/files`, 3000).catch(() => null);
+  const previewFree = !!files && files.length === pr.changed_files && !needsPreview(changedPaths(files));
+  if (previewFree) {
+    checks = withoutPreview(checks);
+    const posted = runs.check_runs.some((c) => c.name === CLOUDFLARE_PAGES && c.app?.slug === BOT_APP && c.conclusion === 'success');
+    if (!posted) out.pages = 'post';
+    say(`#${number}: nothing on the website changes, so no Preview is needed (#1063)${posted ? '' : "; chesamel-bot posts a green `Cloudflare Pages`"}`);
+  }
   const reasons = redReasons(checks);
-  const cf = runs.check_runs.find((c) => c.name === 'Cloudflare Pages');
+  const cf = runs.check_runs.find((c) => c.name === CLOUDFLARE_PAGES && c.app?.slug !== BOT_APP);
   const preview = (cf?.output?.summary ?? '').match(/https:\/\/[0-9a-f]{8}\.chesamel\.pages\.dev/)?.[0] ?? '';
 
   Object.assign(out, {
@@ -164,8 +191,7 @@ async function main() {
   }
   if (!ciGreen(checks)) return say(`#${number} at ${sha.slice(0, 7)}: the CI checks aren't all finished and green yet`);
   // Any doubt is a full review, with the browser installed (#132).
-  const files = await all<ChangedFile>(`/pulls/${number}/files`, 3000).catch(() => []);
-  out.docs_only = String(isDocsOnly(files, pr.changed_files));
+  out.docs_only = String(isDocsOnly(files ?? [], pr.changed_files));
   out.go = 'review';
   say(`#${number} at ${sha.slice(0, 7)}: review (${out.agent_pr === 'true' ? 'agent-pr' : 'not agent-pr'}, ticket ${out.ticket || 'none'}${out.docs_only === 'true' ? ', docs only' : ''})`);
 }

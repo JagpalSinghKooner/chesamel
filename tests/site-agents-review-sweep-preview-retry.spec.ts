@@ -155,9 +155,9 @@ test.describe('the sweep', () => {
   });
 
   test('the jobs are read only for a red first attempt it would act on', () => {
-    // A second attempt, a green run, a run inside the grace, or a review already in flight: no jobs call.
+    // A green run, a run inside the grace, or a review already in flight: no jobs call. (#1063: a red second
+    // attempt's jobs are read too, for preview-down, in tests/site-agents-preview-website-only.spec.ts.)
     for (const [ci, inFlight] of [
-      [ciRun({ run_attempt: 2 }), false],
       [ciRun({ conclusion: 'success' }), false],
       [ciRun({ updated_at: new Date().toISOString() }), false],
       [ciRun(), true],
@@ -213,7 +213,8 @@ test.describe('the gate of a run the sweep started', () => {
       const r = gate({ pr: '819', sweep: 'true' }, ci);
       expect(r.status, r.out).toBe(0);
       expect(r.output).not.toContain('go=retry-preview');
-      expect(r.calls.some((c) => c.path.startsWith(JOBS))).toBe(false);
+      // #1063: a red second attempt's jobs are read once, to tell `preview-down` (it never retries).
+      expect(r.calls.some((c) => c.path.startsWith(JOBS))).toBe(ci?.run_attempt === 2 && ci.status === 'completed');
       expect(posts(r.calls)).toEqual([]);
     }
   });

@@ -75,6 +75,8 @@ export const JOBS: Record<string, App> = {
   'production-hold.yml:comment': 'bot',
   // #794: opens a flaky-test ticket and adds `ready-for-agent`, a label agents act on.
   'review.yml:flaky': 'bot',
+  // #1063: posts `Cloudflare Pages`, a required check.
+  'review.yml:pages': 'bot',
   'review.yml:review': 'bot',
   'review.yml:verdict': 'bot',
   'role-content-writer.yml:mark-rebase': 'bot',
