@@ -183,6 +183,7 @@ export const roleGroups: RoleGroup[] = [
       { swatch: 'bg-arrow-box-hover', use: 'The Sorting control’s arrow box, hovered.' },
       { swatch: 'bg-icon-button', use: 'The Team Member card’s icon buttons, opaque under their Indigo glyph (ticket 519).' },
       { swatch: 'bg-icon-button-on-photo-hover', use: 'Those icon buttons while their photo is hovered (ticket 289), opaque under a white glyph (ticket 519).' },
+      { swatch: 'bg-social-tile', use: 'Contact hero’s social tiles at rest: Indigo at 5% (ticket 1138).' },
       { swatch: 'bg-team-photo-hover', use: 'The Team Member photo, hovered (ticket 289).' },
       { swatch: 'bg-rule-on-dark', use: 'Rules between rows on dark: header menu, cookie bar, hero panel.' },
       { swatch: 'bg-divider-on-dark', use: 'Rules above list items and cards on a dark band.' },

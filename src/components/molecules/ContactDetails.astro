@@ -2,6 +2,8 @@
 // ContactDetails: how to reach Chesamel, under Contact's title, as on live:
 // the email by an open envelope, the phone numbers by a phone, then square
 // tiles with the social networks' logos. From src/data/site.ts.
+// The icons are Indigo, and each social tile Indigo at 5% with no border,
+// solid Indigo hovered over 0.3s, as live's (#1138, `colours.mjs /contact/`).
 // Below md (768px) the email and the phones stack, each icon centred above
 // its text; from md they sit side by side, each icon beside its text, as
 // live's (#1070, `measure.mjs --widths=767,768 /contact/`).
@@ -14,7 +16,7 @@ const link = 'text-body underline-offset-4 hover:text-emphasis hover:underline';
 // From md the icon is centred on its text's height, as live's phone icon on
 // its three numbers.
 const detail = 'flex w-fit flex-col items-center gap-4 md:flex-row';
-const icon = 'size-5 shrink-0 text-heading';
+const icon = 'size-5 shrink-0 text-emphasis';
 ---
 
 <address class="mt-10 not-italic" data-component="contact-details">
@@ -26,7 +28,14 @@ const icon = 'size-5 shrink-0 text-heading';
     <p class={detail} data-contact-detail>
       <Icon name="smartphone" class={icon} />
       <span class="flex flex-col gap-1.5" data-contact-text>
-        {contactPhones.map((phone) => <a href={phone.href} class={link}>{phone.label}</a>)}
+        {
+          contactPhones.map((phone) => (
+            <span data-contact-phone>
+              {phone.prefix}
+              <a href={phone.href} class={link}>{phone.label}</a>
+            </span>
+          ))
+        }
       </span>
     </p>
   </div>
@@ -34,7 +43,7 @@ const icon = 'size-5 shrink-0 text-heading';
     {
       socialLinks.map((s) => (
         <li>
-          <a href={s.href} aria-label={s.label} class:list={[focusOutline, 'grid size-14 place-items-center border border-border bg-panel text-emphasis transition-colors hover:bg-primary hover:text-inverse focus-visible:outline-focus']}>
+          <a href={s.href} aria-label={s.label} class:list={[focusOutline, 'grid size-14 place-items-center bg-social-tile text-emphasis transition-colors duration-300 hover:bg-primary hover:text-inverse focus-visible:outline-focus']}>
             <Icon name={s.icon} class="size-6" />
           </a>
         </li>
