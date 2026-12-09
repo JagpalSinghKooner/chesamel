@@ -53,7 +53,7 @@ test('public/_headers sets every security header the ticket names', () => {
   const csp = all['Content-Security-Policy'];
   for (const directive of [
     "default-src 'self'",
-    `script-src 'self' ${PLACEHOLDER} `,
+    `script-src 'self' 'wasm-unsafe-eval' ${PLACEHOLDER} `,
     'https://js.hs-scripts.com',
     'https://static.cloudflareinsights.com',
     'frame-src https://www.youtube-nocookie.com',
@@ -89,6 +89,19 @@ for (const path of pages) {
     expect(await violations(page)).toEqual([]);
   });
 }
+
+// Loading a page never opens search, so the per-page check never runs
+// Pagefind, whose WebAssembly needs script-src 'wasm-unsafe-eval' (#1211's
+// first CI run: every search test failed with the policy enforcing).
+test('site search finds results and breaks no rule of the policy', async ({ page }) => {
+  await page.addInitScript(recordViolations);
+  await page.goto('/');
+  await page.locator('header').getByRole('button', { name: 'Search' }).click();
+  const panel = page.getByRole('dialog', { name: 'Search' });
+  await panel.getByRole('searchbox').fill('Cloudscene');
+  await expect(panel.locator('.pf-result-link').first()).toBeVisible();
+  expect(await violations(page)).toEqual([]);
+});
 
 // The check above can fail: an inline script the build never hashed is
 // reported, and, the policy enforcing, never runs.
