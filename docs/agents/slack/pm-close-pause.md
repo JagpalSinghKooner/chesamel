@@ -1,6 +1,6 @@
 # Close an alert, and pause or resume the team, from `#web-pm`
 
-#1047, ADR-0018 decision 9.
+#1047, ADR-0018 decision 6.
 
 The Project Manager can close their alert issues, and pause or resume the team, without opening GitHub. Only the Slack member ID marked Project Manager in `people.json` counts (`pmStep()`). Anyone else's message is recorded only, as before.
 
@@ -23,6 +23,6 @@ The Project Manager posts `pause` or `resume` alone as a new top-level message (
 - `resume` closes every open `paused` issue and replies.
 - `pause` while paused, and `resume` while not paused, each get a plain reply saying so and change nothing.
 
-Resume must reach the dispatcher (kind `resume`, which runs the restarts that waited and then the fill). The forwarder turns `chesamel-bot`'s close of a `paused` issue into `resume`, since an App token's events start workflows. The `slack` job reads the forwarder's own rule (`toPayload()`, through `forwardsResume()`) on the last issue it closed, as GitHub returned it. When that rule would drop the close, the job sends `resume` itself (`repository_dispatch`, actor `chesamel-bot`), so it is never sent twice.
+Resume must reach the dispatcher (kind `resume`, which runs the restarts that waited and then the fill). The forwarder turns `chesamel-bot`'s close of a `paused` issue into `resume`, since an App token's events start workflows. The `slack` job reads the forwarder's own rule (`toPayload()`, through `forwardsResume()`) on the last issue it closed, as GitHub returned it. When that rule would drop the close, the job sends `resume` itself (`repository_dispatch`, actor `chesamel-bot`), so the job and the forwarder never both send it. The forwarder sends one `resume` per `paused` issue closed, so if a second `paused` issue was opened by hand on GitHub ("pause" never opens a second), the dispatcher gets one `resume` for each.
 
 Tests: `tests/site-agents-slack-pm-close-pause.spec.ts`.

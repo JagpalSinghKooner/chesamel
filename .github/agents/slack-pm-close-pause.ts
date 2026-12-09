@@ -1,5 +1,5 @@
 // #web-pm: "close" an alert issue, and "pause" or "resume" the team (#1047,
-// ADR-0018 decision 9): the rules and words, plain logic with no network. The
+// ADR-0018 decision 6): the rules and words, plain logic with no network. The
 // `slack` job's side is slack-pm-close-pause-run.ts, registered in
 // slack-pm-receive.ts (PM_THREAD_COMMANDS and PM_COMMANDS). Only the Project
 // Manager's member ID gets here (pmStep()); anyone else's message is recorded
@@ -53,7 +53,7 @@ export const CLOSE_REPLY = {
 export function pausedIssue(name: string): { title: string; body: string; labels: string[] } {
   return {
     title: `Paused from Slack by ${ghSafe(name)}`,
-    body: `The Project Manager (${ghSafe(name)}) paused the team in #web-pm (ADR-0018 decision 9, #1047). While this issue is open and labelled \`${PAUSED}\`, no new ticket starts and a restart waits; work already running finishes (#632). "resume" in #web-pm closes it, as does closing it here.`,
+    body: `The Project Manager (${ghSafe(name)}) paused the team in #web-pm (ADR-0018 decision 6, #1047). While this issue is open and labelled \`${PAUSED}\`, no new ticket starts and a restart waits; work already running finishes (#632). "resume" in #web-pm closes it, as does closing it here.`,
     labels: [PAUSED],
   };
 }
@@ -70,7 +70,8 @@ export const PAUSE_REPLY = {
  * `paused` issue: its own rule (engine.ts toPayload) read on the event GitHub
  * sends for that close. When it doesn't, the `slack` job sends kind `resume`
  * itself (the ticket's Settled decision), so resume always reaches the
- * dispatcher, and never twice.
+ * dispatcher, and the job and the forwarder never both send it (the
+ * forwarder sends one per `paused` issue closed).
  */
 export function forwardsResume(closed: { number: number; labels: { name: string }[]; user?: { login: string } }): boolean {
   return toPayload('issues', { action: 'closed', sender: { login: BOT }, issue: closed })?.kind === 'resume';

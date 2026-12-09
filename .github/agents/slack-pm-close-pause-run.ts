@@ -1,5 +1,5 @@
 // #web-pm: "close" an alert issue, and "pause" or "resume" the team (#1047,
-// ADR-0018 decision 9): the `slack` job's side (chesamel-bot's token, Issues
+// ADR-0018 decision 6): the `slack` job's side (chesamel-bot's token, Issues
 // and Contents write), registered in slack-pm-receive.ts. The rules and words
 // are in slack-pm-close-pause.ts. No side effects on import.
 //
@@ -71,7 +71,7 @@ export const PAUSE_COMMANDS: PmCommand[] = [
       let last: Issue | null = null;
       for (const i of open) last = await post<Issue>(`/issues/${i.number}`, { state: 'closed', state_reason: 'completed' }, 'PATCH');
       const ns = open.map((i) => i.number);
-      // The forwarder sends `resume` for the last close (the dispatcher reads GitHub afresh, so the last one counts); if its rule drops it, send it here.
+      // The forwarder sends one `resume` per close of a `paused` issue (one, unless a second was opened by hand on GitHub); the dispatcher reads GitHub afresh, so the last close is the one checked. If the forwarder's rule drops it, send it here.
       const own = !forwardsResume({ number: last?.number ?? ns.at(-1)!, labels: last?.labels ?? [], user: last?.user ?? undefined });
       if (own) await dispatch({ kind: 'resume', ticket: null, actor: BOT, message: `${ns.map((n) => `#${n}`).join(', ')} closed from #web-pm (#1047)` });
       await ctx.say(PAUSE_REPLY.resumed(ns));

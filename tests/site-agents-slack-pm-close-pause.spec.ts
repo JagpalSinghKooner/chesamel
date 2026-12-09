@@ -1,4 +1,4 @@
-// #1047 (ADR-0018 decision 9): from #web-pm the Project Manager closes their
+// #1047 (ADR-0018 decision 6): from #web-pm the Project Manager closes their
 // alert issues ("close" in a production-red or consolidation-failed item's
 // thread) and pauses or resumes the team ("pause" and "resume", top-level),
 // without GitHub. Anyone else's message is recorded only.
