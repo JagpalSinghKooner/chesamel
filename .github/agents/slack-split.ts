@@ -357,7 +357,7 @@ export function progressStep(o: {
   label: string;
   issue: { number: number; title: string; labels: string[]; author: string; body: string | null; open: boolean };
   parent: { number: number; labels: string[]; author: string; body: string | null; open: boolean } | null;
-  /** The labelled issue's comments by chesamel-bot, oldest first (a Role ticket's, or since #952 the request's own on `needs-human`). */
+  /** The labelled issue's comments by chesamel-bot, oldest first (a Role ticket's, or since #952 the request's own on `needs-human`, with chesamel-records' records among them since #1131). */
   botComments: string[];
   /** #936: on a Role ticket's `needs-info`, the question its stop comment puts to the Requester (audience.ts requesterQuestion), else null. */
   requesterQuestion?: string | null;

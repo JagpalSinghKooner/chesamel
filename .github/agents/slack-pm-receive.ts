@@ -12,6 +12,8 @@
 //   reply is written to the ticket. #970's typed "undo" goes here, and
 //   #1047's "close" (matched on its item's kind too).
 // Every handler gets a PmContext and returns one line for the run summary.
+// #1131: an Approve's and a Lesson answer's record go through postRecord()
+// (slack-records.ts), as chesamel-records, and only its records are read back.
 
 import { readFileSync } from 'node:fs';
 import { BOT, PROJECT_MANAGER } from './engine.ts';
@@ -40,6 +42,7 @@ import {
 } from './slack-pm.ts';
 import { batchOf, isLessonPr, type Pull } from './consolidation-rules.ts';
 import { webPmApprovalRecord } from './slack-approved.ts';
+import { postRecord } from './slack-records.ts';
 import { turnOnLessonAutoMerge } from './lesson-auto-merge.ts';
 import { SKILLS_BUTTONS } from './slack-pm-skills.ts';
 import { HttpError, all, api, dispatch, labels, post, repo, type Issue } from './github.ts';
@@ -203,7 +206,8 @@ async function approvePull(ctx: PmContext, value: string): Promise<string> {
     await ctx.say(PM_REPLY.stale(v.pr));
     return `#web-pm: #${v.pr}'s head moved past ${v.sha.slice(0, 7)}, so its Approve was not recorded`;
   }
-  await comment(v.pr, webPmApprovalRecord({ sha: v.sha, name: ctx.person.name }));
+  // #1131: chesamel-records writes it; the `Policy check` trusts no other login's.
+  await postRecord(v.pr, webPmApprovalRecord({ sha: v.sha, name: ctx.person.name }));
   // #1046 (ADR-0018 decision 3): the record counts for their list too, so nothing is left for GitHub.
   await rerunPolicy(v.pr);
   await ctx.say(PM_REPLY.approved(v.pr, 'The Policy check runs again.'));
@@ -229,18 +233,18 @@ async function lessonPress(ctx: PmContext, value: string, answer: LessonAnswer):
     answer,
     id: v.id,
     batch: v.batch,
-    answers: lessonAnswers(comments, v.batch, BOT),
+    answers: lessonAnswers(comments, v.batch),
     pr: pull ? { open: pull.state === 'open', lesson: isLessonPr(pull), batch: batchOf(pull.body), lessons: lessonsOf(pull.body) } : null,
   });
   if (step.do === 'reply') {
     await ctx.say(step.text);
     return `#web-pm: ${v.id} on #${v.pr}: nothing recorded (${step.text})`;
   }
-  await comment(v.pr, lessonAnswerComment({ batch: v.batch, id: v.id, answer, name: ctx.person.name }));
+  await postRecord(v.pr, lessonAnswerComment({ batch: v.batch, id: v.id, answer, name: ctx.person.name }));
   await ctx.say(answer === 'approve' ? LESSON_REPLY.approved(v.id) : LESSON_REPLY.rejected(v.id));
   // Read again after this record, so a press on another Lesson at the same moment is counted too.
   const now = await all<{ user: { login: string } | null; body: string | null }>(`/issues/${v.pr}/comments`, 1000);
-  const answers = lessonAnswers(now, v.batch, BOT);
+  const answers = lessonAnswers(now, v.batch);
   const lessons = lessonsOf(pull!.body);
   for (const l of lessons) if (l.dropped && !answers.has(l.id)) answers.set(l.id, 'reject');
   const done = everyLessonAnswered(lessons, answers);

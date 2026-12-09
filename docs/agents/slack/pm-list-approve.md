@@ -6,7 +6,7 @@ The Project Manager's **Approve** press in `#web-pm` counts as their approval fo
 
 ## The rule
 
-- The press leaves the Project Manager's own record on the pull request: `<!-- slack-approved-pm: <sha> -->`, then "Approved in Slack by <first name>" (`webPmApprovalRecord()` in `.github/policy/slack-approved.ts`). Only `chesamel-bot`'s comment counts.
+- The press leaves the Project Manager's own record on the pull request: `<!-- slack-approved-pm: <sha> -->`, then "Approved in Slack by <first name>" (`webPmApprovalRecord()` in `.github/policy/slack-approved.ts`). Only `chesamel-records`' comment counts, never `chesamel-bot`'s (#1131, `records.md`).
 - The `Policy check` reads it back with `pmApprovedBy()` as `slackPmApproved`. On the head it names, it clears a `risky-path` wait exactly as their approving review on that head does (`evaluate()` in `policy.ts`). It still clears every wait outside their list too, as it has since #865.
 - It counts only on the head it was posted for. A new push needs a fresh post and a fresh press.
 - Their GitHub approval on the head keeps working.

@@ -1,18 +1,20 @@
 // "Approved in Slack" (#950, part (a) of #19; ADR-0016 decision 15): the
 // record an Approve press leaves on a Slack request's pull request, and how the
 // `Policy check` reads it back. Plain logic, no network. Kept in this folder,
-// which policy.yml checks out alone, so run.ts can read it; the `slack` job
-// (slack-receive.ts) and the Coordinator's apply job check out .github/policy
-// too and write the record from here.
+// which policy.yml checks out alone, so run.ts can read it. The `slack` job
+// (slack-receive.ts, slack-pm-receive.ts) writes the record from its byte-for-
+// byte copy in .github/agents, with chesamel-records' token (slack-records.ts).
 //
-// The record is a comment chesamel-bot posts on the pull request, naming the
-// head commit it approves:
+// The record is a comment chesamel-records posts on the pull request, naming
+// the head commit it approves:
 //
 //   <!-- slack-approved: <40-character sha> -->
 //   Approved in Slack by <first name>
 //
-// Only chesamel-bot's comment counts, and only for the head it names: a later
-// push needs a fresh Approve, as the Project Manager's GitHub approval does.
+// Only chesamel-records' comment counts (#1131, RECORDS_LOGIN below), and only
+// for the head it names: a later push needs a fresh Approve, as the Project
+// Manager's GitHub approval does. The record lives on the pull request it
+// approves, so a copy on another pull request, or a later head, never counts.
 //
 // #951 (Q2 on #19): a `design`, `layout` or `seo` pull request, or any of a
 // strict request's, also waits for the Project Manager's own press, recorded
@@ -22,8 +24,17 @@
 
 /** The label on a Slack request's issue (engine.ts SLACK_REQUEST; this folder can't import it). */
 export const SLACK_REQUEST = 'slack-request';
-/** Who writes the record (engine.ts BOT). */
+/** Who writes a Slack request's issue (engine.ts BOT). */
 export const BOT_LOGIN = 'chesamel-bot[bot]';
+/**
+ * #1131 (the Project Manager, 9 Dec 2026: "Security is important"): who writes
+ * every Slack record a check or job trusts as a person's press (approvals,
+ * Lesson answers, Needs changes). Only the `slack` job, which handles a Slack
+ * event the Worker checked, holds this App's token (apps.ts RECORDS_TOKENS), so
+ * no Role and no model step can post as it. Every Role posts as chesamel-bot,
+ * so chesamel-bot's copy of a record never counts. apps.ts RECORDS_LOGIN.
+ */
+export const RECORDS_LOGIN = 'chesamel-records[bot]';
 
 const SHA = /^[0-9a-f]{40}$/;
 
@@ -111,10 +122,10 @@ export function webPmApprovalRecord(o: { sha: string; name: string }): string {
   ].join('\n');
 }
 
-/** The first name on chesamel-bot's newest comment opening with `mark`, or null. */
+/** The first name on chesamel-records' newest comment opening with `mark`, or null (#1131: chesamel-bot's never counts). */
 function recordedBy(comments: { user: { login: string } | null; body: string | null }[], sha: string, mark: string, fallback: string): string | null {
   if (!SHA.test(sha)) return null;
-  const records = comments.filter((c) => c.user?.login === BOT_LOGIN && leadingMarks(c.body).includes(mark));
+  const records = comments.filter((c) => c.user?.login === RECORDS_LOGIN && leadingMarks(c.body).includes(mark));
   const last = records.at(-1);
   if (!last) return null;
   return (last.body ?? '').match(/^Approved in Slack by (.+)$/m)?.[1]?.trim() || fallback;
@@ -122,7 +133,7 @@ function recordedBy(comments: { user: { login: string } | null; body: string | n
 
 /**
  * Who approved `sha` in Slack, from the pull request's comments: the first
- * name on chesamel-bot's newest record for that head, or null when there is none.
+ * name on chesamel-records' newest record for that head, or null when there is none.
  */
 export function approvedBy(comments: { user: { login: string } | null; body: string | null }[], sha: string): string | null {
   return recordedBy(comments, sha, approvedMark(sha), 'the Requester');

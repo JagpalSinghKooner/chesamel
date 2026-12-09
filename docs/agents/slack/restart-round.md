@@ -18,7 +18,7 @@ A restart made while the queue is paused (#632) leaves `needs-human` on until re
 
 ## Where it is counted
 
-All in `.github/agents/slack-approval.ts`, read by `previewClick()` in `.github/agents/slack-receive.ts` from chesamel-bot's comments on the request:
+All in `.github/agents/slack-approval.ts`, read by `previewClick()` in `.github/agents/slack-receive.ts` (and `restart()` in `dispatch.ts`) from chesamel-records' press records on the request, never chesamel-bot's comments (#1131, `records.md`):
 
 - `changesSinceRestart()`: the Needs changes presses since the last one that went to the Project Manager (marked `CHANGES_ESCALATED_MARK`), or all of them when none has. `previewStep()` escalates when it reaches `MAX_NEEDS_CHANGES` (1).
 - `changesWithPm()`: the last press went to the Project Manager and `needs-human` is still on the request. `previewStep()` then escalates every press.

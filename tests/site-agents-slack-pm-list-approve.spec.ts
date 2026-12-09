@@ -19,7 +19,8 @@ import { onlyWaitsOnPmPress } from '../.github/policy/reuse.ts';
 const SHA = 'a'.repeat(40);
 const OLD = 'b'.repeat(40);
 const REPO = 'JagpalSinghKooner/chesamel';
-const bot = (body: string) => ({ user: { login: BOT }, body });
+// #1131: the press's record is chesamel-records'.
+const bot = (body: string) => ({ user: { login: 'chesamel-records[bot]' }, body });
 const file = (filename: string, status: ChangedFile['status'] = 'modified'): ChangedFile => ({ filename, status });
 const pr = (over: Partial<PolicyInput>): PolicyInput => ({ author: BOT, headSha: SHA, body: 'Ticket: #123', commitMessages: ['Work (#123)'], files: [], reviews: [], isChangeRequest: false, ...over });
 /** The first name run.ts would hand evaluate(): the record read back for the head (pmApprovedBy). */
