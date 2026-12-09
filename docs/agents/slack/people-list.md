@@ -1,6 +1,6 @@
 # The people list from #web-pm
 
-**The people list from `#web-pm`** (#971, ADR-0016 decision 38): the Project Manager's "add @Priya", "add @Priya as content editor" or "remove @Sam" there commits `.github/policy/people.json` on the `slack-people-list` branch and opens or updates one pull request as `chesamel-bot`, which merges only on their GitHub approval; a remove passes each of the leaver's open requests to the Project Manager, who then counts as its Requester as after a handover (decision 32, Q32), each thread told "<first name> has this now", and the bot never adds anyone to a Slack channel (`docs/agents/slack/people-list.md`).
+**The people list from `#web-pm`** (#971, ADR-0016 decision 38): the Project Manager's "add @Priya", "add @Priya as content editor" or "remove @Sam" there commits `.github/policy/people.json` on the `slack-people-list` branch and opens or updates one pull request as `chesamel-bot`, which merges only on their approval (since #1046, their Approve on its own `#web-pm` item, `docs/agents/slack/pm-list-approve.md`); a remove passes each of the leaver's open requests to the Project Manager, who then counts as its Requester as after a handover (decision 32, Q32), each thread told "<first name> has this now", and the bot never adds anyone to a Slack channel (`docs/agents/slack/people-list.md`).
 
 #971, ADR-0016 decision 38 (Q32, Q44). Who may use the Slack channels is `.github/policy/people.json`. The Project Manager changes it from `#web-pm` with a top-level message:
 
@@ -16,7 +16,7 @@
 
 - The first name comes from Slack (`users.info`, the bot's `users:read` scope), first word only, since the repo is public. If Slack won't give it, the thread says so and nothing changes.
 - The change is a commit to `people.json` on the branch `slack-people-list`, and one pull request from it, opened as `chesamel-bot`. While that pull request is open, the next add or remove goes on it too, and its title and body are rewritten to list every change against `main`. A change that puts the list back to `main`'s closes it.
-- `people.json` is on the Project Manager's list, so the pull request merges only on their GitHub approval (decision 15). Nothing merges or approves from Slack. It takes effect once it merges: the relay reads the file from `main`.
+- `people.json` is on the Project Manager's list, so the pull request merges only on their approval: since #1046 (ADR-0018 decision 3), their Approve on its own `#web-pm` item, posted once its `Agent review` is green (`docs/agents/slack/pm-list-approve.md`). The add or remove command itself approves nothing. It takes effect once it merges: the relay reads the file from `main`.
 - The bot never adds anyone to a Slack channel: the Project Manager does that by hand (Q44). The reply says so.
 - An `add` of someone already listed as the other kind changes their kind. The Project Manager is never removed or changed from Slack.
 - A `remove` passes each of the leaver's open Slack requests to the Project Manager (Q32, settled 8 Dec 2026), who then counts as its Requester, as after a handover (decision 32):

@@ -188,8 +188,8 @@ test.describe('stand-ins on a Preview (decision 26)', () => {
 
   test('the thread hears who approved, and for whom', () => {
     expect(previewStandInText('approve', 'Alex', 'Sam')).toBe('Approved by Alex, standing in for Sam.');
-    expect(approvedText({ name: 'Sam', requesterDone: true, pmDone: true, pmGitHub: false, standIn: 'Alex' })).toBe('Approved by Alex, standing in for Sam. Thank you.');
-    expect(approvedText({ name: 'Sam', requesterDone: true, pmDone: false, pmGitHub: false, standIn: 'Alex' })).toBe("Approved by Alex, standing in for Sam. Thank you. It still waits for the Project Manager's Approve here.");
+    expect(approvedText({ name: 'Sam', requesterDone: true, pmDone: true, pmList: false, standIn: 'Alex' })).toBe('Approved by Alex, standing in for Sam. Thank you.');
+    expect(approvedText({ name: 'Sam', requesterDone: true, pmDone: false, pmList: false, standIn: 'Alex' })).toBe("Approved by Alex, standing in for Sam. Thank you. It still waits for the Project Manager's Approve here.");
     expect(previewStandInText('changes', 'Alex', 'Sam')).toBe('Needs changes pressed by Alex, standing in for Sam.');
   });
 

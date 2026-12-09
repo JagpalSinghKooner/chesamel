@@ -1,6 +1,6 @@
 # The weekly skills update check
 
-Once a week, on the dispatcher's `slack-due` runs (no `cron:` line), a check compares the copy with his repository and asks in `#web-pm` "Update?" with **Update** (a pull request refreshing the copy, waiting for the Project Manager's GitHub approval) and **Skip** (#972, `docs/agents/slack/skills-update.md`).
+Once a week, on the dispatcher's `slack-due` runs (no `cron:` line), a check compares the copy with his repository and asks in `#web-pm` "Update?" with **Update** (a pull request refreshing the copy, waiting for the Project Manager's Approve on its own `#web-pm` item, #1046) and **Skip** (#972, `docs/agents/slack/skills-update.md`).
 
 #972, ADR-0016 decision 31: "have a way to check periodically if there is an update then ping me on Slack to ask to update it or not".
 
@@ -39,7 +39,7 @@ Only the Project Manager's press counts (`pmStep`). The handlers are in `.github
   - his removed files are deleted
   - the pin moves in `UPSTREAM.md` and `skills.ts`
 
-  It turns auto-merge on. `site-agents/**` is on the Project Manager's list, so it merges only after their GitHub approval (decision 15). The Slack button only opens it.
+  It turns auto-merge on. `site-agents/**` is on the Project Manager's list, so it merges only after their approval: since #1046 (ADR-0018 decision 3), their Approve on its own `#web-pm` item, posted once its `Agent review` is green (`docs/agents/slack/pm-list-approve.md`). The Update button only opens it.
 
   Pressed again, it only links the open pull request. An Update for a newer commit closes the older pull request. An older message's Update never replaces a newer open pull request and never takes the copy back to before its pin. A branch left by an earlier press (a failed run, or a closed pull request) is moved to the new commit. A GitHub error tells the thread and fails the run.
 - **Skip** writes nothing.

@@ -552,8 +552,9 @@ jobs:
 
   # #865 (ADR-0016 decisions 15 and 16): once its `Agent review` is green, a
   # pull request touching the Project Manager's list (PM_ONLY_PATHS) waits
-  # only for their GitHub approval, so #web-pm gets one message for that head,
-  # linking it, with no button (.github/agents/slack-pm-post.ts MODE=pr: it
+  # for them, so #web-pm gets one message for that head, linking it, with
+  # Approve on that head, which counts for their list too, and its "For the
+  # Project Manager" text (#1046, ADR-0018) (.github/agents/slack-pm-post.ts MODE=pr: it
   # checks the review, the files and their approval itself, and finds an
   # earlier post for the head in #web-pm's recent messages). Main's code, the
   # job's own token (reads only), SLACK_BOT_TOKEN from `agents`; a Slack

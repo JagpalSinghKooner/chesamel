@@ -28,7 +28,7 @@ test.describe('status issue as the one dashboard (#636)', () => {
         '- #12 High and new (priority:high): `needs-info`, waiting since 6 Dec, 09:00 UTC',
         '- #13 Medium, older (priority:medium): `needs-human`, waiting since 1 Dec, 08:00 UTC',
         '- #11 No priority, old: `needs-human`, waiting since 2 Dec, 09:00 UTC',
-        '- #14 A pull request: your approval (risky path), waiting since 5 Dec, 09:00 UTC',
+        '- #14 A pull request: your Approve in #web-pm (your list), waiting since 5 Dec, 09:00 UTC',
         '- #10 Low and old (priority:low): `needs-info`, waiting since 1 Dec, 09:00 UTC',
       ].join('\n'),
     );
