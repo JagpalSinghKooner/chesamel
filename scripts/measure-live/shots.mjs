@@ -11,7 +11,8 @@
 import { chromium } from '@playwright/test';
 import fs from 'node:fs';
 import { cli, motionFrom, onlyFrom, widthsFrom } from './args.mjs';
-import { exitOnBotCheck, openPage } from './load.mjs';
+import { exitOnBotCheck } from './load.mjs';
+import { liveCopy } from './snapshot.mjs';
 
 // --widths is a flag as well as WIDTHS, since a Site Agent can't put WIDTHS=… in front (#405, as measure.mjs since #67);
 // --motion and --only likewise for MOTION and ONLY (#771).
@@ -29,13 +30,20 @@ try {
 const seg = Number(process.env.SEG ?? 2000);
 const dir = new URL(`./out/shots/${tag}/`, import.meta.url);
 fs.mkdirSync(dir, { recursive: true });
+// Past live's bot check, or else its saved copy (#1122).
+const copy = liveCopy(base);
 const browser = await chromium.launch();
 for (const path of paths) {
   for (const width of widths) {
     const page = await browser.newPage({ viewport: { width, height: 900 }, reducedMotion: motion ? 'no-preference' : 'reduce' });
     // A cookie choice already made, so our consent bar doesn't cover the page.
     await page.addInitScript(() => localStorage.setItem('chesamel-cookie-consent', JSON.stringify({ choice: 'rejected', at: Date.now() })));
-    await openPage(page, base + path).catch(exitOnBotCheck);
+    if (!(await copy.open(page, base + path).catch(exitOnBotCheck))) {
+      if (motion) console.error('--motion: the saved copy was taken with motion off.');
+      await copy.use('shots', path, width, dir, { only });
+      await page.close();
+      continue;
+    }
     await page.mouse.move(100, 100);
     await page.mouse.wheel(0, 50);
     // Scroll through so lazy images and reveals load.

@@ -9,7 +9,8 @@
 import { chromium } from '@playwright/test';
 import fs from 'node:fs';
 import { cli, widthsFrom } from './args.mjs';
-import { exitOnBotCheck, openPage } from './load.mjs';
+import { exitOnBotCheck } from './load.mjs';
+import { liveCopy } from './snapshot.mjs';
 
 // --widths is a flag as well as WIDTHS, since a Site Agent can't put WIDTHS=… in front (#500, as measure.mjs and shots.mjs).
 const { base, tag, paths, options } = cli(['widths']);
@@ -71,11 +72,17 @@ const collect = () => {
   return [...groups].sort(([a], [b]) => a.localeCompare(b)).map(([k, g]) => `${k}  x${g.n}\n    ${g.samples.join('\n    ')}`).join('\n');
 };
 
+// Past live's bot check, or else its saved copy (#1122).
+const copy = liveCopy(base);
 const browser = await chromium.launch();
 for (const path of paths) {
   for (const width of widths) {
     const page = await browser.newPage({ viewport: { width, height: 900 }, reducedMotion: 'reduce' });
-    await openPage(page, base + path).catch(exitOnBotCheck);
+    if (!(await copy.open(page, base + path).catch(exitOnBotCheck))) {
+      await copy.use('colours', path, width, out);
+      await page.close();
+      continue;
+    }
     await page.mouse.move(100, 100);
     await page.mouse.wheel(0, 50);
     const h = await page.evaluate(() => document.documentElement.scrollHeight);

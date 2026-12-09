@@ -82,6 +82,18 @@ Never link a worktree's `node_modules` to the main checkout's: that install may 
 
 To type-check the `.ts` files on their own, run `node scripts/typecheck.mjs` (#1040) in the worktree. It runs `astro sync`, writes a config into the ignored `.astro/typecheck/` that tells TypeScript an `.astro` import is a component, then runs `tsc --noEmit` on it, and exits 0 on a clean `main`. Never plain `npx tsc --noEmit -p .`: it fails on a clean `main` with 62 `TS2307` errors for `.astro` imports (the 2026-12-02 hiccups for #216, #217 and #219). `npm run check` stays the Required check.
 
+## The saved copy of live (#1122)
+
+Live's bot check blocks GitHub's runners for long spells but not the Mac, so the Mac keeps a saved copy of live that the measure-live scripts read when a runner is blocked (`docs/agents/handoff.md`, `### Measuring live`). To refresh it, run in the main checkout:
+
+```
+node scripts/live-snapshot.mjs
+```
+
+It reads every page in `tests/pages.ts` from live with `text.mjs`, `measure.mjs`, `colours.mjs` and `shots.mjs` (never from the copy), commits the readings with each page's capture date on top of the never-merged `live-snapshot` branch as `chesamel-bot[bot]`, and pushes it with a token it mints itself from `node scripts/bot-token.mjs` (the Keychain's chesamel-bot key), as a fast-forward, never forced, marked `[CF-Pages-Skip]`. It leaves the checkout's branch and files alone. Name pages to refresh only those (`node scripts/live-snapshot.mjs /who-we-are/ /culture/`); the rest stay as saved. A page that fails (the bot check on the Mac too, or a script error) keeps its earlier copy, is named at the end, and the script exits 1. Refresh after live changes, after a page is added to `tests/pages.ts`, or when a pull request says its copy was old. It takes a few minutes and uses no Actions minutes.
+
+Parity phase only (the Project Manager, 9 Dec 2026): once the site has moved to the new build (#21) and Roles compare against production (#178), remove the script, `scripts/measure-live/snapshot.mjs`, the `live-snapshot` branch and this section.
+
 ## Standing prompt
 
 Paste into a fresh window while you're at the Mac. Nothing in it changes from ticket to ticket.
