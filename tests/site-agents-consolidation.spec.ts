@@ -304,7 +304,8 @@ test.describe("the Project Manager's answer (Q97)", () => {
 test.describe('a merged Lesson takes effect on the next ticket', () => {
   test("every Role's context loads Company Knowledge and its own lessons.md from main", () => {
     const loaders: Record<string, string> = {
-      'context.ts': 'site-agents/${role}/lessons.md',
+      // #1037: the builders' context is put together in context-rules.ts's builderContext().
+      'context-rules.ts': 'site-agents/${p.role}/lessons.md',
       'coordinator-context.ts': 'site-agents/coordinator/lessons.md',
       'designer-context.ts': 'site-agents/designer/lessons.md',
       'review-context.ts': 'site-agents/reviewer/lessons.md',

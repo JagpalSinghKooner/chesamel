@@ -244,7 +244,7 @@ jobs:
           plugin_marketplaces: ./site-agents/skills/mattpocock
           plugins: coordinator@mattpocock-copy
           prompt: |
-            Read .site-agent/context.md in full before anything else, then do the job it gives you, following its rules exactly. It is the only source for the request, its children and their comments. End with the JSON answer only.
+            Read .site-agent/context.md before anything else, and every further part its first lines name, in order (#1037), then do the job it gives you, following its rules exactly. It is the only source for the request, its children and their comments. End with the JSON answer only.
 
       - name: Which cap was hit
         id: cap

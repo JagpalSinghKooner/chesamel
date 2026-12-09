@@ -380,7 +380,7 @@ jobs:
           plugin_marketplaces: ./site-agents/skills/mattpocock
           plugins: reviewer@mattpocock-copy
           prompt: |
-            Read .site-agent/review.md in full before anything else, then review the pull request as it says. It is the only source for the pull request, its ticket and their comments. End with the verdict JSON only.
+            Read .site-agent/review.md before anything else, and every further part its first lines name, in order (#1037), then review the pull request as it says. It is the only source for the pull request, its ticket and their comments. End with the verdict JSON only.
 
       - name: Which cap was hit
         id: cap
