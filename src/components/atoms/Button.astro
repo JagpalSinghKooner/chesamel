@@ -25,8 +25,9 @@ import type { PillarAccent } from '../../data/pillars';
 // The `accent` tone needs its Pillar; no other tone takes one. `size` is lg
 // (default) or lg-compact (button.ts).
 // `arrow="lime"` gives the ↗ live's Lime until hovered, whatever the tone
-// (the closing call to action's outline button, ticket 779).
-type Props = { href: string; back?: boolean; size?: ButtonSize; arrow?: 'lime' } &({ tone?: Exclude<ButtonTone, 'accent'>; accent?: never } | { tone: 'accent'; accent: PillarAccent });
+// (the closing call to action's outline button, ticket 779); `arrow="none"`
+// draws no arrow, as live's Systango "Read more" (#1064).
+type Props = { href: string; back?: boolean; size?: ButtonSize; arrow?: 'lime' | 'none' } &({ tone?: Exclude<ButtonTone, 'accent'>; accent?: never } | { tone: 'accent'; accent: PillarAccent });
 
 const { href, tone = 'dark', accent, back = false, size = 'lg', arrow: arrowColour } = Astro.props;
 // A label too long for the width wraps rather than pushing the page sideways.
@@ -54,12 +55,16 @@ const arrow = back
 
 <Button as="a" href={href} class:list={[brandButton, focusOutline, brand, buttonTones[tone]]} data-accent={accent} data-pagefind-ignore>
   <slot />
-  <span
-    aria-hidden="true"
-    class:list={[
-      'inline-block transition-transform duration-300 group-hover/button:-translate-y-0.5 group-focus-visible/button:-translate-y-0.5 rtl:-scale-x-100',
-      arrow,
-    ]}>{back ? '↖' : '↗'}</span
-  >
+  {
+    arrowColour !== 'none' && (
+      <span
+        aria-hidden="true"
+        class:list={[
+          'inline-block transition-transform duration-300 group-hover/button:-translate-y-0.5 group-focus-visible/button:-translate-y-0.5 rtl:-scale-x-100',
+          arrow,
+        ]}>{back ? '↖' : '↗'}</span
+      >
+    )
+  }
 </Button>
 

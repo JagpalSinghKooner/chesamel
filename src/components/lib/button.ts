@@ -100,14 +100,15 @@ export interface ButtonAction {
   size?: ButtonSize;
   // `lime`: the ↗ in live's Lime until hovered, as the closing call to
   // action's outline button (ticket 779); else the tone's own arrow colour.
-  arrow?: 'lime';
+  // `none`: no arrow, as live's Systango "Read more" (#1064).
+  arrow?: 'lime' | 'none';
 }
 
 // A content Section's links as buttons. A link may name its own tone, as
 // live varies them; otherwise the first leads in Indigo and the rest suit
 // the band: light ones on a light band, outlined ones on a dark or Indigo
 // band.
-export type SectionLink = { label: string; href: string; tone?: ButtonAction['tone'] };
+export type SectionLink = { label: string; href: string; tone?: ButtonAction['tone']; arrow?: ButtonAction['arrow'] };
 export const linkTones = (links: SectionLink[], band: 'light' | 'surface' | 'dark' | 'indigo' = 'light'): ButtonAction[] =>
   links.map((link, i) => ({ ...link, tone: link.tone ?? (i === 0 ? 'primary' : band === 'light' || band === 'surface' ? 'light' : 'outline') }));
 
