@@ -28,7 +28,14 @@ const icon = 'size-5 shrink-0 text-emphasis';
     <p class={detail} data-contact-detail>
       <Icon name="smartphone" class={icon} />
       <span class="flex flex-col gap-1.5" data-contact-text>
-        {contactPhones.map((phone) => <a href={phone.href} class={link}>{phone.label}</a>)}
+        {
+          contactPhones.map((phone) => (
+            <span data-contact-phone>
+              {phone.prefix}
+              <a href={phone.href} class={link}>{phone.label}</a>
+            </span>
+          ))
+        }
       </span>
     </p>
   </div>
