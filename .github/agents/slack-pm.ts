@@ -6,8 +6,8 @@
 //   kind             posted by                                   buttons
 //   question         status.yml `web-pm` (needs-info)            none: reply in the thread
 //   needs-human      status.yml `web-pm` (needs-human)           none: reply in the thread
-//   production-red   status.yml `web-pm` (its needs-human)       none
-//   consolidation-failed  consolidation.yml Alert (#373): opened,  none
+//   production-red   status.yml `web-pm` (its needs-human)       none; "close" in its thread closes it (#1047)
+//   consolidation-failed  consolidation.yml Alert (#373): opened,  none; "close" as above
 //                    failed again, or a later run succeeded
 //   pr-waiting       review.yml `web-pm` (their list, after a    Approve, for the head
 //                    green Agent review, or an undo),            it was posted for
