@@ -19,7 +19,8 @@ import { chromium } from '@playwright/test';
 import fs from 'node:fs';
 import { cli } from './args.mjs';
 import { actAndWait, clickLabel, guardPage, offPageLink, stayOnPage } from './click.mjs';
-import { exitOnBotCheck, openPage } from './load.mjs';
+import { exitOnBotCheck } from './load.mjs';
+import { liveCopy } from './snapshot.mjs';
 import { extractText } from './text-extract.mjs';
 
 const { base, tag, paths, options } = cli(['click']);
@@ -43,11 +44,18 @@ const added = (then, now) => {
   });
 };
 
+// Past live's bot check, or else its saved copy (#1122).
+const copy = liveCopy(base);
 const browser = await chromium.launch();
 for (const path of paths) {
   const page = await browser.newPage({ viewport: { width: 1440, height: 900 }, reducedMotion: 'reduce' });
   await page.addInitScript(() => localStorage.setItem('chesamel-cookie-consent', JSON.stringify({ choice: 'rejected', at: Date.now() })));
-  await openPage(page, base + path).catch(exitOnBotCheck);
+  if (!(await copy.open(page, base + path).catch(exitOnBotCheck))) {
+    if (options.click) console.error(`--click: the saved copy has no clicks, so nothing behind a click on ${path} was read.`);
+    await copy.use('text', path, null, dir);
+    await page.close();
+    continue;
+  }
   // Live's scripts wait for the first mouse move or scroll (docs/agents/handoff.md).
   await page.mouse.move(100, 100);
   await page.mouse.wheel(0, 50);

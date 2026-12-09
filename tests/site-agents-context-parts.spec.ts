@@ -190,10 +190,14 @@ test.describe('a builder’s context file', () => {
 // it with the Project Manager's approval, and a part holds what it adds.
 // #1040 re-pinned each one sentence higher (31 or 32 tokens): the Project
 // Manager settled that the run rules name the type-check command.
+// #1122 re-pinned the three that measure live one clause higher (27 or 28
+// tokens): the Required-step stop rule says live's bot check is never a stop,
+// since the script reads live's saved copy (the detail is in handoff.md's
+// "### Measuring live" and the script's own words).
 const FIXED_BUDGET: Record<(typeof BUILDERS)[number], number> = {
-  developer: 13_457,
-  'content-writer': 13_686,
-  'seo-specialist': 14_307,
+  developer: 13_484,
+  'content-writer': 13_714,
+  'seo-specialist': 14_334,
   'harness-developer': 12_306,
 };
 
