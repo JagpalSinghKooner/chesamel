@@ -18,8 +18,7 @@ sections:
     paragraphs:
       - Together with Systango, we deliver a unique integrated solution that combines technical excellence with the strategic clarity, enablement, and change management capabilities required to create lasting impact at scale for our clients.
     links:
-      - { label: Chesamel x Systango, href: /systango-partnership/ }
-      - { label: Visit Systango, href: "https://www.systango.com/" }
+      - { label: Learn more, href: /systango-partnership/ }
   - type: logos
     tone: light
   - type: joinUs
@@ -37,6 +36,8 @@ sections:
     layout: paged
     space: { top: partners, bottom: hero-foot }
     text: Want to navigate the complex world of business within a dynamic partnership which fosters new opportunities for expansion and growth? We work with incredible forward-thinking brands because together we challenge accepted ways of thinking to deliver transformative business outcomes.
+    links:
+      - { label: Partner with us, href: /contact/ }
     items:
       - { heading: Google Cloud, text: Leading cloud technology to help businesses scale., image: { src: /images/partners/google-cloud.svg, alt: "" } }
       - { heading: Neuronlabs, text: "AI-powered solutions transforming industries with data-driven insights.", image: { src: /images/partners/neurons-lab.svg, alt: "" } }
