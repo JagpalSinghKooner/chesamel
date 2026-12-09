@@ -1,0 +1,16 @@
+---
+// A paragraph's text with its words written [like this](/address/) as links,
+// as live's Our Network (#1033). Live's are underlined, lose the underline on
+// hover at once, and open in the same tab (`motion.mjs --select="p a"`); on a
+// light band they take the heading's grey, elsewhere the text's own colour
+// (`colours.mjs`). Keyboard focus shows the outline every control has.
+import { focusOutline } from '../lib/button';
+import { linkParts } from '../lib/inline-links';
+import type { OnBand } from '../lib/tone';
+
+type Props = { text: string; tone?: OnBand };
+const { text, tone = 'light' } = Astro.props;
+const link = [focusOutline, 'underline hover:no-underline', tone === 'light' ? 'text-heading focus-visible:outline-heading' : 'focus-visible:outline-inverse'];
+---
+
+{linkParts(text).map((part) => (part.href ? <a href={part.href} class:list={link}>{part.text}</a> : part.text))}

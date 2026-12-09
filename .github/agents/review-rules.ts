@@ -10,6 +10,7 @@
 import { PROJECT_MANAGER, BOT, roleTitle } from './engine.ts';
 import { GREP_RULE } from './grep-rule.ts';
 import { skillRules } from './skills.ts';
+import { CLOUDFLARE_PAGES } from './preview-retry.ts';
 
 export const AGENT_REVIEW = 'Agent review';
 export const REBASE = 'Rebase';
@@ -183,6 +184,20 @@ export function redReasons(checks: CheckRun[]): string[] {
 /** Whether the three CI checks are all green (Q1): only then does the model run. */
 export const ciGreen = (checks: CheckRun[]) => CI_CHECKS.every((name) => checks.find((c) => c.name === name)?.conclusion === 'success');
 
+/** Cloudflare's Preview check, required by name only (any App may post it). */
+export { CLOUDFLARE_PAGES };
+
+/**
+ * #1063 decision 2: a head whose pull request changes nothing on the website
+ * needs no Preview, so Cloudflare's own `Cloudflare Pages` (missing, skipped,
+ * still queued or red) doesn't count: a green one, chesamel-bot's, stands in.
+ * The gate and the sweep read the checks through this; the gate's `pages` job
+ * then posts that green check, so the ruleset sees it too.
+ */
+export function withoutPreview(checks: CheckRun[]): CheckRun[] {
+  return [...checks.filter((c) => c.name !== CLOUDFLARE_PAGES), { name: CLOUDFLARE_PAGES, status: 'completed', conclusion: 'success', summary: '' }];
+}
+
 // ---------------------------------------------------------------------------
 // A Policy check that couldn't run (#371)
 
@@ -297,6 +312,14 @@ export interface SweepPull {
    * red first attempt the sweep would re-run; unreadable is false (a plain re-run).
    */
   previewTimedOut?: boolean;
+  /**
+   * #1063 decision 5: a later CI attempt (2 on) ended red only because the
+   * Preview wait ran out (onlyPreviewTimedOut). Never reviewed, never a fix
+   * round: preview-late.yml re-runs CI once Cloudflare's check finishes.
+   */
+  previewDown?: boolean;
+  /** #1063 decision 2: the pull request changes nothing on the website, so its checks are read through withoutPreview. */
+  previewFree?: boolean;
 }
 
 export type SweepAction =
@@ -402,6 +425,14 @@ export function sweepAction(p: SweepPull, now = Date.now()): SweepAction {
     return sweepAction(p, recheckAt).do === 'review' ? { do: 'skip', why, recheckAt } : { do: 'skip', why };
   }
   if (shouldRetry(p.ci.conclusion ?? '', p.ci.attempt, false)) return p.previewTimedOut ? { do: 'retry-preview', run: p.ci.id } : { do: 'retry', run: p.ci.id };
+  // #1063: a later attempt red only on the Preview wait waits for Cloudflare. Its own check finished on the head
+  // means preview-late.yml's re-run was missed, so the sweep re-runs CI; else nothing, and never a review.
+  if (p.previewDown) {
+    const cf = p.checks.find((c) => c.name === CLOUDFLARE_PAGES && c.app !== BOT_APP);
+    if (cf?.status === 'completed') return { do: 'retry', run: p.ci.id };
+    return { do: 'skip', why: "CI's Preview wait ran out again and Cloudflare hasn't finished: CI re-runs when it does (#1063), never a fix round" };
+  }
+  if (p.previewFree) p = { ...p, checks: withoutPreview(p.checks) };
   const policy = policyAction(p.checks, p.policyRun ?? null);
   if (policy?.do === 'wait-policy') return { do: 'skip', why: policy.why };
   if (policy?.do === 'retry-policy') return policy;

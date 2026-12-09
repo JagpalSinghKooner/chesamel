@@ -15,7 +15,7 @@ import { cardIconNames } from '../design-system/card-icons';
 
 // A button. `tone` copies live where a Section's buttons differ from the
 // usual (src/components/lib/button.ts, linkTones).
-const link = z.object({ label: text, href: text, tone: z.enum(['cta', 'primary', 'dark', 'light', 'outline', 'partner']).optional() });
+const link = z.object({ label: text, href: text, tone: z.enum(['cta', 'primary', 'dark', 'light', 'outline', 'outline-muted', 'partner']).optional() });
 const heading = { eyebrow: text.optional(), heading: text };
 
 // Every Section may set its vertical padding, a step from

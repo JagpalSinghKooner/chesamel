@@ -1,0 +1,38 @@
+# The Project Manager's Approve for their own list
+
+Ticket #1046, ADR-0018 decision 3 (decided by the Project Manager on 8 Dec 2026), amending ADR-0016 decision 15.
+
+The Project Manager's **Approve** press in `#web-pm` counts as their approval for their own list too. Their list is `PM_ONLY_PATHS` in `.github/policy/policy.ts`: the gates, the Slack relay (`worker/**`), URLs and redirects, and forms and HubSpot, plus a deleted or renamed page or content file. So they never need GitHub on a laptop to approve a pull request.
+
+## The rule
+
+- The press leaves the Project Manager's own record on the pull request: `<!-- slack-approved-pm: <sha> -->`, then "Approved in Slack by <first name>" (`webPmApprovalRecord()` in `.github/policy/slack-approved.ts`). Only `chesamel-bot`'s comment counts.
+- The `Policy check` reads it back with `pmApprovedBy()` as `slackPmApproved`. On the head it names, it clears a `risky-path` wait exactly as their approving review on that head does (`evaluate()` in `policy.ts`). It still clears every wait outside their list too, as it has since #865.
+- It counts only on the head it was posted for. A new push needs a fresh post and a fresh press.
+- Their GitHub approval on the head keeps working.
+- The same record comes from their press on a Slack request's Preview (#951), so that press clears their list too.
+- Only the Slack member ID marked `Project Manager` in `.github/policy/people.json` can make the record. Anyone else's press gets the existing private note.
+- Still never cleared by any approval: production-red, AI attribution, a missing Requester line or quote, and `slack-chain`.
+- `run.ts` reads the pull request's comments for the record only when every wait left is one the press clears (`onlyWaitsOnPmPress()` in `.github/policy/reuse.ts`), their list now included.
+
+## The `#web-pm` item
+
+After each verdict, `review.yml`'s `web-pm` job runs `slack-pm-post.ts MODE=pr`. A pull request with a green `Agent review` that touches their list, and has no approval of theirs on the head, is posted once per head as a `pr-waiting` item with **Approve** for that head (`approveSha`). The same goes for a Slack request's change put to them by `pr-check-apply.ts` with its Preview, and for an undo (#970).
+
+What the item shows (`pmListOf()` and `pmItemMessage()` in `.github/agents/slack-pm.ts`):
+
+- the pull request body's `## For the Project Manager` section, quoted, up to the next heading or its `Ticket:` line;
+- with no such section, the files on their list it touches (at most 10 named, then "and n more").
+
+The item says the press counts for their list too. Nothing tells them to approve on GitHub: not the item, not the Approve reply in `#web-pm`, not the Preview post or its Approve reply in a Slack request's thread (`waitsText()` and `approvedText()` in `slack-approval.ts`), and not the people-list or skills-update posts.
+
+## The status issue
+
+A pull request whose `Policy check` waits only for their approval on their list is listed under **Needs you** as "your Approve in #web-pm (your list)" (`NEEDS_YOU_WHAT` in `.github/agents/status-rules.ts`).
+
+## Not changed here
+
+- `.github/CODEOWNERS` and GitHub's code-owner rule stay until tickets #1049 and #1050, so GitHub still asks for the code-owner review until then.
+- Lesson pull requests are ticket #1048.
+
+Tests: `tests/site-agents-slack-pm-list-approve.spec.ts`.

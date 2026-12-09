@@ -10,7 +10,7 @@ import Form from '../components/organisms/Form.astro';
 import ContactDetails from '../components/molecules/ContactDetails.astro';
 import { getTeamMembers, type Page, type Pillar, type Service } from '../content/pages';
 import { labelAccents } from '../data/pillars';
-import type { PillarSlug } from '../data/taxonomy';
+import { pillarLabels, type PillarSlug } from '../data/taxonomy';
 import type { Trail } from '../components/lib/trails';
 import { entryMeta } from '../lib/seo';
 import { person, service, type Node } from '../lib/structured-data';
@@ -33,7 +33,9 @@ const accent = entry.collection === 'pages' ? undefined : labelAccents[entry.id.
 // a Pillar's (200/64px); a Page names its own where it differs.
 const heroSpace = hero.space ?? (entry.collection === 'services' ? { top: 'hero-tall', bottom: 'feature' } : undefined);
 const meta = entryMeta(entry);
-const trail = [...parents, { label: title }];
+// A Pillar's breadcrumb ends on its label, as live's, which can differ from
+// its hero (Investments: "Sustainable" there, "Impact" in the hero, #902).
+const trail = [...parents, { label: entry.collection === 'pillars' ? pillarLabels[entry.id as PillarSlug] : title }];
 
 // What the page is about, for its JSON-LD: a Pillar or Service offered, or
 // the Team Members the team directory shows.

@@ -1,10 +1,10 @@
 import { test, expect } from '@playwright/test';
-import { chmodSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { spawnSync } from 'node:child_process';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { PREVIEW_JOB, PREVIEW_TIMEOUT_STEP, PREVIEW_WAIT_MINUTES, RETRY_PREVIEW, deployRetryPlan, previewTimedOut, type PreviewDeployment } from '../.github/agents/preview-retry.ts';
+import { PREVIEW_JOB, PREVIEW_TIMEOUT_STEP, PREVIEW_WAIT_MINUTES, RETRY_PREVIEW, deployRetryPlan, previewTimedOut, waitForPreview, type CfRun, type PreviewDeployment } from '../.github/agents/preview-retry.ts';
 
 // #791: CI waited up to 20 minutes for a hung Cloudflare Preview, then the
 // whole CI re-ran (#746 lost about 38 minutes). The Project Manager's answer
@@ -31,8 +31,8 @@ const SHA = 'abcdef1234567890abcdef1234567890abcdef12';
 // The rules.
 
 test.describe('rules', () => {
-  test('the wait is 10 minutes', () => {
-    expect(PREVIEW_WAIT_MINUTES).toBe(10);
+  test('the wait is 30 minutes (#1063)', () => {
+    expect(PREVIEW_WAIT_MINUTES).toBe(30);
     expect(RETRY_PREVIEW).toBe('retry-preview');
   });
 
@@ -77,63 +77,43 @@ test.describe('rules', () => {
 });
 
 // ---------------------------------------------------------------------------
-// CI's step: the real shell, with gh stubbed.
-
-function runWait(answers: unknown[], opts: { expired?: boolean } = {}) {
-  const dir = mkdtempSync(join(tmpdir(), 'preview-wait-'));
-  try {
-    const bin = join(dir, 'bin');
-    mkdirSync(bin);
-    const count = join(dir, 'count');
-    writeFileSync(count, '0');
-    answers.forEach((a, i) => writeFileSync(join(dir, `answer-${i}`), JSON.stringify(a)));
-    // Each call answers the next reading, the last one repeating.
-    writeFileSync(
-      join(bin, 'gh'),
-      `#!/usr/bin/env bash\nn=$(cat ${count}); echo $((n + 1)) > ${count}\nf=${dir}/answer-$n; [ -f "$f" ] || f=${dir}/answer-${answers.length - 1}\ncat "$f"\n`,
-    );
-    writeFileSync(join(bin, 'sleep'), '#!/usr/bin/env bash\nexit 0\n');
-    chmodSync(join(bin, 'gh'), 0o755);
-    chmodSync(join(bin, 'sleep'), 0o755);
-    const script = waitStep.slice(waitStep.indexOf('run: |') + 'run: |'.length).replace(/^ {10}/gm, '');
-    // The deadline itself can't pass in a test: an expired run starts with it already gone.
-    const body = opts.expired ? script.replace('deadline=$((SECONDS + 600))', 'deadline=$((SECONDS - 1))') : script;
-    const output = join(dir, 'output');
-    writeFileSync(output, '');
-    const res = spawnSync('bash', ['--noprofile', '--norc', '-eo', 'pipefail', '-c', body], { env: { PATH: `${bin}:${process.env.PATH}`, GITHUB_OUTPUT: output, GITHUB_REPOSITORY: 'owner/repo', SHA }, encoding: 'utf8' });
-    return { status: res.status, out: `${res.stdout}${res.stderr}`, output: readFileSync(output, 'utf8'), calls: Number(readFileSync(count, 'utf8')) };
-  } finally {
-    rmSync(dir, { recursive: true, force: true });
-  }
-}
+// CI's wait (#1063: preview-wait.ts, waitForPreview in preview-retry.ts).
 
 const GREEN = { status: 'completed', conclusion: 'success', output: { summary: 'Deployment complete\nhttps://1a2b3c4d.chesamel.pages.dev\n' } };
 
+/** Runs the wait on one commit, each poll answering the next reading (the last repeating); `expired` starts past the deadline. */
+async function runWait(answers: CfRun[], opts: { expired?: boolean } = {}) {
+  let calls = 0;
+  let clock = 0;
+  const result = await waitForPreview({
+    candidates: [SHA],
+    checks: async () => [answers[Math.min(calls++, answers.length - 1)]].filter((a) => Object.keys(a).length) as CfRun[],
+    sleep: async (ms) => void (clock += ms),
+    now: () => (opts.expired ? clock + PREVIEW_WAIT_MINUTES * 60_000 : clock),
+  });
+  return { result, calls };
+}
+
 test.describe("CI's Preview wait", () => {
-  test('a healthy deploy is unaffected: the Preview URL, no timeout', () => {
-    const r = runWait([{}, { status: 'in_progress' }, GREEN]);
-    expect(r.status, r.out).toBe(0);
-    expect(r.output).toBe('url=https://1a2b3c4d.chesamel.pages.dev\n');
+  test('a healthy deploy is unaffected: the Preview URL, no timeout', async () => {
+    const r = await runWait([{} as CfRun, { status: 'in_progress', conclusion: null }, GREEN]);
+    expect(r.result).toEqual({ up: 'https://1a2b3c4d.chesamel.pages.dev' });
     expect(r.calls).toBe(3);
   });
 
-  test('a deploy still going at 10 minutes marks the timeout, for the next step to fail', () => {
-    const r = runWait([{ status: 'in_progress' }], { expired: true });
-    expect(r.status, r.out).toBe(0);
-    expect(r.output).toBe('timed_out=true\n');
-    expect(r.out).toContain('still in_progress after 10 minutes');
+  test(`a deploy still going at ${PREVIEW_WAIT_MINUTES} minutes marks the timeout, for the next step to fail`, async () => {
+    const r = await runWait([{ status: 'in_progress', conclusion: null }], { expired: true });
+    expect('timedOut' in r.result && r.result.timedOut).toContain(`in_progress on abcdef1, still, after ${PREVIEW_WAIT_MINUTES} minutes`);
   });
 
-  test('a deploy that finished green just at the cap still counts as up', () => {
-    const r = runWait([GREEN], { expired: true });
-    expect(r.output).toBe('url=https://1a2b3c4d.chesamel.pages.dev\n');
+  test('a deploy that finished green just at the cap still counts as up', async () => {
+    const r = await runWait([GREEN], { expired: true });
+    expect(r.result).toEqual({ up: 'https://1a2b3c4d.chesamel.pages.dev' });
   });
 
-  test('a red deploy fails at once, without the timeout mark', () => {
-    const r = runWait([{ status: 'completed', conclusion: 'failure' }]);
-    expect(r.status).not.toBe(0);
-    expect(r.out).toContain('Cloudflare Pages deploy concluded failure');
-    expect(r.output).toBe('');
+  test('a red deploy fails at once, without the timeout mark', async () => {
+    const r = await runWait([{ status: 'completed', conclusion: 'failure' }]);
+    expect(r.result).toEqual({ red: 'Cloudflare Pages deploy concluded failure on abcdef1' });
   });
 
   test('the marked step follows the wait, fails only on the mark, and the parity check is skipped after it', () => {
@@ -141,6 +121,8 @@ test.describe("CI's Preview wait", () => {
     const at = all.findIndex((s) => s.startsWith(`name: ${PREVIEW_TIMEOUT_STEP}\n`));
     expect(yml('ci.yml')).toContain(`name: ${PREVIEW_JOB}\n`);
     expect(at).toBe(all.indexOf(waitStep) + 1);
+    expect(waitStep).toContain('run: node .github/agents/preview-wait.ts');
+    expect(waitStep).toContain('GITHUB_TOKEN: ${{ github.token }}');
     const marked = all[at];
     expect(marked).toContain("if: steps.preview.outputs.timed_out == 'true'");
     expect(marked).toContain('exit 1');

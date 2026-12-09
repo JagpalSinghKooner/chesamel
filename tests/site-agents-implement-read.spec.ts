@@ -41,7 +41,8 @@ for (const b of builders) {
   test(`${b.workflow} starts from the context file, not a slash command, on a full checkout`, () => {
     const yml = readFileSync(`.github/workflows/${b.workflow}`, 'utf8');
     const prompt = yml.match(/\n\s+prompt: \|\n\s+(.+)\n/);
-    expect(prompt?.[1]).toMatch(/^Read \.site-agent\/context\.md in full before anything else/);
+    // #1037: the context file may come in parts, so the prompt no longer says "in full".
+    expect(prompt?.[1]).toMatch(/^Read \.site-agent\/context\.md before anything else/);
     // The work job's checkout of main (the first one) is whole, so site-agents/skills/ is there to read.
     const firstCheckout = yml.slice(yml.indexOf('- uses: actions/checkout@'), yml.indexOf('- name: Write the context file'));
     expect(firstCheckout).not.toContain('sparse-checkout');

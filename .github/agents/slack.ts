@@ -142,10 +142,14 @@ export async function postPrivately(message: SlackMessage & { user: string }, to
 /**
  * #932: edits a message the bot posted, in place (chat.update), such as a
  * Request Summary with its buttons taken off once it is replaced, confirmed
- * or cancelled.
+ * or cancelled. #1053: a caller editing a top-level message passes
+ * `thread_ts` (its own `ts`), forwarded so brandBar() keeps the bar; a thread
+ * reply's caller carries a `// slack-update: reply` comment instead
+ * (tests/site-agents-slack-update-guard.spec.ts).
  */
-export async function updateSlack(message: { channel: string; ts: string; text: string; blocks?: unknown[] }, token: string, fetchImpl?: Fetch, sleep?: (ms: number) => Promise<unknown>): Promise<void> {
+export async function updateSlack(message: { channel: string; ts: string; thread_ts?: string; text: string; blocks?: unknown[] }, token: string, fetchImpl?: Fetch, sleep?: (ms: number) => Promise<unknown>): Promise<void> {
   const body: Record<string, unknown> = { channel: message.channel, ts: message.ts, text: message.text };
+  if (message.thread_ts !== undefined) body.thread_ts = message.thread_ts;
   if (message.blocks) body.blocks = message.blocks;
   await slackApi('chat.update', body, token, fetchImpl, sleep);
 }

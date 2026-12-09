@@ -326,7 +326,7 @@ async function previewReminders(
         name: record.name,
         change,
         pm: pmWait({ change, strict: strictOf(issue.body) }),
-        pmGitHub: files.some(pmOnly),
+        pmList: files.some(pmOnly),
       };
       await postToSlack(
         {

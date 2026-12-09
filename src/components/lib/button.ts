@@ -30,12 +30,15 @@ export const headerMenuTint =
 // primary: Indigo, on any background
 // dark: on light backgrounds    light: bordered, on light backgrounds
 // outline: bordered, on dark and Indigo backgrounds
+// outline-muted: bordered, on a dark band, its text in live's medium grey and
+// its ↗ Indigo, filled black with white text on hover, as Our Network's
+// "Partner with us" (#1093)
 // accent: filled with a Pillar's accent (Button's `accent` prop), as on
 // live's Pillar and Service heroes
 // partner: Systango's orange, on its partnership page
 // shortcut: bordered, in the homepage Latest Insights shortcuts' grey, filled
 // dark on hover, as live's "All Insights" (#796)
-export type ButtonTone = 'cta' | 'primary' | 'dark' | 'light' | 'outline' | 'partner' | 'accent' | 'shortcut';
+export type ButtonTone = 'cta' | 'primary' | 'dark' | 'light' | 'outline' | 'outline-muted' | 'partner' | 'accent' | 'shortcut';
 
 // Each tone's fill, text and hover, all theme roles (ADR-0006), without the
 // focus outline. A control on a background of its own (the newsletter's
@@ -47,6 +50,8 @@ export const buttonFills: Record<ButtonTone, string> = {
   light:
     'border-button-light-border bg-button-light text-button-light-foreground hover:border-button-light-hover-border hover:bg-button-light-hover hover:text-button-light-hover-foreground',
   outline: 'border-button-outline-border bg-transparent text-inverse hover:bg-button-outline-hover hover:text-button-outline-hover-foreground',
+  'outline-muted':
+    'border-cta-outline-border bg-transparent text-button-outline-muted-foreground hover:border-button-outline-hover hover:bg-button-outline-hover hover:text-button-outline-hover-foreground',
   // The fill is the Pillar's, from the Button's data-accent (theme.css).
   partner: 'border-0 bg-partner text-inverse hover:bg-button-dark hover:text-button-dark-foreground',
   accent: 'border-0 bg-pillar-fill text-on-pillar-fill hover:bg-button-dark hover:text-button-dark-foreground',
@@ -60,6 +65,7 @@ const focusColours: Record<ButtonTone, string> = {
   dark: 'focus-visible:outline-heading',
   light: 'focus-visible:outline-heading',
   outline: 'focus-visible:outline-inverse',
+  'outline-muted': 'focus-visible:outline-inverse',
   partner: 'focus-visible:outline-heading',
   accent: 'focus-visible:outline-heading',
   shortcut: 'focus-visible:outline-heading',
@@ -84,7 +90,7 @@ export type ButtonSize = 'lg' | 'lg-compact';
 export const buttonSize = (size: ButtonSize, tone: ButtonTone) => [
   'h-14',
   size === 'lg' ? 'text-lg lg:text-xl leading-none' : 'text-sm lg:text-base leading-none',
-  tone === 'light' || tone === 'outline' || tone === 'shortcut' ? 'px-5 py-4' : 'px-5 py-5',
+  tone === 'light' || tone === 'outline' || tone === 'outline-muted' || tone === 'shortcut' ? 'px-5 py-4' : 'px-5 py-5',
 ];
 
 export interface ButtonAction {

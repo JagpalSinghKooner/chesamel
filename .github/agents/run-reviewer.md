@@ -17,7 +17,7 @@ Each writes `tools/scripts/measure-live/out/<live|preview>/<page>_<width>.txt`, 
 
 ### What to check
 
-- **Kind `agent-pr`** (a Role's pull request): the work against the ticket's Settled decisions and acceptance criteria, the ADRs and `docs/agents/handoff.md`:
+- **Kind `agent-pr`** (a Role's pull request): the work against the ticket's Settled decisions and acceptance criteria, the ADRs and `docs/agents/handoff.md`, and the body's shape against the card the builders get in its place (`docs/agents/pr-shape.md`, #1037):
   - its rows in `docs/changes-from-live.md`;
   - the measurement table for any layout or colour change, with live's values (live wins over a Design Brief, decision 34); spot-check a few rows;
   - screenshots, or "No visible change" with evidence (a test or measured output, "Required steps" below), never only a reason;

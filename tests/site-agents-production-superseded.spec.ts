@@ -11,6 +11,7 @@ import {
   jobsPath,
   lastGood,
   pagesChecked,
+  realDeploy,
   type Job,
   type Run,
 } from '../.github/agents/production-rules';
@@ -230,7 +231,10 @@ test("status: the last good line skips a superseded run (findLastGood with no fa
 test('rollback and status read the jobs through findLastGood and pagesChecked', () => {
   const rollback = readFileSync('.github/agents/production-rollback.ts', 'utf8');
   expect(rollback).toContain('await findLastGood(');
-  expect(rollback).toContain('pagesChecked((await api<{ jobs: Job[] }>(jobsPath(r.id))).jobs)');
+  // #1089: realDeploy() is pagesChecked() that also skips a stand-in run (tests/site-agents-main-stand-in.spec.ts).
+  expect(rollback).toContain('realDeploy((await api<{ jobs: Job[] }>(jobsPath(r.id))).jobs)');
+  expect(realDeploy(SUPERSEDED)).toBe(false);
+  expect(realDeploy(CHECKED)).toBe(true);
   // #458: status.ts reads it through status-reads.ts, each run's jobs read once.
   const status = readFileSync('.github/agents/status-reads.ts', 'utf8');
   expect(status).toContain('await findLastGood(');

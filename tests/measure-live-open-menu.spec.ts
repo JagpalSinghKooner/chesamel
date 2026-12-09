@@ -41,11 +41,12 @@ writeFileSync(join(site, 'menu.html'), menu);
 let server: Server;
 let BASE = '';
 test.beforeAll(async () => {
-  // motion.mjs launches Chromium in its own process, which the test selection
-  // (.github/agents/test-selection.ts, usesBrowser) can't see. Launching it here
-  // first marks this spec as needing the browser, so CI installs it for a run
-  // that selects only the measure-live specs, and a missing browser fails here,
-  // plainly, instead of inside the script (#887).
+  // motion.mjs launches Chromium in its own process. Since #913 the test
+  // selection (.github/agents/test-selection.ts, runsBrowserScript) sees that
+  // browser too: this spec spawns a scripts/measure-live/ script, so CI installs
+  // it for a run that selects only the measure-live specs. Launching it here
+  // first still makes a missing browser fail here, plainly, instead of inside
+  // the script (#887).
   const browser = await chromium.launch();
   await browser.close();
   server = createServer((req, res) => {

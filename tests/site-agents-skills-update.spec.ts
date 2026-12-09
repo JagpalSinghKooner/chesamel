@@ -3,7 +3,8 @@
 // once a week, it compares the copy with github.com/mattpocock/skills and,
 // when they differ, asks in #web-pm "Update?" with Update and Skip. Update
 // opens a pull request refreshing the copy, which waits for the Project
-// Manager's GitHub approval (site-agents/** is on their list); Skip waits for
+// Manager's Approve on its own #web-pm item (site-agents/** is on their list,
+// #1046); Skip waits for
 // his next change. Pure rules from .github/agents/skills-update.ts, the check
 // and the buttons against a stand-in GitHub and Slack, and the workflow.
 
@@ -391,7 +392,7 @@ test.describe('Update and Skip in #web-pm (#972)', () => {
     expect(readFileSync('.github/agents/slack-pm-skills.ts', 'utf8')).toMatch(/\[PM_ACTION\.skillsUpdate\]: update,\n\s+\[PM_ACTION\.skillsSkip\]: skip,/);
   });
 
-  test("Update opens one pull request refreshing the copy at his commit, auto-merge on, and says it waits for their GitHub approval", () => {
+  test("Update opens one pull request refreshing the copy at his commit, auto-merge on, and says it waits for their Approve in #web-pm (#1046)", () => {
     const theirs = changed({ 'skills/engineering/tdd/SKILL.md': 'a'.repeat(40) });
     const r = receive({ user: PM, action: { id: PM_ACTION.skillsUpdate, value: skillsValue(NEW, fingerprintOf(OURS, theirs)) } }, updateRoutes(theirs));
     expect(r.status, r.out).toBe(0);
@@ -410,7 +411,7 @@ test.describe('Update and Skip in #web-pm (#972)', () => {
     const pr = JSON.parse(writes(r.calls)[4].body);
     expect(pr).toMatchObject({ head: `${SKILLS_BRANCH_PREFIX}${NEW.slice(0, 7)}`, base: 'main' });
     expect(pr.body.startsWith('## For the Project Manager')).toBe(true);
-    expect(said(r.calls)).toEqual([expect.stringMatching(/pull request #77.*GitHub approval/)]);
+    expect(said(r.calls)).toEqual([expect.stringMatching(/pull request #77.*waits for your Approve on its own item here/)]);
   });
 
   test('Update again while its pull request is open only links it', () => {

@@ -58,6 +58,8 @@ export const JOBS: Record<string, App> = {
   'consolidation.yml:alert': 'bot',
   // #792: opens a ready-for-agent Developer ticket, a label agents act on.
   'main-red.yml:main-red': 'bot',
+  // #1089: posts `Cloudflare Pages` on an engine-only main commit, the check the production check waits for.
+  'main-pages.yml:pages': 'bot',
   'diary.yml:record': 'ops',
   'status.yml:status': 'ops',
   // Turns auto-merge off: a pull request write chesamel-ops doesn't hold.
@@ -75,6 +77,8 @@ export const JOBS: Record<string, App> = {
   'production-hold.yml:comment': 'bot',
   // #794: opens a flaky-test ticket and adds `ready-for-agent`, a label agents act on.
   'review.yml:flaky': 'bot',
+  // #1063: posts `Cloudflare Pages`, a required check.
+  'review.yml:pages': 'bot',
   'review.yml:review': 'bot',
   'review.yml:verdict': 'bot',
   'role-content-writer.yml:mark-rebase': 'bot',

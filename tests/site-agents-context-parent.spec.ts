@@ -103,7 +103,10 @@ test.describe('context.ts wires it in (#419)', () => {
   });
 
   test('puts the parent section after the ticket and its comments', () => {
-    const parts = src.slice(src.indexOf('const parts = ['));
-    expect(parts.indexOf('parentSection(')).toBeGreaterThan(parts.indexOf('...comments.map('));
+    // #1037: context.ts hands parentSection()'s text to builderContext(), which puts it last.
+    expect(src).toContain('parent: parentSection(ticket, parent, parentComments, siblings)');
+    const rules = readFileSync('.github/agents/context-rules.ts', 'utf8');
+    const body = rules.slice(rules.indexOf('export function builderContext('));
+    expect(body.indexOf('p.parent,')).toBeGreaterThan(body.indexOf('...p.comments.map('));
   });
 });
