@@ -1,5 +1,5 @@
 // Puts the hashes of the built pages' inline scripts into the
-// Content-Security-Policy-Report-Only header (#1178). public/_headers holds
+// Content-Security-Policy header (#1178; enforcing since #1211). public/_headers holds
 // the policy with the placeholder INLINE_SCRIPT_HASHES in its script-src;
 // after `astro build` this reads every built page (live's uploads under
 // wp-content aside), hashes each inline script a browser runs, and writes

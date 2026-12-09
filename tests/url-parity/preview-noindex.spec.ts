@@ -21,7 +21,9 @@ test('a Preview answers with the security headers', async ({ request }) => {
     const headers = response.headers();
     expect(headers['x-frame-options'], path).toBe('DENY');
     expect(headers['permissions-policy'], path).toBe('camera=(), microphone=(), geolocation=()');
-    const csp = headers['content-security-policy-report-only'] ?? '';
+    // Enforcing since #1211, report-only no longer.
+    expect(headers['content-security-policy-report-only'], path).toBeUndefined();
+    const csp = headers['content-security-policy'] ?? '';
     for (const directive of ["default-src 'self'", 'frame-src https://www.youtube-nocookie.com', "frame-ancestors 'none'", "object-src 'none'", "base-uri 'self'"]) {
       expect(csp, `${path} ${directive}`).toContain(directive);
     }
