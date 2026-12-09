@@ -33,6 +33,6 @@ A pull request whose `Policy check` waits only for their approval on their list 
 ## Not changed here
 
 - `.github/CODEOWNERS` and GitHub's code-owner rule stay until tickets #1049 and #1050, so GitHub still asks for the code-owner review until then.
-- Lesson pull requests are ticket #1048.
+- Lesson pull requests merge once every Lesson has an answer: ticket #1048, `docs/agents/slack/lesson-auto-merge.md`.
 
 Tests: `tests/site-agents-slack-pm-list-approve.spec.ts`.

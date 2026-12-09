@@ -46,6 +46,7 @@ import { fetchWithLimit } from './rate-limit.ts';
 import { approvedBy, changeOf, isSlackRequest, pmApprovedBy, pmWait, strictOf } from './slack-approved.ts';
 import { CHAIN_MARK, chainComment, chainProblem, isSlackParent } from './slack-chain.ts';
 import { undoOf } from './slack-undo.ts';
+import { isLessonPull, isLessonsFile, lessonBatchOf, lessonsAnswered } from './lessons.ts';
 // #466: fetchWithLimit() counts every attempt for the run's summary line, each retry included.
 import { printCallCountAtExit } from './call-count.ts';
 
@@ -119,6 +120,7 @@ interface Pull {
   base: { sha: string; ref: string };
   user: { login: string };
   body: string | null;
+  labels?: { name: string }[];
 }
 
 const [owner, name] = repo.split('/');
@@ -246,6 +248,28 @@ async function slackUndo(pr: Pull): Promise<PolicyInput['slackUndo']> {
   return { pr: undo.pr, approvedBy: pmApprovedBy(comments, pr.head.sha) };
 }
 
+/**
+ * #1048 (ADR-0018 decision 5): on a Lesson pull request, whether every Lesson
+ * has the Project Manager's answer in #web-pm with only Lessons and Diary
+ * entries changed (lessons.ts), else null. Each lessons file is read at the
+ * merge base and the head; a failed read throws, and the check says it
+ * couldn't run, rather than pass a Lesson pull request it didn't read.
+ */
+async function lessonAnswers(pr: Pull, files: ChangedFile[], mergeBase: () => Promise<string>): Promise<PolicyInput['lessons']> {
+  if (!isLessonPull({ author: pr.user.login, branch: pr.head.ref, labels: (pr.labels ?? []).map((l) => l.name) })) return null;
+  const batch = lessonBatchOf(pr.body);
+  if (!batch) return { answered: false, why: 'its body has no batch mark' };
+  const texts: Record<string, { base: string | undefined; head: string }> = {};
+  for (const f of files.filter((x) => isLessonsFile(x.filename) && x.status !== 'removed')) {
+    const head = await rawOrMissing(f.filename, pr.head.sha);
+    const base = f.status === 'added' ? undefined : await rawOrMissing(f.filename, await mergeBase());
+    if (head == null || base === null) throw new Error(`couldn't read ${f.filename} to check the Lessons (#1048)`);
+    texts[f.filename] = { base, head };
+  }
+  const comments = await all<{ user: { login: string } | null; body: string | null }>(`/repos/${repo}/issues/${number}/comments`, 1000);
+  return lessonsAnswered({ batch, body: pr.body, files, texts, comments });
+}
+
 /** #676: the head's check runs as headChecks() read them, with their output; null when it didn't read them. */
 let headRuns: PostedCheck[] | null = null;
 
@@ -316,6 +340,8 @@ async function main() {
     input.slackChain = await slackChain(pr);
     // #970: an undo of a live change waits for the Project Manager's Approve press in #web-pm.
     input.slackUndo = await slackUndo(pr);
+    // #1048: a Lesson pull request merges once every Lesson has the Project Manager's answer in #web-pm.
+    if (input.author !== PROJECT_MANAGER) input.lessons = await lessonAnswers(pr, files, mergeBase);
     // #430: only read when something would wait on it, to spare the App's API budget.
     // #676: and only when a green review could change the verdict (a wait it clears is there).
     const approvedAlready = input.author === PROJECT_MANAGER;

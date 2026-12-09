@@ -23,6 +23,7 @@ import {
   LESSONS_ANSWERED_MARK,
   PM_ACTION,
   PM_REPLY,
+  everyLessonAnswered,
   lessonAnswerComment,
   lessonAnswers,
   lessonStep,
@@ -39,6 +40,7 @@ import {
 } from './slack-pm.ts';
 import { batchOf, isLessonPr, type Pull } from './consolidation-rules.ts';
 import { webPmApprovalRecord } from './slack-approved.ts';
+import { turnOnLessonAutoMerge } from './lesson-auto-merge.ts';
 import { SKILLS_BUTTONS } from './slack-pm-skills.ts';
 import { HttpError, all, api, dispatch, labels, post, repo, type Issue } from './github.ts';
 import { PEOPLE_COMMANDS } from './slack-pm-people.ts';
@@ -213,8 +215,9 @@ async function approvePull(ctx: PmContext, value: string): Promise<string> {
 /**
  * Pre-settled on #865: Approve or Reject on one Lesson is recorded on the
  * Lesson pull request (a Reject's record drops it, consolidation-pr.ts); when
- * every Lesson has an answer, one comment says so and the local window gives
- * the Project Manager's GitHub approval. Nothing merges from here.
+ * every Lesson has an answer, one comment says so. #1048 (ADR-0018 decision
+ * 5): that last answer also turns on auto-merge and runs the `Policy check`
+ * again, which counts the answers as the Project Manager's approval.
  */
 async function lessonPress(ctx: PmContext, value: string, answer: LessonAnswer): Promise<string> {
   const v = parseLessonValue(value);
@@ -240,12 +243,16 @@ async function lessonPress(ctx: PmContext, value: string, answer: LessonAnswer):
   const answers = lessonAnswers(now, v.batch, BOT);
   const lessons = lessonsOf(pull!.body);
   for (const l of lessons) if (l.dropped && !answers.has(l.id)) answers.set(l.id, 'reject');
-  const done = lessons.length > 0 && lessons.every((l) => answers.has(l.id));
+  const done = everyLessonAnswered(lessons, answers);
   const told = now.some((c) => c.user?.login === BOT && (c.body ?? '').startsWith(LESSONS_ANSWERED_MARK));
   if (done && !told) {
     const ids = lessons.map((l) => l.id);
     await comment(v.pr, lessonsAnsweredComment({ pm: PROJECT_MANAGER, approved: ids.filter((id) => answers.get(id) === 'approve'), rejected: ids.filter((id) => answers.get(id) === 'reject') }));
     await ctx.say(LESSON_REPLY.done);
   }
-  return `#web-pm: ${v.id} ${answer === 'approve' ? 'approved' : 'rejected'} in Slack on Lesson pull request #${v.pr}${done ? '; every Lesson has an answer' : ''}`;
+  // #1048 (ADR-0018 decision 5): the last answer turns on auto-merge and runs the Policy check again,
+  // which counts the answers as the Project Manager's approval once only approved Lessons are left.
+  const merge = done ? `; ${await turnOnLessonAutoMerge(v.pr)}` : '';
+  if (done) await rerunPolicy(v.pr);
+  return `#web-pm: ${v.id} ${answer === 'approve' ? 'approved' : 'rejected'} in Slack on Lesson pull request #${v.pr}${done ? '; every Lesson has an answer' : ''}${merge}`;
 }

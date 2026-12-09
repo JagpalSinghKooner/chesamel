@@ -260,7 +260,7 @@ export function prBody(o: {
     BATCH_MARK(o.batch),
     `## Lessons from Consolidation, ${o.batch}`,
     `@${PROJECT_MANAGER}, Consolidation proposes ${o.lessons.length} Lesson${o.lessons.length === 1 ? '' : 's'} from ${o.batchEntries.length} new Diary entr${o.batchEntries.length === 1 ? 'y' : 'ies'} (run because: ${o.why}).`,
-    `**To reject a Lesson,** comment \`Drop L2\` (or \`Drop L2, L4\`), or delete it in the diff, before approving. **Then approve:** your approving review turns on auto-merge. An approval whose text names Lessons to drop is refused, since dropping them would need a push that voids it. Nothing takes effect until this merges (ADR-0003).`,
+    `**Answer each Lesson in #web-pm:** Approve keeps it, Reject drops it. Once every Lesson has an answer (a press there, or \`Drop L2\` commented here), this merges by itself, with only Lessons and Diary entries in it (ADR-0018 decision 5, #1048). **Or, as before,** comment \`Drop L2\` (or \`Drop L2, L4\`), or delete it in the diff, then approve: your approving review turns on auto-merge. An approval whose text names Lessons to drop is refused, since dropping them would need a push that voids it. Nothing takes effect until this merges (ADR-0003).`,
     `### Summary\n\n${prose(o.summary)}`,
   ];
   for (const role of [...new Set(o.lessons.map((l) => l.role))]) {

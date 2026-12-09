@@ -37,9 +37,11 @@
 // list (PM_ONLY_PATHS) included since #1046 (ADR-0018 decision 3): an item on
 // their list quotes the pull request's "For the Project Manager" section, else
 // names the files on their list it touches (pmListOf). Lessons (Pre-settled on #865): Approve and Reject are
-// recorded on the Lesson pull request, a Reject drops it (consolidation-pr.ts),
-// and the press never merges anything: once every Lesson has an answer, the
-// local window gives the Project Manager's GitHub approval, as before.
+// recorded on the Lesson pull request, a Reject drops it (consolidation-pr.ts).
+// #1048 (ADR-0018 decision 5): once every Lesson has an answer, the job that
+// records the last one turns on auto-merge (lesson-auto-merge.ts), and the
+// `Policy check` counts the answers as their approval when only Lessons and
+// Diary entries change (.github/policy/lessons.ts), so it merges by itself.
 //
 // Extending it (#970 Undo, #971 "add @Priya", #972 Update/Skip): a new kind
 // of item is a PmItemKind here and a message from pmItemMessage(); a new
@@ -256,7 +258,7 @@ export function pmItemMessage(i: PmItem): { text: string; blocks: unknown[]; met
         : i.kind === 'live'
           ? '\nPress Undo, or reply "undo" in this thread, to take it back: its Role builds the reverse as a new pull request, which passes every check and waits for your Approve (ADR-0016 decision 34, #970).'
         : i.kind === 'lesson'
-          ? '\nApprove keeps it; Reject drops it from the Lesson pull request. Nothing merges from here: once every Lesson has an answer, your GitHub approval is given in the local window.'
+          ? '\nApprove keeps it; Reject drops it from the Lesson pull request. Once every Lesson has an answer, the pull request merges by itself (ADR-0018).'
           : '';
   const text = `${head}${body}${tail}`;
   const button = (action_id: string, label: string, value: string, style?: 'primary' | 'danger') => ({ type: 'button', action_id, text: { type: 'plain_text', text: label }, value, ...(style ? { style } : {}) });
@@ -431,7 +433,7 @@ const ANSWER_MARK = /^<!-- slack-lesson: (\d{4}-\d{2}-\d{2}(?:-\d+)?) (L\d+) (ap
 /** One answer's record: the marker, then what it did, as chesamel-bot. */
 export function lessonAnswerComment(o: { batch: string; id: string; answer: LessonAnswer; name: string }): string {
   const what = o.answer === 'approve' ? `${o.id} approved in Slack by ${ghSafe(o.name)}.` : `${o.id} rejected in Slack by ${ghSafe(o.name)}, so it is dropped from this pull request.`;
-  return `${lessonAnswerMark(o.batch, o.id, o.answer)}\n${what} (ADR-0016 decision 15, #865: a press records the answer and never merges.)`;
+  return `${lessonAnswerMark(o.batch, o.id, o.answer)}\n${what} (ADR-0016 decision 15, #865: a press records the answer; once every Lesson has one, the pull request merges by itself, ADR-0018 decision 5, #1048.)`;
 }
 
 /** The newest answer to each Lesson of `batch`, from chesamel-bot's records on the pull request. */
@@ -454,7 +456,7 @@ export const LESSONS_POSTED_MARK = '<!-- slack-lessons-posted -->';
 export const LESSONS_ANSWERED_MARK = '<!-- slack-lessons-answered -->';
 
 /**
- * A Lesson button press (Pre-settled on #865: it records, never merges):
+ * A Lesson button press (Pre-settled on #865: it records; #1048: the last answer turns on auto-merge):
  * - `reply`: nothing to record (closed, unknown, or already answered so);
  * - `record`: write the answer's record; `done` when every Lesson then has one.
  * A rejected Lesson is already dropped, so it can't be approved again.
@@ -479,7 +481,7 @@ export function lessonStep(o: {
   const ids = o.pr.lessons.map((l) => l.id);
   return {
     do: 'record',
-    done: ids.every((id) => answers.has(id)),
+    done: everyLessonAnswered(o.pr.lessons, answers),
     approved: ids.filter((id) => answers.get(id) === 'approve'),
     rejected: ids.filter((id) => answers.get(id) === 'reject'),
   };
@@ -493,11 +495,19 @@ export const LESSON_REPLY = {
   dropped: (id: string) => `${id} was rejected and dropped already, so it can't be approved now.`,
   approved: (id: string) => `${id} approved.`,
   rejected: (id: string) => `${id} rejected: it is dropped from the Lesson pull request.`,
-  done: 'Every Lesson has an answer. Your GitHub approval is given in the local window, as before; nothing merges from Slack.',
+  done: 'Every Lesson has an answer, so the Lesson pull request merges by itself once its checks are green (ADR-0018).',
 } as const;
 
-/** The one comment when every Lesson has an answer: GitHub stays the record, and the local window approves. */
+/**
+ * #1048: every Lesson the body lists has an answer: a record from #web-pm, or
+ * a drop (struck through, as `Drop L2` typed on GitHub does). None listed is never done.
+ */
+export function everyLessonAnswered(lessons: LessonInBody[], answers: Map<string, LessonAnswer>): boolean {
+  return lessons.length > 0 && lessons.every((l) => l.dropped || answers.has(l.id));
+}
+
+/** The one comment when every Lesson has an answer: GitHub stays the record, and it merges by itself (#1048). */
 export function lessonsAnsweredComment(o: { pm: string; approved: string[]; rejected: string[] }): string {
   const list = (xs: string[]) => (xs.length ? xs.join(', ') : 'none');
-  return `${LESSONS_ANSWERED_MARK}\n@${o.pm}, every Lesson has an answer in #web-pm: approved ${list(o.approved)}; rejected and dropped ${list(o.rejected)}. A Slack press merges nothing, since \`site-agents/**\` needs your code-owner review: your GitHub approval is given in the local window, as before (Pre-settled on #865).`;
+  return `${LESSONS_ANSWERED_MARK}\n@${o.pm}, every Lesson has an answer in #web-pm: approved ${list(o.approved)}; rejected and dropped ${list(o.rejected)}. Your answers count as your approval of the Lessons (ADR-0018 decision 5, #1048), so it merges by itself once every required check is green, a Reject's drop pushed first.`;
 }
