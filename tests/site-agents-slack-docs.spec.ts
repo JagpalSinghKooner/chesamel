@@ -36,6 +36,7 @@ const LEADS = [
   '**Nothing outside the chain**',
   "**`#web-pm`, the Project Manager's channel**",
   '**Handover and the Project Manager at any time**',
+  '**The people list from `#web-pm`**',
   '**Alerts** (#373',
   '**Stale buttons come off**',
   '**A press too early**',

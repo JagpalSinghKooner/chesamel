@@ -92,6 +92,7 @@ Tickets are run by Site Agents on GitHub Actions (`anthropics/claude-code-action
 - [Late changes, stricter changes and additions by others](docs/agents/slack/late-changes.md) (#924, #944)
 - [Needs changes](docs/agents/slack/needs-changes.md) (#952)
 - [Overlapping Slack requests](docs/agents/slack/overlap.md) (#964)
+- [The people list from `#web-pm`](docs/agents/slack/people-list.md) (#971)
 - [Preview reminders, stand-ins and It's live](docs/agents/slack/preview-reminders.md) (#953)
 - [The relay, posting to Slack and deploying the Worker](docs/agents/slack/relay.md) (#863)
 - [Reminders, closing and stand-ins](docs/agents/slack/reminders.md) (#923)
