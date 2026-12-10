@@ -194,15 +194,11 @@ test.describe('a builder’s context file', () => {
 // tokens): the Required-step stop rule says live's bot check is never a stop,
 // since the script reads live's saved copy (the detail is in handoff.md's
 // "### Measuring live" and the script's own words).
-// #1162 re-pinned all four one sentence higher (28 to 75 tokens): the Project
-// Manager settled that a sandbox refusal a step needs stops with `needs-info`,
-// so the run rules name the sandbox, git's refused options and astro's three
-// commands.
 const FIXED_BUDGET: Record<(typeof BUILDERS)[number], number> = {
-  developer: 13_512,
-  'content-writer': 13_788,
-  'seo-specialist': 14_409,
-  'harness-developer': 12_345,
+  developer: 13_484,
+  'content-writer': 13_714,
+  'seo-specialist': 14_334,
+  'harness-developer': 12_306,
 };
 
 test.describe('the always-included parts', () => {

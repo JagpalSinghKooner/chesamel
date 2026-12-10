@@ -27,8 +27,7 @@ test('mode fix step 5 in each pull-request Role pushes no commit for a body-only
 // #1161: a commit stays allowed; the push is the push job's, never the model's.
 test('a commit stays allowed and a push is banned, for every pull-request Role', () => {
   for (const tools of [developerTools(348), contentWriterTools(348), seoSpecialistTools(348)]) {
-    // #1162: git's own commands, no longer `Bash(git:*)`.
-    expect(tools.allowed).toContain('Bash(git commit:*)');
+    expect(tools.allowed).toContain('Bash(git:*)');
     const banned = tools.banned.filter((b) => b.startsWith('Bash(git '));
     const isBanned = (cmd: string) => banned.some((b) => cmd.startsWith(b.slice('Bash('.length, -':*)'.length)));
     expect(isBanned('git commit -m "Fix x (#348)"')).toBe(false);

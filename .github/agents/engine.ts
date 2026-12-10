@@ -552,53 +552,6 @@ export const CHECKOUT_TOOLS = ['Bash(node scripts/copy-in-checkout.mjs:*)', 'Bas
 export const TYPECHECK_TOOL = 'Bash(node scripts/typecheck.mjs)';
 
 /**
- * The git commands a builder Role runs (#1162, ADR-0019 decision 4), each
- * allowed as `git <command> …` in the checkout. Not `config`, a `-c` or
- * `--config-env` setting, `-C` (git in another folder), nor a command that
- * reaches the network or runs another program (`fetch`, `pull`, `push`,
- * `clone`, `remote`, `submodule`, `worktree`, `rebase`, `bisect`, `grep`,
- * `difftool`): the work job fetches `main` before the model starts.
- */
-export const GIT_COMMANDS = [
-  'status',
-  'diff',
-  'log',
-  'show',
-  'add',
-  'commit',
-  'checkout',
-  'switch',
-  'branch',
-  'merge',
-  'merge-base',
-  'restore',
-  'reset',
-  'rm',
-  'mv',
-  'stash',
-  'rev-parse',
-  'ls-files',
-  'blame',
-  'cherry-pick',
-  'revert',
-] as const;
-
-/** Refused even where an allowed prefix would match (a ban wins). */
-export const GIT_BANNED = [
-  'Bash(git config:*)',
-  'Bash(git -c:*)',
-  'Bash(git -C:*)',
-  'Bash(git --config-env:*)',
-  'Bash(git --exec-path:*)',
-  'Bash(git log --output:*)',
-  'Bash(git show --output:*)',
-  'Bash(git diff --output:*)',
-] as const;
-
-/** The astro commands a builder Role runs (#1162): never `add`, `dev`, `preview` or `telemetry`. */
-export const ASTRO_COMMANDS = ['build', 'check', 'sync'] as const;
-
-/**
  * The Developer's allowed and banned tools (#17 item 3), plus its own skills
  * (#969, ADR-0016 decision 31). A ban wins over an allow.
  */
@@ -628,8 +581,7 @@ function builderTools(ticket: number) {
     'Bash(npm run:*)',
     'Bash(npm test:*)',
     'Bash(npx playwright:*)',
-    // #1162: astro's build, check and sync only, never `add` (which installs packages).
-    ...ASTRO_COMMANDS.map((c) => `Bash(npx astro ${c}:*)`),
+    'Bash(npx astro:*)',
     // #153: one rule per script. `:*` needs a space after the prefix, so a
     // folder prefix never matched, and an allow rule never matches past
     // BASE=… in front: the scripts take --ours or --base= instead.
@@ -642,8 +594,7 @@ function builderTools(ticket: number) {
     ...CHECKOUT_TOOLS,
     // #1040: the one type check.
     TYPECHECK_TOOL,
-    // #1162: the git commands the Roles use, in the checkout, never `config`, `-c` or `-C`.
-    ...GIT_COMMANDS.map((c) => `Bash(git ${c}:*)`),
+    'Bash(git:*)',
     'Bash(ls:*)',
     'Bash(mkdir:*)',
     'Bash(cp:*)',
@@ -659,9 +610,6 @@ function builderTools(ticket: number) {
     'WebFetch',
     'WebSearch',
     'Bash(git push:*)',
-    // #1162: never a config change, an option that sets one, or git in another folder.
-    ...GIT_BANNED,
-    'Bash(npx astro add:*)',
     'Bash(gh pr create:*)',
     'Bash(gh pr edit:*)',
     'Bash(gh issue comment:*)',

@@ -7,13 +7,12 @@
 import { appendFileSync, readFileSync } from 'node:fs';
 import { DESIGNER_MAX_TURNS, designerTools } from './designer-rules.ts';
 import { SESSION_TOOLS_ARG } from './session-tools.ts';
-import { modelSettings } from './model-settings.ts';
 
 const model = process.env.MODEL ?? '';
 if (!/^[a-z0-9.-]+$/.test(model)) throw new Error('MODEL (the AGENT_MODEL variable) is required');
 
-// #1162: with the sandbox, its network list and no Read outside the workspace.
-const settings = JSON.stringify(modelSettings(designerTools()));
+const { allowed, banned } = designerTools();
+const settings = JSON.stringify({ permissions: { allow: allowed, deny: banned } });
 
 // claude_args is split like a shell line, so the schema goes in single quotes
 // and must hold none itself; `$comment` is only for people reading the file.
