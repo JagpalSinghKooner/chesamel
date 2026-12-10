@@ -24,6 +24,11 @@
 //   (needsPreview in test-selection.ts) needs no Preview: Cloudflare's own
 //   `Cloudflare Pages` doesn't count (withoutPreview), and `pages=post` has
 //   review.yml's `pages` job post chesamel-bot's green one in its place.
+// - #1255: a website head with no `Cloudflare Pages` of Cloudflare's own (it
+//   skipped the push) counts the Preview of the commit below it with the same
+//   website, as CI's wait does (previewBelow in preview-retry.ts): `preview`
+//   is that Preview's URL, and `pages=post` with `pages_sha` and `pages_url`
+//   has the `pages` job post chesamel-bot's green check naming it.
 //
 // - docs_only: true when only Markdown docs changed (#132), so the review job
 //   skips its browser install. Any doubt says false.
@@ -32,13 +37,13 @@
 //   re-review of a head the fix left unchanged only when that head already
 //   has chesamel-bot's `Agent review` (unchangedReReview); else a normal review.
 //
-// Writes go, pr, sha, base, ticket, agent_pr, preview, docs_only, reasons, unchanged, ci_run and pages to $GITHUB_OUTPUT.
+// Writes go, pr, sha, base, ticket, agent_pr, preview, docs_only, reasons, unchanged, ci_run, pages, pages_sha and pages_url to $GITHUB_OUTPUT.
 
 import { appendFileSync, readFileSync } from 'node:fs';
 import { AGENT_PR, ticketOf } from './engine.ts';
 import { isDocsOnly, type ChangedFile } from './docs-only.ts';
 import { all, api, post } from './github.ts';
-import { PREVIEW_DOWN, RETRY_PREVIEW, onlyPreviewTimedOut, previewTimedOut, type Job } from './preview-retry.ts';
+import { PREVIEW_DOWN, RETRY_PREVIEW, onlyPreviewTimedOut, previewBelow, previewTimedOut, toCommitInfo, type CfRun, type Job } from './preview-retry.ts';
 import { changedPaths, needsPreview } from './test-selection.ts';
 import { AGENT_REVIEW, BOT_APP, CLOUDFLARE_PAGES, REVIEWED_AUTHORS, alreadyRerunning, ciGreen, withoutPreview, couldNotRunPolicy, fromPolicySource, hasRealReview, policyAction, unchangedReReview, policyRunId, redReasons, shouldRetry, unreadablePolicyRun, type CheckRun } from './review-rules.ts';
 
@@ -172,9 +177,30 @@ async function main() {
     if (!posted) out.pages = 'post';
     say(`#${number}: nothing on the website changes, so no Preview is needed (#1063)${posted ? '' : "; chesamel-bot posts a green `Cloudflare Pages`"}`);
   }
-  const reasons = redReasons(checks);
   const cf = runs.check_runs.find((c) => c.name === CLOUDFLARE_PAGES && c.app?.slug !== BOT_APP);
-  const preview = (cf?.output?.summary ?? '').match(/https:\/\/[0-9a-f]{8}\.chesamel\.pages\.dev/)?.[0] ?? '';
+  let preview = (cf?.output?.summary ?? '').match(/https:\/\/[0-9a-f]{8}\.chesamel\.pages\.dev/)?.[0] ?? '';
+  // #1255: a website head Cloudflare skipped (no check of its own) counts the Preview CI's wait accepted: the
+  // commit below it with the same website (previewBelow, the same rule as preview-wait.ts). chesamel-bot then
+  // posts the head's green `Cloudflare Pages`, naming that Preview. Without one, chesamel-bot's check never
+  // counts on a website head: the gate waits for Cloudflare's, as before.
+  if (!previewFree && !cf) {
+    const below = await previewBelow({
+      head: sha,
+      read: (c) => api<Parameters<typeof toCommitInfo>[0]>(`/commits/${c}`).then(toCommitInfo),
+      needs: needsPreview,
+      checks: (c) => api<{ check_runs: CfRun[] }>(`/commits/${c}/check-runs?check_name=${encodeURIComponent(CLOUDFLARE_PAGES)}&per_page=20`).then((r) => r.check_runs ?? []),
+    });
+    if (below) {
+      checks = withoutPreview(checks);
+      preview = below.url;
+      const posted = runs.check_runs.some((c) => c.name === CLOUDFLARE_PAGES && c.app?.slug === BOT_APP && c.conclusion === 'success');
+      if (!posted) Object.assign(out, { pages: 'post', pages_sha: below.sha, pages_url: below.url });
+      say(`#${number}: Cloudflare skipped ${sha.slice(0, 7)}, so the Preview of ${below.sha.slice(0, 7)} counts: the website is the same (#1255)${posted ? '' : "; chesamel-bot posts a green `Cloudflare Pages` naming it"}`);
+    } else {
+      checks = checks.filter((c) => c.name !== CLOUDFLARE_PAGES);
+    }
+  }
+  const reasons = redReasons(checks);
 
   Object.assign(out, {
     pr: String(number),

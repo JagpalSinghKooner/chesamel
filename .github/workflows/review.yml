@@ -14,7 +14,9 @@ name: Agent review
 #   (`go` preview-down) posts no review and is never a fix round; this job
 #   tells #web-pm once per outage. preview-late.yml re-runs CI later.
 # - pages (#1063): a pull request that changes nothing on the website needs no
-#   Preview, so chesamel-bot posts a green `Cloudflare Pages` on its head.
+#   Preview, so chesamel-bot posts a green `Cloudflare Pages` on its head; so
+#   it does on a head Cloudflare skipped, naming the Preview of the commit
+#   below it with the same website (#1255).
 # - review: the Reviewer (claude-code-action) with a read-only token. Its
 #   working directory is main's checkout; the pull request's head sits read
 #   only in pr/, with its CLAUDE.md files, .claude/ and .mcp.json deleted, and
@@ -198,6 +200,8 @@ jobs:
       reasons: ${{ steps.gate.outputs.reasons }}
       ci_run: ${{ steps.gate.outputs.ci_run }} # #791: the CI run preview-retry re-runs
       pages: ${{ steps.gate.outputs.pages }} # #1063: `post` when no Preview is needed
+      pages_sha: ${{ steps.gate.outputs.pages_sha }} # #1255: the commit below whose Preview counts
+      pages_url: ${{ steps.gate.outputs.pages_url }} # #1255: that Preview's URL
       finished: ${{ steps.clock.outputs.at }} # #790: the review's start, if it left none
       unchanged: ${{ steps.gate.outputs.unchanged }} # #793
     steps:
@@ -297,7 +301,9 @@ jobs:
   # #1063 decision 2: the pull request changes nothing on the website
   # (needsPreview in test-selection.ts), so Cloudflare builds no Preview and
   # posts nothing; chesamel-bot posts the green `Cloudflare Pages` the ruleset
-  # requires (by name, from any App). Never on a website pull request. Before
+  # requires (by name, from any App). On a website pull request only when
+  # Cloudflare skipped the head and a commit below it with the same website
+  # has its green Preview (#1255): the check then names that Preview. Before
   # the verdict, so the Policy check it re-runs sees it.
   pages:
     name: No Preview needed
@@ -338,6 +344,8 @@ jobs:
           GITHUB_TOKEN: ${{ steps.token.outputs.token }}
           PR: ${{ needs.gate.outputs.pr }}
           SHA: ${{ needs.gate.outputs.sha }}
+          PREVIEW_SHA: ${{ needs.gate.outputs.pages_sha }}
+          PREVIEW_URL: ${{ needs.gate.outputs.pages_url }}
 
       - name: API budget at the end (#433)
         if: always() && steps.token.outputs.token != ''
