@@ -14,18 +14,14 @@
 
 import { appendFileSync } from 'node:fs';
 import { api } from './github.ts';
-import { CLOUDFLARE_PAGES, PREVIEW_WAIT_MINUTES, previewCandidates, waitForPreview, type CfRun, type CommitInfo } from './preview-retry.ts';
+import { CLOUDFLARE_PAGES, PREVIEW_WAIT_MINUTES, previewCandidates, toCommitInfo, waitForPreview, type CfRun } from './preview-retry.ts';
 import { needsPreview } from './test-selection.ts';
 
 const sha = process.env.SHA ?? '';
 if (!/^[0-9a-f]{40}$/.test(sha)) throw new Error('SHA is required');
 const output = (line: string) => process.env.GITHUB_OUTPUT && appendFileSync(process.env.GITHUB_OUTPUT, `${line}\n`);
 
-/** GET /commits/{sha}: its parents are objects there, and `files` may be missing. */
-const readCommit = (c: string) =>
-  api<{ sha: string; parents?: { sha: string }[]; files?: CommitInfo['files'] }>(`/commits/${c}`).then(
-    (r): CommitInfo => ({ sha: r.sha, parents: (r.parents ?? []).map((p) => p.sha), files: r.files ?? [] }),
-  );
+const readCommit = (c: string) => api<Parameters<typeof toCommitInfo>[0]>(`/commits/${c}`).then(toCommitInfo);
 const candidates = await previewCandidates(sha, readCommit, needsPreview);
 if (candidates.length > 1) console.log(`Cloudflare may have skipped the last push(es), so a Preview of ${candidates.map((c) => c.slice(0, 7)).join(', ')} counts: the website is the same (#1063)`);
 

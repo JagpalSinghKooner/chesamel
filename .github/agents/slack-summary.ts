@@ -17,7 +17,7 @@
 // 21). The `slack` job reads it from the issue it already lists, with no
 // further call.
 
-import { NEEDS_HUMAN, NEEDS_INFO, IN_PROGRESS, ticketOf } from './engine.ts';
+import { AWAITING_PM, NEEDS_HUMAN, NEEDS_INFO, IN_PROGRESS, ticketOf } from './engine.ts';
 
 /** The three buttons' action ids (#909's follow-up: the relay passes a click with its id and value). */
 export const ACTION = { confirm: 'request_confirm', change: 'request_change', cancel: 'request_cancel' } as const;
@@ -562,7 +562,8 @@ export function threadStep(p: {
  */
 export function cancelPlan(children: { number: number; open: boolean; labels: string[]; openPr?: boolean }[]): { close: number[]; toPM: number[] } {
   const open = children.filter((c) => c.open);
-  const started = (c: { labels: string[]; openPr?: boolean }) => c.labels.includes(IN_PROGRESS) || c.labels.includes(NEEDS_HUMAN) || !!c.openPr;
+  // #1225: `awaiting-pm` too, a ticket whose pull request waits for the Project Manager.
+  const started = (c: { labels: string[]; openPr?: boolean }) => c.labels.includes(IN_PROGRESS) || c.labels.includes(NEEDS_HUMAN) || c.labels.includes(AWAITING_PM) || !!c.openPr;
   return { close: open.filter((c) => !started(c)).map((c) => c.number), toPM: open.filter(started).map((c) => c.number) };
 }
 

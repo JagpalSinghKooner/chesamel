@@ -276,11 +276,12 @@ export const SWEEP_GRACE_MINUTES = 10;
 /**
  * Every review run's title names its pull request (review.yml's `run-name`):
  * `Agent review: #12`, `Agent review: #12 by hand`, `Agent review: #12 swept`,
- * and `Agent review: #12 again` for a head a fix run left unchanged (#793).
+ * `Agent review: #12 again` for a head a fix run left unchanged (#793), and
+ * `Agent review: #12 preview` for a missing Preview's next step (#1226).
  * The sweep's own runs are `Agent review: sweep`. Returns the number, or null.
  */
 export function reviewRunPull(title: string | null | undefined): number | null {
-  const m = (title ?? '').match(/^Agent review: #(\d+)(?: by hand| swept| again)?$/);
+  const m = (title ?? '').match(/^Agent review: #(\d+)(?: by hand| swept| again| preview)?$/);
   return m ? Number(m[1]) : null;
 }
 
@@ -318,14 +319,27 @@ export interface SweepPull {
    * round: preview-late.yml re-runs CI once Cloudflare's check finishes.
    */
   previewDown?: boolean;
-  /** #1063 decision 2: the pull request changes nothing on the website, so its checks are read through withoutPreview. */
+  /**
+   * #1063 decision 2: the pull request changes nothing on the website, so its checks are read through withoutPreview.
+   * #1255: also true for a website head Cloudflare skipped whose commit below it with the same website has its
+   * green Preview (previewBelow in preview-retry.ts), which counts for the head.
+   */
   previewFree?: boolean;
+  /** #1226: the pull request is labelled `agent-pr`, so a missing Preview may get a `rebase` run. */
+  agentPr?: boolean;
+  /**
+   * #1226: the head's missing-Preview steps so far, from chesamel-bot's marked
+   * comments on the pull request (missingState). Read only when previewMissing
+   * holds; null when they couldn't be read, so the sweep does nothing then.
+   */
+  missing?: MissingState | null;
 }
 
 export type SweepAction =
   | { do: 'review' }
   | { do: 'retry'; run: number }
   | { do: 'retry-preview'; run: number }
+  | { do: 'missing-preview'; step: MissingStep }
   | { do: 'retry-policy'; run: number }
   | { do: 'recheck-policy'; since: string }
   /**
@@ -430,12 +444,18 @@ export function sweepAction(p: SweepPull, now = Date.now()): SweepAction {
   if (p.previewDown) {
     const cf = p.checks.find((c) => c.name === CLOUDFLARE_PAGES && c.app !== BOT_APP);
     if (cf?.status === 'completed') return { do: 'retry', run: p.ci.id };
-    return { do: 'skip', why: "CI's Preview wait ran out again and Cloudflare hasn't finished: CI re-runs when it does (#1063), never a fix round" };
+    return missingPreviewAction(p, now) ?? { do: 'skip', why: "CI's Preview wait ran out again and Cloudflare hasn't finished: CI re-runs when it does (#1063), never a fix round" };
   }
   if (p.previewFree) p = { ...p, checks: withoutPreview(p.checks) };
   const policy = policyAction(p.checks, p.policyRun ?? null);
   if (policy?.do === 'wait-policy') return { do: 'skip', why: policy.why };
   if (policy?.do === 'retry-policy') return policy;
+  // #1226: nothing red, but no `Cloudflare Pages` check at all 30 minutes after CI finished: without this the head
+  // waits for a check that may never come (#1146 held a slot all night).
+  if (!redReasons(p.checks).length) {
+    const missing = missingPreviewAction(p, now);
+    if (missing) return missing;
+  }
   // #454: a head whose only `Agent review` didn't run is reviewed once every required check is green, as the
   // gate counts green (an approval-only `Policy check` isn't red), and its `Policy check` has finished. Until
   // then it waits, so the sweep never posts a second "didn't run" review on the same red.
@@ -448,6 +468,128 @@ export function sweepAction(p: SweepPull, now = Date.now()): SweepAction {
   }
   if (redReasons(p.checks).length || ciGreen(p.checks)) return { do: 'review' };
   return { do: 'skip', why: "the CI checks aren't all finished yet" };
+}
+
+// ---------------------------------------------------------------------------
+// A Preview that never posts (#1226)
+//
+// #1146 sat about 15 hours with no `Cloudflare Pages` check on its head at all,
+// so nothing reviewed or retried it. The sweep now takes such a head (its CI
+// finished MISSING_PREVIEW_MINUTES ago or more, and it needs a Preview) through
+// three steps, each once per head, each started by review.yml (`missing_preview`
+// input) and recorded as one of chesamel-bot's marked comments on the pull
+// request, which is how the next sweep knows where the head stands:
+//
+//   retry   the `preview-retry` job asks Cloudflare to retry the commit's Preview
+//   rebase  still none 30 minutes later, on an `agent-pr` pull request: the
+//           ticket's Role merges `main` in (kind `rebase`, never a fix round),
+//           so a new head gets a new Preview
+//   report  still none 30 minutes after that on the rebase head (or after the
+//           retry, on a pull request that isn't `agent-pr`): one comment
+//           @mentioning the Project Manager, and on an `agent-pr` pull request
+//           `needs-human` on the ticket and the pull request
+//
+// The rebase head gets its own retry first (once per head), so its report comes
+// 30 minutes after that retry.
+
+/** How long after CI finished, and after each step, the sweep waits for `Cloudflare Pages`. */
+export const MISSING_PREVIEW_MINUTES = 30;
+/** The gate's `go` for a missing Preview's next step. */
+export const MISSING_PREVIEW = 'missing-preview';
+export const MISSING_STEPS = ['retry', 'rebase', 'report'] as const;
+export type MissingStep = (typeof MISSING_STEPS)[number];
+export const isMissingStep = (s: string): s is MissingStep => (MISSING_STEPS as readonly string[]).includes(s);
+
+/** The first line of each step's comment: the step and the head it was taken on. */
+export const missingMarker = (step: MissingStep, sha: string) => `<!-- missing-preview: ${step} ${sha} -->`;
+const MARKER = /^<!-- missing-preview: (retry|rebase|report) ([0-9a-f]{40}) -->/;
+
+export interface MissingMark {
+  step: MissingStep;
+  sha: string;
+  at: string;
+}
+
+/** The marked steps in a pull request's comments: chesamel-bot's only, so nobody else can fake or skip one. */
+export function missingMarks(comments: { user: { login: string } | null; body: string | null; created_at: string }[]): MissingMark[] {
+  return comments.flatMap((c) => {
+    if (c.user?.login !== BOT) return [];
+    const m = (c.body ?? '').match(MARKER);
+    return m ? [{ step: m[1] as MissingStep, sha: m[2], at: c.created_at }] : [];
+  });
+}
+
+/** Whether the head needs its first parent read: a rebase was marked on another head, which may be that parent. */
+export const needsParent = (marks: MissingMark[], head: string) => marks.some((m) => m.step === 'rebase' && m.sha !== head);
+
+export interface MissingState {
+  /** When the head's Preview retry was marked, or null. */
+  retriedAt: string | null;
+  /** This head is the rebase head: a rebase was marked on it (the merge changed nothing) or on its first parent (the merge's new head). */
+  rebased: boolean;
+  /** When a rebase was marked on this head itself (the merge pushed nothing), or null. */
+  rebasedAt: string | null;
+  /** The head's report was posted: nothing more happens on it. */
+  reported: boolean;
+}
+
+/** Where `head` stands, from the marks and its first parent (null when unknown or not read). */
+export function missingState(marks: MissingMark[], head: string, parent: string | null): MissingState {
+  const on = (step: MissingStep, sha: string) => marks.filter((m) => m.step === step && m.sha === sha).map((m) => m.at).sort();
+  const rebasedHere = on('rebase', head);
+  return {
+    retriedAt: on('retry', head)[0] ?? null,
+    rebased: rebasedHere.length > 0 || (!!parent && on('rebase', parent).length > 0),
+    rebasedAt: rebasedHere[0] ?? null,
+    reported: on('report', head).length > 0,
+  };
+}
+
+/**
+ * The head waits on a Preview that may never come: CI finished
+ * MISSING_PREVIEW_MINUTES ago or more, the head has no `Cloudflare Pages` check
+ * at all (Cloudflare's or chesamel-bot's), and the pull request needs a Preview
+ * (not previewFree, which also covers #1255's Preview below the head).
+ */
+export function previewMissing(p: SweepPull, now = Date.now()): boolean {
+  if (!p.ci || p.ci.status !== 'completed' || !p.ci.finishedAt) return false;
+  if (p.previewFree) return false;
+  if (p.checks.some((c) => c.name === CLOUDFLARE_PAGES)) return false;
+  return now - Date.parse(p.ci.finishedAt) >= MISSING_PREVIEW_MINUTES * 60_000;
+}
+
+/** The head's next missing-Preview step, a skip while it waits, or null when its Preview isn't missing. */
+export function missingPreviewAction(p: SweepPull, now = Date.now()): SweepAction | null {
+  if (!previewMissing(p, now)) return null;
+  const m = p.missing;
+  if (!m) return { do: 'skip', why: "no `Cloudflare Pages` check, but its pull request's comments couldn't be read: the next sweep tries again (#1226)" };
+  if (m.reported) return { do: 'skip', why: 'no `Cloudflare Pages` check, and the Project Manager was already told: it waits for them (#1226)' };
+  if (!m.retriedAt) return { do: 'missing-preview', step: 'retry' };
+  const since = Math.max(Date.parse(m.retriedAt), m.rebasedAt ? Date.parse(m.rebasedAt) : 0);
+  if (now - since < MISSING_PREVIEW_MINUTES * 60_000)
+    return { do: 'skip', why: `no \`Cloudflare Pages\` check yet; its last step was under ${MISSING_PREVIEW_MINUTES} minutes ago (#1226)` };
+  if (p.agentPr && !m.rebased) return { do: 'missing-preview', step: 'rebase' };
+  return { do: 'missing-preview', step: 'report' };
+}
+
+/**
+ * The comment each step posts on the pull request, its marker first. Only the
+ * report @mentions the Project Manager. `ticket` is set only when the pull
+ * request is `agent-pr` with a ticket (the rebase and the label then apply).
+ */
+export function missingComment(o: { step: MissingStep; sha: string; ticket: number | null; run: string; retry?: string }): string {
+  const short = o.sha.slice(0, 7);
+  const lead = `${missingMarker(o.step, o.sha)}\nCloudflare posted no \`Cloudflare Pages\` check on ${short}`;
+  if (o.step === 'retry') {
+    const next = o.ticket
+      ? `If there is still none ${MISSING_PREVIEW_MINUTES} minutes from now, the ticket's Role merges \`main\` in, so a new head gets a new Preview (not a fix round).`
+      : `If there is still none ${MISSING_PREVIEW_MINUTES} minutes from now, the Project Manager is told here.`;
+    return `${lead} ${MISSING_PREVIEW_MINUTES} minutes or more after CI finished, so the sweep asked Cloudflare to retry that commit's Preview${o.retry ? ` (the retry job ended ${o.retry})` : ''}. ${next}\n\nRun: ${o.run} (#1226)`;
+  }
+  if (o.step === 'rebase')
+    return `${lead}, still, ${MISSING_PREVIEW_MINUTES} minutes after the retry. The ticket's Role now merges \`main\` into this pull request (mode \`rebase\`, not a fix round), so a new head gets a new Preview. If that head gets none either, the Project Manager is told here.\n\nRun: ${o.run} (#1226)`;
+  const restart = o.ticket ? ` \`needs-human\` is on #${o.ticket} and this pull request: take it off #${o.ticket}, or comment there, to restart it.` : '';
+  return `${lead}\n@${PROJECT_MANAGER}, this pull request's Preview never posted: Cloudflare still has no \`Cloudflare Pages\` check on ${short}, after a retry${o.ticket ? ' and a merge of `main`' : ''}, so it can't be reviewed or merged.${restart}\n\nRun: ${o.run} (#1226)`;
 }
 
 // ---------------------------------------------------------------------------

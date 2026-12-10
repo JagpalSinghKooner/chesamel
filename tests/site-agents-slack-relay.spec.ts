@@ -122,7 +122,8 @@ test.describe('the Worker: Slack signature (#863)', () => {
     const res = await w.send(event({}), { 'x-slack-signature': 'v0=00' });
     expect(res.status).toBe(401);
     expect(w.calls).toEqual([]);
-    expect(w.kv.store.size).toBe(0);
+    // #1170: only the failure's count is kept, for the burst alert (tests/site-agents-security-events.spec.ts).
+    expect([...w.kv.store.keys()]).toEqual(['security:bad-signatures']);
   });
 
   test("Slack's URL check gets its challenge back", async () => {

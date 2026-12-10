@@ -88,6 +88,8 @@ export const JOBS: Record<string, App> = {
   'review.yml:flaky': 'bot',
   // #1063: posts `Cloudflare Pages`, a required check.
   'review.yml:pages': 'bot',
+  // #1226: adds `needs-human`, a label agents act on, and starts a `rebase` run.
+  'review.yml:missing-preview': 'bot',
   'review.yml:review': 'bot',
   'review.yml:verdict': 'bot',
   // #1161 (ADR-0019 decision 4): a builder Role's work job, where its model
@@ -124,6 +126,17 @@ export const JOBS: Record<string, App> = {
  */
 export const ALLOWANCE_TOKENS: Record<string, App> = {
   'status.yml:status:bot-token': 'bot',
+};
+
+/**
+ * #1170 (ADR-0019 decision 10): a second token a job mints only to list the
+ * repository's Actions and environment secrets (names and dates; GitHub never
+ * gives a value), as `<workflow file>:<job>:<step id>`: Secrets and
+ * Environments read only, never revoked, never used to write. The status job
+ * posts a change in #web-pm.
+ */
+export const SETTINGS_TOKENS: Record<string, App> = {
+  'status.yml:status:settings-token': 'ops',
 };
 
 /**

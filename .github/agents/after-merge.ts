@@ -1,7 +1,7 @@
 // After a merge (#17 item 4), for a pull request labelled `agent-pr`: opens
 // its `## Follow-ups` as sub-issues first (#230, follow-ups-github.ts), then posts its
 // `## Handoff` on the ticket and on each ticket it unblocks, removes
-// `in-progress`, closes the ticket and each ticket an `Also:` line beside its
+// `in-progress` and `awaiting-pm` (#1225), closes the ticket and each ticket an `Also:` line beside its
 // `Ticket:` line names (#1029, also-close.ts), and closes a split parent once its last
 // child is closed, firing `request-done` (decision 40, Q11). The dispatcher
 // job that runs next starts the next frontier ticket and the conflict merges.
@@ -16,7 +16,7 @@
 //
 //   GITHUB_TOKEN=… GITHUB_REPOSITORY=owner/repo PR_NUMBER=123 node .github/agents/after-merge.ts
 
-import { AGENT_PR, IN_PROGRESS, PROJECT_MANAGER, alsoTicketsOf, extractHandoff, handoffComment, ticketOf } from './engine.ts';
+import { AGENT_PR, AWAITING_PM, IN_PROGRESS, PROJECT_MANAGER, alsoTicketsOf, extractHandoff, handoffComment, ticketOf } from './engine.ts';
 import { all, api, dispatch, post, removeLabel, type Issue } from './github.ts';
 import { openFollowUps } from './follow-ups-github.ts';
 import { closeSplitParent, requestDone } from './parent-close.ts';
@@ -62,6 +62,7 @@ async function main() {
       `<!-- no-handoff: #${number} -->`,
     );
     await removeLabel(ticket, IN_PROGRESS);
+    await removeLabel(ticket, AWAITING_PM);
     return;
   }
 
@@ -70,6 +71,8 @@ async function main() {
   for (const n of [ticket, ...unblocks.map((i) => i.number)]) await commentOnce(n, comment, marker(ticket));
 
   await removeLabel(ticket, IN_PROGRESS);
+  // #1225 decision 4: its wait for the Project Manager is over.
+  await removeLabel(ticket, AWAITING_PM);
   if (!followUps) return console.log(`#${ticket} stays open: its follow-ups weren't opened (needs-human)`);
   if (issue.state === 'open') await post(`/issues/${ticket}`, { state: 'closed', state_reason: 'completed' }, 'PATCH');
   console.log(`Closed #${ticket}`);

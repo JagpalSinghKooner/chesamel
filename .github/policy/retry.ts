@@ -5,8 +5,12 @@
 // read of a file. #474: never a write, which GitHub may have applied before
 // its 5xx: the Policy check's POST isn't retried, and the approval comment
 // goes through withRetryUnlessApplied(), which looks for it before each retry.
-// The policy job checks out .github/policy/ alone, so this can't use
-// .github/agents/github.ts.
+// #1254: the engine's client, .github/agents/github.ts, retries its reads the
+// same way (a 503 on 10 Dec 2026 stopped the dispatcher's fill and a review's
+// prompt step), choosing them with isRead(). The policy job checks out
+// .github/policy/ alone, so .github/agents/retry.ts is a byte-for-byte copy of
+// .github/policy/retry.ts (tests/site-agents-github-retry.spec.ts keeps them
+// equal): change both together.
 
 /** Tries per call, the first included. */
 export const TRIES = 3;
@@ -16,6 +20,28 @@ export const DELAYS_MS = [2_000, 6_000] as const;
 export const isServerError = (status: number) => status >= 500 && status <= 599;
 
 const pause = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
+
+/**
+ * #1254: whether a call only reads, so a 5xx may be tried again: a GET, or a
+ * GraphQL query (a POST to /graphql whose query isn't a mutation). Anything
+ * else is a write GitHub may have applied before its 5xx (#474), and so is a
+ * GraphQL body that can't be read, to be safe.
+ */
+export function isRead(url: string, init: { method?: string; body?: unknown } = {}): boolean {
+  const method = (init.method ?? 'GET').toUpperCase();
+  if (method === 'GET') return true;
+  if (method !== 'POST' || !/^https:\/\/api\.github\.com\/graphql(?:[?#]|$)/.test(url) || typeof init.body !== 'string') return false;
+  let query: unknown;
+  try {
+    query = (JSON.parse(init.body) as { query?: unknown }).query;
+  } catch {
+    return false;
+  }
+  if (typeof query !== 'string') return false;
+  // A GraphQL comment runs from # to the line's end; what's left must open a query, not a mutation.
+  const text = query.replace(/#[^\n]*/g, '').trim();
+  return text.startsWith('{') || /^query\b/.test(text);
+}
 
 /**
  * Runs `call` up to TRIES times while GitHub answers 5xx (or the request

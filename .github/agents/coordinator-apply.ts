@@ -35,7 +35,7 @@
 // No slot to free: a Coordinator run never takes one (Q61).
 
 import { existsSync, readFileSync } from 'node:fs';
-import { BOT, IN_PROGRESS, NEEDS_HUMAN, NEEDS_INFO, PROJECT_MANAGER, READY, SLACK_REQUEST, whichCap } from './engine.ts';
+import { AWAITING_PM, BOT, IN_PROGRESS, NEEDS_HUMAN, NEEDS_INFO, PROJECT_MANAGER, READY, SLACK_REQUEST, whichCap } from './engine.ts';
 import { copyFiles, permalinkOf, postToSlack } from './slack.ts';
 import { recordButtons, takeButtonsOff } from './slack-buttons.ts';
 import { channelById, filesFailedText, intakePlan, movedText, parseChannels, parsePeople, parseRequest, personOf, requestBody, roundPlan, whyText, type Channel, type IntakeAnswer, type IntakePlan, type RequestRecord } from './slack-intake.ts';
@@ -799,7 +799,8 @@ async function lateSplit(
   // What a stopped attempt half opened: closed as not planned, unless one has started (then a person decides).
   const closeHalfOpened = async (made: number[]) => {
     const half = await Promise.all(made.map((n) => api<Full>(`/issues/${n}`)));
-    const going = half.filter((i) => i.state === 'open' && [IN_PROGRESS, NEEDS_HUMAN].some((l) => labels(i).includes(l)));
+    // #1225: `awaiting-pm` has started too (its pull request waits for the Project Manager).
+    const going = half.filter((i) => i.state === 'open' && [IN_PROGRESS, NEEDS_HUMAN, AWAITING_PM].some((l) => labels(i).includes(l)));
     if (going.length) return `an earlier try at this late split stopped halfway, and ${going.map((i) => `#${i.number}`).join(', ')}, which it opened, has started since, so nothing more was split (#947). Close or keep it by hand, then run the split again.`;
     for (const i of half) if (i.state === 'open') await post(`/issues/${i.number}`, { state: 'closed', state_reason: 'not_planned' }, 'PATCH');
     return null;
