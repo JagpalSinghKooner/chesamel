@@ -75,6 +75,9 @@ export const JOBS: Record<string, App> = {
   'dispatcher.yml:slack': 'bot',
   // #923: reminds and closes a slack-request record; the dispatcher stays on chesamel-bot (ADR-0012 decision 6).
   'dispatcher.yml:slack-due': 'bot',
+  // #1165: puts back a pause anyone but the Project Manager ended (a label agents act on) and turns auto-merge off and on.
+  'pause.yml:guard': 'bot',
+  'pause.yml:freeze': 'bot',
   'policy.yml:policy': 'bot',
   'production-check.yml:green': 'bot',
   // #953: "It's live" on a Slack request's pull request, beside the record the slack job and the Coordinator wrote as chesamel-bot.
