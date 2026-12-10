@@ -29,6 +29,7 @@
 import { fetchWithLimit } from './rate-limit.ts';
 import { RECORDS_LOGIN, SLACK_REQUEST } from './slack-approved.ts';
 import { parseRequest } from './slack-intake.ts';
+import { undoOf } from './slack-undo-mark.ts';
 
 export { RECORDS_LOGIN };
 
@@ -41,6 +42,17 @@ export const RECORD_MARKS = ['<!-- slack-approved: ', '<!-- slack-approved-pm: '
 
 /** Whether `body` is one of the records (its first line opens with a record's marker). */
 export const isRecord = (body: string) => RECORD_MARKS.some((m) => body.replace(/\r\n/g, '\n').split('\n')[0].startsWith(m));
+
+/**
+ * #1248 (#1199 part 2): what the `slack` job itself writes for an Undo press,
+ * also with chesamel-records' token: the undo ticket (openUndoTicket()) and
+ * its note on the merged pull request, `<!-- slack-undo-ticket: <n> -->`
+ * (postRecord()). Not a press record of the five above, so not in RECORD_MARKS.
+ */
+export const UNDO_NOTE_MARK = '<!-- slack-undo-ticket: ';
+const isWritable = (body: string) => isRecord(body) || body.replace(/\r\n/g, '\n').split('\n')[0].startsWith(UNDO_NOTE_MARK);
+
+const headers = (token: string) => ({ authorization: `Bearer ${token}`, accept: 'application/vnd.github+json', 'x-github-api-version': '2022-11-28' });
 
 /** The error when the `slack` job has no chesamel-records token. */
 export const NO_RECORDS_TOKEN =
@@ -127,20 +139,38 @@ export async function openRequest(title: string, body: string, o: { token?: stri
 /**
  * Posts one record as a comment on issue or pull request `n`, with
  * chesamel-records' token, ending with the run and `press` that wrote it
- * (#1179). Refuses anything that isn't a record, so the token writes nothing
- * else, and refuses to run without the token.
+ * (#1179). Refuses anything that isn't a record (or #1248's undo note), so
+ * the token writes nothing else, and refuses to run without the token.
  */
 export async function postRecord(n: number, record: string, press: Press, o: { token?: string; repo?: string; run?: string; fetch?: Fetch } = {}): Promise<void> {
   const token = o.token ?? process.env.RECORDS_TOKEN ?? '';
   const repo = o.repo ?? process.env.GITHUB_REPOSITORY ?? '';
-  if (!isRecord(record)) throw new Error(`#${n}: not a Slack record, so chesamel-records won't post it: ${JSON.stringify(record.split('\n')[0])}`);
+  if (!isWritable(record)) throw new Error(`#${n}: not a Slack record, so chesamel-records won't post it: ${JSON.stringify(record.split('\n')[0])}`);
   if (!token) throw new Error(NO_RECORDS_TOKEN);
   const body = withRecordBy(record, { ...press, run: o.run ?? runUrl() });
   const url = `https://api.github.com/repos/${repo}/issues/${n}/comments`;
-  const res = await (o.fetch ?? fetchWithLimit)(url, {
-    method: 'POST',
-    headers: { authorization: `Bearer ${token}`, accept: 'application/vnd.github+json', 'x-github-api-version': '2022-11-28' },
-    body: JSON.stringify({ body }),
-  });
+  const res = await (o.fetch ?? fetchWithLimit)(url, { method: 'POST', headers: headers(token), body: JSON.stringify({ body }) });
   if (!res.ok) throw new Error(`POST /issues/${n}/comments as ${RECORDS_LOGIN}: ${res.status} ${await res.text()}`);
+}
+
+/**
+ * #1248: opens the undo ticket with chesamel-records' token, its body ending
+ * with the run and `press` that opened it (#1179), and returns its number.
+ * Refuses a body whose first line isn't the `slack-undo` marker, so the token
+ * opens no other issue, and refuses to run without the token. chesamel-bot
+ * adds `ready-for-agent` afterwards.
+ */
+export async function openUndoTicket(t: { title: string; body: string; labels: string[] }, press: Press, o: { token?: string; repo?: string; run?: string; fetch?: Fetch } = {}): Promise<{ number: number }> {
+  const token = o.token ?? process.env.RECORDS_TOKEN ?? '';
+  const repo = o.repo ?? process.env.GITHUB_REPOSITORY ?? '';
+  if (!undoOf(t.body)) throw new Error(`not an undo ticket, so chesamel-records won't open it: ${JSON.stringify(t.body.split('\n')[0])}`);
+  if (!token) throw new Error(NO_RECORDS_TOKEN);
+  const body = withRecordBy(t.body, { ...press, run: o.run ?? runUrl() });
+  const res = await (o.fetch ?? fetchWithLimit)(`https://api.github.com/repos/${repo}/issues`, {
+    method: 'POST',
+    headers: headers(token),
+    body: JSON.stringify({ title: t.title, body, labels: t.labels }),
+  });
+  if (!res.ok) throw new Error(`POST /issues as ${RECORDS_LOGIN}: ${res.status} ${await res.text()}`);
+  return { number: ((await res.json()) as { number: number }).number };
 }

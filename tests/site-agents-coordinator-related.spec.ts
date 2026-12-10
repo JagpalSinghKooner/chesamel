@@ -70,15 +70,32 @@ test('parseOutput: ask, match and an empty answer take no related tickets', () =
   expect(problems(answer({ action: 'ask', related: [] }))).toEqual([]);
 });
 
-test('apply: only an open issue outside the request and its children gets the comment; the rest are skipped with a reason', () => {
+// #1177 (the Project Manager, 10 Dec 2026, answer 1): only an open sub-issue
+// of the same request opened in an earlier round gets the comment; this run's
+// tickets, the request and anything outside it are skipped and named.
+test('apply: only an open sub-issue of the request from an earlier round gets the comment; the rest are skipped with a reason', () => {
   const issue = (number: number, over: object = {}) => ({ number, state: 'open' as const, ...over });
-  const children = [160, 161];
-  expect(relatedSkip(issue(69), 148, children)).toBeNull();
-  expect(relatedSkip(null, 148, children)).toBe('missing');
-  expect(relatedSkip(issue(69, { state: 'closed' }), 148, children)).toBe('closed');
-  expect(relatedSkip(issue(157, { pull_request: { url: 'x' } }), 148, children)).toBe('a pull request');
-  expect(relatedSkip(issue(148), 148, children)).toBe('the request itself');
-  expect(relatedSkip(issue(161), 148, children)).toBe("one of the request's children");
+  const earlier = [150, 151];
+  const opened = [160, 161];
+  expect(relatedSkip(issue(150), 148, earlier, opened)).toBeNull();
+  expect(relatedSkip(null, 148, earlier, opened)).toBe('missing');
+  expect(relatedSkip(issue(151, { state: 'closed' }), 148, earlier, opened)).toBe('closed');
+  expect(relatedSkip(issue(157, { pull_request: { url: 'x' } }), 148, earlier, opened)).toBe('a pull request');
+  expect(relatedSkip(issue(148), 148, earlier, opened)).toBe('the request itself');
+  expect(relatedSkip(issue(161), 148, earlier, opened)).toBe('opened by this run');
+});
+
+test('apply: a related naming a ticket outside the request is dropped (#1177)', () => {
+  const issue = (number: number) => ({ number, state: 'open' as const });
+  expect(relatedSkip(issue(69), 148, [150], [160])).toBe('outside this request');
+  // No earlier round (a first split): nothing gets the comment.
+  expect(relatedSkip(issue(69), 148, [], [160])).toBe('outside this request');
+});
+
+test('apply: tellRelated passes the earlier children and this run\'s tickets apart (#1177)', () => {
+  const apply = readFileSync('.github/agents/coordinator-apply.ts', 'utf8');
+  const tell = apply.slice(apply.indexOf('async function tellRelated'), apply.indexOf('async function main'));
+  expect(tell).toContain('relatedSkip(issue, ticket, children, opened)');
 });
 
 test('apply: the comment names the request and its new tickets, carries a marker, and quiets every mention', () => {
@@ -101,7 +118,8 @@ test('apply: the marker is the same for a re-run of one round and differs for a 
 
 test("apply: the request's comment names the told tickets and each skipped one", () => {
   expect(relatedLines([], [])).toEqual([]);
-  const lines = relatedLines([69], [{ ticket: 70, why: 'closed' }, { ticket: 999, why: 'missing' }]).join('\n');
+  const lines = relatedLines([69], [{ ticket: 70, why: 'closed' }, { ticket: 999, why: 'missing' }, { ticket: 12, why: 'outside this request' }]).join('\n');
+  expect(lines).toContain('- #12: skipped (outside this request)');
   expect(lines).toContain('Overlapping tickets:');
   expect(lines).toContain('- #69: told in a comment');
   expect(lines).toContain('- #70: skipped (closed)');

@@ -75,6 +75,8 @@ export const JOBS: Record<string, App> = {
   'dispatcher.yml:slack': 'bot',
   // #923: reminds and closes a slack-request record; the dispatcher stays on chesamel-bot (ADR-0012 decision 6).
   'dispatcher.yml:slack-due': 'bot',
+  // #1295: the watchdog's poke, repository_dispatch kind `freed`, which starts the fill.
+  'dispatcher.yml:health': 'bot',
   // #1165: puts back a pause anyone but the Project Manager ended (a label agents act on) and turns auto-merge off and on.
   'pause.yml:guard': 'bot',
   'pause.yml:freeze': 'bot',
@@ -179,9 +181,10 @@ export const RECORDS_LOGIN = 'chesamel-records[bot]';
  * #863 (ADR-0016 decision 3): a fifth App, chesamel-slack (Contents write,
  * Metadata read), held only by the Slack relay, the Cloudflare Worker in
  * worker/. The Worker mints its token to read the people list and send
- * `repository_dispatch` kind `slack`; no workflow job ever mints it, so it
- * isn't an `App` above. The dispatcher accepts kind `slack` only from this
- * login, and nothing else from it.
+ * `repository_dispatch` kind `slack`, and (#1295) on its Cloudflare timer kind
+ * `health`; no workflow job ever mints it, so it isn't an `App` above. The
+ * dispatcher accepts kinds `slack` and `health` only from this login, and
+ * nothing else from it.
  */
 export const SLACK_LOGIN = 'chesamel-slack[bot]';
 /** chesamel-slack's two secrets in the `agents` environment. */

@@ -21,6 +21,9 @@ import { GREP_RULE } from './grep-rule.ts';
 import { skillRules } from './skills.ts';
 import { RECORDS_LOGIN } from './slack-approved.ts';
 import { canaryRequestProblem, type CanaryRequest } from './canary-request.ts';
+// #1248: the agents folder's byte-for-byte copy of .github/policy/slack-undo.ts,
+// so a job that checks out .github/agents alone still loads engine.ts (#981).
+import { trustedUndoOf } from './slack-undo-mark.ts';
 
 export const PROJECT_MANAGER = 'JagpalSinghKooner';
 export const BOT = 'chesamel-bot[bot]';
@@ -126,6 +129,17 @@ export const AWAITING_PM = 'awaiting-pm';
 const STOPS = [NEEDS_INFO, NEEDS_HUMAN];
 
 export const isTrusted = (login: string | undefined | null) => !!login && (TRUSTED as readonly string[]).includes(login);
+
+/**
+ * Whether a ticket's body may be started, built and reviewed from: the
+ * Project Manager or chesamel-bot wrote it, or (#1248) chesamel-records opened
+ * it as an undo ticket, its first line the `slack-undo` marker
+ * (trustedUndoOf()). The only other issue chesamel-records opens is a
+ * `slack-request` (#1247, isTrustedBody()), which no Role builds from
+ * (slack-records.ts openUndoTicket() and openRequest()), and its comments
+ * stay untrusted.
+ */
+export const isTrustedTicket = (t: { author: string | undefined | null; body?: string | undefined | null }) => isTrusted(t.author) || !!trustedUndoOf(t);
 
 /**
  * #1247: whether an issue's body counts: one the Project Manager or
@@ -314,6 +328,8 @@ export interface Ticket {
   number: number;
   open: boolean;
   author: string;
+  /** #1248: its body, read only for an undo ticket chesamel-records opened (isTrustedTicket()). */
+  body?: string | null;
   labels: string[];
   /** Open issues that block this one (GitHub's native dependencies). */
   openBlockers: number[];
@@ -388,7 +404,7 @@ export function notFrontier(t: Ticket): string | null {
   if (stop) return `waiting on the Project Manager (${stop})`;
   if (t.labels.includes(PARKED)) return `${PARKED} (#634): promoted before it starts`;
   if (!roleOf(t.labels)) return 'not exactly one role: label';
-  if (!isTrusted(t.author)) return `body written by ${t.author}, not the Project Manager or ${BOT}`;
+  if (!isTrustedTicket(t)) return `body written by ${t.author}, not the Project Manager or ${BOT}`;
   if (t.openBlockers.length) return `blocked by ${t.openBlockers.map((n) => `#${n}`).join(', ')}`;
   return null;
 }

@@ -14,6 +14,12 @@ GITHUB_REPOSITORY = "JagpalSinghKooner/chesamel"
 # #web-pm, for the relay's alerts (from #862's setup comment on #863).
 ALERT_CHANNEL = "C0CQ4R2MXMZ"
 
+# The watchdog (#1295, ADR-0020): Cloudflare's timer calls the Worker's
+# scheduled() every 30 minutes, which sends repository_dispatch kind `health`
+# (never GitHub's `schedule`, which drops most runs, #265).
+[triggers]
+crons = ["*/30 * * * *"]
+
 # Workers Logs (#1179, finding M13 of #1134): every request's log lines are
 # kept, so a press can be traced. The relay logs ids only (pressLog() in
 # src/relay.ts), never a message's words; Cloudflare's own invocation lines
