@@ -30,7 +30,7 @@
 // sorted by priority (high, then medium or none, then low), then oldest
 // first; a Parked section lists the open `parked` issues by priority and
 // number; In flight is split into the Site lane (3 slots) and the Harness lane
-// (1 slot), counted as the dispatcher counts them (`laneOf()`).
+// (3 slots, #1250), counted as the dispatcher counts them (`laneOf()`).
 
 import { BOT, IN_PROGRESS, LANES, PRIORITIES, PRODUCTION_RED, READY, frontierOrder, laneOf, notFrontier, priorityOf, roleOf, roleTitle, type Lane, type Ticket } from './engine.ts';
 import { APPROVAL_ONLY_MARKER, MAX_ROUNDS, quiet } from './review-rules.ts';
