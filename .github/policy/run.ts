@@ -22,6 +22,11 @@
 // review.yml's `policy` job starts this check again after a green verdict.
 // It comments, @mentioning the Project Manager, only for their own list.
 //
+// #1175 (finding M6 on #1134): a pull request the Project Manager opened
+// skips the waits only when it is wholly theirs (own.ts): every commit's
+// GitHub author is them, and every push to its branch was theirs, read from
+// one page of the branch's activity. Anything it can't read counts as not theirs.
+//
 //   GITHUB_TOKEN=… CHECK_TOKEN=… GITHUB_REPOSITORY=owner/repo PR_NUMBER=123 node .github/policy/run.ts
 //   DRY_RUN=1 prints the result instead of posting it (no CHECK_TOKEN needed).
 
@@ -31,6 +36,7 @@ import {
   couldNotRunSummary,
   evaluate,
   heldToRequester,
+  pmOwns,
   report,
   reviewCleared,
   type ChangedFile,
@@ -40,6 +46,7 @@ import {
 } from './policy.ts';
 import { readHold, type Hold } from './hold.ts';
 import { readPause } from './pause.ts';
+import { readOwnership } from './own.ts';
 import { isContentFile, ticketOf, type ScopeInput, type Scopes } from './scope.ts';
 import { withRetry, withRetryUnlessApplied } from './retry.ts';
 import { lastPosted, onlyWaitsOnPmPress, samePosted, waitsOnReview, type PostedCheck } from './reuse.ts';
@@ -117,11 +124,13 @@ const rawOrMissing = (path: string, ref: string) =>
   rawStrict(path, ref).catch((err: Error) => (/: 404 /.test(err.message) ? undefined : null));
 
 interface Pull {
-  head: { sha: string; ref: string };
+  head: { sha: string; ref: string; repo?: { full_name?: string } | null };
   base: { sha: string; ref: string };
   user: { login: string };
   body: string | null;
   labels?: { name: string }[];
+  /** #1175: how many commits the pull request has, so a commits list cut short is seen. */
+  commits?: number;
 }
 
 const [owner, name] = repo.split('/');
@@ -304,7 +313,7 @@ async function main() {
       status: f.status,
       previous_filename: f.previous_filename,
     }));
-    const commits = await all<{ commit: { message: string } }>(`/repos/${repo}/pulls/${number}/commits`, 250);
+    const commits = await all<{ commit: { message: string }; author?: { login?: string | null } | null }>(`/repos/${repo}/pulls/${number}/commits`, 250);
     const reviews = (await all<{ user: { login: string } | null; state: string; commit_id: string; submitted_at: string }>(
       `/repos/${repo}/pulls/${number}/reviews`,
       1000,
@@ -319,6 +328,9 @@ async function main() {
       reviews,
       isChangeRequest: await changeRequest(pr.head.ref),
     };
+    // #1175: only a pull request the Project Manager opened is read for whose hands are on it (one call).
+    if (pr.user.login === PROJECT_MANAGER) input.ownership = await readOwnership(repo, pr, commits, (path) => api(path));
+    const own = pmOwns(input);
     // Compare against the merge base, as the pull request's diff does, so
     // later changes on main don't look like removals.
     let base: string | undefined;
@@ -334,7 +346,7 @@ async function main() {
     input.productionRed = hold?.issue ?? null;
     input.productionWaitsFor = hold && !hold.open ? hold.sha : null;
     // #1165 (ADR-0019 decision 9): pause is a freeze; one call, skipped for the Project Manager's own.
-    if (input.author !== PROJECT_MANAGER) input.paused = await readPause((path) => api(`/repos/${repo}${path}`));
+    if (!own) input.paused = await readPause((path) => api(`/repos/${repo}${path}`));
     // #950: a Slack request's pull request waits for "Approved in Slack" on its head.
     input.slack = await slackApproval(pr);
     // #935: a Slack request's pull request carries the Requester line and quote too.
@@ -344,10 +356,10 @@ async function main() {
     // #970: an undo of a live change waits for the Project Manager's Approve press in #web-pm.
     input.slackUndo = await slackUndo(pr);
     // #1048: a Lesson pull request merges once every Lesson has the Project Manager's answer in #web-pm.
-    if (input.author !== PROJECT_MANAGER) input.lessons = await lessonAnswers(pr, files, mergeBase);
+    if (!own) input.lessons = await lessonAnswers(pr, files, mergeBase);
     // #430: only read when something would wait on it, to spare the App's API budget.
     // #676: and only when a green review could change the verdict (a wait it clears is there).
-    const approvedAlready = input.author === PROJECT_MANAGER;
+    const approvedAlready = own;
     if (!approvedAlready && waitsOnReview(evaluate(input))) input.agentReviewGreen = reviewCleared(await headChecks(headSha));
     // #865 (ADR-0016 decision 15): the Project Manager's own Approve in Slack on the head clears the same waits,
     // and since #1046 (ADR-0018 decision 3) their list too. Read only when it could turn the check green.
