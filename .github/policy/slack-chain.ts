@@ -15,8 +15,10 @@
 
 /** The label on a Slack request's issue (engine.ts SLACK_REQUEST; this folder can't import it). */
 const SLACK_REQUEST = 'slack-request';
-/** Who writes the record (engine.ts BOT). */
-const BOT_LOGIN = 'chesamel-bot[bot]';
+import { RECORDS_LOGIN } from './slack-approved.ts';
+
+/** Who opens a Slack request's issue (#1247, engine.ts SLACK_REQUEST_AUTHOR): chesamel-records only. */
+const REQUEST_AUTHOR = RECORDS_LOGIN;
 const STATE_MARKER = /^<!-- slack-intake-state: (\{.*\}) -->$/m;
 
 /** The marker on the one comment that sends a ticket outside the chain to the Project Manager. */
@@ -35,7 +37,7 @@ const posted = (n: unknown) => Number.isInteger(n) && (n as number) >= 1;
  * is confirmed. A cancelled or expired request is outside it.
  */
 export function chainProblem(parent: { labels: string[]; author: string; body: string | null | undefined }): string | null {
-  if (parent.author !== BOT_LOGIN) return `it was not opened by chesamel-bot (written by ${parent.author || 'nobody'}), so it carries no record of the conversation`;
+  if (parent.author !== REQUEST_AUTHOR) return `it was not opened by chesamel-records (written by ${parent.author || 'nobody'}), so it carries no record of the conversation`;
   const m = (parent.body ?? '').match(STATE_MARKER);
   let s: { stage?: unknown; n?: unknown; prior?: { n?: unknown } } | null = null;
   try {

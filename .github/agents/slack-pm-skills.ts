@@ -11,18 +11,24 @@
 //   linked; an older one is closed in favour of the new one, and an older
 //   message's Update never replaces a newer one nor takes the copy back. A
 //   GitHub error tells the thread and fails the run.
+//   #1176: an update holding a file that isn't a plain `.md` or `.yaml` file
+//   (a symlink, an executable, a script) opens nothing and names the file in
+//   the thread; the body lists the changed files with his compare view's
+//   line counts, read in the same compare call that checks the pin.
 // - Skip: nothing is written; the check asks again only about his next change.
 
 import type { PmButton, PmContext } from './slack-pm-receive.ts';
 import { PM_ACTION } from './slack-pm.ts';
-import { SKILLS_BRANCH_PREFIX, SKILLS_REPLY, SKILLS_TS, UPSTREAM_REPO, parseSkillsValue, skillsDiff, updatePlan, updatePrBody } from './skills-update.ts';
+import { SKILLS_BRANCH_PREFIX, SKILLS_REPLY, SKILLS_TS, UPSTREAM_REPO, lineCountsOf, parseSkillsValue, refusedChanges, skillsDiff, updatePlan, updatePrBody } from './skills-update.ts';
 import { readCopy, readOurs, readUpstream } from './skills-read.ts';
 import { HttpError, api, post } from './github.ts';
 
 type OpenPull = { number: number; head: { ref: string }; html_url: string };
 
-/** How `b` stands to `a` in his history (GitHub's compare): `ahead` means `b` is newer. */
-const standing = async (a: string, b: string) => (await api<{ status: string }>(`/repos/${UPSTREAM_REPO}/compare/${a}...${b}`)).status;
+type Compare = { status: string; files?: unknown };
+/** His compare view from `a` to `b`: `status` `ahead` means `b` is newer; `files[]` carries line counts (#1176). */
+const compare = (a: string, b: string) => api<Compare>(`/repos/${UPSTREAM_REPO}/compare/${a}...${b}`);
+const standing = async (a: string, b: string) => (await compare(a, b)).status;
 
 /** A branch left by an earlier press whose pull request failed or was closed is moved, never refused (422). */
 async function setBranch(branch: string, sha: string) {
@@ -69,9 +75,16 @@ async function openUpdate(ctx: PmContext, to: string): Promise<string> {
     return `#web-pm: skills Update for ${short}: our copy already matches`;
   }
   // Nor takes the copy back to before its pin.
-  if ((await standing(copy.commit, to)) === 'behind') {
+  const fromPin = await compare(copy.commit, to);
+  if (fromPin.status === 'behind') {
     await ctx.say(SKILLS_REPLY.older(copy.commit));
     return `#web-pm: skills Update for ${short}: older than our pin ${copy.commit.slice(0, 7)}, so nothing opened`;
+  }
+  // #1176: a symlink, an executable or any file but a plain .md or .yaml never lands.
+  const refused = refusedChanges(diff);
+  if (refused.length) {
+    await ctx.say(SKILLS_REPLY.refused(refused));
+    return `#web-pm: skills Update for ${short}: refused, nothing opened: ${refused.map((r) => `${r.path} (${r.why})`).join(', ')}`;
   }
   const plan = updatePlan({ diff, from: copy.commit, to, upstreamMd: copy.upstreamMd, skillsTs: await readOurs(SKILLS_TS, 'main') });
   const head = (await api<{ object: { sha: string } }>('/git/ref/heads/main')).object.sha;
@@ -84,7 +97,7 @@ async function openUpdate(ctx: PmContext, to: string): Promise<string> {
   const tree = await post<{ sha: string }>('/git/trees', { base_tree: baseTree, tree: plan.tree });
   const commit = await post<{ sha: string }>('/git/commits', { message: plan.message, tree: tree.sha, parents: [head] });
   await setBranch(plan.branch, commit.sha);
-  const pr = await post<{ number: number; node_id: string }>('/pulls', { title: plan.title, head: plan.branch, base: 'main', body: updatePrBody({ diff, from: copy.commit, to, name: ctx.person.name }) });
+  const pr = await post<{ number: number; node_id: string }>('/pulls', { title: plan.title, head: plan.branch, base: 'main', body: updatePrBody({ diff, from: copy.commit, to, name: ctx.person.name, lines: lineCountsOf(fromPin) }) });
   // Merges once every check is green and the Project Manager has approved; a refusal is a notice, as the Developer's Report job's.
   try {
     const r = await post<{ errors?: { message: string }[] }>('https://api.github.com/graphql', {

@@ -179,7 +179,7 @@ export interface LeaverRequest {
   body: string;
 }
 
-/** A leaver's open requests: chesamel-bot's open `slack-request` records whose Requester is them (Q32: they pass to the Project Manager). */
+/** A leaver's open requests: the open `slack-request` records `bot` opened (chesamel-records since #1247) whose Requester is them (Q32: they pass to the Project Manager). */
 export function leaverRequests(issues: OpenIssue[], leaver: string, bot: string): LeaverRequest[] {
   const out: LeaverRequest[] = [];
   for (const i of issues) {

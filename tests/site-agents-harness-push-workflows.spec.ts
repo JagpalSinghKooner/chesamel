@@ -95,9 +95,10 @@ test('the stop comment names an added trigger', () => {
   expect(why).toContain('Nothing is pushed');
 });
 
-test('pull_request_target and workflow_dispatch only files are ignored', () => {
+// #1187: a new write grant is refused whatever the file's triggers.
+test('pull_request_target and workflow_dispatch only files are refused for a new write grant too (#1187)', () => {
   for (const on of ['on:\n  pull_request_target:\n', 'on:\n  workflow_dispatch:\n', 'on: [pull_request_target, workflow_dispatch, repository_dispatch]\n']) {
-    expect(newWriteGrants({ path: P, branch: wf(on, '  contents: write\n'), main: null }), on).toBeNull();
+    expect(newWriteGrants({ path: P, branch: wf(on, '  contents: write\n'), main: null }), on).toEqual({ path: P, grants: ['contents'] });
   }
 });
 
@@ -231,7 +232,8 @@ test.describe('reading the bundle’s workflows', () => {
     const work = clone('work');
     git(work, 'checkout', '-qb', '651-x');
     commit(work, '.github/workflows/ci.yml', wf(PR, '  contents: read\n  actions: read\n'));
-    commit(work, '.github/workflows/dispatch.yml', wf('on: workflow_dispatch\n', '  issues: write\n  contents: write\n'));
+    // #1187: a new grant counts whatever the trigger, so dispatch.yml keeps main's.
+    commit(work, '.github/workflows/dispatch.yml', wf('on: workflow_dispatch\n', '  issues: write\n  contents: read\n'));
     commit(work, 'README.md', 'x\n');
     expect(workflowRefusals(bundleWorkflowFiles('651-x', bundleOf(work), clone('push')))).toEqual([]);
   });

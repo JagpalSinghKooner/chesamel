@@ -26,7 +26,8 @@ import { appendFileSync, existsSync, readFileSync } from 'node:fs';
 import { NEEDS_HUMAN, PROJECT_MANAGER, prRole, roleWorkflow, ticketOf, whichCap } from './engine.ts';
 import { postToSlack } from './slack.ts';
 import { parseChannels, parseRequest } from './slack-intake.ts';
-import { pmListOf, postPmItem } from './slack-pm.ts';
+import { pmChannelOf, pmListOf, postPmItem } from './slack-pm.ts';
+import { replaceOlder } from './slack-pm-buttons.ts';
 import { COORDINATOR_TIMEOUT_MINUTES, parseOutput } from './coordinator-rules.ts';
 import { MAX_PR_SEND_BACKS, PREVIEW_REPLY, PR_MARK, SEND_BACK_PREFIX, isSlackRequest, prSendBackAllowed, previewMessage, quietText, sendBackComment } from './slack-approval.ts';
 import { changeOf, pmWait, strictOf } from './slack-approved.ts';
@@ -124,10 +125,15 @@ async function main() {
     // #865 (decision 16): a change that also waits for the Project Manager is put to them in #web-pm,
     // with Approve for their own press, which since #1046 counts for their list too.
     const list = pmListOf(pull.body, listFiles);
-    if (waits.pm.needed || list)
-      await postPmItem(parseChannels(readFileSync('.github/policy/channels.json', 'utf8')), { kind: 'pr-waiting', number: pr, pr: true, title: issue.title, repo: process.env.GITHUB_REPOSITORY ?? '', approveSha: head, ...(list ? { list } : {}) }, env('SLACK_BOT_TOKEN')).catch(
-        (e: Error) => console.log(`::warning::#${pr}: couldn't post in #web-pm: ${e.message}`),
+    if (waits.pm.needed || list) {
+      const channels = parseChannels(readFileSync('.github/policy/channels.json', 'utf8'));
+      const posted = await postPmItem(channels, { kind: 'pr-waiting', number: pr, pr: true, title: issue.title, repo: process.env.GITHUB_REPOSITORY ?? '', approveSha: head, ...(list ? { list } : {}) }, env('SLACK_BOT_TOKEN')).then(
+        () => true,
+        (e: Error) => (console.log(`::warning::#${pr}: couldn't post in #web-pm: ${e.message}`), false),
       );
+      // #1219 (decision 2): the older heads' items lose their Approve once this head's is posted.
+      if (posted) for (const line of await replaceOlder({ channel: pmChannelOf(channels)?.id ?? '', number: pr, sha: head, token: env('SLACK_BOT_TOKEN') })) console.log(line);
+    }
     return console.log(`#${pr}: match, Preview of ${head.slice(0, 7)} posted in #${parent.number}'s thread`);
   }
 

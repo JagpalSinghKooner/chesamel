@@ -142,7 +142,7 @@ test('workflows: the forwarder and dispatcher run no pull request code, and only
   expect(disp.match(/environment: agents/g)).toHaveLength(3);
   const jobs = parse(disp).jobs as Record<string, { environment?: string }>;
   expect(Object.keys(jobs).filter((j) => jobs[j].environment === 'agents')).toEqual(['after-merge', 'slack-due', 'slack']);
-  // #920: the slack job mints chesamel-bot's token too, to open the slack-request record.
+  // #920: the slack job mints chesamel-bot's token too, for its comments, labels and dispatches (since #1247 chesamel-records opens the slack-request record).
   expect(disp.match(/secrets\.[A-Z_]+/g)).toEqual([
     'secrets.CHESAMEL_BOT_APP_ID',
     'secrets.CHESAMEL_BOT_PRIVATE_KEY',

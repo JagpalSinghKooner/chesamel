@@ -1,7 +1,8 @@
 // Undo one live change from #web-pm (#970, ADR-0016 decisions 33 and 34, Q14,
 // Q17, Pre-settled on #970): the rules and words, plain logic with no network.
 // The network side is slack-undo-run.ts; the undo ticket's marker, which the
-// `Policy check` reads too, is .github/policy/slack-undo.ts.
+// `Policy check` reads too, is .github/policy/slack-undo.ts (its copy here,
+// slack-undo-mark.ts, #1248).
 //
 // 1. Once production passed on a Slack request's change, slack-live.ts posts
 //    an "It's live" item in #web-pm (liveItem(), kind `live`) carrying Undo.
@@ -22,7 +23,7 @@
 //
 // The whole-site rollback stays for a red production check only (Q17).
 
-import { undoMark, type Undo } from '../policy/slack-undo.ts';
+import { undoMark, type Undo } from './slack-undo-mark.ts';
 import { RECORDS_LOGIN } from './slack-approved.ts';
 import type { PmItem } from './slack-pm.ts';
 import { ghSafe } from './slack-summary.ts';

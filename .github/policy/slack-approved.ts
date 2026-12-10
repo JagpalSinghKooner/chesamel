@@ -24,8 +24,6 @@
 
 /** The label on a Slack request's issue (engine.ts SLACK_REQUEST; this folder can't import it). */
 export const SLACK_REQUEST = 'slack-request';
-/** Who writes a Slack request's issue (engine.ts BOT). */
-export const BOT_LOGIN = 'chesamel-bot[bot]';
 /**
  * #1131 (the Project Manager, 9 Dec 2026: "Security is important"): who writes
  * every Slack record a check or job trusts as a person's press (approvals,
@@ -33,6 +31,7 @@ export const BOT_LOGIN = 'chesamel-bot[bot]';
  * event the Worker checked, holds this App's token (apps.ts RECORDS_TOKENS), so
  * no Role and no model step can post as it. Every Role posts as chesamel-bot,
  * so chesamel-bot's copy of a record never counts. apps.ts RECORDS_LOGIN.
+ * Since #1247 it also opens every `slack-request` issue (isSlackRequest).
  */
 export const RECORDS_LOGIN = 'chesamel-records[bot]';
 
@@ -202,5 +201,9 @@ export function pmWait(o: { change: ChangeKind | null; strict: readonly string[]
   return { needed: kinds.length > 0 || o.change === null, kinds };
 }
 
-/** A pull request's ticket belongs to a Slack request: its parent is a `slack-request` chesamel-bot wrote. */
-export const isSlackRequest = (parent: { labels: string[]; author: string } | null) => !!parent && parent.author === BOT_LOGIN && parent.labels.includes(SLACK_REQUEST);
+/**
+ * A pull request's ticket belongs to a Slack request: its parent is a
+ * `slack-request` chesamel-records opened (#1247, engine.ts
+ * SLACK_REQUEST_AUTHOR). One chesamel-bot opened never counts.
+ */
+export const isSlackRequest = (parent: { labels: string[]; author: string } | null) => !!parent && parent.author === RECORDS_LOGIN && parent.labels.includes(SLACK_REQUEST);

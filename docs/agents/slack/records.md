@@ -9,8 +9,8 @@ A press in Slack leaves a record on GitHub, and a check or a job later acts on i
 - `chesamel-records` has Issues and Pull requests write, and Metadata read. Its key is the secret pair `CHESAMEL_RECORDS_APP_ID` and `CHESAMEL_RECORDS_PRIVATE_KEY` in the `agents` environment, which only `main` may use.
 - One step reads the key: the `records` step of `dispatcher.yml`'s `slack` job (`RECORDS_TOKENS` in `.github/agents/apps.ts`).
 - That job runs only on a Slack event that the Worker checked with Slack's signature and sent as `chesamel-slack`. It runs no model.
-- The step hands the token only to `slack-receive.ts`, as `RECORDS_TOKEN`. `postRecord()` in `.github/agents/slack-records.ts` posts with it, and it posts records only, plus the undo note below. `openUndoTicket()` opens the undo ticket with it, and no other issue (#1248).
-- There is no fallback to `chesamel-bot`. Without the secrets, a press records nothing and the `slack` job fails, saying so.
+- The step hands the token only to `slack-receive.ts`, as `RECORDS_TOKEN`. Three functions in `.github/agents/slack-records.ts` use it: `postRecord()` posts records only, plus the undo note below; since #1247 `openRequest()` opens `slack-request` issues only (below); and since #1248 `openUndoTicket()` opens undo tickets only.
+- There is no fallback to `chesamel-bot`. Without the secrets, a press records nothing, a new Slack message opens no request, an Undo opens no ticket, and the `slack` job fails, saying so.
 
 ## The records, and who reads them
 
@@ -30,7 +30,7 @@ The `slack` job also writes what an Undo press opens (#970) with `chesamel-recor
 
 | Written | First line | Readers, each trusting only `chesamel-records` |
 | --- | --- | --- |
-| The undo ticket (an issue) | `<!-- slack-undo: pr=<n> sha=<sha> thread=<ts> -->` | `Policy check` (`slackUndo()` in `run.ts`), `tellUndone()`, `undoWaiting()`, through `trustedUndoOf()` in `.github/policy/slack-undo.ts` |
+| The undo ticket (an issue) | `<!-- slack-undo: pr=<n> sha=<sha> thread=<ts> -->` | `Policy check` (`slackUndo()` in `run.ts`), `tellUndone()`, `undoWaiting()`, through `trustedUndoOf()` in `.github/policy/slack-undo.ts` (its byte-for-byte copy `.github/agents/slack-undo-mark.ts` outside the `Policy check`) |
 | Its note on the merged pull request | `<!-- slack-undo-ticket: <n> -->` | `undoLive()`, through `undoTicketOf()` in `slack-undo.ts` |
 
 An undo ticket only `chesamel-records` opened still has to start and be built. So the dispatcher, the Role's context and the Reviewer's context trust it as if `chesamel-bot` wrote it (`isTrustedTicket()` in `engine.ts`). Nothing else `chesamel-records` writes is trusted that way, and its comments on a ticket never are.
@@ -53,14 +53,24 @@ Since #1179 (finding M13 of #1134), every record ends with one line naming the r
 - A record lives on the pull request or request the press named, and `chesamel-records` writes nowhere else. Text copied onto another pull request is written by whoever copied it, so it never counts.
 - A Lesson answer names its batch, and each Lesson pull request has its own batch.
 
-## Moved next, by #1199
+## The `slack-request` issue
 
-The Project Manager decided on 9 Dec 2026 ("C, then A", on #1131) that #1131 moves only the five press records above, and #1199 moves what the `slack` job itself writes. #1199 was split into three tickets; #1248 moved the undo ticket and its note (above). These two are left:
+Since #1247 (part 1 of #1199), the `slack` job opens each new Slack message's `slack-request` issue with `chesamel-records`' token: `openRequest()` in `.github/agents/slack-records.ts`, called by `intake()` in `slack-receive.ts`. It refuses a body that isn't a request's record (its `<!-- slack-request: … -->` marker), and, with no token, opens nothing and fails, as a press does.
 
-- **The `slack-request` issue** (#920, #1247): opening it, with every `isSlackRequest()` caller and the dispatcher's `intake` gate trusting only `chesamel-records`.
+- **Who counts:** only a `slack-request` that `chesamel-records` opened (`SLACK_REQUEST_AUTHOR` in `.github/agents/engine.ts`). One `chesamel-bot` opened starts no intake and counts nowhere.
+- **Who reads it:** the dispatcher's `intake` gate (`slackRequester()` and `coordinatorMode()`), every `isSlackRequest()` (in `slack-approval.ts` and both copies of `slack-approved.ts`), the Policy check's chain (`chainProblem()` in `.github/policy/slack-chain.ts`), and the Coordinator's context and apply.
+- **The `slack` job's other readers:** its record lookups, reminders, overlaps, the leaver hand-over, the progress replies and the `#web-pm` items.
+- **A Role ticket's context:** shows a `chesamel-records` request's body under `## Parent` (`isTrustedBody()` in `engine.ts`). `chesamel-records` still starts, labels and comments nothing that `isTrusted()` guards.
+- **Edits stay `chesamel-bot`'s:** comments, labels and the intake state edited on the issue after it opens, as decided below.
+- **Requests opened before #1247:** `chesamel-bot` opened them, so they no longer count. The Requester posts again for a new one.
+
+## Moved next, by #1249
+
+The Project Manager decided on 9 Dec 2026 ("C, then A", on #1131) that #1131 moves only the five press records above, and #1199 moves what the `slack` job itself writes. #1199 was split into three tickets: #1247 moved the `slack-request` issue and #1248 the undo ticket and its note (both above). One is left:
+
 - **Pause, resume and close** (#1047, #1249): a `chesamel-records` record for each press, for #1240 to read. Today they leave no record that is read back: the `slack` job opens or closes the issue itself. Since #1165 a `paused` issue also freezes merges, and `pause.yml` counts `chesamel-bot`'s close of it as the `#web-pm` resume until #1240.
 
-Until #1247 and #1249 merge, these stay `chesamel-bot`'s.
+Until #1249 merges, these stay `chesamel-bot`'s.
 
 ## Checked, and staying `chesamel-bot`'s
 
@@ -78,4 +88,4 @@ The Project Manager decided these stay `chesamel-bot`'s (9 Dec 2026, on #1131). 
 
 Records on open pull requests made before this change were posted as `chesamel-bot`, so they no longer count. The Project Manager, or the Requester, presses Approve again where one is needed. A Lesson pull request already open needs its Lessons answered again.
 
-Tests: `tests/site-agents-slack-records.spec.ts`, for the undo ticket and its note `tests/site-agents-slack-undo.spec.ts`, and, for the run and press line, `tests/site-agents-record-provenance.spec.ts`.
+Tests: `tests/site-agents-slack-records.spec.ts`; for the run and press line, `tests/site-agents-record-provenance.spec.ts`; for the `slack-request` issue, `tests/site-agents-slack-request-author.spec.ts`; for the undo ticket and its note, `tests/site-agents-slack-undo.spec.ts`.

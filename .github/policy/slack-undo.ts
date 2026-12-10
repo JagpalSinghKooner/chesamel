@@ -2,7 +2,10 @@
 // Q17): the marker on the first line of an undo ticket, which the `slack` job
 // opens as chesamel-records (#1248) when the Project Manager presses Undo on an
 // "It's live" item (.github/agents/slack-undo-run.ts). Plain logic, no network.
-// Kept in this folder, which policy.yml checks out alone, so run.ts can read it.
+// Kept byte-for-byte in two places (#1248, as slack-approved.ts, #978/#981):
+// .github/policy/slack-undo.ts, which policy.yml checks out alone, so run.ts
+// can read it, and .github/agents/slack-undo-mark.ts, which engine.ts imports,
+// so the many jobs that check out .github/agents alone still load it.
 //
 //   <!-- slack-undo: pr=<merged pull request> sha=<its merge commit> thread=<the item's ts in #web-pm> -->
 //

@@ -47,19 +47,22 @@
 
 import { appendFileSync, readFileSync } from "node:fs";
 import {
-  BOT,
   NEEDS_HUMAN,
   NEEDS_INFO,
   PARKED,
   PAUSED,
   PRODUCTION_RED,
   SLACK_REQUEST,
+  SLACK_REQUEST_AUTHOR,
   pausedBy,
   ticketOf,
 } from "./engine.ts";
 import { postToSlack } from "./slack.ts";
 import { recordButtons, takeButtonsOff } from "./slack-buttons.ts";
+import { sweepWebPmButtons } from "./slack-pm-buttons.ts";
+import { pmChannelOf } from "./slack-pm.ts";
 import {
+  parseChannels,
   parsePeople,
   parseRequest,
   personOf,
@@ -354,7 +357,8 @@ async function previewReminders(
 }
 
 for (const issue of [...open, ...closedLateWaiting]) {
-  if (issue.pull_request || issue.user?.login !== BOT) continue;
+  // #1247: a request counts only when chesamel-records opened it.
+  if (issue.pull_request || issue.user?.login !== SLACK_REQUEST_AUTHOR) continue;
   // #945: a closed one has no work left to remind on or run late; only its late change is timed.
   const closed = issue.state === "closed";
   const record = parseRequest(issue.body);
@@ -519,6 +523,24 @@ for (const issue of [...open, ...closedLateWaiting]) {
     `#${n}: closed after 5 days with no answer on ${what}`,
   );
 }
+
+// #1219: a #web-pm item's Approve comes off once its pull request merged or
+// closed, or a newer head's item replaced it (slack-pm-buttons.ts). This runs
+// on every dispatcher run, the one after a merge included. Never a failure.
+for (const line of await sweepWebPmButtons({
+  channel:
+    pmChannelOf(
+      parseChannels(readFileSync(".github/policy/channels.json", "utf8")),
+    )?.id ?? "",
+  token: slackToken,
+  stateOf: async (n) => {
+    const pull = await api<{ state: string; merged_at: string | null }>(
+      `/pulls/${n}`,
+    );
+    return pull.merged_at ? "merged" : pull.state === "open" ? "open" : "closed";
+  },
+}))
+  say(line);
 
 const summary = `## Slack requests due a reminder, a close or a running-late note (#923, #953, #967)\n\n${open.length} open \`${SLACK_REQUEST}\` records checked, and ${closedLateWaiting.length} closed with a late change waiting (#945).\n\n${lines.length ? lines.join("\n") : "Nothing due."}\n`;
 if (process.env.GITHUB_STEP_SUMMARY)

@@ -12,7 +12,7 @@
 // So a fooled model can only act inside its own request's sub-issues, and
 // Slack (#18, #19) later changes only the apply step.
 
-import { BOT, CHANGE_REQUEST, NEEDS_HUMAN, PROJECT_MANAGER, SLACK_REQUEST, parentDone } from './engine.ts';
+import { BOT, CHANGE_REQUEST, NEEDS_HUMAN, PROJECT_MANAGER, SLACK_REQUEST, SLACK_REQUEST_AUTHOR, parentDone } from './engine.ts';
 import { GREP_RULE } from './grep-rule.ts';
 import { blockedAnswerProblems } from './required-steps.ts';
 import { isAudience, type Audience } from './audience.ts';
@@ -110,8 +110,8 @@ export const PARKED_CHILD_NOTE = 'Parked (#634): a follow-up found while buildin
  * - no sub-issues yet: `split`, but only an open `change-request` the Project
  *   Manager wrote (a request by anyone else, or by chesamel-bot, starts nothing);
  *   or (#920, Q1 on #18, the one exception) `intake`, on an open
- *   `slack-request` chesamel-bot wrote whose marker's Slack user is in
- *   people.json (`slackRequester`, from slack-intake.ts listedRequester);
+ *   `slack-request` chesamel-records opened (#1247: never chesamel-bot's)
+ *   whose marker's Slack user is in people.json (`slackRequester`, from slack-intake.ts listedRequester);
  *   once its Request Summary is confirmed (`slackStage`, #922), `split`;
  * - every sub-issue closed: `check` (decision 35), an open `parked` one aside
  *   (#948, ADR-0016 decision 41: a parked follow-up never holds its parent);
@@ -128,17 +128,17 @@ export function coordinatorMode(
   issue: { author: string; labels: string[]; open: boolean; slackRequester?: boolean; slackStage?: string | null; slackJudge?: boolean; slackLate?: boolean; slackLateWaiting?: boolean },
   children: { open: boolean; parked?: boolean }[],
 ): Mode | null {
-  if (issue.open && issue.author === BOT && issue.labels.includes(SLACK_REQUEST) && issue.slackRequester === true) {
+  if (issue.open && issue.author === SLACK_REQUEST_AUTHOR && issue.labels.includes(SLACK_REQUEST) && issue.slackRequester === true) {
     if (issue.slackJudge && issue.slackStage !== 'cancelled' && issue.slackStage !== 'expired') return 'intake';
     if (issue.slackLate && issue.slackStage === 'confirmed') return 'split';
     if (issue.slackLate && ['question', 'pm-question', 'change', 'summary'].includes(issue.slackStage ?? '')) return 'intake';
   }
   // #945 (Q9 on #18): closed with its last Role ticket while a late change waits in Slack, the whole-request check waits for it (slack-due.ts starts it once the change is dropped).
-  if (!issue.open && issue.author === BOT && issue.labels.includes(SLACK_REQUEST) && issue.slackRequester === true && issue.slackLateWaiting) return null;
+  if (!issue.open && issue.author === SLACK_REQUEST_AUTHOR && issue.labels.includes(SLACK_REQUEST) && issue.slackRequester === true && issue.slackLateWaiting) return null;
   if (!children.length) {
     if (!issue.open) return null;
     if (issue.author === PROJECT_MANAGER && issue.labels.includes(CHANGE_REQUEST)) return 'split';
-    if (issue.author === BOT && issue.labels.includes(SLACK_REQUEST) && issue.slackRequester === true) {
+    if (issue.author === SLACK_REQUEST_AUTHOR && issue.labels.includes(SLACK_REQUEST) && issue.slackRequester === true) {
       // #922: a confirmed Request Summary is split into Role tickets; a cancelled request starts nothing.
       if (issue.slackStage === 'confirmed') return 'split';
       // #923: neither does one closed after 5 days with no answer (reopened by hand, it stays closed to the Coordinator).

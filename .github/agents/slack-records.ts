@@ -19,12 +19,17 @@
 // and lives on the pull request or request it is for, so a copy elsewhere is
 // chesamel-bot's, or names another head, and never counts.
 //
+// #1247 (#1199 part 1): the same token opens each new Slack message's
+// `slack-request` issue (openRequest), so its author is chesamel-records,
+// the only one the dispatcher's `intake` gate and every reader trust.
+//
 // No fallback: without chesamel-records' token (its secrets not yet in the
 // `agents` environment) a press records nothing and the job fails, saying so.
 
 import { fetchWithLimit } from './rate-limit.ts';
-import { RECORDS_LOGIN } from './slack-approved.ts';
-import { undoOf } from '../policy/slack-undo.ts';
+import { RECORDS_LOGIN, SLACK_REQUEST } from './slack-approved.ts';
+import { parseRequest } from './slack-intake.ts';
+import { undoOf } from './slack-undo-mark.ts';
 
 export { RECORDS_LOGIN };
 
@@ -48,6 +53,10 @@ const headers = (token: string) => ({ authorization: `Bearer ${token}`, accept: 
 /** The error when the `slack` job has no chesamel-records token. */
 export const NO_RECORDS_TOKEN =
   "No chesamel-records token (RECORDS_TOKEN): the App's secrets CHESAMEL_RECORDS_APP_ID and CHESAMEL_RECORDS_PRIVATE_KEY aren't in the `agents` environment yet, so this press is not recorded (#1131). chesamel-bot's copy would never count.";
+
+/** The error when the `slack` job has no chesamel-records token to open a request with (#1247). */
+export const NO_REQUEST_TOKEN =
+  "No chesamel-records token (RECORDS_TOKEN): the App's secrets CHESAMEL_RECORDS_APP_ID and CHESAMEL_RECORDS_PRIVATE_KEY aren't in the `agents` environment yet, so this Slack message's request is not opened (#1247). chesamel-bot's would start nothing.";
 
 type Fetch = (url: string, init: RequestInit) => Promise<Response>;
 
@@ -97,6 +106,30 @@ export function withRecordBy(body: string, by: Press & { run: string }): string 
 export function recordBy(body: string | null | undefined): (Press & { run: string }) | null {
   const m = (body ?? '').replace(/\r\n/g, '\n').trimEnd().split('\n').at(-1)?.match(RECORD_BY);
   return m ? { run: m[1], user: m[2], action: m[3] === 'none' ? null : m[3] } : null;
+}
+
+/**
+ * #1247 (#1199 part 1): opens a new Slack message's `slack-request` issue
+ * with chesamel-records' token, so the issue's author is SLACK_REQUEST_AUTHOR,
+ * the only one the dispatcher's `intake` gate and every reader trust. Refuses a
+ * body that isn't a request's record (its marker, slack-intake.ts
+ * requestBody), so the token opens nothing else, and refuses to run without
+ * the token: no fallback to chesamel-bot, whose request would start nothing.
+ */
+export async function openRequest(title: string, body: string, o: { token?: string; repo?: string; fetch?: Fetch } = {}): Promise<{ number: number }> {
+  const token = o.token ?? process.env.RECORDS_TOKEN ?? '';
+  const repo = o.repo ?? process.env.GITHUB_REPOSITORY ?? '';
+  if (!parseRequest(body) || !body.startsWith('<!-- slack-request: ')) throw new Error(`not a Slack request's record, so chesamel-records won't open it: ${JSON.stringify(body.split('\n')[0].slice(0, 200))}`);
+  if (!token) throw new Error(NO_REQUEST_TOKEN);
+  const res = await (o.fetch ?? fetchWithLimit)(`https://api.github.com/repos/${repo}/issues`, {
+    method: 'POST',
+    headers: { authorization: `Bearer ${token}`, accept: 'application/vnd.github+json', 'x-github-api-version': '2022-11-28' },
+    body: JSON.stringify({ title, body, labels: [SLACK_REQUEST] }),
+  });
+  if (!res.ok) throw new Error(`POST /issues as ${RECORDS_LOGIN}: ${res.status} ${await res.text()}`);
+  const issue = (await res.json()) as { number?: unknown };
+  if (!Number.isInteger(issue.number)) throw new Error(`POST /issues as ${RECORDS_LOGIN}: no issue number in the answer`);
+  return { number: issue.number as number };
 }
 
 /**

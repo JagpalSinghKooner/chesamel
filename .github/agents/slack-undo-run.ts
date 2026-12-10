@@ -15,7 +15,7 @@ import { isSlackRequest } from './slack-approval.ts';
 import { PM_ACTION, parseApproveValue, pmChannelOf, postPmItem } from './slack-pm.ts';
 import type { PmButton, PmCommand, PmContext, PmItemRef } from './slack-pm-receive.ts';
 import { UNDO_REPLY, isUndoCommand, liveItem, toldUndone, undoTicket, undoTicketOf, undoTicketRecord, undoneRecord } from './slack-undo.ts';
-import { trustedUndoOf } from '../policy/slack-undo.ts';
+import { trustedUndoOf } from './slack-undo-mark.ts';
 import { openUndoTicket, postRecord, pressOf } from './slack-records.ts';
 import { pmApprovedBy } from '../policy/slack-approved.ts';
 import type { PmItem } from './slack-pm.ts';

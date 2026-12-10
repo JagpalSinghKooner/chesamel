@@ -16,6 +16,7 @@ import { parseChannels, parsePeople, requestBody } from '../.github/agents/slack
 import { PM_ACTION, PM_EVENT_TYPE, approveValue, pmItemMessage, pmItemOf } from '../.github/agents/slack-pm.ts';
 import { isUndoCommand, liveItem, undoTicket, UNDO_TICKET_MARK, UNDONE_MARK, UNDO_REPLY } from '../.github/agents/slack-undo.ts';
 import { trustedUndoOf, undoMark, undoOf } from '../.github/policy/slack-undo.ts';
+import { trustedUndoOf as agentsTrustedUndoOf } from '../.github/agents/slack-undo-mark.ts';
 import { NO_RECORDS_TOKEN, openUndoTicket, postRecord, recordBy } from '../.github/agents/slack-records.ts';
 import { isTrustedTicket, notFrontier } from '../.github/agents/engine.ts';
 import { undoTicketOf, undoTicketRecord } from '../.github/agents/slack-undo.ts';
@@ -71,6 +72,15 @@ test.describe('#1248: the undo ticket and its note are chesamel-records\'', () =
     for (const author of [BOT, PROJECT_MANAGER, 'someone', '', null]) expect(trustedUndoOf({ author, body }), String(author)).toBeNull();
     expect(trustedUndoOf({ author: RECORDS, body: 'No marker' })).toBeNull();
     expect(trustedUndoOf(null)).toBeNull();
+  });
+
+  test("the agents folder's copy of the marker is byte-for-byte the Policy check's, and no agents file reaches into .github/policy for it", () => {
+    // Many jobs check out .github/agents alone, and engine.ts loads the copy (#981).
+    expect(readFileSync('.github/agents/slack-undo-mark.ts', 'utf8')).toBe(readFileSync('.github/policy/slack-undo.ts', 'utf8'));
+    expect(agentsTrustedUndoOf({ author: RECORDS, body })).toEqual(trustedUndoOf({ author: RECORDS, body }));
+    for (const f of ['engine.ts', 'slack-records.ts', 'slack-undo.ts', 'slack-undo-run.ts']) {
+      expect(readFileSync(`.github/agents/${f}`, 'utf8'), f).not.toContain('../policy/slack-undo.ts');
+    }
   });
 
   test('its note counts only from chesamel-records', () => {
@@ -291,7 +301,7 @@ const ticket61 = { number: 61, title: 'Footer links', state: 'closed', user: { l
 const undoRoutes = (over: { pull?: Record<string, unknown>; comments?: unknown[]; ticket?: unknown } = {}): Route[] => [
   { match: '/issues/77/comments', body: over.comments ?? [] },
   { match: '/pulls/77', body: merged(over.pull) },
-  { match: '/issues/61/parent', body: { number: 40, user: { login: BOT }, labels: [{ name: 'slack-request' }], body: '' } },
+  { match: '/issues/61/parent', body: { number: 40, user: { login: 'chesamel-records[bot]' }, labels: [{ name: 'slack-request' }], body: '' } },
   { match: '/issues/61', body: over.ticket ?? ticket61 },
   { match: '/issues/130/labels', method: 'POST', body: [] },
   { match: '/issues', method: 'POST', body: { number: 130 } },
@@ -417,7 +427,7 @@ test.describe("slack-live.ts: It's live in #web-pm with Undo, then Undone, now l
     runScript('slack-live.ts', [{ match: '/commits?sha=', body: [{ sha: MERGED }] }, { match: `/commits/${MERGED}/pulls`, body: pulls }, ...routes], { SHA: MERGED, RUN_URL: 'https://run', GITHUB_EVENT_NAME: 'push' });
 
   const REQUEST_THREAD = '1765000000.000100';
-  const slackRequest = { number: 40, title: 'R', state: 'open', user: { login: BOT }, labels: [{ name: 'slack-request' }], body: requestBody({ channel: REQ, thread: REQUEST_THREAD, user: PM, name: PM_NAME, files: [], first: { channel: REQ, thread: REQUEST_THREAD }, words: 'Fix the footer' } as Parameters<typeof requestBody>[0], channels) };
+  const slackRequest = { number: 40, title: 'R', state: 'open', user: { login: 'chesamel-records[bot]' }, labels: [{ name: 'slack-request' }], body: requestBody({ channel: REQ, thread: REQUEST_THREAD, user: PM, name: PM_NAME, files: [], first: { channel: REQ, thread: REQUEST_THREAD }, words: 'Fix the footer' } as Parameters<typeof requestBody>[0], channels) };
 
   test("a Slack request's change gets its thread note and one #web-pm item with Undo", () => {
     const r = live([merged()], [
