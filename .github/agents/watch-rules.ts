@@ -25,7 +25,7 @@
 // apply job checks each against GitHub before acting.
 
 // #920: isRequest() counts a slack-request as a request too, so the watch never closes, merges or gates one.
-import { AGENT_PR, BOT, IN_PROGRESS, isRequest, NEEDS_HUMAN, NEEDS_INFO, PARKED, PROJECT_MANAGER, isTrusted, roleOf, roleTitle, roleWorkflow, ticketOf } from './engine.ts';
+import { AGENT_PR, AWAITING_PM, BOT, IN_PROGRESS, isRequest, NEEDS_HUMAN, NEEDS_INFO, PARKED, PROJECT_MANAGER, isTrusted, roleOf, roleTitle, roleWorkflow, ticketOf } from './engine.ts';
 import { quietAllMentions } from './coordinator-rules.ts';
 
 export const WATCH_FAILED = 'watch-failed';
@@ -130,6 +130,8 @@ export type StallVerdict = { stalled: false; why: string } | { stalled: true; wh
  * added or its last Role run ended.
  */
 export function stallVerdict(t: StallFacts, now: Date): StallVerdict {
+  // #1225 decision 5: its pull request waits only for the Project Manager, never a stall.
+  if (t.labels.includes(AWAITING_PM)) return { stalled: false, why: `${AWAITING_PM}: its pull request waits only for the Project Manager (#1225)` };
   if (!t.labels.includes(IN_PROGRESS)) return { stalled: false, why: `not ${IN_PROGRESS}` };
   if (t.labels.includes(NEEDS_INFO) || t.labels.includes(NEEDS_HUMAN)) return { stalled: false, why: 'waiting on the Project Manager' };
   if (t.openPull) return { stalled: false, why: 'its pull request is open' };
@@ -367,6 +369,8 @@ export function duplicateSkip(d: Duplicate, close: IssueFacts | undefined, keep:
   const p = ticketProblem(close, d.close) ?? ticketProblem(keep, d.keep);
   if (p) return p;
   if (close!.labels.includes(IN_PROGRESS)) return `#${d.close} is in progress`;
+  // #1225: its pull request waits for the Project Manager, as good as in progress.
+  if (close!.labels.includes(AWAITING_PM)) return `#${d.close} is ${AWAITING_PM}`;
   if (isRequest(close!.labels)) return `#${d.close} is a change request`;
   const keeper = keeperOf(close!, keep!);
   if (keeper !== d.keep) return `#${keeper} is the one to keep (${close!.pmComments || keep!.pmComments ? "it holds the Project Manager's answers" : 'the older'})`;
@@ -425,6 +429,7 @@ export function circleSkip(c: Circle, factsOf: (n: number) => IssueFacts | undef
   for (const m of c.merge) {
     const f = factsOf(m.ticket)!;
     if (f.labels.includes(IN_PROGRESS)) return `#${m.ticket} is in progress`;
+    if (f.labels.includes(AWAITING_PM)) return `#${m.ticket} is ${AWAITING_PM} (#1225)`;
     if (isRequest(f.labels)) return `#${m.ticket} is a change request`;
   }
   const keeper = keeperOfAll(list);

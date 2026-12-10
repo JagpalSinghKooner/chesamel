@@ -7,8 +7,10 @@
 //   production-superseded.ts .github/workflows/production-check.yml  decides a run whose deploy never went green (#292)
 //
 // The page check itself is tests/production.spec.ts, run against production:
-// smoke.spec.ts's checks (status 200, a visible h1, no console error), except
-// that a slow `load` doesn't fail a page, and every page carries a
+// smoke.spec.ts's checks (status 200, a visible h1, no uncaught exception),
+// except that a console error fails a page only when it comes from the site's
+// own origin, so an off-site script's is ignored (#1184,
+// tests/production-console.ts), a slow `load` doesn't fail a page, and every page carries a
 // cache-busting `check` query (checkUrl(), #216).
 // While production is held (.github/policy/hold.ts: a `production-red` issue
 // is open, or closed before a production check passed on main's head, #218),
@@ -280,7 +282,7 @@ export function redReport(input: RedInput): { title: string; body: string } {
     '',
     rollbackLine(input.rollback),
     '',
-    `**Failing pages** (status 200, a visible h1, no console error):`,
+    `**Failing pages** (status 200, a visible h1, no uncaught exception, no console error from the site's own origin):`,
     pages,
     '',
     "**While this issue is open,** the dispatcher starts no ticket and the `Policy check` holds every pull request but yours, so your fix can merge. Closing it lifts both and re-runs the held checks once a production check has passed on main's newest commit; closed before that, the hold stays until one does (ADR-0010 decision 7, #218).",

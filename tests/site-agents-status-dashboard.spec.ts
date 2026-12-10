@@ -4,7 +4,7 @@ import { body, inFlight, knownSince, needsYou, parked, sections, sinceKey, type 
 
 // #636 (ADR-0013, Q18): the status issue as the Project Manager's one
 // dashboard. Needs you by priority, then oldest first; a Parked section; In
-// flight split into the Site lane (3 slots) and the Harness lane (1 slot); a
+// flight split into the Site lane (3 slots) and the Harness lane (3 slots, #1250); a
 // possible circle (#637) listed under Needs you.
 
 const NOW = '2026-12-07T12:00:00Z';
@@ -76,14 +76,14 @@ test.describe('status issue as the one dashboard (#636)', () => {
       ]),
     ).toBe(
       [
-        '## In flight (3 of 4)',
+        '## In flight (3 of 6)',
         '',
         '### Site lane (2 of 3)',
         '',
         '- #560 Join us disc: no pull request yet',
         '- #562 Our Team intro: no pull request yet',
         '',
-        '### Harness lane (1 of 1)',
+        '### Harness lane (1 of 3)',
         '',
         '- #636 Status dashboard: no pull request yet',
       ].join('\n'),
@@ -93,8 +93,8 @@ test.describe('status issue as the one dashboard (#636)', () => {
   test('In flight: an empty lane says so; a ticket without exactly one role counts in the Site lane, as the dispatcher counts it', () => {
     const text = inFlight([{ number: 9, title: 'No role', pr: null, labels: ['in-progress'] }]);
     expect(text).toContain('### Site lane (1 of 3)\n\n- #9 No role: no pull request yet');
-    expect(text).toContain('### Harness lane (0 of 1)\n\n_Nothing in flight._');
-    expect(inFlight([])).toBe(['## In flight (0 of 4)', '', '### Site lane (0 of 3)', '', '_Nothing in flight._', '', '### Harness lane (0 of 1)', '', '_Nothing in flight._'].join('\n'));
+    expect(text).toContain('### Harness lane (0 of 3)\n\n_Nothing in flight._');
+    expect(inFlight([])).toBe(['## In flight (0 of 6)', '', '### Site lane (0 of 3)', '', '_Nothing in flight._', '', '### Harness lane (0 of 3)', '', '_Nothing in flight._'].join('\n'));
   });
 
   test('the Parked section sits after Blocked and before Merged recently', () => {
