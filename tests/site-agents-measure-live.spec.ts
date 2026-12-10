@@ -103,6 +103,15 @@ test('args.mjs: flags, options, and only our own sites', () => {
 });
 
 test('text.mjs: words never run together, loose text keeps its place, hidden text is marked', async ({ page }) => {
+  // #1262: the fixture's image addresses name live, and setContent waits for
+  // every image to load, so a slow or blocking chesamel.com failed this test.
+  // Nothing leaves the runner: every request outside the page gets an empty 404
+  // at once. The image's address, not its bytes, is what extractText reads.
+  const offPage: string[] = [];
+  await page.route(/^https?:\/\//, (route) => {
+    offPage.push(route.request().url());
+    return route.fulfill({ status: 404, body: '' });
+  });
   await page.setContent(`<!doctype html><body>
     <h2>We build<br>brands</h2>
     <div class="elementor-text">Loose text in a div.</div>
@@ -125,4 +134,6 @@ test('text.mjs: words never run together, loose text keeps its place, hidden tex
     'IMG https://chesamel.com/wp-content/uploads/2024/05/a.png alt="A team photo"',
     'IMG https://chesamel.com/b.png alt=(no alt attribute)',
   ]);
+  // The one network image was answered here, never by live.
+  expect(offPage).toEqual(['https://chesamel.com/b.png']);
 });
