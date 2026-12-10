@@ -20,7 +20,7 @@
 // them on fixtures. Used by coordinator-context.ts, coordinator-rules.ts and
 // coordinator-apply.ts.
 
-import { BOT, SLACK_REQUEST } from './engine.ts';
+import { SLACK_REQUEST, SLACK_REQUEST_AUTHOR } from './engine.ts';
 import { ITEMS_MAX, SETTLED_MAX, ghSafe, slackSafe, type IntakeState } from './slack-summary.ts';
 import { latePlan, type LateChild } from './slack-split.ts';
 
@@ -91,11 +91,11 @@ export interface OtherRequest {
   children: LateChild[];
 }
 
-/** Why another request can't be an overlap at all, or null when it can: open, a confirmed Slack request chesamel-bot wrote, and not this one. */
+/** Why another request can't be an overlap at all, or null when it can: open, a confirmed Slack request chesamel-records opened (#1247), and not this one. */
 export function overlapIneligible(other: OtherRequest, self: number): string | null {
   if (other.number === self) return 'it is this request';
   if (!other.open) return 'it is closed';
-  if (other.author !== BOT || !other.labels.includes(SLACK_REQUEST) || !other.user) return `it isn't a Slack request ${BOT} wrote`;
+  if (other.author !== SLACK_REQUEST_AUTHOR || !other.labels.includes(SLACK_REQUEST) || !other.user) return `it isn't a Slack request ${SLACK_REQUEST_AUTHOR} wrote`;
   if (other.stage !== 'confirmed') return "its Request Summary isn't confirmed yet";
   return null;
 }

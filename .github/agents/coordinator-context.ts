@@ -11,7 +11,7 @@
 
 import { readFileSync } from 'node:fs';
 import { writeContext } from './context-parts.ts';
-import { BOT, PARKED, PROJECT_MANAGER, isTrusted, roleOf, ticketOf } from './engine.ts';
+import { BOT, PARKED, PROJECT_MANAGER, SLACK_REQUEST_AUTHOR, isTrusted, isTrustedBody, roleOf, ticketOf } from './engine.ts';
 import { CHANGE_REQUEST, MAX_SEND_BACKS, PARKED_CHILD_NOTE, PREVIEW, SLACK_REQUEST, type Mode } from './coordinator-rules.ts';
 import { STRICTEST_FIRST, channelById, listedRequester, parseChannels, parsePeople, parseRequest } from './slack-intake.ts';
 import { ROUNDS_CAP, parseState } from './slack-summary.ts';
@@ -33,15 +33,16 @@ const showComments = (cs: Comment[], depth = '###') => cs.map((c) => `${depth} $
 const issue = await api<Issue>(`/issues/${ticket}`);
 const author = issue.user?.login ?? '';
 // A split needs the Project Manager's own request (#79); a check runs on any trusted split parent (decision 35).
-// #920: an intake needs chesamel-bot's slack-request record for someone in people.json (Q1 on #18).
+// #920: an intake needs a slack-request record for someone in people.json (Q1 on #18),
+// opened by chesamel-records (#1247, SLACK_REQUEST_AUTHOR): one chesamel-bot opened starts nothing.
 // #922: so does the split of a Slack request, once its Request Summary is confirmed.
-const slack = labels(issue).includes(SLACK_REQUEST) && author === BOT && mode !== 'check';
+const slack = labels(issue).includes(SLACK_REQUEST) && author === SLACK_REQUEST_AUTHOR && mode !== 'check';
 if (mode === 'split' && author !== PROJECT_MANAGER && !slack) throw new Error(`#${ticket}'s body was written by ${author}: not started`);
-if (mode === 'check' && !isTrusted(author)) throw new Error(`#${ticket}'s body was written by ${author}: not started`);
+if (mode === 'check' && !isTrustedBody({ author, labels: labels(issue) })) throw new Error(`#${ticket}'s body was written by ${author}: not started`);
 const people = slack || mode === 'intake' ? parsePeople(readFileSync('.github/policy/people.json', 'utf8')) : [];
 const channels = slack || mode === 'intake' ? parseChannels(readFileSync('.github/policy/channels.json', 'utf8')) : [];
-const requester = slack || mode === 'intake' ? listedRequester({ author, labels: labels(issue), body: issue.body }, people, BOT) : null;
-if ((slack || mode === 'intake') && !requester) throw new Error(`#${ticket} isn't a ${SLACK_REQUEST} record by ${BOT} for someone in people.json: not started`);
+const requester = slack || mode === 'intake' ? listedRequester({ author, labels: labels(issue), body: issue.body }, people, SLACK_REQUEST_AUTHOR) : null;
+if ((slack || mode === 'intake') && !requester) throw new Error(`#${ticket} isn't a ${SLACK_REQUEST} record by ${SLACK_REQUEST_AUTHOR} for someone in people.json: not started`);
 if (mode === 'split' && slack && parseState(issue.body)?.stage !== 'confirmed') throw new Error(`#${ticket}'s Request Summary isn't confirmed: not split (#922)`);
 
 const comments = await trustedComments(ticket);
@@ -110,7 +111,7 @@ if (lateChildren.length) {
 if (mode === 'split' && slack) {
   const others: ListedRequest[] = [];
   for (const o of await all<Issue>(`/issues?labels=${SLACK_REQUEST}&state=open`, 200)) {
-    const r = o.number !== ticket && o.user?.login === BOT ? parseRequest(o.body) : null;
+    const r = o.number !== ticket && o.user?.login === SLACK_REQUEST_AUTHOR ? parseRequest(o.body) : null;
     const s = r ? parseState(o.body) : null;
     if (!r || s?.stage !== 'confirmed') continue;
     const kids = await all<Issue>(`/issues/${o.number}/sub_issues`, 100);

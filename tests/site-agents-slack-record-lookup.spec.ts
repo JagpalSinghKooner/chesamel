@@ -31,12 +31,12 @@ test.describe('#929: a narrower lookup for a Slack request record', () => {
     expect(fn('openRecords')).toContain('`/issues?state=open&labels=${SLACK_REQUEST}`');
   });
 
-  test('closed records come from one search, kept only when chesamel-bot wrote them and they are closed', () => {
+  test('closed records come from one search, kept only when chesamel-records opened them (#1247) and they are closed', () => {
     const closed = fn('closedRecordsAt');
     expect(closed).toContain('closedRecordQuery(repo, ts)');
     expect(closed).toContain('/search/issues?q=${encodeURIComponent(q)}&per_page=100');
     expect(closed).toMatch(/ours\(i\) && i\.state === 'closed'/);
-    expect(src).toMatch(/const ours = \(i: Issue\) => !i\.pull_request && i\.user\?\.login === BOT;/);
+    expect(src).toMatch(/const ours = \(i: Issue\) => !i\.pull_request && i\.user\?\.login === SLACK_REQUEST_AUTHOR;/);
   });
 
   test("the last closed records are read first, one page, so one the search hasn't indexed yet is still found", () => {

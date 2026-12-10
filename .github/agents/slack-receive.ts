@@ -3,7 +3,8 @@
 // (slack-rules.ts), records it in the run summary, then (slack-intake.ts):
 //
 // - a new top-level message in a Request Channel (channels.json) from someone
-//   in people.json: opens one `slack-request` issue as chesamel-bot, with the
+//   in people.json: opens one `slack-request` issue as chesamel-records
+//   (#1247, slack-records.ts openRequest), with the
 //   marker, the first name and the words (Q1 on #18), unless that message
 //   already has one, and sends kind `request` for it, so the dispatcher's
 //   `event` job starts the Coordinator's `intake`. No reply here: the
@@ -80,7 +81,7 @@
 //   GITHUB_EVENT_PATH=event.json GITHUB_TOKEN=… RECORDS_TOKEN=… GITHUB_REPOSITORY=owner/repo SLACK_BOT_TOKEN=… node .github/agents/slack-receive.ts
 
 import { appendFileSync, readFileSync } from 'node:fs';
-import { BOT, NEEDS_HUMAN, NEEDS_INFO, PROJECT_MANAGER, SLACK_REQUEST, ticketOf } from './engine.ts';
+import { BOT, NEEDS_HUMAN, NEEDS_INFO, PROJECT_MANAGER, SLACK_REQUEST, SLACK_REQUEST_AUTHOR, ticketOf } from './engine.ts';
 import { pendingRequesterQuestion } from './audience-github.ts';
 import { downloadFile, fileInfo, postPrivately, postToSlack } from './slack.ts';
 import { takeButtonsOff } from './slack-buttons.ts';
@@ -101,7 +102,7 @@ import {
   previewStep,
 } from './slack-approval.ts';
 import { RECORDS_LOGIN, approvalRecord, approvedBy, changeOf, pmApprovedBy, pmWait, strictOf } from './slack-approved.ts';
-import { postRecord, pressOf, type Press } from './slack-records.ts';
+import { openRequest, postRecord, pressOf, type Press } from './slack-records.ts';
 import { coordinatorRunInFlight, intakeNotStarted } from './coordinator-rules.ts';
 import { pmOnly, type ChangedFile } from '../policy/policy.ts';
 import { receivedReply, slackPayloadProblem, slackSummary, type SlackPayload } from './slack-rules.ts';
@@ -140,7 +141,8 @@ async function intake(p: SlackPayload): Promise<string> {
   const channels = parseChannels(readFileSync('.github/policy/channels.json', 'utf8'));
   const words = p.message.replace(/\r\n/g, '\n');
   const record = { channel: p.slack.channel, thread: p.slack.thread, user: person.slack, name: person.name, files: p.slack.files, first: { channel: p.slack.channel, thread: p.slack.thread }, words };
-  const issue = await post<Issue>('/issues', { title: requestTitle(record), body: requestBody(record, channels), labels: [SLACK_REQUEST] });
+  // #1247: opened with chesamel-records' token (openRequest), never chesamel-bot's, whose request would start nothing.
+  const issue = await openRequest(requestTitle(record), requestBody(record, channels));
   await dispatch({ kind: 'request', ticket: issue.number, actor: BOT, message: `#${issue.number}: a Slack request (#920)` });
   return `opened #${issue.number} (\`${SLACK_REQUEST}\`) and asked for the Coordinator's intake`;
 }
@@ -167,8 +169,8 @@ async function handover(issue: Issue, record: RequestRecord, state: IntakeState 
   return `#${n}: handed over by ${record.name} to ${step.to.name}, who now counts as the Requester (#963)`;
 }
 
-/** A record counts only when chesamel-bot wrote it (Q1 on #18), never a pull request. */
-const ours = (i: Issue) => !i.pull_request && i.user?.login === BOT;
+/** A record counts only when chesamel-records opened it (Q1 on #18, #1247), never a pull request. */
+const ours = (i: Issue) => !i.pull_request && i.user?.login === SLACK_REQUEST_AUTHOR;
 
 /** A record as GitHub lists it; a closed one says why it closed (slack-split.ts liveRequest reads it). */
 type RecordIssue = Issue & { state_reason?: string | null };
@@ -666,7 +668,8 @@ async function keepAttachments(n: number, files: string[], here: { channel: stri
       named.push({ name: c.name, url: attachmentUrl(process.env.GITHUB_SERVER_URL ?? 'https://github.com', repo, c.path) });
     } catch (e) {
       out.failed.push(c.name);
-      console.log(`::warning::#${n}: couldn't copy ${c.name}: ${(e as Error).message}`);
+      // #1182: the file's ID, never its name, in the public log.
+      console.log(`::warning::#${n}: couldn't copy Slack file ${c.id}: ${(e as Error).message}`);
     }
   }
   if (blobs.length) {

@@ -16,7 +16,7 @@
 
 import { appendFileSync, readFileSync } from 'node:fs';
 import { writeContext } from './context-parts.ts';
-import { BOT, PROJECT_MANAGER, isTrusted, roleOf, ticketOf } from './engine.ts';
+import { BOT, PROJECT_MANAGER, SLACK_REQUEST_AUTHOR, isTrusted, roleOf, ticketOf } from './engine.ts';
 import { MAX_PR_SEND_BACKS, isSlackRequest } from './slack-approval.ts';
 import { listedRequester, parsePeople } from './slack-intake.ts';
 import { all, api, labels, repo, HttpError, type Issue } from './github.ts';
@@ -43,9 +43,9 @@ const parent = await api<Issue>(`/issues/${ticket}/parent`).catch((e: HttpError)
   if (e.status === 404) return null;
   throw e;
 });
-if (!parent || !isSlackRequest({ labels: labels(parent), author: parent.user?.login ?? '' })) throw new Error(`#${ticket} isn't part of a slack-request by ${BOT}: not checked (#950)`);
+if (!parent || !isSlackRequest({ labels: labels(parent), author: parent.user?.login ?? '' })) throw new Error(`#${ticket} isn't part of a slack-request by ${SLACK_REQUEST_AUTHOR}: not checked (#950, #1247)`);
 const people = parsePeople(readFileSync('.github/policy/people.json', 'utf8'));
-if (!listedRequester({ author: parent.user?.login ?? '', labels: labels(parent), body: parent.body }, people, BOT)) throw new Error(`#${parent.number}'s Requester isn't in people.json: not checked`);
+if (!listedRequester({ author: parent.user?.login ?? '', labels: labels(parent), body: parent.body }, people, SLACK_REQUEST_AUTHOR)) throw new Error(`#${parent.number}'s Requester isn't in people.json: not checked`);
 
 // The commit's own Preview, as CI's URL parity and review-gate.ts read it.
 const jobToken = process.env.JOB_TOKEN ?? '';

@@ -232,7 +232,7 @@ test.describe('progress in the thread (status.yml)', () => {
   const CHANNELS = parseChannels(readFileSync('.github/policy/channels.json', 'utf8'));
   const channel = CHANNELS.find((c) => c.name === 'web-content')!.id;
   const record: RequestRecord = { channel, thread: '1765100000.000100', user: 'U0CQALB9XJM', name: 'Sam', files: [], first: { channel, thread: '1765100000.000100' }, words: 'Please change the hero' };
-  const request = { number: 40, title: 'x', labels: [SLACK_REQUEST, 'needs-human'], author: BOT, body: withState(requestBody(record, CHANNELS), { stage: 'confirmed', n: 1, items: ITEMS }), open: true };
+  const request = { number: 40, title: 'x', labels: [SLACK_REQUEST, 'needs-human'], author: 'chesamel-records[bot]', body: withState(requestBody(record, CHANNELS), { stage: 'confirmed', n: 1, items: ITEMS }), open: true };
 
   test('the second Needs changes\'s needs-human on the request isn\'t told twice', () => {
     const press = needsChangesPressComment({ pr: 77, sha: SHA, name: 'Sam', escalate: true, open: [77], pm: PROJECT_MANAGER });

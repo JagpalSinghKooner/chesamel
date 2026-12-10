@@ -35,7 +35,7 @@
 // No slot to free: a Coordinator run never takes one (Q61).
 
 import { existsSync, readFileSync } from 'node:fs';
-import { AWAITING_PM, BOT, IN_PROGRESS, NEEDS_HUMAN, NEEDS_INFO, PROJECT_MANAGER, READY, SLACK_REQUEST, whichCap } from './engine.ts';
+import { AWAITING_PM, BOT, IN_PROGRESS, NEEDS_HUMAN, NEEDS_INFO, PROJECT_MANAGER, READY, SLACK_REQUEST, SLACK_REQUEST_AUTHOR, whichCap } from './engine.ts';
 import { copyFiles, permalinkOf, postToSlack } from './slack.ts';
 import { recordButtons, takeButtonsOff } from './slack-buttons.ts';
 import { channelById, filesFailedText, intakePlan, movedText, parseChannels, parsePeople, parseRequest, personOf, requestBody, roundPlan, whyText, type Channel, type IntakeAnswer, type IntakePlan, type RequestRecord } from './slack-intake.ts';
@@ -213,9 +213,9 @@ async function main() {
 
   const children = await all<Full>(`/issues/${ticket}/sub_issues`, 100);
   // #922: a confirmed Slack request's split names each ticket's change kind.
-  const slack = mode === 'split' && parent.user?.login === BOT && labels(parent).includes(SLACK_REQUEST);
+  const slack = mode === 'split' && parent.user?.login === SLACK_REQUEST_AUTHOR && labels(parent).includes(SLACK_REQUEST);
   // #924: an intake judging a later reply says whether it is an addition.
-  const judging = mode === 'intake' && parent.user?.login === BOT && !!parseState(parent.body)?.judge;
+  const judging = mode === 'intake' && parent.user?.login === SLACK_REQUEST_AUTHOR && !!parseState(parent.body)?.judge;
   const parsed = parseOutput(readFileSync(file, 'utf8'), mode, children.map((c) => c.number), { slack, judging });
   if (!parsed.ok) return stop(`its answer didn't validate:\n\n${parsed.problems.map((p) => `- ${p}`).join('\n')}`);
   const { action, summary, tickets, related, audience } = parsed.output;
@@ -299,8 +299,9 @@ async function main() {
  * A refused Slack or GitHub call stops the run with needs-human, naming the error.
  */
 async function intake(issue: Full, answer: IntakeAnswer, text: string, children: Full[]) {
-  const record = issue.user?.login === BOT ? parseRequest(issue.body) : null;
-  if (!record) return stop(`#${ticket} isn't a \`${SLACK_REQUEST}\` record written by ${BOT}.`);
+  // #1247: only chesamel-records opens a request; one chesamel-bot opened is never taken in.
+  const record = issue.user?.login === SLACK_REQUEST_AUTHOR ? parseRequest(issue.body) : null;
+  if (!record) return stop(`#${ticket} isn't a \`${SLACK_REQUEST}\` record written by ${SLACK_REQUEST_AUTHOR}.`);
   if (issue.state !== 'open') return console.log(`#${ticket} is closed: nothing to take in`);
   const channels = parseChannels(readFileSync('.github/policy/channels.json', 'utf8'));
   const token = env('SLACK_BOT_TOKEN');
