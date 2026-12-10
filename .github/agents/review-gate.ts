@@ -37,7 +37,12 @@
 //   re-review of a head the fix left unchanged only when that head already
 //   has chesamel-bot's `Agent review` (unchangedReReview); else a normal review.
 //
-// Writes go, pr, sha, base, ticket, agent_pr, preview, docs_only, reasons, unchanged, ci_run, pages, pages_sha and pages_url to $GITHUB_OUTPUT.
+// - #1226: a run the sweep started with `missing_preview` (retry, rebase or
+//   report) says `missing-preview` with that `step`, unless the head has a
+//   `Cloudflare Pages` check by now; review.yml's `missing-preview` job (and,
+//   for `retry`, `preview-retry`) takes it.
+//
+// Writes go, step, pr, sha, base, ticket, agent_pr, preview, docs_only, reasons, unchanged, ci_run, pages, pages_sha and pages_url to $GITHUB_OUTPUT.
 
 import { appendFileSync, readFileSync } from 'node:fs';
 import { AGENT_PR, ticketOf } from './engine.ts';
@@ -45,7 +50,7 @@ import { isDocsOnly, type ChangedFile } from './docs-only.ts';
 import { all, api, post } from './github.ts';
 import { PREVIEW_DOWN, RETRY_PREVIEW, onlyPreviewTimedOut, previewBelow, previewTimedOut, toCommitInfo, type CfRun, type Job } from './preview-retry.ts';
 import { changedPaths, needsPreview } from './test-selection.ts';
-import { AGENT_REVIEW, BOT_APP, CLOUDFLARE_PAGES, REVIEWED_AUTHORS, alreadyRerunning, ciGreen, withoutPreview, couldNotRunPolicy, fromPolicySource, hasRealReview, policyAction, unchangedReReview, policyRunId, redReasons, shouldRetry, unreadablePolicyRun, type CheckRun } from './review-rules.ts';
+import { AGENT_REVIEW, BOT_APP, CLOUDFLARE_PAGES, MISSING_PREVIEW, REVIEWED_AUTHORS, alreadyRerunning, isMissingStep, ciGreen, withoutPreview, couldNotRunPolicy, fromPolicySource, hasRealReview, policyAction, unchangedReReview, policyRunId, redReasons, shouldRetry, unreadablePolicyRun, type CheckRun } from './review-rules.ts';
 
 interface Pull {
   number: number;
@@ -89,6 +94,25 @@ async function main() {
   if (pr.head.repo?.full_name !== process.env.GITHUB_REPOSITORY) return say(`#${number} comes from a fork`);
   if (!(REVIEWED_AUTHORS as readonly string[]).includes(author)) return say(`#${number} was opened by ${author}: not reviewed (Q1)`);
   if (pr.head.sha !== sha) return say(`#${number} has moved on from ${sha.slice(0, 7)}; the newer head gets its own review`);
+
+  // #1226: the sweep found no `Cloudflare Pages` check on the head 30 minutes after CI finished, and asks for the
+  // next step. A check posted since ends it; otherwise the `missing-preview` job (and, for `retry`, `preview-retry`)
+  // takes it. Never a review, never a CI re-run.
+  const step = manual ? String(event.inputs?.missing_preview ?? '') : '';
+  if (step) {
+    if (!isMissingStep(step)) return say(`#${number}: unknown missing-Preview step "${step.slice(0, 40)}"`);
+    const cf = await api<{ check_runs: unknown[] }>(`/commits/${sha}/check-runs?check_name=${encodeURIComponent(CLOUDFLARE_PAGES)}&filter=all&per_page=20`);
+    if (cf.check_runs.length) return say(`#${number} at ${sha.slice(0, 7)} has a \`Cloudflare Pages\` check now: no missing-Preview step (#1226)`);
+    Object.assign(out, {
+      go: MISSING_PREVIEW,
+      step,
+      pr: String(number),
+      sha,
+      ticket: String(ticketOf(pr.body, pr.head.ref) ?? ''),
+      agent_pr: String(pr.labels.some((l) => l.name === AGENT_PR)),
+    });
+    return say(`#${number} at ${sha.slice(0, 7)}: no \`Cloudflare Pages\` check 30 minutes or more after CI finished; the \`${step}\` step (#1226)`);
+  }
 
   if (manual && String(event.inputs?.sweep) === 'true') {
     const done = await api<{ check_runs: { app?: { slug: string } | null; output?: { title?: string | null } }[] }>(`/commits/${sha}/check-runs?check_name=${encodeURIComponent(AGENT_REVIEW)}&filter=all&per_page=100`);
