@@ -165,12 +165,15 @@ test.describe('.github/policy/hold-run.ts', () => {
 
 test.describe('.github/policy/run.ts', () => {
   const scopes = readFileSync('site-agents/scopes.json', 'utf8');
-  const pr = { head: { sha: 'h1', ref: '5-thing' }, base: { sha: 'b1', ref: 'main' }, user: { login: 'JagpalSinghKooner' }, body: 'Ticket: #5' };
+  // The Project Manager's own pull request, wholly theirs (#1175): one commit by
+  // them and one push by them, so run.ts also reads the branch's activity.
+  const pr = { head: { sha: 'h1', ref: '5-thing', repo: { full_name: 'owner/repo' } }, base: { sha: 'b1', ref: 'main' }, user: { login: 'JagpalSinghKooner' }, body: 'Ticket: #5', commits: 1 };
 
   test('REST and GraphQL counted', () => {
     const r = run('.github/policy/run.ts', { PR_NUMBER: '5', DRY_RUN: '1' }, [
       { match: '/pulls/5/files', body: [] },
-      { match: '/pulls/5/commits', body: [] },
+      { match: '/pulls/5/commits', body: [{ sha: 'h1', author: { login: 'JagpalSinghKooner' }, commit: { message: 'A change' } }] },
+      { match: '/activity', body: [{ after: 'h1', actor: { login: 'JagpalSinghKooner' } }] },
       { match: '/pulls/5/reviews', body: [] },
       { match: '/pulls/5', body: pr },
       { method: 'POST', match: '/graphql', body: { data: { repository: { pullRequest: { closingIssuesReferences: { nodes: [] } }, issue: { parent: null } } } } },
@@ -179,7 +182,7 @@ test.describe('.github/policy/run.ts', () => {
       { match: '/issues?state=all', body: [] },
     ]);
     expect(r.status, r.out).toBe(0);
-    expect(r.summary).toBe('This run: 9 GitHub calls (REST 7, GraphQL 2)\n\n');
+    expect(r.summary).toBe('This run: 10 GitHub calls (REST 8, GraphQL 2)\n\n');
   });
 
   test('each 5xx retry is counted (#371), and a check that could not run still prints the line', () => {
