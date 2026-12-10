@@ -3,6 +3,7 @@
 
 import { EVENT_TYPE, type Payload } from './engine.ts';
 import { fetchWithLimit } from './rate-limit.ts';
+import { isRead, withRetry } from './retry.ts';
 import { printCallCountAtExit } from './call-count.ts';
 
 export const repo = process.env.GITHUB_REPOSITORY ?? '';
@@ -26,7 +27,10 @@ export class HttpError extends Error {
 export async function api<T>(path: string, init: RequestInit = {}): Promise<T> {
   const url = path.startsWith('http') ? path : `${API}${path.startsWith('/repos/') || path.startsWith('/search') ? '' : `/repos/${repo}`}${path}`;
   // #435: a call refused for GitHub's API limit waits for the reset and is tried once more.
-  const res = await fetchWithLimit(url, { ...init, headers: { ...headers, ...(init.headers ?? {}) } });
+  // #1254: a read (a GET or a GraphQL query) GitHub answers 5xx is tried again with #371's
+  // rule (3 tries, 2 and 6 seconds apart); a write is sent once, as GitHub may have applied it (#474).
+  const req = { ...init, headers: { ...headers, ...(init.headers ?? {}) } };
+  const res = isRead(url, init) ? await withRetry(() => fetchWithLimit(url, req)) : await fetchWithLimit(url, req);
   if (!res.ok) throw new HttpError(`${init.method ?? 'GET'} ${path}: ${res.status} ${await res.text()}`, res.status);
   if (res.status === 204) return undefined as T;
   return (res.headers.get('content-type') ?? '').includes('json') ? ((await res.json()) as T) : ((await res.text()) as T);

@@ -6,6 +6,8 @@
 //
 // For each request Slack sends:
 //   1. Slack's signature is checked with SLACK_SIGNING_SECRET; anything else is refused (401).
+//      #1170: each refusal is counted in SLACK_EVENTS, and more than 5 in 10 minutes
+//      posts one alert in #web-pm (ALERT_CHANNEL), at most once a window.
 //   2. Slack gets its answer at once (well inside its 3 seconds); the rest runs after, in waitUntil.
 //   3. An event already handled (its `event_id`, a button's `trigger_id`, kept 1 hour in
 //      the SLACK_EVENTS KV namespace) is skipped, so a resend never makes a second request.
@@ -416,6 +418,56 @@ async function couldNotTakeIn(step: Take, env: Env, deps: Deps, err: Error): Pro
   return `could not take in: ${err.message}`;
 }
 
+// ---- A burst of failed signature checks (#1170, ADR-0019 decision 10) ----
+
+/** More than this many failed signature checks inside the window alert #web-pm. */
+export const BAD_SIGNATURE_LIMIT = 5;
+export const BAD_SIGNATURE_WINDOW_SECONDS = 600;
+/** The failures' times (seconds), and the mark that the burst was already posted, in SLACK_EVENTS. */
+export const BAD_SIGNATURE_KEY = 'security:bad-signatures';
+export const BAD_SIGNATURE_ALERTED_KEY = 'security:bad-signatures-alerted';
+/** At most this many times are kept, so the stored list stays small under a flood. */
+const BAD_SIGNATURE_KEPT = 50;
+
+/**
+ * One more failed check at `now`: the times still inside the window plus this
+ * one, and whether to post. It posts once, the first time the window holds
+ * more than BAD_SIGNATURE_LIMIT, then not again while `alerted` (the mark
+ * lasts one window), so a long burst posts once every 10 minutes at most.
+ */
+export function badSignatureStep(times: number[], now: number, alerted: boolean): { times: number[]; alert: boolean } {
+  const kept = [...times.filter((t) => Number.isFinite(t) && now - t < BAD_SIGNATURE_WINDOW_SECONDS && t <= now), now].slice(-BAD_SIGNATURE_KEPT);
+  return { times: kept, alert: kept.length > BAD_SIGNATURE_LIMIT && !alerted };
+}
+
+/** The #web-pm message: a count and a link, nothing from the refused requests. */
+export function badSignatureMessage(count: number, repo: string): string {
+  return `Security: the Slack relay refused ${count} requests with a bad Slack signature in the last 10 minutes, and passed none of them on. If you don't expect this, see <https://github.com/${repo}/blob/main/docs/agents/incident.md|the incident runbook>.`;
+}
+
+/** Counts a failed check in KV and posts the burst once. Never throws: a KV or Slack error is logged. */
+export async function noteBadSignature(env: Env, deps: Deps): Promise<string> {
+  try {
+    const now = deps.now();
+    let times: number[] = [];
+    try {
+      const stored = JSON.parse((await env.SLACK_EVENTS.get(BAD_SIGNATURE_KEY)) ?? '[]');
+      if (Array.isArray(stored)) times = stored.map(Number);
+    } catch {
+      times = [];
+    }
+    const alerted = (await env.SLACK_EVENTS.get(BAD_SIGNATURE_ALERTED_KEY)) !== null;
+    const step = badSignatureStep(times, now, alerted);
+    await env.SLACK_EVENTS.put(BAD_SIGNATURE_KEY, JSON.stringify(step.times), { expirationTtl: BAD_SIGNATURE_WINDOW_SECONDS });
+    if (!step.alert) return `bad signature: ${step.times.length} in the last 10 minutes`;
+    await env.SLACK_EVENTS.put(BAD_SIGNATURE_ALERTED_KEY, String(now), { expirationTtl: BAD_SIGNATURE_WINDOW_SECONDS });
+    await post(env, deps, env.ALERT_CHANNEL, badSignatureMessage(step.times.length, env.GITHUB_REPOSITORY), null);
+    return `bad signature: ${step.times.length} in the last 10 minutes, posted in #web-pm`;
+  } catch (err) {
+    return `bad signature count failed: ${(err as Error).message}`;
+  }
+}
+
 // ---- The Worker's fetch handler ----
 
 const ok = (body = '', type = 'text/plain') => new Response(body, { status: 200, headers: { 'content-type': type } });
@@ -425,7 +477,11 @@ export async function handle(request: Request, env: Env, ctx: Ctx, deps: Deps): 
   const raw = await request.text();
   const timestamp = request.headers.get('x-slack-request-timestamp');
   const signature = request.headers.get('x-slack-signature');
-  if (!(await verifySlack(env.SLACK_SIGNING_SECRET, timestamp, signature, raw, deps.now()))) return new Response('Bad signature', { status: 401 });
+  if (!(await verifySlack(env.SLACK_SIGNING_SECRET, timestamp, signature, raw, deps.now()))) {
+    // #1170: counted, and a burst is posted in #web-pm once.
+    ctx.waitUntil(noteBadSignature(env, deps).then(deps.log));
+    return new Response('Bad signature', { status: 401 });
+  }
   // #1164: passed on as signed, so GitHub checks the signature again.
   const signed: Signed = { body: raw, timestamp: timestamp!, signature: signature! };
 

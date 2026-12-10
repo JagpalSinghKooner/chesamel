@@ -156,7 +156,7 @@ The 3 slots for tickets of every Role but the Harness Developer (ADR-0013, #631)
 _Avoid_: Site queue, agent slots
 
 **Harness lane**:
-The 1 slot for Harness Developer tickets, so harness work and site work never wait behind each other (ADR-0013, #631).
+The 3 slots for Harness Developer tickets, so harness work and site work never wait behind each other (ADR-0013, #631; 3 since #1250).
 _Avoid_: Engine lane
 
 **Priority**:
