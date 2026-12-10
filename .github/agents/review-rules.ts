@@ -318,7 +318,11 @@ export interface SweepPull {
    * round: preview-late.yml re-runs CI once Cloudflare's check finishes.
    */
   previewDown?: boolean;
-  /** #1063 decision 2: the pull request changes nothing on the website, so its checks are read through withoutPreview. */
+  /**
+   * #1063 decision 2: the pull request changes nothing on the website, so its checks are read through withoutPreview.
+   * #1255: also true for a website head Cloudflare skipped whose commit below it with the same website has its
+   * green Preview (previewBelow in preview-retry.ts), which counts for the head.
+   */
   previewFree?: boolean;
 }
 

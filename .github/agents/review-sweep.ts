@@ -21,7 +21,9 @@
 //   is never reviewed; once Cloudflare's own `Cloudflare Pages` finished on the
 //   head, it is re-run (preview-late.yml's re-run, missed). A head whose pull
 //   request changes nothing on the website reads its checks through
-//   withoutPreview, so a missing Cloudflare check doesn't hold its review.
+//   withoutPreview, so a missing Cloudflare check doesn't hold its review; so
+//   does a website head Cloudflare skipped whose commit below it with the same
+//   website has its green Preview (#1255, previewBelow in preview-retry.ts).
 // - review: starts review.yml by `workflow_dispatch` with `pr` and
 //   `sweep: true`, the same path as a review by hand. The gate then checks
 //   everything again on that run.
@@ -56,7 +58,7 @@ import { appendFileSync } from 'node:fs';
 import { all, api, post } from './github.ts';
 import { AGENT_REVIEW, BOT_APP, CLOUDFLARE_PAGES, POLICY_CHECK, alreadyRerunning, shouldRetry, policyRecheckedSince, SWEEP_GRACE_MINUTES, couldNotRunPolicy, fromPolicySource, onlyDidntRun, policyRunId, recheckWait, reviewRunPull, sweepAction, type CheckRun, type PolicyRun, type SweepAction, type SweepPull, unreadablePolicyRun } from './review-rules.ts';
 import { WAIT_WORKFLOW, waitRunPull } from './usage-limit.ts';
-import { onlyPreviewTimedOut, previewTimedOut, type Job } from './preview-retry.ts';
+import { onlyPreviewTimedOut, previewBelow, previewTimedOut, toCommitInfo, type CfRun, type Job } from './preview-retry.ts';
 import { changedPaths, needsPreview } from './test-selection.ts';
 
 const CI = 'ci.yml';
@@ -168,6 +170,19 @@ async function look(pr: Pull, running: Set<number>): Promise<SweepPull> {
   if (ci?.status === 'completed' && !cfGreen && (!reviews.length || didntRun)) {
     const files = await all<{ filename: string; previous_filename?: string }>(`/pulls/${pr.number}/files`, 3000).catch(() => null);
     previewFree = !!files && files.length < 3000 && !needsPreview(changedPaths(files));
+  }
+  // #1255: a website head Cloudflare skipped (no check of its own at all), whose CI went green on the Preview of
+  // a commit below it with the same website, is read the same way, by the gate's rule (previewBelow): its gate
+  // then counts that Preview. Read only for a green CI still to review, so other heads cost no call.
+  const cfOwn = check_runs.some((c) => c.name === CLOUDFLARE_PAGES && c.app?.slug !== BOT_APP);
+  if (!previewFree && !cfOwn && ci?.status === 'completed' && ci.conclusion === 'success' && (!reviews.length || didntRun)) {
+    const below = await previewBelow({
+      head: sha,
+      read: (c) => api<Parameters<typeof toCommitInfo>[0]>(`/commits/${c}`).then(toCommitInfo),
+      needs: needsPreview,
+      checks: (c) => api<{ check_runs: CfRun[] }>(`/commits/${c}/check-runs?check_name=${encodeURIComponent(CLOUDFLARE_PAGES)}&per_page=20`).then((r) => r.check_runs ?? []),
+    }).catch(() => null);
+    previewFree = !!below;
   }
   return {
     number: pr.number,
