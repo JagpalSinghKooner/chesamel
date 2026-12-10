@@ -22,11 +22,23 @@
 // can't be read as one YAML document is refused too, since its triggers and
 // grants can't be known.
 //
+// Since #1187 (security review #1134, finding L9) the triggers no longer decide
+// whether a file is checked: a trigger off BRANCH_CODE_TRIGGERS (`deployment`,
+// `workflow_run`, ...) can still run the branch's copy, so every workflow file
+// on the branch is refused when it grants a write `main`'s copy doesn't,
+// whatever its triggers. The Project Manager's answer of 10 Dec 2026 widened
+// #693's rule the same way: any trigger the branch adds to `main`'s copy, not
+// only one of BRANCH_CODE_TRIGGERS, stops `main`'s grants counting for that
+// file, so a `workflow_dispatch`-only file with `contents: write` on `main` that
+// gains `deployment` is refused. BRANCH_CODE_TRIGGERS no longer decides
+// anything here; it stays as the list the docs and tests name.
+//
 // harness-push.ts imports this file only in its `workflows` command (the push
 // job, on a fresh checkout of main after `npm ci`), never in `bundle`, which
 // runs in the work job beside the model's own node_modules.
 //
-// Tests: tests/site-agents-harness-push-workflows.spec.ts.
+// Tests: tests/site-agents-harness-push-workflows.spec.ts and
+// tests/site-agents-harness-push-any-grant.spec.ts.
 
 import { execFileSync } from 'node:child_process';
 import { parse } from 'yaml';
@@ -51,8 +63,9 @@ export interface WorkflowFile {
 }
 
 /**
- * `triggers`: the branch-code triggers the branch adds to `main`'s copy (#693),
- * present only when it adds one, since then none of `main`'s grants count.
+ * `triggers`: the triggers the branch adds to `main`'s copy (#693, any trigger
+ * since #1187), present only when it adds one, since then none of `main`'s
+ * grants count.
  */
 export type Refusal = { path: string; grants: string[]; triggers?: string[] } | { path: string; unreadable: string };
 
@@ -107,18 +120,18 @@ export function newWriteGrants(file: WorkflowFile): Refusal | null {
   } catch (e) {
     return { path: file.path, unreadable: (e as Error).message.split('\n')[0] };
   }
-  const runs = runsOnBranchCode(branch);
-  if (!runs.length) return null;
+  // #1187: checked whatever its triggers; they matter only for #693 below.
   let onMain = new Set<string>();
   let added: string[] = [];
   if (file.main !== null) {
     try {
       const main = read(file.main);
       // #693: main's grants count only for the triggers main's copy already
-      // has. A branch-code trigger the branch adds runs those grants before the
-      // Project Manager's review, so then none of them count.
-      const onMainRuns = runsOnBranchCode(main);
-      added = [...new Set(runs.filter((t) => !onMainRuns.includes(t)))].sort();
+      // has. Any trigger the branch adds (#1187, the Project Manager's answer
+      // of 10 Dec 2026, not only BRANCH_CODE_TRIGGERS) can run those grants
+      // before the Project Manager's review, so then none of them count.
+      const onMainTriggers = triggers(main);
+      added = [...new Set(triggers(branch).filter((t) => !onMainTriggers.includes(t)))].sort();
       if (!added.length) onMain = writeGrants(main);
     } catch {
       // main's copy unreadable: it grants nothing we can count on.
@@ -141,11 +154,11 @@ export function refusalWhy(refusals: Refusal[]): string {
   const each = refusals.map((r) =>
     'grants' in r
       ? r.triggers?.length
-        ? `\`${r.path}\` gains ${r.triggers.map((t) => `\`${t}\``).join(', ')}, which runs on the branch's own code and \`main\`'s copy doesn't have, and grants ${grantList(r.grants)}`
-        : `\`${r.path}\` runs on the branch's own code and grants ${grantList(r.grants)}, which \`main\`'s copy doesn't`
+        ? `\`${r.path}\` gains ${r.triggers.map((t) => `\`${t}\``).join(', ')}, which \`main\`'s copy doesn't have, so none of \`main\`'s grants count, and grants ${grantList(r.grants)}`
+        : `\`${r.path}\` grants ${grantList(r.grants)}, which \`main\`'s copy doesn't`
       :`\`${r.path}\` can't be read as one YAML workflow (${r.unreadable}), so its triggers and grants can't be checked`,
   );
-  return `${each.join('; ')}. A workflow that runs on a pushed branch runs before your review, so the push job refuses a write permission it gives itself (#651). Nothing is pushed.`;
+  return `${each.join('; ')}. A workflow that runs on a pushed branch runs before your review, so the push job refuses a write permission it gives itself, whatever its triggers (#651, #1187). Nothing is pushed.`;
 }
 
 /** Whether a path is a workflow file GitHub could run. */
