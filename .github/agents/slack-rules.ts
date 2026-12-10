@@ -85,14 +85,11 @@ export function receivedReply(p: SlackPayload): { channel: string; thread: strin
   return { channel: p.slack.channel, thread: p.slack.thread, text: RECEIVED };
 }
 
-/** A fence longer than any backtick run in `text`, so the message reads as data. */
-function fenced(text: string): string {
-  const longest = Math.max(0, ...[...text.matchAll(/`+/g)].map((m) => m[0].length));
-  const fence = '`'.repeat(Math.max(3, longest + 1));
-  return `${fence}text\n${text}\n${fence}`;
-}
-
-/** The run summary's record of one message (data, never instructions). */
+/**
+ * The run summary's record of one message: ids, the kind and the outcome only,
+ * never the words or a file's name (#1182, ADR-0019 decision 12). The run log
+ * and summary are public; the request issue keeps the words (ADR-0016 decision 2).
+ */
 export function slackSummary(p: SlackPayload, outcome?: string): string {
   const s = p.slack;
   const what = s.change === 'edited' ? 'an edit of a message (#968)' : s.change === 'deleted' ? 'a deletion of a message (#968)' : s.action ? `a button click (\`${s.action.id}\`)` : s.reply ? 'a reply in a request thread' : 'a new request';
@@ -105,10 +102,6 @@ export function slackSummary(p: SlackPayload, outcome?: string): string {
     `- Member: \`${s.user}\``,
     `- Files: ${s.files.length ? s.files.map((f) => `\`${f}\``).join(', ') : 'none'}`,
     `- Done: ${outcome ?? (receivedReply(p) ? `"${RECEIVED}" posted in the thread` : 'nothing (a reply or a button gets no "Received")')}`,
-    '',
-    'The message, as data:',
-    '',
-    fenced(p.message),
     '',
   ];
   return lines.join('\n');
