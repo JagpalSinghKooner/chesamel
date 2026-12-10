@@ -14,7 +14,9 @@ name: Agent review
 #   (`go` preview-down) posts no review and is never a fix round; this job
 #   tells #web-pm once per outage. preview-late.yml re-runs CI later.
 # - pages (#1063): a pull request that changes nothing on the website needs no
-#   Preview, so chesamel-bot posts a green `Cloudflare Pages` on its head.
+#   Preview, so chesamel-bot posts a green `Cloudflare Pages` on its head; so
+#   it does on a head Cloudflare skipped, naming the Preview of the commit
+#   below it with the same website (#1255).
 # - review: the Reviewer (claude-code-action) with a read-only token. Its
 #   working directory is main's checkout; the pull request's head sits read
 #   only in pr/, with its CLAUDE.md files, .claude/ and .mcp.json deleted, and
@@ -33,6 +35,9 @@ name: Agent review
 #   is re-run once, else it starts this workflow by `workflow_dispatch` with
 #   `sweep: true`, which then runs the three jobs above. Rules in
 #   sweepAction (review-rules.ts).
+# - missing-preview (#1226): a head with no `Cloudflare Pages` check 30
+#   minutes or more after CI finished. The sweep starts this workflow with
+#   `missing_preview` (retry, rebase or report), and this job takes that step.
 #
 # - unchanged (#793): a Role's fix run that left the pull request's head
 #   unchanged (a description-only fix, or a no-op merge of main) starts this
@@ -44,7 +49,7 @@ name: Agent review
 # can use the `agents` environment. Every run's title names its pull request,
 # which is how the sweep sees a review already in flight (reviewRunPull).
 
-run-name: "Agent review${{ github.event_name == 'schedule' && ': sweep' || inputs.pr && format(': #{0} {1}', inputs.pr, inputs.sweep && 'swept' || inputs.unchanged && 'again' || 'by hand') || github.event.workflow_run.pull_requests[0].number && format(': #{0}', github.event.workflow_run.pull_requests[0].number) || '' }}"
+run-name: "Agent review${{ github.event_name == 'schedule' && ': sweep' || inputs.pr && format(': #{0} {1}', inputs.pr, inputs.missing_preview && 'preview' || inputs.sweep && 'swept' || inputs.unchanged && 'again' || 'by hand') || github.event.workflow_run.pull_requests[0].number && format(': #{0}', github.event.workflow_run.pull_requests[0].number) || '' }}"
 
 on:
   workflow_run:
@@ -73,6 +78,11 @@ on:
         required: false
         type: number
         default: 0
+      missing_preview:
+        description: 'Started by the sweep for a head with no Cloudflare Pages check (#1226): retry, rebase or report'
+        required: false
+        default: ''
+        type: string
 
 permissions: {}
 
@@ -97,6 +107,7 @@ jobs:
       checks: read
       contents: read
       pull-requests: read
+      issues: read # #1226: chesamel-bot's missing-Preview marks on the pull request
     steps:
       - uses: actions/checkout@v7
         with:
@@ -188,6 +199,7 @@ jobs:
       pull-requests: read
     outputs:
       go: ${{ steps.gate.outputs.go }}
+      step: ${{ steps.gate.outputs.step }} # #1226: the missing Preview's step
       pr: ${{ steps.gate.outputs.pr }}
       sha: ${{ steps.gate.outputs.sha }}
       base: ${{ steps.gate.outputs.base }}
@@ -198,6 +210,8 @@ jobs:
       reasons: ${{ steps.gate.outputs.reasons }}
       ci_run: ${{ steps.gate.outputs.ci_run }} # #791: the CI run preview-retry re-runs
       pages: ${{ steps.gate.outputs.pages }} # #1063: `post` when no Preview is needed
+      pages_sha: ${{ steps.gate.outputs.pages_sha }} # #1255: the commit below whose Preview counts
+      pages_url: ${{ steps.gate.outputs.pages_url }} # #1255: that Preview's URL
       finished: ${{ steps.clock.outputs.at }} # #790: the review's start, if it left none
       unchanged: ${{ steps.gate.outputs.unchanged }} # #793
     steps:
@@ -223,11 +237,13 @@ jobs:
   # marked step failed), so the gate said `retry-preview`. This job asks
   # Cloudflare to retry the commit's Preview deployment, then re-runs CI's
   # failed jobs once (Q7). It runs main's code only, never the pull request's,
-  # and is the second and only other use of the Cloudflare token.
+  # and is the second and only other use of the Cloudflare token. #1226: a head
+  # with no `Cloudflare Pages` check 30 minutes after CI finished (the gate's
+  # `missing-preview`, step `retry`) gets the deploy retry alone, no CI re-run.
   preview-retry:
     name: Retry the Cloudflare Preview
     needs: gate
-    if: needs.gate.outputs.go == 'retry-preview'
+    if: needs.gate.outputs.go == 'retry-preview' || (needs.gate.outputs.go == 'missing-preview' && needs.gate.outputs.step == 'retry')
     runs-on: ubuntu-latest
     timeout-minutes: 70
     environment: agents
@@ -251,9 +267,73 @@ jobs:
           SHA: ${{ needs.gate.outputs.sha }}
           CI_RUN: ${{ needs.gate.outputs.ci_run }}
           PR: ${{ needs.gate.outputs.pr }}
+          MISSING_PREVIEW: ${{ needs.gate.outputs.go == 'missing-preview' }} # #1226: retry the deploy only
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID || vars.CLOUDFLARE_ACCOUNT_ID }}
           CLOUDFLARE_PAGES_PROJECT: ${{ secrets.CLOUDFLARE_PAGES_PROJECT || vars.CLOUDFLARE_PAGES_PROJECT }}
+
+  # #1226: the sweep found no `Cloudflare Pages` check on the head 30 minutes or
+  # more after CI finished, and the gate said `missing-preview`. This job takes
+  # the step and marks it on the pull request (missing-preview.ts): `retry`
+  # comments after `preview-retry` asked Cloudflare; `rebase` starts the
+  # ticket's Role in mode `rebase` (never a fix round); `report` comments once,
+  # @mentioning the Project Manager, with `needs-human` on an `agent-pr` pull
+  # request's ticket and pull request. Main's code only.
+  missing-preview:
+    name: The Preview never posted
+    needs: [gate, preview-retry]
+    if: always() && needs.gate.outputs.go == 'missing-preview'
+    runs-on: ubuntu-latest
+    timeout-minutes: 70 # #485: github.ts waits out GitHub's API limit
+    environment: agents
+    permissions:
+      contents: write # repository_dispatch only, for `rebase` and `freed`
+    steps:
+      - id: token
+        uses: actions/create-github-app-token@v3
+        with:
+          app-id: ${{ secrets.CHESAMEL_BOT_APP_ID }}
+          private-key: ${{ secrets.CHESAMEL_BOT_PRIVATE_KEY }}
+          permission-issues: write
+          permission-pull-requests: write
+
+      - name: API budget at the start (#433)
+        if: always() && steps.token.outputs.token != ''
+        uses: JagpalSinghKooner/chesamel/.github/actions/api-budget@main
+        with:
+          token: ${{ steps.token.outputs.token }}
+          app: ${{ steps.token.outputs.app-slug }}
+          when: start
+
+      - uses: actions/checkout@v7
+        with:
+          ref: main
+          persist-credentials: false
+          sparse-checkout: .github/agents
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .node-version
+
+      - run: node .github/agents/missing-preview.ts
+        env:
+          GITHUB_TOKEN: ${{ steps.token.outputs.token }}
+          DISPATCH_TOKEN: ${{ github.token }}
+          STEP: ${{ needs.gate.outputs.step }}
+          PR_NUMBER: ${{ needs.gate.outputs.pr }}
+          SHA: ${{ needs.gate.outputs.sha }}
+          TICKET: ${{ needs.gate.outputs.ticket }}
+          AGENT_PR: ${{ needs.gate.outputs.agent_pr }}
+          RETRY: ${{ needs.preview-retry.result != 'skipped' && needs.preview-retry.result || '' }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+
+      - name: API budget at the end (#433)
+        if: always() && steps.token.outputs.token != ''
+        uses: JagpalSinghKooner/chesamel/.github/actions/api-budget@main
+        with:
+          token: ${{ steps.token.outputs.token }}
+          app: ${{ steps.token.outputs.app-slug }}
+          when: end
 
   # #1063 decision 6: CI's Preview wait ran out on a later attempt too, with
   # nothing else red (about an hour of retries), so Previews are down. One
@@ -297,7 +377,9 @@ jobs:
   # #1063 decision 2: the pull request changes nothing on the website
   # (needsPreview in test-selection.ts), so Cloudflare builds no Preview and
   # posts nothing; chesamel-bot posts the green `Cloudflare Pages` the ruleset
-  # requires (by name, from any App). Never on a website pull request. Before
+  # requires (by name, from any App). On a website pull request only when
+  # Cloudflare skipped the head and a commit below it with the same website
+  # has its green Preview (#1255): the check then names that Preview. Before
   # the verdict, so the Policy check it re-runs sees it.
   pages:
     name: No Preview needed
@@ -338,6 +420,8 @@ jobs:
           GITHUB_TOKEN: ${{ steps.token.outputs.token }}
           PR: ${{ needs.gate.outputs.pr }}
           SHA: ${{ needs.gate.outputs.sha }}
+          PREVIEW_SHA: ${{ needs.gate.outputs.pages_sha }}
+          PREVIEW_URL: ${{ needs.gate.outputs.pages_url }}
 
       - name: API budget at the end (#433)
         if: always() && steps.token.outputs.token != ''
