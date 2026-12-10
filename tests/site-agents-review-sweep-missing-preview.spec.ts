@@ -399,6 +399,13 @@ test.describe('the workflows', () => {
     expect(APP_JOBS['review.yml:missing-preview']).toBe('bot');
   });
 
+  test('both sweeps may read the pull request comments the marks are in, and still write nothing but Actions', () => {
+    const events = parse(readFileSync('.github/workflows/review-sweep.yml', 'utf8'));
+    for (const perms of [yml.jobs.sweep.permissions, events.jobs.sweep.permissions]) {
+      expect(perms).toEqual({ actions: 'write', checks: 'read', contents: 'read', 'pull-requests': 'read', issues: 'read' });
+    }
+  });
+
   test('no `cron:` line changes (decision 6)', () => {
     expect(text.match(/cron:/g)).toHaveLength(1);
     expect(readFileSync('.github/workflows/review-sweep.yml', 'utf8')).not.toContain('cron:');
