@@ -46,7 +46,7 @@ import { lastPosted, onlyWaitsOnPmPress, samePosted, waitsOnReview, type PostedC
 import { fetchWithLimit } from './rate-limit.ts';
 import { approvedBy, changeOf, isSlackRequest, pmApprovedBy, pmWait, strictOf } from './slack-approved.ts';
 import { CHAIN_MARK, chainComment, chainProblem, isSlackParent } from './slack-chain.ts';
-import { undoOf } from './slack-undo.ts';
+import { trustedUndoOf } from './slack-undo.ts';
 import { isLessonPull, isLessonsFile, lessonBatchOf, lessonsAnswered } from './lessons.ts';
 // #466: fetchWithLimit() counts every attempt for the run's summary line, each retry included.
 import { printCallCountAtExit } from './call-count.ts';
@@ -128,9 +128,13 @@ const [owner, name] = repo.split('/');
 // #950: the parent's number and author too, for a Slack request (slackApproval below).
 // #951: and its body (the request's `strict`), beside the ticket's own body (its change kind), read only by issueParent().
 const PARENT = 'parent { number author { __typename login } labels(first: 50) { nodes { name } } }';
-const PARENT_WITH_BODY = 'body parent { number body author { __typename login } labels(first: 50) { nodes { name } } }';
-type Parent = { number?: number; body?: string | null; author?: { __typename?: string; login: string } | null; labels: { nodes: { name: string }[] } };
-type Labelled = { body?: string | null; parent: Parent | null } | null;
+// #1248: and the ticket's own author, for an undo ticket (slackUndo below).
+const PARENT_WITH_BODY = 'body author { __typename login } parent { number body author { __typename login } labels(first: 50) { nodes { name } } }';
+type Author = { __typename?: string; login: string } | null | undefined;
+type Parent = { number?: number; body?: string | null; author?: Author; labels: { nodes: { name: string }[] } };
+type Labelled = { body?: string | null; author?: Author; parent: Parent | null } | null;
+/** GraphQL names an App by its slug with `__typename` Bot; REST, and every login rule, by `<slug>[bot]`. */
+const restLogin =(a: Author) => (a?.__typename === 'Bot' ? `${a.login}[bot]` : (a?.login ?? ''));
 const isRequestParent = (i: Labelled) => !!i?.parent?.labels.nodes.some((l) => l.name === 'change-request');
 
 /**
@@ -238,12 +242,14 @@ async function slackChain(pr: Pull): Promise<PolicyInput['slackChain']> {
  * change (its first line's `slack-undo` marker), the merged pull request it
  * undoes and who pressed Approve as the Project Manager on the head, else
  * null. The ticket's body comes from the same cached read as issueParent(); a
- * failed read fails the check, rather than pass an undo unapproved.
+ * failed read fails the check, rather than pass an undo unapproved. #1248: only
+ * a ticket chesamel-records opened is an undo (trustedUndoOf()).
  */
 async function slackUndo(pr: Pull): Promise<PolicyInput['slackUndo']> {
   const { ticket } = ticketOf(pr.body ?? '', pr.head.ref);
   if (ticket === null) return null;
-  const undo = undoOf((await issueParent(ticket))?.body);
+  const issue = await issueParent(ticket);
+  const undo = trustedUndoOf({ author: restLogin(issue?.author), body: issue?.body });
   if (!undo) return null;
   const comments = await all<{ user: { login: string } | null; body: string | null }>(`/repos/${repo}/issues/${number}/comments`, 1000);
   return { pr: undo.pr, approvedBy: pmApprovedBy(comments, pr.head.sha) };

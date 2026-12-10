@@ -6,9 +6,11 @@
 // 1. Once production passed on a Slack request's change, slack-live.ts posts
 //    an "It's live" item in #web-pm (liveItem(), kind `live`) carrying Undo.
 // 2. Undo, or "undo" typed alone in that item's thread, by the Project
-//    Manager only (pmStep()), opens one undo ticket as chesamel-bot
-//    (undoTicket()) with the original ticket's `role:` label, then
-//    `ready-for-agent` last. Never automatic: only their press starts it.
+//    Manager only (pmStep()), opens one undo ticket as chesamel-records
+//    (undoTicket(), #1248) with the original ticket's `role:` label, then
+//    chesamel-bot adds `ready-for-agent` last. Never automatic: only their
+//    press starts it. Every reader trusts the ticket and its note only from
+//    chesamel-records (trustedUndoOf(), undoTicketOf()).
 // 3. That Role builds `git revert` of the merge as its own pull request; a
 //    conflict goes to `needs-human`. Every check runs as on any pull request.
 // 4. After a green `Agent review`, review.yml's `web-pm` job puts the pull
@@ -21,6 +23,7 @@
 // The whole-site rollback stays for a red production check only (Q17).
 
 import { undoMark, type Undo } from '../policy/slack-undo.ts';
+import { RECORDS_LOGIN } from './slack-approved.ts';
 import type { PmItem } from './slack-pm.ts';
 import { ghSafe } from './slack-summary.ts';
 
@@ -32,13 +35,17 @@ export function liveItem(o: { pr: number; sha: string; title: string; request: n
   return { kind: 'live', number: o.pr, pr: true, title: o.title, repo: o.repo, sha: o.sha, text: `From Slack request #${o.request}.` };
 }
 
-/** The record on the merged pull request, naming its undo ticket, so a second press opens nothing. */
+/**
+ * The record on the merged pull request, naming its undo ticket, so a second
+ * press opens nothing. #1248: chesamel-records writes it (slack-records.ts),
+ * and only its copy counts.
+ */
 export const UNDO_TICKET_MARK = (ticket: number) => `<!-- slack-undo-ticket: ${ticket} -->`;
 const TICKET_MARK = /^<!-- slack-undo-ticket: ([1-9]\d*) -->$/;
-/** The undo ticket chesamel-bot already opened for a pull request, from its records, or null. */
-export function undoTicketOf(comments: { user: { login: string } | null; body: string | null }[], bot: string): number | null {
+/** The undo ticket chesamel-records already opened for a pull request, from its records, or null (#1248: chesamel-bot's copy never counts). */
+export function undoTicketOf(comments: { user: { login: string } | null; body: string | null }[]): number | null {
   for (const c of comments) {
-    const m = c.user?.login === bot ? (c.body ?? '').split('\n')[0].match(TICKET_MARK) : null;
+    const m = c.user?.login === RECORDS_LOGIN ? (c.body ?? '').replace(/\r\n/g, '\n').split('\n')[0].match(TICKET_MARK) : null;
     if (m) return Number(m[1]);
   }
   return null;

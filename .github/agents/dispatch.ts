@@ -467,7 +467,7 @@ async function fill(workflows: Set<string>, preferred: number | null) {
   const flying = open.filter((i) => labels(i).includes(IN_PROGRESS));
   const awaiting = open.filter((i) => labels(i).includes(AWAITING_PM));
   const byNumber = new Map<number, Issue>([...ready, ...flying, ...awaiting].map((i) => [i.number, i]));
-  const tickets: Ticket[] = [...byNumber.values()].map((i) => ({ number: i.number, open: i.state === 'open', author: i.user?.login ?? '', labels: labels(i), openBlockers: [] }));
+  const tickets: Ticket[] = [...byNumber.values()].map((i) => ({ number: i.number, open: i.state === 'open', author: i.user?.login ?? '', body: i.body, labels: labels(i), openBlockers: [] }));
   // #1225: whose pull request waits only for the Project Manager (its slot comes free), and whose is gone.
   await readPulls(tickets, listing);
   // #677: blockers only for frontier candidates whose lane still has a slot, stopping once the slots are full.

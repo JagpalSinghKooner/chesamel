@@ -1,16 +1,19 @@
 // Undo one live change from #web-pm (#970, ADR-0016 decisions 33 and 34, Q14,
 // Q17): the marker on the first line of an undo ticket, which the `slack` job
-// opens as chesamel-bot when the Project Manager presses Undo on an "It's
-// live" item (.github/agents/slack-undo-run.ts). Plain logic, no network. Kept
-// in this folder, which policy.yml checks out alone, so run.ts can read it.
+// opens as chesamel-records (#1248) when the Project Manager presses Undo on an
+// "It's live" item (.github/agents/slack-undo-run.ts). Plain logic, no network.
+// Kept in this folder, which policy.yml checks out alone, so run.ts can read it.
 //
 //   <!-- slack-undo: pr=<merged pull request> sha=<its merge commit> thread=<the item's ts in #web-pm> -->
 //
 // The `Policy check` makes an undo's pull request wait for the Project
 // Manager's own Approve press in Slack on its head (the #951 record,
-// `slack-approved-pm`). The marker only ever adds that wait, so whoever wrote
-// the ticket, it can't loosen anything; the Slack side (slack-live.ts's
-// "Undone, now live") trusts only chesamel-bot's ticket.
+// `slack-approved-pm`). #1248 (ADR-0019 decision 2, narrowed on #1131): every
+// reader, the Policy check included, trusts the marker only on a ticket
+// chesamel-records opened (trustedUndoOf()); on chesamel-bot's or anyone
+// else's ticket it is plain text and marks no undo.
+
+import { RECORDS_LOGIN } from './slack-approved.ts';
 
 const SHA = /^[0-9a-f]{40}$/;
 const TS = /^\d{6,}\.\d{1,9}$/;
@@ -38,4 +41,13 @@ export function undoOf(body: string | null | undefined): Undo | null {
   const first = (body ?? '').replace(/\r\n/g, '\n').split('\n')[0];
   const m = first.match(MARK);
   return m ? { pr: Number(m[1]), sha: m[2], thread: m[3] } : null;
+}
+
+/**
+ * #1248: the undo an undo ticket names, only when chesamel-records opened it
+ * (`author` its REST login, `chesamel-records[bot]`), else null. The one test
+ * every reader of an undo ticket uses.
+ */
+export function trustedUndoOf(issue: { author: string | null | undefined; body?: string | null | undefined } | null | undefined): Undo | null {
+  return issue?.author === RECORDS_LOGIN ? undoOf(issue.body) : null;
 }

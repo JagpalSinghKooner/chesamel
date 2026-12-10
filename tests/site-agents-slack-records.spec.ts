@@ -184,7 +184,8 @@ test.describe('postRecord (#1131)', () => {
     const callers = readdirSync('.github/agents')
       .filter((f) => f.endsWith('.ts') && f !== 'slack-records.ts')
       .filter((f) => /\bpostRecord\(/.test(readFileSync(`.github/agents/${f}`, 'utf8')));
-    expect(callers.sort()).toEqual(['slack-pm-receive.ts', 'slack-receive.ts']);
+    // #1248: slack-undo-run.ts's Undo, which only slack-pm-receive.ts's UNDO_BUTTONS and UNDO_THREAD_COMMANDS reach.
+    expect(callers.sort()).toEqual(['slack-pm-receive.ts', 'slack-receive.ts', 'slack-undo-run.ts']);
   });
 });
 
