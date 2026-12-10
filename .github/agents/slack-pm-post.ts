@@ -34,6 +34,7 @@ import { otherHand, readOwnership, type OwnPull } from '../policy/own.ts';
 import { batchOf, isLessonPr, type Pull } from './consolidation-rules.ts';
 import { HttpError, all, api, labels, post, repo, type Issue } from './github.ts';
 import { undoWaiting } from './slack-undo-run.ts';
+import { replaceOlder } from './slack-pm-buttons.ts';
 
 const say = (text: string) => {
   console.log(text);
@@ -165,7 +166,8 @@ async function pr() {
   } catch (e) {
     return say(`::warning::#web-pm: couldn't read its recent messages, so #${n} isn't posted (it might be twice): ${(e as Error).message}`);
   }
-  await send(item);
+  // #1219 (decision 2): the older heads' items lose their Approve once this head's is posted.
+  if (await send(item)) for (const line of await replaceOlder({ channel: pmChannelOf(channels)!.id, number: n, sha, token })) say(line);
 }
 
 /** #1175: the first hand on a pull request the Project Manager opened that isn't theirs, or null (none seen, or unread). */
