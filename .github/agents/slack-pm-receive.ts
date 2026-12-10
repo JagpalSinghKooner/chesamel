@@ -43,6 +43,7 @@ import {
 import { batchOf, isLessonPr, type Pull } from './consolidation-rules.ts';
 import { webPmApprovalRecord } from './slack-approved.ts';
 import { postRecord, pressOf } from './slack-records.ts';
+import { approvedOff } from './slack-pm-buttons.ts';
 import { turnOnLessonAutoMerge } from './lesson-auto-merge.ts';
 import { SKILLS_BUTTONS } from './slack-pm-skills.ts';
 import { HttpError, all, api, dispatch, labels, post, repo, type Issue } from './github.ts';
@@ -208,10 +209,12 @@ async function approvePull(ctx: PmContext, value: string): Promise<string> {
   }
   // #1131: chesamel-records writes it; the `Policy check` trusts no other login's.
   await postRecord(v.pr, webPmApprovalRecord({ sha: v.sha, name: ctx.person.name }), pressOf(ctx.p));
+  // #1219: once recorded, the pressed item loses its Approve ("Approved by <first name>, <time>"); a Slack error is a notice.
+  const off = await approvedOff({ channel: ctx.here.channel, ts: ctx.here.thread, number: v.pr, sha: v.sha, name: ctx.person.name, at: new Date(), token: slackToken() });
   // #1046 (ADR-0018 decision 3): the record counts for their list too, so nothing is left for GitHub.
   await rerunPolicy(v.pr);
   await ctx.say(PM_REPLY.approved(v.pr, 'The Policy check runs again.'));
-  return `#web-pm: Approved in Slack by ${ctx.person.name} as the Project Manager, pull request #${v.pr} at ${v.sha.slice(0, 7)}; the Policy check runs again`;
+  return `#web-pm: Approved in Slack by ${ctx.person.name} as the Project Manager, pull request #${v.pr} at ${v.sha.slice(0, 7)}; the Policy check runs again; ${off}`;
 }
 
 // ---------------------------------------------------------------- Lessons
