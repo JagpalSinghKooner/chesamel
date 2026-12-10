@@ -28,7 +28,7 @@ import {
 import { parseChannels, parseRequest, requestBody, type RequestRecord } from '../.github/agents/slack-intake.ts';
 import { parseState, withState, type IntakeState, type SummaryItem } from '../.github/agents/slack-summary.ts';
 import { coordinatorMode, parseOutput, type NewTicket } from '../.github/agents/coordinator-rules.ts';
-import { BOT, PROJECT_MANAGER, SLACK_REQUEST } from '../.github/agents/engine.ts';
+import { BOT, PROJECT_MANAGER, SLACK_REQUEST, SLACK_REQUEST_AUTHOR } from '../.github/agents/engine.ts';
 
 const CHANNELS = parseChannels(readFileSync('.github/policy/channels.json', 'utf8'));
 const id = (name: string) => CHANNELS.find((c) => c.name === name)!.id;
@@ -158,14 +158,15 @@ test.describe('the gates (#922, Q5 on #18)', () => {
 
 test.describe('the Role tickets (#922)', () => {
   test('a confirmed Slack request is split; a cancelled one starts nothing; before that it is the intake', () => {
-    const req = { author: BOT, labels: [SLACK_REQUEST], open: true, slackRequester: true };
+    const req = { author: SLACK_REQUEST_AUTHOR, labels: [SLACK_REQUEST], open: true, slackRequester: true };
     expect(coordinatorMode({ ...req, slackStage: 'confirmed' }, [])).toBe('split');
     expect(coordinatorMode({ ...req, slackStage: 'cancelled' }, [])).toBeNull();
     expect(coordinatorMode({ ...req, slackStage: 'summary' }, [])).toBe('intake');
     expect(coordinatorMode({ ...req, slackStage: null }, [])).toBe('intake');
-    // never for someone outside people.json, or a record chesamel-bot didn't write
+    // never for someone outside people.json, or a record chesamel-records didn't open (#1247)
     expect(coordinatorMode({ ...req, slackRequester: false, slackStage: 'confirmed' }, [])).toBeNull();
     expect(coordinatorMode({ ...req, author: PROJECT_MANAGER, slackStage: 'confirmed' }, [])).toBeNull();
+    expect(coordinatorMode({ ...req, author: BOT, slackStage: 'confirmed' }, [])).toBeNull();
     // once split, its children decide, as for any request
     expect(coordinatorMode({ ...req, slackStage: 'confirmed' }, [{ open: true }])).toBeNull();
     expect(coordinatorMode({ ...req, slackStage: 'confirmed', open: false }, [{ open: false }])).toBe('check');
@@ -217,7 +218,7 @@ test.describe('the Role tickets (#922)', () => {
 });
 
 test.describe('progress in the thread (#922)', () => {
-  const request = { number: 42, labels: [SLACK_REQUEST], author: BOT, body: requestIssueBody(), open: true };
+  const request = { number: 42, labels: [SLACK_REQUEST], author: SLACK_REQUEST_AUTHOR, body: requestIssueBody(), open: true };
   const child = { number: 50, title: 'Hero words', labels: ['role:content-writer', 'ready-for-agent'], author: BOT, body: '## Parent', open: true };
   const step = (over: Partial<Parameters<typeof progressStep>[0]> = {}) => progressStep({ label: 'needs-human', issue: child, parent: request, botComments: [], ...over });
 

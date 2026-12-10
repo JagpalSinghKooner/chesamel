@@ -42,7 +42,7 @@ import {
 import { approvalRecord, approvedBy, approvedMark, pmApprovedBy, pmApprovedMark } from '../.github/policy/slack-approved.ts';
 import { parseState, threadStep, withState, type IntakeState, type SummaryItem } from '../.github/agents/slack-summary.ts';
 import { parseChannels, parsePeople, requestBody } from '../.github/agents/slack-intake.ts';
-import { BOT, PROJECT_MANAGER, SLACK_REQUEST } from '../.github/agents/engine.ts';
+import { BOT, PROJECT_MANAGER, SLACK_REQUEST, SLACK_REQUEST_AUTHOR } from '../.github/agents/engine.ts';
 import { JOBS } from '../.github/agents/apps.ts';
 
 const SHA = 'a'.repeat(40);
@@ -356,7 +356,7 @@ const requestIssue = (state: IntakeState) => ({
   number: 40,
   title: 'Slack request',
   state: 'open',
-  user: { login: BOT },
+  user: { login: SLACK_REQUEST_AUTHOR },
   labels: [{ name: SLACK_REQUEST }],
   body: withState(requestBody(record, parseChannels(readFileSync('.github/policy/channels.json', 'utf8'))), state),
 });

@@ -39,6 +39,7 @@ import {
   PAUSED,
   PRODUCTION_RED,
   SLACK_REQUEST,
+  SLACK_REQUEST_AUTHOR,
 } from "../.github/agents/engine.ts";
 
 const MIN = 60_000;
@@ -408,7 +409,7 @@ test.describe("slack-due.ts tells a request's thread it runs late, once, and whe
     number: 40,
     title: "Slack request",
     state: "open",
-    user: { login: BOT },
+    user: { login: SLACK_REQUEST_AUTHOR },
     labels: [{ name: SLACK_REQUEST }],
     body: b,
   });
