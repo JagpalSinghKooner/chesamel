@@ -21,6 +21,10 @@
 //   8. It is dispatched with chesamel-slack's token. If GitHub can't be reached (the people
 //      list or the dispatch), the thread gets "Couldn't take this in, please post it again"
 //      and #web-pm (ALERT_CHANNEL) gets an alert.
+//   9. #1164 (ADR-0019 decision 3): the dispatch carries the request as Slack signed it
+//      (`signed`: the raw body and the two headers), and the dispatcher's `slack` job checks
+//      the signature again before acting (.github/agents/slack-signed.ts), so a stolen
+//      chesamel-slack key or a changed Worker can't fake a message or a press.
 
 import { appJwt } from './github-app.ts';
 
@@ -91,11 +95,12 @@ function sameText(a: string, b: string): boolean {
 
 /**
  * Slack's v0 signature: HMAC-SHA256 of `v0:<timestamp>:<raw body>` with the
- * signing secret, as `v0=<hex>`. A timestamp more than 5 minutes off is refused.
+ * signing secret, as `v0=<hex>`. A timestamp more than `maxAge` seconds off
+ * (5 minutes here; 30 on GitHub, #1164) is refused.
  */
-export async function verifySlack(secret: string, timestamp: string | null, signature: string | null, raw: string, nowSeconds: number): Promise<boolean> {
+export async function verifySlack(secret: string, timestamp: string | null, signature: string | null, raw: string, nowSeconds: number, maxAge = MAX_AGE_SECONDS): Promise<boolean> {
   if (!secret || !timestamp || !signature) return false;
-  if (!/^\d+$/.test(timestamp) || Math.abs(nowSeconds - Number(timestamp)) > MAX_AGE_SECONDS) return false;
+  if (!/^\d+$/.test(timestamp) || Math.abs(nowSeconds - Number(timestamp)) > maxAge) return false;
   const key = await crypto.subtle.importKey('raw', encoder.encode(secret), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);
   const mac = await crypto.subtle.sign('HMAC', key, encoder.encode(`v0:${timestamp}:${raw}`));
   return sameText(`v0=${hex(mac)}`, signature);
@@ -215,8 +220,25 @@ export function classifyAction(p: BlockActions | undefined): Step {
   };
 }
 
-/** The `repository_dispatch` body; .github/agents/slack-rules.ts checks the same shape. */
-export function dispatchBody(t: Take) {
+/**
+ * #1164 (ADR-0019 decision 3): the request exactly as Slack signed it, so the
+ * dispatcher's `slack` job checks the signature again (.github/agents/slack-signed.ts).
+ */
+export interface Signed {
+  /** The raw body, byte for byte. */
+  body: string;
+  /** `X-Slack-Request-Timestamp`. */
+  timestamp: string;
+  /** `X-Slack-Signature`. */
+  signature: string;
+}
+
+/**
+ * The `repository_dispatch` body; .github/agents/slack-rules.ts checks the
+ * same shape. `signed` (#1164) is left out only to build the payload the
+ * dispatcher compares against its own reading of the signed request.
+ */
+export function dispatchBody(t: Take, signed?: Signed) {
   return {
     event_type: EVENT_TYPE,
     client_payload: {
@@ -233,8 +255,40 @@ export function dispatchBody(t: Take) {
         ...(t.action ? { action: t.action } : {}),
         ...(t.change ? { change: t.change } : {}),
       },
+      ...(signed ? { signed } : {}),
     },
   };
+}
+
+/** What one signed body asks for: read the same way here and on GitHub (#1164). */
+export type Reading =
+  | { do: 'bad' }
+  | { do: 'challenge'; challenge: string }
+  | { do: 'other' }
+  /** `key`: the event's `event_id`, or a button click's `trigger_id`. */
+  | { do: 'step'; key: string | undefined; keyKind: 'event' | 'trigger'; step: Step };
+
+/** A signed body: a button click when `form` (`payload=<JSON>`), else an Events API callback. */
+export function readBody(raw: string, form: boolean): Reading {
+  if (form) {
+    let payload: BlockActions | undefined;
+    try {
+      payload = JSON.parse(new URLSearchParams(raw).get('payload') ?? 'null') ?? undefined;
+    } catch {
+      return { do: 'bad' };
+    }
+    return { do: 'step', key: payload?.trigger_id, keyKind: 'trigger', step: classifyAction(payload) };
+  }
+  let body: { type?: string; challenge?: string; event_id?: string; event?: SlackEvent };
+  try {
+    body = JSON.parse(raw);
+  } catch {
+    return { do: 'bad' };
+  }
+  // Slack's check of the URL, when #864 sets it.
+  if (body?.type === 'url_verification') return { do: 'challenge', challenge: body.challenge ?? '' };
+  if (body?.type !== 'event_callback') return { do: 'other' };
+  return { do: 'step', key: body.event_id, keyKind: 'event', step: classifyEvent(body.event) };
 }
 
 // ---- 6. The people list ----
@@ -324,7 +378,7 @@ export async function firstTime(kv: Kv, key: string | undefined): Promise<boolea
 
 // ---- The work after Slack has its answer ----
 
-export async function relay(step: Step, env: Env, deps: Deps): Promise<string> {
+export async function relay(step: Step, env: Env, deps: Deps, signed?: Signed): Promise<string> {
   if (step.do === 'ignore') return `ignored: ${step.why}`;
   if (step.do === 'direct') {
     await quietly(deps, 'Direct message reply', () => post(env, deps, step.channel, REPLIES.directMessage, step.thread));
@@ -346,7 +400,7 @@ export async function relay(step: Step, env: Env, deps: Deps): Promise<string> {
   }
   if (!step.reply && !step.change && step.channel !== env.ALERT_CHANNEL) await quietly(deps, '👀', () => slack(env, deps, 'reactions.add', { channel: step.channel, timestamp: step.ts, name: 'eyes' }));
   try {
-    await github(deps, `/repos/${env.GITHUB_REPOSITORY}/dispatches`, `Bearer ${token}`, { method: 'POST', body: dispatchBody(step) });
+    await github(deps, `/repos/${env.GITHUB_REPOSITORY}/dispatches`, `Bearer ${token}`, { method: 'POST', body: dispatchBody(step, signed) });
   } catch (err) {
     return couldNotTakeIn(step, env, deps, err as Error);
   }
@@ -369,34 +423,18 @@ const ok = (body = '', type = 'text/plain') => new Response(body, { status: 200,
 export async function handle(request: Request, env: Env, ctx: Ctx, deps: Deps): Promise<Response> {
   if (request.method !== 'POST') return new Response('Method not allowed', { status: 405 });
   const raw = await request.text();
-  const signed = await verifySlack(env.SLACK_SIGNING_SECRET, request.headers.get('x-slack-request-timestamp'), request.headers.get('x-slack-signature'), raw, deps.now());
-  if (!signed) return new Response('Bad signature', { status: 401 });
+  const timestamp = request.headers.get('x-slack-request-timestamp');
+  const signature = request.headers.get('x-slack-signature');
+  if (!(await verifySlack(env.SLACK_SIGNING_SECRET, timestamp, signature, raw, deps.now()))) return new Response('Bad signature', { status: 401 });
+  // #1164: passed on as signed, so GitHub checks the signature again.
+  const signed: Signed = { body: raw, timestamp: timestamp!, signature: signature! };
 
-  let key: string | undefined;
-  let step: Step;
-  if ((request.headers.get('content-type') ?? '').includes('application/x-www-form-urlencoded')) {
-    // A button click: `payload=<JSON>`.
-    let payload: BlockActions | undefined;
-    try {
-      payload = JSON.parse(new URLSearchParams(raw).get('payload') ?? 'null') ?? undefined;
-    } catch {
-      return new Response('Bad payload', { status: 400 });
-    }
-    key = payload?.trigger_id;
-    step = classifyAction(payload);
-  } else {
-    let body: { type?: string; challenge?: string; event_id?: string; event?: SlackEvent };
-    try {
-      body = JSON.parse(raw);
-    } catch {
-      return new Response('Bad payload', { status: 400 });
-    }
-    // Slack's check of the URL, when #864 sets it.
-    if (body.type === 'url_verification') return ok(JSON.stringify({ challenge: body.challenge ?? '' }), 'application/json');
-    if (body.type !== 'event_callback') return ok();
-    key = body.event_id;
-    step = classifyEvent(body.event);
-  }
+  // A button click comes form-encoded (`payload=<JSON>`).
+  const reading = readBody(raw, (request.headers.get('content-type') ?? '').includes('application/x-www-form-urlencoded'));
+  if (reading.do === 'bad') return new Response('Bad payload', { status: 400 });
+  if (reading.do === 'challenge') return ok(JSON.stringify({ challenge: reading.challenge }), 'application/json');
+  if (reading.do === 'other') return ok();
+  const { key, step } = reading;
 
   ctx.waitUntil(
     (async () => {
@@ -409,7 +447,7 @@ export async function handle(request: Request, env: Env, ctx: Ctx, deps: Deps): 
           deps.log(`handled-events store failed, carrying on: ${(err as Error).message}`);
         }
         if (!first) return deps.log(`skipped: ${key} already handled`);
-        deps.log(await relay(step, env, deps));
+        deps.log(await relay(step, env, deps, signed));
       } catch (err) {
         deps.log(`failed: ${(err as Error).message}`);
       }

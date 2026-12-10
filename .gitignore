@@ -15,3 +15,12 @@ playwright-report/
 
 # Live measurements and screenshots (scripts/measure-live)
 scripts/measure-live/out/
+
+# Secrets and local-only files (#1188)
+.env*
+.dev.vars
+*.pem
+*.key
+.wrangler/
+project-files/
+.worktrees/

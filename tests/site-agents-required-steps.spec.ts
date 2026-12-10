@@ -121,7 +121,8 @@ test.describe('the Required steps list (Q1)', () => {
     }
     for (const role of ['developer', 'content-writer', 'seo-specialist'] as const) {
       const text = readFileSync(`.github/agents/${RUN_RULES[role]}`, 'utf8');
-      expect(text, role).toContain('--add-label needs-human');
+      // #1161: the stop is a file the push job reads, never a gh call.
+      expect(text, role).toContain('`needs-human` in `.site-agent/stop.txt`');
       expect(text, role).toContain('never write "No visible change" in its place');
     }
     expect(readFileSync('.github/agents/run-reviewer.md', 'utf8')).toContain('answer `blocked`, never `pass`');

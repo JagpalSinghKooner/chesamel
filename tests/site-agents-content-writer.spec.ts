@@ -20,7 +20,7 @@ test('content writer: the Developer’s commands, plus WebFetch on chesamel.com 
   expect(allowed).toContain('Bash(node scripts/copy-live-upload.mjs:*)');
   // A ban wins over an allow, so a bare WebFetch ban would block live too.
   expect(banned).not.toContain('WebFetch');
-  for (const b of ['WebSearch', 'Bash(gh api:*)', 'Bash(gh issue view:*)', 'Bash(curl:*)', 'Bash(wget:*)', 'Bash(git push --force:*)', 'Bash(gh pr merge:*)']) {
+  for (const b of ['WebSearch', 'Bash(gh api:*)', 'Bash(gh issue view:*)', 'Bash(curl:*)', 'Bash(wget:*)', 'Bash(git push:*)', 'Bash(gh pr merge:*)']) {
     expect(banned).toContain(b);
   }
   expect(allowed.some((a) => /gh (api|search)|gh issue view|WebSearch|curl|wget/.test(a))).toBe(false);
