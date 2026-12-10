@@ -666,7 +666,8 @@ async function keepAttachments(n: number, files: string[], here: { channel: stri
       named.push({ name: c.name, url: attachmentUrl(process.env.GITHUB_SERVER_URL ?? 'https://github.com', repo, c.path) });
     } catch (e) {
       out.failed.push(c.name);
-      console.log(`::warning::#${n}: couldn't copy ${c.name}: ${(e as Error).message}`);
+      // #1182: the file's ID, never its name, in the public log.
+      console.log(`::warning::#${n}: couldn't copy Slack file ${c.id}: ${(e as Error).message}`);
     }
   }
   if (blobs.length) {
