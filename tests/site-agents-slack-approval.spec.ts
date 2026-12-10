@@ -377,7 +377,7 @@ test.describe('the workflows', () => {
     const fix = wf.jobs['fix-round'];
     expect(fix.permissions).toEqual({ actions: 'write' });
     expect(fix.environment).toBeUndefined();
-    expect(fix.steps[0].uses).toBe('JagpalSinghKooner/chesamel/.github/actions/gh-api-limit@main');
+    expect(fix.steps[0].uses).toMatch(/^JagpalSinghKooner\/chesamel\/\.github\/actions\/gh-api-limit@[0-9a-f]{40}$/); // #1173
     expect(fix.steps[1].run).toContain('-f mode=fix');
     expect(fix.steps[1].run).toContain('^role-[a-z-]+\\.yml$');
   });

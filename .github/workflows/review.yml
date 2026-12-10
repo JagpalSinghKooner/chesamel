@@ -100,13 +100,13 @@ jobs:
       contents: read
       pull-requests: read
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: main
           persist-credentials: false
           sparse-checkout: .github/agents
 
-      - uses: actions/setup-node@v7
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version-file: .node-version
 
@@ -137,7 +137,7 @@ jobs:
       checks: read # the failed jobs' annotations
     steps:
       - id: token
-        uses: actions/create-github-app-token@v3
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
         with:
           app-id: ${{ secrets.CHESAMEL_BOT_APP_ID }}
           private-key: ${{ secrets.CHESAMEL_BOT_PRIVATE_KEY }}
@@ -145,19 +145,19 @@ jobs:
 
       - name: API budget at the start (#433)
         if: always() && steps.token.outputs.token != ''
-        uses: JagpalSinghKooner/chesamel/.github/actions/api-budget@main
+        uses: JagpalSinghKooner/chesamel/.github/actions/api-budget@b6b500c53c592df2299a1b0e864ef4287af3ee9e # main, 10 Dec 2026
         with:
           token: ${{ steps.token.outputs.token }}
           app: ${{ steps.token.outputs.app-slug }}
           when: start
 
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: main
           persist-credentials: false
           sparse-checkout: .github/agents
 
-      - uses: actions/setup-node@v7
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version-file: .node-version
 
@@ -168,7 +168,7 @@ jobs:
 
       - name: API budget at the end (#433)
         if: always() && steps.token.outputs.token != ''
-        uses: JagpalSinghKooner/chesamel/.github/actions/api-budget@main
+        uses: JagpalSinghKooner/chesamel/.github/actions/api-budget@b6b500c53c592df2299a1b0e864ef4287af3ee9e # main, 10 Dec 2026
         with:
           token: ${{ steps.token.outputs.token }}
           app: ${{ steps.token.outputs.app-slug }}
@@ -205,13 +205,13 @@ jobs:
       finished: ${{ steps.clock.outputs.at }} # #790: the review's start, if it left none
       unchanged: ${{ steps.gate.outputs.unchanged }} # #793
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: main
           persist-credentials: false
           sparse-checkout: .github/agents
 
-      - uses: actions/setup-node@v7
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version-file: .node-version
 
@@ -238,13 +238,13 @@ jobs:
     permissions:
       actions: write # re-run CI's failed jobs once, after the deploy retry
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: main
           persist-credentials: false
           sparse-checkout: .github/agents
 
-      - uses: actions/setup-node@v7
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version-file: .node-version
 
@@ -279,7 +279,7 @@ jobs:
       checks: read # Cloudflare's checks, to tell a new outage from this one
       pull-requests: read # the open pull requests' heads
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: main
           persist-credentials: false
@@ -288,7 +288,7 @@ jobs:
             .github/agents
             .github/policy
 
-      - uses: actions/setup-node@v7
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version-file: .node-version
 
@@ -315,7 +315,7 @@ jobs:
     permissions: {}
     steps:
       - id: token
-        uses: actions/create-github-app-token@v3
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
         with:
           app-id: ${{ secrets.CHESAMEL_BOT_APP_ID }}
           private-key: ${{ secrets.CHESAMEL_BOT_PRIVATE_KEY }}
@@ -323,19 +323,19 @@ jobs:
 
       - name: API budget at the start (#433)
         if: always() && steps.token.outputs.token != ''
-        uses: JagpalSinghKooner/chesamel/.github/actions/api-budget@main
+        uses: JagpalSinghKooner/chesamel/.github/actions/api-budget@b6b500c53c592df2299a1b0e864ef4287af3ee9e # main, 10 Dec 2026
         with:
           token: ${{ steps.token.outputs.token }}
           app: ${{ steps.token.outputs.app-slug }}
           when: start
 
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: main
           persist-credentials: false
           sparse-checkout: .github/agents
 
-      - uses: actions/setup-node@v7
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version-file: .node-version
 
@@ -349,7 +349,7 @@ jobs:
 
       - name: API budget at the end (#433)
         if: always() && steps.token.outputs.token != ''
-        uses: JagpalSinghKooner/chesamel/.github/actions/api-budget@main
+        uses: JagpalSinghKooner/chesamel/.github/actions/api-budget@b6b500c53c592df2299a1b0e864ef4287af3ee9e # main, 10 Dec 2026
         with:
           token: ${{ steps.token.outputs.token }}
           app: ${{ steps.token.outputs.app-slug }}
@@ -380,7 +380,7 @@ jobs:
 
       # Read only: no Checks, no write of any kind.
       - id: token
-        uses: actions/create-github-app-token@v3
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
         with:
           app-id: ${{ secrets.CHESAMEL_BOT_APP_ID }}
           private-key: ${{ secrets.CHESAMEL_BOT_PRIVATE_KEY }}
@@ -390,27 +390,27 @@ jobs:
 
       - name: API budget at the start (#433)
         if: always() && steps.token.outputs.token != ''
-        uses: JagpalSinghKooner/chesamel/.github/actions/api-budget@main
+        uses: JagpalSinghKooner/chesamel/.github/actions/api-budget@b6b500c53c592df2299a1b0e864ef4287af3ee9e # main, 10 Dec 2026
         with:
           token: ${{ steps.token.outputs.token }}
           app: ${{ steps.token.outputs.app-slug }}
           when: start
 
       - name: main, the working directory
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: main
           persist-credentials: false
 
       - name: main again, for measure.mjs
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: main
           path: tools
           persist-credentials: false
 
       - name: The pull request's head, read only
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ needs.gate.outputs.sha }}
           path: pr
@@ -427,7 +427,7 @@ jobs:
           find pr -path pr/.git -prune -o -name .claude -type d -print -exec rm -rf {} +
           chmod -R a-w pr
 
-      - uses: actions/setup-node@v7
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version-file: .node-version
           cache: npm
@@ -468,7 +468,7 @@ jobs:
 
       - name: Reviewer
         id: claude
-        uses: anthropics/claude-code-action@v1
+        uses: anthropics/claude-code-action@d305b0f28abc435c6c13fb5a49abec683fbfc74f # v1.0.296
         with:
           claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
           github_token: ${{ steps.token.outputs.token }}
@@ -521,7 +521,7 @@ jobs:
           mkdir -p verdict
           printf '%s' "$VERDICT" > verdict/verdict.json
 
-      - uses: actions/upload-artifact@v7
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:
           name: verdict
@@ -536,7 +536,7 @@ jobs:
 
       - name: API budget at the end (#433)
         if: always() && steps.token.outputs.token != ''
-        uses: JagpalSinghKooner/chesamel/.github/actions/api-budget@main
+        uses: JagpalSinghKooner/chesamel/.github/actions/api-budget@b6b500c53c592df2299a1b0e864ef4287af3ee9e # main, 10 Dec 2026
         with:
           token: ${{ steps.token.outputs.token }}
           app: ${{ steps.token.outputs.app-slug }}
@@ -572,7 +572,7 @@ jobs:
           echo "minutes=$minutes" >> "$GITHUB_OUTPUT"
 
       - id: token
-        uses: actions/create-github-app-token@v3
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
         with:
           app-id: ${{ secrets.CHESAMEL_BOT_APP_ID }}
           private-key: ${{ secrets.CHESAMEL_BOT_PRIVATE_KEY }}
@@ -583,23 +583,23 @@ jobs:
 
       - name: API budget at the start (#433)
         if: always() && steps.token.outputs.token != ''
-        uses: JagpalSinghKooner/chesamel/.github/actions/api-budget@main
+        uses: JagpalSinghKooner/chesamel/.github/actions/api-budget@b6b500c53c592df2299a1b0e864ef4287af3ee9e # main, 10 Dec 2026
         with:
           token: ${{ steps.token.outputs.token }}
           app: ${{ steps.token.outputs.app-slug }}
           when: start
 
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: main
           persist-credentials: false
           sparse-checkout: .github/agents
 
-      - uses: actions/setup-node@v7
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version-file: .node-version
 
-      - uses: actions/download-artifact@v7
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7.0.0
         if: needs.gate.outputs.go == 'review'
         continue-on-error: true # no artifact is a failed run, which verdict.ts posts
         with:
@@ -629,7 +629,7 @@ jobs:
 
       - name: API budget at the end (#433)
         if: always() && steps.token.outputs.token != ''
-        uses: JagpalSinghKooner/chesamel/.github/actions/api-budget@main
+        uses: JagpalSinghKooner/chesamel/.github/actions/api-budget@b6b500c53c592df2299a1b0e864ef4287af3ee9e # main, 10 Dec 2026
         with:
           token: ${{ steps.token.outputs.token }}
           app: ${{ steps.token.outputs.app-slug }}
@@ -648,7 +648,7 @@ jobs:
       actions: write # start usage-limit-wait.yml only
     steps:
       - name: gh waits out the API limit (#586)
-        uses: JagpalSinghKooner/chesamel/.github/actions/gh-api-limit@main
+        uses: JagpalSinghKooner/chesamel/.github/actions/gh-api-limit@b6b500c53c592df2299a1b0e864ef4287af3ee9e # main, 10 Dec 2026
 
       - env:
           GH_TOKEN: ${{ github.token }}
@@ -677,7 +677,7 @@ jobs:
       pull-requests: read # its files and reviews
       issues: read # #970: its ticket, to know an undo, and its comments, for the Project Manager's press
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: main
           persist-credentials: false
@@ -686,7 +686,7 @@ jobs:
             .github/agents
             .github/policy
 
-      - uses: actions/setup-node@v7
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version-file: .node-version
 
@@ -714,7 +714,7 @@ jobs:
       actions: write # start policy.yml only
     steps:
       - name: gh waits out the API limit (#586)
-        uses: JagpalSinghKooner/chesamel/.github/actions/gh-api-limit@main
+        uses: JagpalSinghKooner/chesamel/.github/actions/gh-api-limit@b6b500c53c592df2299a1b0e864ef4287af3ee9e # main, 10 Dec 2026
 
       - env:
           GH_TOKEN: ${{ github.token }}

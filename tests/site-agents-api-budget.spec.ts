@@ -149,10 +149,11 @@ test('readBudget: a refused reading throws, for the caller to report', async () 
 });
 
 // Every job that mints chesamel-bot's App token calls the action straight
-// after minting and as its last step, from main by its full path, guarded so
-// it runs even when an earlier step failed.
+// after minting and as its last step, by its full path pinned to a commit on
+// main (#1173, tests/site-agents-pinned-actions.spec.ts checks the SHA),
+// guarded so it runs even when an earlier step failed.
 
-const ACTION = 'uses: JagpalSinghKooner/chesamel/.github/actions/api-budget@main';
+const ACTION = 'uses: JagpalSinghKooner/chesamel/.github/actions/api-budget@';
 const files = readdirSync('.github/workflows').filter((f) => f.endsWith('.yml'));
 
 function jobs(text: string): { name: string; steps: string[] }[] {
