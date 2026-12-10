@@ -10,7 +10,7 @@
 
 import { appendFileSync, readFileSync } from 'node:fs';
 import { setTimeout as sleep } from 'node:timers/promises';
-import { AGENT_PR, IN_PROGRESS, NEEDS_HUMAN, NEEDS_INFO, PARKED, PROJECT_MANAGER, READY, isTrusted, ticketOf } from './engine.ts';
+import { AGENT_PR, AWAITING_PM, IN_PROGRESS, NEEDS_HUMAN, NEEDS_INFO, PARKED, PROJECT_MANAGER, READY, isTrusted, ticketOf } from './engine.ts';
 import { AGENT_REVIEW, BOT_APP, REBASE, fromPolicySource, roundsUsed, type Head } from './review-rules.ts';
 import {
   FAILED_WINDOW_HOURS,
@@ -138,6 +138,11 @@ async function gather(oldBody: string | undefined): Promise<StatusInput> {
       // #636: its labels, so Needs you sorts by priority.
       waiting.push({ number: i.number, title: i.title, why: label, pr: !!i.pull_request, labels: labels(i), since: known.get(sinceKey(i.number, label)) ?? i.updated_at });
     }
+  }
+  // #1225 decision 6: a ticket that gave its slot back while its pull request waits for the Project Manager, with that pull request.
+  for (const i of (await all<Issue & { updated_at: string }>(`/issues?state=open&labels=${AWAITING_PM}`, 200)).filter((i) => !i.pull_request)) {
+    const p = openPulls.find((p) => ticketOf(p.body, p.head.ref) === i.number);
+    waiting.push({ number: i.number, title: i.title, why: 'awaiting-pm', ...(p ? { pull: p.number } : {}), pr: false, labels: labels(i), since: known.get(sinceKey(i.number, AWAITING_PM)) ?? i.updated_at });
   }
   for (const p of openPulls.filter((p) => p.user?.login !== PROJECT_MANAGER)) {
     const runs = await checks(p.head.sha);
