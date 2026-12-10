@@ -6,7 +6,7 @@
 //   GITHUB_TOKEN=… GITHUB_REPOSITORY=owner/repo TICKET=123 ROLE=developer MODE=build OUT=.site-agent/context.md node .github/agents/context.ts
 
 import { appendFileSync, readFileSync } from 'node:fs';
-import { BOT, isTrusted } from './engine.ts';
+import { BOT, isTrusted, isTrustedTicket } from './engine.ts';
 import { all, api, HttpError, type Issue } from './github.ts';
 import { builderContext, parentSection, type Comment, type ParentIssue, type SubIssue } from './context-rules.ts';
 import { writeContext } from './context-parts.ts';
@@ -25,7 +25,8 @@ if (!ticket || !/^[a-z-]+$/.test(role) || !out) throw new Error('TICKET, ROLE an
 
 const issue = await api<Issue>(`/issues/${ticket}`);
 const author = issue.user?.login ?? '';
-if (!isTrusted(author)) throw new Error(`#${ticket}'s body was written by ${author}, not the Project Manager or chesamel-bot: not started`);
+// #1248: or an undo ticket chesamel-records opened (isTrustedTicket()).
+if (!isTrustedTicket({ author, body: issue.body })) throw new Error(`#${ticket}'s body was written by ${author}, not the Project Manager or chesamel-bot: not started`);
 
 const comments = (await all<{ user: { login: string } | null; created_at: string; body: string }>(`/issues/${ticket}/comments`, 1000)).filter((c) =>
   isTrusted(c.user?.login),
