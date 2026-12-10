@@ -60,7 +60,7 @@ Since #1249 (part 3 of #1199), each `pause`, `resume` and `close` press in `#web
 
 ## Moved next, by #1248
 
-The Project Manager decided on 9 Dec 2026 ("C, then A", on #1131) that #1131 moves only the five press records above, and #1199 moves what the `slack` job itself writes. Its last part still to land:
+The Project Manager decided on 9 Dec 2026 ("C, then A", on #1131) that #1131 moves only the table's first five records, and #1199 moves what the `slack` job itself writes. Its last part still to land:
 
 - **The undo request** (#970, #1248): the undo ticket's first line, `<!-- slack-undo: … -->`, and its `<!-- slack-undo-ticket: <n> -->` note, both written by `undoLive()` in `slack-undo-run.ts`.
 
