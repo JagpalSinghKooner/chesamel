@@ -11,6 +11,7 @@ import {
   fixRoundTakesSlot,
   notFrontier,
   plan,
+  pullEnded,
   readNeededBlockers,
   roleWorkflow,
   waitsOnlyForPm,
@@ -153,6 +154,17 @@ test.describe('plan() and awaiting-pm', () => {
     expect(p.start).toEqual([{ ticket: 1, role: 'harness-developer' }]);
   });
 
+  test('decision 4: pullEnded tells a merged pull request from one closed unmerged', () => {
+    const p = (merged: boolean, body: string, ref = 'other', label = 'agent-pr') => ({ merged_at: merged ? '2026-12-10T00:00:00Z' : null, body, head: { ref }, labels: [{ name: label }] });
+    expect(pullEnded(1, [p(false, 'Ticket: #1')])).toBe('unmerged');
+    expect(pullEnded(1, [p(true, 'Ticket: #1')])).toBe('merged');
+    // An earlier one closed unmerged and a later one merged: merged wins, after-merge handles it.
+    expect(pullEnded(1, [p(false, 'Ticket: #1'), p(true, '', '1-x')])).toBe('merged');
+    // Another ticket's, or one not labelled agent-pr: not this ticket's.
+    expect(pullEnded(1, [p(false, 'Ticket: #2'), p(false, 'Ticket: #1', 'x', 'other')])).toBe('unknown');
+    expect(pullEnded(1, [])).toBe('unknown');
+  });
+
   test('readNeededBlockers reads the blockers of a ticket whose awaiting-pm comes off, so a blocked one never starts', async () => {
     const tickets = [t(1, ['role:harness-developer', AWAITING_PM], { pull: 'none' })];
     const reads: number[] = [];
@@ -292,13 +304,38 @@ test.describe('the fill (dispatch.ts) releases the slot', () => {
   });
 
   test('an awaiting-pm ticket whose pull request is gone loses the label and starts again', () => {
-    const r = fill([issue(1, ['role:harness-developer', AWAITING_PM, 'ready-for-agent'])], [{ match: '/pulls?state=open', body: [] }]);
+    const unmerged = { number: 88, merged_at: null, body: 'Ticket: #1', head: { ref: '1-x' }, labels: [{ name: 'agent-pr' }] };
+    const r = fill([issue(1, ['role:harness-developer', AWAITING_PM, 'ready-for-agent'])], [
+      { match: '/pulls?state=open', body: [] },
+      { match: '/pulls?state=closed', body: [unmerged] },
+    ]);
     expect(r.status, r.out).toBe(0);
     const writes = r.calls.filter((c) => c.method !== 'GET');
     expect(writes.some((c) => c.method === 'DELETE' && c.path === `/issues/1/labels/${AWAITING_PM}`)).toBe(true);
     expect(writes.some((c) => c.path === '/actions/workflows/role-harness-developer.yml/dispatches' && (c.body ?? '').includes('"ticket":"1"'))).toBe(true);
     // It looked for the pull request by its branch too before deciding it was gone.
     expect(r.calls.some((c) => c.path.startsWith('/pulls?state=open'))).toBe(true);
+  });
+
+  test('an awaiting-pm ticket whose pull request has merged, but which is still open, is neither unawaited nor started', () => {
+    // The merge's after-merge job hasn't run yet (it isn't in the fill's concurrency group): it closes the ticket.
+    const merged = { number: 88, merged_at: '2026-12-10T12:00:00Z', body: 'Ticket: #1', head: { ref: '1-x' }, labels: [{ name: 'agent-pr' }] };
+    const r = fill([issue(1, ['role:harness-developer', AWAITING_PM, 'ready-for-agent'])], [
+      { match: '/pulls?state=open', body: [] },
+      { match: '/pulls?state=closed', body: [merged] },
+    ]);
+    expect(r.status, r.out).toBe(0);
+    expect(r.calls.filter((c) => c.method !== 'GET')).toEqual([]);
+    expect(r.out).toContain('merged');
+  });
+
+  test('an awaiting-pm ticket with no pull request found at all, open or closed, is left as it is', () => {
+    const r = fill([issue(1, ['role:harness-developer', AWAITING_PM, 'ready-for-agent'])], [
+      { match: '/pulls?state=open', body: [] },
+      { match: '/pulls?state=closed', body: [] },
+    ]);
+    expect(r.status, r.out).toBe(0);
+    expect(r.calls.filter((c) => c.method !== 'GET')).toEqual([]);
   });
 
   test('an awaiting-pm ticket whose pull request is open reads no checks and stays', () => {

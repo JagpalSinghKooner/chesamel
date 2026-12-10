@@ -292,8 +292,10 @@ export interface Ticket {
    * #1225: its open agent pull request, read by the fill only for an
    * `in-progress` or `awaiting-pm` ticket of a Role that opens pull requests:
    * `awaits-pm` when it waits only for the Project Manager (`waitsOnlyForPm()`),
-   * `open` otherwise, `none` when an `awaiting-pm` ticket has none open. Left
-   * out, nothing changes.
+   * `open` otherwise, `none` when an `awaiting-pm` ticket has none open and
+   * its agent pull request closed unmerged (`pullEnded()`; a merged one, or
+   * none found, is left as `open`, so its after-merge closes it). Left out,
+   * nothing changes.
    */
   pull?: 'awaits-pm' | 'open' | 'none';
 }
@@ -396,6 +398,27 @@ export function settleAwaitingPm(tickets: Ticket[]): { tickets: Ticket[]; releas
     return t;
   });
   return { tickets: out, release, unawait };
+}
+
+/** #1225: a closed pull request as GitHub's `/pulls?state=closed` gives it (only these fields). */
+export interface ClosedPull {
+  merged_at: string | null;
+  body: string | null;
+  head: { ref: string };
+  labels: { name: string }[];
+}
+
+/**
+ * #1225 decision 4: how ticket `n`'s agent pull request ended, from the closed
+ * pull requests: `merged` when any of its agent pull requests merged (the
+ * merge's after-merge job closes the ticket, so the fill leaves it), `unmerged`
+ * when it has closed ones and none merged (`awaiting-pm` comes off), `unknown`
+ * when none is found (the fill leaves it, never risking a rebuild of merged work).
+ */
+export function pullEnded(n: number, closed: ClosedPull[]): 'merged' | 'unmerged' | 'unknown' {
+  const own = closed.filter((p) => p.labels.some((l) => l.name === AGENT_PR) && ticketOf(p.body, p.head.ref) === n);
+  if (own.some((p) => p.merged_at)) return 'merged';
+  return own.length ? 'unmerged' : 'unknown';
 }
 
 /**

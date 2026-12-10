@@ -36,12 +36,14 @@ import {
   pausedRestartComment,
   payloadProblem,
   plan,
+  pullEnded,
   restartsOnResume,
   prRole,
   roleTitle,
   roleWorkflow,
   ticketOf,
   waitsOnlyForPm,
+  type ClosedPull,
   type HeadCheck,
   type Payload,
   type Ticket,
@@ -405,11 +407,16 @@ async function holdOutsideChain(n: number, request: number, problem: string) {
  * line). Only an `in-progress` ticket's head checks are read (its pull request
  * and check runs, 2 calls), for `waitsOnlyForPm()`. An `awaiting-pm` ticket
  * with none in the listing is looked for once more among the open pull
- * requests, by body or `<n>-` branch, before it counts as gone.
+ * requests, by body or `<n>-` branch. With none open, it counts as gone
+ * (`none`) only when its agent pull request closed unmerged: one that merged
+ * is left for its after-merge job, which may not have run yet (it isn't in the
+ * fill's concurrency group), so the fill never rebuilds merged work
+ * (`pullEnded()`, one listing of the 100 most recently updated closed pull requests).
  */
 async function readPulls(tickets: Ticket[], listing: Issue[]) {
   const agentPulls = listing.filter((i) => i.pull_request && labels(i).includes(AGENT_PR));
   let listed: { number: number; body: string | null; head: { ref: string }; labels: { name: string }[] }[] | null = null;
+  let closed: ClosedPull[] | null = null;
   for (const t of tickets) {
     const flying = t.labels.includes(IN_PROGRESS);
     if (!t.open || !prRole(t.labels) || !(flying || t.labels.includes(AWAITING_PM))) continue;
@@ -419,7 +426,18 @@ async function readPulls(tickets: Ticket[], listing: Issue[]) {
       pr = listed.find((p) => p.labels.some((l) => l.name === AGENT_PR) && ticketOf(p.body, p.head.ref) === t.number)?.number ?? null;
     }
     if (!pr) {
-      if (!flying) t.pull = 'none';
+      if (flying) continue;
+      closed ??= await all<ClosedPull>('/pulls?state=closed&sort=updated&direction=desc', 100);
+      const ended = pullEnded(t.number, closed);
+      if (ended === 'unmerged') t.pull = 'none';
+      else {
+        t.pull = 'open';
+        say(
+          ended === 'merged'
+            ? `#${t.number}: its pull request merged, so ${AWAITING_PM} stays until its after-merge closes it (#1225)`
+            : `#${t.number}: no open or recently closed agent pull request found, so ${AWAITING_PM} stays (#1225)`,
+        );
+      }
       continue;
     }
     if (!flying) {
