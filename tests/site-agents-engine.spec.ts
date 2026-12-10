@@ -150,8 +150,11 @@ test('workflows: the forwarder and dispatcher run no pull request code, and only
     'secrets.CHESAMEL_BOT_PRIVATE_KEY',
     'secrets.SLACK_BOT_TOKEN',
     'secrets.SLACK_BOT_TOKEN', // #972: slack-due's skills update check
+    'secrets.SLACK_SIGNING_SECRET', // #1164: the slack job checks Slack's signature first
+    'secrets.SLACK_BOT_TOKEN', // #1164: its one line to #web-pm on a refusal
     'secrets.CHESAMEL_BOT_APP_ID',
     'secrets.CHESAMEL_BOT_PRIVATE_KEY',
+    'secrets.SLACK_BOT_TOKEN', // #1164: the replay check's one line to #web-pm
     'secrets.CHESAMEL_RECORDS_APP_ID', // #1131: the slack job's records step, the one place it is read
     'secrets.CHESAMEL_RECORDS_PRIVATE_KEY',
     'secrets.SLACK_BOT_TOKEN',

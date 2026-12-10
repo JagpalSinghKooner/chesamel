@@ -21,7 +21,9 @@ name: Site Agents dispatcher
 #   are started with GITHUB_TOKEN (actions: write), so the App needs no
 #   Actions permission.
 # - slack (#863, ADR-0016): kind `slack`, only when chesamel-slack (the Slack
-#   relay's App, worker/) sent the repository_dispatch. It records the message
+#   relay's App, worker/) sent the repository_dispatch. Since #1164 it first
+#   checks Slack's signature again and refuses a replay (slack-signed.ts),
+#   before minting any token. It records the message
 #   in its run summary (slack-receive.ts). Since #920 a new top-level message
 #   in a Request Channel from someone in people.json opens one `slack-request`
 #   issue as chesamel-bot and sends kind `request` for it (chesamel-bot's
@@ -289,6 +291,31 @@ jobs:
     permissions:
       actions: write # #950: an Approve in Slack runs the Policy check again (policy.yml, JOB_TOKEN)
     steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: main
+          persist-credentials: false
+          # #920: people.json and channels.json; #1164: the Worker's reading of a signed body
+          sparse-checkout: |
+            .github/agents
+            .github/policy
+            worker/src
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .node-version
+
+      # #1164 (ADR-0019 decision 3): before any token is minted, Slack's
+      # signature is checked again with the signing secret (30 minutes' age),
+      # and the payload against the request Slack signed. A failure posts one
+      # line to #web-pm and stops the job: no later step runs.
+      - id: signed
+        name: Check Slack's signature (#1164)
+        run: node .github/agents/slack-signed-run.ts signature
+        env:
+          SLACK_SIGNING_SECRET: ${{ secrets.SLACK_SIGNING_SECRET }}
+          SLACK_BOT_TOKEN: ${{ secrets.SLACK_BOT_TOKEN }}
+
       # #920: opens the slack-request issue and sends kind `request` for it
       # (Contents write is repository_dispatch's), as chesamel-bot.
       - id: token
@@ -308,11 +335,23 @@ jobs:
           app: ${{ steps.token.outputs.app-slug }}
           when: start
 
+      # #1164: an event_id or trigger_id another run already acted on is a
+      # replay: one line to #web-pm, and the job stops. Else it is recorded on
+      # the `slack-seen` branch before anything acts.
+      - name: Refuse a replay (#1164)
+        run: node .github/agents/slack-signed-run.ts seen
+        env:
+          GITHUB_TOKEN: ${{ steps.token.outputs.token }}
+          SLACK_KEY: ${{ steps.signed.outputs.key }}
+          SLACK_AT: ${{ steps.signed.outputs.at }}
+          SLACK_BOT_TOKEN: ${{ secrets.SLACK_BOT_TOKEN }}
+
       # #1131: the one step that reads chesamel-records' key. Its token writes
       # a Slack press's record (an Approve, a Lesson answer, Needs changes),
       # the only login the Policy check and every reader trust for one. This
-      # job runs only on a Slack event the Worker checked and sent as
-      # chesamel-slack, and runs no model. No fallback to chesamel-bot: until
+      # job runs only on a Slack event the Worker sent as chesamel-slack, gets
+      # here only once its signature and replay checks passed (#1164), and
+      # runs no model. No fallback to chesamel-bot: until
       # the secrets exist the mint fails, the rest of the job runs, and a
       # press records nothing (slack-records.ts says why).
       - id: records
@@ -323,19 +362,6 @@ jobs:
           private-key: ${{ secrets.CHESAMEL_RECORDS_PRIVATE_KEY }}
           permission-issues: write # a Needs changes press's record on the request
           permission-pull-requests: write # an Approve's, a Lesson answer's and a Needs changes reply's record on the pull request
-
-      - uses: actions/checkout@v7
-        with:
-          ref: main
-          persist-credentials: false
-          # #920: people.json and channels.json
-          sparse-checkout: |
-            .github/agents
-            .github/policy
-
-      - uses: actions/setup-node@v7
-        with:
-          node-version-file: .node-version
 
       - run: node .github/agents/slack-receive.ts
         env:
