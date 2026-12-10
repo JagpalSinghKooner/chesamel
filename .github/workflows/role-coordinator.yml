@@ -235,6 +235,10 @@ jobs:
           MODE: ${{ inputs.mode }}
         run: node .github/agents/coordinator-tools.ts
 
+      # #1162: the sandbox the settings turn on, installed and checked.
+      - name: Ready the sandbox (#1162)
+        uses: JagpalSinghKooner/chesamel/.github/actions/model-sandbox@main
+
       - name: Coordinator
         id: claude
         uses: anthropics/claude-code-action@v1

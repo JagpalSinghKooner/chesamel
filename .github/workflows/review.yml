@@ -458,6 +458,10 @@ jobs:
           PREVIEW: ${{ needs.gate.outputs.preview }}
         run: node .github/agents/review-tools.ts
 
+      # #1162: the sandbox the settings turn on, installed and checked.
+      - name: Ready the sandbox (#1162)
+        uses: JagpalSinghKooner/chesamel/.github/actions/model-sandbox@main
+
       - name: Reviewer
         id: claude
         uses: anthropics/claude-code-action@v1

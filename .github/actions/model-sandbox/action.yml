@@ -1,0 +1,39 @@
+name: Ready Claude Code's sandbox
+description: >-
+  Installs what Claude Code's sandbox needs on Linux (bubblewrap and socat),
+  lets it make its namespaces, and checks that a sandboxed command reaches no
+  host, before a model step (#1162, ADR-0019 decision 4).
+
+# Every job that runs a model (claude-code-action) calls this just before the
+# model step, from main by its full path
+# (JagpalSinghKooner/chesamel/.github/actions/model-sandbox@main), so it needs
+# no checkout and never runs a pull request's copy. The settings that turn the
+# sandbox on, with its network list, come from .github/agents/model-settings.ts.
+# The check fails the job rather than let a model run with no sandbox.
+# tests/site-agents-model-sandbox.spec.ts checks every model job calls it.
+
+runs:
+  using: composite
+  steps:
+    - shell: bash
+      run: |
+        set -euo pipefail
+        command -v bwrap >/dev/null && command -v socat >/dev/null || {
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq --no-install-recommends bubblewrap socat
+        }
+        # Ubuntu 24.04 keeps unprivileged user namespaces behind AppArmor,
+        # which bubblewrap needs. The runner is thrown away after the job.
+        if [ -e /proc/sys/kernel/apparmor_restrict_unprivileged_userns ]; then
+          sudo sysctl -q -w kernel.apparmor_restrict_unprivileged_userns=0
+        fi
+        # A command in a namespace with no network runs, and reaches no host.
+        if ! bwrap --ro-bind / / --dev /dev --proc /proc --unshare-net true; then
+          echo "::error::bubblewrap can't start a sandbox here, so no model runs (#1162)"
+          exit 1
+        fi
+        if bwrap --ro-bind / / --dev /dev --proc /proc --unshare-net curl -sS -m 10 -o /dev/null https://example.com 2>/dev/null; then
+          echo "::error::A sandboxed command reached example.com, so no model runs (#1162)"
+          exit 1
+        fi
+        echo "Sandbox ready: a sandboxed command was refused example.com (#1162)"

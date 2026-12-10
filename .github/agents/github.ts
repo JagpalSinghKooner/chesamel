@@ -4,6 +4,7 @@
 import { EVENT_TYPE, type Payload } from './engine.ts';
 import { fetchWithLimit } from './rate-limit.ts';
 import { printCallCountAtExit } from './call-count.ts';
+import { redactRequest } from './redact.ts';
 
 export const repo = process.env.GITHUB_REPOSITORY ?? '';
 const token = process.env.GITHUB_TOKEN ?? '';
@@ -25,8 +26,10 @@ export class HttpError extends Error {
 
 export async function api<T>(path: string, init: RequestInit = {}): Promise<T> {
   const url = path.startsWith('http') ? path : `${API}${path.startsWith('/repos/') || path.startsWith('/search') ? '' : `/repos/${repo}`}${path}`;
+  // #1162 (ADR-0019 decision 4): every body posted is redacted first.
+  const body = redactRequest(init.body);
   // #435: a call refused for GitHub's API limit waits for the reset and is tried once more.
-  const res = await fetchWithLimit(url, { ...init, headers: { ...headers, ...(init.headers ?? {}) } });
+  const res = await fetchWithLimit(url, { ...init, ...(body === undefined ? {} : { body }), headers: { ...headers, ...(init.headers ?? {}) } });
   if (!res.ok) throw new HttpError(`${init.method ?? 'GET'} ${path}: ${res.status} ${await res.text()}`, res.status);
   if (res.status === 204) return undefined as T;
   return (res.headers.get('content-type') ?? '').includes('json') ? ((await res.json()) as T) : ((await res.text()) as T);
