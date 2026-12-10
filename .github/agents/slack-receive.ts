@@ -101,7 +101,7 @@ import {
   previewStep,
 } from './slack-approval.ts';
 import { RECORDS_LOGIN, approvalRecord, approvedBy, changeOf, pmApprovedBy, pmWait, strictOf } from './slack-approved.ts';
-import { postRecord } from './slack-records.ts';
+import { postRecord, pressOf, type Press } from './slack-records.ts';
 import { coordinatorRunInFlight, intakeNotStarted } from './coordinator-rules.ts';
 import { pmOnly, type ChangedFile } from '../policy/policy.ts';
 import { receivedReply, slackPayloadProblem, slackSummary, type SlackPayload } from './slack-rules.ts';
@@ -459,7 +459,7 @@ async function changesReply(p: SlackPayload, issue: Issue, record: RequestRecord
   // The head it lands on now, so a fix run on that head reads it (context.ts, slackFixInput()).
   const head = pull.head.sha;
   // #1131: a record, so chesamel-records writes it (slack-records.ts).
-  await postRecord(step.pr, changesComment({ sha: head, name, request: n, words: p.message, escalated: step.escalated, ...standIn }));
+  await postRecord(step.pr, changesComment({ sha: head, name, request: n, words: p.message, escalated: step.escalated, ...standIn }), pressOf(p));
   if (step.escalated) {
     await postToSlack({ ...here, text: PREVIEW_REPLY.changesNoted }, slackToken);
     return `#${n}: Needs changes reply copied onto #${step.pr} for the Project Manager (the second, #952); no fix round`;
@@ -488,7 +488,7 @@ async function openPullsOf(request: number): Promise<number[]> {
  * the Project Manager with `needs-human` and tells the thread. Either way the
  * state keeps which pull request and head it was, for the reply.
  */
-async function needsChanges(issue: Issue, record: RequestRecord, step: { pr: number; sha: string; escalate: boolean; by: { user: string; name: string; pm?: boolean } | null }): Promise<string> {
+async function needsChanges(issue: Issue, record: RequestRecord, step: { pr: number; sha: string; escalate: boolean; by: { user: string; name: string; pm?: boolean } | null; press: Press }): Promise<string> {
   const n = issue.number;
   const here = { channel: record.channel, thread: record.thread };
   const state = parseState(issue.body);
@@ -501,14 +501,14 @@ async function needsChanges(issue: Issue, record: RequestRecord, step: { pr: num
   const saveState = () =>
     post(`/issues/${n}`, { body: withState(issue.body ?? '', { ...state, changes: { pr: step.pr, sha: step.sha, ...(step.escalate ? { escalated: true as const } : {}), ...(step.by ? { by: step.by.user } : {}) } }) }, 'PATCH');
   if (!step.escalate) {
-    await postRecord(n, needsChangesPressComment({ pr: step.pr, sha: step.sha, name, escalate: false, open: [], pm: PROJECT_MANAGER, ...standIn }));
+    await postRecord(n, needsChangesPressComment({ pr: step.pr, sha: step.sha, name, escalate: false, open: [], pm: PROJECT_MANAGER, ...standIn }), step.press);
     await saveState();
     await postToSlack({ ...here, text: said(PREVIEW_REPLY.changesAsk) }, slackToken);
     return `#${n}: Needs changes on #${step.pr} at ${step.sha.slice(0, 7)}${step.by ? ` by ${step.by.name}, standing in for ${record.name}` : ''}; asked what should be different`;
   }
   const open = await openPullsOf(n);
   // The marked comment first, so status.yml's progress reply skips the `needs-human` below (the thread is told here).
-  await postRecord(n, needsChangesPressComment({ pr: step.pr, sha: step.sha, name, escalate: true, open, pm: PROJECT_MANAGER, ...standIn }));
+  await postRecord(n, needsChangesPressComment({ pr: step.pr, sha: step.sha, name, escalate: true, open, pm: PROJECT_MANAGER, ...standIn }), step.press);
   await saveState();
   await post(`/issues/${n}/labels`, { labels: [NEEDS_HUMAN] });
   // `needs-human` on an agent pull request turns its auto-merge off (#286, status.yml's auto-merge-off).
@@ -591,7 +591,7 @@ async function previewClick(p: SlackPayload, issue: Issue, record: RequestRecord
   const standInPm = personOf(people, p.slack.user)?.kind === PM_KIND;
   switch (step.do) {
     case 'changes':
-      return needsChanges(issue, record, { ...step, by: step.standIn ? { user: p.slack.user, name: standInName, pm: standInPm } : null });
+      return needsChanges(issue, record, { ...step, by: step.standIn ? { user: p.slack.user, name: standInName, pm: standInPm } : null, press: pressOf(p) });
     case 'ignore':
       return `recorded only (#${issue.number}): ${step.why}`;
     case 'private':
@@ -605,7 +605,7 @@ async function previewClick(p: SlackPayload, issue: Issue, record: RequestRecord
       // #953: or a stand-in, with the Requester they stand in for (decision 26).
       const name = step.standIn ? standInName : step.as.includes('requester') ? record.name : (personOf(people, p.slack.user)?.name ?? 'the Project Manager');
       // #1131: chesamel-records writes it; the `Policy check` trusts no other login's.
-      await postRecord(step.pr, approvalRecord({ sha: step.sha, name, request: issue.number, as: step.as, ...(step.standIn ? { standInFor: record.name, ...(standInPm ? { standInPm: true } : {}) } : {}) }));
+      await postRecord(step.pr, approvalRecord({ sha: step.sha, name, request: issue.number, as: step.as, ...(step.standIn ? { standInFor: record.name, ...(standInPm ? { standInPm: true } : {}) } : {}) }), pressOf(p));
       // #951: the thread hears what it still waits for, in plain words.
       const files = await all<ChangedFile>(`/pulls/${step.pr}/files`, 3000);
       const text = approvedText({
