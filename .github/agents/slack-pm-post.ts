@@ -23,7 +23,7 @@
 //   MODE=label GITHUB_EVENT_PATH=event.json GITHUB_TOKEN=… GITHUB_REPOSITORY=owner/repo SLACK_BOT_TOKEN=… node .github/agents/slack-pm-post.ts
 
 import { appendFileSync, readFileSync } from 'node:fs';
-import { BOT, PROJECT_MANAGER, SLACK_REQUEST, ticketOf } from './engine.ts';
+import { BOT, PROJECT_MANAGER, SLACK_REQUEST, SLACK_REQUEST_AUTHOR, ticketOf } from './engine.ts';
 import { requesterQuestion, stopComment } from './audience.ts';
 import { parseChannels } from './slack-intake.ts';
 import { parseState } from './slack-summary.ts';
@@ -110,7 +110,7 @@ async function label() {
   const slackRequest = own.includes(SLACK_REQUEST) ? { stage: parseState(issue.body)?.stage ?? null } : null;
   const parent =
     slackRequest || issue.pull_request ? null : await api<Issue>(`/issues/${n}/parent`).catch((e: HttpError) => notFound<Issue>(e));
-  const slackChild = !!parent && parent.user?.login === BOT && labels(parent).includes(SLACK_REQUEST);
+  const slackChild = !!parent && parent.user?.login === SLACK_REQUEST_AUTHOR && labels(parent).includes(SLACK_REQUEST);
   const stop = await stopCommentOf(issue.number, name);
   const step = labelItem({
     label: name,
@@ -146,7 +146,7 @@ async function pr() {
   // A Slack request's pull request is put to them by pr-check-apply.ts, once its Preview is posted.
   const ticket = ticketOf(pull.body, pull.head.ref);
   const parent = ticket ? await api<Issue>(`/issues/${ticket}/parent`).catch((e: HttpError) => notFound<Issue>(e)) : null;
-  if (parent && parent.user?.login === BOT && labels(parent).includes(SLACK_REQUEST)) return say(`#${n}: a Slack request's, so pr-check-apply.ts posts it with its Preview`);
+  if (parent && parent.user?.login === SLACK_REQUEST_AUTHOR && labels(parent).includes(SLACK_REQUEST)) return say(`#${n}: a Slack request's, so pr-check-apply.ts posts it with its Preview`);
   const checks = await api<{ check_runs: { name: string; conclusion: string | null; app?: { slug?: string } | null }[] }>(`/commits/${sha}/check-runs?check_name=${encodeURIComponent('Agent review')}`);
   if (!checks.check_runs.some((c) => c.app?.slug === 'chesamel-bot' && c.conclusion === 'success')) return say(`#${n}: no green Agent review on ${sha.slice(0, 7)}, so it doesn't wait on the Project Manager yet`);
   const files = await all<ChangedFile>(`/pulls/${n}/files`, 3000);

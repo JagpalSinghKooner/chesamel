@@ -20,7 +20,7 @@ The pages named for GitHub, Slack, Cloudflare and Anthropic were written from th
 10. **Phone** Suspend `chesamel-reader` the same way.
 11. **Phone** Suspend `chesamel-maintainer` the same way.
 12. **Phone** Suspend `chesamel-slack` the same way (the Slack relay can then send nothing to GitHub).
-13. **Phone** Suspend `chesamel-records` the same way (no Slack press is recorded until it comes back).
+13. **Phone** Suspend `chesamel-records` the same way (no Slack press is recorded, and no new Slack request is opened, until it comes back).
 14. **Laptop** Stop any local window: in each Claude Code window press Esc, type `/exit`, then lock the keys with `security lock-keychain ~/Library/Keychains/chesamel-bot.keychain-db` and the same for `chesamel-maintainer.keychain-db`. Away from the Mac, steps 8 to 13 already stop it reaching GitHub.
 15. **Phone** Roll back the site if production is wrong: Cloudflare dashboard, Workers & Pages, the Pages project, Deployments, the last good production deployment (the status issue's "last good" line names its commit), "…", "Rollback to this deployment".
 

@@ -12,7 +12,7 @@ import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { parse } from 'yaml';
-import { BOT } from '../.github/agents/engine.ts';
+import { BOT, SLACK_REQUEST_AUTHOR } from '../.github/agents/engine.ts';
 import { parseChannels, parsePeople, parseRequest, requestBody, type Person } from '../.github/agents/slack-intake.ts';
 import {
   HANDED_TO_PM_MARK,
@@ -129,7 +129,7 @@ test.describe('the change to people.json (#971)', () => {
 });
 
 test.describe("a leaver's open requests (#971)", () => {
-  const record = (n: number, user: string, author = BOT) => ({
+  const record = (n: number, user: string, author = SLACK_REQUEST_AUTHOR) => ({
     number: n,
     title: `Slack request from X: thing ${n}`,
     user: { login: author },
@@ -137,9 +137,9 @@ test.describe("a leaver's open requests (#971)", () => {
     body: requestBody({ channel: REQUEST_CHANNEL, thread: THREAD, user, name: 'X', files: [], first: { channel: REQUEST_CHANNEL, thread: THREAD }, words: 'w' }, channels),
   });
 
-  test("finds only chesamel-bot's open records for that person", () => {
-    const issues = [record(1, SAM), record(2, PRIYA), record(3, SAM, 'someone'), { ...record(4, SAM), pull_request: {} }];
-    expect(leaverRequests(issues, SAM, BOT)).toEqual([{ number: 1, title: 'Slack request from X: thing 1', channel: REQUEST_CHANNEL, thread: THREAD, body: issues[0].body }]);
+  test("finds only chesamel-records' open records for that person (#1247)", () => {
+    const issues = [record(1, SAM), record(2, PRIYA), record(3, SAM, 'someone'), { ...record(4, SAM), pull_request: {} }, record(5, SAM, BOT)];
+    expect(leaverRequests(issues, SAM, SLACK_REQUEST_AUTHOR)).toEqual([{ number: 1, title: 'Slack request from X: thing 1', channel: REQUEST_CHANNEL, thread: THREAD, body: issues[0].body }]);
   });
 
   test('Q32: each passes to the Project Manager, who counts as its Requester; only the marker changes', () => {
@@ -265,7 +265,7 @@ test.describe('slack-receive.ts in #web-pm (#971)', () => {
       { match: `/git/ref/heads/${PEOPLE_BRANCH}`, body: { object: { sha: 'd'.repeat(40) } } },
       { match: `/contents/${PEOPLE_PATH}?ref=`, body: file(listed) },
       { match: '/issues?state=open&labels=slack-request', body: [
-        { number: 33, title: 'Slack request from Sam: new photo', user: { login: BOT }, labels: [{ name: 'slack-request' }], body: requestBody({ channel: REQUEST_CHANNEL, thread: THREAD, user: SAM, name: 'Sam', files: [], first: { channel: REQUEST_CHANNEL, thread: THREAD }, words: 'w' }, channels) },
+        { number: 33, title: 'Slack request from Sam: new photo', user: { login: SLACK_REQUEST_AUTHOR }, labels: [{ name: 'slack-request' }], body: requestBody({ channel: REQUEST_CHANNEL, thread: THREAD, user: SAM, name: 'Sam', files: [], first: { channel: REQUEST_CHANNEL, thread: THREAD }, words: 'w' }, channels) },
       ] },
       { match: '/pulls', method: 'POST', body: { number: 121, html_url: 'https://github.com/o/r/pull/121' } },
     ], { 'chat.getPermalink': { ok: true, permalink: 'https://x.slack.com/archives/C/p1' } });

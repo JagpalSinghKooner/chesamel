@@ -362,7 +362,7 @@ test.describe("the dispatcher's sender check (#863)", () => {
     // #1164: the signature and replay steps run first (site-agents-slack-signed.spec.ts).
     const run = slack.steps.find((s: { run?: string }) => s.run?.includes('slack-receive.ts'));
     expect(run.run).toBe('node .github/agents/slack-receive.ts');
-    // #920: chesamel-bot's token opens the slack-request record.
+    // #920: chesamel-bot's token comments on and labels the slack-request record (#1247: chesamel-records opens it).
     // #950: the job's own token (Actions write only) starts policy.yml again after an Approve.
     // #1131: chesamel-records' token writes a press's record (slack-records.ts).
     expect(run.env).toEqual({ GITHUB_TOKEN: '${{ steps.token.outputs.token }}', RECORDS_TOKEN: '${{ steps.records.outputs.token }}', SLACK_BOT_TOKEN: '${{ secrets.SLACK_BOT_TOKEN }}', JOB_TOKEN: '${{ github.token }}' });
