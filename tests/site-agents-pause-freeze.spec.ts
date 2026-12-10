@@ -173,7 +173,7 @@ interface Call {
   url: string;
   body: Record<string, unknown> | null;
 }
-function runPause(env: Record<string, string>, routes: { method?: string; match: string; body: unknown }[], event?: unknown) {
+function runPause(env: Record<string, string>, routes: { method?: string; match: string; status?: number; body: unknown }[], event?: unknown) {
   const dir = mkdtempSync(join(tmpdir(), 'pause-run-'));
   try {
     const log = join(dir, 'calls.log');
@@ -191,7 +191,7 @@ globalThis.fetch = async (input, init = {}) => {
   appendFileSync(${JSON.stringify(log)}, JSON.stringify({ method, url, body: init.body ? JSON.parse(init.body) : null }) + '\\n');
   if (url.startsWith('https://slack.com/')) return new Response(JSON.stringify({ ok: true, ts: '1.2' }), { status: 200, headers: { 'content-type': 'application/json' } });
   const r = routes.find((r) => (r.method ?? 'GET') === method && url.includes(r.match)) ?? { body: method === 'GET' ? [] : {} };
-  return new Response(JSON.stringify(r.body ?? {}), { status: 200, headers: { 'content-type': 'application/json' } });
+  return new Response(JSON.stringify(r.body ?? {}), { status: r.status ?? 200, headers: { 'content-type': 'application/json' } });
 };
 `,
     );
@@ -256,6 +256,20 @@ test.describe('pause-run.ts (#1165)', () => {
     expect(mutations.map((c) => String(c.body?.query).match(/^mutation\(\$id:ID!\)\{(\w+)/)?.[1])).toEqual(['enablePullRequestAutoMerge']);
     expect(writes(r.calls).map((c) => `${c.method} ${c.url.replace('https://api.github.com/repos/o/r', '')}`)).toEqual(['DELETE /issues/7/labels/paused-auto-merge']);
   });
+
+  test("freeze: resumed, a marked branch whose number isn't an issue (404) doesn't stop the rest", () => {
+    const pr = (number: number, branch: string) => ({ id: `PR${number}`, number, headRefName: branch, autoMergeRequest: null, labels: { nodes: [{ name: 'paused-auto-merge' }] }, files: { nodes: [{ path: 'src/a.astro' }] } });
+    const routes = [
+      { match: '/issues?state=open&labels=paused', body: [] },
+      { match: '/issues/99999', status: 404, body: { message: 'Not Found' } },
+      { match: '/issues/7', body: { number: 7, labels: [{ name: 'role:developer' }] } },
+      { method: 'POST', match: '/graphql', body: { data: { repository: { pullRequests: { pageInfo: { hasNextPage: false, endCursor: null }, nodes: [pr(6, '99999-odd'), pr(7, '7-x')] } } } } },
+    ];
+    const r = runPause({ MODE: 'freeze' }, routes);
+    expect(r.status, r.out).toBe(0);
+    const mutations = r.calls.filter((c) => c.url.endsWith('/graphql') && String(c.body?.query).startsWith('mutation'));
+    expect(mutations.map((c) => (c.body?.variables as { id: string }).id)).toEqual(['PR6', 'PR7']);
+  });
 });
 
 test.describe('pause.yml (#1165)', () => {
@@ -272,9 +286,20 @@ test.describe('pause.yml (#1165)', () => {
     expect(guard.if).toContain("'paused'");
     expect(freeze.needs).toBe('guard');
     expect(freeze.concurrency.group).toBe('pause-freeze');
-    expect(policy.needs).toBe('freeze');
     expect(JSON.stringify(policy.steps)).toContain('gh workflow run policy.yml');
     expect(JSON.stringify(policy.steps)).toContain('gh-api-limit');
+  });
+
+  // The Agent review on #1242: freeze fails its job when one auto-merge or label
+  // write is refused, and the pull request whose auto-merge stayed on is the very
+  // one the re-run must hold. So the re-run waits for freeze but runs whatever it
+  // ended in, as long as guard (a real pause or resume) succeeded.
+  test('the Policy checks are re-run even when freeze fails, never when guard did not succeed', () => {
+    const { policy } = workflow.jobs;
+    expect(policy.needs).toEqual(['guard', 'freeze']);
+    expect(policy.if).toContain('!cancelled()');
+    expect(policy.if).toContain("needs.guard.result == 'success'");
+    expect(policy.if).not.toContain('needs.freeze.result');
   });
 
   test("guard and freeze mint chesamel-bot's token from main only and run no model", () => {

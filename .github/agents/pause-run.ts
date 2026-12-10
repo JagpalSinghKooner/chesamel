@@ -118,9 +118,19 @@ async function freeze() {
     return;
   }
   // Resumed: each marked pull request's ticket labels, for the stop-label check.
+  // A branch whose number isn't an issue (404) has a ticket with no labels, so
+  // one odd branch never stops the rest being turned back on.
   for (const p of pulls) {
     const t = p.labels.includes(PAUSED_AUTO_MERGE) ? p.branch.match(/^(\d+)-/) : null;
-    if (t) p.ticketLabels = (await api<Issue>(`/issues/${t[1]}`)).labels.map((l) => l.name);
+    if (t)
+      p.ticketLabels = await api<Issue>(`/issues/${t[1]}`).then(
+        (i) => i.labels.map((l) => l.name),
+        (e: HttpError) => {
+          if (e.status !== 404) throw e;
+          console.log(`#${p.number}'s branch names #${t[1]}, which isn't an issue: read as a ticket with no labels.`);
+          return [];
+        },
+      );
   }
   const plan = rearmPlan(pulls);
   const skipped = [...plan.skipped];

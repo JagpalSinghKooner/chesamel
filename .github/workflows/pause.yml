@@ -14,7 +14,8 @@ name: Pause freeze
 #   open pull request that has it, labelling each `paused-auto-merge`; not
 #   paused, it turns auto-merge back on for each so labelled.
 # - `policy` re-runs every open pull request's `Policy check` from main, as
-#   production-hold.yml does, so each reads the new state at once.
+#   production-hold.yml does, so each reads the new state at once; it runs
+#   even when freeze failed.
 #
 # The `issues` event needs no Actions policy (#264). No model runs here, and
 # no `cron:` line. Fix rounds and rebases still run while paused; nothing
@@ -139,9 +140,13 @@ jobs:
           app: ${{ steps.token.outputs.app-slug }}
           when: end
 
+  # Runs whatever freeze ended in, once guard succeeded: freeze fails its job
+  # when one auto-merge or label write is refused, and the pull request whose
+  # auto-merge stayed on is the one this re-run must hold (#1242's review).
   policy:
     name: Re-run every Policy check
-    needs: freeze
+    needs: [guard, freeze]
+    if: ${{ !cancelled() && needs.guard.result == 'success' }}
     concurrency:
       group: pause-policy
       cancel-in-progress: false
