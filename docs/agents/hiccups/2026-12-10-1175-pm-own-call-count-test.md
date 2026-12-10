@@ -1,7 +1,7 @@
 ---
 date: 2026-12-10
 ticket: 1175
-cost: one existing test left red, for the Project Manager to change
+cost: one existing test waited for the Project Manager's approval before it could be changed
 followUp: none
 ---
 
@@ -11,4 +11,4 @@ Judging the Project Manager's own pull request by its commits and pushes (#1175)
 
 ## Workaround
 
-None in the pull request: it says which lines the test needs. Given a commit by the Project Manager, `commits: 1`, `head.repo.full_name: 'owner/repo'` and an `/activity` route whose one entry has `after: 'h1'` and the Project Manager as actor, the same run is wholly theirs and counts `This run: 10 GitHub calls (REST 8, GraphQL 2)`, the one more call being the branch's activity. A stand-in that leaves the commits empty for a Project Manager pull request now tests a pull request that isn't theirs.
+The Project Manager approved the change on 10 Dec 2026, and the same pull request then updated the test. Given a commit by the Project Manager, `commits: 1`, `head.repo.full_name: 'owner/repo'` and an `/activity` route whose one entry has `after: 'h1'` and the Project Manager as actor, the same run is wholly theirs and counts `This run: 10 GitHub calls (REST 8, GraphQL 2)`, the one more call being the branch's activity. An agent build that makes an existing test out of date should ask for that approval at once. A stand-in that leaves the commits empty for a Project Manager pull request now tests a pull request that isn't theirs.
