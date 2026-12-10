@@ -47,6 +47,9 @@ globalThis.fetch = async (input, init = {}) => {
   if (method === 'GET' && path === '/actions/workflows?per_page=100') return json({ workflows: [{ path: '.github/workflows/role-developer.yml', state: 'active' }] });
   // #632: no open paused issue, so the restart isn't held.
   if (method === 'GET' && path.startsWith('/issues?state=open&labels=paused')) return json([]);
+  // #1163: the Project Manager's comment the restart names, newer than the stop it answers.
+  if (method === 'GET' && path === '/issues/comments/1') return json({ user: { login: 'JagpalSinghKooner' }, issue_url: 'https://api.github.com/repos/owner/repo/issues/85', created_at: '2026-12-06T10:00:00Z' });
+  if (method === 'GET' && path.startsWith('/issues/85/events')) return json([{ event: 'labeled', label: { name: 'needs-human' }, actor: { login: 'chesamel-bot[bot]' }, created_at: '2026-12-06T09:00:00Z' }]);
   if (method === 'GET' && path === '/issues/85') return json(ticket);
   if (method === 'GET' && path.startsWith('/issues/85/sub_issues')) return json([]);
   if (method === 'GET' && path.startsWith('/issues?state=open&labels=agent-pr')) return json([pr]);
@@ -69,7 +72,7 @@ test('a restart with an open agent pull request takes needs-human off both and s
     const eventPath = join(dir, 'event.json');
     writeFileSync(fake, FAKE_FETCH);
     writeFileSync(log, '');
-    writeFileSync(eventPath, JSON.stringify({ client_payload: { kind: 'restart', ticket: 85, actor: 'JagpalSinghKooner', message: 'Try again' } }));
+    writeFileSync(eventPath, JSON.stringify({ client_payload: { kind: 'restart', ticket: 85, actor: 'JagpalSinghKooner', message: 'https://github.com/owner/repo/issues/85#issuecomment-1' }, sender: { login: 'github-actions[bot]' } }));
     const out = execFileSync(process.execPath, ['--import', pathToFileURL(fake).href, '.github/agents/dispatch.ts'], {
       encoding: 'utf8',
       env: { ...process.env, STEP: 'event', DRY_RUN: '', GITHUB_TOKEN: 'fake', GITHUB_REPOSITORY: 'owner/repo', GITHUB_EVENT_PATH: eventPath, GITHUB_STEP_SUMMARY: '', FAKE_LOG: log, FAKE_PR_ACCESS: prAccess },

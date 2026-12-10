@@ -498,7 +498,8 @@ test.describe('the workflow (#972)', () => {
 
   test("rides on the dispatcher's slack-due job, every run but the relay's, with no cron line", () => {
     const job = dispatcher.jobs['slack-due'];
-    expect(job.if).toBe("github.event.sender.login != 'chesamel-slack[bot]'");
+    // #1163: only the dispatcher's allowed senders, so never the relay's.
+    expect(job.if).toBe(`contains(fromJSON('["JagpalSinghKooner","chesamel-bot[bot]","github-actions[bot]"]'), github.event.sender.login)`);
     const steps = job.steps as { id?: string; uses?: string; run?: string; if?: string; with?: Record<string, string>; env?: Record<string, string> }[];
     const restore = steps.findIndex((s) => s.uses?.startsWith('actions/cache/restore@'));
     const run = steps.findIndex((s) => s.run === 'node .github/agents/skills-update-check.ts');

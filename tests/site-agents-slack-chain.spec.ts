@@ -261,7 +261,7 @@ test("the dispatcher's fill holds a Slack ticket outside the chain and starts th
     const summary = join(dir, 'summary.md');
     const event = join(dir, 'event.json');
     writeFileSync(summary, '');
-    writeFileSync(event, JSON.stringify({ client_payload: { kind: 'merged', ticket: null, actor: BOT, message: '1' } }));
+    writeFileSync(event, JSON.stringify({ client_payload: { kind: 'merged', ticket: null, actor: BOT, message: '1' }, sender: { login: 'github-actions[bot]' } }));
     const issue = (number: number, labels: string[], body = '') => ({ number, title: `T${number}`, state: 'open', user: { login: BOT }, body, labels: labels.map((name) => ({ name })) });
     const unconfirmed = withState('<!-- slack-request: {"user":"U1"} -->\nThe words.', { stage: 'summary', n: 1, items: [ITEM] });
     const routes = [

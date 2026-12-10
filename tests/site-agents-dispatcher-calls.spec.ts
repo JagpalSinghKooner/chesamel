@@ -29,7 +29,7 @@ function runFill(routes: Route[]) {
     const event = join(dir, 'event.json');
     writeFileSync(log, '');
     writeFileSync(summary, '');
-    writeFileSync(event, JSON.stringify({ client_payload: { kind: 'merged', ticket: null, actor: 'chesamel-bot[bot]', message: '1' } }));
+    writeFileSync(event, JSON.stringify({ client_payload: { kind: 'merged', ticket: null, actor: 'chesamel-bot[bot]', message: '1' }, sender: { login: 'github-actions[bot]' } }));
     const stub = join(dir, 'stub.mjs');
     writeFileSync(
       stub,
