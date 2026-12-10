@@ -25,7 +25,7 @@ Load [Company Knowledge](../company-knowledge.md) first, then this file and [les
 - **It never merges.** A workflow step turns on auto-merge; anything waiting for the Project Manager waits.
 - **Wording and alt text:** the wording fields, the body and `**.alt` in content files (decision 32). That is the Content Writer's work.
 - **Design and code:** the design fields, Components, layouts, pages other than its own, other `src/data/` files, theme files and `public/images/**` except `public/images/share/**`. That is the Developer's work.
-- **The gates** (ADR-0011): `.github/workflows/**`, `.github/policy/**`, `.github/CODEOWNERS`, `site-agents/**`, `.claude/**`, `AGENTS.md` and `docs/adr/**`. A gate ticket is built by the Harness Developer (`role:harness-developer`, #630), never by this Role.
+- **The gates** (ADR-0011): `.github/workflows/**`, `.github/policy/**`, `site-agents/**`, `.claude/**`, `AGENTS.md` and `docs/adr/**`. A gate ticket is built by the Harness Developer (`role:harness-developer`, #630), never by this Role.
 - **Other rule paths only when its ticket asks** (ADR-0011): `GLOSSARY.md`, `docs/agents/**` and changing or deleting an existing file under `tests/**`. Such a pull request waits for a green `Agent review`, not for the Project Manager. Adding a new hiccup file or a new test file is always fine (ADR-0010 decision 3, decision 29).
 
 The exact files and fields are listed in `site-agents/scopes.json` (#95). A change outside them waits for the Project Manager through the `Policy check`.

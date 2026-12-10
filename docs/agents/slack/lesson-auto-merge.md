@@ -32,6 +32,6 @@ The Project Manager's GitHub approval keeps working too (`approval()` in `consol
 ## Not changed here
 
 - How Lessons are written (Consolidation itself).
-- `.github/CODEOWNERS` and GitHub's code-owner rule stay until tickets #1049 and #1050. Until then GitHub still asks for the code-owner review on `site-agents/**`, so a Lesson pull request with auto-merge on still waits for it.
+- GitHub's ruleset setting that requires a code-owner review, turned off by ticket #1050 (#1049 removed the code-owner list).
 
 Tests: `tests/site-agents-lesson-auto-merge.spec.ts`, and the Lesson tests in `tests/site-agents-slack-pm.spec.ts`.

@@ -20,7 +20,6 @@ import {
   TITLE,
   awaitsApproval,
   carryForward,
-  codeOwnerWait,
   isAgentWorkflow,
   knownSince,
   nextBody,
@@ -74,22 +73,6 @@ interface Pull {
 /** A pull request's label names (#636: Needs you sorts by priority). */
 const pullLabels = (p: Pull) => (p.labels ?? []).map((l) => l.name);
 
-interface Review {
-  reviewDecision: string | null;
-  codeOwnerRequested: boolean;
-}
-
-/** Each open pull request's review decision and whether a code-owner review is still requested (#642), in one query. */
-async function readReviews(): Promise<Map<number, Review>> {
-  const [owner, name] = repo.split('/');
-  type Node = { number: number; reviewDecision: string | null; reviewRequests: { nodes: { asCodeOwner: boolean }[] } };
-  const { repository } = await graphql<{ repository: { pullRequests: { nodes: Node[] } } }>(
-    `query($owner:String!,$name:String!){repository(owner:$owner,name:$name){
-      pullRequests(first:100,states:OPEN,orderBy:{field:CREATED_AT,direction:DESC}){nodes{number reviewDecision reviewRequests(first:20){nodes{asCodeOwner}}}}}}`,
-    { owner, name },
-  );
-  return new Map(repository.pullRequests.nodes.map((n) => [n.number, { reviewDecision: n.reviewDecision, codeOwnerRequested: n.reviewRequests.nodes.some((r) => r.asCodeOwner) }]));
-}
 /**
  * #957: a pull request's newest 100 comments, in one GraphQL query, shaped as
  * REST gives them (a Bot's login ends `[bot]`), for slackPmWait().
@@ -151,7 +134,7 @@ async function rounds(pr: number): Promise<number> {
 async function gather(oldBody: string | undefined): Promise<StatusInput> {
   const openPulls = (await all<Pull>('/pulls?state=open', 300)).filter((p) => isTrusted(p.user?.login));
 
-  // Needs you: `needs-info` and `needs-human` on tickets and pull requests, a merged circle's `circle` (#637), risky-path pull requests awaiting approval, the Project Manager's Approve press in Slack (#957), and code-owner waits (#642).
+  // Needs you: `needs-info` and `needs-human` on tickets and pull requests, a merged circle's `circle` (#637), risky-path pull requests awaiting approval, and the Project Manager's Approve press in Slack (#957).
   // #434: "waiting since" comes from the old body; a ticket new to the list
   // takes its `updated_at`, which the label just set (the issue runs at most a
   // few minutes behind). Never "now", and no paging of each ticket's events.
@@ -187,20 +170,6 @@ async function gather(oldBody: string | undefined): Promise<StatusInput> {
     });
     const wait = slackPmWait({ runs, sha: p.head.sha, comments });
     if (wait) waiting.push({ number: p.number, title: p.title, why: 'slack-approve', request: wait.request, pr: true, labels: pullLabels(p), since: wait.since });
-  }
-  // #642: a pull request GitHub holds for a code-owner review the Policy check
-  // doesn't ask for, read in one GraphQL query. A failed read never stops the
-  // rewrite: the section then shows the rest, as before.
-  const reviews = await readReviews().catch((e: Error) => {
-    console.log(`::warning::Couldn't read the pull requests' code-owner reviews (#642): ${e.message}`);
-    return new Map<number, Review>();
-  });
-  for (const p of openPulls) {
-    const r = reviews.get(p.number);
-    if (!r) continue;
-    const listed = waiting.some((w) => w.number === p.number && w.why === 'approval');
-    if (!codeOwnerWait({ ...r, author: p.user?.login ?? '', listed })) continue;
-    waiting.push({ number: p.number, title: p.title, why: 'code-owner', pr: true, labels: pullLabels(p), since: known.get(sinceKey(p.number, 'code-owner')) ?? p.updated_at });
   }
 
   // In flight: tickets carrying `in-progress`, each with its open pull request,

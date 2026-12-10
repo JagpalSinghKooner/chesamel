@@ -121,7 +121,7 @@ test.describe('the import check (#981)', () => {
   test('cone mode brings the root files and the files directly above a listed folder; non-cone only what is listed', () => {
     expect(sparseCovers(['.github/agents'], true, '.github/agents/a/b.ts')).toBe(true);
     expect(sparseCovers(['.github/agents'], true, '.node-version')).toBe(true);
-    expect(sparseCovers(['.github/agents'], true, '.github/CODEOWNERS')).toBe(true);
+    expect(sparseCovers(['.github/agents'], true, '.github/actions-policies.json')).toBe(true);
     expect(sparseCovers(['.github/agents'], true, '.github/policy/p.ts')).toBe(false);
     expect(sparseCovers(['.github/agents'], true, '.github/agentsx/p.ts')).toBe(false);
     expect(sparseCovers(['.github/agents', 'tests/pages.ts', '.node-version'], false, 'tests/pages.ts')).toBe(true);
