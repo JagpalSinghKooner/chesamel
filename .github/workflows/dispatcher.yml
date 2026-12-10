@@ -54,7 +54,7 @@ name: Site Agents dispatcher
 #   job turns kind `slack-check` (review.yml's verdict, after a green review of
 #   a Slack request's pull request) into the Coordinator's `pr-check`. The other jobs never run on
 #   anything chesamel-slack sends, whatever its payload's actor says, so the
-#   Worker's key can start nothing else.
+#   Worker's key can start nothing else, but the health check below.
 # - slack-due (#923, ADR-0016 decision 22, Q3 on #18): on every other
 #   dispatcher run, whatever its kind, sends a Request Summary unanswered for
 #   24 hours its one reminder and closes one unanswered for 5 days
@@ -67,6 +67,14 @@ name: Site Agents dispatcher
 #   once it drops that change sends `request-done` (Contents write), so the
 #   whole-request check that waited for it runs. Since #972 it also runs the
 #   weekly skills update check (skills-update-check.ts), at most once a week.
+# - health (#1295, ADR-0020): kind `health`, only when chesamel-slack sent it:
+#   the Slack relay Worker's Cloudflare timer, every 30 minutes (no `cron:`
+#   line here, #265). A no-model watchdog check (health.ts): a free slot and a
+#   ready ticket with no Role run started for 30 minutes, or a ticket in
+#   progress with no Role run finished for 3 hours, pokes the fill once (kind
+#   `freed`, chesamel-bot's token), and still stuck on the next check posts
+#   once in #web-pm. It reads the payload's kind only, so the Worker's key can
+#   start nothing but this check.
 
 on:
   repository_dispatch:
@@ -382,6 +390,81 @@ jobs:
           RECORDS_TOKEN: ${{ steps.records.outputs.token }} # #1131: chesamel-records', for a press's record and (#1247) a new request only (slack-records.ts)
           SLACK_BOT_TOKEN: ${{ secrets.SLACK_BOT_TOKEN }}
           JOB_TOKEN: ${{ github.token }} # #950: actions write only, to start policy.yml after an Approve
+
+      - name: API budget at the end (#433)
+        if: always() && steps.token.outputs.token != ''
+        uses: JagpalSinghKooner/chesamel/.github/actions/api-budget@main
+        with:
+          token: ${{ steps.token.outputs.token }}
+          app: ${{ steps.token.outputs.app-slug }}
+          when: end
+
+  health:
+    name: Watchdog check
+    if: >-
+      github.event.client_payload.kind == 'health' &&
+      github.event.sender.login == 'chesamel-slack[bot]'
+    concurrency:
+      group: health
+      cancel-in-progress: false
+    runs-on: ubuntu-latest
+    timeout-minutes: 70 # #485: github.ts waits out GitHub's API limit
+    environment: agents
+    permissions:
+      actions: read # the Role runs and limit waits (JOB_TOKEN; chesamel-bot's App has no Actions permission)
+      issues: read
+    steps:
+      - id: token
+        uses: actions/create-github-app-token@v3
+        with:
+          app-id: ${{ secrets.CHESAMEL_BOT_APP_ID }}
+          private-key: ${{ secrets.CHESAMEL_BOT_PRIVATE_KEY }}
+          permission-contents: write # repository_dispatch kind freed, the poke
+          permission-issues: read
+
+      - name: API budget at the start (#433)
+        if: always() && steps.token.outputs.token != ''
+        uses: JagpalSinghKooner/chesamel/.github/actions/api-budget@main
+        with:
+          token: ${{ steps.token.outputs.token }}
+          app: ${{ steps.token.outputs.app-slug }}
+          when: start
+
+      - uses: actions/checkout@v7
+        with:
+          ref: main
+          persist-credentials: false
+          # channels.json, for #web-pm
+          sparse-checkout: |
+            .github/agents
+            .github/policy
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .node-version
+
+      # The last check's state: whether it poked, and whether it posted.
+      - name: Restore the last watchdog check
+        uses: actions/cache/restore@v6
+        with:
+          path: .health
+          key: health-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: health-
+
+      - id: health
+        run: node .github/agents/health.ts
+        env:
+          GITHUB_TOKEN: ${{ steps.token.outputs.token }}
+          JOB_TOKEN: ${{ github.token }}
+          SLACK_BOT_TOKEN: ${{ secrets.SLACK_BOT_TOKEN }}
+          HEALTH_STATE_DIR: .health
+
+      - name: Save the watchdog check
+        if: ${{ !cancelled() && steps.health.outputs.save == 'true' }}
+        uses: actions/cache/save@v6
+        with:
+          path: .health
+          key: health-${{ github.run_id }}-${{ github.run_attempt }}
 
       - name: API budget at the end (#433)
         if: always() && steps.token.outputs.token != ''

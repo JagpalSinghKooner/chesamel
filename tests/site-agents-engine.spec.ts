@@ -131,7 +131,10 @@ test('workflows: every one starts read-only, and none sets show_full_output', ()
 // chesamel-slack sent (tests/site-agents-slack-relay.spec.ts checks its `if:`).
 // #923: slack-due holds chesamel-bot's token and the Slack bot token too, to
 // remind and close Slack requests (tests/site-agents-slack-remind.spec.ts).
-test('workflows: the forwarder and dispatcher run no pull request code, and only after-merge, slack-due and slack hold a secret', () => {
+// #1295: health (the watchdog, no model) holds chesamel-bot's token for its
+// poke and the Slack bot token for its one #web-pm post
+// (tests/site-agents-watchdog.spec.ts checks its `if:`).
+test('workflows: the forwarder and dispatcher run no pull request code, and only after-merge, slack-due, slack and health hold a secret', () => {
   const fwd = yml('forwarder.yml');
   expect(fwd).not.toMatch(/secrets\.|environment:/);
   expect(fwd).toMatch(/ref: main\n/);
@@ -139,9 +142,9 @@ test('workflows: the forwarder and dispatcher run no pull request code, and only
   const disp = yml('dispatcher.yml');
   expect(disp).toMatch(/^on:\n {2}repository_dispatch:\n {4}types: \[site-agents\]\n\n/m);
   expect(disp).toMatch(/concurrency:\n\s+group: dispatcher\n\s+cancel-in-progress: false/);
-  expect(disp.match(/environment: agents/g)).toHaveLength(3);
+  expect(disp.match(/environment: agents/g)).toHaveLength(4);
   const jobs = parse(disp).jobs as Record<string, { environment?: string }>;
-  expect(Object.keys(jobs).filter((j) => jobs[j].environment === 'agents')).toEqual(['after-merge', 'slack-due', 'slack']);
+  expect(Object.keys(jobs).filter((j) => jobs[j].environment === 'agents')).toEqual(['after-merge', 'slack-due', 'slack', 'health']);
   // #920: the slack job mints chesamel-bot's token too, for its comments, labels and dispatches (since #1247 chesamel-records opens the slack-request record).
   expect(disp.match(/secrets\.[A-Z_]+/g)).toEqual([
     'secrets.CHESAMEL_BOT_APP_ID',
@@ -158,6 +161,9 @@ test('workflows: the forwarder and dispatcher run no pull request code, and only
     'secrets.CHESAMEL_RECORDS_APP_ID', // #1131: the slack job's records step, the one place it is read
     'secrets.CHESAMEL_RECORDS_PRIVATE_KEY',
     'secrets.SLACK_BOT_TOKEN',
+    'secrets.CHESAMEL_BOT_APP_ID', // #1295: the health job's poke
+    'secrets.CHESAMEL_BOT_PRIVATE_KEY',
+    'secrets.SLACK_BOT_TOKEN', // #1295: its one #web-pm post
   ]);
   expect(disp).not.toMatch(/head\.(sha|ref)|npm (ci|install)|checks: write|permission-checks/);
 });
