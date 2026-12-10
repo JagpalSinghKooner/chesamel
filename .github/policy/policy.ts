@@ -16,6 +16,9 @@
 //     the pull request isn't the Project Manager's own (#175, ADR-0010
 //     decision 7). No approval clears it; production-hold.yml re-runs this
 //     check when the hold lifts.
+//   - the team is paused: an open issue carries `paused` (#1165, ADR-0019
+//     decision 9, pause.ts), and the pull request isn't the Project
+//     Manager's own. No approval clears it; pause.yml re-runs this check.
 // A risky path and Role scope wait for an approval, and production-red waits
 // for the issue to close, so a failure that is nothing but those is marked
 // `approvalOnly` (nothing to fix), and #24 never wakes the Developer for it.
@@ -80,6 +83,8 @@ export interface PolicyInput {
   productionRed?: number | null;
   /** Set when that issue is closed but no production check has passed on main's head (this sha) yet (#218). */
   productionWaitsFor?: string | null;
+  /** #1165 (ADR-0019 decision 9): the open `paused` issue that freezes merges, if any (pause.ts). */
+  paused?: number | null;
   /**
    * #430: the head commit's `Agent review` (from chesamel-bot) passed and every
    * check in OTHER_CHECKS passed (reviewCleared() in run.ts's input). Left out, it is false.
@@ -139,7 +144,7 @@ export interface PolicyInput {
 }
 
 export interface Failure {
-  rule: 'risky-path' | 'awaits-review' | 'role-scope' | 'ai-attribution' | 'requester' | 'production-red' | 'slack-approval' | 'slack-pm-approval' | 'slack-chain';
+  rule: 'risky-path' | 'awaits-review' | 'role-scope' | 'ai-attribution' | 'requester' | 'production-red' | 'paused' | 'slack-approval' | 'slack-pm-approval' | 'slack-chain';
   message: string;
   files?: string[];
 }
@@ -497,6 +502,17 @@ export function evaluate(input: PolicyInput): PolicyResult {
     });
   }
 
+  // #1165 (ADR-0019 decision 9): pause is a freeze. While an open issue
+  // carries `paused`, nothing merges but the Project Manager's own pull
+  // requests; fix rounds and rebases still run. No approval or review clears
+  // it: the Project Manager's resume does, and pause.yml re-runs this check then.
+  if (input.paused && input.author !== PROJECT_MANAGER) {
+    failures.push({
+      rule: 'paused',
+      message: `The team is paused by #${input.paused}, so every pull request but the Project Manager's own is held until they resume (ADR-0019 decision 9). Nothing here needs fixing; this check re-runs at resume.`,
+    });
+  }
+
   // #950 (ADR-0016 decision 15, Q1 on #19): every pull request of a Slack
   // request waits for its Requester's Approve in Slack on the head commit.
   // Neither a green `Agent review` nor the Project Manager's GitHub approval
@@ -559,7 +575,7 @@ export function evaluate(input: PolicyInput): PolicyResult {
   };
 }
 
-const WAITING: Failure['rule'][] = ['risky-path', 'awaits-review', 'role-scope', 'production-red', 'slack-approval', 'slack-pm-approval', 'slack-chain'];
+const WAITING: Failure['rule'][] = ['risky-path', 'awaits-review', 'role-scope', 'production-red', 'paused', 'slack-approval', 'slack-pm-approval', 'slack-chain'];
 
 /** Marks a failure that only waits (an approval, or production-red closing), never a fix round; #24 reads it. */
 export const APPROVAL_ONLY_MARKER = '<!-- policy-check: approval-only -->';
@@ -608,7 +624,10 @@ export function report(result: PolicyResult): { title: string; summary: string }
           : 'Passed: cleared by a green Agent review (#430)';
     return { title, summary: [...(waived.length ? waived : ['No rule failed.']), ...slackLine].join('\n\n') };
   }
-  const held = result.failures.some((f) => f.rule === 'production-red');
+  const red = result.failures.some((f) => f.rule === 'production-red');
+  // #1165: paused, a freeze like production-red.
+  const paused = result.failures.some((f) => f.rule === 'paused');
+  const held = red || paused;
   // #962: outside the Slack chain, for the Project Manager.
   const outside = result.failures.some((f) => f.rule === 'slack-chain');
   const forPm = result.failures.some((f) => f.rule === 'risky-path');
@@ -619,8 +638,10 @@ export function report(result: PolicyResult): { title: string; summary: string }
   const forReview = result.failures.some((f) => f.rule === 'awaits-review' || f.rule === 'role-scope');
   const title = !result.approvalOnly
     ? `Failed: ${result.failures.map((f) => f.rule).join(', ')}`
-    : held
+    : red
       ? 'Held while production is red (approval only)'
+      : paused
+        ? 'Held while the team is paused (approval only)'
       : outside
         ? 'Held: outside the Slack chain, for the Project Manager (approval only)'
       : forPm
@@ -636,8 +657,10 @@ export function report(result: PolicyResult): { title: string; summary: string }
     return `**${f.rule}:** ${f.message}${list}`;
   });
   if (result.approvalOnly) {
-    const why = held
+    const why = red
       ? 'This pull request only waits, for production to be fixed'
+      : paused
+        ? 'This pull request only waits, for the Project Manager to resume the team'
       : outside
         ? 'This pull request only waits, for the Project Manager to decide on its Slack request'
       : forPm

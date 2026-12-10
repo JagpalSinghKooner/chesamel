@@ -39,6 +39,7 @@ import {
   type Review,
 } from './policy.ts';
 import { readHold, type Hold } from './hold.ts';
+import { readPause } from './pause.ts';
 import { isContentFile, ticketOf, type ScopeInput, type Scopes } from './scope.ts';
 import { withRetry, withRetryUnlessApplied } from './retry.ts';
 import { lastPosted, onlyWaitsOnPmPress, samePosted, waitsOnReview, type PostedCheck } from './reuse.ts';
@@ -332,6 +333,8 @@ async function main() {
     const hold = await productionRed();
     input.productionRed = hold?.issue ?? null;
     input.productionWaitsFor = hold && !hold.open ? hold.sha : null;
+    // #1165 (ADR-0019 decision 9): pause is a freeze; one call, skipped for the Project Manager's own.
+    if (input.author !== PROJECT_MANAGER) input.paused = await readPause((path) => api(`/repos/${repo}${path}`));
     // #950: a Slack request's pull request waits for "Approved in Slack" on its head.
     input.slack = await slackApproval(pr);
     // #935: a Slack request's pull request carries the Requester line and quote too.

@@ -124,15 +124,26 @@ const isJobs = (c: Call) => /^\/actions\/runs\/\d+\/jobs/.test(c.path);
 const posted = (calls: Call[]) => calls.filter((c) => c.method === 'POST' && c.path === '/check-runs');
 
 test.describe('a sample run counts its calls (#676)', () => {
-  test("the busy evening's run: 13 calls, not 92, with the same green Policy check", () => {
+  test("the busy evening's run: 14 calls, not 92, with the same green Policy check", () => {
     const r = runPolicy({ PR_NUMBER: '9' }, sample());
     expect(r.status, r.out).toBe(0);
     // Before #676: the same reads plus one jobs call for each of the 80 lift candidates (92 in all, #490 counted 89 to 92).
     expect(r.calls.filter(isJobs)).toHaveLength(1);
     expect(r.calls.filter(isJobs)[0].path).toBe(jobsPath(1079)); // the newest candidate first
-    expect(r.summary).toBe('This run: 13 GitHub calls (REST 11, GraphQL 2)\n\n');
+    // #1165: one more, the open `paused` issues (pause.ts).
+    expect(r.calls.filter((c) => c.path === '/issues?state=open&labels=paused&per_page=100')).toHaveLength(1);
+    expect(r.summary).toBe('This run: 14 GitHub calls (REST 12, GraphQL 2)\n\n');
     expect(posted(r.calls)).toHaveLength(1);
     expect(posted(r.calls)[0].body).toMatchObject({ name: 'Policy check', head_sha: 'h9', conclusion: 'success', external_id: '99' });
+  });
+
+  test('#1165: paused, the same green pull request is held, approval only', () => {
+    const r = runPolicy({ PR_NUMBER: '9' }, [{ match: '/issues?state=open&labels=paused', body: [{ number: 77, state: 'open', labels: [{ name: 'paused' }] }] }, ...sample()]);
+    expect(r.status, r.out).toBe(0);
+    const body = posted(r.calls)[0].body as { conclusion: string; output: { title: string; summary: string } };
+    expect(body.conclusion).toBe('failure');
+    expect(body.output.title).toBe('Held while the team is paused (approval only)');
+    expect(body.output.summary).toContain('paused by #77');
   });
 
   test('every candidate superseded: each is still read, and the hold stands as before', () => {
