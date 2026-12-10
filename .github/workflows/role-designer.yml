@@ -124,10 +124,6 @@ jobs:
           MODEL: ${{ vars.AGENT_MODEL }}
         run: node .github/agents/designer-tools.ts
 
-      # #1162: the sandbox the settings turn on, installed and checked.
-      - name: Ready the sandbox (#1162)
-        uses: JagpalSinghKooner/chesamel/.github/actions/model-sandbox@main
-
       - name: Designer
         id: claude
         uses: anthropics/claude-code-action@v1

@@ -12,12 +12,11 @@
 import { appendFileSync, readFileSync } from 'node:fs';
 import { claudeArgs, consolidationTools, openTicketsFromEnv, runSchema } from './consolidation-rules.ts';
 import { batchAndHistory, countingFromEnv, rolesOnMain, runHiccups } from './consolidation-git.ts';
-import { modelSettings } from './model-settings.ts';
 
 const model = process.env.MODEL ?? '';
 
-// #1162: with the sandbox, its network list and no Read outside the workspace.
-const settings = JSON.stringify(modelSettings(consolidationTools()));
+const { allowed, banned } = consolidationTools();
+const settings = JSON.stringify({ permissions: { allow: allowed, deny: banned } });
 
 const { batch, history } = batchAndHistory(process.env.DIARIES ?? '');
 const base = JSON.parse(readFileSync('.github/agents/consolidation-output.schema.json', 'utf8'));

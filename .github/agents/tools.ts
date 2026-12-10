@@ -6,12 +6,11 @@
 
 import { appendFileSync } from 'node:fs';
 import { roleTools } from './engine.ts';
-import { modelSettings } from './model-settings.ts';
 
 const ticket = Number(process.env.TICKET);
 const role = process.env.ROLE || 'developer';
 if (!ticket) throw new Error('TICKET is required');
-// #1162: with the sandbox, its network list and no Read outside the workspace.
-const settings = JSON.stringify(modelSettings(roleTools(role, ticket)));
+const { allowed, banned } = roleTools(role, ticket);
+const settings = JSON.stringify({ permissions: { allow: allowed, deny: banned } });
 if (process.env.GITHUB_OUTPUT) appendFileSync(process.env.GITHUB_OUTPUT, `settings=${settings}\n`);
 console.log(settings);

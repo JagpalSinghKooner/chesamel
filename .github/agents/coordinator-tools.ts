@@ -7,7 +7,6 @@
 import { appendFileSync, readFileSync } from 'node:fs';
 import { COORDINATOR_MAX_TURNS, MODES, coordinatorTools, measures, type Mode } from './coordinator-rules.ts';
 import { SESSION_TOOLS_ARG } from './session-tools.ts';
-import { modelSettings } from './model-settings.ts';
 
 const model = process.env.MODEL ?? '';
 const mode = process.env.MODE as Mode | 'watch' | 'refresh';
@@ -15,8 +14,8 @@ if (!/^[a-z0-9.-]+$/.test(model)) throw new Error('MODEL (the AGENT_MODEL variab
 if (![...MODES, 'watch', 'refresh'].includes(mode)) throw new Error(`MODE must be ${[...MODES, 'watch', 'refresh'].join(', ')}`);
 
 // #632, #633, #920: watch, refresh and intake read only, as a split does; only check and (#950) pr-check measure a Preview.
-// #1162: with the sandbox, its network list and no Read outside the workspace.
-const settings = JSON.stringify(modelSettings(coordinatorTools(measures(mode) ? (mode as Mode) : 'split')));
+const { allowed, banned } = coordinatorTools(measures(mode) ? (mode as Mode) : 'split');
+const settings = JSON.stringify({ permissions: { allow: allowed, deny: banned } });
 
 // claude_args is split like a shell line, so the schema goes in single quotes
 // and must hold none itself; `$comment` is only for people reading the file.
