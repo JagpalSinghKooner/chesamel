@@ -24,8 +24,9 @@ test('the job that runs restart() may change a pull request’s labels', () => {
   expect(event).toMatch(/name: This event/);
   expect(event).toMatch(/STEP: event/);
   expect(event).toMatch(/permissions:\n(?: {6}.+\n)*? {6}pull-requests: write\b/);
-  // Nothing else changed: the other jobs keep what they had.
-  expect(job('fill')).not.toMatch(/pull-requests:/);
+  // Nothing else changed: the other jobs keep what they had. #1225: the fill
+  // only reads an in-flight ticket's pull request, never changes one.
+  expect(job('fill')).not.toMatch(/pull-requests: write/);
   expect(job('after-merge')).toMatch(/permission-pull-requests: read/);
 });
 

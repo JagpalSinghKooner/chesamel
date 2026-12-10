@@ -42,7 +42,6 @@ const CLEARS: [string, ChangedFile[]][] = [
 const GUARDRAILS = [
   '.github/workflows/x.yml',
   '.github/policy/policy.ts',
-  '.github/CODEOWNERS',
   'site-agents/scopes.json',
   '.claude/settings.json',
   'AGENTS.md',
@@ -118,7 +117,6 @@ test('harness developer scope: the gates, the engine and its tests; never the si
   const own = [
     file('.github/workflows/role-x.yml'),
     file('.github/policy/policy.ts'),
-    file('.github/CODEOWNERS'),
     file('site-agents/scopes.json'),
     file('.claude/settings.json'),
     file('AGENTS.md'),

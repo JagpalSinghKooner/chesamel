@@ -1,6 +1,6 @@
 import { test, expect } from '@playwright/test';
 import { readdirSync, readFileSync } from 'node:fs';
-import { ALLOWANCE_TOKENS, JOBS, PUSH_TOKENS, RECORDS_TOKENS, SECRETS, SLACK_LOGIN, SLACK_SECRETS, SLACK_SECRET_WORKFLOWS, type App } from '../.github/agents/apps.ts';
+import { ALLOWANCE_TOKENS, JOBS, PUSH_TOKENS, RECORDS_TOKENS, SECRETS, SETTINGS_TOKENS, SLACK_LOGIN, SLACK_SECRETS, SLACK_SECRET_WORKFLOWS, type App } from '../.github/agents/apps.ts';
 
 // #465 (ADR-0012 decision 8): every workflow job that mints an App token is
 // on the map in .github/agents/apps.ts, with that App's secrets, so a new job
@@ -40,7 +40,9 @@ test('apps: every mint step has an id', () => {
 test('apps: the map names exactly the jobs that mint a token, once each', () => {
   expect(tokens.map((m) => m.job).sort()).toEqual(Object.keys(JOBS).sort());
   expect(new Set(tokens.map((m) => m.job)).size).toBe(tokens.length);
-  expect(extra.map((m) => `${m.job}:${m.id}`).sort()).toEqual([...Object.keys(ALLOWANCE_TOKENS), ...Object.keys(PUSH_TOKENS), ...Object.keys(RECORDS_TOKENS)].sort());
+  expect(extra.map((m) => `${m.job}:${m.id}`).sort()).toEqual(
+    [...Object.keys(ALLOWANCE_TOKENS), ...Object.keys(PUSH_TOKENS), ...Object.keys(RECORDS_TOKENS), ...Object.keys(SETTINGS_TOKENS)].sort(),
+  );
 });
 
 test('apps: chesamel-ops runs the status, Diary and Consolidation-read jobs only (#465 decision 2)', () => {
@@ -52,7 +54,8 @@ test('apps: chesamel-ops runs the status, Diary and Consolidation-read jobs only
 });
 
 for (const m of mints) {
-  const app: App | undefined = m.id === 'token' ? JOBS[m.job] : (ALLOWANCE_TOKENS[`${m.job}:${m.id}`] ?? PUSH_TOKENS[`${m.job}:${m.id}`] ?? RECORDS_TOKENS[`${m.job}:${m.id}`]);
+  const key = `${m.job}:${m.id}`;
+  const app: App | undefined = m.id === 'token' ? JOBS[m.job] : (ALLOWANCE_TOKENS[key] ?? PUSH_TOKENS[key] ?? RECORDS_TOKENS[key] ?? SETTINGS_TOKENS[key]);
   test(`apps: ${m.job} ${m.id} mints with ${app ?? 'an App not on the map'}'s secrets`, () => {
     expect(app).toBeDefined();
     expect(value(m.step, 'app-id')).toBe(SECRETS[app!].appId);
@@ -67,6 +70,19 @@ for (const m of extra.filter((x) => `${x.job}:${x.id}` in ALLOWANCE_TOKENS)) {
     expect(value(m.step, 'skip-token-revoke')).toBe('true');
   });
 }
+
+// #1170 (ADR-0019 decision 10): the status job lists secrets' names and
+// dates with a token that can do nothing else, and a failed mint never stops
+// the status rewrite.
+test('apps: the settings token only reads secrets and environments, and its failure never fails the status job', () => {
+  expect(SETTINGS_TOKENS).toEqual({ 'status.yml:status:settings-token': 'ops' });
+  const steps = extra.filter((m) => `${m.job}:${m.id}` in SETTINGS_TOKENS);
+  expect(steps).toHaveLength(1);
+  const permissions = steps[0].step.match(/^ {10}permission-[a-z-]+: .*$/gm)?.map((l) => l.trim().replace(/\s+#.*$/, ''));
+  expect(permissions).toEqual(['permission-secrets: read', 'permission-environments: read']);
+  expect(value(steps[0].step, 'skip-token-revoke')).toBe('true');
+  expect(steps[0].step).toMatch(/^ {8}continue-on-error: true$/m);
+});
 
 // #630 (ADR-0013 decision 2): chesamel-maintainer's key is minted in one
 // step, the Harness Developer's push step; chesamel-reader stays on the Mac.

@@ -102,7 +102,7 @@ test.describe('status issue body (#77)', () => {
     const text = sections(EMPTY);
     expect(text).toContain('## Needs you (0)\n\n_Nothing is waiting on you._');
     // #636: one list per lane.
-    expect(text).toContain('## In flight (0 of 4)\n\n### Site lane (0 of 3)\n\n_Nothing in flight._\n\n### Harness lane (0 of 1)\n\n_Nothing in flight._');
+    expect(text).toContain('## In flight (0 of 6)\n\n### Site lane (0 of 3)\n\n_Nothing in flight._\n\n### Harness lane (0 of 3)\n\n_Nothing in flight._');
     expect(text).toContain('## Next up\n\n_No ticket can start now._');
     expect(text).toContain('## Blocked (0)\n\n_Nothing is blocked._');
     expect(text).toContain('## Merged recently\n\n_Nothing merged yet._');
@@ -133,14 +133,14 @@ test.describe('status issue body (#77)', () => {
   test('In flight: the five checks, the fix round, and a ticket with no pull request yet', () => {
     expect(inFlight(FULL.inFlight)).toBe(
       [
-        '## In flight (2 of 4)',
+        '## In flight (2 of 6)',
         '',
         '### Site lane (2 of 3)',
         '',
         '- #91 SEO parity: alt text: no pull request yet',
         "- #92 Our Team parity: the Founders' bios: pull request #189 · Build ✅ · URL parity ⏳ · Cloudflare ✅ · Policy ⏸ approval · Review ✅ · fix round 1 of 2",
         '',
-        '### Harness lane (0 of 1)',
+        '### Harness lane (0 of 3)',
         '',
         '_Nothing in flight._',
       ].join('\n'),
