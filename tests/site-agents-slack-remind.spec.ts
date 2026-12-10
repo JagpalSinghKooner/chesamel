@@ -234,7 +234,8 @@ test.describe('the due check runs on every dispatcher run and every watch, with 
 
   test('the dispatcher runs it on every run but the Slack relay’s own', () => {
     const job = dispatcher.jobs['slack-due'];
-    expect(String(job.if)).toBe("github.event.sender.login != 'chesamel-slack[bot]'");
+    // #1163: only the dispatcher's allowed senders, so never the relay's.
+    expect(String(job.if)).toBe(`contains(fromJSON('["JagpalSinghKooner","chesamel-bot[bot]","github-actions[bot]"]'), github.event.sender.login)`);
     expect(job.needs).toBeUndefined();
     expect(job.environment).toBe('agents');
     expect(job.permissions).toEqual({});

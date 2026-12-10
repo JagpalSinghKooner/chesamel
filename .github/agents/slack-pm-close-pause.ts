@@ -70,8 +70,9 @@ export const PAUSE_REPLY = {
  * `paused` issue: its own rule (engine.ts toPayload) read on the event GitHub
  * sends for that close. When it doesn't, the `slack` job sends kind `resume`
  * itself (the ticket's Settled decision), so resume always reaches the
- * dispatcher, and the job and the forwarder never both send it (the
- * forwarder sends one per `paused` issue closed).
+ * dispatcher, and the job and the forwarder never both send it. Since #1163
+ * the forwarder carries only the Project Manager's own close, so this is
+ * always false and the job always sends it.
  */
 export function forwardsResume(closed: { number: number; labels: { name: string }[]; user?: { login: string } }): boolean {
   return toPayload('issues', { action: 'closed', sender: { login: BOT }, issue: closed })?.kind === 'resume';

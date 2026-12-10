@@ -113,7 +113,7 @@ test('after a merge, each conflicting chesamel-bot pull request with one role: l
     const eventPath = join(dir, 'event.json');
     writeFileSync(fake, FAKE_FETCH);
     writeFileSync(log, '');
-    writeFileSync(eventPath, JSON.stringify({ client_payload: { kind: 'merged', ticket: null, actor: 'chesamel-bot[bot]', message: '1' } }));
+    writeFileSync(eventPath, JSON.stringify({ client_payload: { kind: 'merged', ticket: null, actor: 'chesamel-bot[bot]', message: '1' }, sender: { login: 'github-actions[bot]' } }));
     const out = execFileSync(process.execPath, ['--import', pathToFileURL(fake).href, '.github/agents/dispatch.ts'], {
       encoding: 'utf8',
       env: { ...process.env, STEP: 'event', DRY_RUN: '', GITHUB_TOKEN: 'fake', GITHUB_REPOSITORY: 'owner/repo', GITHUB_EVENT_PATH: eventPath, GITHUB_STEP_SUMMARY: '', FAKE_LOG: log },
