@@ -11,11 +11,10 @@
 //            `main` alone may use it; otherwise labels the ticket and comments
 //            with GITHUB_TOKEN (chesamel-bot's). TICKET, RUN_URL.
 //   workflows push job, after the gate, before the key (#651): outputs
-//            ok=true unless a workflow file on the bundle that runs on the
-//            branch's own code (push, pull_request, and since #692 create,
-//            delete, pull_request_review, pull_request_review_comment or
-//            merge_group: BRANCH_CODE_TRIGGERS) grants itself a write
-//            main's copy doesn't; otherwise labels the ticket needs-human and
+//            ok=true unless a workflow file on the bundle, whatever its
+//            triggers (#1187), grants itself a write main's copy doesn't, or
+//            main's copy gains any trigger (#693, widened by #1187) while
+//            granting writes; otherwise labels the ticket needs-human and
 //            comments (harness-push-workflows.ts). TICKET, BRANCH, BUNDLE,
 //            RUN_URL.
 //   (then builder-push.ts's `push`, to PUSH_URL, the maintainer token's

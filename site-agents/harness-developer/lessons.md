@@ -81,3 +81,19 @@ A spec that reads a script's source as text passes even when the script can't lo
 
 From: [2026-12-08-review-send-back-966-pr993-r6244238952](diary/2026-12-08-review-send-back-966-pr993-r6244238952.md), [2026-12-08-review-send-back-1008-pr1013-r6245943900](diary/2026-12-08-review-send-back-1008-pr1013-r6245943900.md) (Consolidation 2026-12-08).
 <!-- /lesson -->
+
+<!-- lesson 2026-12-09 L4 -->
+### Record an answer that came during the work
+
+Never choose against a Settled decision on your own. Stop with `needs-info` and ask, then build what the answer says. Before every push, re-read the ticket's newest comments. When the Project Manager has answered a question since you last looked, do three things. Write the answer, with a link, into Settled during work. Update the body and any doc that still says a decision is pending. Remove any Follow-ups item that asks what is now settled, or point it at the ticket the answer named with `existing:`. A body that reads as if the answer never came gets sent back.
+
+From: [2026-12-09-review-send-back-1131-pr1196-r6268385686](diary/2026-12-09-review-send-back-1131-pr1196-r6268385686.md), [2026-12-09-review-send-back-1131-pr1196-r6268099041](diary/2026-12-09-review-send-back-1131-pr1196-r6268099041.md) (Consolidation 2026-12-09).
+<!-- /lesson -->
+
+<!-- lesson 2026-12-09 L5 -->
+### Check an ADR decision number before citing it
+
+Before you cite "ADR-<n> decision <m>" anywhere (a doc, a code comment, a spec header or text the bot posts), open that ADR and check that decision m is the one you mean. Copy the number from the ADR itself, never from the ticket or from memory. A wrong number spreads to every place you pasted it, including issues the bot posts in public.
+
+From: [2026-12-09-review-send-back-1047-pr1105-r6255793762](diary/2026-12-09-review-send-back-1047-pr1105-r6255793762.md) (Consolidation 2026-12-09).
+<!-- /lesson -->

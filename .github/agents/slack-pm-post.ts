@@ -30,6 +30,7 @@ import { parseState } from './slack-summary.ts';
 import { CONSOLIDATION_FAILED, LESSONS_POSTED_MARK, alreadyPosted, labelItem, lessonsOf, pmChannelOf, pmListOf, postPmItem, type PmItem } from './slack-pm.ts';
 import { slackForm } from './slack.ts';
 import { pmOnly, type ChangedFile } from '../policy/policy.ts';
+import { otherHand, readOwnership, type OwnPull } from '../policy/own.ts';
 import { batchOf, isLessonPr, type Pull } from './consolidation-rules.ts';
 import { HttpError, all, api, labels, post, repo, type Issue } from './github.ts';
 import { undoWaiting } from './slack-undo-run.ts';
@@ -131,10 +132,17 @@ async function pr() {
   const n = Number(process.env.PR);
   const sha = process.env.SHA ?? '';
   if (!Number.isInteger(n) || n < 1 || !/^[0-9a-f]{40}$/.test(sha)) throw new Error('PR and SHA are needed');
-  const pull = await api<{ title: string; state: string; body: string | null; user: { login: string } | null; head: { sha: string; ref: string } }>(`/pulls/${n}`);
+  const pull = await api<{ title: string; state: string; body: string | null } & OwnPull>(`/pulls/${n}`);
   if (pull.state !== 'open' || pull.head.sha !== sha) return say(`#${n} is ${pull.state} at ${pull.head.sha.slice(0, 7)}: nothing posted for ${sha.slice(0, 7)}`);
-  // Their own pull requests pass the Policy check (Q4).
-  if (pull.user?.login === PROJECT_MANAGER) return say(`#${n} is the Project Manager's own: nothing posted`);
+  // Their own pull requests pass the Policy check (Q4). #1175: unless someone
+  // else's commit or push is on it; then it waits like any other, and GitHub
+  // won't let them approve their own pull request, so it is posted with its
+  // Approve button. Read failing, nobody else's hand is known: nothing posted, as before.
+  if (pull.user?.login === PROJECT_MANAGER) {
+    const hand = await pmPullHand(n, pull);
+    if (!hand) return say(`#${n} is the Project Manager's own: nothing posted`);
+    say(`#${n} is the Project Manager's, but ${hand}'s hand is on it too, so it waits like any other (#1175)`);
+  }
   // A Slack request's pull request is put to them by pr-check-apply.ts, once its Preview is posted.
   const ticket = ticketOf(pull.body, pull.head.ref);
   const parent = ticket ? await api<Issue>(`/issues/${ticket}/parent`).catch((e: HttpError) => notFound<Issue>(e)) : null;
@@ -158,6 +166,17 @@ async function pr() {
     return say(`::warning::#web-pm: couldn't read its recent messages, so #${n} isn't posted (it might be twice): ${(e as Error).message}`);
   }
   await send(item);
+}
+
+/** #1175: the first hand on a pull request the Project Manager opened that isn't theirs, or null (none seen, or unread). */
+async function pmPullHand(n: number, pull: OwnPull): Promise<string | null> {
+  try {
+    const commits = await all<{ author?: { login?: string | null } | null }>(`/pulls/${n}/commits`, 250);
+    const own = await readOwnership(repo, pull, commits, (path) => api(path));
+    return own ? otherHand(own) : null;
+  } catch {
+    return null;
+  }
 }
 
 async function lessons() {

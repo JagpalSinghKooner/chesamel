@@ -44,6 +44,16 @@ Only the Project Manager's press counts (`pmStep`). The handlers are in `.github
   Pressed again, it only links the open pull request. An Update for a newer commit closes the older pull request. An older message's Update never replaces a newer open pull request and never takes the copy back to before its pin. A branch left by an earlier press (a failed run, or a closed pull request) is moved to the new commit. A GitHub error tells the thread and fails the run.
 - **Skip** writes nothing.
 
+## Odd files are refused, and the Project Manager sees what changed
+
+Ticket #1176 (finding M8 of the security review, #1134, ADR-0019).
+
+- **Refused files.** Update opens nothing when his update adds or changes a file that isn't a plain file (mode `100644`) ending `.md` or `.yaml`: a symlink (`120000`), an executable (`100755`), a submodule, or any other kind of file, his `LICENSE` and a skill's scripts included. The thread names each file and why (`refusedChanges()` and `SKILLS_REPLY.refused` in `skills-update.ts`). A file he removes is never refused. Our copy's existing `LICENSE` and `hitl-loop.template.sh` stay as they are; a change of his to either is refused.
+- **The question marks them.** The "Update?" message adds "refused: <why>" after such a file and says Update would refuse it, so a press isn't wasted.
+- **What changed, with line counts.** The pull request's `## For the Project Manager` section links his compare view and lists each changed file with the lines it adds and removes, from that compare view's `files[]` (`lineCountsOf()`), read in the same call that checks the update isn't older than our pin. A file the compare view leaves out says so instead of a count. The section lists at most 10 files (`PR_LIST_MAX`), so the `#web-pm` item that quotes it (`pmListOf()`, #1046) stays under its 1,500-character cut; the full list follows under `## Changed files`.
+
+Tests: `tests/site-agents-skills-update-guard.spec.ts`.
+
 ## Where it lives
 
 - Rules: `.github/agents/skills-update.ts`
