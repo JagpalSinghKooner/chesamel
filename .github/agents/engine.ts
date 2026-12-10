@@ -33,10 +33,10 @@ export const MAINTAINER = 'chesamel-maintainer[bot]';
 /**
  * The dispatcher's two lanes (#631, ADR-0013 Q7): the Site lane's 3 slots
  * (decision 9's 3) for every Role but the Harness Developer, and the Harness
- * lane's 1 slot for `role:harness-developer`. Each lane counts its own
- * `in-progress` tickets.
+ * lane's 3 slots for `role:harness-developer` (#1250; ADR-0013 had 1). Each
+ * lane counts its own `in-progress` tickets.
  */
-export const LANES = { site: 3, harness: 1 } as const;
+export const LANES = { site: 3, harness: 3 } as const;
 export type Lane = keyof typeof LANES;
 /** The frontier's order (#631, ADR-0013 Q13): high first; no priority label counts as medium. */
 export const PRIORITIES = ['priority:high', 'priority:medium', 'priority:low'] as const;
@@ -103,6 +103,16 @@ export const PARKED = 'parked';
  * against `main` once and takes the label off (stale-rules.ts).
  */
 export const STALE = 'stale';
+/**
+ * #1225: a ticket whose open agent pull request waits only for the Project
+ * Manager's approval (every other required check green, its `Policy check`
+ * approval-only on their list, `waitsOnlyForPm()`). The fill takes
+ * `in-progress` off and puts this on, so its slot starts the next frontier
+ * ticket; it is never started again, its fix rounds and rebases take no slot,
+ * and it comes off after the merge (after-merge.ts) or, once its pull request
+ * is gone unmerged, at the next fill (plan()'s `unawait`).
+ */
+export const AWAITING_PM = 'awaiting-pm';
 const STOPS = [NEEDS_INFO, NEEDS_HUMAN];
 
 export const isTrusted = (login: string | undefined | null) => !!login && (TRUSTED as readonly string[]).includes(login);
@@ -114,7 +124,7 @@ export const isTrusted = (login: string | undefined | null) => !!login && (TRUST
  * - `restart`: the Project Manager answered a `needs-info` or `needs-human` ticket.
  * - `merged`: a pull request merged; `ticket` is its ticket (or null), `message` its number.
  * - `manual`: someone ran the forwarder by hand, with or without a ticket.
- * - `freed`: a run stopped and gave its slot back.
+ * - `freed`: a run stopped and gave its slot back, or (#1225) the verdict saw a green `Agent review` on an `in-progress` ticket's pull request.
  * - `request`: a `change-request` the Project Manager wrote was labelled (#79); the Coordinator splits it.
  * - `request-done`: a split parent closed with its last child (Q11); `ticket` is the parent.
  * - `fix`: `Agent review` sent the ticket's pull request back or found a red check (#24); `message` is the pull request's number.
@@ -278,6 +288,16 @@ export interface Ticket {
   labels: string[];
   /** Open issues that block this one (GitHub's native dependencies). */
   openBlockers: number[];
+  /**
+   * #1225: its open agent pull request, read by the fill only for an
+   * `in-progress` or `awaiting-pm` ticket of a Role that opens pull requests:
+   * `awaits-pm` when it waits only for the Project Manager (`waitsOnlyForPm()`),
+   * `open` otherwise, `none` when an `awaiting-pm` ticket has none open and
+   * its agent pull request closed unmerged (`pullEnded()`; a merged one, or
+   * none found, is left as `open`, so its after-merge closes it). Left out,
+   * nothing changes.
+   */
+  pull?: 'awaits-pm' | 'open' | 'none';
 }
 
 export const roleOf = (labels: string[]): string | null => {
@@ -334,6 +354,7 @@ export function notFrontier(t: Ticket): string | null {
   if (!t.open) return 'closed';
   if (!t.labels.includes(READY)) return `not ${READY}`;
   if (t.labels.includes(IN_PROGRESS)) return 'already in flight';
+  if (t.labels.includes(AWAITING_PM)) return `${AWAITING_PM} (#1225): its pull request waits only for the Project Manager`;
   const stop = t.labels.find((l) => STOPS.includes(l));
   if (stop) return `waiting on the Project Manager (${stop})`;
   if (t.labels.includes(PARKED)) return `${PARKED} (#634): promoted before it starts`;
@@ -351,25 +372,134 @@ export interface Plan {
   inFlight: number[];
   /** Why nothing started at all: production is red (#175), or the queue is paused (#632). */
   held?: string;
+  /** #1225: `in-progress` tickets whose pull request waits only for the Project Manager: `in-progress` off, `awaiting-pm` on. */
+  release?: number[];
+  /** #1225: `awaiting-pm` tickets with no open pull request any more (closed unmerged): `awaiting-pm` off. */
+  unawait?: number[];
 }
 
 /**
+ * #1225: the tickets as they stand once the fill has moved each released
+ * ticket from `in-progress` to `awaiting-pm` and taken `awaiting-pm` off each
+ * whose pull request is gone. Copies; the input is unchanged.
+ */
+export function settleAwaitingPm(tickets: Ticket[]): { tickets: Ticket[]; release: number[]; unawait: number[] } {
+  const release: number[] = [];
+  const unawait: number[] = [];
+  const out = tickets.map((t) => {
+    if (t.open && t.labels.includes(IN_PROGRESS) && t.pull === 'awaits-pm') {
+      release.push(t.number);
+      return { ...t, labels: [...t.labels.filter((l) => l !== IN_PROGRESS && l !== AWAITING_PM), AWAITING_PM] };
+    }
+    if (t.open && t.labels.includes(AWAITING_PM) && t.pull === 'none') {
+      unawait.push(t.number);
+      return { ...t, labels: t.labels.filter((l) => l !== AWAITING_PM) };
+    }
+    return t;
+  });
+  return { tickets: out, release, unawait };
+}
+
+/** #1225: a closed pull request as GitHub's `/pulls?state=closed` gives it (only these fields). */
+export interface ClosedPull {
+  merged_at: string | null;
+  body: string | null;
+  head: { ref: string };
+  labels: { name: string }[];
+}
+
+/**
+ * #1225 decision 4: how ticket `n`'s agent pull request ended, from the closed
+ * pull requests: `merged` when any of its agent pull requests merged (the
+ * merge's after-merge job closes the ticket, so the fill leaves it), `unmerged`
+ * when it has closed ones and none merged (`awaiting-pm` comes off), `unknown`
+ * when none is found (the fill leaves it, never risking a rebuild of merged work).
+ */
+export function pullEnded(n: number, closed: ClosedPull[]): 'merged' | 'unmerged' | 'unknown' {
+  const own = closed.filter((p) => p.labels.some((l) => l.name === AGENT_PR) && ticketOf(p.body, p.head.ref) === n);
+  if (own.some((p) => p.merged_at)) return 'merged';
+  return own.length ? 'unmerged' : 'unknown';
+}
+
+/**
+ * #1225: the head checks `waitsOnlyForPm()` reads, as GitHub's check-runs
+ * API gives them (only these fields).
+ */
+export interface HeadCheck {
+  id: number;
+  name: string;
+  status: string;
+  conclusion: string | null;
+  app?: { slug: string } | null;
+  output?: { summary?: string | null } | null;
+}
+
+/**
+ * A copy of `APPROVAL_ONLY_MARKER` in `.github/policy/policy.ts`, a gate this
+ * file doesn't import (scripts check out `.github/agents` alone);
+ * tests/site-agents-awaiting-pm.spec.ts keeps them equal.
+ */
+export const POLICY_APPROVAL_ONLY_MARKER = '<!-- policy-check: approval-only -->';
+/** How a `Policy check` summary names a wait on the Project Manager's list (`risky-path`, `report()` in policy.ts). */
+const PM_LIST_RULE = '**risky-path:**';
+/** The App that posts `Agent review` and the `Policy check` (review-rules.ts's BOT_APP). */
+const CHECKS_APP = 'chesamel-bot';
+
+/**
+ * #1225 decision 1: whether a pull request's head waits only for the Project
+ * Manager: the newest `Build and test`, `URL parity on Preview`,
+ * `Cloudflare Pages` and `Agent review` (chesamel-bot's) runs are green, and
+ * the newest finished `Policy check` (chesamel-bot's) failed approval-only
+ * waiting on their list. The newest finished one, since the verdict's own
+ * Policy re-run may still be going when the fill reads it.
+ */
+export function waitsOnlyForPm(runs: HeadCheck[]): boolean {
+  const newest = (name: string, finished = false) =>
+    runs.filter((r) => r.name === name && (!finished || r.status === 'completed')).sort((a, b) => b.id - a.id)[0];
+  for (const name of ['Build and test', 'URL parity on Preview', 'Cloudflare Pages', 'Agent review']) {
+    const r = newest(name);
+    if (!r || r.status !== 'completed' || r.conclusion !== 'success') return false;
+    if (name === 'Agent review' && r.app?.slug !== CHECKS_APP) return false;
+  }
+  const policy = newest('Policy check', true);
+  if (!policy || policy.conclusion !== 'failure' || policy.app?.slug !== CHECKS_APP) return false;
+  const summary = policy.output?.summary ?? '';
+  return summary.includes(POLICY_APPROVAL_ONLY_MARKER) && summary.includes(PM_LIST_RULE);
+}
+
+/** #1225 decision 3: a fix round takes a slot (`in-progress`) unless its ticket is `awaiting-pm`. */
+export const fixRoundTakesSlot = (labels: string[]) => !labels.includes(AWAITING_PM);
+
+/**
+ * #1225: after a green `Agent review` of an agent pull request whose ticket
+ * holds a slot, the verdict wakes the fill (kind `freed`), which releases the
+ * slot when the pull request now waits only for the Project Manager.
+ */
+export const wakesFillAfterReview = (o: { conclusion: string; agentPr: boolean; ticket: number | null; labels: string[] }) =>
+  o.conclusion === 'success' && o.agentPr && !!o.ticket && o.labels.includes(IN_PROGRESS);
+
+/**
  * Fills each lane's free slots from the frontier (#631): the Site lane up to
- * 3, the Harness lane up to 1, each counting only its own `in-progress`
+ * 3, the Harness lane up to 3 (#1250), each counting only its own `in-progress`
  * tickets, so a full lane never holds the other. The frontier goes
  * `priority:high`, then `priority:medium` or none, then `priority:low`, lowest
  * issue number first inside each (Q2, `frontierOrder`). `preferred` (a manual
  * run naming a ticket) goes first if it qualifies, in its own lane.
  * `paused` (#632): the open `paused` issue, which starts nothing.
+ * #1225: a ticket whose pull request waits only for the Project Manager is
+ * released (`release`, its slot free for this fill) and an `awaiting-pm` one
+ * whose pull request is gone rejoins the frontier (`unawait`), as
+ * `settleAwaitingPm()` says.
  */
 export function plan(
-  tickets: Ticket[],
+  given: Ticket[],
   workflows: Set<string>,
   preferred?: number | null,
   productionRed?: number | null,
   waitsFor?: string | null,
   paused?: number | null,
 ): Plan {
+  const { tickets, release, unawait } = settleAwaitingPm(given);
   const flying = tickets.filter((t) => t.open && t.labels.includes(IN_PROGRESS));
   const inFlight = flying.map((t) => t.number);
   if (paused) return { start: [], skipped: [], inFlight, held: `paused by #${paused}, so no ticket starts until it is closed or loses its \`${PAUSED}\` label (#632)` };
@@ -402,7 +532,7 @@ export function plan(
     start.push({ ticket: t.number, role, ...(t.labels.includes(STALE) ? { refresh: true as const } : {}) });
     free[lane]--;
   }
-  return { start, skipped, inFlight };
+  return { start, skipped, inFlight, ...(release.length ? { release } : {}), ...(unawait.length ? { unawait } : {}) };
 }
 
 /** The frontier in plan()'s order: `frontierOrder`, then `preferred` (a manual run naming a ticket) first. Sorts a copy. */
@@ -444,11 +574,15 @@ export async function readNeededBlockers(
   preferred: number | null | undefined,
   blockersOf: (n: number) => Promise<number[]>,
 ): Promise<Ticket[]> {
-  const free = freeSlots(tickets);
-  for (const t of orderFrontier(tickets.filter((x) => notFrontier({ ...x, openBlockers: [] }) === null), preferred)) {
-    if (neverStarts(roleOf(t.labels)!, workflows)) continue;
-    const lane = laneOf(t.labels);
+  // #1225: judged as plan() sees them, released slots free and unawaited tickets candidates.
+  const view = settleAwaitingPm(tickets).tickets;
+  const byNumber = new Map(tickets.map((t) => [t.number, t]));
+  const free = freeSlots(view);
+  for (const v of orderFrontier(view.filter((x) => notFrontier({ ...x, openBlockers: [] }) === null), preferred)) {
+    if (neverStarts(roleOf(v.labels)!, workflows)) continue;
+    const lane = laneOf(v.labels);
     if (free[lane] === 0) continue;
+    const t = byNumber.get(v.number)!;
     t.openBlockers = await blockersOf(t.number);
     if (!t.openBlockers.length) free[lane]--;
   }
@@ -544,6 +678,14 @@ export const MEASURE_SCRIPTS = ['measure.mjs', 'colours.mjs', 'shots.mjs', 'moti
 export const VIDEO_TOOL = 'Bash(node scripts/compress-video.mjs:*)';
 
 /**
+ * The picture shrinker (#1080, the Project Manager on 9 Dec): re-encodes a
+ * raster embedded in an SVG under public/ at the size it is shown, with no
+ * visible change, and prints the sizes and a side-by-side check. It takes the
+ * SVG's path and `--width=<CSS px>` only; every builder Role shares it.
+ */
+export const SVG_IMAGE_TOOL = 'Bash(node scripts/shrink-svg-image.mjs:*)';
+
+/**
  * Copies and logs inside the checkout only (#870, the Project Manager: "allow
  * file copies and saving build logs inside the checkout only, never outside
  * it"). `copy-in-checkout.mjs` copies several files, or a folder's files, into
@@ -600,6 +742,8 @@ function builderTools(ticket: number) {
     // #489: a live video over Cloudflare's 25 MB limit, re-encoded under it.
     // The script takes only a live upload URL; raw ffmpeg is never allowed.
     VIDEO_TOOL,
+    // #1080: a picture embedded in an SVG, shrunk at the size it is shown.
+    SVG_IMAGE_TOOL,
     // #870: copies and logs inside the checkout only.
     ...CHECKOUT_TOOLS,
     // #1040: the one type check.

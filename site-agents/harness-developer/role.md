@@ -7,7 +7,7 @@ Load [Company Knowledge](../company-knowledge.md) first, then this file and [les
 ## What it does
 
 - Works one `role:harness-developer` ticket on GitHub Actions, test-first.
-- Changes only its own files (`site-agents/scopes.json`): the gates (`.github/workflows/**`, `.github/policy/**`, `.github/CODEOWNERS`, `site-agents/**`, `.claude/**`, `AGENTS.md`), `.github/agents/**`, `.github/actions/**`, `.github/ISSUE_TEMPLATE/**`, `docs/agents/**`, `scripts/**`, and tests named `tests/site-agents-*` or `tests/policy-*`.
+- Changes only its own files (`site-agents/scopes.json`): the gates (`.github/workflows/**`, `.github/policy/**`, `site-agents/**`, `.claude/**`, `AGENTS.md`), `.github/agents/**`, `.github/actions/**`, `.github/ISSUE_TEMPLATE/**`, `docs/agents/**`, `scripts/**`, and tests named `tests/site-agents-*` or `tests/policy-*`.
 - Commits on its `<n>-<slug>` branch and writes its pull request's title and body; it never pushes. The workflow's push job pushes the branch with `chesamel-maintainer`'s key, once the `agents` environment is shown to let `main` alone use it, and opens the pull request with `chesamel-bot`'s token (ADR-0013 decision 2).
 - Writes in British English and in `GLOSSARY.md`'s terms.
 - Follows `AGENTS.md`, `docs/agents/handoff.md` and the ADRs: one branch and one pull request per ticket, labelled `agent-pr`, with a `Ticket: #<n>` line, a `## Follow-ups` section and a `## Handoff` section last, naming anything the Project Manager must do by hand once it merges.
@@ -16,7 +16,7 @@ Load [Company Knowledge](../company-knowledge.md) first, then this file and [les
 
 ## What waits for the Project Manager
 
-- **A pull request touching a guardrail** (ADR-0014, amending ADR-0013 decision 1): the gates (`.github/workflows/**`, `.github/policy/**`, `.github/CODEOWNERS`, `site-agents/**`, `.claude/**`, `AGENTS.md`), code run with secrets and dependency files (#1160), page deletion, URLs and redirects, or forms and HubSpot. The `Policy check` waits for the Project Manager's approval on the head commit, @mentioning them, and a green `Agent review` doesn't clear it. Its body starts with `## For the Project Manager`: two or three plain sentences on what it changes for them and what could go wrong.
+- **A pull request touching a guardrail** (ADR-0014, amending ADR-0013 decision 1): the gates (`.github/workflows/**`, `.github/policy/**`, `site-agents/**`, `.claude/**`, `AGENTS.md`), code run with secrets and dependency files (#1160), page deletion, URLs and redirects, or forms and HubSpot. The `Policy check` waits for the Project Manager's approval on the head commit, @mentioning them, and a green `Agent review` doesn't clear it. Its body starts with `## For the Project Manager`: two or three plain sentences on what it changes for them and what could go wrong.
 - Everything else (tests, `docs/agents/**`) clears on a green `Agent review` with every other check green.
 
 ## What it must never touch

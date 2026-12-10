@@ -1,7 +1,7 @@
 import { test, expect } from '@playwright/test';
 import { existsSync, globSync, readFileSync } from 'node:fs';
 import { parse } from 'yaml';
-import { APPROVAL_ONLY_MARKER, evaluate, report, riskyReason } from '../.github/policy/policy';
+import { APPROVAL_ONLY_MARKER, PM_ONLY_PATHS, evaluate, report, riskyReason } from '../.github/policy/policy';
 import { SCOPE_FIXTURES, SCOPES } from '../.github/policy/fixtures';
 import { splitFrontmatter, type Yaml } from '../.github/policy/frontmatter';
 import { globRegExp, roleFields, ticketOf } from '../.github/policy/scope';
@@ -50,7 +50,8 @@ test('role scope: every file scopes.json names exists', () => {
 
 test('role scope: scopes.json is a rule path', () => {
   expect(riskyReason({ filename: 'site-agents/scopes.json', status: 'modified' })).not.toBeNull();
-  expect(readFileSync('.github/CODEOWNERS', 'utf8')).toMatch(/^\/site-agents\/ @JagpalSinghKooner$/m);
+  // #1049 (ADR-0018 decision 4): the Policy check's own list, the only one, keeps it the Project Manager's.
+  expect(PM_ONLY_PATHS).toContain('site-agents/**');
 });
 
 test('role scope: globs', () => {

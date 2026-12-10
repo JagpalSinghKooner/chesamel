@@ -126,6 +126,36 @@ export function previewState(found: { sha: string; runs: CfRun[] }[]): PreviewSt
   return { do: 'wait', why: 'Cloudflare Pages: not started' };
 }
 
+/** GET /commits/{sha}'s shape as a CommitInfo: its parents are objects there, and `files` may be missing. One mapping for every reader. */
+export function toCommitInfo(r: { sha: string; parents?: { sha: string }[]; files?: CommitInfo['files'] }): CommitInfo {
+  return { sha: r.sha, parents: (r.parents ?? []).map((p) => p.sha), files: r.files ?? [] };
+}
+
+/**
+ * #1255: the Preview a head with no `Cloudflare Pages` of Cloudflare's own
+ * counts, by the same rule CI's wait uses (previewCandidates, then
+ * previewState): Cloudflare's green check on a commit below it with the same
+ * website. Null when the head has a check of Cloudflare's own (that one
+ * decides, as before), when no commit below has the same website, or when
+ * the nearest state isn't a green Preview below the head (still going, red,
+ * or nothing): the gate then waits, as before.
+ */
+export async function previewBelow(o: {
+  head: string;
+  read: (sha: string) => Promise<CommitInfo | null>;
+  needs: (paths: string[]) => boolean;
+  checks: (sha: string) => Promise<CfRun[]>;
+}): Promise<{ sha: string; url: string } | null> {
+  const headRuns = await o.checks(o.head);
+  if (headRuns.some((r) => r.app?.slug !== BOT_SLUG)) return null;
+  const candidates = await previewCandidates(o.head, o.read, o.needs);
+  if (candidates.length < 2) return null;
+  const found = [{ sha: o.head, runs: headRuns }];
+  for (const sha of candidates.slice(1)) found.push({ sha, runs: await o.checks(sha) });
+  const state = previewState(found);
+  return state.do === 'up' && state.sha !== o.head ? { sha: state.sha, url: state.url } : null;
+}
+
 export type WaitResult = { up: string } | { red: string } | { timedOut: string };
 
 /** Polls until the Preview is up, red, or `minutes` pass; reads each candidate's checks once per poll. */

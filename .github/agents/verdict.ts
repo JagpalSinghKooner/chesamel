@@ -24,6 +24,10 @@
 //   note) go on one cleanup ticket (`cleanup`, `needs-triage`), opened when
 //   none is open, else commented with only the ones it doesn't list yet.
 //
+// - #1225: a green review of an `agent-pr` pull request whose ticket is
+//   `in-progress` wakes the fill (kind `freed`), which frees the slot when
+//   the pull request now waits only for the Project Manager (`awaiting-pm`).
+//
 // - #322: a review that ended on the Claude usage limit posts no `Agent review`
 //   and no label: it comments on the pull request and waits for the reset,
 //   then reviews the same head again (usage-limit-github.ts).
@@ -33,7 +37,7 @@
 // used only for repository_dispatch.
 
 import { existsSync, readFileSync } from 'node:fs';
-import { BOT, EVENT_TYPE, IN_PROGRESS, NEEDS_HUMAN, prRole, whichCap, type Payload } from './engine.ts';
+import { BOT, EVENT_TYPE, IN_PROGRESS, NEEDS_HUMAN, prRole, wakesFillAfterReview, whichCap, type Payload } from './engine.ts';
 import { all, api, labels, post, removeLabel, repo, type Issue } from './github.ts';
 import { diaryRole, reviewFeedback, routeFindings } from './diary-rules.ts';
 import { decode, renderBlocked } from './run-summary.ts';
@@ -222,6 +226,8 @@ async function main() {
   }
   // #950 (Q1 on #19): a green review of a Slack request's pull request asks the Coordinator to check it.
   if (p.conclusion === 'success' && agentPr && ticket) await slackCheck();
+  // #1225: and wakes the fill, which frees the ticket's slot if it now waits only for the Project Manager.
+  if (p.conclusion === 'success' && agentPr && ticket) await wakeFill(p.conclusion);
   if (j.outcome === 'send-back' && ticket) await diary(j.verdict!, review);
   if (j.verdict) await cleanup(j.verdict);
 }
@@ -303,6 +309,24 @@ async function slackCheck() {
     await dispatch({ kind: 'slack-check', ticket: ticket!, actor: BOT, message: String(number) });
   } catch (e) {
     console.log(`::error::The Coordinator's check of this Slack request's pull request wasn't asked for: ${(e as Error).message}`);
+    process.exitCode = 1;
+  }
+}
+
+/**
+ * #1225: a green review of an agent pull request whose ticket holds a slot
+ * (`in-progress`) sends kind `freed`, so the dispatcher's fill reads its head
+ * and moves it to `awaiting-pm` when it waits only for the Project Manager
+ * (`waitsOnlyForPm()` in engine.ts). A failed lookup fails the job, so it
+ * shows, after the check is posted; the next fill catches it up.
+ */
+async function wakeFill(conclusion: string) {
+  try {
+    const own = labels(await api<Issue>(`/issues/${ticket}`));
+    if (!wakesFillAfterReview({ conclusion, agentPr, ticket, labels: own })) return;
+    await dispatch({ kind: 'freed', ticket: ticket!, actor: BOT, message: `#${ticket}'s pull request #${number} got a green Agent review: the fill frees its slot if it waits only for the Project Manager (#1225)` });
+  } catch (e) {
+    console.log(`::error::The fill wasn't woken to free #${ticket}'s slot (#1225): ${(e as Error).message}`);
     process.exitCode = 1;
   }
 }

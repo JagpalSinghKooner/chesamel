@@ -21,8 +21,8 @@ name: Site Agents dispatcher
 # - event: this payload's own work (a restart's label, `request-done`,
 #   conflicted agent pull requests), with GITHUB_TOKEN. Pull requests write,
 #   since a restart takes needs-human off the agent pull request (#233).
-# - fill: starts frontier tickets in two lanes (#631): 3 Site slots and 1 Harness slot
-#   (role:harness-developer), each counting its own in-progress tickets,
+# - fill: starts frontier tickets in two lanes (#631): 3 Site slots and 3 Harness slots
+#   (role:harness-developer, #1250), each counting its own in-progress tickets,
 #   priority:high first, then medium or none, then low, lowest number first
 #   inside each (engine.ts plan()). In one `dispatcher`
 #   concurrency group so two events never start the same ticket. A `stale`
@@ -183,8 +183,10 @@ jobs:
       cancel-in-progress: false
     permissions:
       actions: write
+      checks: read # #1225: an in-progress ticket's pull request head, for awaiting-pm
       contents: read # main's head, for the production hold
       issues: write
+      pull-requests: read # #1225: an in-progress or awaiting-pm ticket's open pull request
     steps:
       - uses: actions/checkout@v7
         with:

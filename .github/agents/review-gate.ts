@@ -10,6 +10,8 @@
 //   the Cloudflare deploy before that one re-run. A run the sweep started
 //   (`sweep: true`) reads the head's latest CI run and does the same (#819), so
 //   the sweep reaches the Preview retry without holding the Cloudflare token.
+//   When that latest CI run hasn't completed (running, or re-running), a swept
+//   run skips (#1065): the check runs would still show the last attempt's red.
 // - Otherwise it says `review` (the three CI checks green) or `red` (Q2, Q8).
 // - A run the sweep started (#219, input `sweep`) skips a head that got
 //   `Agent review` since the sweep looked (a late `workflow_run`, say). A
@@ -24,6 +26,11 @@
 //   (needsPreview in test-selection.ts) needs no Preview: Cloudflare's own
 //   `Cloudflare Pages` doesn't count (withoutPreview), and `pages=post` has
 //   review.yml's `pages` job post chesamel-bot's green one in its place.
+// - #1255: a website head with no `Cloudflare Pages` of Cloudflare's own (it
+//   skipped the push) counts the Preview of the commit below it with the same
+//   website, as CI's wait does (previewBelow in preview-retry.ts): `preview`
+//   is that Preview's URL, and `pages=post` with `pages_sha` and `pages_url`
+//   has the `pages` job post chesamel-bot's green check naming it.
 //
 // - docs_only: true when only Markdown docs changed (#132), so the review job
 //   skips its browser install. Any doubt says false.
@@ -32,15 +39,20 @@
 //   re-review of a head the fix left unchanged only when that head already
 //   has chesamel-bot's `Agent review` (unchangedReReview); else a normal review.
 //
-// Writes go, pr, sha, base, ticket, agent_pr, preview, docs_only, reasons, unchanged, ci_run and pages to $GITHUB_OUTPUT.
+// - #1226: a run the sweep started with `missing_preview` (retry, rebase or
+//   report) says `missing-preview` with that `step`, unless the head has a
+//   `Cloudflare Pages` check by now; review.yml's `missing-preview` job (and,
+//   for `retry`, `preview-retry`) takes it.
+//
+// Writes go, step, pr, sha, base, ticket, agent_pr, preview, docs_only, reasons, unchanged, ci_run, pages, pages_sha and pages_url to $GITHUB_OUTPUT.
 
 import { appendFileSync, readFileSync } from 'node:fs';
 import { AGENT_PR, ticketOf } from './engine.ts';
 import { isDocsOnly, type ChangedFile } from './docs-only.ts';
 import { all, api, post } from './github.ts';
-import { PREVIEW_DOWN, RETRY_PREVIEW, onlyPreviewTimedOut, previewTimedOut, type Job } from './preview-retry.ts';
+import { PREVIEW_DOWN, RETRY_PREVIEW, onlyPreviewTimedOut, previewBelow, previewTimedOut, toCommitInfo, type CfRun, type Job } from './preview-retry.ts';
 import { changedPaths, needsPreview } from './test-selection.ts';
-import { AGENT_REVIEW, BOT_APP, CLOUDFLARE_PAGES, REVIEWED_AUTHORS, alreadyRerunning, ciGreen, withoutPreview, couldNotRunPolicy, fromPolicySource, hasRealReview, policyAction, unchangedReReview, policyRunId, redReasons, shouldRetry, unreadablePolicyRun, type CheckRun } from './review-rules.ts';
+import { AGENT_REVIEW, BOT_APP, CLOUDFLARE_PAGES, MISSING_PREVIEW, REVIEWED_AUTHORS, alreadyRerunning, isMissingStep, ciGreen, withoutPreview, couldNotRunPolicy, fromPolicySource, hasRealReview, policyAction, unchangedReReview, policyRunId, redReasons, shouldRetry, unreadablePolicyRun, type CheckRun } from './review-rules.ts';
 
 interface Pull {
   number: number;
@@ -85,6 +97,25 @@ async function main() {
   if (!(REVIEWED_AUTHORS as readonly string[]).includes(author)) return say(`#${number} was opened by ${author}: not reviewed (Q1)`);
   if (pr.head.sha !== sha) return say(`#${number} has moved on from ${sha.slice(0, 7)}; the newer head gets its own review`);
 
+  // #1226: the sweep found no `Cloudflare Pages` check on the head 30 minutes after CI finished, and asks for the
+  // next step. A check posted since ends it; otherwise the `missing-preview` job (and, for `retry`, `preview-retry`)
+  // takes it. Never a review, never a CI re-run.
+  const step = manual ? String(event.inputs?.missing_preview ?? '') : '';
+  if (step) {
+    if (!isMissingStep(step)) return say(`#${number}: unknown missing-Preview step "${step.slice(0, 40)}"`);
+    const cf = await api<{ check_runs: unknown[] }>(`/commits/${sha}/check-runs?check_name=${encodeURIComponent(CLOUDFLARE_PAGES)}&filter=all&per_page=20`);
+    if (cf.check_runs.length) return say(`#${number} at ${sha.slice(0, 7)} has a \`Cloudflare Pages\` check now: no missing-Preview step (#1226)`);
+    Object.assign(out, {
+      go: MISSING_PREVIEW,
+      step,
+      pr: String(number),
+      sha,
+      ticket: String(ticketOf(pr.body, pr.head.ref) ?? ''),
+      agent_pr: String(pr.labels.some((l) => l.name === AGENT_PR)),
+    });
+    return say(`#${number} at ${sha.slice(0, 7)}: no \`Cloudflare Pages\` check 30 minutes or more after CI finished; the \`${step}\` step (#1226)`);
+  }
+
   if (manual && String(event.inputs?.sweep) === 'true') {
     const done = await api<{ check_runs: { app?: { slug: string } | null; output?: { title?: string | null } }[] }>(`/commits/${sha}/check-runs?check_name=${encodeURIComponent(AGENT_REVIEW)}&filter=all&per_page=100`);
     // #454: a "didn't run" `Agent review` (a required check was red) isn't a review: the sweep starts one once the checks are green.
@@ -102,14 +133,16 @@ async function main() {
   // head's latest CI run (the sweep starts one for a red first attempt whose Preview wait ran out); a review by
   // hand never retries.
   const swept = manual && String(event.inputs?.sweep) === 'true';
-  const run: { id: number; conclusion: string | null; run_attempt: number } | undefined = !manual
-    ? event.workflow_run
-    : swept
-      ? await api<{ workflow_runs: { id: number; status: string; conclusion: string | null; run_attempt: number }[] }>(`/actions/workflows/ci.yml/runs?head_sha=${sha}&event=pull_request&per_page=1`)
-          .then((r) => r.workflow_runs?.[0])
-          .then((r) => (r?.status === 'completed' ? r : undefined))
-          .catch(() => undefined)
-      : undefined;
+  const latest = swept
+    ? await api<{ workflow_runs: { id: number; status: string; conclusion: string | null; run_attempt: number }[] }>(`/actions/workflows/ci.yml/runs?head_sha=${sha}&event=pull_request&per_page=1`)
+        .then((r) => r.workflow_runs?.[0])
+        .catch(() => undefined)
+    : undefined;
+  // #1065: while the head's CI is running or re-running, its check runs still show the last attempt's red,
+  // so a swept gate reading them would post a stray "didn't run" `Red check`. CI's own finish wakes the review.
+  if (latest && latest.status !== 'completed')
+    return say(`#${number} at ${sha.slice(0, 7)}: CI is still running on this head (run ${latest.id}, attempt ${latest.run_attempt}, ${latest.status}); its own finish wakes the review (#1065)`);
+  const run: { id: number; conclusion: string | null; run_attempt: number } | undefined = !manual ? event.workflow_run : latest;
   if (run && shouldRetry(run.conclusion ?? '', Number(run.run_attempt), false)) {
     // #791: the Preview wait ran out (its marked step failed), so the `preview-retry` job (main only, the
     // `agents` environment) retries the Cloudflare deploy first, then re-runs CI. An unreadable jobs list
@@ -172,9 +205,30 @@ async function main() {
     if (!posted) out.pages = 'post';
     say(`#${number}: nothing on the website changes, so no Preview is needed (#1063)${posted ? '' : "; chesamel-bot posts a green `Cloudflare Pages`"}`);
   }
-  const reasons = redReasons(checks);
   const cf = runs.check_runs.find((c) => c.name === CLOUDFLARE_PAGES && c.app?.slug !== BOT_APP);
-  const preview = (cf?.output?.summary ?? '').match(/https:\/\/[0-9a-f]{8}\.chesamel\.pages\.dev/)?.[0] ?? '';
+  let preview = (cf?.output?.summary ?? '').match(/https:\/\/[0-9a-f]{8}\.chesamel\.pages\.dev/)?.[0] ?? '';
+  // #1255: a website head Cloudflare skipped (no check of its own) counts the Preview CI's wait accepted: the
+  // commit below it with the same website (previewBelow, the same rule as preview-wait.ts). chesamel-bot then
+  // posts the head's green `Cloudflare Pages`, naming that Preview. Without one, chesamel-bot's check never
+  // counts on a website head: the gate waits for Cloudflare's, as before.
+  if (!previewFree && !cf) {
+    const below = await previewBelow({
+      head: sha,
+      read: (c) => api<Parameters<typeof toCommitInfo>[0]>(`/commits/${c}`).then(toCommitInfo),
+      needs: needsPreview,
+      checks: (c) => api<{ check_runs: CfRun[] }>(`/commits/${c}/check-runs?check_name=${encodeURIComponent(CLOUDFLARE_PAGES)}&per_page=20`).then((r) => r.check_runs ?? []),
+    });
+    if (below) {
+      checks = withoutPreview(checks);
+      preview = below.url;
+      const posted = runs.check_runs.some((c) => c.name === CLOUDFLARE_PAGES && c.app?.slug === BOT_APP && c.conclusion === 'success');
+      if (!posted) Object.assign(out, { pages: 'post', pages_sha: below.sha, pages_url: below.url });
+      say(`#${number}: Cloudflare skipped ${sha.slice(0, 7)}, so the Preview of ${below.sha.slice(0, 7)} counts: the website is the same (#1255)${posted ? '' : "; chesamel-bot posts a green `Cloudflare Pages` naming it"}`);
+    } else {
+      checks = checks.filter((c) => c.name !== CLOUDFLARE_PAGES);
+    }
+  }
+  const reasons = redReasons(checks);
 
   Object.assign(out, {
     pr: String(number),
