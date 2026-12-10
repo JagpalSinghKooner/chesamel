@@ -678,6 +678,14 @@ export const MEASURE_SCRIPTS = ['measure.mjs', 'colours.mjs', 'shots.mjs', 'moti
 export const VIDEO_TOOL = 'Bash(node scripts/compress-video.mjs:*)';
 
 /**
+ * The picture shrinker (#1080, the Project Manager on 9 Dec): re-encodes a
+ * raster embedded in an SVG under public/ at the size it is shown, with no
+ * visible change, and prints the sizes and a side-by-side check. It takes the
+ * SVG's path and `--width=<CSS px>` only; every builder Role shares it.
+ */
+export const SVG_IMAGE_TOOL = 'Bash(node scripts/shrink-svg-image.mjs:*)';
+
+/**
  * Copies and logs inside the checkout only (#870, the Project Manager: "allow
  * file copies and saving build logs inside the checkout only, never outside
  * it"). `copy-in-checkout.mjs` copies several files, or a folder's files, into
@@ -734,6 +742,8 @@ function builderTools(ticket: number) {
     // #489: a live video over Cloudflare's 25 MB limit, re-encoded under it.
     // The script takes only a live upload URL; raw ffmpeg is never allowed.
     VIDEO_TOOL,
+    // #1080: a picture embedded in an SVG, shrunk at the size it is shown.
+    SVG_IMAGE_TOOL,
     // #870: copies and logs inside the checkout only.
     ...CHECKOUT_TOOLS,
     // #1040: the one type check.
