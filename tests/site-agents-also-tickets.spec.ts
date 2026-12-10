@@ -91,12 +91,16 @@ function memory(routes: Record<string, unknown>): { gh: Client; calls: Call[] } 
 }
 const quiet = () => {};
 const writes = (calls: Call[]) => calls.filter((c) => c.method !== 'GET');
-const opts = { pr: 1003, prUrl: 'https://github.com/o/r/pull/1003', handoff: 'The handoff.' };
+// #1174: an Also: number closes only when it is an open Role ticket under the
+// merged ticket's (#964's) parent, so the stand-in GitHub gives both a parent.
+const opts = { ticket: 964, pr: 1003, prUrl: 'https://github.com/o/r/pull/1003', handoff: 'The handoff.' };
+const parents = { '/issues/964/parent': { number: 900 }, '/issues/965/parent': { number: 900 } };
 
 test.describe('closeAlsoTickets', () => {
   test('#965 gets the handoff, loses in-progress and closes; the ones it unblocks get the handoff', async () => {
     const { gh, calls } = memory({
-      '/issues/965': { number: 965, title: 'Urgent breakages', state: 'open', labels: [{ name: 'in-progress' }] },
+      ...parents,
+      '/issues/965': { number: 965, title: 'Urgent breakages', state: 'open', labels: [{ name: 'in-progress' }, { name: 'role:developer' }] },
       '/issues/965/comments': [],
       '/issues/965/dependencies/blocking': [{ number: 970, state: 'open' }, { number: 971, state: 'closed' }],
       '/issues/970/comments': [],
@@ -115,14 +119,23 @@ test.describe('closeAlsoTickets', () => {
     expect(w.at(-1)).toEqual({ method: 'PATCH', path: '/issues/965', body: { state: 'closed', state_reason: 'completed' } });
   });
 
-  test('a re-run posts no second handoff, and an already closed ticket still counts as closed', async () => {
-    const { gh, calls } = memory({
-      '/issues/965': { number: 965, title: 'Urgent breakages', state: 'closed', labels: [] },
+  test('a re-run posts no second handoff, and an already closed ticket is refused, not counted as closed (#1174)', async () => {
+    const refused: number[] = [];
+    const closedRoutes = {
+      ...parents,
+      '/issues/965': { number: 965, title: 'Urgent breakages', state: 'closed', labels: [{ name: 'role:developer' }] },
       '/issues/965/comments': [{ body: '<!-- handoff: #965 via pull request #1003 -->\nold' }],
       '/issues/965/dependencies/blocking': [],
-    });
-    expect(await closeAlsoTickets(gh, [965], opts, quiet)).toEqual([965]);
-    expect(writes(calls)).toEqual([]);
+    };
+    const closed = memory(closedRoutes);
+    expect(await closeAlsoTickets(closed.gh, [965], { ...opts, refuse: (n) => refused.push(n) }, quiet)).toEqual([]);
+    expect(refused).toEqual([965]);
+    expect(writes(closed.calls)).toEqual([]);
+
+    // Still open on the re-run: its handoff is already there, so only the close is written.
+    const open = memory({ ...closedRoutes, '/issues/965': { ...closedRoutes['/issues/965'], state: 'open' } });
+    expect(await closeAlsoTickets(open.gh, [965], opts, quiet)).toEqual([965]);
+    expect(writes(open.calls)).toEqual([{ method: 'PATCH', path: '/issues/965', body: { state: 'closed', state_reason: 'completed' } }]);
   });
 
   test('a pull request or a missing issue named on the line is left alone', async () => {

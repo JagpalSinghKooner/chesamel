@@ -1,14 +1,14 @@
 ---
 date: 2026-12-10
 ticket: 1174
-cost: two existing tests left red for the Project Manager to change
-followUp: none
+cost: two existing tests went red until the Project Manager approved changing them
+followUp: Fixed in this pull request, the two tests updated with the Project Manager's approval of 10 Dec 2026
 ---
 
 ## What happened
 
-Limiting `closeAlsoTickets()` to open Role tickets under the merged ticket's parent turned two tests in `tests/site-agents-also-tickets.spec.ts` red. Their stand-in GitHub gives #965 no `role:` label and no parent, and the second expects an already closed issue to come back as closed. The local build may not edit an existing test.
+Limiting `closeAlsoTickets()` to open Role tickets under the merged ticket's parent turned two tests in `tests/site-agents-also-tickets.spec.ts` red. Their stand-in GitHub gave #965 no `role:` label and no parent, and the second expected an already closed issue to come back as closed. The local build may not edit an existing test without the Project Manager's approval.
 
 ## Workaround
 
-None in this pull request: the two tests are named in its open questions. Their fixtures need a `role:` label, a `/issues/965/parent` and `/issues/964/parent` route, the `ticket` option, and the second test's expectation changed to `[]`, since a closed issue is now refused.
+The Project Manager approved the change on 10 Dec 2026. The two tests now give #965 a `role:` label, route `/issues/964/parent` and `/issues/965/parent` to one parent and pass `ticket: 964`; the second expects `[]` with #965 refused, and keeps its re-run check on an open #965 whose handoff is already posted.
