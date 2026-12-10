@@ -144,6 +144,7 @@ test.describe('the Worker: what it does with each message (#863)', () => {
     expect(order.findIndex((u) => u.endsWith('reactions.add'))).toBeLessThan(order.findIndex((u) => u.endsWith('/dispatches')));
     const [d] = w.dispatches();
     expect(d.method).toBe('POST');
+    const raw = event({ subtype: 'file_share', files: [{ id: 'F0FILE1' }] });
     expect(d.body).toEqual({
       event_type: 'site-agents',
       client_payload: {
@@ -152,6 +153,8 @@ test.describe('the Worker: what it does with each message (#863)', () => {
         actor: SLACK_ACTOR,
         message: 'Please fix the footer',
         slack: { channel: CHANNEL, thread: '1765100000.000100', user: PM, files: ['F0FILE1'], reply: false },
+        // #1164: the request as Slack signed it, checked again on GitHub.
+        signed: { body: raw, timestamp: String(NOW), signature: `v0=${createHmac('sha256', SECRET).update(`v0:${NOW}:${raw}`).digest('hex')}` },
       },
     });
     expect(w.slack('chat.postMessage')).toEqual([]);
@@ -353,7 +356,8 @@ test.describe("the dispatcher's sender check (#863)", () => {
     expect(slack.environment).toBe('agents');
     // #950: the job's own token starts policy.yml again after an Approve in Slack.
     expect(slack.permissions).toEqual({ actions: 'write' });
-    const run = slack.steps.find((s: { run?: string }) => s.run);
+    // #1164: the signature and replay steps run first (site-agents-slack-signed.spec.ts).
+    const run = slack.steps.find((s: { run?: string }) => s.run?.includes('slack-receive.ts'));
     expect(run.run).toBe('node .github/agents/slack-receive.ts');
     // #920: chesamel-bot's token opens the slack-request record.
     // #950: the job's own token (Actions write only) starts policy.yml again after an Approve.

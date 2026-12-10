@@ -11,7 +11,12 @@
 // The payload (client_payload), shared with worker/src/relay.ts:
 //
 //   { kind: 'slack', ticket: null, actor: 'chesamel-slack[bot]', message: <the text>,
-//     slack: { channel, thread, user, files: [file IDs], reply: boolean, action?: { id, value }, change?: 'edited' | 'deleted' } }
+//     slack: { channel, thread, user, files: [file IDs], reply: boolean, action?: { id, value }, change?: 'edited' | 'deleted' },
+//     signed: { body, timestamp, signature } }
+//
+// `signed` (#1164) is the request as Slack signed it; the job's first step
+// checks it and that every other field matches it (slack-signed.ts), before
+// this file's checks run.
 //
 // `thread` is the request's thread: the message's own `ts` for a new request,
 // its `thread_ts` for a reply. `action` is set for a button click. Since #968
