@@ -36,12 +36,19 @@
 // gone, so a green `Agent review` clears it except the guardrails
 // (PM_ONLY_PATHS), which wait for the Project Manager.
 //
+// #1175 (ADR-0019, finding M6 on #1134): "the Project Manager's own" above
+// means wholly theirs: they opened it, every commit since the base was
+// authored by them and every push to its branch was theirs (own.ts,
+// pmOwns() below). One they opened with a chesamel-bot commit, or a push by
+// anyone else, is judged like any other. AI attribution applies to all.
+//
 // #1048 (ADR-0018 decision 5): a Lesson pull request whose every Lesson has
 // the Project Manager's answer in #web-pm, with only Lessons and Diary entries
 // changed, counts as approved by them (lessons.ts, `lessons` below).
 
 import { globRegExp, outOfScope, type ScopeInput } from './scope.ts';
 import type { LessonsAnswered } from './lessons.ts';
+import { ownsAll, type Ownership } from './own.ts';
 
 export const PROJECT_MANAGER = 'JagpalSinghKooner';
 /** The same label as engine.ts's PRODUCTION_RED; this folder is checked out alone, so it can't import it. */
@@ -141,6 +148,14 @@ export interface PolicyInput {
    * Left out (or null), it is no Lesson pull request.
    */
   lessons?: LessonsAnswered | null;
+  /**
+   * #1175 (finding M6 on #1134): who wrote and pushed a pull request the
+   * Project Manager opened (own.ts readOwnership()). Only a wholly-own one
+   * skips the waits (pmOwns()). run.ts always sets it for their pull
+   * requests; the fixtures leave it out to test the other rules alone, as
+   * they do `scope`, and then the author alone decides, as before #1175.
+   */
+  ownership?: Ownership | null;
 }
 
 export interface Failure {
@@ -413,15 +428,28 @@ export function requesterMissing(body: string): string[] {
  */
 export const heldToRequester = (changeRequestParent: boolean, slack: PolicyInput['slack']): boolean => changeRequestParent || !!slack;
 
+/**
+ * #1175: the pull request is the Project Manager's own, so it skips the
+ * waits: they opened it and, when its ownership was read, every commit and
+ * every push is theirs. A null ownership (run.ts read it and found nothing
+ * it could trust) is not theirs.
+ */
+export function pmOwns(input: Pick<PolicyInput, 'author' | 'ownership'>): boolean {
+  if (input.author !== PROJECT_MANAGER) return false;
+  if (input.ownership === undefined) return true;
+  return !!input.ownership && ownsAll(input.ownership);
+}
+
 export function evaluate(input: PolicyInput): PolicyResult {
   const failures: Failure[] = [];
+  const own = pmOwns(input);
 
   const risky = input.files
     .map((f) => ({ file: f.filename, why: riskyReason(f, input.globalCss), pm: pmOnly(f) }))
     .filter((r): r is { file: string; why: string; pm: boolean } => r.why !== null);
   const riskyFiles = risky.map((r) => r.file);
-  // Q4: the Project Manager's own pull requests pass a risky path.
-  const approvedByPm = input.author === PROJECT_MANAGER || approvedOnHead(input.reviews, input.headSha);
+  // Q4: the Project Manager's own pull requests pass a risky path (#1175: wholly their own).
+  const approvedByPm = own || approvedOnHead(input.reviews, input.headSha);
   // #1048 (ADR-0018 decision 5, ADR-0016 decision 15's exception): a Lesson
   // pull request whose every Lesson has their answer in #web-pm, with only
   // Lessons and Diary entries changed, counts as approved by them.
@@ -461,7 +489,7 @@ export function evaluate(input: PolicyInput): PolicyResult {
   // #95: a change outside the ticket's Role waits like a risky path. The
   // Project Manager's own pull requests skip it (Q58). #430: a green
   // `Agent review` clears it.
-  const scoped = input.scope && input.author !== PROJECT_MANAGER ? outOfScope(input.files, input.scope) : [];
+  const scoped = input.scope && !own ? outOfScope(input.files, input.scope) : [];
   if (scoped.length && !approved && !cleared) {
     const role = input.scope?.role ? `\`role:${input.scope.role}\`` : 'its Role';
     failures.push({
@@ -493,7 +521,7 @@ export function evaluate(input: PolicyInput): PolicyResult {
   // auto-merge onto a broken site. #218: also after the issue closes, until
   // a production check passes on main's head. The Project Manager's own pass, so their
   // fix can merge.
-  if (input.productionRed && input.author !== PROJECT_MANAGER) {
+  if (input.productionRed && !own) {
     failures.push({
       rule: 'production-red',
       message: input.productionWaitsFor
@@ -506,7 +534,7 @@ export function evaluate(input: PolicyInput): PolicyResult {
   // carries `paused`, nothing merges but the Project Manager's own pull
   // requests; fix rounds and rebases still run. No approval or review clears
   // it: the Project Manager's resume does, and pause.yml re-runs this check then.
-  if (input.paused && input.author !== PROJECT_MANAGER) {
+  if (input.paused && !own) {
     failures.push({
       rule: 'paused',
       message: `The team is paused by #${input.paused}, so every pull request but the Project Manager's own is held until they resume (ADR-0019 decision 9). Nothing here needs fixing; this check re-runs at resume.`,
@@ -539,7 +567,7 @@ export function evaluate(input: PolicyInput): PolicyResult {
   // waits for the Project Manager's own Approve press in #web-pm on the head
   // (the #951 record). Neither a green `Agent review` nor their GitHub approval
   // stands in for it; the same press also clears their list (above, #1046).
-  if (input.slackUndo && !input.slackUndo.approvedBy && input.author !== PROJECT_MANAGER) {
+  if (input.slackUndo && !input.slackUndo.approvedBy && !own) {
     failures.push({
       rule: 'slack-pm-approval',
       message: `Undoes pull request #${input.slackUndo.pr}, so it waits for the Project Manager's own Approve press on its item in #web-pm, on the current head commit (${input.headSha.slice(0, 7)}) (ADR-0016 decision 34, #970). Nothing here needs fixing; the press runs this check again, and a later push needs a fresh Approve.`,
@@ -551,7 +579,7 @@ export function evaluate(input: PolicyInput): PolicyResult {
   // confirmed with That's everything, start; otherwise it waits for the
   // Project Manager (run.ts comments once, @mentioning them). No approval
   // or review clears it: confirming the request does. Their own pull request passes.
-  if (input.slackChain?.problem && input.author !== PROJECT_MANAGER) {
+  if (input.slackChain?.problem && !own) {
     failures.push({
       rule: 'slack-chain',
       message: `Belongs to Slack request #${input.slackChain.request}, and ${input.slackChain.problem}, so it is outside the Slack chain: it merges only once the request was grilled in its thread and confirmed with That's everything, start (ADR-0016 decision 30, #962). Nothing here needs fixing; it waits for the Project Manager, and this check runs again on the next push or approval.`,
