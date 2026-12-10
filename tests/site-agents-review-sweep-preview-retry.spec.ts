@@ -261,7 +261,8 @@ test.describe('the workflows', () => {
   test('neither sweep job holds a secret or an environment, and keeps only its own permissions', () => {
     const events = readFileSync('.github/workflows/review-sweep.yml', 'utf8');
     expect(events).not.toMatch(/secrets\.|environment:/);
-    expect(events).toMatch(/permissions:\n\s+actions: write[^\n]*\n\s+checks: read\n\s+contents: read\n\s+pull-requests: read\n/);
+    // #1226: issues: read, for chesamel-bot's missing-Preview marks on the pull request.
+    expect(events).toMatch(/permissions:\n\s+actions: write[^\n]*\n\s+checks: read\n\s+contents: read\n\s+pull-requests: read\n\s+issues: read[^\n]*\n/);
     const review = readFileSync('.github/workflows/review.yml', 'utf8');
     const at = review.indexOf('\n  sweep:\n');
     const block = review.slice(at, at + 1 + review.slice(at + 1).search(/\n {2}[a-z-]+:\n/));

@@ -13,13 +13,15 @@ import * as agentsCopy from '../.github/agents/slack-approved.ts';
 import { lessonsAnswered, recordedAnswers } from '../.github/policy/lessons.ts';
 import { lessonAnswerComment, lessonAnswers, slackRejects } from '../.github/agents/slack-pm.ts';
 import { changesComment, changesSentOn, needsChangesPressComment, previewDue, PR_MARK, restartReleasesPulls, slackFixInput } from '../.github/agents/slack-approval.ts';
-import { NO_RECORDS_TOKEN, RECORD_MARKS, isRecord, postRecord } from '../.github/agents/slack-records.ts';
+import { NO_RECORDS_TOKEN, RECORD_MARKS, isRecord, postRecord, withRecordBy } from '../.github/agents/slack-records.ts';
 import { BOT } from '../.github/agents/engine.ts';
 
 const RECORDS = 'chesamel-records[bot]';
 const SHA = 'a'.repeat(40);
 const OTHER = 'b'.repeat(40);
 const BATCH = '2026-12-09';
+const PRESS = { user: 'U0CQALB9XJM', action: 'preview_approve' };
+const RUN = 'https://github.com/o/r/actions/runs/1/attempts/1';
 const by = (login: string, body: string, created_at = '2026-12-09T12:00:00Z') => ({ user: { login }, body, created_at });
 
 const approve = policyCopy.approvalRecord({ sha: SHA, name: 'Sam', request: 40 });
@@ -140,17 +142,18 @@ test.describe('postRecord (#1131)', () => {
 
   test('posts a record with the records token, on the issue it names', async () => {
     calls.length = 0;
-    await postRecord(77, approve, { token: 'rec-token', repo: 'o/r', fetch });
+    await postRecord(77, approve, PRESS, { token: 'rec-token', repo: 'o/r', run: RUN, fetch });
     expect(calls).toHaveLength(1);
     expect(calls[0].url).toBe('https://api.github.com/repos/o/r/issues/77/comments');
     expect((calls[0].init.headers as Record<string, string>).authorization).toBe('Bearer rec-token');
-    expect(JSON.parse(String(calls[0].init.body))).toEqual({ body: approve });
+    // #1179: the record, then its last line naming the run and the press (site-agents-record-provenance.spec.ts).
+    expect(JSON.parse(String(calls[0].init.body))).toEqual({ body: withRecordBy(approve, { run: RUN, ...PRESS }) });
   });
 
   test('refuses without the token (no fallback to chesamel-bot), and anything that is no record', async () => {
     calls.length = 0;
-    await expect(postRecord(77, approve, { token: '', repo: 'o/r', fetch })).rejects.toThrow(NO_RECORDS_TOKEN);
-    await expect(postRecord(77, 'Hello', { token: 'rec-token', repo: 'o/r', fetch })).rejects.toThrow(/not a Slack record/);
+    await expect(postRecord(77, approve, PRESS, { token: '', repo: 'o/r', run: RUN, fetch })).rejects.toThrow(NO_RECORDS_TOKEN);
+    await expect(postRecord(77, 'Hello', PRESS, { token: 'rec-token', repo: 'o/r', run: RUN, fetch })).rejects.toThrow(/not a Slack record/);
     expect(calls).toHaveLength(0);
   });
 
