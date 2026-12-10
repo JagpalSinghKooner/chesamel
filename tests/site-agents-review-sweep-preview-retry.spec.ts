@@ -209,14 +209,41 @@ test.describe('the gate of a run the sweep started', () => {
   });
 
   test('a second attempt, or a CI run it cannot find, goes on to the review rules, as before', () => {
-    for (const ci of [ciRun({ run_attempt: 2 }), null, ciRun({ status: 'in_progress', conclusion: null })]) {
+    for (const ci of [ciRun({ run_attempt: 2 }), null]) {
       const r = gate({ pr: '819', sweep: 'true' }, ci);
       expect(r.status, r.out).toBe(0);
       expect(r.output).not.toContain('go=retry-preview');
       // #1063: a red second attempt's jobs are read once, to tell `preview-down` (it never retries).
-      expect(r.calls.some((c) => c.path.startsWith(JOBS))).toBe(ci?.run_attempt === 2 && ci.status === 'completed');
+      expect(r.calls.some((c) => c.path.startsWith(JOBS))).toBe(ci?.run_attempt === 2);
       expect(posts(r.calls)).toEqual([]);
     }
+  });
+
+  // #1065: while the head's CI is (re-)running, the check runs still show the last attempt's red, so reading
+  // them would post a stray "didn't run" `Red check`. The gate skips; CI's own finish wakes the review.
+  test("a head whose CI is still running or re-running: go=skip, reading neither its jobs nor its check runs", () => {
+    for (const status of ['in_progress', 'queued', 'waiting', 'requested', 'pending']) {
+      for (const run_attempt of [1, 2]) {
+        const r = gate({ pr: '819', sweep: 'true' }, ciRun({ status, conclusion: null, run_attempt }));
+        expect(r.status, r.out).toBe(0);
+        expect(r.output).toContain('go=skip');
+        expect(r.output).not.toContain('go=red');
+        expect(r.output).not.toContain('reasons=');
+        expect(r.calls.some((c) => c.path.startsWith(JOBS))).toBe(false);
+        // The #219 "already reviewed?" read (check_name=Agent review) still comes first; the head's own checks aren't read.
+        expect(r.calls.filter((c) => c.path.includes('/check-runs')).every((c) => c.path.includes('check_name='))).toBe(true);
+        expect(r.calls.some((c) => c.path.includes('/check-runs?filter=latest'))).toBe(false);
+        expect(posts(r.calls)).toEqual([]);
+        expect(r.summary).toContain('CI is still running on this head');
+      }
+    }
+  });
+
+  test('a review by hand still runs while CI is running: it reads no CI run', () => {
+    const r = gate({ pr: '819' }, ciRun({ status: 'in_progress', conclusion: null }));
+    expect(r.status, r.out).toBe(0);
+    expect(r.output).toContain('go=red');
+    expect(r.calls.some((c) => c.path.startsWith('/actions/'))).toBe(false);
   });
 
   test('a review by hand never retries: it reads no CI run', () => {

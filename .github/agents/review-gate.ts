@@ -10,6 +10,8 @@
 //   the Cloudflare deploy before that one re-run. A run the sweep started
 //   (`sweep: true`) reads the head's latest CI run and does the same (#819), so
 //   the sweep reaches the Preview retry without holding the Cloudflare token.
+//   When that latest CI run hasn't completed (running, or re-running), a swept
+//   run skips (#1065): the check runs would still show the last attempt's red.
 // - Otherwise it says `review` (the three CI checks green) or `red` (Q2, Q8).
 // - A run the sweep started (#219, input `sweep`) skips a head that got
 //   `Agent review` since the sweep looked (a late `workflow_run`, say). A
@@ -107,14 +109,16 @@ async function main() {
   // head's latest CI run (the sweep starts one for a red first attempt whose Preview wait ran out); a review by
   // hand never retries.
   const swept = manual && String(event.inputs?.sweep) === 'true';
-  const run: { id: number; conclusion: string | null; run_attempt: number } | undefined = !manual
-    ? event.workflow_run
-    : swept
-      ? await api<{ workflow_runs: { id: number; status: string; conclusion: string | null; run_attempt: number }[] }>(`/actions/workflows/ci.yml/runs?head_sha=${sha}&event=pull_request&per_page=1`)
-          .then((r) => r.workflow_runs?.[0])
-          .then((r) => (r?.status === 'completed' ? r : undefined))
-          .catch(() => undefined)
-      : undefined;
+  const latest = swept
+    ? await api<{ workflow_runs: { id: number; status: string; conclusion: string | null; run_attempt: number }[] }>(`/actions/workflows/ci.yml/runs?head_sha=${sha}&event=pull_request&per_page=1`)
+        .then((r) => r.workflow_runs?.[0])
+        .catch(() => undefined)
+    : undefined;
+  // #1065: while the head's CI is running or re-running, its check runs still show the last attempt's red,
+  // so a swept gate reading them would post a stray "didn't run" `Red check`. CI's own finish wakes the review.
+  if (latest && latest.status !== 'completed')
+    return say(`#${number} at ${sha.slice(0, 7)}: CI is still running on this head (run ${latest.id}, attempt ${latest.run_attempt}, ${latest.status}); its own finish wakes the review (#1065)`);
+  const run: { id: number; conclusion: string | null; run_attempt: number } | undefined = !manual ? event.workflow_run : latest;
   if (run && shouldRetry(run.conclusion ?? '', Number(run.run_attempt), false)) {
     // #791: the Preview wait ran out (its marked step failed), so the `preview-retry` job (main only, the
     // `agents` environment) retries the Cloudflare deploy first, then re-runs CI. An unreadable jobs list
