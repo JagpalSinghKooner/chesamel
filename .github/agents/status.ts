@@ -185,7 +185,7 @@ async function gather(oldBody: string | undefined): Promise<StatusInput> {
   const readyIssues = (await all<Issue>(`/issues?state=open&labels=${READY}`, 500)).filter((i) => !i.pull_request);
   const { blockers, via } = await readBlockers({ tickets: readyIssues.map((i) => i.number), repo, graphql, perTicket: openBlockers });
   console.log(`Blockers of ${readyIssues.length} ready tickets read ${via === 'graphql' ? 'in one query' : 'one ticket at a time'} (#458).`);
-  const ready: ReadyTicket[] = readyIssues.map((i) => ({ number: i.number, title: i.title, open: true, author: i.user?.login ?? '', labels: labels(i), openBlockers: blockers.get(i.number) ?? [] }));
+  const ready: ReadyTicket[] = readyIssues.map((i) => ({ number: i.number, title: i.title, open: true, author: i.user?.login ?? '', body: i.body, labels: labels(i), openBlockers: blockers.get(i.number) ?? [] }));
 
   // Parked (#636): every open `parked` issue, with its labels for its priority.
   const parked = (await all<Issue>(`/issues?state=open&labels=${PARKED}`, 300))

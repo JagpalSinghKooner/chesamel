@@ -293,7 +293,8 @@ test.describe('the scripts', () => {
     const src = readFileSync('.github/policy/run.ts', 'utf8');
     expect(src).toContain('pmWait({ change: changeOf(issue?.body), strict: strictOf(parent.body) })');
     expect(src).toContain('pmApprovedBy(comments, pr.head.sha)');
-    expect(src).toMatch(/PARENT_WITH_BODY = 'body parent \{ number body /);
+    // #1248: the ticket's author too, for an undo ticket chesamel-records opened.
+    expect(src).toMatch(/PARENT_WITH_BODY = 'body author \{ __typename login \} parent \{ number body /);
   });
 
   test('the Preview post and the press read the same rule', () => {

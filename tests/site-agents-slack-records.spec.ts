@@ -188,8 +188,9 @@ test.describe('postRecord (#1131)', () => {
     const callers = readdirSync('.github/agents')
       .filter((f) => f.endsWith('.ts') && f !== 'slack-records.ts')
       .filter((f) => /\bpostRecord\(/.test(readFileSync(`.github/agents/${f}`, 'utf8')));
+    // #1248: slack-undo-run.ts's Undo, which only slack-pm-receive.ts's UNDO_BUTTONS and UNDO_THREAD_COMMANDS reach.
     // #1249: slack-pm-close-pause-run.ts's commands are registered in slack-pm-receive.ts, so they run only in the slack job too.
-    expect(callers.sort()).toEqual(['slack-pm-close-pause-run.ts', 'slack-pm-receive.ts', 'slack-receive.ts']);
+    expect(callers.sort()).toEqual(['slack-pm-close-pause-run.ts', 'slack-pm-receive.ts', 'slack-receive.ts', 'slack-undo-run.ts']);
   });
 });
 
