@@ -16,6 +16,7 @@
 //
 //   GITHUB_TOKEN=… GITHUB_REPOSITORY=owner/repo PR_NUMBER=123 node .github/agents/after-merge.ts
 
+import { appendFileSync } from 'node:fs';
 import { AGENT_PR, IN_PROGRESS, PROJECT_MANAGER, alsoTicketsOf, extractHandoff, handoffComment, ticketOf } from './engine.ts';
 import { all, api, dispatch, post, removeLabel, type Issue } from './github.ts';
 import { openFollowUps } from './follow-ups-github.ts';
@@ -76,7 +77,19 @@ async function main() {
 
   // #1029: each ticket an `Also:` line beside the `Ticket:` line names closes too,
   // with the same handoff (#1003 left #965 open: only the Ticket: line was read).
-  const also = await closeAlsoTickets({ api, post, all }, alsoTicketsOf(pr.body).filter((n) => n !== ticket), { pr: number, prUrl: pr.html_url, handoff });
+  // #1174: only open Role tickets under #<ticket>'s own parent close; each
+  // refused number is listed in this step's summary.
+  const refused: string[] = [];
+  const also = await closeAlsoTickets({ api, post, all }, alsoTicketsOf(pr.body).filter((n) => n !== ticket), {
+    ticket,
+    pr: number,
+    prUrl: pr.html_url,
+    handoff,
+    refuse: (n, reason) => refused.push(`- #${n} ${reason}`),
+  });
+  if (refused.length && process.env.GITHUB_STEP_SUMMARY) {
+    appendFileSync(process.env.GITHUB_STEP_SUMMARY, `### Also: numbers not closed (#1174)\n\n${refused.join('\n')}\n\n`);
+  }
 
   // Decision 40: a split parent closes with its last child, which starts the
   // Coordinator's whole-request check (decision 35) through the entry point.
