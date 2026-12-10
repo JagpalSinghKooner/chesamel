@@ -13,10 +13,19 @@
 //   this job sends `resume` itself. Since #1163 it never does (it forwards
 //   only the Project Manager's own close), so this job always sends it, and
 //   the dispatcher accepts it by GitHub's real sender, chesamel-bot.
+//
+// #1249 (#1199 part 3): each press also leaves chesamel-records' record on
+// the issue it acts on (pmPressRecord(), through postRecord() with
+// RECORDS_TOKEN), for #1240's readers (pmPressBy()). "close" and "resume"
+// post it before chesamel-bot closes the issue, so the close's event finds it,
+// and with no records token they close nothing and fail. "pause" posts it
+// after opening the issue (its number comes from GitHub), so a missing token
+// still pauses, the safe side, and then fails, saying so.
 
 import { BOT, PAUSED, pausedBy } from './engine.ts';
 import { HttpError, all, api, dispatch, labels, post, type Issue } from './github.ts';
-import { CLOSE_REPLY, PAUSE_REPLY, closeStep, closedInSlack, closesItem, forwardsResume, isPauseCommand, isResumeCommand, pausedIssue } from './slack-pm-close-pause.ts';
+import { CLOSE_REPLY, PAUSE_REPLY, closeStep, closesItem, forwardsResume, isPauseCommand, isResumeCommand, pausedIssue, pmPressRecord } from './slack-pm-close-pause.ts';
+import { postRecord, pressOf } from './slack-records.ts';
 import type { PmCommand, PmContext, PmItemRef } from './slack-pm-receive.ts';
 
 const openPaused = async () => (await all<Issue>(`/issues?state=open&labels=${PAUSED}`, 100)).filter((i) => !i.pull_request);
@@ -37,7 +46,8 @@ export const CLOSE_THREAD_COMMANDS: PmCommand<PmContext & { item: PmItemRef }>[]
         await ctx.say(step.text);
         return `#web-pm: "close" on #${number} (${kind}): nothing closed (${step.text})`;
       }
-      await post(`/issues/${number}/comments`, { body: closedInSlack(ctx.person.name) });
+      // #1249: chesamel-records' record ("Closed in Slack by <first name>.") first; no token, no close.
+      await postRecord(number, pmPressRecord({ press: 'close', issue: number, name: ctx.person.name }), pressOf(ctx.p));
       await post(`/issues/${number}`, { state: 'closed', state_reason: 'completed' }, 'PATCH');
       await ctx.say(CLOSE_REPLY.closed(number, kind));
       return `#web-pm: closed #${number} (${kind}) in Slack for ${ctx.person.name}`;
@@ -58,6 +68,8 @@ export const PAUSE_COMMANDS: PmCommand[] = [
       }
       const opened = await post<{ number: number }>('/issues', pausedIssue(ctx.person.name));
       await ctx.say(PAUSE_REPLY.paused(opened.number));
+      // #1249: after the reply, so the team is paused and told so even when the record then fails.
+      await postRecord(opened.number, pmPressRecord({ press: 'pause', issue: opened.number, name: ctx.person.name }), pressOf(ctx.p));
       return `#web-pm: paused by ${ctx.person.name}: opened #${opened.number} (\`${PAUSED}\`)`;
     },
   },
@@ -71,7 +83,11 @@ export const PAUSE_COMMANDS: PmCommand[] = [
         return '#web-pm: "resume": not paused, nothing closed';
       }
       let last: Issue | null = null;
-      for (const i of open) last = await post<Issue>(`/issues/${i.number}`, { state: 'closed', state_reason: 'completed' }, 'PATCH');
+      // #1249: each issue gets chesamel-records' record of the press before its close; no token, nothing closed.
+      for (const i of open) {
+        await postRecord(i.number, pmPressRecord({ press: 'resume', issue: i.number, name: ctx.person.name }), pressOf(ctx.p));
+        last = await post<Issue>(`/issues/${i.number}`, { state: 'closed', state_reason: 'completed' }, 'PATCH');
+      }
       const ns = open.map((i) => i.number);
       // If the forwarder's rule drops chesamel-bot's close (since #1163 it always does), send `resume` here, once.
       const own = !forwardsResume({ number: last?.number ?? ns.at(-1)!, labels: last?.labels ?? [], user: last?.user ?? undefined });
