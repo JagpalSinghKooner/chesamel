@@ -51,6 +51,7 @@ import { webPmApprovalRecord as agentsCopy } from '../.github/agents/slack-appro
 import { evaluate, report, type ChangedFile, type PolicyInput } from '../.github/policy/policy.ts';
 import { onlyWaitsOnPmPress, waitsOnReview } from '../.github/policy/reuse.ts';
 import { handle, type Deps, type Env, type Kv } from '../worker/src/relay.ts';
+import { recordBy } from '../.github/agents/slack-records.ts';
 import { createHmac } from 'node:crypto';
 
 const SHA = 'a'.repeat(40);
@@ -356,7 +357,8 @@ globalThis.fetch = async (url, init = {}) => {
 `,
     );
     const res = spawnSync(process.execPath, ['--import', stub, resolve(`.github/agents/${script}`)], {
-      env: { PATH: process.env.PATH, GITHUB_REPOSITORY: 'o/r', GITHUB_TOKEN: 'bot', SLACK_BOT_TOKEN: 'xoxb', ...env },
+      // #1179: the run each record names (slack-records.ts runUrl()).
+      env: { PATH: process.env.PATH, GITHUB_REPOSITORY: 'o/r', GITHUB_TOKEN: 'bot', SLACK_BOT_TOKEN: 'xoxb', GITHUB_SERVER_URL: 'https://github.com', GITHUB_RUN_ID: '555', GITHUB_RUN_ATTEMPT: '1', ...env },
       encoding: 'utf8',
     });
     let calls: { method: string; url: string; body: string; auth?: string }[] = [];
@@ -435,6 +437,8 @@ test.describe('slack-receive.ts in #web-pm (#865)', () => {
     expect(pmApprovedBy([rec(JSON.parse(w[0].body).body)], SHA)).toBe(people.find((p) => p.slack === PM)!.name);
     // #1131: the record is posted with chesamel-records' token, never chesamel-bot's.
     expect(w[0].auth).toBe('Bearer rec');
+    // #1179: the record names the run that wrote it and the press behind it.
+    expect(recordBy(JSON.parse(w[0].body).body)).toEqual({ run: 'https://github.com/o/r/actions/runs/555/attempts/1', user: PM, action: PM_ACTION.approve });
     // Without that token nothing is recorded, and the run says why.
     const none = runScript(
       'slack-receive.ts',
