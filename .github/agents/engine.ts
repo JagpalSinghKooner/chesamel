@@ -20,6 +20,7 @@
 import { GREP_RULE } from './grep-rule.ts';
 import { skillRules } from './skills.ts';
 import { RECORDS_LOGIN } from './slack-approved.ts';
+import { canaryRequestProblem, type CanaryRequest } from './canary-request.ts';
 
 export const PROJECT_MANAGER = 'JagpalSinghKooner';
 export const BOT = 'chesamel-bot[bot]';
@@ -158,15 +159,20 @@ export const isTrustedBody = (issue: { author: string | undefined | null; labels
  *   ticket in its #web-pm thread; only chesamel-bot sends it, from the dispatcher's `slack` job, once it has
  *   checked the reply came from the member ID marked Project Manager in people.json, and the dispatcher restarts
  *   the ticket exactly as their own GitHub comment's `restart` would.
+ * - `canary` (#1289, ADR-0020 decisions 1 and 3): run the canaries `canary.workflows` names, a short real agent run
+ *   with no ticket that records `Canary (<role>)` on the commit it ran on; only chesamel-bot sends it, with
+ *   `canary.sha`, the commit the merge left on main (canary-request.ts).
  */
-export type Kind = 'ready' | 'restart' | 'merged' | 'manual' | 'freed' | 'request' | 'request-done' | 'fix' | 'rebase' | 'resume' | 'slack-restart' | 'slack-check' | 'slack-pm-restart';
-export const KINDS: readonly Kind[] = ['ready', 'restart', 'merged', 'manual', 'freed', 'request', 'request-done', 'fix', 'rebase', 'resume', 'slack-restart', 'slack-check', 'slack-pm-restart'];
+export type Kind = 'ready' | 'restart' | 'merged' | 'manual' | 'freed' | 'request' | 'request-done' | 'fix' | 'rebase' | 'resume' | 'slack-restart' | 'slack-check' | 'slack-pm-restart' | 'canary';
+export const KINDS: readonly Kind[] = ['ready', 'restart', 'merged', 'manual', 'freed', 'request', 'request-done', 'fix', 'rebase', 'resume', 'slack-restart', 'slack-check', 'slack-pm-restart', 'canary'];
 
 export interface Payload {
   kind: Kind;
   ticket: number | null;
   actor: string;
   message: string;
+  /** Kind `canary` only (#1289). */
+  canary?: CanaryRequest;
 }
 
 // Only the fields of GitHub's webhook payloads the forwarder reads.
@@ -293,6 +299,11 @@ export function payloadProblem(p: Partial<Payload> | null | undefined): string |
   if (p.kind === 'slack-restart' && p.actor !== BOT) return `only ${BOT} sends slack-restart (#921)`;
   if (p.kind === 'slack-check' && p.actor !== BOT) return `only ${BOT} sends slack-check (#950)`;
   if (p.kind === 'slack-pm-restart' && p.actor !== BOT) return `only ${BOT} sends slack-pm-restart (#865)`;
+  if (p.kind === 'canary' && p.actor !== BOT) return `only ${BOT} sends canary (#1289)`;
+  if (p.kind === 'canary') {
+    const bad = canaryRequestProblem(p.canary);
+    if (bad) return `${bad} (#1289)`;
+  }
   if (p.ticket != null && !(Number.isInteger(p.ticket) && p.ticket > 0)) return `bad ticket ${JSON.stringify(p.ticket)}`;
   if ((p.kind === 'restart' || p.kind === 'request' || p.kind === 'request-done' || p.kind === 'fix' || p.kind === 'rebase' || p.kind === 'slack-restart' || p.kind === 'slack-check' || p.kind === 'slack-pm-restart') && !p.ticket) return `${p.kind} needs a ticket`;
   if (p.kind === 'slack-check' && !/^[1-9]\d*$/.test(p.message ?? '')) return `slack-check needs the pull request's number as its message (#950)`;

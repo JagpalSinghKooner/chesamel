@@ -127,7 +127,8 @@ test.describe('the workflows', () => {
     const review = job('review.yml', 'review');
     const install = steps(review).find((s) => s.startsWith("name: Install main's tools"));
     expect(install).toContain("if: needs.gate.outputs.docs_only != 'true'");
-    expect(review).toContain("if: needs.gate.outputs.go == 'review'");
+    // #1289: or a canary, which has no gate (tests/site-agents-canary.spec.ts).
+    expect(review).toContain("!cancelled() && (needs.gate.outputs.go == 'review' ||");
     expect(review).not.toMatch(/if: .*docs_only.*\n\s+runs-on/);
   });
 });

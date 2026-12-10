@@ -1,0 +1,11 @@
+{
+  "$comment": "The Reviewer canary's fixed verdict shape (#1289, canary-reviewer.md). review-tools.ts passes it as --json-schema when CANARY is true; canary-rules.ts reviewerAnswer() reads it.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["canary", "command", "result"],
+  "properties": {
+    "canary": { "const": "reviewer" },
+    "command": { "type": "string", "maxLength": 200 },
+    "result": { "enum": ["pass", "fail"] }
+  }
+}

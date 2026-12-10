@@ -103,7 +103,10 @@ for (const file of merging) {
     test('every mode the workflow offers turns auto-merge on', () => {
       const options = yml(file).match(/^ {8}options: \[(.*)\]$/m);
       expect(options, `${file} lists its modes`).not.toBeNull();
-      const modes = options![1].split(',').map((m) => m.trim());
+      const offered = options![1].split(',').map((m) => m.trim());
+      // #1289: a canary opens no pull request (its Report job never runs), so it is the one mode with none to merge.
+      expect(offered).toContain('canary');
+      const modes = offered.filter((m) => m !== 'canary');
       expect(modes.sort()).toEqual(['build', 'fix', 'rebase']);
       const guard = step(file).match(/fromJSON\('\[(.*?)\]'\)/);
       expect(guard).not.toBeNull();

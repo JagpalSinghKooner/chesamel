@@ -92,6 +92,12 @@ export const JOBS: Record<string, App> = {
   'review.yml:missing-preview': 'bot',
   'review.yml:review': 'bot',
   'review.yml:verdict': 'bot',
+  // #1289: posts `Canary (<role>)`, the check #1290 holds the queue on (Checks write only).
+  'review.yml:canary': 'bot',
+  'role-content-writer.yml:canary': 'bot',
+  'role-developer.yml:canary': 'bot',
+  'role-harness-developer.yml:canary': 'bot',
+  'role-seo-specialist.yml:canary': 'bot',
   // #1161 (ADR-0019 decision 4): a builder Role's work job, where its model
   // runs, mints no token; its push job pushes the branch and opens or edits
   // the pull request.

@@ -19,7 +19,9 @@ import { appendFileSync } from 'node:fs';
 import { api, dispatch, labels, post, removeLabel, repo, type Issue } from './github.ts';
 import { BOT, IN_PROGRESS, NEEDS_HUMAN, PROJECT_MANAGER } from './engine.ts';
 import { AGENT_REVIEW, BOT_APP } from './review-rules.ts';
-import { newerRunsPath, retryDecision, retryInputs, sleepSeconds, waitFailedComment, waitPayloadProblem, type RetryState, type WaitPayload } from './usage-limit.ts';
+import { isCanaryWait, newerRunsPath, retryDecision, retryInputs, sleepSeconds, waitFailedComment, waitPayloadProblem, type RetryState, type WaitPayload } from './usage-limit.ts';
+import { canaryCheck, checkRunBody } from './canary-rules.ts';
+import { roleFromWorkflowRef } from './required-steps.ts';
 
 const step = process.env.STEP ?? '';
 const payload = JSON.parse(process.env.PAYLOAD || 'null') as WaitPayload;
@@ -37,7 +39,10 @@ if (step === 'check') {
   const { created_at } = await api<{ created_at: string }>(`/actions/runs/${p.run_id}`);
   const { workflow_runs: runs } = await api<{ workflow_runs: { id: number; display_title: string }[] }>(newerRunsPath(p.workflow, created_at));
   const state: RetryState = { open: false, labels: [], newerRuns: runs.filter((r) => r.id > p.run_id).map((r) => ({ id: r.id, title: r.display_title })) };
-  if (p.workflow === 'review.yml') {
+  // #1289: a canary has no ticket or pull request to read.
+  if (isCanaryWait(p)) {
+    // retryDecision reads only the newer runs.
+  } else if (p.workflow === 'review.yml') {
     const pr = await api<{ state: string; head: { sha: string }; labels: { name: string }[] }>(`/pulls/${p.subject}`);
     const { check_runs } = await api<{ check_runs: { name: string; app: { slug: string } | null }[] }>(`/commits/${pr.head.sha}/check-runs?filter=all&per_page=100`);
     Object.assign(state, {
@@ -58,6 +63,12 @@ if (step === 'check') {
     await post(`/actions/workflows/${p.workflow}/dispatches`, { ref: 'main', inputs });
     console.log(`Started ${p.workflow} ${JSON.stringify(inputs)}`);
   }
+} else if (step === 'failed' && isCanaryWait(p)) {
+  // #1289: no ticket to stop; the canary records its failure on the commit it ran on (Checks write, this job's token).
+  const role = roleFromWorkflowRef(p.workflow) ?? p.workflow;
+  const run = process.env.RUN_URL ?? '';
+  await post('/check-runs', checkRunBody({ role, sha: p.head!, runUrl: run, verdict: { conclusion: 'failure', title: 'The usage limit wait failed', summary: `The canary waited for ${p.reason === 'github-api' ? "GitHub's API limit" : 'the Claude usage limit'}, but the wait failed, so it never ran again (#322).` } }));
+  console.log(`${canaryCheck(role)} on ${p.head}: the wait failed, recorded as a failure`);
 } else if (step === 'failed') {
   await post(`/issues/${p.subject}/labels`, { labels: [NEEDS_HUMAN] });
   await post(`/issues/${p.subject}/comments`, { body: waitFailedComment({ pm: PROJECT_MANAGER, p, run: process.env.RUN_URL ?? '', repo }) });
