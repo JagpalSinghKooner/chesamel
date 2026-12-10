@@ -36,6 +36,9 @@ import { blocked, frontier, knownSince, needsYou, sinceKey, type Waiting } from 
 const BOT = 'chesamel-bot[bot]';
 const ALL = new Set(['role-developer.yml', 'role-harness-developer.yml', 'role-designer.yml']);
 const t = (number: number, labels: string[], over: Partial<Ticket> = {}): Ticket => ({ number, open: true, author: BOT, labels: ['ready-for-agent', ...labels], openBlockers: [], ...over });
+// The Harness lane has 3 slots (#1250): two more in-progress Harness tickets fill
+// the rest, so ticket 1's slot is the only one a frontier ticket could take.
+const HARNESS_BUSY = [3, 4].map((n) => t(n, ['role:harness-developer', 'in-progress']));
 
 // ---------------------------------------------------------------------------
 // The head's checks: when a pull request waits only for the Project Manager.
@@ -118,11 +121,11 @@ test.describe('waitsOnlyForPm: the head waits only for the Project Manager', () 
 
 test.describe('plan() and awaiting-pm', () => {
   test('decision 1: a Harness ticket whose pull request waits for the Project Manager frees the Harness slot, and the next starts', () => {
-    const tickets = [t(1, ['role:harness-developer', 'in-progress'], { pull: 'awaits-pm' }), t(2, ['role:harness-developer'])];
+    const tickets = [t(1, ['role:harness-developer', 'in-progress'], { pull: 'awaits-pm' }), t(2, ['role:harness-developer']), ...HARNESS_BUSY];
     const p = plan(tickets, ALL);
     expect(p.release).toEqual([1]);
     expect(p.start).toEqual([{ ticket: 2, role: 'harness-developer' }]);
-    expect(p.inFlight).toEqual([]);
+    expect(p.inFlight).toEqual([3, 4]);
   });
 
   test('decision 1: three Site tickets waiting for the Project Manager free all three Site slots', () => {
@@ -133,10 +136,10 @@ test.describe('plan() and awaiting-pm', () => {
   });
 
   test('a pull request still waiting on review or checks keeps its slot', () => {
-    const p = plan([t(1, ['role:harness-developer', 'in-progress'], { pull: 'open' }), t(2, ['role:harness-developer'])], ALL);
+    const p = plan([t(1, ['role:harness-developer', 'in-progress'], { pull: 'open' }), t(2, ['role:harness-developer']), ...HARNESS_BUSY], ALL);
     expect(p.release).toBeUndefined();
     expect(p.start).toEqual([]);
-    expect(p.inFlight).toEqual([1]);
+    expect(p.inFlight).toEqual([1, 3, 4]);
   });
 
   test('decision 2: an awaiting-pm ticket is never started again and takes no slot', () => {
@@ -177,7 +180,7 @@ test.describe('plan() and awaiting-pm', () => {
   });
 
   test("readNeededBlockers counts a released slot as free, as plan() does", async () => {
-    const tickets = [t(1, ['role:harness-developer', 'in-progress'], { pull: 'awaits-pm' }), t(2, ['role:harness-developer'])];
+    const tickets = [t(1, ['role:harness-developer', 'in-progress'], { pull: 'awaits-pm' }), t(2, ['role:harness-developer']), ...HARNESS_BUSY];
     const reads: number[] = [];
     await readNeededBlockers(tickets, ALL, null, async (n) => {
       reads.push(n);
@@ -260,6 +263,8 @@ const issue = (number: number, labels: string[], o: { body?: string; pull?: bool
 });
 const WORKFLOWS = ['developer', 'harness-developer', 'coordinator'].map((r) => ({ path: `.github/workflows/${roleWorkflow(r)}`, state: 'active' }));
 const SHA = 'b'.repeat(40);
+// The Harness lane's other two slots, taken (#1250), as HARNESS_BUSY above.
+const HARNESS_BUSY_ISSUES = [3, 4].map((n) => issue(n, ['role:harness-developer', 'in-progress', 'ready-for-agent']));
 
 function fill(open: unknown[], extra: Route[] = []) {
   return runScript(
@@ -283,7 +288,7 @@ function fill(open: unknown[], extra: Route[] = []) {
 
 test.describe('the fill (dispatch.ts) releases the slot', () => {
   test('the in-progress ticket gets awaiting-pm, loses in-progress, and the next Harness ticket starts', () => {
-    const r = fill([issue(1, ['role:harness-developer', 'in-progress', 'ready-for-agent']), issue(2, ['role:harness-developer', 'ready-for-agent']), issue(88, ['agent-pr'], { body: 'Ticket: #1\n\nx', pull: true })]);
+    const r = fill([issue(1, ['role:harness-developer', 'in-progress', 'ready-for-agent']), issue(2, ['role:harness-developer', 'ready-for-agent']), ...HARNESS_BUSY_ISSUES, issue(88, ['agent-pr'], { body: 'Ticket: #1\n\nx', pull: true })]);
     expect(r.status, r.out).toBe(0);
     const writes = r.calls.filter((c) => c.method !== 'GET');
     expect(writes).toContainEqual({ method: 'POST', path: '/issues/1/labels', body: JSON.stringify({ labels: [AWAITING_PM] }) });
@@ -296,7 +301,7 @@ test.describe('the fill (dispatch.ts) releases the slot', () => {
 
   test('a pull request still waiting on its checks keeps the slot', () => {
     const r = fill(
-      [issue(1, ['role:harness-developer', 'in-progress', 'ready-for-agent']), issue(2, ['role:harness-developer', 'ready-for-agent']), issue(88, ['agent-pr'], { body: 'Ticket: #1', pull: true })],
+      [issue(1, ['role:harness-developer', 'in-progress', 'ready-for-agent']), issue(2, ['role:harness-developer', 'ready-for-agent']), ...HARNESS_BUSY_ISSUES, issue(88, ['agent-pr'], { body: 'Ticket: #1', pull: true })],
       [{ match: `/commits/${SHA}/check-runs`, body: { check_runs: [...green().slice(0, 3), run('Agent review', null), run('Policy check', 'failure', { summary: pmWait })] } }],
     );
     expect(r.status, r.out).toBe(0);

@@ -33,10 +33,10 @@ export const MAINTAINER = 'chesamel-maintainer[bot]';
 /**
  * The dispatcher's two lanes (#631, ADR-0013 Q7): the Site lane's 3 slots
  * (decision 9's 3) for every Role but the Harness Developer, and the Harness
- * lane's 1 slot for `role:harness-developer`. Each lane counts its own
- * `in-progress` tickets.
+ * lane's 3 slots for `role:harness-developer` (#1250; ADR-0013 had 1). Each
+ * lane counts its own `in-progress` tickets.
  */
-export const LANES = { site: 3, harness: 1 } as const;
+export const LANES = { site: 3, harness: 3 } as const;
 export type Lane = keyof typeof LANES;
 /** The frontier's order (#631, ADR-0013 Q13): high first; no priority label counts as medium. */
 export const PRIORITIES = ['priority:high', 'priority:medium', 'priority:low'] as const;
@@ -480,7 +480,7 @@ export const wakesFillAfterReview = (o: { conclusion: string; agentPr: boolean; 
 
 /**
  * Fills each lane's free slots from the frontier (#631): the Site lane up to
- * 3, the Harness lane up to 1, each counting only its own `in-progress`
+ * 3, the Harness lane up to 3 (#1250), each counting only its own `in-progress`
  * tickets, so a full lane never holds the other. The frontier goes
  * `priority:high`, then `priority:medium` or none, then `priority:low`, lowest
  * issue number first inside each (Q2, `frontierOrder`). `preferred` (a manual
