@@ -113,6 +113,48 @@ test.describe('every post to GitHub is scrubbed (github.ts)', () => {
   });
 });
 
+test.describe("chesamel-records' own posts are scrubbed (slack-records.ts)", () => {
+  type Sent = { url: string; body: string };
+  const fake = (sent: Sent[]) =>
+    (async (url: string, init: RequestInit) => {
+      sent.push({ url, body: String(init.body) });
+      return new Response(JSON.stringify({ number: 42 }), { status: 201, headers: { 'content-type': 'application/json' } });
+    }) as never;
+  const RUN = 'https://github.com/o/r/actions/runs/1';
+
+  test("a Requester's Needs changes reply carrying a token is redacted, its markers kept", async () => {
+    const { postRecord } = await import('../.github/agents/slack-records');
+    const sent: Sent[] = [];
+    const t = TOKENS['GitHub personal token (ghp_)'];
+    const record = `<!-- slack-needs-changes: ${SHA} -->\nThe Requester replied:\n> use ${t} and ${TOKENS['Slack bot token (xoxb-)']}`;
+    await postRecord(7, record, { user: 'U0123ABC', action: null }, { token: 'x', repo: 'o/r', run: RUN, fetch: fake(sent) });
+    const body = JSON.parse(sent[0].body).body as string;
+    expect(body.split('\n')[0]).toBe(`<!-- slack-needs-changes: ${SHA} -->`);
+    expect(body).toContain('> use [redacted] and [redacted]');
+    expect(body.trimEnd().split('\n').at(-1)).toBe(`<!-- slack-record-by: run ${RUN} user U0123ABC action none -->`);
+    for (const tok of Object.values(TOKENS)) expect(sent[0].body).not.toContain(tok);
+  });
+
+  test("a Slack request's issue carrying a token is redacted, and ordinary words pass unchanged", async () => {
+    const { openRequest } = await import('../.github/agents/slack-records');
+    const { requestBody, parseRequest } = await import('../.github/agents/slack-intake');
+    const k = TOKENS['Anthropic key (sk-ant-)'];
+    const rec = { channel: 'C0123ABC', thread: '1700000000.000100', user: 'U0123ABC', name: 'Sam', files: [], first: { channel: 'C0123ABC', thread: '1700000000.000100' } };
+    const channels = [{ id: 'C0123ABC', name: 'web-requests' }] as never;
+    const sent: Sent[] = [];
+    await openRequest(`Slack request: key ${k}`, requestBody({ ...rec, words: `Please add this key: ${k}` }, channels), { token: 'x', repo: 'o/r', fetch: fake(sent) });
+    const issue = JSON.parse(sent[0].body);
+    expect(issue.title).toBe('Slack request: key [redacted]');
+    expect(parseRequest(issue.body)?.words).toBe('Please add this key: [redacted]');
+    expect(issue.labels).toEqual(['slack-request']);
+    expect(sent[0].body).not.toContain(k);
+
+    const plain = requestBody({ ...rec, words: ORDINARY.join('\n') }, channels);
+    await openRequest('Slack request: plain', plain, { token: 'x', repo: 'o/r', fetch: fake(sent) });
+    expect(JSON.parse(sent[1].body).body).toBe(plain);
+  });
+});
+
 test.describe('every post to Slack is scrubbed (slack.ts)', () => {
   type Call = { url: string; body: string };
   const fake = (calls: Call[]) =>

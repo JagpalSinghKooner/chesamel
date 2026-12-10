@@ -2,7 +2,9 @@
 // every write it sends to GitHub through redactDeep(), and slack.ts every call
 // it sends to Slack, so a token a model printed (or a log quoted) is replaced
 // with `[redacted]` before it reaches a comment, review, check run, ticket,
-// pull request or Slack message. run-summary.ts uses the same redact() (#156).
+// pull request or Slack message. slack-records.ts, which posts chesamel-records'
+// records and requests with its own fetch, scrubs them with redactDeep() too.
+// run-summary.ts uses the same redact() (#156).
 //
 // Pure rules, no client, so the tests import this file directly.
 

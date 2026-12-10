@@ -27,6 +27,7 @@
 // `agents` environment) a press records nothing and the job fails, saying so.
 
 import { fetchWithLimit } from './rate-limit.ts';
+import { redactDeep } from './redact.ts';
 import { RECORDS_LOGIN, SLACK_REQUEST } from './slack-approved.ts';
 import { parseRequest } from './slack-intake.ts';
 
@@ -112,7 +113,9 @@ export async function openRequest(title: string, body: string, o: { token?: stri
   const res = await (o.fetch ?? fetchWithLimit)(`https://api.github.com/repos/${repo}/issues`, {
     method: 'POST',
     headers: { authorization: `Bearer ${token}`, accept: 'application/vnd.github+json', 'x-github-api-version': '2022-11-28' },
-    body: JSON.stringify({ title, body, labels: [SLACK_REQUEST] }),
+    // #1222: the title and body hold a Slack user's own words, sent outside
+    // github.ts, so they are scrubbed here (after the marker check above).
+    body: JSON.stringify(redactDeep({ title, body, labels: [SLACK_REQUEST] })),
   });
   if (!res.ok) throw new Error(`POST /issues as ${RECORDS_LOGIN}: ${res.status} ${await res.text()}`);
   const issue = (await res.json()) as { number?: unknown };
@@ -136,7 +139,9 @@ export async function postRecord(n: number, record: string, press: Press, o: { t
   const res = await (o.fetch ?? fetchWithLimit)(url, {
     method: 'POST',
     headers: { authorization: `Bearer ${token}`, accept: 'application/vnd.github+json', 'x-github-api-version': '2022-11-28' },
-    body: JSON.stringify({ body }),
+    // #1222: a Needs changes reply carries a Requester's typed words, sent
+    // outside github.ts, so the record is scrubbed here; the markers aren't token-shaped.
+    body: JSON.stringify(redactDeep({ body })),
   });
   if (!res.ok) throw new Error(`POST /issues/${n}/comments as ${RECORDS_LOGIN}: ${res.status} ${await res.text()}`);
 }
