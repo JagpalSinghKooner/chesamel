@@ -31,7 +31,7 @@ import {
 } from '../.github/agents/slack-intake.ts';
 import { copyFiles } from '../.github/agents/slack.ts';
 import { coordinatorMode, parseOutput, coordinatorTools } from '../.github/agents/coordinator-rules.ts';
-import { BOT, PROJECT_MANAGER, SLACK_REQUEST } from '../.github/agents/engine.ts';
+import { BOT, PROJECT_MANAGER, SLACK_REQUEST, SLACK_REQUEST_AUTHOR } from '../.github/agents/engine.ts';
 import { closeMerged, duplicateSkip, gateSkip, type IssueFacts } from '../.github/agents/watch-rules.ts';
 import { WAITING_WORKFLOWS } from '../.github/agents/usage-limit.ts';
 import { JOBS } from '../.github/agents/apps.ts';
@@ -174,18 +174,19 @@ test.describe('the record and its marker (#920, Q1 on #18)', () => {
 });
 
 test.describe('the marker check: who starts the Coordinator (#920, Q1 on #18)', () => {
-  const issue = (over: Partial<{ author: string; labels: string[]; body: string | null }> = {}) => ({ author: BOT, labels: [SLACK_REQUEST], body: requestBody(record(), CHANNELS), ...over });
+  const issue = (over: Partial<{ author: string; labels: string[]; body: string | null }> = {}) => ({ author: SLACK_REQUEST_AUTHOR, labels: [SLACK_REQUEST], body: requestBody(record(), CHANNELS), ...over });
   const mode = (over: Parameters<typeof issue>[0] = {}, open = true) => {
     const i = issue(over);
-    return coordinatorMode({ author: i.author, labels: i.labels, open, slackRequester: !!listedRequester(i, PEOPLE, BOT) }, []);
+    return coordinatorMode({ author: i.author, labels: i.labels, open, slackRequester: !!listedRequester(i, PEOPLE, SLACK_REQUEST_AUTHOR) }, []);
   };
 
-  test("chesamel-bot's slack-request for someone in people.json starts intake", () => {
-    expect(listedRequester(issue(), PEOPLE, BOT)).toEqual({ slack: PM_SLACK, name: 'Jagpal', kind: 'Project Manager' });
+  test("chesamel-records' slack-request for someone in people.json starts intake (#1247)", () => {
+    expect(listedRequester(issue(), PEOPLE, SLACK_REQUEST_AUTHOR)).toEqual({ slack: PM_SLACK, name: 'Jagpal', kind: 'Project Manager' });
     expect(mode()).toBe('intake');
   });
 
-  test('anyone else\'s issue, an unlisted Slack user, no label, no marker or a closed issue starts nothing', () => {
+  test('anyone else\'s issue, chesamel-bot\'s included (#1247), an unlisted Slack user, no label, no marker or a closed issue starts nothing', () => {
+    expect(mode({ author: BOT })).toBeNull();
     expect(mode({ author: PROJECT_MANAGER })).toBeNull();
     expect(mode({ author: 'someone-else' })).toBeNull();
     expect(mode({ body: requestBody(record({ user: 'U0STRANGER1' }), CHANNELS) })).toBeNull();
@@ -198,8 +199,8 @@ test.describe('the marker check: who starts the Coordinator (#920, Q1 on #18)', 
 
   test("the Project Manager's change-request still splits, and a split slack-request is checked like any split parent", () => {
     expect(coordinatorMode({ author: PROJECT_MANAGER, labels: ['change-request'], open: true }, [])).toBe('split');
-    expect(coordinatorMode({ author: BOT, labels: [SLACK_REQUEST], open: false, slackRequester: true }, [{ open: false }])).toBe('check');
-    expect(coordinatorMode({ author: BOT, labels: [SLACK_REQUEST], open: true, slackRequester: true }, [{ open: true }])).toBeNull();
+    expect(coordinatorMode({ author: SLACK_REQUEST_AUTHOR, labels: [SLACK_REQUEST], open: false, slackRequester: true }, [{ open: false }])).toBe('check');
+    expect(coordinatorMode({ author: SLACK_REQUEST_AUTHOR, labels: [SLACK_REQUEST], open: true, slackRequester: true }, [{ open: true }])).toBeNull();
   });
 });
 
@@ -332,7 +333,7 @@ test.describe('the workflows (#920)', () => {
   const dispatcher = parse(readFileSync('.github/workflows/dispatcher.yml', 'utf8'));
   const coordinator = parse(readFileSync('.github/workflows/role-coordinator.yml', 'utf8'));
 
-  test("dispatcher.yml's slack job opens the record as chesamel-bot, reading people.json and channels.json from main", () => {
+  test("dispatcher.yml's slack job opens the record with chesamel-records' token (#1247), reading people.json and channels.json from main", () => {
     const job = dispatcher.jobs.slack;
     expect(job.environment).toBe('agents');
     // #950: the job's own token starts policy.yml again after an Approve in Slack.

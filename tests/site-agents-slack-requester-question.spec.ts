@@ -58,7 +58,7 @@ test.describe('a Slack request has a Requester to ask (#936)', () => {
 });
 
 test.describe("the question goes to the request's thread (#936)", () => {
-  const request = { number: 42, labels: [SLACK_REQUEST], author: BOT, body: withState(requestBody(record, CHANNELS), confirmed), open: true };
+  const request = { number: 42, labels: [SLACK_REQUEST], author: 'chesamel-records[bot]', body: withState(requestBody(record, CHANNELS), confirmed), open: true };
   const child = { number: 50, title: 'Hero words', labels: ['role:content-writer', 'ready-for-agent'], author: BOT, body: '## Parent', open: true };
   const step = (over: Partial<Parameters<typeof progressStep>[0]> = {}) => progressStep({ label: 'needs-info', issue: child, parent: request, botComments: [], ...over });
 

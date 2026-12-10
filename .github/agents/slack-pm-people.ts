@@ -11,7 +11,7 @@
 // Project Manager (Q32), telling each thread and listing them in #web-pm.
 // Nothing is written when the change, or the name, can't be worked out.
 
-import { BOT, SLACK_REQUEST } from './engine.ts';
+import { SLACK_REQUEST, SLACK_REQUEST_AUTHOR } from './engine.ts';
 import { HttpError, all, api, post, repo } from './github.ts';
 import { permalinkOf, postToSlack, slackForm } from './slack.ts';
 import { parsePeople, parseRequest, type Person } from './slack-intake.ts';
@@ -73,7 +73,7 @@ async function passToPm(leaver: string, pm: Person, say: (text: string) => Promi
   const issues = await all<OpenIssue>(`/issues?state=open&labels=${SLACK_REQUEST}`, 1000);
   const passed: string[] = [];
   let failed = 0;
-  for (const r of leaverRequests(issues, leaver, BOT)) {
+  for (const r of leaverRequests(issues, leaver, SLACK_REQUEST_AUTHOR)) {
     try {
       const from = parseRequest(r.body)!.name;
       await post(`/issues/${r.number}`, { body: withRequester(r.body, pm) }, 'PATCH');

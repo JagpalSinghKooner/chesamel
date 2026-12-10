@@ -22,7 +22,7 @@ import { gateOf, lateOpenedText, latePlan, liveRequest, rewrittenComment, strict
 import { intakeProblems } from '../.github/agents/slack-intake.ts';
 import { DROPPED_MARK, DROPPED_TEXT, HOUR_MS, dropLate, droppedComment, dueStep } from '../.github/agents/slack-remind.ts';
 import { MARK, coordinatorMode, parseOutput } from '../.github/agents/coordinator-rules.ts';
-import { BOT, SLACK_REQUEST } from '../.github/agents/engine.ts';
+import { SLACK_REQUEST, SLACK_REQUEST_AUTHOR } from '../.github/agents/engine.ts';
 
 const REQUESTER = 'U0REQUEST01';
 const COLLEAGUE = 'U0COLLEAG01';
@@ -41,7 +41,7 @@ const state = (over: Partial<IntakeState> = {}): IntakeState => ({ stage: 'summa
 const confirmed = (over: Partial<IntakeState> = {}) => state({ stage: 'confirmed', by: 'Alex', ...over });
 const step = (over: Partial<Parameters<typeof threadStep>[0]> = {}) =>
   threadStep({ issue: 42, open: true, requester: REQUESTER, user: REQUESTER, state: confirmed(), labels: [SLACK_REQUEST], text: 'and highlight it green', people: PEOPLE, split: true, ...over });
-const slackIssue = (over: Partial<Parameters<typeof coordinatorMode>[0]> = {}) => ({ author: BOT, labels: [SLACK_REQUEST], open: true, slackRequester: true, ...over });
+const slackIssue = (over: Partial<Parameters<typeof coordinatorMode>[0]> = {}) => ({ author: SLACK_REQUEST_AUTHOR, labels: [SLACK_REQUEST], open: true, slackRequester: true, ...over });
 
 test.describe('a later reply is judged by the Coordinator (decisions 23 and 25)', () => {
   test("the Requester's reply on a request with Role tickets is judged", () => {

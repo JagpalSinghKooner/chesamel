@@ -47,7 +47,7 @@
 // passes on the merge commit, once per pull request (`<!-- slack-live: <sha>
 // -->`, slack-live.ts in production-check.yml's `live` job).
 
-import { BOT, NEEDS_HUMAN, SLACK_REQUEST } from './engine.ts';
+import { BOT, NEEDS_HUMAN, SLACK_REQUEST, SLACK_REQUEST_AUTHOR } from './engine.ts';
 import { PM_KIND, REPLY_MARK, slackSafe } from './slack-summary.ts';
 import { CHANGES_ESCALATED_MARK, KIND_WORDS, and } from './slack-split.ts';
 import { RECORDS_LOGIN, approvedBy, type ApprovedAs, type ChangeKind } from './slack-approved.ts';
@@ -171,8 +171,8 @@ export function approvedText(o: { name: string; requesterDone: boolean; pmDone: 
 
 const SHA = /^[0-9a-f]{40}$/;
 
-/** A ticket's parent is a Slack request: a `slack-request` chesamel-bot wrote. */
-export const isSlackRequest = (parent: { labels: string[]; author: string } | null | undefined) => !!parent && parent.author === BOT && parent.labels.includes(SLACK_REQUEST);
+/** A ticket's parent is a Slack request: a `slack-request` chesamel-records opened (#1247), never chesamel-bot. */
+export const isSlackRequest = (parent: { labels: string[]; author: string } | null | undefined) => !!parent && parent.author === SLACK_REQUEST_AUTHOR && parent.labels.includes(SLACK_REQUEST);
 
 /** A button's value: the pull request and the head commit its Preview shows. */
 export const previewValue = (pr: number, sha: string) => `${pr}:${sha}`;

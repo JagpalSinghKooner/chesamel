@@ -14,6 +14,8 @@ import { parseState, withState, type IntakeState } from '../.github/agents/slack
 // re-run, its old tickets closed and its replacements opened once.
 
 const BOT = 'chesamel-bot[bot]';
+/** #1247: who opens a slack-request issue. */
+const RECORDS = 'chesamel-records[bot]';
 const CHANNELS = parseChannels(readFileSync('.github/policy/channels.json', 'utf8'));
 const id = (name: string) => CHANNELS.find((c) => c.name === name)!.id;
 const WHY = 'Making the hero blue is a design change, and design changes are handled in #web-design, so it carries on there.';
@@ -217,7 +219,7 @@ test.describe('#927: a restarted intake never reposts the Slack request a second
     intake: { request: true, channels: ['web-design'], why: WHY, requestSummary: [{ page: 'Home page', change: 'The hero turns blue.', same: 'Everything else.' }] },
   };
   const world = (files: string[] = []): Partial<World> => ({
-    issues: { 500: { number: 500, id: 1500, title: 'Slack request from Jagpal', state: 'open', user: { login: BOT }, labels: [{ name: 'slack-request' }], body: requestBody(record(files), CHANNELS) } },
+    issues: { 500: { number: 500, id: 1500, title: 'Slack request from Jagpal', state: 'open', user: { login: RECORDS }, labels: [{ name: 'slack-request' }], body: requestBody(record(files), CHANNELS) } },
   });
   const reposts = (w: World) => w.slack.filter((s) => s.method === 'chat.postMessage' && !s.thread && s.text?.startsWith('From Jagpal'));
   const inThread = (w: World, text: string) => w.slack.filter((s) => s.method === 'chat.postMessage' && s.thread && s.text?.includes(text));
@@ -399,7 +401,7 @@ test.describe('#947: a late split that stopped midway is safe to run again', () 
   const child = (n: number, labels: string[]) => ({ number: n, id: n + 1000, title: `Old ${n}`, state: 'open', user: { login: BOT }, labels: labels.map((name) => ({ name })), body: 'Old ticket' });
   const world = (childLabels: string[]): Partial<World> => ({
     issues: {
-      [REQUEST]: { number: REQUEST, id: REQUEST + 1000, title: 'Slack request from Jagpal', state: 'open', user: { login: BOT }, labels: [{ name: 'slack-request' }], body: withState(requestBody(record, CHANNELS), state) },
+      [REQUEST]: { number: REQUEST, id: REQUEST + 1000, title: 'Slack request from Jagpal', state: 'open', user: { login: RECORDS }, labels: [{ name: 'slack-request' }], body: withState(requestBody(record, CHANNELS), state) },
       701: child(701, ['role:content-writer', ...childLabels]),
       702: child(702, ['role:content-writer', 'ready-for-agent']),
     },

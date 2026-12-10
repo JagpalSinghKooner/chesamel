@@ -134,11 +134,12 @@ test.describe('the record (slack-approved.ts)', () => {
     expect(odd).not.toMatch(/@someone/);
   });
 
-  test('a Slack request is a slack-request chesamel-bot wrote, in both copies', () => {
+  test('a Slack request is a slack-request chesamel-records opened (#1247), in both copies', () => {
     for (const is of [isSlackRequest, policyIsSlackRequest]) {
-      expect(is({ labels: ['slack-request'], author: BOT })).toBe(true);
+      expect(is({ labels: ['slack-request'], author: 'chesamel-records[bot]' })).toBe(true);
+      expect(is({ labels: ['slack-request'], author: BOT })).toBe(false);
       expect(is({ labels: ['slack-request'], author: PROJECT_MANAGER })).toBe(false);
-      expect(is({ labels: ['change-request'], author: BOT })).toBe(false);
+      expect(is({ labels: ['change-request'], author: 'chesamel-records[bot]' })).toBe(false);
       expect(is(null)).toBe(false);
     }
   });
