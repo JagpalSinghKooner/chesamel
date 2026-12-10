@@ -3,7 +3,9 @@ name: Production check
 # The production safety net (#175, ADR-0010 decision 6). After every merge to
 # main, once main's `Cloudflare Pages` deploy is green, every page in
 # tests/pages.ts is loaded on production through tests/production.spec.ts:
-# status 200, a visible h1, no console error. Nothing visual, so a flaky test rarely
+# status 200, a visible h1, no uncaught exception, and no console error from the
+# site's own origin (an off-site script's is ignored, #1184,
+# tests/production-console.ts). Nothing visual, so a flaky test rarely
 # rolls back a good deploy.
 # Every page is loaded with `?check=<run id>-<attempt>` (GITHUB_RUN_ID and GITHUB_RUN_ATTEMPT, checkUrl() in
 # production-rules.ts, #216): without it Cloudflare Pages answers a page

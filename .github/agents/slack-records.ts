@@ -39,16 +39,66 @@ export const NO_RECORDS_TOKEN =
 
 type Fetch = (url: string, init: RequestInit) => Promise<Response>;
 
+// ---------------------------------------------------------------- which run and press wrote it (#1179)
+//
+// #1179 (finding M13 of #1134, ADR-0019): every record ends with one line
+// naming the run that wrote it and the Slack press behind it, so a record can
+// be traced to its run's log and to the Worker's log line for the press
+// (worker/src/relay.ts pressLog(), the same user and action id):
+//
+//   <!-- slack-record-by: run <run URL> user <Slack member ID> action <action id, or none> -->
+//
+// A typed reply (the Needs changes reply) has no action: `action none`.
+// Readers read a record's first lines only, so the last line changes nothing
+// they decide.
+
+/** The Slack press behind a record: who, and which button (null for a typed reply). */
+export interface Press {
+  user: string;
+  action: string | null;
+}
+
+/** The press in a `slack` payload: its Slack user, and its button's action id when it is a click. */
+export const pressOf = (p: { slack: { user: string; action?: { id: string } } }): Press => ({ user: p.slack.user, action: p.slack.action?.id ?? null });
+
+const RECORD_BY = /^<!-- slack-record-by: run (\S+) user (\S+) action (\S+) -->$/;
+const RUN_URL = /^https:\/\/[A-Za-z0-9.-]+\/[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+\/actions\/runs\/\d+(?:\/attempts\/\d+)?$/;
+const MEMBER = /^[UW][A-Z0-9]{2,}$/;
+const ACTION_ID = /^[A-Za-z0-9_.:-]{1,255}$/;
+
+/** This job's run, from the variables GitHub Actions sets; throws without them, so no record goes out unnamed. */
+export function runUrl(env: Record<string, string | undefined> = process.env): string {
+  const { GITHUB_SERVER_URL: server, GITHUB_REPOSITORY: repo, GITHUB_RUN_ID: id, GITHUB_RUN_ATTEMPT: attempt } = env;
+  if (!server || !repo || !id) throw new Error('No GITHUB_SERVER_URL, GITHUB_REPOSITORY or GITHUB_RUN_ID, so the record could not name its run (#1179)');
+  return `${server}/${repo}/actions/runs/${id}${attempt ? `/attempts/${attempt}` : ''}`;
+}
+
+/** `body` with its last line naming the run and the press (#1179). Refuses anything that could break the line. */
+export function withRecordBy(body: string, by: Press & { run: string }): string {
+  if (!RUN_URL.test(by.run)) throw new Error(`bad run URL for a record: ${JSON.stringify(by.run)}`);
+  if (!MEMBER.test(by.user)) throw new Error(`bad Slack user for a record: ${JSON.stringify(by.user)}`);
+  if (by.action !== null && !ACTION_ID.test(by.action)) throw new Error(`bad action id for a record: ${JSON.stringify(by.action)}`);
+  return `${body.replace(/\s+$/, '')}\n\n<!-- slack-record-by: run ${by.run} user ${by.user} action ${by.action ?? 'none'} -->`;
+}
+
+/** The run and press a record names on its last line, or null when it names none (a record from before #1179). */
+export function recordBy(body: string | null | undefined): (Press & { run: string }) | null {
+  const m = (body ?? '').replace(/\r\n/g, '\n').trimEnd().split('\n').at(-1)?.match(RECORD_BY);
+  return m ? { run: m[1], user: m[2], action: m[3] === 'none' ? null : m[3] } : null;
+}
+
 /**
  * Posts one record as a comment on issue or pull request `n`, with
- * chesamel-records' token. Refuses anything that isn't a record, so the token
- * writes nothing else, and refuses to run without the token.
+ * chesamel-records' token, ending with the run and `press` that wrote it
+ * (#1179). Refuses anything that isn't a record, so the token writes nothing
+ * else, and refuses to run without the token.
  */
-export async function postRecord(n: number, body: string, o: { token?: string; repo?: string; fetch?: Fetch } = {}): Promise<void> {
+export async function postRecord(n: number, record: string, press: Press, o: { token?: string; repo?: string; run?: string; fetch?: Fetch } = {}): Promise<void> {
   const token = o.token ?? process.env.RECORDS_TOKEN ?? '';
   const repo = o.repo ?? process.env.GITHUB_REPOSITORY ?? '';
-  if (!isRecord(body)) throw new Error(`#${n}: not a Slack record, so chesamel-records won't post it: ${JSON.stringify(body.split('\n')[0])}`);
+  if (!isRecord(record)) throw new Error(`#${n}: not a Slack record, so chesamel-records won't post it: ${JSON.stringify(record.split('\n')[0])}`);
   if (!token) throw new Error(NO_RECORDS_TOKEN);
+  const body = withRecordBy(record, { ...press, run: o.run ?? runUrl() });
   const url = `https://api.github.com/repos/${repo}/issues/${n}/comments`;
   const res = await (o.fetch ?? fetchWithLimit)(url, {
     method: 'POST',

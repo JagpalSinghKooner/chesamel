@@ -4,6 +4,8 @@
 // re-runs CI's failed jobs once, which waits up to 30 minutes again. It runs
 // from main, never the pull request's code, and the Cloudflare token is used
 // only for that one retry. A Cloudflare error never stops the CI re-run.
+// #1226: with MISSING_PREVIEW=true (a head with no `Cloudflare Pages` check
+// 30 minutes after CI finished) it only retries the deploy, with no CI_RUN.
 //
 //   GITHUB_TOKEN=… (actions: write) GITHUB_REPOSITORY=owner/repo SHA=<head sha> CI_RUN=<run id> PR=<number>
 //   CLOUDFLARE_API_TOKEN=… CLOUDFLARE_ACCOUNT_ID=… CLOUDFLARE_PAGES_PROJECT=…
@@ -20,7 +22,10 @@ const pr = process.env.PR ?? '';
 const cfToken = process.env.CLOUDFLARE_API_TOKEN ?? '';
 const account = process.env.CLOUDFLARE_ACCOUNT_ID ?? '';
 const project = process.env.CLOUDFLARE_PAGES_PROJECT ?? '';
-if (!sha || !ciRun) throw new Error('SHA and CI_RUN are required');
+// #1226: a missing Preview's retry (the gate's `missing-preview`, step `retry`) passes no CI_RUN: it only asks
+// Cloudflare, and re-runs no CI.
+const missing = process.env.MISSING_PREVIEW === 'true';
+if (!sha || (!ciRun && !missing)) throw new Error('SHA and CI_RUN are required');
 
 const say = (line: string) => {
   console.log(line);
@@ -58,6 +63,12 @@ async function retryDeploy(): Promise<string> {
   }
 }
 
+if (missing) {
+  say(`#${pr}: no \`Cloudflare Pages\` check on ${sha.slice(0, 7)} 30 minutes or more after CI finished (#1226)`);
+  say(await retryDeploy());
+  say('no CI re-run: the retry only asks Cloudflare (#1226)');
+  process.exit(0);
+}
 say(`#${pr}: CI's Preview wait ran out after ${PREVIEW_WAIT_MINUTES} minutes on ${sha.slice(0, 7)} (CI run ${ciRun}) (#791)`);
 say(await retryDeploy());
 try {

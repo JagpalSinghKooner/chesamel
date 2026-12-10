@@ -488,12 +488,13 @@ export function changesSha(body: string | null | undefined): string | null {
   return (body ?? '').match(/^<!-- slack-needs-changes: ([0-9a-f]{40}) -->/)?.[1] ?? null;
 }
 
-/** #952: a Needs changes reply's text after its marker, for the Diary and the fix run. */
+/** #952: a Needs changes reply's text after its marker, for the Diary and the fix run; #1179: without its last line naming the run and press. */
 export const changesFeedback = (body: string) =>
   body
     .replace(/\r\n/g, '\n')
     .replace(/^<!-- slack-needs-changes: [0-9a-f]{40} -->\n?/, '')
     .replace(/^<!-- slack-needs-changes-kept -->\n?/, '')
+    .replace(/\n*<!-- slack-record-by: [^\n]* -->\s*$/, '')
     .trim();
 
 /**

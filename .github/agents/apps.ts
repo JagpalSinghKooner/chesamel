@@ -88,6 +88,8 @@ export const JOBS: Record<string, App> = {
   'review.yml:flaky': 'bot',
   // #1063: posts `Cloudflare Pages`, a required check.
   'review.yml:pages': 'bot',
+  // #1226: adds `needs-human`, a label agents act on, and starts a `rebase` run.
+  'review.yml:missing-preview': 'bot',
   'review.yml:review': 'bot',
   'review.yml:verdict': 'bot',
   // #1161 (ADR-0019 decision 4): a builder Role's work job, where its model

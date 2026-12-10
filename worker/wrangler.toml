@@ -14,6 +14,18 @@ GITHUB_REPOSITORY = "JagpalSinghKooner/chesamel"
 # #web-pm, for the relay's alerts (from #862's setup comment on #863).
 ALERT_CHANNEL = "C0CQ4R2MXMZ"
 
+# Workers Logs (#1179, finding M13 of #1134): every request's log lines are
+# kept, so a press can be traced. The relay logs ids only (pressLog() in
+# src/relay.ts), never a message's words; Cloudflare's own invocation lines
+# (request headers) are off, so only those lines are kept.
+[observability]
+enabled = true
+head_sampling_rate = 1
+
+[observability.logs]
+enabled = true
+invocation_logs = false
+
 # Handled events (the Project Manager, 7 Dec 2026): Slack's event_id, or a
 # button's trigger_id, each kept for 1 hour.
 [[kv_namespaces]]

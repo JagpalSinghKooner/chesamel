@@ -42,7 +42,7 @@ import {
 } from './slack-pm.ts';
 import { batchOf, isLessonPr, type Pull } from './consolidation-rules.ts';
 import { webPmApprovalRecord } from './slack-approved.ts';
-import { postRecord } from './slack-records.ts';
+import { postRecord, pressOf } from './slack-records.ts';
 import { turnOnLessonAutoMerge } from './lesson-auto-merge.ts';
 import { SKILLS_BUTTONS } from './slack-pm-skills.ts';
 import { HttpError, all, api, dispatch, labels, post, repo, type Issue } from './github.ts';
@@ -207,7 +207,7 @@ async function approvePull(ctx: PmContext, value: string): Promise<string> {
     return `#web-pm: #${v.pr}'s head moved past ${v.sha.slice(0, 7)}, so its Approve was not recorded`;
   }
   // #1131: chesamel-records writes it; the `Policy check` trusts no other login's.
-  await postRecord(v.pr, webPmApprovalRecord({ sha: v.sha, name: ctx.person.name }));
+  await postRecord(v.pr, webPmApprovalRecord({ sha: v.sha, name: ctx.person.name }), pressOf(ctx.p));
   // #1046 (ADR-0018 decision 3): the record counts for their list too, so nothing is left for GitHub.
   await rerunPolicy(v.pr);
   await ctx.say(PM_REPLY.approved(v.pr, 'The Policy check runs again.'));
@@ -240,7 +240,7 @@ async function lessonPress(ctx: PmContext, value: string, answer: LessonAnswer):
     await ctx.say(step.text);
     return `#web-pm: ${v.id} on #${v.pr}: nothing recorded (${step.text})`;
   }
-  await postRecord(v.pr, lessonAnswerComment({ batch: v.batch, id: v.id, answer, name: ctx.person.name }));
+  await postRecord(v.pr, lessonAnswerComment({ batch: v.batch, id: v.id, answer, name: ctx.person.name }), pressOf(ctx.p));
   await ctx.say(answer === 'approve' ? LESSON_REPLY.approved(v.id) : LESSON_REPLY.rejected(v.id));
   // Read again after this record, so a press on another Lesson at the same moment is counted too.
   const now = await all<{ user: { login: string } | null; body: string | null }>(`/issues/${v.pr}/comments`, 1000);
