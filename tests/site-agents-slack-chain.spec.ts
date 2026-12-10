@@ -19,10 +19,12 @@ import { evaluate, report, type PolicyInput } from '../.github/policy/policy';
 import { stateSection, withState, type IntakeState } from '../.github/agents/slack-summary';
 
 const BOT = 'chesamel-bot[bot]';
+/** #1247: who opens a slack-request issue. */
+const RECORDS = 'chesamel-records[bot]';
 const ITEM = { page: 'About', change: 'New hero text.', same: 'Everything else.' };
 const request = (s: IntakeState | null, over: { author?: string; labels?: string[] } = {}) => ({
   labels: over.labels ?? ['slack-request'],
-  author: over.author ?? BOT,
+  author: over.author ?? RECORDS,
   body: s ? withState('<!-- slack-request: {"user":"U1"} -->\nThe words.', s) : '<!-- slack-request: {"user":"U1"} -->\nThe words.',
 });
 
@@ -64,17 +66,18 @@ test.describe("the chain's record: a grilled request confirmed with That's every
     expect(chainProblem(request({ stage: 'confirmed', n: 0, items: [] }))).toMatch(/That's everything, start/);
   });
 
-  test('only a request chesamel-bot opened counts', () => {
-    expect(chainProblem(request({ stage: 'confirmed', n: 1, items: [ITEM] }, { author: 'someone' }))).toMatch(/not opened by chesamel-bot/);
+  test('only a request chesamel-records opened counts (#1247), never chesamel-bot', () => {
+    expect(chainProblem(request({ stage: 'confirmed', n: 1, items: [ITEM] }, { author: 'someone' }))).toMatch(/not opened by chesamel-records/);
+    expect(chainProblem(request({ stage: 'confirmed', n: 1, items: [ITEM] }, { author: BOT }))).toMatch(/not opened by chesamel-records/);
   });
 
   test('a broken record is no record', () => {
-    expect(chainProblem({ labels: ['slack-request'], author: BOT, body: '<!-- slack-intake-state: {"stage":"confirmed", -->' })).toMatch(/no Request Summary record/);
+    expect(chainProblem({ labels: ['slack-request'], author: RECORDS, body: '<!-- slack-intake-state: {"stage":"confirmed", -->' })).toMatch(/no Request Summary record/);
   });
 
   test("reads the same marker slack-summary.ts writes (the two files can't import each other)", () => {
     const section = stateSection({ stage: 'confirmed', n: 1, items: [ITEM] });
-    expect(chainProblem({ labels: ['slack-request'], author: BOT, body: `Words\n\n${section}` })).toBeNull();
+    expect(chainProblem({ labels: ['slack-request'], author: RECORDS, body: `Words\n\n${section}` })).toBeNull();
   });
 });
 
@@ -267,7 +270,7 @@ test("the dispatcher's fill holds a Slack ticket outside the chain and starts th
     const routes = [
       { match: '/actions/workflows?', body: { workflows: [{ path: '.github/workflows/role-developer.yml', state: 'active' }] } },
       { match: '/issues?state=open&per_page=100&page=1', body: [issue(10, ['role:developer', 'in-progress']), issue(11, ['role:developer', 'in-progress']), issue(110, ['role:developer', 'ready-for-agent']), issue(111, ['role:developer', 'ready-for-agent'])] },
-      { match: '/issues/110/parent', body: issue(40, ['slack-request'], unconfirmed) },
+      { match: '/issues/110/parent', body: { ...issue(40, ['slack-request'], unconfirmed), user: { login: RECORDS } } },
       { match: '/issues/111/parent', body: issue(41, ['change-request']) },
     ];
     const stub = join(dir, 'stub.mjs');

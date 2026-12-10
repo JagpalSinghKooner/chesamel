@@ -12,7 +12,7 @@
 // Public record (ADR-0016 decision 2): every ticket carries the first name
 // only, the first message word for word and the channel first posted in.
 
-import { AWAITING_PM, BOT, IN_PROGRESS, NEEDS_HUMAN, SLACK_REQUEST } from './engine.ts';
+import { AWAITING_PM, IN_PROGRESS, NEEDS_HUMAN, SLACK_REQUEST, SLACK_REQUEST_AUTHOR } from './engine.ts';
 import { parseRequest, type RequestRecord } from './slack-intake.ts';
 import { ghSafe, parseState, slackSafe, type IntakeState } from './slack-summary.ts';
 
@@ -354,7 +354,7 @@ export function requesterQuestionText(title: string, question: string): string {
  * - on a Role ticket whose parent is an open Slack request: either label,
  *   except the "Go ahead?" wait (the thread was told when the tickets opened);
  * - never on a cancelled request (cancel already told the thread), a closed
- *   one, or a record chesamel-bot didn't write.
+ *   one, or a record chesamel-records didn't open (#1247).
  */
 export function progressStep(o: {
   label: string;
@@ -370,7 +370,7 @@ export function progressStep(o: {
   const own = o.issue.labels.includes(SLACK_REQUEST);
   const req = own ? o.issue : o.parent;
   if (!req) return { do: 'skip', why: `#${o.issue.number} has no parent` };
-  if (!req.labels.includes(SLACK_REQUEST) || req.author !== BOT) return { do: 'skip', why: `#${req.number} isn't a Slack request by ${BOT}` };
+  if (!req.labels.includes(SLACK_REQUEST) || req.author !== SLACK_REQUEST_AUTHOR) return { do: 'skip', why: `#${req.number} isn't a Slack request by ${SLACK_REQUEST_AUTHOR}` };
   const record = parseRequest(req.body);
   if (!record) return { do: 'skip', why: `#${req.number} has no Slack record` };
   if (!req.open) return { do: 'skip', why: `#${req.number} is closed` };

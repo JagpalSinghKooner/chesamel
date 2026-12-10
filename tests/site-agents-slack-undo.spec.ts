@@ -200,7 +200,7 @@ const ticket61 = { number: 61, title: 'Footer links', state: 'closed', user: { l
 const undoRoutes = (over: { pull?: Record<string, unknown>; comments?: unknown[]; ticket?: unknown } = {}): Route[] => [
   { match: '/issues/77/comments', body: over.comments ?? [] },
   { match: '/pulls/77', body: merged(over.pull) },
-  { match: '/issues/61/parent', body: { number: 40, user: { login: BOT }, labels: [{ name: 'slack-request' }], body: '' } },
+  { match: '/issues/61/parent', body: { number: 40, user: { login: 'chesamel-records[bot]' }, labels: [{ name: 'slack-request' }], body: '' } },
   { match: '/issues/61', body: over.ticket ?? ticket61 },
   { match: '/issues/130/labels', method: 'POST', body: [] },
   { match: '/issues', method: 'POST', body: { number: 130 } },
@@ -300,7 +300,7 @@ test.describe("slack-live.ts: It's live in #web-pm with Undo, then Undone, now l
     runScript('slack-live.ts', [{ match: '/commits?sha=', body: [{ sha: MERGED }] }, { match: `/commits/${MERGED}/pulls`, body: pulls }, ...routes], { SHA: MERGED, RUN_URL: 'https://run', GITHUB_EVENT_NAME: 'push' });
 
   const REQUEST_THREAD = '1765000000.000100';
-  const slackRequest = { number: 40, title: 'R', state: 'open', user: { login: BOT }, labels: [{ name: 'slack-request' }], body: requestBody({ channel: REQ, thread: REQUEST_THREAD, user: PM, name: PM_NAME, files: [], first: { channel: REQ, thread: REQUEST_THREAD }, words: 'Fix the footer' } as Parameters<typeof requestBody>[0], channels) };
+  const slackRequest = { number: 40, title: 'R', state: 'open', user: { login: 'chesamel-records[bot]' }, labels: [{ name: 'slack-request' }], body: requestBody({ channel: REQ, thread: REQUEST_THREAD, user: PM, name: PM_NAME, files: [], first: { channel: REQ, thread: REQUEST_THREAD }, words: 'Fix the footer' } as Parameters<typeof requestBody>[0], channels) };
 
   test("a Slack request's change gets its thread note and one #web-pm item with Undo", () => {
     const r = live([merged()], [

@@ -47,13 +47,13 @@
 
 import { appendFileSync, readFileSync } from "node:fs";
 import {
-  BOT,
   NEEDS_HUMAN,
   NEEDS_INFO,
   PARKED,
   PAUSED,
   PRODUCTION_RED,
   SLACK_REQUEST,
+  SLACK_REQUEST_AUTHOR,
   pausedBy,
   ticketOf,
 } from "./engine.ts";
@@ -354,7 +354,8 @@ async function previewReminders(
 }
 
 for (const issue of [...open, ...closedLateWaiting]) {
-  if (issue.pull_request || issue.user?.login !== BOT) continue;
+  // #1247: a request counts only when chesamel-records opened it.
+  if (issue.pull_request || issue.user?.login !== SLACK_REQUEST_AUTHOR) continue;
   // #945: a closed one has no work left to remind on or run late; only its late change is timed.
   const closed = issue.state === "closed";
   const record = parseRequest(issue.body);
