@@ -32,7 +32,7 @@
 // number; In flight is split into the Site lane (3 slots) and the Harness lane
 // (1 slot), counted as the dispatcher counts them (`laneOf()`).
 
-import { BOT, IN_PROGRESS, LANES, PRIORITIES, PRODUCTION_RED, PROJECT_MANAGER, READY, frontierOrder, laneOf, notFrontier, priorityOf, roleOf, roleTitle, type Lane, type Ticket } from './engine.ts';
+import { AWAITING_PM, BOT, IN_PROGRESS, LANES, PRIORITIES, PRODUCTION_RED, PROJECT_MANAGER, READY, frontierOrder, laneOf, notFrontier, priorityOf, roleOf, roleTitle, type Lane, type Ticket } from './engine.ts';
 import { APPROVAL_ONLY_MARKER, MAX_ROUNDS, quiet } from './review-rules.ts';
 import { productionSection } from './production-rules.ts';
 // #433: the same words as every App-token job's run summary.
@@ -100,9 +100,11 @@ export interface Waiting extends Ref {
    * code-owner review the `Policy check` doesn't ask for (#642), or `circle`
    * for the ticket the Coordinator's watch merged a possible circle into (#637).
    */
-  why: 'needs-info' | 'needs-human' | 'circle' | 'approval' | 'code-owner' | 'slack-approve';
+  why: 'needs-info' | 'needs-human' | 'circle' | 'approval' | 'code-owner' | 'slack-approve' | 'awaiting-pm';
   /** #957: for `slack-approve`, the Slack request whose thread holds the Preview and its Approve button. */
   request?: number;
+  /** #1225: for `awaiting-pm`, the ticket's open pull request, when it was found. */
+  pull?: number;
   pr: boolean;
   /** When the label was added, or when `Policy check` asked for the approval (ISO). */
   since: string;
@@ -311,6 +313,8 @@ const NEEDS_YOU_WHAT: Partial<Record<Waiting['why'], (w: Waiting) => string>> = 
   'code-owner': () => 'your code-owner review (GitHub)',
   // #957
   'slack-approve': (w) => `your Approve in Slack${w.request ? ` (request #${w.request}'s thread)` : ''}`,
+  // #1225: the ticket gave its slot back while its pull request waits for them.
+  'awaiting-pm': (w) => `its pull request ${w.pull ? `#${w.pull} ` : ''}waits for your Approve in #web-pm (\`awaiting-pm\`)`,
 };
 
 /** Needs you (#636): priority first (`priorityOf()`, no label counts as medium), then oldest first. */
@@ -365,7 +369,7 @@ export function nextUp(ready: ReadyTicket[], n = NEXT_UP): string {
 
 export function blocked(ready: ReadyTicket[]): string {
   const lines = ready
-    .filter((t) => t.open && t.labels.includes(READY) && !t.labels.includes(IN_PROGRESS) && t.openBlockers.length)
+    .filter((t) => t.open && t.labels.includes(READY) && !t.labels.includes(IN_PROGRESS) && !t.labels.includes(AWAITING_PM) && t.openBlockers.length)
     .sort((a, b) => a.number - b.number)
     .map((t) => `- ${ref(t)}: blocked by ${[...t.openBlockers].sort((a, b) => a - b).map((b) => `#${b}`).join(', ')}`);
   return section(`Blocked (${lines.length})`, lines, 'Nothing is blocked.');
@@ -576,6 +580,15 @@ export function knownSince(old: string | null | undefined, now: string): Map<str
     let at = Date.UTC(year, month, +m[6], +m[8], +m[9]);
     if (at > Date.parse(now)) at = Date.UTC(year - 1, month, +m[6], +m[8], +m[9]);
     out.set(sinceKey(+m[1], m[2] ?? (m[5] ? 'code-owner' : 'approval')), new Date(at).toISOString());
+  }
+  // #1225: an `awaiting-pm` ticket's line.
+  const awaiting = /^- #(\d+) .*: its pull request (?:#\d+ )?waits for your Approve in #web-pm \(`awaiting-pm`\), waiting since (\d{1,2}) (\w{3}), (\d{2}):(\d{2}) UTC$/gm;
+  for (const m of text.matchAll(awaiting)) {
+    const month = MONTHS.indexOf(m[3]);
+    if (month < 0) continue;
+    let at = Date.UTC(year, month, +m[2], +m[4], +m[5]);
+    if (at > Date.parse(now)) at = Date.UTC(year - 1, month, +m[2], +m[4], +m[5]);
+    out.set(sinceKey(+m[1], AWAITING_PM), new Date(at).toISOString());
   }
   return out;
 }

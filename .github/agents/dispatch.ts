@@ -20,6 +20,7 @@
 import { appendFileSync, readFileSync } from 'node:fs';
 import {
   AGENT_PR,
+  AWAITING_PM,
   BOT,
   IN_PROGRESS,
   NEEDS_HUMAN,
@@ -30,6 +31,7 @@ import {
   RESTART_WAITING,
   SLACK_REQUEST,
   STALE,
+  fixRoundTakesSlot,
   pausedBy,
   pausedRestartComment,
   payloadProblem,
@@ -39,6 +41,8 @@ import {
   roleTitle,
   roleWorkflow,
   ticketOf,
+  waitsOnlyForPm,
+  type HeadCheck,
   type Payload,
   type Ticket,
 } from './engine.ts';
@@ -131,11 +135,13 @@ async function restart(n: number, workflows: Set<string>) {
   // The Project Manager may both comment and take the label off: two
   // restarts, but only one fix round.
   if (await fixRunning(n, role)) return say(`#${n}: a fix run is already queued or running`);
+  // #1225 decision 3: an `awaiting-pm` ticket's fix round takes no slot.
+  const takesSlot = fixRoundTakesSlot(labels(issue));
   if (!dryRun) {
     await removeLabel(pr, NEEDS_HUMAN);
-    await post(`/issues/${n}/labels`, { labels: [IN_PROGRESS] });
+    if (takesSlot) await post(`/issues/${n}/labels`, { labels: [IN_PROGRESS] });
   }
-  say(`#${n} has pull request #${pr} open: one more fix round (#24 Q3)`);
+  say(`#${n} has pull request #${pr} open: one more fix round (#24 Q3)${takesSlot ? '' : `, taking no slot (${AWAITING_PM}, #1225)`}`);
   await startJob(roleWorkflow(role), { ticket: String(n), mode: 'fix' });
 }
 
@@ -393,6 +399,39 @@ async function holdOutsideChain(n: number, request: number, problem: string) {
   if (!(comments.at(-1)?.body ?? '').includes(CHAIN_MARK)) await post(`/issues/${n}/comments`, { body: chainComment({ request, problem, pm: PROJECT_MANAGER, where: 'start' }) });
 }
 
+/**
+ * #1225: each `in-progress` or `awaiting-pm` ticket's open agent pull request,
+ * found in the open listing the fill already holds (a pull request's `Ticket:`
+ * line). Only an `in-progress` ticket's head checks are read (its pull request
+ * and check runs, 2 calls), for `waitsOnlyForPm()`. An `awaiting-pm` ticket
+ * with none in the listing is looked for once more among the open pull
+ * requests, by body or `<n>-` branch, before it counts as gone.
+ */
+async function readPulls(tickets: Ticket[], listing: Issue[]) {
+  const agentPulls = listing.filter((i) => i.pull_request && labels(i).includes(AGENT_PR));
+  let listed: { number: number; body: string | null; head: { ref: string }; labels: { name: string }[] }[] | null = null;
+  for (const t of tickets) {
+    const flying = t.labels.includes(IN_PROGRESS);
+    if (!t.open || !prRole(t.labels) || !(flying || t.labels.includes(AWAITING_PM))) continue;
+    let pr = agentPulls.find((i) => ticketOf(i.body) === t.number)?.number ?? null;
+    if (!pr && !flying) {
+      listed ??= await all('/pulls?state=open', 1000);
+      pr = listed.find((p) => p.labels.some((l) => l.name === AGENT_PR) && ticketOf(p.body, p.head.ref) === t.number)?.number ?? null;
+    }
+    if (!pr) {
+      if (!flying) t.pull = 'none';
+      continue;
+    }
+    if (!flying) {
+      t.pull = 'open';
+      continue;
+    }
+    const head = await api<{ head: { sha: string } }>(`/pulls/${pr}`);
+    const runs = (await api<{ check_runs: HeadCheck[] }>(`/commits/${head.head.sha}/check-runs?filter=all&per_page=100`)).check_runs;
+    t.pull = waitsOnlyForPm(runs) ? 'awaits-pm' : 'open';
+  }
+}
+
 async function fill(workflows: Set<string>, preferred: number | null) {
   const red = await productionRed();
   if (red) {
@@ -403,15 +442,31 @@ async function fill(workflows: Set<string>, preferred: number | null) {
   if (paused) return say(`Held: ${plan([], workflows, preferred, null, null, paused).held}`);
   // #677: one listing of every open issue, labels included, gives the frontier
   // and the in-flight slots (it was one listing for each label).
-  const open = (await all<Issue>('/issues?state=open', 1000)).filter((i) => !i.pull_request);
+  // #1225: its pull requests too, for each in-flight ticket's agent pull request.
+  const listing = await all<Issue>('/issues?state=open', 1000);
+  const open = listing.filter((i) => !i.pull_request);
   const ready = open.filter((i) => labels(i).includes(READY));
   const flying = open.filter((i) => labels(i).includes(IN_PROGRESS));
-  const byNumber = new Map<number, Issue>([...ready, ...flying].map((i) => [i.number, i]));
+  const awaiting = open.filter((i) => labels(i).includes(AWAITING_PM));
+  const byNumber = new Map<number, Issue>([...ready, ...flying, ...awaiting].map((i) => [i.number, i]));
   const tickets: Ticket[] = [...byNumber.values()].map((i) => ({ number: i.number, open: i.state === 'open', author: i.user?.login ?? '', labels: labels(i), openBlockers: [] }));
+  // #1225: whose pull request waits only for the Project Manager (its slot comes free), and whose is gone.
+  await readPulls(tickets, listing);
   // #677: blockers only for frontier candidates whose lane still has a slot, stopping once the slots are full.
   // #962: a Slack request's ticket outside the chain goes to the Project Manager, and its slot to the next.
   const { plan: p, outside } = await planInChain({ tickets, workflows, preferred, blockersOf: openBlockers, outsideChain });
   for (const o of outside) await holdOutsideChain(o.ticket, o.request, o.problem);
+  // #1225: `awaiting-pm` goes on before `in-progress` comes off, so the ticket never looks unstarted in between.
+  for (const n of p.release ?? []) {
+    say(`#${n}: its pull request waits only for the Project Manager, so its slot is free (${AWAITING_PM}, #1225)`);
+    if (dryRun) continue;
+    await post(`/issues/${n}/labels`, { labels: [AWAITING_PM] });
+    await removeLabel(n, IN_PROGRESS);
+  }
+  for (const n of p.unawait ?? []) {
+    say(`#${n}: no open pull request any more, so ${AWAITING_PM} comes off and it is a ready ticket again (#1225)`);
+    if (!dryRun) await removeLabel(n, AWAITING_PM);
+  }
   say(`In flight: ${p.inFlight.map((n) => `#${n}`).join(', ') || 'none'}`);
   for (const s of p.skipped) say(`Skipped #${s.ticket}: ${s.reason}`);
   if (!p.start.length) say('Nothing to start');

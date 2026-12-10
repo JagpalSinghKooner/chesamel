@@ -183,8 +183,10 @@ jobs:
       cancel-in-progress: false
     permissions:
       actions: write
+      checks: read # #1225: an in-progress ticket's pull request head, for awaiting-pm
       contents: read # main's head, for the production hold
       issues: write
+      pull-requests: read # #1225: an in-progress or awaiting-pm ticket's open pull request
     steps:
       - uses: actions/checkout@v7
         with:
