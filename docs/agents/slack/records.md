@@ -24,6 +24,18 @@ Each reader trusts only `RECORDS_LOGIN` (`chesamel-records[bot]`, in `.github/po
 | A Needs changes press (#952, #974) | `<!-- slack: needs-changes #<pr> <sha> -->` | the count that sends a request to the Project Manager, and their restart taking `needs-human` off its pull requests | `slack-receive.ts`, `restart()` in `dispatch.ts`, the progress reply (`slack-progress.ts`) |
 | The Requester's Needs changes reply (#952) | `<!-- slack-needs-changes: <sha> -->` | a fix run's input, a Diary entry, "already gone back" | `context.ts` (`slackFixInput()`), `diary.yml` and `diary-run.ts`, `slack-receive.ts`, `previewDue()` |
 
+## Which run and press wrote it
+
+Since #1179 (finding M13 of #1134), every record ends with one line naming the run that posted it and the Slack press behind it:
+
+`<!-- slack-record-by: run <run URL> user <Slack member ID> action <action id> -->`
+
+- The run is the `slack` job's own (`runUrl()`, from the variables GitHub Actions sets, with its attempt). A record with no run is never posted.
+- The user and action id are the press's (`pressOf()`), the same ids the Worker logs to Workers Logs (`relay.md`). A typed reply, the Needs changes reply, has no button, so it says `action none`.
+- `postRecord()` adds the line, so no record can leave it out, and refuses a user, action or run that could break the line. `recordBy()` reads it back.
+- Readers decide from a record's first lines only, so the line changes nothing they decide. The Needs changes reply's words reach the Diary and the fix run without it (`changesFeedback()`).
+- Records posted before #1179 have no such line.
+
 ## Why a copied record never counts
 
 - An Approve or a Needs changes record names the head commit it is for. A later push has another head, so the record no longer matches.
@@ -56,4 +68,4 @@ The Project Manager decided these stay `chesamel-bot`'s (9 Dec 2026, on #1131). 
 
 Records on open pull requests made before this change were posted as `chesamel-bot`, so they no longer count. The Project Manager, or the Requester, presses Approve again where one is needed. A Lesson pull request already open needs its Lessons answered again.
 
-Tests: `tests/site-agents-slack-records.spec.ts`.
+Tests: `tests/site-agents-slack-records.spec.ts` and, for the run and press line, `tests/site-agents-record-provenance.spec.ts`.

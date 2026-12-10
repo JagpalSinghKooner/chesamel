@@ -27,6 +27,8 @@
 //      (`signed`: the raw body and the two headers), and the dispatcher's `slack` job checks
 //      the signature again before acting (.github/agents/slack-signed.ts), so a stolen
 //      chesamel-slack key or a changed Worker can't fake a message or a press.
+//  10. #1179: each signed request is logged to Workers Logs by its ids only (pressLog()),
+//      never its words, a file or a button's value; every other log line names no words either.
 
 import { appJwt } from './github-app.ts';
 
@@ -293,6 +295,20 @@ export function readBody(raw: string, form: boolean): Reading {
   return { do: 'step', key: body.event_id, keyKind: 'event', step: classifyEvent(body.event) };
 }
 
+/**
+ * #1179 (finding M13 of #1134): the one Workers Logs line for what Slack sent,
+ * ids only: the event or trigger id, the Slack user, channel, thread, message
+ * and a button's action id. Never the words, a file or a button's value.
+ */
+export function pressLog(keyKind: 'event' | 'trigger', key: string | undefined, step: Step): string {
+  const id = key ?? 'no-id';
+  if (step.do === 'ignore') return `ignored ${id}: ${step.why}`;
+  if (step.do === 'direct') return `direct ${JSON.stringify({ [keyKind]: id, channel: step.channel })}`;
+  const ids = { [keyKind]: id, user: step.user, channel: step.channel, thread: step.thread, ts: step.ts };
+  if (step.action) return `press ${JSON.stringify({ ...ids, action: step.action.id })}`;
+  return `message ${JSON.stringify({ ...ids, ...(step.change ? { change: step.change } : {}) })}`;
+}
+
 // ---- 6. The people list ----
 
 const KINDS = new Set(['Requester', 'Content Editor', 'Project Manager']);
@@ -490,7 +506,9 @@ export async function handle(request: Request, env: Env, ctx: Ctx, deps: Deps): 
   if (reading.do === 'bad') return new Response('Bad payload', { status: 400 });
   if (reading.do === 'challenge') return ok(JSON.stringify({ challenge: reading.challenge }), 'application/json');
   if (reading.do === 'other') return ok();
-  const { key, step } = reading;
+  const { key, keyKind, step } = reading;
+  // #1179: Workers Logs (wrangler.toml [observability]) keep this line, ids only.
+  deps.log(pressLog(keyKind, key, step));
 
   ctx.waitUntil(
     (async () => {
