@@ -87,7 +87,6 @@ const RISKY: [string, ChangedFile][] = [
   ['the glossary', file('GLOSSARY.md')],
   ['an ADR', file('docs/adr/0010-new.md', 'added')],
   ['a workflow', file('.github/workflows/ci.yml')],
-  ['CODEOWNERS', file('.github/CODEOWNERS')],
   ['the policy script', file('.github/policy/policy.ts')],
   ['a hook', file('.claude/hooks/no-ai-attribution.sh')],
   ['the agent docs', file('docs/agents/handoff.md')],

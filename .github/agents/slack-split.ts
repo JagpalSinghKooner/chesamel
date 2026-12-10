@@ -12,7 +12,7 @@
 // Public record (ADR-0016 decision 2): every ticket carries the first name
 // only, the first message word for word and the channel first posted in.
 
-import { BOT, IN_PROGRESS, NEEDS_HUMAN, SLACK_REQUEST } from './engine.ts';
+import { AWAITING_PM, BOT, IN_PROGRESS, NEEDS_HUMAN, SLACK_REQUEST } from './engine.ts';
 import { parseRequest, type RequestRecord } from './slack-intake.ts';
 import { ghSafe, parseState, slackSafe, type IntakeState } from './slack-summary.ts';
 
@@ -188,8 +188,11 @@ export interface LateChild {
   labels: string[];
 }
 
-/** Started (decision 13's labels, as cancelPlan; cancelPlan also counts an open pull request, #933): a Role holds its slot (`in-progress`) or ran and stopped (`needs-human`). */
-const started = (c: LateChild) => c.labels.includes(IN_PROGRESS) || c.labels.includes(NEEDS_HUMAN);
+/**
+ * Started (decision 13's labels, as cancelPlan; cancelPlan also counts an open pull request, #933): a Role holds its slot
+ * (`in-progress`), ran and stopped (`needs-human`), or (#1225) gave its slot back while its pull request waits for the Project Manager (`awaiting-pm`).
+ */
+const started = (c: LateChild) => c.labels.includes(IN_PROGRESS) || c.labels.includes(NEEDS_HUMAN) || c.labels.includes(AWAITING_PM);
 
 /**
  * #924 (decision 23): what the split of a confirmed late change does with the

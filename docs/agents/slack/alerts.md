@@ -18,6 +18,8 @@ GitHub stays the record and its @mentions carry on. Each alert is one top-level 
 
 The message text is built by `consolidationAlertItem()` and `pmItemMessage()` in `.github/agents/slack-pm.ts`.
 
+Security events (a merge changing the system's own files, a settings change, a resume, a burst of failed Slack signature checks) post there too, as listed in [security-events.md](security-events.md) (#1170).
+
 ## Rules
 
 - **One message per event.** The Alert job runs once per Consolidation run, in its own `consolidation-alert` concurrency group, and posts once after its GitHub write. A `consolidation-failed` issue's `needs-human` label is skipped by the `web-pm` job (`labelItem()`, `CONSOLIDATION_FAILED`), so its opening is never posted twice.
