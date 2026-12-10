@@ -105,3 +105,11 @@ Before you write the handoff and `## Follow-ups`, read every comment on your tic
 
 From: [2026-12-09-review-send-back-1093-pr1104-r6255873565](diary/2026-12-09-review-send-back-1093-pr1104-r6255873565.md) (Consolidation 2026-12-09).
 <!-- /lesson -->
+
+<!-- lesson 2026-12-10 L1 -->
+### Never leave a difference for an approval wait
+
+Content, colours, interactions and structure must match live exactly (ADR-0015). A file that waits for an approval is never a reason to leave a colour or content difference as a deviation, a register row or a follow-up. Before you write that a change is held back because a file is on the Project Manager's list, check `PM_ONLY_PATHS` in `.github/policy/policy.ts`. Design tokens such as `src/styles/theme.css` only wait for a green Agent review. Build the exact value in this pull request, with a test.
+
+From: [2026-12-09-review-send-back-1138-pr1191-r6268849936](diary/2026-12-09-review-send-back-1138-pr1191-r6268849936.md) (Consolidation 2026-12-10).
+<!-- /lesson -->
