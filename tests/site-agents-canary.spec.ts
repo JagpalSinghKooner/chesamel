@@ -223,7 +223,8 @@ test.describe('role-developer.yml in mode canary', () => {
     expect(c.permissions).toEqual({});
     expect(mintPermissions(c)).toEqual(['permission-checks']);
     expect(c.steps.find((s) => s.id === 'token')!.with!['permission-checks']).toBe('write');
-    expect(c.steps.find((s) => s.run?.includes('canary-record.ts'))!.env).toMatchObject({ SHA: '${{ needs.work.outputs.canary_sha }}', CAP: '${{ needs.work.outputs.cap }}' });
+    // A work job that died before the canary's prompt step still records its failure, on the run's own commit.
+    expect(c.steps.find((s) => s.run?.includes('canary-record.ts'))!.env).toMatchObject({ SHA: '${{ needs.work.outputs.canary_sha || github.sha }}', CAP: '${{ needs.work.outputs.cap }}' });
     expect(w.jobs['usage-limit'].needs).toEqual(['report', 'canary']);
   });
 });
@@ -255,6 +256,7 @@ test.describe('review.yml with canary: true', () => {
     expect(c.if).toBe('always() && inputs.canary');
     expect(c.permissions).toEqual({ actions: 'read' });
     expect(mintPermissions(c)).toEqual(['permission-checks']);
+    expect(c.steps.find((s) => s.id === 'record')!.env).toMatchObject({ SHA: '${{ needs.review.outputs.canary_sha || github.sha }}' });
     expect(w.jobs['usage-limit'].needs).toEqual(['verdict', 'canary']);
   });
 });

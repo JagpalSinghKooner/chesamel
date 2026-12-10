@@ -626,7 +626,7 @@ jobs:
         run: node .github/agents/canary-record.ts
         env:
           GITHUB_TOKEN: ${{ steps.token.outputs.token }}
-          SHA: ${{ needs.work.outputs.canary_sha }}
+          SHA: ${{ needs.work.outputs.canary_sha || github.sha }}
           OUTCOME: ${{ needs.work.outputs.outcome }}
           CAP: ${{ needs.work.outputs.cap }}
           SUMMARY: ${{ needs.work.outputs.summary }}
