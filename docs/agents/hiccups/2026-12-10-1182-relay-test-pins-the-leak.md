@@ -1,7 +1,7 @@
 ---
 date: 2026-12-10
 ticket: 1182
-cost: one existing test left red, for the Project Manager to change
+cost: one existing test left red until the Project Manager allowed changing it
 followUp: none
 ---
 
@@ -11,4 +11,4 @@ Taking the message out of the `slack` job's run summary (`slackSummary()` in `.g
 
 ## Workaround
 
-The new `tests/site-agents-slack-summary-no-words.spec.ts` checks the opposite. The old test has to be deleted, or turned into a check that the summary holds no words, in the same pull request before it can go green.
+The new `tests/site-agents-slack-summary-no-words.spec.ts` checks the opposite. With the Project Manager's approval of 10 Dec 2026, the old test was turned, in the same pull request, into a check that the summary holds no words and no fence.
