@@ -118,8 +118,8 @@ jobs:
   # gate's one re-run, Q7) had a flaky test. This job opens one role:developer
   # ticket per test that failed there, or comments on the open one. The job's
   # own token reads the attempts, jobs and annotations; chesamel-bot's opens
-  # the ticket and adds `ready-for-agent` last, so the forwarder starts it.
-  # Rules in flaky-rules.ts.
+  # the ticket with `needs-triage`, never `ready-for-agent`, so CI's text
+  # starts nothing by itself (#1177). Rules in flaky-rules.ts.
   flaky:
     name: Flaky tests
     # Only this repository's own code: a fork's test names and errors never
