@@ -145,9 +145,11 @@ async function open(
 
 /**
  * #158: tells each open related ticket what the request covers, with one
- * comment and nothing else. A closed, missing or otherwise ineligible ticket is
- * skipped and named in the request's comment. A marker keeps a re-run from
- * posting the same comment twice.
+ * comment and nothing else. #1177: only an open sub-issue of this request
+ * opened in an earlier round (`children`, read before this run opened any);
+ * anything else (this run's tickets, the request, a ticket outside it, a
+ * closed or missing one) is skipped and named in the request's comment. A
+ * marker keeps a re-run from posting the same comment twice.
  */
 async function tellRelated(related: Related[], children: number[], opened: number[]) {
   const told: number[] = [];
@@ -159,7 +161,7 @@ async function tellRelated(related: Related[], children: number[], opened: numbe
     } catch (e) {
       if (!(e instanceof HttpError) || ![404, 410].includes(e.status)) throw e;
     }
-    const why = relatedSkip(issue, ticket, [...children, ...opened]);
+    const why = relatedSkip(issue, ticket, children, opened);
     if (why) {
       skipped.push({ ticket: r.ticket, why });
       continue;

@@ -153,6 +153,21 @@ test.describe("chesamel-records' own posts are scrubbed (slack-records.ts)", () 
     await openRequest('Slack request: plain', plain, { token: 'x', repo: 'o/r', fetch: fake(sent) });
     expect(JSON.parse(sent[1].body).body).toBe(plain);
   });
+
+  test('an undo ticket copying a pull request title that carries a token is redacted, its marker kept', async () => {
+    const { openUndoTicket } = await import('../.github/agents/slack-records');
+    const { undoTicket } = await import('../.github/agents/slack-undo');
+    const { undoOf } = await import('../.github/agents/slack-undo-mark');
+    const t = TOKENS['GitHub App installation token (ghs_)'];
+    const u = undoTicket({ pr: 12, sha: SHA, thread: '1700000000.000100', title: `Add the key ${t}`, ticket: 11, request: null, by: 'Sam' });
+    const sent: Sent[] = [];
+    await openUndoTicket({ ...u, labels: ['role:developer'] }, { user: 'U0123ABC', action: null }, { token: 'x', repo: 'o/r', run: RUN, fetch: fake(sent) });
+    const issue = JSON.parse(sent[0].body);
+    expect(issue.title).toContain('[redacted]');
+    expect(undoOf(issue.body)).toEqual({ pr: 12, sha: SHA, thread: '1700000000.000100' });
+    expect(issue.labels).toEqual(['role:developer']);
+    expect(sent[0].body).not.toContain(t);
+  });
 });
 
 test.describe('every post to Slack is scrubbed (slack.ts)', () => {

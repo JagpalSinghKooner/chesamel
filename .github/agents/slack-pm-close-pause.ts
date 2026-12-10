@@ -6,6 +6,7 @@
 // only, as before.
 
 import { BOT, PAUSED, PRODUCTION_RED, toPayload } from './engine.ts';
+import { RECORDS_LOGIN } from './slack-approved.ts';
 import { ghSafe } from './slack-summary.ts';
 import { CONSOLIDATION_FAILED, type PmItemKind } from './slack-pm.ts';
 
@@ -64,6 +65,67 @@ export const PAUSE_REPLY = {
   resumed: (ns: number[]) => `Resumed: closed ${ns.map((n) => `#${n}`).join(', ')}. Restarts that waited run now, then new tickets start.`,
   notPaused: 'Not paused, so there is nothing to resume.',
 } as const;
+
+// ---------------------------------------------------------------- the press's record (#1249)
+//
+// #1249 (#1199 part 3, ADR-0019 decision 2 as narrowed on #1131): each
+// "pause", "resume" and "close" press leaves a record on the issue it acts on,
+// written with chesamel-records' token (slack-records.ts postRecord, which
+// adds the run and press line, #1179), so a reader (#1240: pause.yml and the
+// dispatcher's resume) can tell the Project Manager's press from any
+// chesamel-bot close. chesamel-bot still opens and closes the issues; only the
+// record is chesamel-records'. Its first line names the press and the issue:
+//
+//   <!-- slack-pm-press: resume #150 -->
+//   Resumed from Slack by <first name>.
+
+/** The three #web-pm presses that leave a record. */
+export const PM_PRESSES = ['pause', 'resume', 'close'] as const;
+export type PmPress = (typeof PM_PRESSES)[number];
+
+/** The record's first line, for one press on one issue (slack-records.ts RECORD_MARKS holds its prefix). */
+export const pmPressMark = (press: PmPress, issue: number) => `<!-- slack-pm-press: ${press} #${issue} -->`;
+
+const PRESS_WORDS: Record<PmPress, (name: string) => string> = {
+  pause: (name) => `Paused from Slack by ${name}.`,
+  resume: (name) => `Resumed from Slack by ${name}.`,
+  close: closedInSlack,
+};
+const PRESS_WHY: Record<PmPress, string> = {
+  pause: 'With "pause" in #web-pm, which opened this issue.',
+  resume: 'With "resume" in #web-pm, which closes this issue next.',
+  close: 'With "close" in this alert\'s thread in #web-pm, which closes this issue next.',
+};
+
+/** A name on the record's second line: ghSafe() (no `<`, no @mention) and never an HTML comment's end either. */
+const recordName = (name: string) => ghSafe(name).replace(/-->/g, '--&gt;').slice(0, 60);
+
+/** The record of one press, posted on `issue` with chesamel-records' token (slack-records.ts postRecord). */
+export function pmPressRecord(o: { press: PmPress; issue: number; name: string }): string {
+  if (!PM_PRESSES.includes(o.press)) throw new Error(`not a #web-pm press: ${JSON.stringify(o.press)}`);
+  if (!Number.isInteger(o.issue) || o.issue < 1) throw new Error(`bad issue number for a press record: ${JSON.stringify(o.issue)}`);
+  const who = PRESS_WORDS[o.press](recordName(o.name));
+  return [pmPressMark(o.press, o.issue), who, '', `${PRESS_WHY[o.press]} Recorded by chesamel-records (ADR-0019 decision 2, #1249).`].join('\n');
+}
+
+/**
+ * Who made `press` on `issue`, from the issue's comments: the first name and
+ * time of chesamel-records' newest record whose first line is that press's
+ * marker for that issue, or null. A copy posted by chesamel-bot, or anyone but
+ * chesamel-records, never counts; nor does a record for another press or issue.
+ */
+export function pmPressBy(
+  comments: { user: { login: string } | null; body: string | null; created_at?: string }[],
+  press: PmPress,
+  issue: number,
+): { name: string; at: string | null } | null {
+  const mark = pmPressMark(press, issue);
+  const last = comments.filter((c) => c.user?.login === RECORDS_LOGIN && (c.body ?? '').replace(/\r\n/g, '\n').split('\n')[0] === mark).at(-1);
+  if (!last) return null;
+  const line = (last.body ?? '').replace(/\r\n/g, '\n').split('\n')[1] ?? '';
+  const name = line.match(/^(?:Paused from Slack|Resumed from Slack|Closed in Slack) by (.+)\.$/)?.[1]?.trim() || 'the Project Manager';
+  return { name, at: last.created_at ?? null };
+}
 
 /**
  * Whether the forwarder carries a resume for chesamel-bot's close of this
