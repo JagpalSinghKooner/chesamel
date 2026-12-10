@@ -184,7 +184,10 @@ test.describe('the pause switch (#595)', () => {
   test('closing a paused issue or taking its label off resumes; anyone else changes nothing', () => {
     const issue = { number: 7, labels: [{ name: 'paused' }] };
     expect(toPayload('issues', { action: 'closed', sender: { login: PM }, issue })).toMatchObject({ kind: 'resume', ticket: null });
-    expect(toPayload('issues', { action: 'unlabeled', sender: { login: BOT }, label: { name: 'paused' }, issue: { number: 7, labels: [] } })).toMatchObject({ kind: 'resume' });
+    expect(toPayload('issues', { action: 'unlabeled', sender: { login: PM }, label: { name: 'paused' }, issue: { number: 7, labels: [] } })).toMatchObject({ kind: 'resume' });
+    // #1163: chesamel-bot's close or unlabel isn't forwarded; its #web-pm resume sends `resume` itself.
+    expect(toPayload('issues', { action: 'unlabeled', sender: { login: BOT }, label: { name: 'paused' }, issue: { number: 7, labels: [] } })).toBeNull();
+    expect(toPayload('issues', { action: 'closed', sender: { login: BOT }, issue })).toBeNull();
     expect(toPayload('issues', { action: 'closed', sender: { login: 'someone' }, issue })).toBeNull();
     expect(toPayload('issues', { action: 'closed', sender: { login: PM }, issue: { number: 8, labels: [] } })).toBeNull();
     expect(toPayload('issues', { action: 'labeled', sender: { login: PM }, label: { name: 'paused' }, issue })).toBeNull();
@@ -237,6 +240,12 @@ globalThis.fetch = async (input, init = {}) => {
     { user: { login: 'chesamel-bot[bot]' }, created_at: '2026-12-06T09:00:00Z', body: 'a question' },
     { user: { login: 'github-actions[bot]' }, created_at: '2026-12-06T10:00:00Z', body: '${PAUSED_RESTART_MARK}' },
   ]);
+  // #1163: the Project Manager's own comment and label events, which a restart is checked against.
+  if (method === 'GET' && path === '/issues/comments/1') return json({ user: { login: 'JagpalSinghKooner' }, issue_url: 'https://api.github.com/repos/owner/repo/issues/' + n, created_at: '2026-12-06T09:30:00Z' });
+  if (method === 'GET' && path.startsWith('/issues/' + n + '/events')) return json([
+    { event: 'labeled', label: { name: human ? 'needs-human' : 'needs-info' }, actor: { login: 'chesamel-bot[bot]' }, created_at: '2026-12-06T08:00:00Z' },
+    ...(human ? [{ event: 'unlabeled', label: { name: 'needs-human' }, actor: { login: 'JagpalSinghKooner' }, created_at: '2026-12-06T09:30:00Z' }] : []),
+  ]);
   if (method === 'GET' && path === '/issues/' + n) return json(ticket);
   if (method === 'GET' && path.startsWith('/issues/' + n + '/sub_issues')) return json([]);
   if (method === 'GET' && path.startsWith('/issues?state=open&labels=agent-pr')) return json(human ? [{ number: 90, pull_request: {} }] : []);
@@ -246,7 +255,9 @@ globalThis.fetch = async (input, init = {}) => {
   return json({ message: 'not in the fake: ' + method + ' ' + path }, 404);
 };
 `;
-  const runDispatch = (payload: object, isPaused: boolean, fakeCase = 'info') => {
+  // #1163: the sender GitHub names; a restart comes through the forwarder's job token, and these resumes are #web-pm's, sent by chesamel-bot.
+  const runDispatch = (payload: { kind: string; [k: string]: unknown }, isPaused: boolean, fakeCase = 'info') => {
+    const sender = payload.kind === 'resume' ? BOT : 'github-actions[bot]';
     const dir = mkdtempSync(join(tmpdir(), 'dispatcher-paused-'));
     try {
       const fake = join(dir, 'fake.mjs');
@@ -254,7 +265,7 @@ globalThis.fetch = async (input, init = {}) => {
       const event = join(dir, 'event.json');
       writeFileSync(fake, FAKE);
       writeFileSync(log, '');
-      writeFileSync(event, JSON.stringify({ client_payload: payload }));
+      writeFileSync(event, JSON.stringify({ client_payload: payload, sender: { login: sender } }));
       execFileSync(process.execPath, ['--import', pathToFileURL(fake).href, '.github/agents/dispatch.ts'], {
         encoding: 'utf8',
         env: { ...process.env, STEP: 'event', DRY_RUN: '', GITHUB_TOKEN: 'fake', GITHUB_REPOSITORY: 'owner/repo', GITHUB_EVENT_PATH: event, GITHUB_STEP_SUMMARY: '', FAKE_LOG: log, FAKE_PAUSED: isPaused ? '1' : '', FAKE_CASE: fakeCase },
@@ -271,7 +282,7 @@ globalThis.fetch = async (input, init = {}) => {
   };
 
   test("while paused, the Project Manager's restart only comments that it waits", () => {
-    expect(runDispatch({ kind: 'restart', ticket: 85, actor: PM, message: 'answer' }, true)).toEqual(['POST /issues/85/comments', 'POST /issues/85/labels']);
+    expect(runDispatch({ kind: 'restart', ticket: 85, actor: PM, message: 'https://github.com/owner/repo/issues/85#issuecomment-1' }, true)).toEqual(['POST /issues/85/comments', 'POST /issues/85/labels']);
   });
 
   test('a restart made by taking needs-human off while paused waits under restart-waiting, and resume runs its fix round', () => {

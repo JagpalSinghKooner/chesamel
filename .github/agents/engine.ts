@@ -211,9 +211,11 @@ export function toPayload(eventName: string, event: GitHubEvent, actor?: string)
       if (event.action === 'unlabeled' && event.label?.name === NEEDS_HUMAN && sender === PROJECT_MANAGER) {
         return { kind: 'restart', ticket: issue.number, actor: sender, message: `${NEEDS_HUMAN} removed from #${issue.number}` };
       }
-      // #632: the pause switch is off again, closed or unlabelled.
+      // #632: the pause switch is off again, closed or unlabelled. #1163: only the
+      // Project Manager's own close or unlabel, which the dispatcher reads again
+      // (dispatch-sender.ts); the #web-pm resume is sent by the slack job itself.
       const unpaused = (event.action === 'unlabeled' && event.label?.name === PAUSED) || (event.action === 'closed' && labelNames(issue).includes(PAUSED));
-      if (unpaused && isTrusted(sender)) return { kind: 'resume', ticket: null, actor: sender, message: `#${issue.number} no longer pauses the queue` };
+      if (unpaused && sender === PROJECT_MANAGER) return { kind: 'resume', ticket: null, actor: sender, message: `#${issue.number} no longer pauses the queue` };
       return null;
     }
     case 'issue_comment': {
@@ -246,7 +248,12 @@ export function toPayload(eventName: string, event: GitHubEvent, actor?: string)
   }
 }
 
-/** The dispatcher checks the payload's actor again: it may come from a relay, not the forwarder. */
+/**
+ * The payload's own shape. Its actor is only what the sender wrote: who may
+ * send each kind is decided by GitHub's sender and, for `restart` and
+ * `resume`, the Project Manager's own event read again (#1163,
+ * dispatch-sender.ts). The actor checks below stay as a second, quiet filter.
+ */
 export function payloadProblem(p: Partial<Payload> | null | undefined): string | null {
   if (!p || typeof p !== 'object') return 'no payload';
   if (!KINDS.includes(p.kind as Kind)) return `unknown kind ${JSON.stringify(p.kind)}`;

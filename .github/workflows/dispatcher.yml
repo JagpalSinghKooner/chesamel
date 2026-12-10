@@ -2,8 +2,17 @@ name: Site Agents dispatcher
 
 # The one entry point (#17 item 2, ADR-0009 decision 12): it listens only to
 # repository_dispatch, with client_payload { kind, ticket, actor, message }
-# (docs/agents/handoff.md). A plain script, no model call. It checks the
-# payload's actor again, since a relay may call it directly.
+# (docs/agents/handoff.md). A plain script, no model call.
+#
+# #1163 (ADR-0019 decision 6): it believes GitHub, not the payload. Every
+# non-Slack job acts only for a sender (github.event.sender.login) on one
+# list: the Project Manager, chesamel-bot and github-actions (a job token's
+# dispatch, the forwarder's included). after-merge and slack-due check it in
+# their `if`; event and fill run dispatch.ts, which checks it, and which
+# accepts a `restart` (or a `resume` chesamel-bot didn't send) only once it
+# has read the Project Manager's own comment, label or close again from
+# GitHub (dispatch-sender.ts). A refusal fails that step loudly in the run
+# summary and does nothing else. The payload's actor is never trusted.
 #
 # - after-merge (kind `merged`): posts the handoff, closes the ticket and a
 #   finished split parent, as chesamel-bot, then labels `stale` every open
@@ -71,7 +80,7 @@ jobs:
     if: >-
       github.event.client_payload.kind == 'merged' &&
       github.event.sender.login != 'chesamel-slack[bot]' &&
-      contains(fromJSON('["JagpalSinghKooner","chesamel-bot[bot]"]'), github.event.client_payload.actor)
+      contains(fromJSON('["JagpalSinghKooner","chesamel-bot[bot]","github-actions[bot]"]'), github.event.sender.login)
     runs-on: ubuntu-latest
     timeout-minutes: 70
     environment: agents
@@ -197,7 +206,7 @@ jobs:
 
   slack-due:
     name: Slack reminders and closing
-    if: github.event.sender.login != 'chesamel-slack[bot]'
+    if: contains(fromJSON('["JagpalSinghKooner","chesamel-bot[bot]","github-actions[bot]"]'), github.event.sender.login)
     concurrency:
       group: slack-due
       cancel-in-progress: false

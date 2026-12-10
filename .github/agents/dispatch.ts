@@ -8,6 +8,9 @@
 //   (#24), a `rebase` run for a branch behind main's redirects (#221), conflicted agent and chesamel-bot pull requests after a merge, #1008). Outside the
 //   concurrency group, since GitHub keeps only one pending run per group and
 //   would drop an event.
+// Both first check GitHub's sender (#1163, dispatch-sender.ts): a payload's
+// actor is never trusted, and a refusal fails the step and does nothing else.
+//
 // - STEP=fill: fills free slots from the frontier. In the `dispatcher` group,
 //   one at a time, so two events never start the same ticket. It reads all
 //   state afresh, so a pending fill GitHub replaces loses nothing.
@@ -53,10 +56,13 @@ import { readHold, type Hold } from '../policy/hold.ts';
 import { CHAIN_MARK, chainComment, chainProblem, isSlackParent } from '../policy/slack-chain.ts';
 import { planInChain } from './slack-chain-start.ts';
 import { clashCandidate, clashRebase, type ClashPull } from './clash-rules.ts';
+import { commentProblem, proofNeeded, resumeProblem, senderProblem, unlabelProblem, type IssueEvent } from './dispatch-sender.ts';
 
 const dryRun = !!process.env.DRY_RUN;
-const event = JSON.parse(readFileSync(process.env.GITHUB_EVENT_PATH ?? '', 'utf8')) as { client_payload?: Payload };
+const event = JSON.parse(readFileSync(process.env.GITHUB_EVENT_PATH ?? '', 'utf8')) as { client_payload?: Payload; sender?: { login?: string } };
 const payload = event.client_payload ?? null;
+// #1163: who GitHub says sent the repository_dispatch, never the payload's actor.
+const sender = event.sender?.login ?? '';
 const log: string[] = [];
 const say = (line: string) => {
   console.log(line);
@@ -427,6 +433,41 @@ async function fill(workflows: Set<string>, preferred: number | null) {
   }
 }
 
+/** A 404 is "not on GitHub" (null); any other error fails the run, so nothing acts unchecked. */
+const orNull = <T>(e: HttpError): T | null => {
+  if (e.status === 404) return null;
+  throw e;
+};
+
+/**
+ * #1163 (ADR-0019 decision 6): why GitHub's sender may not cause this payload,
+ * or null. For `restart`, and a `resume` not sent by chesamel-bot's #web-pm
+ * resume, the Project Manager's own event is read again from GitHub.
+ */
+async function refusal(p: Payload): Promise<string | null> {
+  const bad = senderProblem(p.kind, sender);
+  if (bad) return bad;
+  const need = proofNeeded(p, sender);
+  const events = (n: number) => all<IssueEvent>(`/issues/${n}/events`, 5000);
+  switch (need.read) {
+    case 'none':
+      return null;
+    case 'impossible':
+      return need.problem;
+    case 'comment': {
+      type Comment = { user: { login: string } | null; issue_url: string; created_at: string };
+      const comment = await api<Comment>(`/issues/comments/${need.comment}`).catch((e: HttpError) => orNull<Comment>(e));
+      return commentProblem(comment, need.ticket, await events(need.ticket));
+    }
+    case 'unlabel':
+      return unlabelProblem(need.ticket, await events(need.ticket));
+    case 'resume': {
+      const issue = await api<Issue>(`/issues/${need.issue}`).catch((e: HttpError) => orNull<Issue>(e));
+      return resumeProblem(issue, issue ? await events(need.issue) : []);
+    }
+  }
+}
+
 async function main() {
   const problem = payloadProblem(payload);
   if (problem) {
@@ -434,7 +475,15 @@ async function main() {
     return;
   }
   const p = payload!;
-  say(`Payload: ${JSON.stringify(p)}`);
+  // #1163: a refused dispatch fails loudly in the run summary and does nothing else.
+  const refused = await refusal(p);
+  if (refused) {
+    say(`Refused (#1163): ${p.kind} sent by ${sender || 'nobody'}, payload actor ${JSON.stringify(p.actor)}: ${refused}`);
+    console.log(`::error::Refused (#1163): ${refused}`);
+    process.exitCode = 1;
+    return;
+  }
+  say(`Payload: ${JSON.stringify(p)} (sent by ${sender})`);
   const workflows = await roleWorkflows();
   if (process.env.STEP === 'event') {
     if (p.kind === 'restart') await restart(p.ticket!, workflows);

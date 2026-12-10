@@ -8,9 +8,11 @@
 //   chesamel-bot's, the close fires production-hold.yml as any close does, so
 //   the hold follows productionHold() (#218) unchanged.
 // - "pause" opens one `paused` issue unless one is open (engine.ts pausedBy()).
-// - "resume" closes every open `paused` issue. The forwarder turns
-//   chesamel-bot's close into kind `resume`; when its rule wouldn't
-//   (forwardsResume()), this job sends `resume` itself.
+// - "resume" closes every open `paused` issue. When the forwarder's rule
+//   wouldn't turn chesamel-bot's close into kind `resume` (forwardsResume()),
+//   this job sends `resume` itself. Since #1163 it never does (it forwards
+//   only the Project Manager's own close), so this job always sends it, and
+//   the dispatcher accepts it by GitHub's real sender, chesamel-bot.
 
 import { BOT, PAUSED, pausedBy } from './engine.ts';
 import { HttpError, all, api, dispatch, labels, post, type Issue } from './github.ts';
@@ -71,7 +73,7 @@ export const PAUSE_COMMANDS: PmCommand[] = [
       let last: Issue | null = null;
       for (const i of open) last = await post<Issue>(`/issues/${i.number}`, { state: 'closed', state_reason: 'completed' }, 'PATCH');
       const ns = open.map((i) => i.number);
-      // The forwarder sends one `resume` per close of a `paused` issue (one, unless a second was opened by hand on GitHub); the dispatcher reads GitHub afresh, so the last close is the one checked. If the forwarder's rule drops it, send it here.
+      // If the forwarder's rule drops chesamel-bot's close (since #1163 it always does), send `resume` here, once.
       const own = !forwardsResume({ number: last?.number ?? ns.at(-1)!, labels: last?.labels ?? [], user: last?.user ?? undefined });
       if (own) await dispatch({ kind: 'resume', ticket: null, actor: BOT, message: `${ns.map((n) => `#${n}`).join(', ')} closed from #web-pm (#1047)` });
       await ctx.say(PAUSE_REPLY.resumed(ns));

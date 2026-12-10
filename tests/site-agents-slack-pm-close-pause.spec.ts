@@ -69,7 +69,8 @@ test.describe('the words (#1047)', () => {
   });
 
   test("forwardsResume reads the forwarder's own rule on chesamel-bot's close", () => {
-    expect(forwardsResume({ number: 60, labels: [{ name: PAUSED }], user: { login: BOT } })).toBe(true);
+    // #1163: the forwarder carries only the Project Manager's own close, so the slack job always sends its resume.
+    expect(forwardsResume({ number: 60, labels: [{ name: PAUSED }], user: { login: BOT } })).toBe(false);
     expect(forwardsResume({ number: 60, labels: [], user: { login: BOT } })).toBe(false);
   });
 });
@@ -233,7 +234,7 @@ test.describe('slack-receive.ts: "pause" and "resume" (#1047)', () => {
     expect(said(r.calls)).toEqual([PAUSE_REPLY.already(150)]);
   });
 
-  test("\"resume\" closes every open paused issue; the forwarder's resume carries it, so none is sent twice", () => {
+  test('"resume" closes every open paused issue and sends one resume itself, since the forwarder never carries chesamel-bot\'s close (#1163)', () => {
     const r = receive({ user: PM, text: 'resume!', reply: false }, [
       openPaused([issue(160, [PAUSED]), issue(150, [PAUSED])]),
       { match: '/issues/150', method: 'PATCH', body: issue(150, [PAUSED], { state: 'closed' }) },
@@ -241,8 +242,9 @@ test.describe('slack-receive.ts: "pause" and "resume" (#1047)', () => {
     ]);
     expect(r.status, r.out).toBe(0);
     const w = writes(r.calls);
-    expect(w.map((c) => `${c.method} ${path(c)}`)).toEqual(['PATCH /issues/150', 'PATCH /issues/160']);
-    for (const c of w) expect(JSON.parse(c.body)).toEqual({ state: 'closed', state_reason: 'completed' });
+    expect(w.map((c) => `${c.method} ${path(c)}`)).toEqual(['PATCH /issues/150', 'PATCH /issues/160', 'POST /dispatches']);
+    for (const c of w.slice(0, 2)) expect(JSON.parse(c.body)).toEqual({ state: 'closed', state_reason: 'completed' });
+    expect(JSON.parse(w[2].body).client_payload).toMatchObject({ kind: 'resume', ticket: null, actor: BOT });
     expect(said(r.calls)).toEqual([PAUSE_REPLY.resumed([150, 160])]);
   });
 
