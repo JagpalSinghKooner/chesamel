@@ -132,6 +132,8 @@ Tickets are run by Site Agents on GitHub Actions (`anthropics/claude-code-action
 
 **Role scope:** each Role's files and content-file fields are listed in `site-agents/scopes.json` (a rule path), and the `Policy check` makes a change outside its ticket's Role wait for a green `Agent review` or the Project Manager (#95, #430). It reads the ticket from the pull request's `Ticket: #<n>` line or `<n>-slug` branch, takes its one `role:` label, and compares the changed files, and each changed frontmatter field and the body of a `src/content/**/*.md` file, against `scopes.json` on `main`. A field on no list waits for every Role.
 
+**Incidents** (#1166, ADR-0019 decision 11): to stop a leak or a misbehaving agent, the Project Manager follows [the incident runbook](docs/agents/incident.md), in order, mostly from a phone; it lists every key and App with its revoke step (`tests/site-agents-incident.spec.ts`).
+
 **The repo is public:** nothing confidential (client details, prices, employee data) goes in tickets, comments or code.
 
 The overnight-lane coordinator (a chat running tickets in parallel worktrees and merging them) is retired.
