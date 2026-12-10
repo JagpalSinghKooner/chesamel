@@ -1,11 +1,11 @@
 // review.yml's `flaky` job (#794): after a CI attempt that passed, reads
 // whether the attempt before it failed and, if so, which tests failed there
 // (Playwright's GitHub annotations on the failed jobs), then opens one
-// `role:developer` ticket per test, `ready-for-agent` added last, or comments
-// on the open one. Rules in flaky-rules.ts.
+// `role:developer` ticket per test, labelled `needs-triage` so it starts
+// nothing by itself (#1177), or comments on the open one. Rules in
+// flaky-rules.ts.
 //
-// GITHUB_TOKEN is chesamel-bot's (Issues write), since `ready-for-agent`
-// starts an agent only when chesamel-bot adds it (apps.ts). JOB_TOKEN is the
+// GITHUB_TOKEN is chesamel-bot's (Issues write), as apps.ts maps it. JOB_TOKEN is the
 // job's own (actions: read, checks: read), for the run's attempts, jobs and
 // annotations, which chesamel-bot's token doesn't read.
 
@@ -67,8 +67,7 @@ async function main() {
       continue;
     }
     const created = await post<Issue>('/issues', { title: a.title, body: a.body, labels: a.labels });
-    await post(`/issues/${created.number}/labels`, { labels: [a.last] });
-    say(`\`${a.key}\` flaked: opened #${created.number}`);
+    say(`\`${a.key}\` flaked: opened #${created.number}, waiting for triage`);
   }
 }
 

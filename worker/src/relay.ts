@@ -29,6 +29,9 @@
 //      chesamel-slack key or a changed Worker can't fake a message or a press.
 //  10. #1179: each signed request is logged to Workers Logs by its ids only (pressLog()),
 //      never its words, a file or a button's value; every other log line names no words either.
+//
+// #1295: Cloudflare's timer also calls scheduled() every 30 minutes, which sends kind `health`
+// with chesamel-slack's token, starting the dispatcher's no-model watchdog check.
 
 import { appJwt } from './github-app.ts';
 
@@ -482,6 +485,39 @@ export async function noteBadSignature(env: Env, deps: Deps): Promise<string> {
   } catch (err) {
     return `bad signature count failed: ${(err as Error).message}`;
   }
+}
+
+// ---- The watchdog's timer (#1295, ADR-0020) ----
+
+/** The Cloudflare cron trigger in wrangler.toml's [triggers]: every 30 minutes. */
+export const HEALTH_CRON = '*/30 * * * *';
+/** The kind the dispatcher's `health` job runs on (.github/agents/health-rules.ts HEALTH_KIND). */
+export const HEALTH_KIND = 'health';
+
+/** The `repository_dispatch` body the timer sends: no Slack words, nothing the health job reads but its kind. */
+export function healthBody() {
+  return { event_type: EVENT_TYPE, client_payload: { kind: HEALTH_KIND, ticket: null, actor: SLACK_ACTOR, message: 'watchdog' } };
+}
+
+/**
+ * #1295: Cloudflare's timer (never GitHub's `schedule`, which drops most runs,
+ * #265) starts the dispatcher's no-model health check with chesamel-slack's
+ * token, as the relay sends its messages. A failure is logged, never thrown:
+ * the next tick tries again.
+ */
+export async function sendHealth(env: Env, deps: Deps): Promise<string> {
+  try {
+    const token = await installationToken(env, deps);
+    await github(deps, `/repos/${env.GITHUB_REPOSITORY}/dispatches`, `Bearer ${token}`, { method: 'POST', body: healthBody() });
+    return 'health: dispatched';
+  } catch (err) {
+    return `health: dispatch failed: ${(err as Error).message}`;
+  }
+}
+
+/** The Worker's `scheduled` handler: one health dispatch per tick, after Cloudflare's answer. */
+export function scheduled(_controller: { cron: string; scheduledTime: number }, env: Env, ctx: Ctx, deps: Deps): void {
+  ctx.waitUntil(sendHealth(env, deps).then(deps.log));
 }
 
 // ---- The Worker's fetch handler ----

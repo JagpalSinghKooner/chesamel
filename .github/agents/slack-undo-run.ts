@@ -1,7 +1,8 @@
 // Undo one live change from #web-pm (#970): the network side. The rules and
 // words are in slack-undo.ts. Three entry points:
 // - UNDO_BUTTONS and UNDO_THREAD_COMMANDS, registered in slack-pm-receive.ts
-//   (the `slack` job, chesamel-bot's token: Issues write);
+//   (the `slack` job): the undo ticket and its note with chesamel-records'
+//   token (RECORDS_TOKEN, #1248), `ready-for-agent` with chesamel-bot's;
 // - postLiveItem() and tellUndone(), called by slack-live.ts (production-check.yml's
 //   `live` job, chesamel-bot's token: Issues write).
 // A Slack error is a warning, never a failed run.
@@ -14,7 +15,8 @@ import { isSlackRequest } from './slack-approval.ts';
 import { PM_ACTION, parseApproveValue, pmChannelOf, postPmItem } from './slack-pm.ts';
 import type { PmButton, PmCommand, PmContext, PmItemRef } from './slack-pm-receive.ts';
 import { UNDO_REPLY, isUndoCommand, liveItem, toldUndone, undoTicket, undoTicketOf, undoTicketRecord, undoneRecord } from './slack-undo.ts';
-import { undoOf } from '../policy/slack-undo.ts';
+import { trustedUndoOf } from './slack-undo-mark.ts';
+import { openUndoTicket, postRecord, pressOf } from './slack-records.ts';
 import { pmApprovedBy } from '../policy/slack-approved.ts';
 import type { PmItem } from './slack-pm.ts';
 import { HttpError, all, api, labels, post, repo, type Issue } from './github.ts';
@@ -43,7 +45,7 @@ async function undoLive(ctx: PmContext, pr: number, sha: string | null): Promise
     await ctx.say(UNDO_REPLY.moved(pr));
     return `#web-pm: Undo on #${pr}: merged as ${pull.merge_commit_sha.slice(0, 7)}, not ${sha.slice(0, 7)}, nothing opened`;
   }
-  const already = undoTicketOf(await all<Comment>(`/issues/${pr}/comments`, 1000), BOT);
+  const already = undoTicketOf(await all<Comment>(`/issues/${pr}/comments`, 1000));
   if (already) {
     await ctx.say(UNDO_REPLY.already(pr, already));
     return `#web-pm: Undo on #${pr}: already being undone in #${already}`;
@@ -57,9 +59,11 @@ async function undoLive(ctx: PmContext, pr: number, sha: string | null): Promise
   }
   const parent = await api<Issue>(`/issues/${ticket}/parent`).catch((e: HttpError) => notFound<Issue>(e));
   const t = undoTicket({ pr, sha: pull.merge_commit_sha, thread: ctx.here.thread, title: pull.title, ticket, request: parent?.number ?? null, by: ctx.person.name });
-  const opened = await post<{ number: number }>('/issues', { title: t.title, body: t.body, labels: roles });
-  // The record straight away, so a second press points here; `ready-for-agent` last.
-  await post(`/issues/${pr}/comments`, { body: undoTicketRecord({ ticket: opened.number, by: ctx.person.name }) });
+  // #1248: the ticket and its note are chesamel-records'; chesamel-bot adds `ready-for-agent` last.
+  const press = pressOf(ctx.p);
+  const opened = await openUndoTicket({ title: t.title, body: t.body, labels: roles }, press);
+  // The note straight away, so a second press points here.
+  await postRecord(pr, undoTicketRecord({ ticket: opened.number, by: ctx.person.name }), press);
   await post(`/issues/${opened.number}/labels`, { labels: [READY] });
   await ctx.say(UNDO_REPLY.started(pr, opened.number));
   return `#web-pm: Undo on #${pr} by ${ctx.person.name}: opened #${opened.number} (${roles[0]}) to revert ${pull.merge_commit_sha.slice(0, 7)}`;
@@ -113,7 +117,7 @@ async function requestThreadOf(pr: number): Promise<{ channel: string; thread: s
 
 /**
  * slack-live.ts: when the merged pull request is an undo's (its ticket,
- * chesamel-bot's, opens with the marker), tells "Undone, now live" once, the
+ * chesamel-records', opens with the marker, #1248), tells "Undone, now live" once, the
  * record written first: in the Undo thread in #web-pm, and in the Slack
  * request's thread when the undone change came from one (the Project Manager,
  * 8 Dec, on #970). Returns a summary line, or null when it is no undo.
@@ -122,7 +126,7 @@ export async function tellUndone(o: { pull: { number: number; body: string | nul
   const ticket = ticketOf(o.pull.body, o.pull.head.ref);
   if (!ticket) return null;
   const issue = await api<Issue>(`/issues/${ticket}`).catch((e: HttpError) => notFound<Issue>(e));
-  const undo = issue && issue.user?.login === BOT ? undoOf(issue.body) : null;
+  const undo = issue && !issue.pull_request ? trustedUndoOf({ author: issue.user?.login, body: issue.body }) : null;
   if (!undo) return null;
   if (toldUndone(await all<Comment>(`/issues/${o.pull.number}/comments`, 1000), BOT)) return null;
   // Read before the record, so a failed read leaves nothing told and the next passing check tries again.
@@ -144,14 +148,14 @@ export async function tellUndone(o: { pull: { number: number; body: string | nul
 
 /**
  * slack-pm-post.ts MODE=pr, after a green `Agent review`: an undo's pull
- * request (its ticket opens with the marker) is put to the Project Manager
+ * request (its ticket, chesamel-records', opens with the marker, #1248) is put to the Project Manager
  * with Approve on its head, on their list or not; the press counts for their
  * list too (#1046, ADR-0018 decision 3), and slack-pm-post.ts adds what it
  * touches there. Null when it is no undo; a reason when nothing is posted.
  */
 export async function undoWaiting(o: { n: number; ticket: number; title: string; sha: string }): Promise<PmItem | string | null> {
   const issue = await api<Issue>(`/issues/${o.ticket}`).catch((e: HttpError) => notFound<Issue>(e));
-  const undo = issue && !issue.pull_request ? undoOf(issue.body) : null;
+  const undo = issue && !issue.pull_request ? trustedUndoOf({ author: issue.user?.login, body: issue.body }) : null;
   if (!undo) return null;
   if (pmApprovedBy(await all<Comment>(`/issues/${o.n}/comments`, 1000), o.sha)) return `#${o.n}: the undo of #${undo.pr} is already approved in Slack on ${o.sha.slice(0, 7)}`;
   return { kind: 'pr-waiting', number: o.n, pr: true, title: o.title, repo, approveSha: o.sha };

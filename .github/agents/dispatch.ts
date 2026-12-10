@@ -21,7 +21,6 @@ import { appendFileSync, readFileSync } from 'node:fs';
 import {
   AGENT_PR,
   AWAITING_PM,
-  BOT,
   IN_PROGRESS,
   NEEDS_HUMAN,
   NEEDS_INFO,
@@ -30,6 +29,7 @@ import {
   READY,
   RESTART_WAITING,
   SLACK_REQUEST,
+  SLACK_REQUEST_AUTHOR,
   STALE,
   fixRoundTakesSlot,
   pausedBy,
@@ -119,7 +119,7 @@ async function restart(n: number, workflows: Set<string>) {
   say(`Restart #${n}: removed ${stops.join(', ') || 'nothing (already cleared)'}`);
   // #974: a Slack request whose last Needs changes went to the Project Manager put `needs-human` on its open pull
   // requests too; their restart takes it off them, so the extra round's fix run turns auto-merge back on (#577).
-  if (labels(issue).includes(SLACK_REQUEST) && issue.user?.login === BOT) {
+  if (labels(issue).includes(SLACK_REQUEST) && issue.user?.login === SLACK_REQUEST_AUTHOR) {
     const own = await all<{ user: { login: string } | null; body: string | null }>(`/issues/${n}/comments`, 1000);
     // #1131: the presses are chesamel-records' records; chesamel-bot's copies never count.
     if (restartReleasesPulls(own.filter((c) => c.user?.login === RECORDS_LOGIN).map((c) => c.body ?? ''))) {
@@ -187,13 +187,14 @@ async function rebase(n: number, workflows: Set<string>) {
 }
 
 /**
- * #920 (Q1 on #18): a `slack-request` chesamel-bot wrote counts only when its
+ * #920 (Q1 on #18): a `slack-request` counts only when chesamel-records opened
+ * it (#1247, SLACK_REQUEST_AUTHOR: chesamel-bot's starts no intake) and its
  * marker's Slack user is in people.json (main's, checked out with .github/policy).
  */
 function slackRequester(issue: Issue): boolean {
   if (!labels(issue).includes(SLACK_REQUEST)) return false;
   const people = parsePeople(readFileSync('.github/policy/people.json', 'utf8'));
-  return !!listedRequester({ author: issue.user?.login ?? '', labels: labels(issue), body: issue.body }, people, BOT);
+  return !!listedRequester({ author: issue.user?.login ?? '', labels: labels(issue), body: issue.body }, people, SLACK_REQUEST_AUTHOR);
 }
 
 /** What the Coordinator should do on this issue now (#79), from its sub-issues. */
@@ -235,7 +236,7 @@ async function request(n: number, workflows: Set<string>) {
   const issue = await api<Issue>(`/issues/${n}`);
   const mode = await coordinatorFor(issue);
   if (mode !== 'split' && mode !== 'intake')
-    return say(`#${n}: not started (it isn't an open change-request by the Project Manager, or a slack-request by ${BOT} for someone in people.json, without sub-issues)`);
+    return say(`#${n}: not started (it isn't an open change-request by the Project Manager, or a slack-request by ${SLACK_REQUEST_AUTHOR} for someone in people.json, without sub-issues)`);
   if (labels(issue).some((l) => l === NEEDS_INFO || l === NEEDS_HUMAN)) return say(`#${n}: waiting on the Project Manager`);
   await startCoordinator(n, mode, workflows);
 }
@@ -260,7 +261,7 @@ async function slackRestart(n: number, workflows: Set<string>) {
     return restart(n, workflows);
   }
   if ((await coordinatorFor(issue)) !== 'intake')
-    return say(`#${n}: not restarted (it isn't an open slack-request by ${BOT} for someone in people.json, without sub-issues, or with a later reply to judge or a late change, #924)`);
+    return say(`#${n}: not restarted (it isn't an open slack-request by ${SLACK_REQUEST_AUTHOR} for someone in people.json, without sub-issues, or with a later reply to judge or a late change, #924)`);
   if (labels(issue).includes(NEEDS_HUMAN)) return say(`#${n}: waiting on the Project Manager (${NEEDS_HUMAN})`);
   if (labels(issue).includes(NEEDS_INFO) && !dryRun) await removeLabel(n, NEEDS_INFO);
   say(`#${n}: the Requester answered in Slack, so its intake runs again (#921)`);
@@ -280,7 +281,7 @@ async function slackRoleTicket(issue: Issue): Promise<boolean> {
     if (e.status === 404) return null; // no parent
     throw e;
   });
-  return !!parent && parent.state === 'open' && parent.user?.login === BOT && labels(parent).includes(SLACK_REQUEST);
+  return !!parent && parent.state === 'open' && parent.user?.login === SLACK_REQUEST_AUTHOR && labels(parent).includes(SLACK_REQUEST);
 }
 
 /**
@@ -467,7 +468,7 @@ async function fill(workflows: Set<string>, preferred: number | null) {
   const flying = open.filter((i) => labels(i).includes(IN_PROGRESS));
   const awaiting = open.filter((i) => labels(i).includes(AWAITING_PM));
   const byNumber = new Map<number, Issue>([...ready, ...flying, ...awaiting].map((i) => [i.number, i]));
-  const tickets: Ticket[] = [...byNumber.values()].map((i) => ({ number: i.number, open: i.state === 'open', author: i.user?.login ?? '', labels: labels(i), openBlockers: [] }));
+  const tickets: Ticket[] = [...byNumber.values()].map((i) => ({ number: i.number, open: i.state === 'open', author: i.user?.login ?? '', body: i.body, labels: labels(i), openBlockers: [] }));
   // #1225: whose pull request waits only for the Project Manager (its slot comes free), and whose is gone.
   await readPulls(tickets, listing);
   // #677: blockers only for frontier candidates whose lane still has a slot, stopping once the slots are full.

@@ -19,6 +19,10 @@
 
 import { GREP_RULE } from './grep-rule.ts';
 import { skillRules } from './skills.ts';
+import { RECORDS_LOGIN } from './slack-approved.ts';
+// #1248: the agents folder's byte-for-byte copy of .github/policy/slack-undo.ts,
+// so a job that checks out .github/agents alone still loads engine.ts (#981).
+import { trustedUndoOf } from './slack-undo-mark.ts';
 
 export const PROJECT_MANAGER = 'JagpalSinghKooner';
 export const BOT = 'chesamel-bot[bot]';
@@ -51,13 +55,21 @@ export const AGENT_PR = 'agent-pr';
 /** Marks a request the Project Manager wrote for the Coordinator (decision 27, #79). */
 export const CHANGE_REQUEST = 'change-request';
 /**
- * #920 (Q1 on #18): an issue chesamel-bot opened for a new top-level Slack
+ * #920 (Q1 on #18): an issue the `slack` job opened for a new top-level Slack
  * message in a Request Channel. The one exception to "only the Project
  * Manager writes a request": the dispatcher starts the Coordinator's `intake`
- * on it only when chesamel-bot wrote it and its marker's Slack user is in
- * people.json (slack-intake.ts, coordinator-rules.ts coordinatorMode).
+ * on it only when SLACK_REQUEST_AUTHOR wrote it and its marker's Slack user is
+ * in people.json (slack-intake.ts, coordinator-rules.ts coordinatorMode).
  */
 export const SLACK_REQUEST = 'slack-request';
+/**
+ * #1247 (#1199 part 1, ADR-0019 decision 2): who opens a `slack-request`
+ * issue, and so the only author any reader trusts for one: chesamel-records,
+ * whose key only the `slack` job's `records` step reads (slack-records.ts
+ * openRequest). Every Role posts as chesamel-bot, so a `slack-request` issue
+ * chesamel-bot opened is anyone's and starts nothing.
+ */
+export const SLACK_REQUEST_AUTHOR = RECORDS_LOGIN;
 /** A request of either kind: never closed or merged away by the watch. */
 export const isRequest = (labels: string[]) => labels.includes(CHANGE_REQUEST) || labels.includes(SLACK_REQUEST);
 /**
@@ -116,6 +128,26 @@ export const AWAITING_PM = 'awaiting-pm';
 const STOPS = [NEEDS_INFO, NEEDS_HUMAN];
 
 export const isTrusted = (login: string | undefined | null) => !!login && (TRUSTED as readonly string[]).includes(login);
+
+/**
+ * Whether a ticket's body may be started, built and reviewed from: the
+ * Project Manager or chesamel-bot wrote it, or (#1248) chesamel-records opened
+ * it as an undo ticket, its first line the `slack-undo` marker
+ * (trustedUndoOf()). The only other issue chesamel-records opens is a
+ * `slack-request` (#1247, isTrustedBody()), which no Role builds from
+ * (slack-records.ts openUndoTicket() and openRequest()), and its comments
+ * stay untrusted.
+ */
+export const isTrustedTicket = (t: { author: string | undefined | null; body?: string | undefined | null }) => isTrusted(t.author) || !!trustedUndoOf(t);
+
+/**
+ * #1247: whether an issue's body counts: one the Project Manager or
+ * chesamel-bot wrote, or a `slack-request` SLACK_REQUEST_AUTHOR opened. Only
+ * for reading a body (a parent's, a request's); chesamel-records starts,
+ * labels and comments nothing that `isTrusted` guards.
+ */
+export const isTrustedBody = (issue: { author: string | undefined | null; labels: string[] }) =>
+  isTrusted(issue.author) || (issue.author === SLACK_REQUEST_AUTHOR && issue.labels.includes(SLACK_REQUEST));
 
 /**
  * The one payload every trigger becomes (decision 12), documented in
@@ -285,6 +317,8 @@ export interface Ticket {
   number: number;
   open: boolean;
   author: string;
+  /** #1248: its body, read only for an undo ticket chesamel-records opened (isTrustedTicket()). */
+  body?: string | null;
   labels: string[];
   /** Open issues that block this one (GitHub's native dependencies). */
   openBlockers: number[];
@@ -359,7 +393,7 @@ export function notFrontier(t: Ticket): string | null {
   if (stop) return `waiting on the Project Manager (${stop})`;
   if (t.labels.includes(PARKED)) return `${PARKED} (#634): promoted before it starts`;
   if (!roleOf(t.labels)) return 'not exactly one role: label';
-  if (!isTrusted(t.author)) return `body written by ${t.author}, not the Project Manager or ${BOT}`;
+  if (!isTrustedTicket(t)) return `body written by ${t.author}, not the Project Manager or ${BOT}`;
   if (t.openBlockers.length) return `blocked by ${t.openBlockers.map((n) => `#${n}`).join(', ')}`;
   return null;
 }

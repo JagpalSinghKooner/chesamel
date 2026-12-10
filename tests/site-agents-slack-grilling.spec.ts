@@ -219,7 +219,7 @@ globalThis.fetch = async (url, init = {}) => {
       const file = join(dir, 'answer.json');
       writeFileSync(file, JSON.stringify({ action: 'intake', summary: 'Asks to change the hero heading.', tickets: [], intake }));
       const body = withState(requestBody(record, CHANNELS), s);
-      const routes = { 'GET /issues/400': { number: 400, id: 1, user: { login: 'chesamel-bot[bot]' }, labels: [{ name: 'slack-request' }], state: 'open', body } };
+      const routes = { 'GET /issues/400': { number: 400, id: 1, user: { login: 'chesamel-records[bot]' }, labels: [{ name: 'slack-request' }], state: 'open', body } };
       const r = spawnSync(process.execPath, ['--import', FAKE_FETCH, '.github/agents/coordinator-apply.ts'], {
         env: { PATH: process.env.PATH ?? '', GITHUB_REPOSITORY: 'o/r', GITHUB_TOKEN: 't', SLACK_BOT_TOKEN: 'x', RUN_URL: 'https://run', MOCK_ROUTES: JSON.stringify(routes), TICKET: '400', MODE: 'intake', RESULT: 'success', OUTPUT_FILE: file },
         encoding: 'utf8',

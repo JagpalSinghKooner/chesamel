@@ -12,12 +12,12 @@
 // So a fooled model can only act inside its own request's sub-issues, and
 // Slack (#18, #19) later changes only the apply step.
 
-import { BOT, CHANGE_REQUEST, NEEDS_HUMAN, PROJECT_MANAGER, SLACK_REQUEST, parentDone } from './engine.ts';
+import { BOT, CHANGE_REQUEST, NEEDS_HUMAN, PROJECT_MANAGER, SLACK_REQUEST, SLACK_REQUEST_AUTHOR, parentDone } from './engine.ts';
 import { GREP_RULE } from './grep-rule.ts';
 import { blockedAnswerProblems } from './required-steps.ts';
 import { isAudience, type Audience } from './audience.ts';
 import { intakeProblems, type IntakeAnswer } from './slack-intake.ts';
-import { changeProblems, type ChangeKind } from './slack-split.ts';
+import { changeFor, changeProblems, type ChangeKind } from './slack-split.ts';
 import { skillRules } from './skills.ts';
 import { parseState } from './slack-summary.ts';
 import { WAIT_MARK } from './usage-limit.ts';
@@ -110,8 +110,8 @@ export const PARKED_CHILD_NOTE = 'Parked (#634): a follow-up found while buildin
  * - no sub-issues yet: `split`, but only an open `change-request` the Project
  *   Manager wrote (a request by anyone else, or by chesamel-bot, starts nothing);
  *   or (#920, Q1 on #18, the one exception) `intake`, on an open
- *   `slack-request` chesamel-bot wrote whose marker's Slack user is in
- *   people.json (`slackRequester`, from slack-intake.ts listedRequester);
+ *   `slack-request` chesamel-records opened (#1247: never chesamel-bot's)
+ *   whose marker's Slack user is in people.json (`slackRequester`, from slack-intake.ts listedRequester);
  *   once its Request Summary is confirmed (`slackStage`, #922), `split`;
  * - every sub-issue closed: `check` (decision 35), an open `parked` one aside
  *   (#948, ADR-0016 decision 41: a parked follow-up never holds its parent);
@@ -128,17 +128,17 @@ export function coordinatorMode(
   issue: { author: string; labels: string[]; open: boolean; slackRequester?: boolean; slackStage?: string | null; slackJudge?: boolean; slackLate?: boolean; slackLateWaiting?: boolean },
   children: { open: boolean; parked?: boolean }[],
 ): Mode | null {
-  if (issue.open && issue.author === BOT && issue.labels.includes(SLACK_REQUEST) && issue.slackRequester === true) {
+  if (issue.open && issue.author === SLACK_REQUEST_AUTHOR && issue.labels.includes(SLACK_REQUEST) && issue.slackRequester === true) {
     if (issue.slackJudge && issue.slackStage !== 'cancelled' && issue.slackStage !== 'expired') return 'intake';
     if (issue.slackLate && issue.slackStage === 'confirmed') return 'split';
     if (issue.slackLate && ['question', 'pm-question', 'change', 'summary'].includes(issue.slackStage ?? '')) return 'intake';
   }
   // #945 (Q9 on #18): closed with its last Role ticket while a late change waits in Slack, the whole-request check waits for it (slack-due.ts starts it once the change is dropped).
-  if (!issue.open && issue.author === BOT && issue.labels.includes(SLACK_REQUEST) && issue.slackRequester === true && issue.slackLateWaiting) return null;
+  if (!issue.open && issue.author === SLACK_REQUEST_AUTHOR && issue.labels.includes(SLACK_REQUEST) && issue.slackRequester === true && issue.slackLateWaiting) return null;
   if (!children.length) {
     if (!issue.open) return null;
     if (issue.author === PROJECT_MANAGER && issue.labels.includes(CHANGE_REQUEST)) return 'split';
-    if (issue.author === BOT && issue.labels.includes(SLACK_REQUEST) && issue.slackRequester === true) {
+    if (issue.author === SLACK_REQUEST_AUTHOR && issue.labels.includes(SLACK_REQUEST) && issue.slackRequester === true) {
       // #922: a confirmed Request Summary is split into Role tickets; a cancelled request starts nothing.
       if (issue.slackStage === 'confirmed') return 'split';
       // #923: neither does one closed after 5 days with no answer (reopened by hand, it stays closed to the Coordinator).
@@ -231,7 +231,10 @@ export function parseOutput(raw: string, mode: Mode, children: number[], opts: {
     }
   }
   if (!problems.length && hasCycle(o.tickets)) problems.push('the blockers form a cycle');
-  return problems.length ? { ok: false, problems } : { ok: true, output: o as Output };
+  if (problems.length) return { ok: false, problems };
+  // #1177: the code, not the model, decides `change` for every Role but the Content Writer's.
+  if (opts.slack && o.action === 'split') o.tickets = o.tickets.map((t) => ({ ...t, change: changeFor(t.role, t.change!) }));
+  return { ok: true, output: o as Output };
 }
 
 /** #158: what is wrong with an answer's `related` list, if anything. Leaving it out is fine. */
@@ -407,18 +410,25 @@ export const overlapMark = (request: number, opened: number[]) =>
 
 /**
  * #158: why a related ticket gets no overlap comment, or null when it gets
- * one. Only an open issue in this repo (never a pull request), and never the
- * request or one of its children. `issue` is null when GitHub has no such issue.
+ * one. #1177 (the Project Manager, 10 Dec 2026): the model's output can't
+ * steer other tickets, so only an open sub-issue of the same request opened
+ * in an earlier round (`earlier`: the request's children read before this
+ * run opened any) gets it. The tickets this run opened (`opened`), the
+ * request itself, a pull request and anything outside the request are
+ * skipped, and named in the request's comment. `issue` is null when GitHub
+ * has no such issue.
  */
 export function relatedSkip(
   issue: { number: number; state: 'open' | 'closed'; pull_request?: unknown } | null,
   request: number,
-  children: number[],
+  earlier: number[],
+  opened: number[],
 ): string | null {
   if (!issue) return 'missing';
   if (issue.pull_request) return 'a pull request';
   if (issue.number === request) return 'the request itself';
-  if (children.includes(issue.number)) return "one of the request's children";
+  if (opened.includes(issue.number)) return 'opened by this run';
+  if (!earlier.includes(issue.number)) return 'outside this request';
   if (issue.state !== 'open') return 'closed';
   return null;
 }

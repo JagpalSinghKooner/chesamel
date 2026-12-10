@@ -22,7 +22,11 @@ import {
   isPauseCommand,
   isResumeCommand,
   pausedIssue,
+  pmPressBy,
+  pmPressMark,
+  pmPressRecord,
 } from '../.github/agents/slack-pm-close-pause.ts';
+import { RECORDS_LOGIN, isRecord, recordBy } from '../.github/agents/slack-records.ts';
 import { productionHold } from '../.github/policy/hold.ts';
 
 const channels = parseChannels(readFileSync('.github/policy/channels.json', 'utf8'));
@@ -75,6 +79,52 @@ test.describe('the words (#1047)', () => {
   });
 });
 
+test.describe("each press's chesamel-records record (#1249)", () => {
+  const at = '2026-12-10T12:00:00Z';
+  const by = (login: string, body: string, created_at = at) => ({ user: { login }, body, created_at });
+
+  test('the record opens with a marker naming the press and its issue, and is one postRecord() takes', () => {
+    expect(pmPressMark('pause', 200)).toBe('<!-- slack-pm-press: pause #200 -->');
+    expect(pmPressMark('resume', 150)).toBe('<!-- slack-pm-press: resume #150 -->');
+    expect(pmPressMark('close', 50)).toBe('<!-- slack-pm-press: close #50 -->');
+    for (const press of ['pause', 'resume', 'close'] as const) {
+      const r = pmPressRecord({ press, issue: 9, name: PM_NAME });
+      expect(r.split('\n')[0]).toBe(pmPressMark(press, 9));
+      expect(isRecord(r), press).toBe(true);
+    }
+    expect(pmPressRecord({ press: 'close', issue: 50, name: PM_NAME }).split('\n')[1]).toBe(closedInSlack(PM_NAME));
+    expect(pmPressRecord({ press: 'pause', issue: 200, name: PM_NAME }).split('\n')[1]).toBe(`Paused from Slack by ${PM_NAME}.`);
+    expect(pmPressRecord({ press: 'resume', issue: 150, name: PM_NAME }).split('\n')[1]).toBe(`Resumed from Slack by ${PM_NAME}.`);
+    expect(() => pmPressRecord({ press: 'close', issue: 0, name: PM_NAME })).toThrow();
+    // A name can't break the record: no HTML comment, no @mention.
+    expect(pmPressRecord({ press: 'pause', issue: 2, name: 'Sam --> <!-- slack-pm-press: resume #2 -->' }).split('\n').slice(1).join('\n')).not.toContain('<!--');
+  });
+
+  test("the reader trusts chesamel-records' record only: chesamel-bot's copy is refused", () => {
+    const record = pmPressRecord({ press: 'resume', issue: 150, name: PM_NAME });
+    expect(pmPressBy([by(RECORDS_LOGIN, record)], 'resume', 150)).toEqual({ name: PM_NAME, at });
+    expect(pmPressBy([by(BOT, record)], 'resume', 150)).toBeNull();
+    expect(pmPressBy([by('JagpalSinghKooner', record)], 'resume', 150)).toBeNull();
+    expect(pmPressBy([{ user: null, body: record, created_at: at }], 'resume', 150)).toBeNull();
+    for (const press of ['pause', 'close'] as const) {
+      const r = pmPressRecord({ press, issue: 50, name: PM_NAME });
+      expect(pmPressBy([by(RECORDS_LOGIN, r)], press, 50), press).toEqual({ name: PM_NAME, at });
+      expect(pmPressBy([by(BOT, r)], press, 50), press).toBeNull();
+    }
+  });
+
+  test('a record counts only for its own press and its own issue, from its first line', () => {
+    const record = pmPressRecord({ press: 'resume', issue: 150, name: PM_NAME });
+    expect(pmPressBy([by(RECORDS_LOGIN, record)], 'resume', 160)).toBeNull();
+    expect(pmPressBy([by(RECORDS_LOGIN, record)], 'pause', 150)).toBeNull();
+    expect(pmPressBy([by(RECORDS_LOGIN, record)], 'close', 150)).toBeNull();
+    expect(pmPressBy([by(RECORDS_LOGIN, `quoted:\n${record}`)], 'resume', 150)).toBeNull();
+    // The newest of several counts, with its time, so a reader can compare it with the close it explains.
+    const later = '2026-12-10T13:00:00Z';
+    expect(pmPressBy([by(RECORDS_LOGIN, record), by(BOT, record, '2026-12-10T14:00:00Z'), by(RECORDS_LOGIN, record, later)], 'resume', 150)).toEqual({ name: PM_NAME, at: later });
+  });
+});
+
 test.describe('what pause and close do to the engine (#1047)', () => {
   test('an open paused issue starts no frontier ticket', () => {
     const t: Ticket = { number: 7, open: true, author: BOT, labels: ['ready-for-agent', 'role:developer'], openBlockers: [] };
@@ -106,9 +156,9 @@ test.describe('what pause and close do to the engine (#1047)', () => {
 // ---------------------------------------------------------------- slack-receive.ts, against a stand-in GitHub and Slack
 
 type Route = { match: string; method?: string; body: unknown; status?: number };
-type Call = { method: string; url: string; body: string };
+type Call = { method: string; url: string; body: string; auth: string };
 
-function receive(o: { user: string; text: string; reply: boolean }, routes: Route[], slack: Record<string, unknown> = {}) {
+function receive(o: { user: string; text: string; reply: boolean }, routes: Route[], slack: Record<string, unknown> = {}, env: Record<string, string> = {}) {
   const dir = mkdtempSync(join(tmpdir(), 'slack-close-pause-'));
   try {
     const log = join(dir, 'calls.jsonl');
@@ -121,7 +171,7 @@ const slack = ${JSON.stringify(slack)};
 globalThis.setTimeout = ((orig) => (fn, ms, ...a) => orig(fn, 0, ...a))(globalThis.setTimeout);
 globalThis.fetch = async (url, init = {}) => {
   const method = init.method ?? 'GET';
-  appendFileSync(${JSON.stringify(log)}, JSON.stringify({ method, url: String(url), body: init.body ? String(init.body) : '' }) + '\\n');
+  appendFileSync(${JSON.stringify(log)}, JSON.stringify({ method, url: String(url), body: init.body ? String(init.body) : '', auth: (init.headers && init.headers.authorization) || '' }) + '\\n');
   if (String(url).startsWith('https://slack.com/')) {
     const m = String(url).split('/').pop();
     return new Response(JSON.stringify(slack[m] ?? { ok: true, ts: '1.2' }), { status: 200, headers: { 'content-type': 'application/json' } });
@@ -141,7 +191,19 @@ globalThis.fetch = async (url, init = {}) => {
       }),
     );
     const res = spawnSync(process.execPath, ['--import', stub, resolve('.github/agents/slack-receive.ts')], {
-      env: { PATH: process.env.PATH, GITHUB_REPOSITORY: 'o/r', GITHUB_TOKEN: 'bot', SLACK_BOT_TOKEN: 'xoxb', GITHUB_EVENT_PATH: event, JOB_TOKEN: 'job' },
+      env: {
+        PATH: process.env.PATH,
+        GITHUB_REPOSITORY: 'o/r',
+        GITHUB_TOKEN: 'bot',
+        SLACK_BOT_TOKEN: 'xoxb',
+        GITHUB_EVENT_PATH: event,
+        JOB_TOKEN: 'job',
+        RECORDS_TOKEN: 'rec',
+        GITHUB_SERVER_URL: 'https://github.com',
+        GITHUB_RUN_ID: '555',
+        GITHUB_RUN_ATTEMPT: '1',
+        ...env,
+      },
       encoding: 'utf8',
     });
     let calls: Call[] = [];
@@ -176,18 +238,31 @@ test.describe('slack-receive.ts: "close" in an alert\'s thread (#1047)', () => {
     ['production-red', 'production-red'],
     ['consolidation-failed', 'consolidation-failed'],
   ] as const) {
-    test(`closes a ${kind} issue as chesamel-bot, with "Closed in Slack by <first name>", and replies`, () => {
+    test(`closes a ${kind} issue as chesamel-bot, after chesamel-records' record of the press ("Closed in Slack by <first name>"), and replies`, () => {
       const r = receive({ user: PM, text: 'Close.', reply: true }, closeRoutes(50, [label, 'needs-human']), itemThread(kind, 50));
       expect(r.status, r.out).toBe(0);
       const w = writes(r.calls);
       expect(w.map((c) => `${c.method} ${path(c)}`)).toEqual(['POST /issues/50/comments', 'PATCH /issues/50']);
-      expect(JSON.parse(w[0].body)).toEqual({ body: `Closed in Slack by ${PM_NAME}.` });
+      // #1249: the record goes first, with chesamel-records' token, so the close's event finds it.
+      expect(w[0].auth).toBe('Bearer rec');
+      const record = JSON.parse(w[0].body).body as string;
+      expect(record.startsWith(`${pmPressRecord({ press: 'close', issue: 50, name: PM_NAME })}\n\n`)).toBe(true);
+      expect(record).toContain(closedInSlack(PM_NAME));
+      expect(recordBy(record)).toEqual({ run: 'https://github.com/o/r/actions/runs/555/attempts/1', user: PM, action: null });
+      expect(w[1].auth).toBe('Bearer bot');
       expect(JSON.parse(w[1].body)).toEqual({ state: 'closed', state_reason: 'completed' });
       expect(said(r.calls)).toEqual([CLOSE_REPLY.closed(50, kind)]);
       // A close restarts nothing and sends nothing to the dispatcher: production-hold.yml and productionHold() decide the hold.
       expect(r.calls.some((c) => c.url.endsWith('/dispatches'))).toBe(false);
     });
   }
+
+  test("with no chesamel-records token, \"close\" records nothing, closes nothing and fails, saying so", () => {
+    const r = receive({ user: PM, text: 'close', reply: true }, closeRoutes(50, ['production-red']), itemThread('production-red', 50), { RECORDS_TOKEN: '' });
+    expect(r.status).not.toBe(0);
+    expect(r.out).toContain('No chesamel-records token');
+    expect(writes(r.calls)).toEqual([]);
+  });
 
   test('an issue already closed, or no longer labelled, is left alone and the thread is told', () => {
     const closed = receive({ user: PM, text: 'close', reply: true }, closeRoutes(50, ['production-red'], { state: 'closed' }), itemThread('production-red', 50));
@@ -218,13 +293,25 @@ test.describe('slack-receive.ts: "close" in an alert\'s thread (#1047)', () => {
 test.describe('slack-receive.ts: "pause" and "resume" (#1047)', () => {
   const openPaused = (issues: unknown[]): Route => ({ match: `labels=${PAUSED}`, body: issues });
 
-  test('"pause" opens one paused issue as chesamel-bot and replies', () => {
+  test('"pause" opens one paused issue as chesamel-bot, then leaves chesamel-records\' record of the press on it, and replies', () => {
     const r = receive({ user: PM, text: 'Pause', reply: false }, [openPaused([]), { match: '/issues', method: 'POST', body: { number: 200 } }]);
     expect(r.status, r.out).toBe(0);
     const w = writes(r.calls);
-    expect(w.map((c) => `${c.method} ${path(c)}`)).toEqual(['POST /issues']);
+    expect(w.map((c) => `${c.method} ${path(c)}`)).toEqual(['POST /issues', 'POST /issues/200/comments']);
+    expect(w[0].auth).toBe('Bearer bot');
     expect(JSON.parse(w[0].body)).toEqual(pausedIssue(PM_NAME));
+    expect(w[1].auth).toBe('Bearer rec');
+    const record = JSON.parse(w[1].body).body as string;
+    expect(record.startsWith(`${pmPressRecord({ press: 'pause', issue: 200, name: PM_NAME })}\n\n`)).toBe(true);
+    expect(recordBy(record)?.user).toBe(PM);
     expect(said(r.calls)).toEqual([PAUSE_REPLY.paused(200)]);
+  });
+
+  test('with no chesamel-records token, "pause" still pauses (the safe side), then fails, saying the press is not recorded', () => {
+    const r = receive({ user: PM, text: 'pause', reply: false }, [openPaused([]), { match: '/issues', method: 'POST', body: { number: 200 } }], {}, { RECORDS_TOKEN: '' });
+    expect(r.status).not.toBe(0);
+    expect(r.out).toContain('No chesamel-records token');
+    expect(writes(r.calls).map((c) => `${c.method} ${path(c)}`)).toEqual(['POST /issues']);
   });
 
   test('"pause" while paused opens nothing and says so', () => {
@@ -242,10 +329,28 @@ test.describe('slack-receive.ts: "pause" and "resume" (#1047)', () => {
     ]);
     expect(r.status, r.out).toBe(0);
     const w = writes(r.calls);
-    expect(w.map((c) => `${c.method} ${path(c)}`)).toEqual(['PATCH /issues/150', 'PATCH /issues/160', 'POST /dispatches']);
-    for (const c of w.slice(0, 2)) expect(JSON.parse(c.body)).toEqual({ state: 'closed', state_reason: 'completed' });
-    expect(JSON.parse(w[2].body).client_payload).toMatchObject({ kind: 'resume', ticket: null, actor: BOT });
+    // #1249: each issue gets chesamel-records' record of the press before chesamel-bot closes it.
+    expect(w.map((c) => `${c.method} ${path(c)}`)).toEqual(['POST /issues/150/comments', 'PATCH /issues/150', 'POST /issues/160/comments', 'PATCH /issues/160', 'POST /dispatches']);
+    for (const [i, n] of [
+      [0, 150],
+      [2, 160],
+    ] as const) {
+      expect(w[i].auth).toBe('Bearer rec');
+      expect((JSON.parse(w[i].body).body as string).startsWith(`${pmPressRecord({ press: 'resume', issue: n, name: PM_NAME })}\n\n`)).toBe(true);
+    }
+    for (const c of [w[1], w[3]]) {
+      expect(c.auth).toBe('Bearer bot');
+      expect(JSON.parse(c.body)).toEqual({ state: 'closed', state_reason: 'completed' });
+    }
+    expect(JSON.parse(w[4].body).client_payload).toMatchObject({ kind: 'resume', ticket: null, actor: BOT });
     expect(said(r.calls)).toEqual([PAUSE_REPLY.resumed([150, 160])]);
+  });
+
+  test('with no chesamel-records token, "resume" records nothing, closes nothing, sends no resume and fails, saying so', () => {
+    const r = receive({ user: PM, text: 'resume', reply: false }, [openPaused([issue(150, [PAUSED])])], {}, { RECORDS_TOKEN: '' });
+    expect(r.status).not.toBe(0);
+    expect(r.out).toContain('No chesamel-records token');
+    expect(writes(r.calls)).toEqual([]);
   });
 
   test("when the forwarder's rule would drop chesamel-bot's close, the slack job sends kind resume itself", () => {
@@ -253,8 +358,8 @@ test.describe('slack-receive.ts: "pause" and "resume" (#1047)', () => {
     const r = receive({ user: PM, text: 'resume', reply: false }, [openPaused([issue(150, [PAUSED])]), { match: '/issues/150', method: 'PATCH', body: issue(150, [], { state: 'closed' }) }]);
     expect(r.status, r.out).toBe(0);
     const w = writes(r.calls);
-    expect(w.map((c) => `${c.method} ${path(c)}`)).toEqual(['PATCH /issues/150', 'POST /dispatches']);
-    const sent = JSON.parse(w[1].body);
+    expect(w.map((c) => `${c.method} ${path(c)}`)).toEqual(['POST /issues/150/comments', 'PATCH /issues/150', 'POST /dispatches']);
+    const sent = JSON.parse(w[2].body);
     expect(sent.event_type).toBe('site-agents');
     expect(sent.client_payload).toMatchObject({ kind: 'resume', ticket: null, actor: BOT });
     expect(payloadProblem(sent.client_payload)).toBeNull();

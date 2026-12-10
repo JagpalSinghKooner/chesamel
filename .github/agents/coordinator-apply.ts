@@ -35,7 +35,7 @@
 // No slot to free: a Coordinator run never takes one (Q61).
 
 import { existsSync, readFileSync } from 'node:fs';
-import { AWAITING_PM, BOT, IN_PROGRESS, NEEDS_HUMAN, NEEDS_INFO, PROJECT_MANAGER, READY, SLACK_REQUEST, whichCap } from './engine.ts';
+import { AWAITING_PM, BOT, IN_PROGRESS, NEEDS_HUMAN, NEEDS_INFO, PROJECT_MANAGER, READY, SLACK_REQUEST, SLACK_REQUEST_AUTHOR, whichCap } from './engine.ts';
 import { copyFiles, permalinkOf, postToSlack } from './slack.ts';
 import { recordButtons, takeButtonsOff } from './slack-buttons.ts';
 import { channelById, filesFailedText, intakePlan, movedText, parseChannels, parsePeople, parseRequest, personOf, requestBody, roundPlan, whyText, type Channel, type IntakeAnswer, type IntakePlan, type RequestRecord } from './slack-intake.ts';
@@ -145,9 +145,11 @@ async function open(
 
 /**
  * #158: tells each open related ticket what the request covers, with one
- * comment and nothing else. A closed, missing or otherwise ineligible ticket is
- * skipped and named in the request's comment. A marker keeps a re-run from
- * posting the same comment twice.
+ * comment and nothing else. #1177: only an open sub-issue of this request
+ * opened in an earlier round (`children`, read before this run opened any);
+ * anything else (this run's tickets, the request, a ticket outside it, a
+ * closed or missing one) is skipped and named in the request's comment. A
+ * marker keeps a re-run from posting the same comment twice.
  */
 async function tellRelated(related: Related[], children: number[], opened: number[]) {
   const told: number[] = [];
@@ -159,7 +161,7 @@ async function tellRelated(related: Related[], children: number[], opened: numbe
     } catch (e) {
       if (!(e instanceof HttpError) || ![404, 410].includes(e.status)) throw e;
     }
-    const why = relatedSkip(issue, ticket, [...children, ...opened]);
+    const why = relatedSkip(issue, ticket, children, opened);
     if (why) {
       skipped.push({ ticket: r.ticket, why });
       continue;
@@ -211,9 +213,9 @@ async function main() {
 
   const children = await all<Full>(`/issues/${ticket}/sub_issues`, 100);
   // #922: a confirmed Slack request's split names each ticket's change kind.
-  const slack = mode === 'split' && parent.user?.login === BOT && labels(parent).includes(SLACK_REQUEST);
+  const slack = mode === 'split' && parent.user?.login === SLACK_REQUEST_AUTHOR && labels(parent).includes(SLACK_REQUEST);
   // #924: an intake judging a later reply says whether it is an addition.
-  const judging = mode === 'intake' && parent.user?.login === BOT && !!parseState(parent.body)?.judge;
+  const judging = mode === 'intake' && parent.user?.login === SLACK_REQUEST_AUTHOR && !!parseState(parent.body)?.judge;
   const parsed = parseOutput(readFileSync(file, 'utf8'), mode, children.map((c) => c.number), { slack, judging });
   if (!parsed.ok) return stop(`its answer didn't validate:\n\n${parsed.problems.map((p) => `- ${p}`).join('\n')}`);
   const { action, summary, tickets, related, audience } = parsed.output;
@@ -297,8 +299,9 @@ async function main() {
  * A refused Slack or GitHub call stops the run with needs-human, naming the error.
  */
 async function intake(issue: Full, answer: IntakeAnswer, text: string, children: Full[]) {
-  const record = issue.user?.login === BOT ? parseRequest(issue.body) : null;
-  if (!record) return stop(`#${ticket} isn't a \`${SLACK_REQUEST}\` record written by ${BOT}.`);
+  // #1247: only chesamel-records opens a request; one chesamel-bot opened is never taken in.
+  const record = issue.user?.login === SLACK_REQUEST_AUTHOR ? parseRequest(issue.body) : null;
+  if (!record) return stop(`#${ticket} isn't a \`${SLACK_REQUEST}\` record written by ${SLACK_REQUEST_AUTHOR}.`);
   if (issue.state !== 'open') return console.log(`#${ticket} is closed: nothing to take in`);
   const channels = parseChannels(readFileSync('.github/policy/channels.json', 'utf8'));
   const token = env('SLACK_BOT_TOKEN');

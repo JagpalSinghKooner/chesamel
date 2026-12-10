@@ -19,7 +19,7 @@ import { parseState, withState, type IntakeState, type SummaryItem } from '../.g
 import { parseChannels, parsePeople, requestBody } from '../.github/agents/slack-intake.ts';
 import { MARK, coordinatorMode } from '../.github/agents/coordinator-rules.ts';
 import { checkOwed } from '../.github/agents/slack-late-check.ts';
-import { BOT, PARKED, SLACK_REQUEST } from '../.github/agents/engine.ts';
+import { BOT, PARKED, SLACK_REQUEST, SLACK_REQUEST_AUTHOR } from '../.github/agents/engine.ts';
 
 const ITEMS: SummaryItem[] = [{ page: 'Home page', change: 'The hero heading reads "Built for growth".', same: 'Everything below the hero.' }];
 const MORE: SummaryItem[] = [...ITEMS, { page: 'Home page', change: 'The heading is green.', same: 'Its words.' }];
@@ -43,7 +43,7 @@ test.describe('a late change still waiting (#945)', () => {
     expect(LATE_CLOSED_WINDOW_MS).toBeGreaterThan(CLOSE_AFTER_MS);
   });
 
-  const req = { author: BOT, labels: [SLACK_REQUEST], slackRequester: true };
+  const req = { author: SLACK_REQUEST_AUTHOR, labels: [SLACK_REQUEST], slackRequester: true };
   const done = [{ open: false }];
 
   test('the whole-request check waits for a late change waiting in Slack', () => {
@@ -139,7 +139,7 @@ test.describe('slack-due.ts on a request closed with its last ticket while a lat
     title: 'Slack request',
     state: 'closed',
     state_reason: 'completed',
-    user: { login: BOT },
+    user: { login: SLACK_REQUEST_AUTHOR },
     labels: [{ name: SLACK_REQUEST }],
     body: withState(requestBody(record, channels), s),
     ...over,

@@ -218,7 +218,8 @@ export function closedRecordQuery(repo: string, ts: string): string | null {
 
 /**
  * Q1 on #18: whom the dispatcher may start the Coordinator for. The record's
- * Slack user, when chesamel-bot wrote the issue, it is labelled
+ * Slack user, when `bot` (engine.ts SLACK_REQUEST_AUTHOR, chesamel-records
+ * since #1247) wrote the issue, it is labelled
  * `slack-request` and that user is in people.json; else null.
  */
 export function listedRequester(issue: { author: string; labels: string[]; body: string | null }, people: Person[], bot: string): Person | null {

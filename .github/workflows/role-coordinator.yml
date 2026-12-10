@@ -20,7 +20,8 @@ name: Coordinator
 # `watch-failed` issue.
 #
 # `intake` (#920, ADR-0016 decisions 8, 9 and 11): the dispatcher starts it
-# on a `slack-request` issue chesamel-bot opened for someone in people.json.
+# on a `slack-request` issue chesamel-records opened (#1247) for someone in
+# people.json.
 # The model only judges: not a request, or the Request Channels its parts
 # belong to. The apply job replies in Slack with SLACK_BOT_TOKEN: the
 # not-a-request reply and a close as not planned, why it stays, or a move to the

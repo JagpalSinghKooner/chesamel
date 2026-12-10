@@ -20,7 +20,7 @@ import {
   type OtherRequest,
 } from '../.github/agents/slack-overlap.ts';
 import { parseOutput } from '../.github/agents/coordinator-rules.ts';
-import { BOT, IN_PROGRESS, SLACK_REQUEST } from '../.github/agents/engine.ts';
+import { BOT, IN_PROGRESS, SLACK_REQUEST, SLACK_REQUEST_AUTHOR } from '../.github/agents/engine.ts';
 import type { IntakeState } from '../.github/agents/slack-summary.ts';
 
 const BODY = '## What to build\n\nChange it.\n\n## Settled decisions\n\n- As asked.\n\n## Acceptance criteria\n\n- [ ] Done\n';
@@ -28,7 +28,7 @@ const ticket = { key: 'copy', role: 'content-writer', title: 'Hero heading', bod
 const answer = (o: Record<string, unknown>) => JSON.stringify({ summary: 'Why.', tickets: [], ...o });
 const PRIYA = 'U0PRIYA';
 const SAM = 'U0SAM';
-const other = (over: Partial<OtherRequest> = {}): OtherRequest => ({ number: 40, open: true, author: BOT, labels: [SLACK_REQUEST], user: PRIYA, stage: 'confirmed', children: [], ...over });
+const other = (over: Partial<OtherRequest> = {}): OtherRequest => ({ number: 40, open: true, author: SLACK_REQUEST_AUTHOR, labels: [SLACK_REQUEST], user: PRIYA, stage: 'confirmed', children: [], ...over });
 const self = (over: { user?: string; children?: OtherRequest['children'] } = {}) => ({ number: 42, user: PRIYA, children: [], ...over });
 const unstarted = { number: 50, open: true, labels: ['role:content-writer', 'ready-for-agent'] };
 const running = { number: 51, open: true, labels: ['role:developer', IN_PROGRESS] };
@@ -87,11 +87,12 @@ test.describe('combine or order (Q39)', () => {
     expect(overlapPlan({ self: self(), other: other(), outcome: 'order' }).do).toBe('stop');
   });
 
-  test('only another open, confirmed Slack request chesamel-bot wrote can overlap; an order on any other is skipped, a combine stops', () => {
+  test('only another open, confirmed Slack request chesamel-records opened (#1247) can overlap; an order on any other is skipped, a combine stops', () => {
     expect(overlapIneligible(other(), 42)).toBeNull();
     expect(overlapIneligible(other({ number: 42 }), 42)).toBe('it is this request');
     expect(overlapIneligible(other({ open: false }), 42)).toBe('it is closed');
     expect(overlapIneligible(other({ author: 'someone' }), 42)).toContain("isn't a Slack request");
+    expect(overlapIneligible(other({ author: BOT }), 42)).toContain("isn't a Slack request");
     expect(overlapIneligible(other({ stage: 'summary' }), 42)).toBe("its Request Summary isn't confirmed yet");
     expect(overlapPlan({ self: self(), other: other({ open: false }), outcome: 'order' })).toEqual({ do: 'skip', why: 'it is closed' });
     expect(overlapPlan({ self: self(), other: other({ open: false }), outcome: 'combine' }).do).toBe('stop');
