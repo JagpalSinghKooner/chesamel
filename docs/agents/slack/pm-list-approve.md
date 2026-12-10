@@ -36,3 +36,13 @@ A pull request whose `Policy check` waits only for their approval on their list 
 - Lesson pull requests merge once every Lesson has an answer: ticket #1048, `docs/agents/slack/lesson-auto-merge.md`.
 
 Tests: `tests/site-agents-slack-pm-list-approve.spec.ts`.
+
+## Stale Approve buttons come off (#1219)
+
+A `#web-pm` item's **Approve** comes off once it is stale, as #932 does for a Request Summary: Slack's `chat.update` edits the item to the same words without its buttons, plus one line. It covers every item with Approve (`pr-waiting` with `approveSha`): a pull request on their list, a Slack request's change put to them and an undo. Rules in `.github/agents/slack-pm-buttons.ts`, tests in `tests/site-agents-slack-web-pm-stale-buttons.spec.ts`.
+
+- **"Approved by <first name>, <time>"**: once their press is recorded, `approvePull()` in `slack-pm-receive.ts` edits the pressed item (`approvedOff()`).
+- **"Replaced by a newer version"**: straight after a newer head of the same pull request is posted as a new item (`slack-pm-post.ts MODE=pr` and `pr-check-apply.ts`), the older heads' items lose theirs (`replaceOlder()`).
+- **"Merged" or "Closed"**: `slack-due.ts` reads `#web-pm`'s recent messages on every dispatcher run and takes the button off each item whose pull request merged or closed (`sweepWebPmButtons()`), and any older head missed above. The dispatcher runs straight after every merge, so "Merged" follows at once; a close without a merge is caught on the next dispatcher run.
+
+The button's own check is unchanged: a press on a head that moved still never counts. A failed `chat.update`, or an unreadable history, logs a notice and never fails the job.
