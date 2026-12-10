@@ -22,6 +22,12 @@
 // can't be read as one YAML document is refused too, since its triggers and
 // grants can't be known.
 //
+// Since #1187 (security review #1134, finding L9) the triggers no longer decide
+// whether a file is checked: a trigger off BRANCH_CODE_TRIGGERS (`deployment`,
+// `workflow_run`, ...) can still run the branch's copy, so every workflow file
+// on the branch is refused when it grants a write `main`'s copy doesn't,
+// whatever its triggers. BRANCH_CODE_TRIGGERS now only decides #693's rule.
+//
 // harness-push.ts imports this file only in its `workflows` command (the push
 // job, on a fresh checkout of main after `npm ci`), never in `bundle`, which
 // runs in the work job beside the model's own node_modules.
@@ -107,8 +113,8 @@ export function newWriteGrants(file: WorkflowFile): Refusal | null {
   } catch (e) {
     return { path: file.path, unreadable: (e as Error).message.split('\n')[0] };
   }
+  // #1187: checked whatever its triggers; they matter only for #693 below.
   const runs = runsOnBranchCode(branch);
-  if (!runs.length) return null;
   let onMain = new Set<string>();
   let added: string[] = [];
   if (file.main !== null) {
@@ -142,10 +148,10 @@ export function refusalWhy(refusals: Refusal[]): string {
     'grants' in r
       ? r.triggers?.length
         ? `\`${r.path}\` gains ${r.triggers.map((t) => `\`${t}\``).join(', ')}, which runs on the branch's own code and \`main\`'s copy doesn't have, and grants ${grantList(r.grants)}`
-        : `\`${r.path}\` runs on the branch's own code and grants ${grantList(r.grants)}, which \`main\`'s copy doesn't`
+        : `\`${r.path}\` grants ${grantList(r.grants)}, which \`main\`'s copy doesn't`
       :`\`${r.path}\` can't be read as one YAML workflow (${r.unreadable}), so its triggers and grants can't be checked`,
   );
-  return `${each.join('; ')}. A workflow that runs on a pushed branch runs before your review, so the push job refuses a write permission it gives itself (#651). Nothing is pushed.`;
+  return `${each.join('; ')}. A workflow that runs on a pushed branch runs before your review, so the push job refuses a write permission it gives itself, whatever its triggers (#651, #1187). Nothing is pushed.`;
 }
 
 /** Whether a path is a workflow file GitHub could run. */
