@@ -41,7 +41,8 @@ test.describe('who writes the records (#1131)', () => {
 
   test('every record kind the slack job writes opens with a record marker', () => {
     for (const body of [approve, pmApprove, lessonApprove, lessonReject, press, reply]) expect(isRecord(body), body.split('\n')[0]).toBe(true);
-    expect(RECORD_MARKS).toHaveLength(5);
+    // #1249: the sixth, a pause, resume or close press in #web-pm (site-agents-slack-pm-close-pause.spec.ts).
+    expect(RECORD_MARKS).toHaveLength(6);
     expect(isRecord('Approved in Slack by Sam')).toBe(false);
     expect(isRecord(`quoted:\n${approve}`)).toBe(false);
   });
@@ -184,7 +185,8 @@ test.describe('postRecord (#1131)', () => {
     const callers = readdirSync('.github/agents')
       .filter((f) => f.endsWith('.ts') && f !== 'slack-records.ts')
       .filter((f) => /\bpostRecord\(/.test(readFileSync(`.github/agents/${f}`, 'utf8')));
-    expect(callers.sort()).toEqual(['slack-pm-receive.ts', 'slack-receive.ts']);
+    // #1249: slack-pm-close-pause-run.ts's commands are registered in slack-pm-receive.ts, so they run only in the slack job too.
+    expect(callers.sort()).toEqual(['slack-pm-close-pause-run.ts', 'slack-pm-receive.ts', 'slack-receive.ts']);
   });
 });
 

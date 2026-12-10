@@ -23,6 +23,7 @@ Each reader trusts only `RECORDS_LOGIN` (`chesamel-records[bot]`, in `.github/po
 | A Lesson answer (#865, #1048) | `<!-- slack-lesson: <batch> L2 approve -->` (or `reject`) | a Lesson pull request's merge; a Reject drops that Lesson | `Policy check` (`lessonsAnswered()` in `.github/policy/lessons.ts`), `slack-pm-receive.ts`, consolidation's `answer` job (its `if:` and `consolidation-pr.ts`) |
 | A Needs changes press (#952, #974) | `<!-- slack: needs-changes #<pr> <sha> -->` | the count that sends a request to the Project Manager, and their restart taking `needs-human` off its pull requests | `slack-receive.ts`, `restart()` in `dispatch.ts`, the progress reply (`slack-progress.ts`) |
 | The Requester's Needs changes reply (#952) | `<!-- slack-needs-changes: <sha> -->` | a fix run's input, a Diary entry, "already gone back" | `context.ts` (`slackFixInput()`), `diary.yml` and `diary-run.ts`, `slack-receive.ts`, `previewDue()` |
+| A pause, resume or close press in `#web-pm` (#1047, #1249) | `<!-- slack-pm-press: <press> #<issue> -->` | nothing yet: #1240 makes the `#web-pm` resume count only with it | `pmPressBy()` in `.github/agents/slack-pm-close-pause.ts` (`pm-close-pause.md`) |
 
 ## Which run and press wrote it
 
@@ -53,14 +54,17 @@ Since #1247 (part 1 of #1199), the `slack` job opens each new Slack message's `s
 - **Edits stay `chesamel-bot`'s:** comments, labels and the intake state edited on the issue after it opens, as decided below.
 - **Requests opened before #1247:** `chesamel-bot` opened them, so they no longer count. The Requester posts again for a new one.
 
-## Moved next, by #1248 and #1249
+## Pause, resume and close
 
-The Project Manager decided on 9 Dec 2026 ("C, then A", on #1131) that #1131 moves only the five press records above, and #1199 moves what the `slack` job itself writes. Its last two parts:
+Since #1249 (part 3 of #1199), each `pause`, `resume` and `close` press in `#web-pm` (#1047) leaves a `chesamel-records` record on the issue it acts on, the table's last row (detail in `pm-close-pause.md`). `chesamel-bot` still opens and closes the issues. Since #1165 a `paused` issue also freezes merges, and `pause.yml` counts `chesamel-bot`'s close of it as the `#web-pm` resume until #1240 requires this record instead.
+
+## Moved next, by #1248
+
+The Project Manager decided on 9 Dec 2026 ("C, then A", on #1131) that #1131 moves only the five press records above, and #1199 moves what the `slack` job itself writes. Its last part still to land:
 
 - **The undo request** (#970, #1248): the undo ticket's first line, `<!-- slack-undo: … -->`, and its `<!-- slack-undo-ticket: <n> -->` note, both written by `undoLive()` in `slack-undo-run.ts`.
-- **Pause, resume and close** (#1047, #1249): a `chesamel-records` record for each press, for #1240 to read. Today they leave no record that is read back: the `slack` job opens or closes the issue itself. Since #1165 a `paused` issue also freezes merges, and `pause.yml` counts `chesamel-bot`'s close of it as the `#web-pm` resume until #1240.
 
-Until those merge, these stay `chesamel-bot`'s.
+Until it merges, these stay `chesamel-bot`'s.
 
 ## Checked, and staying `chesamel-bot`'s
 
@@ -78,4 +82,4 @@ The Project Manager decided these stay `chesamel-bot`'s (9 Dec 2026, on #1131). 
 
 Records on open pull requests made before this change were posted as `chesamel-bot`, so they no longer count. The Project Manager, or the Requester, presses Approve again where one is needed. A Lesson pull request already open needs its Lessons answered again.
 
-Tests: `tests/site-agents-slack-records.spec.ts`; for the run and press line, `tests/site-agents-record-provenance.spec.ts`; for the `slack-request` issue, `tests/site-agents-slack-request-author.spec.ts`.
+Tests: `tests/site-agents-slack-records.spec.ts`; for the run and press line, `tests/site-agents-record-provenance.spec.ts`; for the `slack-request` issue, `tests/site-agents-slack-request-author.spec.ts`; for pause, resume and close, `tests/site-agents-slack-pm-close-pause.spec.ts`.
