@@ -101,7 +101,8 @@ test.describe('the sweep in review.yml', () => {
   test('every run title names its pull request, so the sweep can see one in flight', () => {
     const runName = yml.match(/^run-name: (.*)$/m)?.[1] ?? '';
     expect(runName).toContain("github.event_name == 'schedule' && ': sweep'");
-    expect(runName).toContain("format(': #{0} {1}', inputs.pr, inputs.sweep && 'swept' || inputs.unchanged && 'again' || 'by hand')"); // #793: 'again'
+    // #793: 'again'; #1226: 'preview'
+    expect(runName).toContain("format(': #{0} {1}', inputs.pr, inputs.missing_preview && 'preview' || inputs.sweep && 'swept' || inputs.unchanged && 'again' || 'by hand')");
     expect(runName).toContain("format(': #{0}', github.event.workflow_run.pull_requests[0].number)");
   });
 
