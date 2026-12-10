@@ -22,7 +22,7 @@
           "blockedBy": { "type": "array", "maxItems": 10, "items": { "type": "string", "pattern": "^[a-z0-9-]{1,20}$" } },
           "sentBack": { "type": "integer", "minimum": 0 },
           "change": {
-            "description": "#922: only on the split of a Slack request, and then required. What the ticket changes: content and repair start at once, design, layout and seo wait for the go-ahead of the Project Manager. Checked again by .github/agents/slack-split.ts (changeProblems, gateOf).",
+            "description": "#922: only on the split of a Slack request, and then required. What the ticket changes: content and repair start at once, design, layout and seo wait for the go-ahead of the Project Manager. Checked again by .github/agents/slack-split.ts (changeProblems, gateOf); for every Role but the Content Writer the apply step decides it (changeFor, #1177).",
             "type": "string",
             "enum": ["content", "repair", "design", "layout", "seo"]
           }
@@ -30,7 +30,7 @@
       }
     },
     "related": {
-      "$comment": "#158: optional, only on split or mismatch. Open tickets outside the request that it overlaps; the apply step tells each with one comment.",
+      "$comment": "#158: optional, only on split or mismatch. Open tickets the request overlaps; the apply step tells only an open sub-issue of the request opened in an earlier round, with one comment, and names the rest in the comment on the request (#1177).",
       "type": "array",
       "maxItems": 10,
       "items": {

@@ -17,7 +17,7 @@ import { GREP_RULE } from './grep-rule.ts';
 import { blockedAnswerProblems } from './required-steps.ts';
 import { isAudience, type Audience } from './audience.ts';
 import { intakeProblems, type IntakeAnswer } from './slack-intake.ts';
-import { changeProblems, type ChangeKind } from './slack-split.ts';
+import { changeFor, changeProblems, type ChangeKind } from './slack-split.ts';
 import { skillRules } from './skills.ts';
 import { parseState } from './slack-summary.ts';
 import { WAIT_MARK } from './usage-limit.ts';
@@ -231,7 +231,10 @@ export function parseOutput(raw: string, mode: Mode, children: number[], opts: {
     }
   }
   if (!problems.length && hasCycle(o.tickets)) problems.push('the blockers form a cycle');
-  return problems.length ? { ok: false, problems } : { ok: true, output: o as Output };
+  if (problems.length) return { ok: false, problems };
+  // #1177: the code, not the model, decides `change` for every Role but the Content Writer's.
+  if (opts.slack && o.action === 'split') o.tickets = o.tickets.map((t) => ({ ...t, change: changeFor(t.role, t.change!) }));
+  return { ok: true, output: o as Output };
 }
 
 /** #158: what is wrong with an answer's `related` list, if anything. Leaving it out is fine. */
@@ -407,18 +410,25 @@ export const overlapMark = (request: number, opened: number[]) =>
 
 /**
  * #158: why a related ticket gets no overlap comment, or null when it gets
- * one. Only an open issue in this repo (never a pull request), and never the
- * request or one of its children. `issue` is null when GitHub has no such issue.
+ * one. #1177 (the Project Manager, 10 Dec 2026): the model's output can't
+ * steer other tickets, so only an open sub-issue of the same request opened
+ * in an earlier round (`earlier`: the request's children read before this
+ * run opened any) gets it. The tickets this run opened (`opened`), the
+ * request itself, a pull request and anything outside the request are
+ * skipped, and named in the request's comment. `issue` is null when GitHub
+ * has no such issue.
  */
 export function relatedSkip(
   issue: { number: number; state: 'open' | 'closed'; pull_request?: unknown } | null,
   request: number,
-  children: number[],
+  earlier: number[],
+  opened: number[],
 ): string | null {
   if (!issue) return 'missing';
   if (issue.pull_request) return 'a pull request';
   if (issue.number === request) return 'the request itself';
-  if (children.includes(issue.number)) return "one of the request's children";
+  if (opened.includes(issue.number)) return 'opened by this run';
+  if (!earlier.includes(issue.number)) return 'outside this request';
   if (issue.state !== 'open') return 'closed';
   return null;
 }
