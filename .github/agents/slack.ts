@@ -18,6 +18,7 @@
 
 import { realpathSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
+import { redactDeep } from './redact.ts';
 
 export const SLACK_API = 'https://slack.com/api';
 
@@ -101,7 +102,8 @@ export async function slackApi<T = Record<string, unknown>>(
   sleep: (ms: number) => Promise<unknown> = wait,
 ): Promise<T> {
   if (!token) throw new Error('No Slack bot token (SLACK_BOT_TOKEN)');
-  body = brandBar(method, body);
+  // #1222: after the brand bar, so the text it copies into the bar is scrubbed too.
+  body = redactDeep(brandBar(method, body));
   for (let attempt = 1; ; attempt++) {
     const res = await fetchImpl(`${SLACK_API}/${method}`, {
       method: 'POST',
@@ -166,7 +168,7 @@ export async function slackForm<T = Record<string, unknown>>(method: string, par
   const res = await fetchImpl(`${SLACK_API}/${method}`, {
     method: 'POST',
     headers: { authorization: `Bearer ${token}`, 'content-type': 'application/x-www-form-urlencoded' },
-    body: new URLSearchParams(params).toString(),
+    body: new URLSearchParams(redactDeep(params)).toString(),
   });
   const data = (await res.json().catch(() => ({}))) as { ok?: boolean; error?: string };
   if (res.status !== 200 || !data.ok) throw new Error(`Slack ${method} failed: ${data.error ?? `HTTP ${res.status}`}`);
