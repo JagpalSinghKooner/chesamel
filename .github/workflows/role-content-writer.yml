@@ -183,6 +183,11 @@ jobs:
           ROLE: content-writer
         run: node .github/agents/tools.ts
 
+      # #1162: the sandbox the settings turn on, installed and checked.
+      - name: Ready the sandbox (#1162)
+        if: steps.guard.outputs.skipped == ''
+        uses: JagpalSinghKooner/chesamel/.github/actions/model-sandbox@main
+
       # #1161: no GH_TOKEN, and the job's read-only token for the action.
       - name: Content Writer
         id: claude

@@ -14,7 +14,7 @@
 //
 // Read the whole log afterwards with the Read or Grep tool. It runs only a
 // command a Role may already run on its own (`npm ci --ignore-scripts`, `npm run …`,
-// `npm test …`, `npx astro …`, `npx playwright …`), so it adds no command, and
+// `npm test …`, `npx astro build|check|sync`, `npx playwright …`), so it adds no command, and
 // it writes nowhere but `.site-agent/logs/`, which git ignores in a Role run.
 
 import { spawn } from 'node:child_process';
@@ -37,7 +37,8 @@ export function allowedCommand(cmd) {
   const [tool, sub] = cmd;
   // #1161: `npm ci` only as engine.ts allows it, with no package's scripts.
   if (tool === 'npm') return (sub === 'ci' && cmd.length === 3 && cmd[2] === '--ignore-scripts') || sub === 'run' || sub === 'test';
-  if (tool === 'npx') return sub === 'astro' || sub === 'playwright';
+  // #1162: astro's build, check and sync only, as engine.ts's ASTRO_COMMANDS.
+  if (tool === 'npx') return (sub === 'astro' && ['build', 'check', 'sync'].includes(cmd[2])) || sub === 'playwright';
   return false;
 }
 
@@ -45,7 +46,7 @@ export function allowedCommand(cmd) {
 export function problem(args) {
   const [name, ...cmd] = args;
   if (!validName(name)) return 'Give a log name (lower-case letters, digits and hyphens), then the command (#870).';
-  if (!allowedCommand(cmd)) return `Only npm ci, npm run …, npm test …, npx astro … or npx playwright … (#870), not: ${cmd.join(' ') || 'nothing'}.`;
+  if (!allowedCommand(cmd)) return `Only npm ci, npm run …, npm test …, npx astro build, check or sync, or npx playwright … (#870, #1162), not: ${cmd.join(' ') || 'nothing'}.`;
   return null;
 }
 

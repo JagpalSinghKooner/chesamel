@@ -8,12 +8,13 @@
 import { appendFileSync, readFileSync } from 'node:fs';
 import { REVIEW_MAX_TURNS, reviewerTools } from './review-rules.ts';
 import { SESSION_TOOLS_ARG } from './session-tools.ts';
+import { modelSettings } from './model-settings.ts';
 
 const model = process.env.MODEL ?? '';
 if (!/^[a-z0-9.-]+$/.test(model)) throw new Error('MODEL (the AGENT_MODEL variable) is required');
 
-const { allowed, banned } = reviewerTools(process.env.PREVIEW || null);
-const settings = JSON.stringify({ permissions: { allow: allowed, deny: banned } });
+// #1162: with the sandbox, its network list and no Read outside the workspace.
+const settings = JSON.stringify(modelSettings(reviewerTools(process.env.PREVIEW || null)));
 
 // claude_args is split like a shell line, so the schema goes in single quotes
 // and must hold none itself; `$comment` is only for people reading the file.
