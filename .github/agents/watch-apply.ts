@@ -24,7 +24,8 @@
 //   GITHUB_TOKEN=… JOB_TOKEN=… GITHUB_REPOSITORY=owner/repo RESULT=success OUTPUT_FILE=answer/answer.json node .github/agents/watch-apply.ts
 
 import { appendFileSync, existsSync, readFileSync } from 'node:fs';
-import { AGENT_PR, BOT, IN_PROGRESS, NEEDS_HUMAN, PARKED, PAUSED, PROJECT_MANAGER, READY, holdsParent, isTrusted, pausedBy, roleTitle, roleWorkflow, ticketOf, whichCap } from './engine.ts';
+import { AGENT_PR, BOT, IN_PROGRESS, NEEDS_HUMAN, PARKED, PAUSED, PROJECT_MANAGER, READY, alsoTicketsOf, holdsParent, isTrusted, pausedBy, roleTitle, roleWorkflow, ticketOf, whichCap } from './engine.ts';
+import { alsoRefusal } from './also-close.ts';
 import { COORDINATOR_TIMEOUT_MINUTES } from './coordinator-rules.ts';
 import { decode } from './run-summary.ts';
 import { WAIT_WORKFLOW, limitHit } from './usage-limit.ts';
@@ -51,7 +52,7 @@ import {
   latestRun,
   limitWait,
   mergedComment,
-  mergedTicketOf,
+  mergedTicketsOf,
   parseWatch,
   priorityComment,
   prioritySkip,
@@ -79,6 +80,8 @@ type Full = Issue & { created_at: string };
 type Comment = { user: { login: string } | null; created_at: string; body: string | null };
 type Event = { event: string; label?: { name: string }; created_at: string };
 type Pull = { number: number; body: string | null; head: { ref: string }; user: { login: string } | null; merged_at: string | null; labels?: { name: string }[] };
+/** A merged pull request naming a ticket; `via` is its Ticket: one when only its Also: line names this ticket (#1056). */
+type Merged = { number: number; mergedAt: string; via?: number };
 
 const comment = (n: number, body: string) => post(`/issues/${n}/comments`, { body });
 const comments = (n: number) => all<Comment>(`/issues/${n}/comments`, 1000);
@@ -115,14 +118,32 @@ async function pulls() {
     const p = await api<Pull>(`/pulls/${i.number}`);
     const t = ticketOf(p.body, p.head.ref);
     if (t) openPulls.add(t);
+    // #1056: a ticket an open pull request names on its Also: line isn't closed early either.
+    for (const n of alsoTicketsOf(p.body)) openPulls.add(n);
   }
-  const merged = new Map<number, { number: number; mergedAt: string }[]>();
+  const merged = new Map<number, Merged[]>();
   for (const p of await all<Pull>('/pulls?state=closed&sort=updated&direction=desc', 300)) {
     if (!p.merged_at || !isTrusted(p.user?.login)) continue;
-    const t = mergedTicketOf(p); // #681: agent-pr or a Ticket: line, never a branch name alone
-    if (t) merged.set(t, [...(merged.get(t) ?? []), { number: p.number, mergedAt: p.merged_at }]);
+    // #681: agent-pr or a Ticket: line, never a branch name alone; #1056: and each ticket its Also: line names.
+    for (const { ticket, via } of mergedTicketsOf(p)) merged.set(ticket, [...(merged.get(ticket) ?? []), { number: p.number, mergedAt: p.merged_at, via }]);
   }
   return { openPulls, merged };
+}
+
+/**
+ * #1056: a ticket only Also: lines named closes only when one of them passes
+ * #1174's checks (an open Role ticket under the same parent as that pull
+ * request's Ticket: one, none of REFUSED_LABELS); null when it may close.
+ */
+async function alsoBlocked(n: number, list: Merged[]): Promise<string | null> {
+  if (list.some((m) => m.via === undefined)) return null; // a Ticket: line names it too
+  const whys: string[] = [];
+  for (const via of [...new Set(list.map((m) => m.via!))]) {
+    const why = await alsoRefusal({ api, post, all }, n, via);
+    if (!why) return null;
+    whys.push(`on #${via}'s Also: line it ${why}`);
+  }
+  return whys.join('; ');
 }
 
 async function stalls(paused: number | null, runs: RoleRun[], openPulls: Set<number>, merged: Map<number, unknown[]>) {
@@ -157,7 +178,7 @@ async function stalls(paused: number | null, runs: RoleRun[], openPulls: Set<num
   }
 }
 
-async function mergedTickets(runs: RoleRun[], openPulls: Set<number>, merged: Map<number, { number: number; mergedAt: string }[]>) {
+async function mergedTickets(runs: RoleRun[], openPulls: Set<number>, merged: Map<number, Merged[]>) {
   // One listing of the open tickets, so only those named by a merged pull request cost more calls.
   const open = new Map((await all<Full>('/issues?state=open', 1000)).filter((i) => !i.pull_request).map((i) => [i.number, i]));
   for (const [n, list] of [...merged.entries()].sort((a, b) => a[0] - b[0])) {
@@ -177,6 +198,11 @@ async function mergedTickets(runs: RoleRun[], openPulls: Set<number>, merged: Ma
     });
     if (!verdict.close) {
       say(`#${n}: left open (${verdict.why})`);
+      continue;
+    }
+    const blocked = await alsoBlocked(n, list);
+    if (blocked) {
+      say(`#${n}: left open (${blocked})`);
       continue;
     }
     await comment(n, mergedComment(verdict.pull));

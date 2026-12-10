@@ -25,7 +25,7 @@
 // apply job checks each against GitHub before acting.
 
 // #920: isRequest() counts a slack-request as a request too, so the watch never closes, merges or gates one.
-import { AGENT_PR, AWAITING_PM, BOT, IN_PROGRESS, isRequest, NEEDS_HUMAN, NEEDS_INFO, PARKED, PROJECT_MANAGER, isTrusted, roleOf, roleTitle, roleWorkflow, ticketOf } from './engine.ts';
+import { AGENT_PR, AWAITING_PM, BOT, IN_PROGRESS, isRequest, NEEDS_HUMAN, NEEDS_INFO, PARKED, PROJECT_MANAGER, alsoTicketsOf, isTrusted, roleOf, roleTitle, roleWorkflow, ticketOf } from './engine.ts';
 import { quietAllMentions } from './coordinator-rules.ts';
 
 export const WATCH_FAILED = 'watch-failed';
@@ -171,6 +171,19 @@ export function stalledComment(what: string): string {
 export function mergedTicketOf(p: { body: string | null; head: { ref: string }; labels?: { name: string }[] }): number | null {
   if ((p.labels ?? []).some((l) => l.name === AGENT_PR)) return ticketOf(p.body, p.head.ref);
   return ticketOf(p.body);
+}
+
+/**
+ * #1056: every ticket a merged pull request names for `watch`: its one from
+ * mergedTicketOf(), then each its `Also:` line names (alsoTicketsOf(), #1029),
+ * carrying `via`, the `Ticket:` one, since the apply job closes an `Also:`
+ * ticket only when it passes #1174's checks against that ticket's parent
+ * (alsoRefusal() in also-close.ts). None when it names no ticket.
+ */
+export function mergedTicketsOf(p: { body: string | null; head: { ref: string }; labels?: { name: string }[] }): { ticket: number; via?: number }[] {
+  const t = mergedTicketOf(p);
+  if (!t) return [];
+  return [{ ticket: t }, ...alsoTicketsOf(p.body).filter((n) => n !== t).map((n) => ({ ticket: n, via: t }))];
 }
 
 export interface MergedFacts {

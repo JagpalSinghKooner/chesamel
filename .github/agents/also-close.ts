@@ -64,6 +64,19 @@ async function refusal(gh: Client, issue: Issue | null, parent: number | null): 
   return null;
 }
 
+/**
+ * #1056: why ticket `n` may not be closed from `ticket`'s `Also:` line, or null
+ * when it may: the same #1174 checks closeAlsoTickets() makes, for the
+ * Coordinator's watch (watch-apply.ts), which closes a merged ticket left open.
+ */
+export async function alsoRefusal(gh: Client, n: number, ticket: number): Promise<string | null> {
+  const issue = await gh.api<Issue>(`/issues/${n}`).catch((e) => {
+    if (status(e) === 404) return null;
+    throw e;
+  });
+  return refusal(gh, issue, await parentOf(gh, ticket));
+}
+
 /** The same marker after-merge.ts puts on the ticket's own handoff, so a re-run posts none twice. */
 export const handoffMark = (ticket: number, pr: number) => `<!-- handoff: #${ticket} via pull request #${pr} -->`;
 
