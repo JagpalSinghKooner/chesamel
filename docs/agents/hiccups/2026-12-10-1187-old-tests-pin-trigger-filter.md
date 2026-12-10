@@ -1,7 +1,7 @@
 ---
 date: 2026-12-10
 ticket: 1187
-cost: two existing tests left red, waiting for a decision
+cost: two existing tests left red until the Project Manager's approval
 followUp: none
 ---
 
@@ -11,4 +11,4 @@ followUp: none
 
 ## Workaround
 
-None in the build: the new behaviour is in `tests/site-agents-harness-push-any-grant.spec.ts`, and the two old tests are named in the pull request for whoever may change existing tests to update (the first now expects a refusal; the second's bundle should leave `dispatch.yml`'s grants as they are).
+The first build left both red and named them in the pull request. With the Project Manager's approval of 10 Dec 2026 the same pull request updated them: the first now expects a refusal, and the second's bundle leaves `dispatch.yml`'s grants as they are.

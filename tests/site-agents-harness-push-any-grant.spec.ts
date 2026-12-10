@@ -49,3 +49,33 @@ test('the stop comment doesn’t claim a non-branch trigger runs on the branch�
   expect(why).toContain('#1187');
   expect(why).toContain('Nothing is pushed');
 });
+
+// The Project Manager's answer of 10 Dec 2026: any trigger a branch adds to
+// `main`'s copy, not only BRANCH_CODE_TRIGGERS, stops `main`'s grants counting
+// for that file (#693's rule, widened).
+test('adding any trigger to a main workflow that already grants writes is refused', () => {
+  const main = wf('on: workflow_dispatch\n', '  contents: write\n');
+  for (const trigger of ['deployment', 'deployment_status', 'workflow_run', 'pull_request_target', 'repository_dispatch', 'issues', 'schedule', 'release']) {
+    for (const on of [`on: [workflow_dispatch, ${trigger}]\n`, `on:\n  workflow_dispatch:\n  ${trigger}:\n`]) {
+      expect(newWriteGrants({ path: P, branch: wf(on, '  contents: write\n'), main }), on).toEqual({ path: P, grants: ['contents'], triggers: [trigger] });
+    }
+  }
+  // write-all on main covers nothing once any trigger is added.
+  expect(newWriteGrants({ path: P, branch: `name: X\non: [workflow_dispatch, deployment]\npermissions: write-all\njobs: {}\n`, main: `name: X\non: workflow_dispatch\npermissions: write-all\njobs: {}\n` })).toEqual({ path: P, grants: ['write-all'], triggers: ['deployment'] });
+  // Replacing main's trigger with another adds one too.
+  expect(newWriteGrants({ path: P, branch: wf('on: deployment\n', '  contents: write\n'), main })).toEqual({ path: P, grants: ['contents'], triggers: ['deployment'] });
+});
+
+test('an added trigger is allowed when the file grants no writes, and a trigger main already has adds nothing', () => {
+  expect(newWriteGrants({ path: P, branch: wf('on: [workflow_dispatch, deployment]\n', '  contents: read\n'), main: wf('on: workflow_dispatch\n', '  contents: read\n') })).toBeNull();
+  expect(newWriteGrants({ path: P, branch: wf('on:\n  workflow_run:\n    workflows: [CI]\n', '  contents: write\n'), main: wf('on: workflow_run\n', '  contents: write\n') })).toBeNull();
+  expect(newWriteGrants({ path: P, branch: wf('on: deployment\n', '  contents: write\n'), main: wf('on: [deployment, workflow_dispatch]\n', '  contents: write\n') })).toBeNull();
+});
+
+test('the stop comment names any added trigger without claiming it runs on the branch’s own code', () => {
+  const why = refusalWhy([{ path: P, grants: ['contents'], triggers: ['deployment'] }]);
+  expect(why).toContain('`deployment`');
+  expect(why).toContain('`contents: write`');
+  expect(why).not.toContain("runs on the branch's own code");
+  expect(why).toContain('Nothing is pushed');
+});
