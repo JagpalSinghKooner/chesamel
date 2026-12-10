@@ -104,6 +104,7 @@ Tickets are run by Site Agents on GitHub Actions (`anthropics/claude-code-action
 - [A Role ticket asks its Requester in the thread](docs/agents/slack/requester-question.md) (#936)
 - [One more Needs changes after a restart](docs/agents/slack/restart-round.md) (#974)
 - [Running late](docs/agents/slack/running-late.md) (#967)
+- [Security events in `#web-pm`](docs/agents/slack/security-events.md) (#1170)
 - [The weekly skills update check](docs/agents/slack/skills-update.md) (#972)
 - [Splitting, attachments, gates and progress](docs/agents/slack/split.md) (#922)
 - [Stale buttons come off](docs/agents/slack/stale-buttons.md) (#932)
