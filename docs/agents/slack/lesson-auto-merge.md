@@ -6,7 +6,7 @@ A Lesson pull request (label `consolidation`) merges by itself once every Lesson
 
 ## The rule
 
-- Each Lesson is posted in `#web-pm` with **Approve** and **Reject** (`docs/agents/slack/web-pm.md`). A press leaves `chesamel-bot`'s record on the pull request: `<!-- slack-lesson: <batch> L2 approve -->` (or `reject`). A Reject's record drops that Lesson through consolidation's `answer` job, as `Drop L2` does.
+- Each Lesson is posted in `#web-pm` with **Approve** and **Reject** (`docs/agents/slack/web-pm.md`). A press leaves `chesamel-records`' record on the pull request (#1131, `records.md`; `chesamel-bot`'s copy never counts): `<!-- slack-lesson: <batch> L2 approve -->` (or `reject`). A Reject's record drops that Lesson through consolidation's `answer` job, as `Drop L2` does.
 - **Every Lesson has an answer** when each Lesson the body lists has a record from `#web-pm` or is dropped (its heading struck through). `Drop L2` typed on GitHub keeps working and counts as that Lesson's answer. A body listing no Lessons never counts (`everyLessonAnswered()` in `.github/agents/slack-pm.ts`).
 - **The `Policy check`** counts the answers as the Project Manager's approval, their list included, when (`lessonsAnswered()` in `.github/policy/lessons.ts`, read by `run.ts` as `lessons`):
   - the pull request is a Lesson pull request: `chesamel-bot`'s, from a `consolidation-` branch, labelled `consolidation`, with its batch mark;

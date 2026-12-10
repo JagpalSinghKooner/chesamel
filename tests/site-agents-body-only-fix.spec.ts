@@ -24,12 +24,13 @@ test('mode fix step 5 in each pull-request Role pushes no commit for a body-only
   }
 });
 
-test('a commit and its push stay allowed, for every pull-request Role', () => {
+// #1161: a commit stays allowed; the push is the push job's, never the model's.
+test('a commit stays allowed and a push is banned, for every pull-request Role', () => {
   for (const tools of [developerTools(348), contentWriterTools(348), seoSpecialistTools(348)]) {
     expect(tools.allowed).toContain('Bash(git:*)');
     const banned = tools.banned.filter((b) => b.startsWith('Bash(git '));
-    for (const cmd of ['git commit -m "Fix x (#348)"', 'git push origin 348-x']) {
-      expect(banned.some((b) => cmd.startsWith(b.slice('Bash('.length, -':*)'.length))), cmd).toBe(false);
-    }
+    const isBanned = (cmd: string) => banned.some((b) => cmd.startsWith(b.slice('Bash('.length, -':*)'.length)));
+    expect(isBanned('git commit -m "Fix x (#348)"')).toBe(false);
+    expect(isBanned('git push origin 348-x')).toBe(true);
   }
 });

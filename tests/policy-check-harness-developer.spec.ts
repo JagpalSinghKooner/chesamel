@@ -1,8 +1,9 @@
 // #658 (ADR-0014, amending ADR-0013 decision 1): a Harness Developer pull
 // request is judged by its files, like any other Role's. A green
-// `Agent review` clears it, except the guardrails (the gates, page deletion,
-// URLs and redirects, forms and HubSpot: PM_ONLY_PATHS), which wait for the
-// Project Manager. #630's PM_ONLY_ROLES is gone.
+// `Agent review` clears it, except the guardrails (the gates, code that runs
+// with secrets and the dependency files since #1160, page deletion, URLs and
+// redirects, forms and HubSpot: PM_ONLY_PATHS), which wait for the Project
+// Manager. #630's PM_ONLY_ROLES is gone.
 
 import { test, expect } from '@playwright/test';
 import { readFileSync } from 'node:fs';
@@ -29,17 +30,29 @@ const pr = (role: string, files: ChangedFile[], over: Partial<PolicyInput> = {})
 
 // Harness work off the Project Manager's list: it clears on a green review.
 const CLEARS: [string, ChangedFile[]][] = [
-  ['a script', [file('scripts/x.mjs')]],
-  ['an engine rule', [file('.github/agents/engine.ts')]],
-  ['an action', [file('.github/actions/api-budget/budget.mjs')]],
   ['a changed engine test', [file('tests/site-agents-engine.spec.ts')]],
   ['a new engine test', [file('tests/site-agents-new.spec.ts', 'added')]],
   ['a handoff doc', [file('docs/agents/handoff.md')]],
   ['a new hiccup file', [file('docs/agents/hiccups/2026-12-06-700-x.md', 'added')]],
 ];
 
-// The guardrails: still the Project Manager's, whatever the Role.
-const GUARDRAILS = ['.github/workflows/x.yml', '.github/policy/policy.ts', '.github/CODEOWNERS', 'site-agents/scopes.json', '.claude/settings.json', 'AGENTS.md'];
+// The guardrails: still the Project Manager's, whatever the Role. Since #1160
+// (ADR-0019 decision 5) also the code that runs with secrets (engine rules,
+// actions, scripts) and the dependency files.
+const GUARDRAILS = [
+  '.github/workflows/x.yml',
+  '.github/policy/policy.ts',
+  '.github/CODEOWNERS',
+  'site-agents/scopes.json',
+  '.claude/settings.json',
+  'AGENTS.md',
+  '.github/agents/engine.ts',
+  '.github/actions/api-budget/budget.mjs',
+  'scripts/bot-token.mjs',
+  'package.json',
+  'package-lock.json',
+  '.node-version',
+];
 
 test('PM_ONLY_ROLES is gone: no Role waits for the Project Manager whatever it changes (ADR-0014)', () => {
   expect('PM_ONLY_ROLES' in policy).toBe(false);
@@ -64,11 +77,11 @@ for (const [what, files] of CLEARS) {
 
 for (const guardrail of GUARDRAILS) {
   test(`harness developer: ${guardrail} waits for the Project Manager, even with a green Agent review`, () => {
-    const result = evaluate(pr('harness-developer', [file(guardrail), file('scripts/x.mjs')]));
+    const result = evaluate(pr('harness-developer', [file(guardrail), file('docs/agents/handoff.md')]));
     expect(result.conclusion).toBe('failure');
     expect(result.failures.map((f) => f.rule)).toEqual(['risky-path']);
     expect(result.approvalOnly).toBe(true);
-    // Only the guardrail is named for the Project Manager; the script isn't.
+    // Only the guardrail is named for the Project Manager; the doc isn't.
     expect(result.failures[0].files).toEqual([`${guardrail} (a rule or risky path)`]);
     const out = report(result);
     expect(out.title).toBe("Waiting for the Project Manager's approval (approval only)");

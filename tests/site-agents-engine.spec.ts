@@ -112,11 +112,10 @@ test('report: the caps in Q5 are named', () => {
 
 test("developer: its commands are the list, and no one else's text can reach it", () => {
   const { allowed, banned } = developerTools(55);
-  expect(allowed).toContain('Bash(gh issue comment 55:*)');
-  expect(allowed).toContain('Bash(gh issue edit 55 --add-label needs-info)');
-  expect(allowed.filter((a) => a.startsWith('Bash(gh issue'))).toHaveLength(3);
+  // #1161: no gh command at all; its stop and comment are files the push job reads.
+  expect(allowed.filter((a) => a.startsWith('Bash(gh '))).toEqual([]);
   expect(allowed.some((a) => /gh (api|search)|gh issue view|WebFetch|WebSearch/.test(a))).toBe(false);
-  for (const b of ['WebFetch', 'WebSearch', 'Bash(gh api:*)', 'Bash(gh issue view:*)', 'Bash(gh search:*)', 'Bash(git push --force:*)', 'Bash(gh pr merge:*)']) {
+  for (const b of ['WebFetch', 'WebSearch', 'Bash(gh api:*)', 'Bash(gh issue view:*)', 'Bash(gh search:*)', 'Bash(git push:*)', 'Bash(gh issue comment:*)', 'Bash(gh pr merge:*)']) {
     expect(banned).toContain(b);
   }
 });
@@ -153,6 +152,8 @@ test('workflows: the forwarder and dispatcher run no pull request code, and only
     'secrets.SLACK_BOT_TOKEN', // #972: slack-due's skills update check
     'secrets.CHESAMEL_BOT_APP_ID',
     'secrets.CHESAMEL_BOT_PRIVATE_KEY',
+    'secrets.CHESAMEL_RECORDS_APP_ID', // #1131: the slack job's records step, the one place it is read
+    'secrets.CHESAMEL_RECORDS_PRIVATE_KEY',
     'secrets.SLACK_BOT_TOKEN',
   ]);
   expect(disp).not.toMatch(/head\.(sha|ref)|npm (ci|install)|checks: write|permission-checks/);
@@ -161,7 +162,8 @@ test('workflows: the forwarder and dispatcher run no pull request code, and only
 test('workflows: the Developer starts only from workflow_dispatch, with its caps and a token without Checks', () => {
   const dev = yml('role-developer.yml');
   expect(dev).toMatch(/^on:\n {2}workflow_dispatch:\n/m);
-  expect(dev).not.toMatch(/^\s+(pull_request|pull_request_target|issues|issue_comment):/m);
+  // Read in the `on:` block only: since #1161 the work job's permissions name `issues: read`.
+  expect(dev.slice(dev.indexOf('\non:'), dev.indexOf('\npermissions:'))).not.toMatch(/^\s+(pull_request|pull_request_target|issues|issue_comment):/m);
   expect(dev).toMatch(/group: ticket-\$\{\{ inputs\.ticket \}\}/);
   expect(dev).toMatch(/timeout-minutes: 120/);
   expect(dev).toMatch(/--max-turns 300/);

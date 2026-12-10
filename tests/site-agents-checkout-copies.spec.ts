@@ -116,10 +116,11 @@ test('the copy script refuses from the command line with exit 1', () => {
 });
 
 test('keep-log: only a command a Role may already run, under a plain name', () => {
-  for (const cmd of [['npm', 'ci'], ['npm', 'run', 'build'], ['npm', 'test', '--', 'x'], ['npx', 'astro', 'build', '--outDir', '.site-agent/dist'], ['npx', 'playwright', 'test', 'a.spec.ts']]) {
+  for (const cmd of [['npm', 'ci', '--ignore-scripts'], ['npm', 'run', 'build'], ['npm', 'test', '--', 'x'], ['npx', 'astro', 'build', '--outDir', '.site-agent/dist'], ['npx', 'playwright', 'test', 'a.spec.ts']]) {
     expect(allowedCommand(cmd), cmd.join(' ')).toBe(true);
   }
-  for (const cmd of [['npm', 'ci', '--x'], ['npm', 'exec', 'x'], ['npm', 'install', 'x'], ['npx', 'x'], ['node', '-e', '1'], ['bash', '-c', 'x'], ['git', 'push'], []]) {
+  // #1161: never `npm ci` with the packages' scripts.
+  for (const cmd of [['npm', 'ci'], ['npm', 'ci', '--x'], ['npm', 'exec', 'x'], ['npm', 'install', 'x'], ['npx', 'x'], ['node', '-e', '1'], ['bash', '-c', 'x'], ['git', 'push'], []]) {
     expect(allowedCommand(cmd), cmd.join(' ')).toBe(false);
   }
   for (const name of ['build', 'build-main', 'inv2']) expect(validName(name), name).toBe(true);

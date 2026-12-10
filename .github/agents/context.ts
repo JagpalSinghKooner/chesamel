@@ -12,6 +12,7 @@ import { builderContext, parentSection, type Comment, type ParentIssue, type Sub
 import { writeContext } from './context-parts.ts';
 import { readWhyRed } from './red-check-github.ts';
 import { changesFeedback, slackFixInput } from './slack-approval.ts';
+import { RECORDS_LOGIN } from './slack-approved.ts';
 import { AGENT_REVIEW, TITLES } from './review-rules.ts';
 
 const ticket = Number(process.env.TICKET);
@@ -84,10 +85,15 @@ if ((mode === 'fix' || mode === 'rebase') && pr) {
     // only when the head's review passed, or a Needs changes may follow it (no review of
     // the head yet, or the Project Manager's restart).
     const passed = !!latest && latest.body.toLowerCase().startsWith(`## ${AGENT_REVIEW}: ${TITLES.pass}`.toLowerCase());
-    const bot = passed || !latest
-      ? (await all<{ user: { login: string } | null; body: string; created_at: string }>(`/issues/${pr}/comments`, 1000)).filter((c) => c.user?.login === BOT)
-      : [];
-    const input = slackFixInput({ head, passed, reviewAt: latest?.submitted_at ?? null, botComments: bot });
+    const comments = passed || !latest ? await all<{ user: { login: string } | null; body: string; created_at: string }>(`/issues/${pr}/comments`, 1000) : [];
+    // #1131: a Needs changes reply counts only as chesamel-records' record; a send-back is chesamel-bot's.
+    const input = slackFixInput({
+      head,
+      passed,
+      reviewAt: latest?.submitted_at ?? null,
+      botComments: comments.filter((c) => c.user?.login === BOT),
+      recordComments: comments.filter((c) => c.user?.login === RECORDS_LOGIN),
+    });
     if (input?.kind === 'send-back') {
       review = `${input.body.replace(/^<!--[^\n]*-->\n/, '').trim()}\n\nThis is your input: the \`Agent review\` of ${head.slice(0, 7)} passed, then the Coordinator's check against the Slack request sent it back (#950). Fix what it says, on the same branch.`;
     }

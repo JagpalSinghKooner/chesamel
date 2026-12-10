@@ -56,6 +56,7 @@ import { NEEDS_HUMAN, NEEDS_INFO } from './engine.ts';
 import { PM_KIND, ghSafe, slackSafe } from './slack-summary.ts';
 import type { Channel, Person } from './slack-intake.ts';
 import { postToSlack } from './slack.ts';
+import { RECORDS_LOGIN } from './slack-approved.ts';
 
 /** Slack message metadata's `event_type` on every #web-pm item (Slack: lower case, letters and underscores). */
 export const PM_EVENT_TYPE = 'chesamel_web_pm';
@@ -196,7 +197,7 @@ function lead(i: PmItem): string {
 }
 
 /** What the Project Manager's list holds, in plain words. */
-const PM_LIST_WORDS = 'a gate, a deleted or renamed page, URLs and redirects, or forms and HubSpot';
+const PM_LIST_WORDS = 'a gate, code that runs with secrets, a dependency file, a deleted or renamed page, URLs and redirects, or forms and HubSpot';
 /** At most this many files are named when the pull request has no "For the Project Manager" section. */
 export const LIST_FILES_MAX = 10;
 
@@ -430,17 +431,21 @@ export type LessonAnswer = 'approve' | 'reject';
 export const lessonAnswerMark = (batch: string, id: string, answer: LessonAnswer) => `<!-- slack-lesson: ${batch} ${id} ${answer} -->`;
 const ANSWER_MARK = /^<!-- slack-lesson: (\d{4}-\d{2}-\d{2}(?:-\d+)?) (L\d+) (approve|reject) -->$/;
 
-/** One answer's record: the marker, then what it did, as chesamel-bot. */
+/** One answer's record: the marker, then what it did, as chesamel-records (#1131, slack-records.ts). */
 export function lessonAnswerComment(o: { batch: string; id: string; answer: LessonAnswer; name: string }): string {
   const what = o.answer === 'approve' ? `${o.id} approved in Slack by ${ghSafe(o.name)}.` : `${o.id} rejected in Slack by ${ghSafe(o.name)}, so it is dropped from this pull request.`;
   return `${lessonAnswerMark(o.batch, o.id, o.answer)}\n${what} (ADR-0016 decision 15, #865: a press records the answer; once every Lesson has one, the pull request merges by itself, ADR-0018 decision 5, #1048.)`;
 }
 
-/** The newest answer to each Lesson of `batch`, from chesamel-bot's records on the pull request. */
-export function lessonAnswers(comments: { user: { login: string } | null; body: string | null }[], batch: string, bot: string): Map<string, LessonAnswer> {
+/**
+ * The newest answer to each Lesson of `batch`, from chesamel-records' records
+ * on the pull request. #1131: chesamel-bot's never count, whoever calls this
+ * (no login to pass, so none can be passed wrongly).
+ */
+export function lessonAnswers(comments: { user: { login: string } | null; body: string | null }[], batch: string): Map<string, LessonAnswer> {
   const out = new Map<string, LessonAnswer>();
   for (const c of comments) {
-    if (c.user?.login !== bot) continue;
+    if (c.user?.login !== RECORDS_LOGIN) continue;
     const m = (c.body ?? '').split('\n')[0].match(ANSWER_MARK);
     if (m && m[1] === batch) out.set(m[2], m[3] as LessonAnswer);
   }
@@ -448,8 +453,8 @@ export function lessonAnswers(comments: { user: { login: string } | null; body: 
 }
 
 /** The Lessons a record asks to drop (consolidation-pr.ts reads it beside the Project Manager's `Drop L2`). */
-export function slackRejects(comments: { user: { login: string } | null; body: string | null }[], batch: string, bot: string): string[] {
-  return [...lessonAnswers(comments, batch, bot)].filter(([, a]) => a === 'reject').map(([id]) => id);
+export function slackRejects(comments: { user: { login: string } | null; body: string | null }[], batch: string): string[] {
+  return [...lessonAnswers(comments, batch)].filter(([, a]) => a === 'reject').map(([id]) => id);
 }
 
 export const LESSONS_POSTED_MARK = '<!-- slack-lessons-posted -->';

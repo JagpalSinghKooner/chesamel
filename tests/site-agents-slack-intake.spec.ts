@@ -343,7 +343,8 @@ test.describe('the workflows (#920)', () => {
     const checkout = job.steps.find((s: { uses?: string }) => s.uses?.startsWith('actions/checkout'));
     expect(checkout.with['sparse-checkout']).toContain('.github/policy');
     const run = job.steps.find((s: { run?: string }) => s.run === 'node .github/agents/slack-receive.ts');
-    expect(run.env).toEqual({ GITHUB_TOKEN: '${{ steps.token.outputs.token }}', SLACK_BOT_TOKEN: '${{ secrets.SLACK_BOT_TOKEN }}', JOB_TOKEN: '${{ github.token }}' });
+    // #1131: and chesamel-records' token, for a press's record only.
+    expect(run.env).toEqual({ GITHUB_TOKEN: '${{ steps.token.outputs.token }}', RECORDS_TOKEN: '${{ steps.records.outputs.token }}', SLACK_BOT_TOKEN: '${{ secrets.SLACK_BOT_TOKEN }}', JOB_TOKEN: '${{ github.token }}' });
     expect(JOBS['dispatcher.yml:slack']).toBe('bot');
   });
 

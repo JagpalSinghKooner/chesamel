@@ -3,7 +3,8 @@
 // this map, or with another App's secrets than the map says.
 //
 // Four Apps (ADR-0012), each with its own 5,000 GitHub API calls an hour,
-// and a fifth, chesamel-slack, held only by the Slack relay (#863, below):
+// a fifth, chesamel-slack, held only by the Slack relay (#863, below), and a
+// sixth, chesamel-records, which writes Slack press records (#1131, below):
 // chesamel-bot and chesamel-ops run in workflows; chesamel-reader (local
 // reads) is minted only by scripts/bot-token.mjs on the Mac. chesamel-maintainer
 // (workflow pushes) is minted on the Mac too, and in one workflow step: the
@@ -20,7 +21,7 @@
 // same for the key. Its token is then chesamel-bot's, which the job's API
 // budget line names (the token step's `app-slug` output).
 
-export type App = 'bot' | 'ops' | 'maintainer';
+export type App = 'bot' | 'ops' | 'maintainer' | 'records';
 
 /** The logins each App posts as. */
 export const BOT_LOGIN = 'chesamel-bot[bot]';
@@ -43,6 +44,11 @@ export const SECRETS: Record<App, { appId: string; privateKey: string }> = {
   maintainer: {
     appId: '${{ secrets.CHESAMEL_MAINTAINER_APP_ID }}',
     privateKey: '${{ secrets.CHESAMEL_MAINTAINER_PRIVATE_KEY }}',
+  },
+  // #1131: in the `agents` environment; no fallback, ever (RECORDS_TOKENS).
+  records: {
+    appId: '${{ secrets.CHESAMEL_RECORDS_APP_ID }}',
+    privateKey: '${{ secrets.CHESAMEL_RECORDS_PRIVATE_KEY }}',
   },
 };
 
@@ -81,26 +87,28 @@ export const JOBS: Record<string, App> = {
   'review.yml:pages': 'bot',
   'review.yml:review': 'bot',
   'review.yml:verdict': 'bot',
+  // #1161 (ADR-0019 decision 4): a builder Role's work job, where its model
+  // runs, mints no token; its push job pushes the branch and opens or edits
+  // the pull request.
   'role-content-writer.yml:mark-rebase': 'bot',
+  'role-content-writer.yml:push': 'bot',
   'role-content-writer.yml:report': 'bot',
-  'role-content-writer.yml:work': 'bot',
   'role-coordinator.yml:apply': 'bot',
   'role-coordinator.yml:slack-due': 'bot',
   'role-coordinator.yml:work': 'bot',
   'role-designer.yml:apply': 'bot',
   'role-designer.yml:work': 'bot',
   'role-developer.yml:mark-rebase': 'bot',
+  'role-developer.yml:push': 'bot',
   'role-developer.yml:report': 'bot',
-  'role-developer.yml:work': 'bot',
   'role-harness-developer.yml:mark-rebase': 'bot',
   // #630: reads the agents environment's deployment branches, comments, and
   // opens the pull request; its maintainer token is in PUSH_TOKENS.
   'role-harness-developer.yml:push': 'bot',
   'role-harness-developer.yml:report': 'bot',
-  'role-harness-developer.yml:work': 'bot',
   'role-seo-specialist.yml:mark-rebase': 'bot',
+  'role-seo-specialist.yml:push': 'bot',
   'role-seo-specialist.yml:report': 'bot',
-  'role-seo-specialist.yml:work': 'bot',
   'usage-limit-wait.yml:failed': 'bot',
 };
 
@@ -126,6 +134,24 @@ export const ALLOWANCE_TOKENS: Record<string, App> = {
 export const PUSH_TOKENS: Record<string, App> = {
   'role-harness-developer.yml:push:maintainer': 'maintainer',
 };
+
+/**
+ * #1131 (the Project Manager, 9 Dec 2026: "Security is important"): a sixth
+ * App, chesamel-records (Issues and Pull requests write, Metadata read), the
+ * only login a Slack press's record counts from (slack-records.ts): an
+ * Approve, the Project Manager's Approve, a Lesson answer, a Needs changes
+ * press and its reply. Every Role and model job posts as chesamel-bot, so none
+ * can write a record that counts. Its key is read by one step only: the
+ * `records` mint step of dispatcher.yml's `slack` job, which runs on a Slack
+ * event the Worker checked and sent as chesamel-slack, runs no model, and
+ * hands the token to slack-receive.ts as RECORDS_TOKEN. No fallback to
+ * chesamel-bot: until its secrets exist, a press records nothing.
+ */
+export const RECORDS_TOKENS: Record<string, App> = {
+  'dispatcher.yml:slack:records': 'records',
+};
+/** The login the records are trusted from (slack-approved.ts RECORDS_LOGIN, kept equal by tests/site-agents-slack-records.spec.ts). */
+export const RECORDS_LOGIN = 'chesamel-records[bot]';
 
 /**
  * #863 (ADR-0016 decision 3): a fifth App, chesamel-slack (Contents write,

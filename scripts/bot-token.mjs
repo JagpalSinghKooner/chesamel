@@ -33,12 +33,17 @@ const SECURITY = process.env.BOT_TOKEN_SECURITY || 'security';
 const LOCAL_API = /^http:\/\/(127\.0\.0\.1|localhost):\d+$/;
 const API = LOCAL_API.test(process.env.BOT_TOKEN_API ?? '') ? process.env.BOT_TOKEN_API : 'https://api.github.com';
 const MAINTAINER_KEYCHAIN = join(homedir(), 'Library/Keychains/chesamel-maintainer.keychain-db');
+// chesamel-bot's Mac-only key (#1169, ADR-0019 decision 8): its own keychain, which
+// asks for its password once a session and locks itself after 30 minutes idle
+// and when the Mac sleeps, so nothing reads it silently while the Project Manager is away.
+const BOT_KEYCHAIN = join(homedir(), 'Library/Keychains/chesamel-bot.keychain-db');
 
 const APPS = {
   bot: {
     appIdService: 'chesamel-bot-app-id',
     keyService: 'chesamel-bot-private-key',
-    keyKeychain: null, // login keychain
+    keyKeychain: BOT_KEYCHAIN,
+    lockAfterRead: false, // the keychain locks itself when idle or asleep
     permissions: { contents: 'write', issues: 'write', pull_requests: 'write' },
   },
   maintainer: {
@@ -46,6 +51,7 @@ const APPS = {
     keyService: 'chesamel-maintainer-private-key',
     // Its own keychain, so macOS asks for that keychain's password on every read (#74).
     keyKeychain: MAINTAINER_KEYCHAIN,
+    lockAfterRead: true,
     permissions: { contents: 'write', pull_requests: 'write', workflows: 'write' },
   },
   reader: {
@@ -59,14 +65,14 @@ const APPS = {
 // chesamel-bot downscoped to reads, for --reader before the reader App exists.
 const BOT_READ_ONLY = { ...APPS.bot, permissions: { contents: 'read', issues: 'read', pull_requests: 'read' } };
 
-function readKeychain(service, keychain) {
+function readKeychain(service, keychain, lockAfterRead = false) {
   const args = ['find-generic-password', '-s', service, '-w'];
   if (keychain) args.push(keychain);
   try {
     return execFileSync(SECURITY, args, { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }).trim();
   } finally {
     // Lock the maintainer keychain straight after the read, whether it worked or not.
-    if (keychain) {
+    if (keychain && lockAfterRead) {
       try {
         execFileSync(SECURITY, ['lock-keychain', keychain], { stdio: 'ignore' });
       } catch {}
@@ -127,7 +133,7 @@ async function main() {
     app = BOT_READ_ONLY;
     appId = readKeychain(app.appIdService, null);
   }
-  const privateKey = decodeKey(readKeychain(app.keyService, app.keyKeychain));
+  const privateKey = decodeKey(readKeychain(app.keyService, app.keyKeychain, app.lockAfterRead));
   const jwt = appJwt(appId, privateKey);
 
   const installation = await github(`/repos/${REPO}/installation`, jwt);

@@ -50,7 +50,7 @@
 import { BOT, NEEDS_HUMAN, SLACK_REQUEST } from './engine.ts';
 import { PM_KIND, REPLY_MARK, slackSafe } from './slack-summary.ts';
 import { CHANGES_ESCALATED_MARK, KIND_WORDS, and } from './slack-split.ts';
-import { approvedBy, type ApprovedAs, type ChangeKind } from './slack-approved.ts';
+import { RECORDS_LOGIN, approvedBy, type ApprovedAs, type ChangeKind } from './slack-approved.ts';
 
 /** The two buttons' action ids; each value is `<pull request>:<head sha>`. */
 export const PREVIEW_ACTION = { approve: 'preview_approve', changes: 'preview_changes' } as const;
@@ -524,16 +524,17 @@ type BotComment = { body: string; created_at: string };
  * - the Coordinator's send-back of the head (#950), only once that review passed;
  * - the Requester's Needs changes reply on the head (#952), whenever it is newer
  *   than that review (it follows a passed one, the Preview's).
- * The newest of them wins; null leaves the review as the input. Only
- * chesamel-bot's comments are passed in.
+ * The newest of them wins; null leaves the review as the input. The
+ * send-backs come from chesamel-bot's comments (`botComments`, the
+ * Coordinator's apply job), the Needs changes replies only from
+ * chesamel-records' (`recordComments`, #1131: a press's record), so a
+ * chesamel-bot copy of a reply is never an input.
  */
-export function slackFixInput(o: { head: string; passed: boolean; reviewAt: string | null; botComments: BotComment[] }): { kind: 'send-back' | 'needs-changes'; body: string } | null {
-  const found = o.botComments
-    .map((c) => {
-      if (o.passed && sendBackSha(c.body) === o.head) return { kind: 'send-back' as const, c };
-      if (changesSha(c.body) === o.head && (o.passed || !o.reviewAt || c.created_at > o.reviewAt)) return { kind: 'needs-changes' as const, c };
-      return null;
-    })
+export function slackFixInput(o: { head: string; passed: boolean; reviewAt: string | null; botComments: BotComment[]; recordComments: BotComment[] }): { kind: 'send-back' | 'needs-changes'; body: string } | null {
+  const found = [
+    ...o.botComments.map((c) => (o.passed && sendBackSha(c.body) === o.head ? { kind: 'send-back' as const, c } : null)),
+    ...o.recordComments.map((c) => (changesSha(c.body) === o.head && (o.passed || !o.reviewAt || c.created_at > o.reviewAt) ? { kind: 'needs-changes' as const, c } : null)),
+  ]
     .filter((x) => x !== null)
     .sort((a, b) => a.c.created_at.localeCompare(b.c.created_at))
     .at(-1);
@@ -566,7 +567,8 @@ export function previewDue(o: { pr: number; head: string; comments: PrComment[];
   if (bot.some((c) => (c.body ?? '').startsWith(PR_MARK.reminded(o.head)))) return { do: 'none', why: 'reminded already; it never closes by itself' };
   if (approvedBy(o.comments, o.head) !== null) return { do: 'none', why: "the Requester's Approve is recorded" };
   if (o.pending && o.pending.pr === o.pr && o.pending.sha === o.head) return { do: 'none', why: 'Needs changes is waiting for its reply' };
-  if (bot.some((c) => changesSha(c.body) === o.head)) return { do: 'none', why: 'sent back by Needs changes' };
+  // #1131: a Needs changes reply is chesamel-records' record.
+  if (o.comments.some((c) => c.user?.login === RECORDS_LOGIN && changesSha(c.body) === o.head)) return { do: 'none', why: 'sent back by Needs changes' };
   const at = Date.parse(posted.created_at);
   if (Number.isNaN(at) || o.now.getTime() - at < PREVIEW_REMIND_AFTER_MS) return { do: 'none', why: 'not yet 24 hours' };
   const url = (posted.body ?? '').match(PREVIEW_URL)?.[0];

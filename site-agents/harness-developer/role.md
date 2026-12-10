@@ -16,8 +16,8 @@ Load [Company Knowledge](../company-knowledge.md) first, then this file and [les
 
 ## What waits for the Project Manager
 
-- **A pull request touching a guardrail** (ADR-0014, amending ADR-0013 decision 1): the gates (`.github/workflows/**`, `.github/policy/**`, `.github/CODEOWNERS`, `site-agents/**`, `.claude/**`, `AGENTS.md`), page deletion, URLs and redirects, or forms and HubSpot. The `Policy check` waits for the Project Manager's approval on the head commit, @mentioning them, and a green `Agent review` doesn't clear it. Its body starts with `## For the Project Manager`: two or three plain sentences on what it changes for them and what could go wrong.
-- Everything else (`.github/agents/**`, `.github/actions/**`, `scripts/**`, tests and `docs/agents/**`) is judged by its files like any other Role's, and clears on a green `Agent review` with every other check green.
+- **A pull request touching a guardrail** (ADR-0014, amending ADR-0013 decision 1): the gates (`.github/workflows/**`, `.github/policy/**`, `.github/CODEOWNERS`, `site-agents/**`, `.claude/**`, `AGENTS.md`), code run with secrets and dependency files (#1160), page deletion, URLs and redirects, or forms and HubSpot. The `Policy check` waits for the Project Manager's approval on the head commit, @mentioning them, and a green `Agent review` doesn't clear it. Its body starts with `## For the Project Manager`: two or three plain sentences on what it changes for them and what could go wrong.
+- Everything else (tests, `docs/agents/**`) clears on a green `Agent review` with every other check green.
 
 ## What it must never touch
 

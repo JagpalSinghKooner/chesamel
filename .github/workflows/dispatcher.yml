@@ -308,6 +308,22 @@ jobs:
           app: ${{ steps.token.outputs.app-slug }}
           when: start
 
+      # #1131: the one step that reads chesamel-records' key. Its token writes
+      # a Slack press's record (an Approve, a Lesson answer, Needs changes),
+      # the only login the Policy check and every reader trust for one. This
+      # job runs only on a Slack event the Worker checked and sent as
+      # chesamel-slack, and runs no model. No fallback to chesamel-bot: until
+      # the secrets exist the mint fails, the rest of the job runs, and a
+      # press records nothing (slack-records.ts says why).
+      - id: records
+        continue-on-error: true
+        uses: actions/create-github-app-token@v3
+        with:
+          app-id: ${{ secrets.CHESAMEL_RECORDS_APP_ID }}
+          private-key: ${{ secrets.CHESAMEL_RECORDS_PRIVATE_KEY }}
+          permission-issues: write # a Needs changes press's record on the request
+          permission-pull-requests: write # an Approve's, a Lesson answer's and a Needs changes reply's record on the pull request
+
       - uses: actions/checkout@v7
         with:
           ref: main
@@ -324,6 +340,7 @@ jobs:
       - run: node .github/agents/slack-receive.ts
         env:
           GITHUB_TOKEN: ${{ steps.token.outputs.token }}
+          RECORDS_TOKEN: ${{ steps.records.outputs.token }} # #1131: chesamel-records', for a press's record only (slack-records.ts)
           SLACK_BOT_TOKEN: ${{ secrets.SLACK_BOT_TOKEN }}
           JOB_TOKEN: ${{ github.token }} # #950: actions write only, to start policy.yml after an Approve
 

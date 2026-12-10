@@ -23,13 +23,17 @@ const breadcrumbId = (url: string) => ({ '@id': `${url}#breadcrumb` });
 const imageObject = (image: ShareImage): Node => ({ '@type': 'ImageObject', url: image.url, width: image.width, height: image.height });
 
 // The office's address lines, less the ones that only repeat its city,
-// country or postcode, which have fields of their own.
+// country or postcode, which have fields of their own. A line's trailing
+// comma, kept on the card as live's (#1142), is dropped here.
 function postalAddress(office: Office): Node {
   const { address, city, country, countryCode, postalCode, phone } = office.data;
   const repeats = (line: string) => [city, country].some((name) => line.toLowerCase() === name.toLowerCase()) || (!!postalCode && line.includes(postalCode));
   return {
     '@type': 'PostalAddress',
-    streetAddress: address.filter((line) => !repeats(line)).join(', '),
+    streetAddress: address
+      .map((line) => line.replace(/\s*,\s*$/, ''))
+      .filter((line) => !repeats(line))
+      .join(', '),
     addressLocality: city,
     ...(postalCode && { postalCode }),
     addressCountry: countryCode,

@@ -212,6 +212,9 @@
      sits over the hovered frame, rgb(161 130 253), and our Indigo glyph 1.0:1
      over a dark photo. Opaque now: that frame colour moved toward black, 3.2:1. */
   --icon-button-on-photo-hover: rgb(155 123 250);
+  /* Contact hero's social tiles at rest (#1138, live's `wp-social-link` fill
+     115,66,255 at 5%, no border); hovered they take `primary`. */
+  --social-tile: rgb(115 66 255 / 0.05);
   /* The Team Member photo, hovered (#289). */
   --team-photo-hover: rgb(115 66 255 / 0.6);
   /* Rules between rows on dark: header menu, cookie bar, hero panel. */
@@ -443,6 +446,7 @@
   /* AA (#519): opaque, so a dark photo never shows through (see the live palette). */
   --icon-button: color-mix(in srgb, #7342ff 20%, #ffffff);
   --icon-button-on-photo-hover: #9b7bfa;
+  --social-tile: color-mix(in srgb, #7342ff 5%, transparent);
   --team-photo-hover: color-mix(in srgb, #7342ff 60%, transparent);
   --rule-on-dark: color-mix(in srgb, #ffffff 10%, transparent);
   --divider-on-dark: color-mix(in srgb, #ffffff 20%, transparent);
@@ -663,6 +667,7 @@
   --color-arrow-box-hover: var(--arrow-box-hover);
   --color-icon-button: var(--icon-button);
   --color-icon-button-on-photo-hover: var(--icon-button-on-photo-hover);
+  --color-social-tile: var(--social-tile);
   --color-team-photo-hover: var(--team-photo-hover);
   --color-rule-on-dark: var(--rule-on-dark);
   --color-divider-on-dark: var(--divider-on-dark);

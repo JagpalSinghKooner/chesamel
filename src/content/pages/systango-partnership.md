@@ -1,6 +1,6 @@
 ---
 # Migrated by hand from the live page; `npm run import` doesn't touch it.
-title: Chesamel x Systango
+title: Systango Partnership
 hero:
   title: Chesamel x Systango
   paragraphs:
@@ -14,7 +14,7 @@ sections:
     image: { src: /wp-content/uploads/2025/07/Website-images-1.png, alt: "" }
     imageSide: start
     links:
-      - { label: Read more, href: /news/chesamel-and-systango-announce-strategic-partnership-to-deliver-human-first-digital-transformation-at-speed-and-scale/ }
+      - { label: Read more, href: /news/chesamel-and-systango-announce-strategic-partnership-to-deliver-human-first-digital-transformation-at-speed-and-scale/, icon: none }
   - type: logos
     tone: light
   - type: cards

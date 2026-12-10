@@ -6,3 +6,21 @@ https://:project.pages.dev/*
 
 https://:version.:project.pages.dev/*
   X-Robots-Tag: noindex
+
+# Security headers on every address (#1178, ADR-0019). The policy enforces
+# (#1211): tests/security-headers.spec.ts loads every page in tests/pages.ts
+# and fails on any violation, so a page that breaks it never merges.
+# The build (scripts/csp-hashes.ts) swaps the placeholder in
+# script-src for the hash of every inline script on the built pages, so never hash by hand.
+# 'wasm-unsafe-eval' lets site search's Pagefind compile its WebAssembly; it
+# allows no JavaScript eval.
+# Inline styles stay allowed: the Components' markup carries style attributes.
+# HubSpot's tracking code (after Accept all) and Cloudflare Web Analytics load
+# from the listed origins; live's photos on lh*.googleusercontent.com.
+/*
+  Content-Security-Policy: default-src 'self'; script-src 'self' 'wasm-unsafe-eval' INLINE_SCRIPT_HASHES https://js.hs-scripts.com https://js.hs-analytics.net https://js.hs-banner.com https://js.hscollectedforms.net https://js.usemessages.com https://static.cloudflareinsights.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: https://*.googleusercontent.com https://track.hubspot.com https://forms.hubspot.com; connect-src 'self' https://cloudflareinsights.com https://*.hubspot.com https://*.hs-banner.com https://*.hscollectedforms.net https://*.hs-analytics.net; frame-src https://www.youtube-nocookie.com; frame-ancestors 'none'; object-src 'none'; base-uri 'self'
+  X-Frame-Options: DENY
+  Permissions-Policy: camera=(), microphone=(), geolocation=()
+
+https://chesamel.com/*
+  Strict-Transport-Security: max-age=31536000; includeSubDomains

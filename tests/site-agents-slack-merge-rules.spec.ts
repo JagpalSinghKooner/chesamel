@@ -93,29 +93,32 @@ test.describe('who must approve (Q2 on #19)', () => {
 });
 
 test.describe('the records', () => {
+  // #1131: chesamel-records writes them; tests/site-agents-slack-records.spec.ts refuses chesamel-bot's.
+  const RECORDS = 'chesamel-records[bot]';
+
   test('the Requester\'s record is #950\'s, unchanged', () => {
     const r = approvalRecord({ sha: SHA, name: 'Sam', request: 40 });
     expect(r.split('\n').slice(0, 2)).toEqual([approvedMark(SHA), 'Approved in Slack by Sam']);
-    expect(approvedBy([{ user: { login: BOT }, body: r }], SHA)).toBe('Sam');
-    expect(pmApprovedBy([{ user: { login: BOT }, body: r }], SHA)).toBeNull();
+    expect(approvedBy([{ user: { login: RECORDS }, body:r }], SHA)).toBe('Sam');
+    expect(pmApprovedBy([{ user: { login: RECORDS }, body:r }], SHA)).toBeNull();
   });
 
   test('the Project Manager\'s press has its own marker, and counts only as theirs', () => {
     const r = approvalRecord({ sha: SHA, name: 'Jagpal', request: 40, as: ['project-manager'] });
     expect(r.split('\n').slice(0, 2)).toEqual([pmApprovedMark(SHA), 'Approved in Slack by Jagpal']);
     expect(r).toContain('as the Project Manager');
-    expect(pmApprovedBy([{ user: { login: BOT }, body: r }], SHA)).toBe('Jagpal');
-    expect(approvedBy([{ user: { login: BOT }, body: r }], SHA)).toBeNull();
-    expect(pmApprovedBy([{ user: { login: BOT }, body: r }], OTHER)).toBeNull();
+    expect(pmApprovedBy([{ user: { login: RECORDS }, body:r }], SHA)).toBe('Jagpal');
+    expect(approvedBy([{ user: { login: RECORDS }, body:r }], SHA)).toBeNull();
+    expect(pmApprovedBy([{ user: { login: RECORDS }, body:r }], OTHER)).toBeNull();
     expect(pmApprovedBy([{ user: { login: PROJECT_MANAGER }, body: r }], SHA)).toBeNull();
-    expect(pmApprovedBy([{ user: { login: BOT }, body: `quoted:\n${r}` }], SHA)).toBeNull();
+    expect(pmApprovedBy([{ user: { login: RECORDS }, body:`quoted:\n${r}` }], SHA)).toBeNull();
   });
 
   test('the Project Manager as the Requester: one record holding both', () => {
     const r = approvalRecord({ sha: SHA, name: 'Jagpal', request: 40, as: ['requester', 'project-manager'] });
     expect(r.split('\n').slice(0, 3)).toEqual([approvedMark(SHA), pmApprovedMark(SHA), 'Approved in Slack by Jagpal']);
-    expect(approvedBy([{ user: { login: BOT }, body: r }], SHA)).toBe('Jagpal');
-    expect(pmApprovedBy([{ user: { login: BOT }, body: r }], SHA)).toBe('Jagpal');
+    expect(approvedBy([{ user: { login: RECORDS }, body:r }], SHA)).toBe('Jagpal');
+    expect(pmApprovedBy([{ user: { login: RECORDS }, body:r }], SHA)).toBe('Jagpal');
   });
 });
 
