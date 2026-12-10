@@ -12,6 +12,11 @@ import { test, expect } from '@playwright/test';
 const page_ = '/what-we-do/';
 const MARK = "document.querySelectorAll('main > :not(:first-child)')";
 
+// Holding the script back rewrites it, so its hash no longer matches the
+// enforcing Content Security Policy (#1211), which would block it. This test is
+// about the reveal, not the policy: the browser skips the policy here.
+test.use({ bypassCSP: true });
+
 test('a Section is never shown, then hidden, when the reveal script runs late', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.route(`**${page_}`, async (route) => {
