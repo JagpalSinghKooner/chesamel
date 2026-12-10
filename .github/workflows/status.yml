@@ -93,6 +93,21 @@ jobs:
           permission-metadata: read
           skip-token-revoke: true
 
+      # #1170 (ADR-0019 decision 10): status.ts lists the Actions and
+      # environment secrets (names and dates only; GitHub never gives a value)
+      # with this read-only token, to post a change in #web-pm. Minting fails
+      # while the App lacks Secrets or Environments read; the rewrite then
+      # carries on and the run warns that secrets aren't watched.
+      - id: settings-token
+        continue-on-error: true
+        uses: actions/create-github-app-token@v3
+        with:
+          app-id: ${{ secrets.CHESAMEL_OPS_APP_ID || secrets.CHESAMEL_BOT_APP_ID }}
+          private-key: ${{ secrets.CHESAMEL_OPS_PRIVATE_KEY || secrets.CHESAMEL_BOT_PRIVATE_KEY }}
+          permission-secrets: read
+          permission-environments: read
+          skip-token-revoke: true
+
       - uses: actions/checkout@v7
         with:
           ref: main
@@ -114,6 +129,10 @@ jobs:
           # Which App GITHUB_TOKEN is: chesamel-bot's until chesamel-ops exists (#465).
           APP_SLUG: ${{ steps.token.outputs.app-slug }}
           BOT_TOKEN: ${{ steps.bot-token.outputs.token }}
+          # #1170: a ruleset, secret or environment change is posted in #web-pm.
+          SETTINGS_TOKEN: ${{ steps.settings-token.outputs.token }}
+          SLACK_BOT_TOKEN: ${{ secrets.SLACK_BOT_TOKEN }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
 
       - name: API budget at the end (#433)
         if: always() && steps.token.outputs.token != ''

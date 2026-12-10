@@ -127,6 +127,17 @@ export const ALLOWANCE_TOKENS: Record<string, App> = {
 };
 
 /**
+ * #1170 (ADR-0019 decision 10): a second token a job mints only to list the
+ * repository's Actions and environment secrets (names and dates; GitHub never
+ * gives a value), as `<workflow file>:<job>:<step id>`: Secrets and
+ * Environments read only, never revoked, never used to write. The status job
+ * posts a change in #web-pm.
+ */
+export const SETTINGS_TOKENS: Record<string, App> = {
+  'status.yml:status:settings-token': 'ops',
+};
+
+/**
  * #630 (ADR-0013 decision 2): the one step that mints chesamel-maintainer's
  * key, as `<workflow file>:<job>:<step id>`, with Contents and Workflows
  * write, to push a Harness Developer branch that may change

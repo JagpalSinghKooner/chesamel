@@ -16,6 +16,7 @@ import {
   FAILED_WINDOW_HOURS,
   WAIT_SECONDS,
   LABEL,
+  MARKER,
   TITLE,
   awaitsApproval,
   carryForward,
@@ -49,6 +50,12 @@ import { readBlockers, readRunLookups, readSeen } from './status-reads.ts';
 // #433: chesamel-bot's allowance, read as the action reads it (free: no call counted).
 import { readBudget } from '../actions/api-budget/budget.mjs';
 import { BOT_SLUG, OPS_SLUG } from './apps.ts';
+// #1170: a ruleset, secret or environment change alerts #web-pm.
+import { createHash } from 'node:crypto';
+import { keptSettings, settingsAlert, settingsChanges, settingsOf, withSettings, type Settings } from './security-events.ts';
+import { pmChannelOf } from './slack-pm.ts';
+import { parseChannels } from './slack-intake.ts';
+import { postToSlack } from './slack.ts';
 
 const dryRun = !!process.env.DRY_RUN;
 const now = new Date().toISOString();
@@ -313,6 +320,108 @@ async function findIssue(): Promise<{ number: number; body: string; id: string; 
   return found ? { number: found.number, body: found.body, id: found.id, pinned: found.pinned } : null;
 }
 
+/** A short, stable fingerprint of what GitHub says about one setting. */
+const print = (v: unknown) => createHash('sha256').update(JSON.stringify(v)).digest('hex').slice(0, 16);
+
+/**
+ * #1170 (ADR-0019 decision 10): the rulesets, environments (with their
+ * deployment branch rules), Actions secrets and environment secrets, by name,
+ * each with a fingerprint of what GitHub says about it (never a value: GitHub
+ * gives none). Rulesets and environments are read with GITHUB_TOKEN; secrets
+ * with SETTINGS_TOKEN (Secrets and Environments read). A kind that can't be
+ * read is left out with a warning, and is compared again next run.
+ */
+async function readSettings(): Promise<Settings> {
+  const out: Settings = {};
+  const warn = (what: string, e: Error) => console.log(`::warning::Couldn't read the ${what} for the security alerts (#1170): ${e.message.split('\n')[0]}`);
+  const secrets = process.env.SETTINGS_TOKEN ?? '';
+  const asSettings = { headers: { authorization: `Bearer ${secrets}` } };
+  try {
+    type Ruleset = { id: number; name: string; enforcement?: string; target?: string; updated_at?: string };
+    const list = await api<Ruleset[]>('/rulesets?per_page=100');
+    out.ruleset = Object.fromEntries(list.map((r) => [`${r.name} (${r.id})`, print([r.enforcement, r.target, r.updated_at])]));
+  } catch (e) {
+    warn('rulesets', e as Error);
+  }
+  let environments: string[] | null = null;
+  try {
+    type Env = { name: string; updated_at?: string; protection_rules?: unknown; deployment_branch_policy?: unknown };
+    const list = (await api<{ environments: Env[] }>('/environments?per_page=100')).environments;
+    environments = list.map((e) => e.name);
+    const kept: Record<string, string> = {};
+    for (const e of list) {
+      // The `agents` environment's "main only" rule lives here (#630).
+      const branches = await api<{ branch_policies?: { name: string; type?: string }[] }>(`/environments/${encodeURIComponent(e.name)}/deployment-branch-policies?per_page=100`).then(
+        (r) => (r.branch_policies ?? []).map((p) => `${p.type ?? 'branch'}:${p.name}`).sort(),
+        () => null,
+      );
+      kept[e.name] = print([e.updated_at, e.protection_rules, e.deployment_branch_policy, branches]);
+    }
+    out.environment = kept;
+  } catch (e) {
+    warn('environments', e as Error);
+  }
+  if (!secrets) {
+    console.log('::warning::No SETTINGS_TOKEN (the settings-token step failed: does the App have Secrets and Environments read?), so secrets aren\'t watched this run (#1170).');
+    return out;
+  }
+  type Secret = { name: string; created_at?: string; updated_at?: string };
+  try {
+    const list = (await api<{ secrets: Secret[] }>('/actions/secrets?per_page=100', asSettings)).secrets;
+    out.secret = Object.fromEntries(list.map((s) => [s.name, print([s.created_at, s.updated_at])]));
+  } catch (e) {
+    warn('Actions secrets', e as Error);
+  }
+  if (environments)
+    try {
+      const kept: Record<string, string> = {};
+      for (const env of environments)
+        for (const s of (await api<{ secrets: Secret[] }>(`/environments/${encodeURIComponent(env)}/secrets?per_page=100`, asSettings)).secrets)
+          kept[`${env}/${s.name}`] = print([s.created_at, s.updated_at]);
+      out['environment-secret'] = kept;
+    } catch (e) {
+      warn('environment secrets', e as Error);
+    }
+  return out;
+}
+
+/** One message in #web-pm; true once Slack has it. Never throws. */
+async function tellPm(text: string): Promise<boolean> {
+  const token = process.env.SLACK_BOT_TOKEN ?? '';
+  if (!token) {
+    console.log('::warning::#web-pm: no SLACK_BOT_TOKEN, so a settings change wasn\'t posted; the next run tries again (#1170).');
+    return false;
+  }
+  try {
+    const channel = pmChannelOf(parseChannels(readFileSync('.github/policy/channels.json', 'utf8')));
+    if (!channel) throw new Error('channels.json has no project-manager channel (#web-pm)');
+    await postToSlack({ channel: channel.id, text }, token);
+    return true;
+  } catch (e) {
+    console.log(`::warning::#web-pm: couldn't post a settings change, so the next run tries again (#1170): ${(e as Error).message}`);
+    return false;
+  }
+}
+
+/**
+ * #1170: compares GitHub's settings with the line the body keeps, posts what
+ * changed in #web-pm, and gives the settings to keep: the new reading once
+ * posted (or with nothing to post), else the old line, so a failed post is
+ * tried again by the next run and never lost. A dry run posts nothing and
+ * keeps the old line.
+ */
+async function watchSettings(oldBody: string | undefined): Promise<Settings | null> {
+  const old = settingsOf(oldBody);
+  const read = await readSettings();
+  const changes = settingsChanges(old, read);
+  const text = settingsAlert(changes, repo, process.env.RUN_URL ?? `https://github.com/${repo}/actions`);
+  if (!old) console.log('Security settings: no line kept yet, so this reading is the baseline: nothing posted (#1170).');
+  if (!text) return keptSettings(old, read);
+  console.log(text);
+  if (dryRun) return old;
+  return (await tellPm(text)) ? keptSettings(old, read) : old;
+}
+
 /** The event that started this run, from the runner's environment. */
 function trigger(): Trigger {
   const path = process.env.GITHUB_EVENT_PATH;
@@ -327,7 +436,9 @@ async function main() {
   }
   const issue = await findIssue();
   const input = await gather(issue?.body);
-  const next = nextBody(issue?.body, input);
+  // #1170: the settings line rides above the compared sections, so a settings change alone edits only that line.
+  const settings = await watchSettings(issue?.body);
+  const next = withSettings(issue?.body, nextBody(issue?.body, input), settings, MARKER);
   if (process.env.GITHUB_STEP_SUMMARY) appendFileSync(process.env.GITHUB_STEP_SUMMARY, `## Status issue\n\n${next ? 'Rewritten.' : 'Unchanged: no edit.'}\n\n${next ?? ''}\n`);
   if (dryRun) return console.log(next ?? `Unchanged (#${issue?.number})`);
 

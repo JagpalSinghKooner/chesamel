@@ -1,0 +1,89 @@
+name: Security events
+
+# Security events alert #web-pm (#1170, ADR-0019 decision 10). Rules and
+# messages in .github/agents/security-events.ts, script security-events-run.ts.
+#
+# - `merge`: a push to main (a merge) that changes .github/workflows/**,
+#   .github/policy/** (people.json and channels.json named first),
+#   .github/agents/**, .github/actions/** or worker/** posts one message
+#   naming the areas and files, linking the pull request and commit.
+# - `branch-protection`: a branch protection rule created, edited or deleted
+#   posts one message naming the rule and who changed it.
+#
+# The other events post from elsewhere: a ruleset, secret or environment
+# change from the status run (status.yml, status.ts), a resume from
+# pause.yml (#1165), a burst of failed Slack signature checks from the Worker
+# (worker/src/relay.ts). docs/agents/slack/security-events.md lists them.
+#
+# Both events run main's copy of this file, and only main can use the
+# `agents` environment (SLACK_BOT_TOKEN). No model, no App token, no GitHub
+# API call, no Actions policy (neither event is pull_request_target, #264),
+# and no schedule.
+
+on:
+  push:
+    branches: [main]
+  branch_protection_rule:
+    types: [created, edited, deleted]
+
+permissions: {}
+
+jobs:
+  merge:
+    name: A merge that changes the system's own files
+    if: github.event_name == 'push'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment: agents
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+          # The push's own range, for `git diff --name-only <before> <after>`:
+          # every commit's tree, no file contents.
+          fetch-depth: 0
+          filter: blob:none
+          # .github/policy: channels.json, for #web-pm's ID
+          sparse-checkout: |
+            .github/agents
+            .github/policy
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .node-version
+
+      - run: node .github/agents/security-events-run.ts
+        env:
+          MODE: merge
+          SLACK_BOT_TOKEN: ${{ secrets.SLACK_BOT_TOKEN }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+
+  branch-protection:
+    name: A branch protection rule changed
+    if: github.event_name == 'branch_protection_rule'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment: agents
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: main
+          persist-credentials: false
+          sparse-checkout: |
+            .github/agents
+            .github/policy
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .node-version
+
+      - run: node .github/agents/security-events-run.ts
+        env:
+          MODE: branch-protection
+          SLACK_BOT_TOKEN: ${{ secrets.SLACK_BOT_TOKEN }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
