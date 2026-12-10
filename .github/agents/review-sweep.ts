@@ -24,6 +24,12 @@
 //   withoutPreview, so a missing Cloudflare check doesn't hold its review; so
 //   does a website head Cloudflare skipped whose commit below it with the same
 //   website has its green Preview (#1255, previewBelow in preview-retry.ts).
+// - missing-preview (#1226): CI finished 30 minutes ago or more and the head
+//   has no `Cloudflare Pages` check at all. It starts review.yml by
+//   `workflow_dispatch` with `pr` and `missing_preview` (retry, rebase or
+//   report, from chesamel-bot's marked comments on the pull request,
+//   missingPreviewAction in review-rules.ts), whose `missing-preview` job
+//   takes the step and marks it, once per head.
 // - review: starts review.yml by `workflow_dispatch` with `pr` and
 //   `sweep: true`, the same path as a review by hand. The gate then checks
 //   everything again on that run.
@@ -57,6 +63,8 @@
 import { appendFileSync } from 'node:fs';
 import { all, api, post } from './github.ts';
 import { AGENT_REVIEW, BOT_APP, CLOUDFLARE_PAGES, POLICY_CHECK, alreadyRerunning, shouldRetry, policyRecheckedSince, SWEEP_GRACE_MINUTES, couldNotRunPolicy, fromPolicySource, onlyDidntRun, policyRunId, recheckWait, reviewRunPull, sweepAction, type CheckRun, type PolicyRun, type SweepAction, type SweepPull, unreadablePolicyRun } from './review-rules.ts';
+import { MISSING_PREVIEW_MINUTES, missingMarks, missingState, needsParent, previewMissing, type MissingState } from './review-rules.ts';
+import { AGENT_PR } from './engine.ts';
 import { WAIT_WORKFLOW, waitRunPull } from './usage-limit.ts';
 import { onlyPreviewTimedOut, previewBelow, previewTimedOut, toCommitInfo, type CfRun, type Job } from './preview-retry.ts';
 import { changedPaths, needsPreview } from './test-selection.ts';
@@ -70,6 +78,7 @@ interface Pull {
   number: number;
   user: { login: string } | null;
   head: { sha: string; repo: { full_name: string } | null };
+  labels?: { name: string }[];
 }
 interface Run {
   id: number;
@@ -184,7 +193,7 @@ async function look(pr: Pull, running: Set<number>): Promise<SweepPull> {
     }).catch(() => null);
     previewFree = !!below;
   }
-  return {
+  const seen: SweepPull = {
     number: pr.number,
     author: pr.user?.login ?? '',
     fork: pr.head.repo?.full_name !== process.env.GITHUB_REPOSITORY,
@@ -198,7 +207,22 @@ async function look(pr: Pull, running: Set<number>): Promise<SweepPull> {
     previewTimedOut: timedOut,
     previewDown,
     previewFree,
+    agentPr: (pr.labels ?? []).some((l) => l.name === AGENT_PR),
   };
+  // #1226: no `Cloudflare Pages` check at all, 30 minutes after CI finished, on a head still to review: its
+  // missing-Preview steps so far are read from chesamel-bot's marked comments (one call, two when a rebase was
+  // marked on another head, to read this head's first parent). Unreadable is null: the sweep does nothing then.
+  if (previewMissing(seen) && !seen.running && (!reviews.length || didntRun)) {
+    seen.missing = await missingOf(pr.number, sha).catch(() => null);
+  }
+  return seen;
+}
+
+/** #1226: where the head stands on its missing Preview (missingState in review-rules.ts). */
+async function missingOf(pr: number, sha: string): Promise<MissingState> {
+  const marks = missingMarks(await all<{ user: { login: string } | null; body: string | null; created_at: string }>(`/issues/${pr}/comments`, 1000));
+  const parent = needsParent(marks, sha) ? ((await api<{ parents?: { sha: string }[] }>(`/commits/${sha}`)).parents?.[0]?.sha ?? null) : null;
+  return missingState(marks, sha, parent);
 }
 
 /**
@@ -240,6 +264,11 @@ async function act(pr: Pull, action: SweepAction): Promise<boolean> {
     // #819: the gate of the run this starts hands CI run `action.run` to `preview-retry` (#791).
     if (!dryRun) await post(`/actions/workflows/${REVIEW}/dispatches`, { ref: 'main', inputs: { pr: String(pr.number), sweep: 'true' } });
     say(`${at}: CI's Preview wait ran out on its first attempt (run ${action.run}); ${dryRun ? '(dry run) would start' : 'started'} review.yml, whose \`preview-retry\` job retries the Cloudflare deploy, then re-runs CI once (#791, #819)`);
+  } else if (action.do === 'missing-preview') {
+    // #1226: the run's title (`Agent review: #n preview`) counts as in flight, so no sweep starts it twice; its
+    // `missing-preview` job marks the step on the pull request, once per head.
+    if (!dryRun) await post(`/actions/workflows/${REVIEW}/dispatches`, { ref: 'main', inputs: { pr: String(pr.number), missing_preview: action.step } });
+    say(`${at}: no \`Cloudflare Pages\` check ${MISSING_PREVIEW_MINUTES} minutes or more after CI finished; ${dryRun ? '(dry run) would start' : 'started'} review.yml for the \`${action.step}\` step (#1226)`);
   } else if (action.do === 'retry-policy') {
     if (!dryRun && !(await rerun(action.run))) say(`${at}: Policy run ${action.run}, whose check couldn't run, is already re-running (#474)`);
     else say(`${at}: ${dryRun ? '(dry run) would re-run' : 're-ran'} Policy run ${action.run}, whose check couldn't run, once (#371)`);
