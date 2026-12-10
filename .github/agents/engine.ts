@@ -73,8 +73,11 @@ export const PRODUCTION_RED = 'production-red';
  * carries this label, the dispatcher starts no frontier ticket (so no
  * follow-up starts either), a restart by the Project Manager waits for resume,
  * and the Coordinator's `watch` restarts no stall. Fix rounds, rebases and
- * Coordinator runs on open work still finish, as under the production hold.
- * Closing the issue, or taking the label off, resumes (kind `resume`).
+ * Coordinator runs on open work still finish, as under the production hold,
+ * but nothing merges (#1165: the `Policy check` holds, .github/policy/pause.ts,
+ * and pause.yml turns auto-merge off). Closing the issue, or taking the label
+ * off, resumes (kind `resume`); pause.yml puts back anyone's but the Project
+ * Manager's (pause-rules.ts).
  */
 export const PAUSED = 'paused';
 /** On a restart that arrived while paused (the dispatcher's own comment), so `resume` runs it then (#632). */

@@ -306,6 +306,8 @@ test.describe('run.ts reads a Lesson pull request’s files and answers (#1048)'
     { match: `/contents/${COMPANY_FILE}?ref=m1`, body: CK_BASE },
     { match: '/issues/90/comments', body: comments },
     { match: '/issues?state=all', body: [] },
+    // #1165: the open `paused` issues (pause.ts).
+    { match: '/issues?state=open&labels=paused', body: [] },
     { match: `/commits/${HEAD}/check-runs`, body: { check_runs: [] } },
   ];
 

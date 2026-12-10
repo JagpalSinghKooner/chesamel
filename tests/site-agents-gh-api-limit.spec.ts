@@ -206,6 +206,7 @@ test('every job running gh on the job token is found', () => {
       // #853: Consolidation's Apply counts the Consolidate job's own times.
       'coordinator-watch.yml:watch',
       'main-red.yml:main-red', // #792
+      'pause.yml:policy', // #1165
       'policy.yml:relay',
       'production-check.yml:check',
       'production-hold.yml:lift',

@@ -1,0 +1,169 @@
+name: Pause freeze
+
+# Pause is a freeze (#1165, ADR-0019 decision 9). While an open issue carries
+# `paused`, the `Policy check` holds every pull request but the Project
+# Manager's (.github/policy/pause.ts) and auto-merge is off on open pull
+# requests; only the Project Manager resumes. Rules in
+# .github/agents/pause-rules.ts, script pause-run.ts.
+#
+# - `guard` puts back an unlabel or close of a `paused` issue that wasn't the
+#   Project Manager's (chesamel-bot's close is the #web-pm "resume" until
+#   #1240), and posts it in #web-pm; a resume that leaves nothing paused is
+#   posted there too, naming who and this run.
+# - `freeze` reads GitHub's state: paused, it turns auto-merge off on every
+#   open pull request that has it, labelling each `paused-auto-merge`; not
+#   paused, it turns auto-merge back on for each so labelled.
+# - `policy` re-runs every open pull request's `Policy check` from main, as
+#   production-hold.yml does, so each reads the new state at once.
+#
+# The `issues` event needs no Actions policy (#264). No model runs here, and
+# no `cron:` line. Fix rounds and rebases still run while paused; nothing
+# merges (the Project Manager, 9 Dec 2026, #1134).
+
+on:
+  issues:
+    types: [opened, reopened, closed, labeled, unlabeled]
+
+permissions: {}
+
+jobs:
+  guard:
+    name: Only the Project Manager resumes
+    if: >-
+      ((github.event.action == 'labeled' || github.event.action == 'unlabeled') && github.event.label.name == 'paused') ||
+      ((github.event.action == 'opened' || github.event.action == 'reopened' || github.event.action == 'closed') &&
+       contains(github.event.issue.labels.*.name, 'paused'))
+    runs-on: ubuntu-latest
+    timeout-minutes: 70 # #485: github.ts waits out GitHub's API limit
+    environment: agents
+    permissions: {}
+    steps:
+      - id: token
+        uses: actions/create-github-app-token@v3
+        with:
+          app-id: ${{ secrets.CHESAMEL_BOT_APP_ID }}
+          private-key: ${{ secrets.CHESAMEL_BOT_PRIVATE_KEY }}
+          permission-issues: write # put the label back, reopen, comment
+
+      - name: API budget at the start (#433)
+        if: always() && steps.token.outputs.token != ''
+        uses: JagpalSinghKooner/chesamel/.github/actions/api-budget@main
+        with:
+          token: ${{ steps.token.outputs.token }}
+          app: ${{ steps.token.outputs.app-slug }}
+          when: start
+
+      - uses: actions/checkout@v7
+        with:
+          ref: main
+          persist-credentials: false
+          # .github/policy: channels.json, for #web-pm's ID
+          sparse-checkout: |
+            .github/agents
+            .github/policy
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .node-version
+
+      - run: node .github/agents/pause-run.ts
+        env:
+          MODE: guard
+          GITHUB_TOKEN: ${{ steps.token.outputs.token }}
+          SLACK_BOT_TOKEN: ${{ secrets.SLACK_BOT_TOKEN }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+
+      - name: API budget at the end (#433)
+        if: always() && steps.token.outputs.token != ''
+        uses: JagpalSinghKooner/chesamel/.github/actions/api-budget@main
+        with:
+          token: ${{ steps.token.outputs.token }}
+          app: ${{ steps.token.outputs.app-slug }}
+          when: end
+
+  # One at a time, the newest pending kept: each run reads GitHub's state
+  # afresh, so a replaced pending run loses nothing.
+  freeze:
+    name: Auto-merge off while paused, back on at resume
+    needs: guard
+    concurrency:
+      group: pause-freeze
+      cancel-in-progress: false
+    runs-on: ubuntu-latest
+    timeout-minutes: 70 # #485: github.ts waits out GitHub's API limit
+    environment: agents
+    permissions: {}
+    steps:
+      - id: token
+        uses: actions/create-github-app-token@v3
+        with:
+          app-id: ${{ secrets.CHESAMEL_BOT_APP_ID }}
+          private-key: ${{ secrets.CHESAMEL_BOT_PRIVATE_KEY }}
+          # disable and enablePullRequestAutoMerge (as status.yml's auto-merge-off job), and the label
+          permission-contents: write
+          permission-pull-requests: write
+          permission-issues: write
+
+      - name: API budget at the start (#433)
+        if: always() && steps.token.outputs.token != ''
+        uses: JagpalSinghKooner/chesamel/.github/actions/api-budget@main
+        with:
+          token: ${{ steps.token.outputs.token }}
+          app: ${{ steps.token.outputs.app-slug }}
+          when: start
+
+      - uses: actions/checkout@v7
+        with:
+          ref: main
+          persist-credentials: false
+          sparse-checkout: |
+            .github/agents
+            .github/policy
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .node-version
+
+      - run: node .github/agents/pause-run.ts
+        env:
+          MODE: freeze
+          GITHUB_TOKEN: ${{ steps.token.outputs.token }}
+          SLACK_BOT_TOKEN: ${{ secrets.SLACK_BOT_TOKEN }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+
+      - name: API budget at the end (#433)
+        if: always() && steps.token.outputs.token != ''
+        uses: JagpalSinghKooner/chesamel/.github/actions/api-budget@main
+        with:
+          token: ${{ steps.token.outputs.token }}
+          app: ${{ steps.token.outputs.app-slug }}
+          when: end
+
+  policy:
+    name: Re-run every Policy check
+    needs: freeze
+    concurrency:
+      group: pause-policy
+      cancel-in-progress: false
+    runs-on: ubuntu-latest
+    timeout-minutes: 70 # #586: room to wait out the job token's API limit
+    permissions:
+      actions: write # workflow_dispatch of policy.yml on main
+      pull-requests: read
+    steps:
+      - name: gh waits out the API limit (#586)
+        uses: JagpalSinghKooner/chesamel/.github/actions/gh-api-limit@main
+
+      # policy.yml on main posts each check as chesamel-bot (#377), so this
+      # job holds no secret: one policy run per open pull request, each
+      # reading the pause afresh.
+      - name: Each open pull request
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          failed=0
+          for n in $(gh api --paginate "repos/$GITHUB_REPOSITORY/pulls?state=open&per_page=100" --jq '.[].number'); do
+            gh workflow run policy.yml --repo "$GITHUB_REPOSITORY" --ref main -f pr="$n" && echo "Started the Policy check on #$n" ||
+              { echo "::warning::Couldn't start the Policy check on #$n"; failed=1; }
+          done
+          exit $failed

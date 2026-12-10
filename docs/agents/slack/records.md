@@ -36,7 +36,7 @@ The Project Manager decided on 9 Dec 2026 ("C, then A", on #1131) that #1131 mov
 
 - **The undo request** (#970): the undo ticket's first line, `<!-- slack-undo: … -->`, and its `<!-- slack-undo-ticket: <n> -->` note, both written by `undoLive()` in `slack-undo-run.ts`.
 - **The `slack-request` issue** (#920): opening it, with every `isSlackRequest()` caller and the dispatcher's `intake` gate trusting only `chesamel-records`.
-- **Pause, resume and close** (#1047): a `chesamel-records` record for each press, for #1165 to read. Today they leave no record that is read back: the `slack` job opens or closes the issue itself, and a `paused` issue only stops work.
+- **Pause, resume and close** (#1047): a `chesamel-records` record for each press, for #1240 to read. Today they leave no record that is read back: the `slack` job opens or closes the issue itself. Since #1165 a `paused` issue also freezes merges, and `pause.yml` counts `chesamel-bot`'s close of it as the `#web-pm` resume until #1240.
 
 Until #1199 merges, these stay `chesamel-bot`'s.
 
