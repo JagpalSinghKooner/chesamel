@@ -127,6 +127,27 @@ const STOPS = [NEEDS_INFO, NEEDS_HUMAN];
 export const isTrusted = (login: string | undefined | null) => !!login && (TRUSTED as readonly string[]).includes(login);
 
 /**
+ * The first line of the Project Manager's #web-pm reply copied onto a ticket
+ * (#865, slack-pm.ts pmReplyComment()). Since #1240 chesamel-records writes it
+ * (slack-records.ts postRecord), so the dispatcher's `slack-pm-restart` can
+ * check it was the Project Manager's press.
+ */
+export const PM_REPLY_MARK = '<!-- slack-pm-reply -->';
+
+/** Whether `body` is the Project Manager's #web-pm reply: its first line is PM_REPLY_MARK. */
+export const isPmReply = (body: string | null | undefined) => (body ?? '').replace(/\r\n/g, '\n').split('\n')[0] === PM_REPLY_MARK;
+
+/**
+ * Whether a comment counts as context (#1240): the Project Manager's or
+ * chesamel-bot's (decision 5), or chesamel-records' copy of the Project
+ * Manager's #web-pm reply, which stands for their own comment (ADR-0016
+ * decision 14). Only for reading comments: no other chesamel-records comment
+ * counts, and none starts, labels or restarts anything that `isTrusted` guards.
+ */
+export const isTrustedComment = (c: { user: { login: string } | null; body?: string | null }) =>
+  isTrusted(c.user?.login) || (c.user?.login === RECORDS_LOGIN && isPmReply(c.body));
+
+/**
  * #1247: whether an issue's body counts: one the Project Manager or
  * chesamel-bot wrote, or a `slack-request` SLACK_REQUEST_AUTHOR opened. Only
  * for reading a body (a parent's, a request's); chesamel-records starts,

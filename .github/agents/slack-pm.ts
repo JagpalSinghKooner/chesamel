@@ -25,7 +25,7 @@
 //
 // Who counts (decision 14): only a Slack member ID marked `Project Manager`
 // in people.json acts here. Their reply in an item's thread is written to the
-// ticket as chesamel-bot, quoting it, and restarts it exactly as their own
+// ticket as chesamel-records (#1240), quoting it, and restarts it exactly as their own
 // GitHub comment would (engine.ts toPayload's issue_comment rule: an issue,
 // not a pull request, carrying `needs-info` or `needs-human`), by kind
 // `slack-pm-restart`. Anyone else's message is recorded only.
@@ -52,7 +52,7 @@
 // sends every button, top-level message and thread reply from the Project
 // Manager there.
 
-import { NEEDS_HUMAN, NEEDS_INFO } from './engine.ts';
+import { NEEDS_HUMAN, NEEDS_INFO, PM_REPLY_MARK } from './engine.ts';
 import { PM_KIND, ghSafe, slackSafe } from './slack-summary.ts';
 import type { Channel, Person } from './slack-intake.ts';
 import { postToSlack } from './slack.ts';
@@ -376,10 +376,13 @@ export const PM_REPLY = {
   closed: (pr: number) => `Pull request #${pr} is closed, so there is nothing to approve.`,
 } as const;
 
-/** The marker on the Project Manager's reply copied onto a ticket (context.ts reads chesamel-bot's comments). */
-export const PM_REPLY_MARK = '<!-- slack-pm-reply -->';
+/** The marker on the Project Manager's reply copied onto a ticket (engine.ts, which context readers use: isTrustedComment()). */
+export { PM_REPLY_MARK };
 
-/** The Project Manager's reply, written on the ticket as chesamel-bot, quoting it (decision 14). */
+/**
+ * The Project Manager's reply, written on the ticket as chesamel-records
+ * (#1240, through slack-records.ts postRecord), quoting it (decision 14).
+ */
 export function pmReplyComment(name: string, words: string, restart: boolean): string {
   const text = words.replace(/\r\n/g, '\n').trim();
   const longest = Math.max(0, ...[...text.matchAll(/`+/g)].map((m) => m[0].length));

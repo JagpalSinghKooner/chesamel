@@ -11,7 +11,7 @@ import { RECORDS_LOGIN as APPS_RECORDS_LOGIN, RECORDS_TOKENS, SECRETS } from '..
 import * as policyCopy from '../.github/policy/slack-approved.ts';
 import * as agentsCopy from '../.github/agents/slack-approved.ts';
 import { lessonsAnswered, recordedAnswers } from '../.github/policy/lessons.ts';
-import { lessonAnswerComment, lessonAnswers, slackRejects } from '../.github/agents/slack-pm.ts';
+import { lessonAnswerComment, lessonAnswers, pmReplyComment, slackRejects } from '../.github/agents/slack-pm.ts';
 import { changesComment, changesSentOn, needsChangesPressComment, previewDue, PR_MARK, restartReleasesPulls, slackFixInput } from '../.github/agents/slack-approval.ts';
 import { NO_RECORDS_TOKEN, RECORD_MARKS, isRecord, postRecord, withRecordBy } from '../.github/agents/slack-records.ts';
 import { BOT } from '../.github/agents/engine.ts';
@@ -42,7 +42,9 @@ test.describe('who writes the records (#1131)', () => {
   test('every record kind the slack job writes opens with a record marker', () => {
     for (const body of [approve, pmApprove, lessonApprove, lessonReject, press, reply]) expect(isRecord(body), body.split('\n')[0]).toBe(true);
     // #1249: the sixth, a pause, resume or close press in #web-pm (site-agents-slack-pm-close-pause.spec.ts).
-    expect(RECORD_MARKS).toHaveLength(6);
+    // #1240: the seventh, the Project Manager's #web-pm reply copied onto a ticket (site-agents-dispatch-sender.spec.ts).
+    expect(RECORD_MARKS).toHaveLength(7);
+    expect(isRecord(pmReplyComment('Jag', 'Use the blue one', true))).toBe(true);
     expect(isRecord('Approved in Slack by Sam')).toBe(false);
     expect(isRecord(`quoted:\n${approve}`)).toBe(false);
   });
@@ -159,7 +161,8 @@ test.describe('postRecord (#1131)', () => {
   });
 
   test('every record the slack job writes goes through postRecord, never chesamel-bot\'s comment()', () => {
-    const writers = ['approvalRecord', 'webPmApprovalRecord', 'lessonAnswerComment', 'needsChangesPressComment', 'changesComment'];
+    // #1240: and the Project Manager's #web-pm reply on a ticket (pmReplyComment).
+    const writers = ['approvalRecord', 'webPmApprovalRecord', 'lessonAnswerComment', 'needsChangesPressComment', 'changesComment', 'pmReplyComment'];
     const sources = ['.github/agents/slack-receive.ts', '.github/agents/slack-pm-receive.ts'].map((f) => readFileSync(f, 'utf8')).join('\n');
     for (const w of writers) {
       expect(sources, w).not.toMatch(new RegExp(`\\bcomment\\([^\\n]*\\b${w}\\(`));

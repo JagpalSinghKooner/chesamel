@@ -7,7 +7,7 @@
 // guessing from the register or opening a duplicate. Pure, so it is tested
 // without GitHub (tests/site-agents-context-parent.spec.ts).
 
-import { BOT, PROJECT_MANAGER, isTrusted, isTrustedBody, roleOf } from './engine.ts';
+import { BOT, PROJECT_MANAGER, isTrusted, isTrustedBody, isTrustedComment, roleOf } from './engine.ts';
 import { SLACK_DATA_END, SLACK_DATA_START } from './slack-split.ts';
 
 export interface ParentIssue {
@@ -137,7 +137,7 @@ function line(k: SubIssue, ticket: number): string {
 export function parentSection(ticket: number, parent: ParentIssue | null, comments: Comment[], children: SubIssue[]): string {
   if (!parent) return `## Parent of #${ticket}\n\nNone: #${ticket} has no parent issue.`;
   const author = parent.user?.login ?? '';
-  const trusted = comments.filter((c) => isTrusted(c.user?.login)).sort((a, b) => a.created_at.localeCompare(b.created_at));
+  const trusted = comments.filter(isTrustedComment).sort((a, b) => a.created_at.localeCompare(b.created_at));
   const issues = children.filter((k) => !k.pull_request);
   const open = issues.filter((k) => k.state === 'open').sort((a, b) => a.number - b.number);
   const closed = issues.filter((k) => k.state !== 'open').sort((a, b) => (b.closed_at ?? '').localeCompare(a.closed_at ?? '') || b.number - a.number);

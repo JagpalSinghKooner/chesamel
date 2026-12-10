@@ -8,7 +8,7 @@
 
 import { readFileSync } from 'node:fs';
 import { writeContext } from './context-parts.ts';
-import { BOT, PROJECT_MANAGER, isTrusted, roleOf } from './engine.ts';
+import { BOT, PROJECT_MANAGER, isTrusted, isTrustedComment, roleOf } from './engine.ts';
 import { DESIGNER_MAX_TURNS, MAX_SCREENSHOTS, SHOTS_DIR } from './designer-rules.ts';
 import { all, api, labels, type Issue } from './github.ts';
 
@@ -18,7 +18,7 @@ if (!ticket || !out) throw new Error('TICKET and OUT are required');
 
 type Comment = { user: { login: string } | null; created_at: string; body: string };
 const file = (path: string) => `### ${path}\n\n${readFileSync(path, 'utf8').trim()}\n`;
-const trustedComments = async (n: number) => (await all<Comment>(`/issues/${n}/comments`, 1000)).filter((c) => isTrusted(c.user?.login));
+const trustedComments = async (n: number) => (await all<Comment>(`/issues/${n}/comments`, 1000)).filter(isTrustedComment);
 const showComments = (cs: Comment[], depth = '###') => cs.map((c) => `${depth} ${c.user!.login}, ${c.created_at}\n\n${c.body.trim()}\n`);
 
 const issue = await api<Issue>(`/issues/${ticket}`);

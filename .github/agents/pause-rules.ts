@@ -4,8 +4,10 @@
 //
 // - `guard` (pauseStep()): only the Project Manager resumes. Their own
 //   unlabel or close of a `paused` issue resumes. So does chesamel-bot's close,
-//   which is the slack job's "resume" in #web-pm (slack-pm-close-pause-run.ts)
-//   until #1199's records let #1240 require the Project Manager's press there.
+//   the slack job's "resume" in #web-pm (slack-pm-close-pause-run.ts), but
+//   only with chesamel-records' record of the Project Manager's press on that
+//   issue, newer than the pause it lifts (#1240, resumeRecordProblem() in
+//   slack-pm-close-pause.ts); without one it is put back like anyone else's.
 //   Anyone else's unlabel (chesamel-bot's included: the #web-pm resume never
 //   unlabels) or close is put back, the label re-added or the issue reopened,
 //   and posted in #web-pm. Every resume that leaves nothing paused is posted
@@ -39,16 +41,30 @@ export type PauseHow = 'unlabel' | 'close';
 export type PauseStep =
   | { do: 'pause'; issue: number }
   | { do: 'resume'; issue: number; how: PauseHow; who: string }
-  | { do: 'put-back'; issue: number; how: PauseHow; who: string }
+  | { do: 'put-back'; issue: number; how: PauseHow; who: string; why?: string }
   | { do: 'none' };
 
-/** Who may end a pause this way: the Project Manager always; chesamel-bot only by closing (the #web-pm resume, until #1240). */
-function mayResume(how: PauseHow, who: string): boolean {
-  return who === PROJECT_MANAGER || (how === 'close' && who === BOT);
+/** Whether this event is chesamel-bot closing a `paused` issue: pause.yml then reads the issue for the record (needsResumeRecord). */
+export const needsResumeRecord = (e: Pick<PauseEvent, 'action' | 'sender' | 'issue'>) =>
+  e.action === 'closed' && e.sender === BOT && !e.issue.pull_request && e.issue.labels.some((l) => l.name === PAUSED);
+
+/**
+ * Who may end a pause this way: the Project Manager always; chesamel-bot only
+ * by closing (the #web-pm resume), and only when `record` is null: no problem
+ * with chesamel-records' record of the Project Manager's press (#1240). An
+ * unread record (undefined) never counts.
+ */
+function mayResume(how: PauseHow, who: string, record: string | null | undefined): boolean {
+  return who === PROJECT_MANAGER || (how === 'close' && who === BOT && record === null);
 }
 
-/** What an `issues` event on a `paused` issue does. */
-export function pauseStep(e: PauseEvent): PauseStep {
+/**
+ * What an `issues` event on a `paused` issue does. `record`, for
+ * chesamel-bot's close only: why the issue has no chesamel-records record of
+ * the Project Manager's "resume" newer than its pause (resumeRecordProblem()),
+ * or null when it has one.
+ */
+export function pauseStep(e: PauseEvent, record?: string | null): PauseStep {
   const n = e.issue.number;
   if (e.issue.pull_request) return { do: 'none' };
   const has = e.issue.labels.some((l) => l.name === PAUSED);
@@ -60,7 +76,9 @@ export function pauseStep(e: PauseEvent): PauseStep {
   if (e.action === 'unlabeled' && named && open) how = 'unlabel';
   if (e.action === 'closed' && has) how = 'close';
   if (!how) return { do: 'none' };
-  return { do: mayResume(how, e.sender) ? 'resume' : 'put-back', issue: n, how, who: e.sender };
+  if (mayResume(how, e.sender, record)) return { do: 'resume', issue: n, how, who: e.sender };
+  const why = how === 'close' && e.sender === BOT ? (record ?? `#${n}'s chesamel-records record of the Project Manager's "resume" wasn't read`) : undefined;
+  return { do: 'put-back', issue: n, how, who: e.sender, ...(why ? { why } : {}) };
 }
 
 const issueUrl = (repo: string, n: number) => `https://github.com/${repo}/issues/${n}`;
@@ -74,13 +92,16 @@ export function resumedMessage(o: { issue: number; how: PauseHow; who: string; r
 }
 
 /** The #web-pm message for an unlabel or close that wasn't the Project Manager's, put back. */
-export function putBackMessage(o: { issue: number; how: PauseHow; who: string; repo: string; run: string }): string {
-  return `${o.who} ${did(o.how)} <${issueUrl(o.repo, o.issue)}|#${o.issue}>, but only the Project Manager resumes, so it was put back and the team stays paused (ADR-0019 decision 9). Run: ${o.run}`;
+export function putBackMessage(o: { issue: number; how: PauseHow; who: string; repo: string; run: string; why?: string }): string {
+  return `${o.who} ${did(o.how)} <${issueUrl(o.repo, o.issue)}|#${o.issue}>, but only the Project Manager resumes, so it was put back and the team stays paused (ADR-0019 decision 9).${noRecord(o.why)} Run: ${o.run}`;
 }
 
+/** #1240: why chesamel-bot's close didn't count, and what the Project Manager can do instead. */
+const noRecord = (why?: string) => (why ? ` Not the Project Manager's "resume" in #web-pm: ${why} (#1240). Resume on GitHub instead (close the issue or take \`${PAUSED}\` off).` : '');
+
 /** The comment on the issue when it is put back. */
-export function putBackComment(o: { how: PauseHow; who: string }): string {
-  return `${o.who} ${did(o.how)} this issue, but only the Project Manager resumes, so it was put back: ${o.how === 'close' ? 'reopened' : `\`${PAUSED}\` added again`} (ADR-0019 decision 9, #1165).`;
+export function putBackComment(o: { how: PauseHow; who: string; why?: string }): string {
+  return `${o.who} ${did(o.how)} this issue, but only the Project Manager resumes, so it was put back: ${o.how === 'close' ? 'reopened' : `\`${PAUSED}\` added again`} (ADR-0019 decision 9, #1165).${noRecord(o.why)}`;
 }
 
 /** An open pull request as the freeze job reads it. */

@@ -35,9 +35,20 @@ export { RECORDS_LOGIN };
 /**
  * The first-line markers of the records only chesamel-records writes. #1249
  * (#1199 part 3) adds the sixth: a pause, resume or close press in #web-pm
- * (`slack-pm-press`, slack-pm-close-pause.ts pmPressRecord()).
+ * (`slack-pm-press`, slack-pm-close-pause.ts pmPressRecord()). #1240 adds the
+ * seventh: the Project Manager's reply in a #web-pm item's thread, copied onto
+ * its ticket (`slack-pm-reply`, slack-pm.ts pmReplyComment()), which the
+ * dispatcher's `slack-pm-restart` requires.
  */
-export const RECORD_MARKS = ['<!-- slack-approved: ', '<!-- slack-approved-pm: ', '<!-- slack-lesson: ', '<!-- slack: needs-changes #', '<!-- slack-needs-changes: ', '<!-- slack-pm-press: '] as const;
+export const RECORD_MARKS = [
+  '<!-- slack-approved: ',
+  '<!-- slack-approved-pm: ',
+  '<!-- slack-lesson: ',
+  '<!-- slack: needs-changes #',
+  '<!-- slack-needs-changes: ',
+  '<!-- slack-pm-press: ',
+  '<!-- slack-pm-reply -->',
+] as const;
 
 /** Whether `body` is one of the records (its first line opens with a record's marker). */
 export const isRecord = (body: string) => RECORD_MARKS.some((m) => body.replace(/\r\n/g, '\n').split('\n')[0].startsWith(m));
