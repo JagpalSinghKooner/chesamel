@@ -10,8 +10,11 @@
 // the self-test's steps (runSelfTest) with a fake clock, Slack and relay.
 
 import { test, expect } from '@playwright/test';
+import { spawnSync } from 'node:child_process';
 import { generateKeyPairSync } from 'node:crypto';
-import { readFileSync } from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { parse } from 'yaml';
 import { handle, verifySlack, type Deps, type Env, type Kv } from '../worker/src/relay.ts';
 import { checkSigned } from '../.github/agents/slack-signed.ts';
@@ -396,6 +399,27 @@ test.describe('the self-test passes on the reply, and tells #web-pm once when it
     const text = failureText({ merge: { sha: 'abcdef1234567890', title: 'Fix <!channel> @here & more' }, repo: REPO, runUrl: 'https://x/run', why: 'no reply in 10 minutes' });
     expect(text).not.toContain('<!channel>');
     expect(text).toContain('&lt;!channel&gt;');
+  });
+});
+
+test.describe('slack-self-test-run.ts loads and fails loudly (#1297)', () => {
+  test('with no SLACK_RELAY_URL and no Slack token it sends nothing, says why, and exits 1', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'self-test-'));
+    try {
+      const eventPath = join(dir, 'event.json');
+      writeFileSync(eventPath, JSON.stringify({ after: 'abcdef1234567890', head_commit: { id: 'abcdef1234567890', message: 'A merge (#1)' }, commits: [{ modified: ['worker/src/relay.ts'] }] }));
+      const out = spawnSync(process.execPath, ['.github/agents/slack-self-test-run.ts'], {
+        encoding: 'utf8',
+        env: { PATH: process.env.PATH, GITHUB_EVENT_PATH: eventPath, GITHUB_REPOSITORY: REPO, GITHUB_RUN_ID: '9', SLACK_RELAY_URL: '', SLACK_BOT_TOKEN: '', SLACK_SIGNING_SECRET: 's' },
+      });
+      expect(out.status, out.stderr).toBe(1);
+      expect(out.stdout).toContain('the Worker among them');
+      expect(out.stdout).toContain("the repository variable SLACK_RELAY_URL isn't set");
+      expect(out.stdout).toContain("::error::couldn't tell #web-pm: No Slack bot token (SLACK_BOT_TOKEN)");
+      expect(out.stdout).toContain('::error::Slack self-test failed');
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
   });
 });
 
