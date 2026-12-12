@@ -280,6 +280,8 @@ test.describe('slack-receive.ts: "close" in an alert\'s thread (#1047)', () => {
     const w = writes(r.calls);
     expect(w.map((c) => `${c.method} ${path(c)}`)).toEqual(['POST /issues/61/comments']);
     expect(JSON.parse(w[0].body).body.startsWith(PM_REPLY_MARK)).toBe(true);
+    // #1240: the reply is chesamel-records' record.
+    expect(w[0].auth).toBe('Bearer rec');
   });
 
   test("someone else's \"close\" is recorded only", () => {

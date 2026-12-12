@@ -27,6 +27,7 @@
 // `agents` environment) a press records nothing and the job fails, saying so.
 
 import { fetchWithLimit } from './rate-limit.ts';
+import { redactDeep } from './redact.ts';
 import { RECORDS_LOGIN, SLACK_REQUEST } from './slack-approved.ts';
 import { parseRequest } from './slack-intake.ts';
 import { undoOf } from './slack-undo-mark.ts';
@@ -36,9 +37,20 @@ export { RECORDS_LOGIN };
 /**
  * The first-line markers of the records only chesamel-records writes. #1249
  * (#1199 part 3) adds the sixth: a pause, resume or close press in #web-pm
- * (`slack-pm-press`, slack-pm-close-pause.ts pmPressRecord()).
+ * (`slack-pm-press`, slack-pm-close-pause.ts pmPressRecord()). #1240 adds the
+ * seventh: the Project Manager's reply in a #web-pm item's thread, copied onto
+ * its ticket (`slack-pm-reply`, slack-pm.ts pmReplyComment()), which the
+ * dispatcher's `slack-pm-restart` requires.
  */
-export const RECORD_MARKS = ['<!-- slack-approved: ', '<!-- slack-approved-pm: ', '<!-- slack-lesson: ', '<!-- slack: needs-changes #', '<!-- slack-needs-changes: ', '<!-- slack-pm-press: '] as const;
+export const RECORD_MARKS = [
+  '<!-- slack-approved: ',
+  '<!-- slack-approved-pm: ',
+  '<!-- slack-lesson: ',
+  '<!-- slack: needs-changes #',
+  '<!-- slack-needs-changes: ',
+  '<!-- slack-pm-press: ',
+  '<!-- slack-pm-reply -->',
+] as const;
 
 /** Whether `body` is one of the records (its first line opens with a record's marker). */
 export const isRecord = (body: string) => RECORD_MARKS.some((m) => body.replace(/\r\n/g, '\n').split('\n')[0].startsWith(m));
@@ -128,7 +140,9 @@ export async function openRequest(title: string, body: string, o: { token?: stri
   const res = await (o.fetch ?? fetchWithLimit)(`https://api.github.com/repos/${repo}/issues`, {
     method: 'POST',
     headers: { authorization: `Bearer ${token}`, accept: 'application/vnd.github+json', 'x-github-api-version': '2022-11-28' },
-    body: JSON.stringify({ title, body, labels: [SLACK_REQUEST] }),
+    // #1222: the title and body hold a Slack user's own words, sent outside
+    // github.ts, so they are scrubbed here (after the marker check above).
+    body: JSON.stringify(redactDeep({ title, body, labels: [SLACK_REQUEST] })),
   });
   if (!res.ok) throw new Error(`POST /issues as ${RECORDS_LOGIN}: ${res.status} ${await res.text()}`);
   const issue = (await res.json()) as { number?: unknown };
@@ -149,7 +163,13 @@ export async function postRecord(n: number, record: string, press: Press, o: { t
   if (!token) throw new Error(NO_RECORDS_TOKEN);
   const body = withRecordBy(record, { ...press, run: o.run ?? runUrl() });
   const url = `https://api.github.com/repos/${repo}/issues/${n}/comments`;
-  const res = await (o.fetch ?? fetchWithLimit)(url, { method: 'POST', headers: headers(token), body: JSON.stringify({ body }) });
+  const res = await (o.fetch ?? fetchWithLimit)(url, {
+    method: 'POST',
+    headers: headers(token),
+    // #1222: a Needs changes reply carries a Requester's typed words, sent
+    // outside github.ts, so the record is scrubbed here; the markers aren't token-shaped.
+    body: JSON.stringify(redactDeep({ body })),
+  });
   if (!res.ok) throw new Error(`POST /issues/${n}/comments as ${RECORDS_LOGIN}: ${res.status} ${await res.text()}`);
 }
 
@@ -169,7 +189,9 @@ export async function openUndoTicket(t: { title: string; body: string; labels: s
   const res = await (o.fetch ?? fetchWithLimit)(`https://api.github.com/repos/${repo}/issues`, {
     method: 'POST',
     headers: headers(token),
-    body: JSON.stringify({ title: t.title, body, labels: t.labels }),
+    // #1222: the title and body copy a pull request's title, sent outside
+    // github.ts, so they are scrubbed here (after the marker check above).
+    body: JSON.stringify(redactDeep({ title: t.title, body, labels: t.labels })),
   });
   if (!res.ok) throw new Error(`POST /issues as ${RECORDS_LOGIN}: ${res.status} ${await res.text()}`);
   return { number: ((await res.json()) as { number: number }).number };

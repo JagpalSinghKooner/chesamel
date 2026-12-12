@@ -17,7 +17,7 @@
 import { appendFileSync, readFileSync } from 'node:fs';
 import { writeContext } from './context-parts.ts';
 import { PR_SHAPE_CARD } from './context-rules.ts';
-import { BOT, PROJECT_MANAGER, SLACK_REQUEST_AUTHOR, isTrusted, roleOf, ticketOf } from './engine.ts';
+import { BOT, PROJECT_MANAGER, SLACK_REQUEST_AUTHOR, isTrusted, isTrustedComment, roleOf, ticketOf } from './engine.ts';
 import { MAX_PR_SEND_BACKS, isSlackRequest } from './slack-approval.ts';
 import { listedRequester, parsePeople } from './slack-intake.ts';
 import { all, api, labels, repo, HttpError, type Issue } from './github.ts';
@@ -28,7 +28,7 @@ if (!pr || !out) throw new Error('TICKET (the pull request) and OUT are required
 
 type Comment = { user: { login: string } | null; created_at: string; body: string };
 const file = (path: string) => `### ${path}\n\n${readFileSync(path, 'utf8').trim()}\n`;
-const trustedComments = async (n: number) => (await all<Comment>(`/issues/${n}/comments`, 1000)).filter((c) => isTrusted(c.user?.login));
+const trustedComments = async (n: number) => (await all<Comment>(`/issues/${n}/comments`, 1000)).filter(isTrustedComment);
 const showComments = (cs: Comment[], depth = '###') => cs.map((c) => `${depth} ${c.user!.login}, ${c.created_at}\n\n${c.body.trim()}\n`);
 
 const pull = await api<{ state: string; title: string; body: string | null; user: { login: string } | null; head: { sha: string; ref: string } }>(`/pulls/${pr}`);
