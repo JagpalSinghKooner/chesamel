@@ -66,7 +66,7 @@ test('role-seo-specialist.yml is role-developer.yml with only the Role swapped (
       .join('\n');
   expect(body(seo)).toBe(body(yml('role-developer.yml')));
   expect(seo).toContain('timeout-minutes: 120');
-  expect(seo).toContain('--max-turns 300');
+  expect(seo).toContain("--max-turns ${{ inputs.mode == 'canary' && 20 || 300 }}");
 });
 
 test('the SEO Specialist has its Role folder and run rules', () => {

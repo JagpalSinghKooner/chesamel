@@ -32,6 +32,8 @@ const SENDERS_FOR: Partial<Record<Kind, readonly string[]>> = {
   'slack-restart': [BOT],
   'slack-pm-restart': [BOT],
   'slack-check': [BOT, ACTIONS_BOT],
+  // #1289: a canary is started by chesamel-bot only (by hand, its workflows' own workflow_dispatch).
+  canary: [BOT],
 };
 
 /** Why GitHub's sender may not send this kind, or null. */

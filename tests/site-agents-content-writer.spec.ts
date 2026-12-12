@@ -75,7 +75,7 @@ test('role-content-writer.yml is role-developer.yml with only the Role swapped (
   expect(body(cw)).toBe(body(yml('role-developer.yml')));
   expect(cw).not.toMatch(/plugins:|plugin_marketplaces:/);
   expect(cw).toContain('timeout-minutes: 120');
-  expect(cw).toContain('--max-turns 300');
+  expect(cw).toContain("--max-turns ${{ inputs.mode == 'canary' && 20 || 300 }}");
 });
 
 test('the Content Writer has its Role folder and run rules', () => {

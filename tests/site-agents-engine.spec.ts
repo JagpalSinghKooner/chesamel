@@ -173,17 +173,18 @@ test('workflows: the Developer starts only from workflow_dispatch, with its caps
   expect(dev).toMatch(/^on:\n {2}workflow_dispatch:\n/m);
   // Read in the `on:` block only: since #1161 the work job's permissions name `issues: read`.
   expect(dev.slice(dev.indexOf('\non:'), dev.indexOf('\npermissions:'))).not.toMatch(/^\s+(pull_request|pull_request_target|issues|issue_comment):/m);
-  expect(dev).toMatch(/group: ticket-\$\{\{ inputs\.ticket \}\}/);
+  // #1289: a canary has no ticket, so it has its own group, and caps of 20 turns and 10 minutes.
+  expect(dev).toContain("group: ${{ inputs.mode == 'canary' && format('canary-{0}', github.workflow) || format('ticket-{0}', inputs.ticket) }}");
   expect(dev).toMatch(/timeout-minutes: 120/);
-  expect(dev).toMatch(/--max-turns 300/);
+  expect(dev).toContain("--max-turns ${{ inputs.mode == 'canary' && 20 || 300 }}");
   expect(dev).toMatch(/--model \$\{\{ vars\.AGENT_MODEL \}\}/);
   expect(dev).toMatch(/allowed_bots: chesamel-bot,chesamel-maintainer,github-actions\n/);
   expect(dev).toMatch(/bot_name: chesamel-bot\[bot\]/);
   expect(dev).not.toMatch(/allowed_non_write_users/);
-  // Only the rebase marker's token has Checks write; the work job's doesn't.
+  // Only the rebase marker's token and (#1289) the canary's record have Checks write; the work job's doesn't.
   const work = dev.slice(dev.indexOf('  work:'), dev.indexOf('  report:'));
   expect(work).not.toMatch(/permission-checks|checks: write/);
-  expect(dev.match(/permission-checks: write/g)).toHaveLength(1);
+  expect(dev.match(/permission-checks: write/g)).toHaveLength(2);
   // Every job that mints the bot's token is in the agents environment.
   for (const job of dev.split(/\n {2}(?=[a-z-]+:\n)/).filter((j) => j.includes('create-github-app-token'))) {
     expect(job).toMatch(/environment: agents/);

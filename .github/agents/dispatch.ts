@@ -63,6 +63,7 @@ import { CHAIN_MARK, chainComment, chainProblem, isSlackParent } from '../policy
 import { planInChain } from './slack-chain-start.ts';
 import { clashCandidate, clashRebase, type ClashPull } from './clash-rules.ts';
 import { commentProblem, pmReplyProblem, proofNeeded, resumeProblem, senderProblem, unlabelProblem, webPmResumeProblem, type IssueEvent } from './dispatch-sender.ts';
+import { canaryStarts, type CanaryRequest } from './canary-request.ts';
 
 const dryRun = !!process.env.DRY_RUN;
 const event = JSON.parse(readFileSync(process.env.GITHUB_EVENT_PATH ?? '', 'utf8')) as { client_payload?: Payload; sender?: { login?: string } };
@@ -297,6 +298,25 @@ async function slackCheck(ticket: number, pr: number, workflows: Set<string>) {
   if (pull.state !== 'open') return say(`#${pr} is ${pull.state}: no check (#950)`);
   if (ticketOf(pull.body, pull.head.ref) !== ticket) return say(`#${pr} isn't ticket #${ticket}'s pull request: no check (#950)`);
   await startCoordinator(pr, 'pr-check', workflows);
+}
+
+/**
+ * #1289 (ADR-0020 decisions 1 and 3): chesamel-bot asked for canaries on the
+ * commit a merge left on main (payloadProblem checked the request). Each named
+ * workflow starts once on main by workflow_dispatch; a canary records its
+ * result on the commit it ran on, which is main's head when it starts, so a
+ * main that moved on since is said here.
+ */
+async function canary(c: CanaryRequest, workflows: Set<string>) {
+  const head = await api<{ sha: string }>('/commits/main');
+  if (head.sha !== c.sha) say(`Canary for ${c.sha.slice(0, 7)}: main is at ${head.sha.slice(0, 7)} now, so the canaries run on that commit and record there`);
+  for (const s of canaryStarts(c)) {
+    if (!workflows.has(s.file)) {
+      say(`No active ${s.file}: its canary can't start`);
+      continue;
+    }
+    await startJob(s.file, s.inputs);
+  }
 }
 
 /** Q11, decision 35: the Coordinator's whole-request check on a split parent that closed with its last child. */
@@ -589,6 +609,7 @@ async function main() {
       if (workflows.has(roleWorkflow('coordinator'))) await startJob(roleWorkflow('coordinator'), { mode: 'watch' });
     }
     if (p.kind === 'resume') await resume(workflows);
+    if (p.kind === 'canary') await canary(p.canary!, workflows);
     return;
   }
   if (process.env.STEP !== 'fill') throw new Error('STEP must be event or fill');
