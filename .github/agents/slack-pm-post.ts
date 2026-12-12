@@ -23,7 +23,7 @@
 //   MODE=label GITHUB_EVENT_PATH=event.json GITHUB_TOKEN=… GITHUB_REPOSITORY=owner/repo SLACK_BOT_TOKEN=… node .github/agents/slack-pm-post.ts
 
 import { appendFileSync, readFileSync } from 'node:fs';
-import { BOT, PROJECT_MANAGER, SLACK_REQUEST, SLACK_REQUEST_AUTHOR, ticketOf } from './engine.ts';
+import { BOT, BREAKER, PROJECT_MANAGER, SLACK_REQUEST, SLACK_REQUEST_AUTHOR, ticketOf } from './engine.ts';
 import { requesterQuestion, stopComment } from './audience.ts';
 import { parseChannels } from './slack-intake.ts';
 import { parseState } from './slack-summary.ts';
@@ -108,6 +108,8 @@ async function label() {
   const own = labels(issue);
   // #373: Consolidation's Alert job posts its own issue; skip before waiting for a stop comment.
   if (name === 'needs-human' && own.includes(CONSOLIDATION_FAILED)) return say(`#${issue.number}: a consolidation-failed issue, posted by Consolidation's Alert job (#373)`);
+  // #1290: a breaker issue is posted once by the dispatcher's canary-watch job; skip before waiting for a stop comment.
+  if (name === 'needs-human' && own.includes(BREAKER)) return say(`#${issue.number}: a breaker issue, posted by the dispatcher's canary-watch job (#1290)`);
   const slackRequest = own.includes(SLACK_REQUEST) ? { stage: parseState(issue.body)?.stage ?? null } : null;
   const parent =
     slackRequest || issue.pull_request ? null : await api<Issue>(`/issues/${n}/parent`).catch((e: HttpError) => notFound<Issue>(e));

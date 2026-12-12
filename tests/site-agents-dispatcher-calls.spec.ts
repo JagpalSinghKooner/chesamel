@@ -96,7 +96,7 @@ function sample(o: { siteFlying?: number; harnessFlying?: number } = {}) {
 const blockerReads = (calls: { path: string }[]) => calls.filter((c) => c.path.includes('/dependencies/blocked_by')).map((c) => Number(c.path.match(/^\/issues\/(\d+)\//)?.[1]));
 
 test.describe('a sample run counts its calls (#677)', () => {
-  test("the busy evening's fill: 27 calls, not 55, starting the same tickets", () => {
+  test("the busy evening's fill: 33 calls, not 55, starting the same tickets", () => {
     const r = runFill(sample());
     expect(r.status, r.out).toBe(0);
     // Before #677: the workflows, the hold, the pause, the ready and in-progress listings, and one blocker read for each of the 50 candidates (55 in all, whether or not a slot was free).
@@ -104,7 +104,10 @@ test.describe('a sample run counts its calls (#677)', () => {
     expect(blockerReads(r.calls)).toEqual([...Array.from({ length: 11 }, (_, i) => 100 + i), ...Array.from({ length: 10 }, (_, i) => 200 + i)]);
     expect(r.calls.filter((c) => c.path.startsWith('/issues?state=open&per_page'))).toHaveLength(1);
     // #962: plus one parent read for each of the 2 tickets it starts (the Slack chain).
-    expect(r.summary).toContain('This run: 27 GitHub calls (REST 27, GraphQL 0)');
+    // #1290: plus the canary hold, read only because something would start: the newest commit on main
+    // touching each of its 6 folders (none here, so no compare and no check runs).
+    expect(r.summary).toContain('This run: 33 GitHub calls (REST 33, GraphQL 0)');
+    expect(r.calls.filter((c) => c.path.startsWith('/commits?sha=main&path='))).toHaveLength(6);
     expect(r.out).toContain('(dry run) would start role-developer.yml {"ticket":"110","mode":"build"}');
     expect(r.out).toContain('(dry run) would start role-harness-developer.yml {"ticket":"201","mode":"build"}');
     expect(r.calls.filter((c) => c.method !== 'GET')).toEqual([]);

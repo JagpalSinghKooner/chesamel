@@ -140,7 +140,7 @@ test('workflow: a run that reached live refreshes the saved copy of the pages it
   expect(job).toMatch(/permissions:\n\s+actions: read # the work job's artifact\n/);
   expect(job).not.toMatch(/claude-code-action|\.site-agent|\n {6}[a-z-]+: write\n/);
   // main's code, never the model's files: a fresh checkout, the note its only input.
-  expect(job).toMatch(/uses: actions\/checkout@v\d+\n\s+with:\n\s+ref: main\n\s+persist-credentials: false/);
+  expect(job).toMatch(/uses: actions\/checkout@[0-9a-f]{40} # v\d[^\n]*\n\s+with:\n\s+ref: main\n\s+persist-credentials: false/);
   expect(job).toMatch(/name: read-live\n\s+path: read-live/);
   // Planned first: the browser and the token only when a page is due.
   const plan = job.indexOf('--plan --pages-from=read-live/read-live.txt --older-than=7');
