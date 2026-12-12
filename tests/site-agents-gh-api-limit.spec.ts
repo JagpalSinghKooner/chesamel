@@ -248,9 +248,11 @@ for (const job of found) {
     expect(job.steps[at]).toContain(want);
     const first = job.steps.findIndex((s) => s.includes(JOB_TOKEN_GH));
     expect(at, `${job.id} installs it after its first gh step`).toBeLessThan(first);
-    // Before it, only the checkout its local copy needs.
-    for (const s of job.steps.slice(0, at)) expect(s).toMatch(/uses: actions\/(checkout|setup-node)@/);
-    if (job.file !== 'ci.yml') expect(at).toBe(0);
+    // Before it, only the checkout its local copy needs, or a model job's
+    // Harden-Runner, which comes first of all (#1287).
+    const lock = job.steps[0]?.includes('uses: step-security/harden-runner@') ? 1 : 0;
+    for (const s of job.steps.slice(lock, at)) expect(s).toMatch(/uses: actions\/(checkout|setup-node)@/);
+    if (job.file !== 'ci.yml') expect(at).toBe(lock);
     // The job token's wait is max-wait-minutes (5 by default); a job that also
     // mints an App token can wait that token's hour (#790).
     const jobMax = Number(job.steps[at].match(/max-wait-minutes: '?(\d+)'?/)?.[1] ?? 5);

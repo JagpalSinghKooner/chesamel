@@ -57,8 +57,8 @@ test('role-harness-developer.yml is role-developer.yml with the Role swapped, it
       // The Developer's auto-merge step, which the Harness Developer drops.
       .replace(/\n {6}# #24 item 6:[\s\S]*?(?=\n {6}- name: API budget at the end)/, '')
       .split('\n')
-      // #969: each Role installs its own plugin.
-      .filter((l) => !/^\s+ROLE: (developer|harness-developer)$/.test(l) && !/^\s+- name: (Developer|Harness Developer)$/.test(l) && !/^ {10}plugins: (developer|harness-developer)@mattpocock-copy$/.test(l))
+      // #969: each Role installs its own plugin. #1287: and records its hosts under its own name (`role:`).
+      .filter((l) => !/^\s+(ROLE|role): (developer|harness-developer)$/.test(l) && !/^\s+- name: (Developer|Harness Developer)$/.test(l) && !/^ {10}plugins: (developer|harness-developer)@mattpocock-copy$/.test(l))
       .join('\n');
   expect(body(h)).toBe(body(yml('role-developer.yml')));
   expect(h).toContain('timeout-minutes: 120');

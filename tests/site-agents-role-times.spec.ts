@@ -34,8 +34,10 @@ for (const [file, closeout] of ROLES) {
     const time = jobs[closeout].steps.find((s) => s.id === 'time')!;
 
     test('the work job records when it started, first, and when it ended, just before the closing API budget step', () => {
-      // #1161: a builder's work job reads with the job token's gh, so #586's wait comes first, then the stamp.
-      const first = work.steps[0].uses?.includes('/gh-api-limit') ? 1 : 0;
+      // #1287: Harden-Runner comes first in every model job (site-agents-harden-runner.spec.ts).
+      expect(work.steps[0].uses).toMatch(/^step-security\/harden-runner@/);
+      // #1161: a builder's work job reads with the job token's gh, so #586's wait comes next, then the stamp.
+      const first = work.steps[1].uses?.includes('/gh-api-limit') ? 2 : 1;
       expect(work.steps[first]).toMatchObject({ id: 'started', run: STAMP });
       // The API budget's closing step (#433) stays last, in a job that mints a token; a builder's mints none since #1161.
       if (work.steps.some((s) => s.uses?.startsWith('actions/create-github-app-token'))) {
@@ -71,7 +73,9 @@ test.describe('consolidation.yml', () => {
 
   test('the Consolidate job records when it started, first, and when it ended, just before the closing API budget step', () => {
     expect(work.name).toBe('Consolidate');
-    expect(work.steps[0]).toMatchObject({ id: 'started', run: STAMP });
+    // #1287: after Harden-Runner, first in every model job.
+    expect(work.steps[0].uses).toMatch(/^step-security\/harden-runner@/);
+    expect(work.steps[1]).toMatchObject({ id: 'started', run: STAMP });
     expect(work.steps.at(-1)?.name).toBe('API budget at the end (#433)');
     expect(work.steps.at(-2)).toMatchObject({ id: 'ended', if: 'always()', run: STAMP });
     expect(work.outputs).toMatchObject({ started: '${{ steps.started.outputs.at }}', ended: '${{ steps.ended.outputs.at }}' });

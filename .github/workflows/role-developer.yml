@@ -89,6 +89,13 @@ jobs:
       model_started: ${{ steps.model_started.outputs.at }}
       model_ended: ${{ steps.model_ended.outputs.at }}
     steps:
+      # #1287 (#1162 decisions 2, 3 and 8): the network lock, first, watch-only:
+      # it blocks nothing and records every host this job calls.
+      - name: Harden-Runner, watch-only (#1287)
+        uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
+        with:
+          egress-policy: audit
+
       # #586: the guard's gh calls run on the job token (#1161).
       - name: gh waits out the API limit (#586)
         uses: JagpalSinghKooner/chesamel/.github/actions/gh-api-limit@b6b500c53c592df2299a1b0e864ef4287af3ee9e # main, 10 Dec 2026
@@ -302,6 +309,14 @@ jobs:
           path: scripts/measure-live/out/cmp/
           retention-days: 14
           if-no-files-found: ignore
+
+      # #1287: the hosts Harden-Runner saw, in the run summary and an artifact.
+      - name: Record the hosts this job called (#1287)
+        if: always()
+        continue-on-error: true
+        uses: JagpalSinghKooner/chesamel/.github/actions/egress-record@main
+        with:
+          role: developer
 
       # Not reached when timeout-minutes stops the job: the Report job then counts to its own start.
       - id: ended

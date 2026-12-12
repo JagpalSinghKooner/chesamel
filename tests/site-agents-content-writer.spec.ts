@@ -70,7 +70,8 @@ test('role-content-writer.yml is role-developer.yml with only the Role swapped (
       .slice(s.indexOf('\non:'))
       .replace(/\n {10}# Skills \(#969[^\n]*(\n {10}#[^\n]*)*\n {10}plugin_marketplaces: [^\n]*\n {10}plugins: [^\n]*/, '')
       .split('\n')
-      .filter((l) => !/^\s+ROLE: (developer|content-writer)$/.test(l) && !/^\s+- name: (Developer|Content Writer)$/.test(l))
+      // #1287: the hosts are recorded under the Role's own name (`role:`).
+      .filter((l) => !/^\s+(ROLE|role): (developer|content-writer)$/.test(l) && !/^\s+- name: (Developer|Content Writer)$/.test(l))
       .join('\n');
   expect(body(cw)).toBe(body(yml('role-developer.yml')));
   expect(cw).not.toMatch(/plugins:|plugin_marketplaces:/);

@@ -1,0 +1,35 @@
+name: Record the hosts a model job called
+description: >-
+  Reads the hosts Harden-Runner saw this job call (watch-only, #1287) from its
+  log on the runner, writes them to the run summary and uploads them as the
+  artifact egress-<role>, so a later run reads them from GitHub without a login
+  to StepSecurity. It never fails the job.
+
+# Every model job (the 8 in tests/site-agents-harden-runner.spec.ts) runs
+# step-security/harden-runner first, pinned by SHA with egress-policy: audit,
+# and calls this near its end, with if: always() and continue-on-error, from
+# main by its full path
+# (JagpalSinghKooner/chesamel/.github/actions/egress-record@main), so it needs
+# no checkout and never runs a pull request's copy.
+
+inputs:
+  role:
+    description: The Role whose model ran (developer, coordinator, reviewer, consolidation …).
+    required: true
+
+runs:
+  using: composite
+  steps:
+    - shell: bash
+      env:
+        ROLE: ${{ inputs.role }}
+        OUT_DIR: ${{ runner.temp }}/egress-record
+      run: node "$GITHUB_ACTION_PATH/hosts.mjs" || true
+
+    # One artifact per run attempt, as an artifact's name may appear once a run.
+    - uses: actions/upload-artifact@v7
+      with:
+        name: egress-${{ inputs.role }}-attempt-${{ github.run_attempt }}
+        path: ${{ runner.temp }}/egress-record/
+        retention-days: 30
+        if-no-files-found: ignore

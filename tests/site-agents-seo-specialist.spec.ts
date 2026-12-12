@@ -61,8 +61,8 @@ test('role-seo-specialist.yml is role-developer.yml with only the Role swapped (
     s
       .slice(s.indexOf('\non:'))
       .split('\n')
-      // #969: each Role installs its own plugin.
-      .filter((l) => !/^\s+ROLE: (developer|seo-specialist)$/.test(l) && !/^\s+- name: (Developer|SEO Specialist)$/.test(l) && !/^ {10}plugins: (developer|seo-specialist)@mattpocock-copy$/.test(l))
+      // #969: each Role installs its own plugin. #1287: and records its hosts under its own name (`role:`).
+      .filter((l) => !/^\s+(ROLE|role): (developer|seo-specialist)$/.test(l) && !/^\s+- name: (Developer|SEO Specialist)$/.test(l) && !/^ {10}plugins: (developer|seo-specialist)@mattpocock-copy$/.test(l))
       .join('\n');
   expect(body(seo)).toBe(body(yml('role-developer.yml')));
   expect(seo).toContain('timeout-minutes: 120');
