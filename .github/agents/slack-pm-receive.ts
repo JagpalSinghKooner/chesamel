@@ -4,7 +4,7 @@
 //
 // Where later tickets plug in:
 // - PM_BUTTONS: one handler per button action id (slack-pm.ts PM_ACTION).
-//   #970's Undo and #972's Update and Skip add theirs here.
+//   #970's Undo, #972's Update and Skip and #1293's Undo on a breaker add theirs here.
 // - PM_COMMANDS: a top-level message from the Project Manager, tried in
 //   order; the first whose `match` says yes runs. #971's "add @Priya" and
 //   "remove @Sam" go here, and #1047's "pause" and "resume".
@@ -50,6 +50,7 @@ import { SKILLS_BUTTONS } from './slack-pm-skills.ts';
 import { HttpError, all, api, dispatch, labels, post, repo, type Issue } from './github.ts';
 import { PEOPLE_COMMANDS } from './slack-pm-people.ts';
 import { UNDO_BUTTONS, UNDO_THREAD_COMMANDS } from './slack-undo-run.ts';
+import { AGENT_UNDO_BUTTONS } from './agent-undo-run.ts';
 import { CLOSE_THREAD_COMMANDS, PAUSE_COMMANDS } from './slack-pm-close-pause-run.ts';
 
 export interface PmContext {
@@ -91,6 +92,7 @@ export const PM_BUTTONS: Record<string, PmButton> = {
   [PM_ACTION.lessonReject]: (ctx, value) => lessonPress(ctx, value, 'reject'),
   ...SKILLS_BUTTONS, // #972: Update and Skip
   ...UNDO_BUTTONS, // #970
+  ...AGENT_UNDO_BUTTONS, // #1293: Undo on a breaker's item
 };
 
 /** Top-level messages from the Project Manager. #971: "add @Priya" and "remove @Sam" (slack-pm-people.ts); #1047: "pause" and "resume". */

@@ -298,7 +298,10 @@ for (const file of BUILDERS) {
     expect(wf.jobs.work.permissions).toEqual({ actions: 'read', checks: 'read', contents: 'read', issues: 'read', 'pull-requests': 'read' });
     const steps = wf.jobs.work.steps;
     const holders = steps.filter((s) => JSON.stringify(s).includes('github.token'));
-    expect(holders.map((s) => s.id)).toEqual(['guard', 'context', 'claude']);
+    // #1293: the Harness Developer's no-model undo step reads the ticket and
+    // the press record with the same read-only token.
+    const expected = file === 'role-harness-developer.yml' ? ['guard', 'context', 'revert', 'claude'] : ['guard', 'context', 'claude'];
+    expect(holders.map((s) => s.id)).toEqual(expected);
     expect(steps.filter((s) => s.env?.JOB_TOKEN).map((s) => s.id)).toEqual(['context']);
   });
 }

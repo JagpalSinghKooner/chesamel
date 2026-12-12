@@ -62,8 +62,11 @@ function shotNames(dir: string): string[] {
   return readdirSync(folder).sort();
 }
 
+/** #1293: the Harness Developer's no-model `undo` is bundled and opened as a build is (its revert's branch is HEAD). */
+const pushMode = () => (env('MODE') === 'undo' ? 'build' : env('MODE') || 'build');
+
 function bundle() {
-  const mode = env('MODE') || 'build';
+  const mode = pushMode();
   output('outbox', outboxLeft('.site-agent') ? 'yes' : 'no');
   const branch = mode === 'build' ? git('rev-parse', '--abbrev-ref', 'HEAD') : env('BRANCH');
   if (mode === 'build' && branch === 'main') return output('push', 'no'), console.log('Still on main: nothing to push (a question or a stop).');
@@ -103,7 +106,7 @@ function push() {
 }
 
 async function outbox() {
-  const mode = env('MODE') || 'build';
+  const mode = pushMode();
   const dir = env('DIR');
   const branch = env('BRANCH');
   const read = (f: string) => (existsSync(join(dir, f)) ? readFileSync(join(dir, f), 'utf8') : null);

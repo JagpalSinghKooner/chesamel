@@ -9,7 +9,8 @@
 // - `breaker`: one failed, or 30 minutes passed with no result: it opens one
 //   `breaker` issue (labelled `breaker` and `needs-human`) naming the merge,
 //   its pull request and the failed run, then posts one #web-pm message
-//   linking them. A Slack error is a warning: the issue's @mention stays;
+//   linking them, with Undo for that pull request (#1293, agent-undo.ts).
+//   A Slack error is a warning: the issue's @mention stays;
 // - `stop`: no system merge, or a breaker issue for this merge exists already
 //   (open or closed), so it never opens or posts twice.
 // The job's concurrency group cancels an earlier watch when a later merge's
@@ -25,6 +26,8 @@ import { BREAKER } from './engine.ts';
 import { HttpError, all, api, dispatch, post, repo, type Issue } from './github.ts';
 import { postToSlack } from './slack.ts';
 import { fetchWithLimit } from './rate-limit.ts';
+import { pullOfSubject } from './security-events.ts';
+import { breakerMessage } from './agent-undo.ts';
 import { CANARY_WAIT_MINUTES, breakerIssue, breakerOpenedFor, breakerText, passedPayload, readCanaryState, watchStep } from './canary-hold.ts';
 
 const env = (k: string) => process.env[k] ?? '';
@@ -61,7 +64,9 @@ async function openBreaker(state: Extract<Awaited<ReturnType<typeof readCanarySt
     const channels = (JSON.parse(readFileSync('.github/policy/channels.json', 'utf8')) as { channels: { id: string; kind: string }[] }).channels;
     const channel = channels.find((c) => c.kind === 'project-manager')?.id;
     if (!channel) throw new Error('channels.json has no project-manager channel (#web-pm)');
-    await postToSlack({ channel, text: breakerText({ issue: opened.number, merge: state.merge, failed: state.failed, repo }) }, env('SLACK_BOT_TOKEN'));
+    // #1293: with Undo for the merge's pull request, when it names one (agent-undo.ts).
+    const text = breakerText({ issue: opened.number, merge: state.merge, failed: state.failed, repo });
+    await postToSlack({ channel, ...breakerMessage({ text, issue: opened.number, pull: pullOfSubject(state.merge.subject), sha: state.merge.sha }) }, env('SLACK_BOT_TOKEN'));
     say('Told #web-pm once');
   } catch (e) {
     say(`::warning::#web-pm: couldn't post breaker #${opened.number}: ${(e as Error).message}`);
