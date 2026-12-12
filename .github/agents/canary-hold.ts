@@ -225,10 +225,17 @@ type ApiCommit = { sha: string; commit: { message: string; committer: { date: st
 const toMain = (c: ApiCommit): MainCommit => ({ sha: c.sha, at: c.commit.committer?.date ?? '', subject: c.commit.message.split('\n')[0] });
 
 /**
+ * One commit's `Canary (<role>)` check runs, asked by name (#1358): main's
+ * head collects hundreds of skipped check runs within minutes, listed newest
+ * first, so an unfiltered page of 100 soon loses the canaries.
+ */
+export const canaryChecksPath = (sha: string, role: string) => `/commits/${sha}/check-runs?check_name=${encodeURIComponent(checkName(role))}&filter=all&per_page=100`;
+
+/**
  * Reads main's newest system merge and its canary checks, then canaryState().
  * Calls: one per prefix (the newest commit on main touching it), one compare
- * (main's commits after the merge, up to 250, oldest first) and one per
- * commit read (commitsToRead()).
+ * (main's commits after the merge, up to 250, oldest first) and, for each
+ * commit read (commitsToRead()), one per canary, asked by name (#1358).
  */
 export async function readCanaryState(get: Get, now: Date): Promise<CanaryState> {
   const system: MainCommit[] = [];
@@ -241,8 +248,10 @@ export async function readCanaryState(get: Get, now: Date): Promise<CanaryState>
   const after = (await get<{ commits: ApiCommit[] }>(`/compare/${merge.sha}...main`)).commits.map(toMain);
   const checks: CanaryCheckRun[] = [];
   for (const c of commitsToRead(merge, after)) {
-    const res = await get<{ check_runs: CanaryCheckRun[] }>(`/commits/${c.sha}/check-runs?filter=all&per_page=100`);
-    checks.push(...res.check_runs.filter((r) => CANARY_ROLES.some((role) => r.name === checkName(role))));
+    for (const role of CANARY_ROLES) {
+      const res = await get<{ check_runs: CanaryCheckRun[] }>(canaryChecksPath(c.sha, role));
+      checks.push(...res.check_runs.filter((r) => r.name === checkName(role)));
+    }
   }
   return canaryState({ merge, checks, now });
 }
