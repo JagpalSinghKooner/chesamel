@@ -30,6 +30,9 @@
 //  10. #1179: each signed request is logged to Workers Logs by its ids only (pressLog()),
 //      never its words, a file or a button's value; every other log line names no words either.
 //
+// #1297: a new top-level message in the Slack self-test's channel (SELF_TEST_CHANNEL)
+// skips steps 6 and 7: no people list, no 👀 (isSelfTest()).
+//
 // #1295: Cloudflare's timer also calls scheduled() every 30 minutes, which sends kind `health`
 // with chesamel-slack's token, starting the dispatcher's no-model watchdog check.
 
@@ -64,6 +67,8 @@ export interface Env {
   GITHUB_REPOSITORY: string;
   /** #web-pm's channel ID, from wrangler.toml's [vars]. */
   ALERT_CHANNEL: string;
+  /** #1297: #web-selftest's channel ID, from wrangler.toml's [vars] (channels.json's `test` channel). */
+  SELF_TEST_CHANNEL?: string;
 }
 
 export interface Ctx {
@@ -399,19 +404,37 @@ export async function firstTime(kv: Kv, key: string | undefined): Promise<boolea
 
 // ---- The work after Slack has its answer ----
 
+/**
+ * #1297 (the Project Manager's option (a)): a new top-level message in the
+ * Slack self-test's channel skips the people list and the 👀. Its signature
+ * is still checked here and again on GitHub, where the `slack` job only gives
+ * it one fixed reply (.github/agents/slack-self-test.ts). A reply, a press, an
+ * edit or a deletion there is checked as anywhere else.
+ */
+export const isSelfTest = (step: Take, env: Env) => !!env.SELF_TEST_CHANNEL && step.channel === env.SELF_TEST_CHANNEL && !step.reply && !step.change && !step.action;
+
 export async function relay(step: Step, env: Env, deps: Deps, signed?: Signed): Promise<string> {
   if (step.do === 'ignore') return `ignored: ${step.why}`;
   if (step.do === 'direct') {
     await quietly(deps, 'Direct message reply', () => post(env, deps, step.channel, REPLIES.directMessage, step.thread));
     return 'direct message: pointed to the channels';
   }
+  const selfTest = isSelfTest(step, env);
   let token: string;
-  let people: Person[];
+  let people: Person[] = [];
   try {
     token = await installationToken(env, deps);
-    people = await readPeople(env, deps, token);
+    if (!selfTest) people = await readPeople(env, deps, token);
   } catch (err) {
     return couldNotTakeIn(step, env, deps, err as Error);
+  }
+  if (selfTest) {
+    try {
+      await github(deps, `/repos/${env.GITHUB_REPOSITORY}/dispatches`, `Bearer ${token}`, { method: 'POST', body: dispatchBody(step, signed) });
+    } catch (err) {
+      return couldNotTakeIn(step, env, deps, err as Error);
+    }
+    return `dispatched: a self-test message in ${step.channel} (#1297)`;
   }
   if (!people.some((p) => p.slack === step.user)) {
     // #968: they were told when they posted; an edit or deletion gets nothing more.

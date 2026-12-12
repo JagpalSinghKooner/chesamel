@@ -29,7 +29,8 @@ export const NOT_A_REQUEST = 'This channel is for website requests, nothing star
 export interface Channel {
   name: string;
   id: string;
-  kind: 'request' | 'project-manager';
+  /** #1297: `test` is the Slack self-test's one channel, never a Request Channel (slack-self-test.ts). */
+  kind: 'request' | 'project-manager' | 'test';
   /** What the channel takes, in ADR-0016 decision 7's words. */
   for: string;
 }
@@ -46,7 +47,7 @@ const TS = /^\d{6,}\.\d{1,}$/;
 const FILE = /^F[A-Z0-9]{2,}$/;
 const PEOPLE_KINDS = new Set(['Requester', 'Content Editor', 'Project Manager']);
 
-/** `.github/policy/channels.json`: every Request Channel exactly once, plus #web-pm. Throws on anything else. */
+/** `.github/policy/channels.json`: every Request Channel exactly once, plus #web-pm and (#1297) at most one test channel. Throws on anything else. */
 export function parseChannels(text: string): Channel[] {
   const data = JSON.parse(text) as { channels?: unknown };
   if (!Array.isArray(data.channels)) throw new Error('channels.json has no channels list');
@@ -54,7 +55,7 @@ export function parseChannels(text: string): Channel[] {
     const q = c as Partial<Channel>;
     if (typeof q.name !== 'string' || !/^[a-z0-9-]+$/.test(q.name)) throw new Error(`channels.json entry ${i + 1}: bad name`);
     if (typeof q.id !== 'string' || !CHANNEL_ID.test(q.id)) throw new Error(`channels.json entry ${i + 1}: bad channel ID`);
-    if (q.kind !== 'request' && q.kind !== 'project-manager') throw new Error(`channels.json entry ${i + 1}: bad kind`);
+    if (q.kind !== 'request' && q.kind !== 'project-manager' && q.kind !== 'test') throw new Error(`channels.json entry ${i + 1}: bad kind`);
     if (typeof q.for !== 'string' || !q.for.trim()) throw new Error(`channels.json entry ${i + 1}: no "for"`);
     return { name: q.name, id: q.id, kind: q.kind, for: q.for };
   });
@@ -64,6 +65,7 @@ export function parseChannels(text: string): Channel[] {
   }
   const extra = out.filter((c) => c.kind === 'request' && !(STRICTEST_FIRST as readonly string[]).includes(c.name));
   if (extra.length) throw new Error(`channels.json: #${extra[0].name} isn't a Request Channel (ADR-0016 decision 7)`);
+  if (out.filter((c) => c.kind === 'test').length > 1) throw new Error('channels.json: at most one test channel (#1297)');
   if (new Set(out.map((c) => c.id)).size !== out.length) throw new Error('channels.json: a channel ID listed twice');
   return out;
 }
