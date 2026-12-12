@@ -18,13 +18,13 @@
 //    since when; nothing more until the stall ends and begins again
 //    (healthStep). The state between checks is kept in the Actions cache.
 
-import { BOT, IN_PROGRESS, PAUSED, PRODUCTION_RED, laneOf, plan, roleTitle, type Lane, type Payload, type Ticket } from './engine.ts';
+import { BOT, BREAKER, IN_PROGRESS, PAUSED, PRODUCTION_RED, laneOf, plan, roleTitle, type Lane, type Payload, type Ticket } from './engine.ts';
 import { REFRESH_RUN, SLOT_ROLES } from './watch-rules.ts';
 
 /** The kind the Worker's timer sends (worker/src/relay.ts HEALTH_KIND, kept equal by the spec). */
 export const HEALTH_KIND = 'health';
-/** #1292's circuit breaker holds the queue with an open issue labelled this. */
-export const BREAKER = 'breaker';
+/** A failed canary (#1290) or #1292's circuit breaker holds the queue with an open issue labelled this (engine.ts). */
+export { BREAKER };
 /** The labels whose open issue holds the queue on purpose: no stall while one is open. */
 export const HOLD_LABELS = [PAUSED, BREAKER, PRODUCTION_RED] as const;
 /** Shape 1: no Role run started for this long, with a free slot and a ready ticket. */

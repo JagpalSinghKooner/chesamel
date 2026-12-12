@@ -18,6 +18,8 @@
 //   live             slack-live.ts, a Slack request's change     Undo (#970, slack-undo.ts)
 //                    once production passed on it
 //   (relay alert)    the Worker itself (worker/src/relay.ts)     none
+//   (breaker)        dispatcher.yml canary-watch (#1290), once,  none; "resume" closes it
+//                    a plain message (canary-hold.ts breakerText)
 //
 // Each item carries Slack message metadata (PM_EVENT_TYPE: its kind and
 // number), which the `slack` job reads back from the thread's first message
@@ -52,7 +54,7 @@
 // sends every button, top-level message and thread reply from the Project
 // Manager there.
 
-import { NEEDS_HUMAN, NEEDS_INFO, PM_REPLY_MARK } from './engine.ts';
+import { BREAKER, NEEDS_HUMAN, NEEDS_INFO, PM_REPLY_MARK } from './engine.ts';
 import { PM_KIND, ghSafe, slackSafe } from './slack-summary.ts';
 import type { Channel, Person } from './slack-intake.ts';
 import { postToSlack } from './slack.ts';
@@ -323,6 +325,8 @@ export function labelItem(o: {
   if (o.label !== NEEDS_INFO && o.label !== NEEDS_HUMAN) return { do: 'skip', why: `${o.label} isn't needs-info or needs-human` };
   const base = { number: o.number, pr: o.pr, title: o.title, repo: o.repo };
   if (o.label === NEEDS_HUMAN && o.labels.includes(CONSOLIDATION_FAILED)) return { do: 'skip', why: "a consolidation-failed issue is posted by Consolidation's Alert job (#373)" };
+  // #1290: one #web-pm item per breaker, posted by the dispatcher's canary-watch job with the issue.
+  if (o.label === NEEDS_HUMAN && o.labels.includes(BREAKER)) return { do: 'skip', why: "a breaker issue is posted by the dispatcher's canary-watch job (#1290)" };
   if (o.label === NEEDS_HUMAN) return { do: 'post', item: { ...base, kind: o.labels.includes('production-red') ? 'production-red' : 'needs-human', ...(o.question ? { text: o.question } : {}) } };
   if (o.slackRequest && o.slackRequest.stage !== 'pm-question') return { do: 'skip', why: "the request's question is for its Requester, asked in its thread (#921)" };
   if (o.slackChild && o.requesterQuestion) return { do: 'skip', why: 'the question is for the Requester, asked in the request thread (#936)' };

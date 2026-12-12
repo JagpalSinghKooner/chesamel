@@ -1,0 +1,26 @@
+# #1173 (ADR-0019 decision 4): Dependabot proposes updates to the npm
+# packages and to the GitHub Actions the workflows pin by commit SHA. Its pull
+# requests change dependency files or workflows, so the Policy check holds
+# each one for the Project Manager; nothing merges one by itself.
+# Weekly, never a cron: line (#294).
+# The Worker's own npm folder joins once worker/package.json and its lockfile
+# exist (the #1173 follow-up).
+version: 2
+updates:
+  - package-ecosystem: npm
+    directory: /
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 5
+    groups:
+      npm-minor-and-patch:
+        update-types: [minor, patch]
+
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 5
+    groups:
+      actions:
+        patterns: ['*']

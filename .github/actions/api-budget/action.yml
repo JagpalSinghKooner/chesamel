@@ -6,9 +6,11 @@ description: >-
 
 # Every job that mints an App token (chesamel-bot's or chesamel-ops's,
 # .github/agents/apps.ts) calls this twice, straight
-# after minting and as its last step, from main by its full path
-# (JagpalSinghKooner/chesamel/.github/actions/api-budget@main), so it needs no
-# checkout and never runs a pull request's copy.
+# after minting and as its last step, by its full path pinned to a commit on
+# main (JagpalSinghKooner/chesamel/.github/actions/api-budget@<sha> # main,
+# #1173), so it needs no checkout and never runs a pull request's copy. A
+# change to this action runs only once every caller's pin moves to a commit
+# that has it.
 # tests/site-agents-api-budget.spec.ts checks every such job does.
 
 inputs:

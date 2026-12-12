@@ -6,9 +6,11 @@ description: >-
 
 # Every job whose steps run a plain `gh` call on the job token (github.token,
 # 1,000 calls an hour for the whole repository, #435) calls this before the
-# first one, from main by its full path
-# (JagpalSinghKooner/chesamel/.github/actions/gh-api-limit@main), so it needs no
-# checkout and never runs a pull request's copy. CI's `URL parity on Preview`
+# first one, by its full path pinned to a commit on main
+# (JagpalSinghKooner/chesamel/.github/actions/gh-api-limit@<sha> # main,
+# #1173), so it needs no checkout and never runs a pull request's copy. A
+# change to this action runs only once every caller's pin moves to a commit
+# that has it. CI's `URL parity on Preview`
 # runs on the pull request's own code anyway, so it uses its checkout's copy.
 # The job's timeout-minutes is at least `max-wait-minutes` + 10.
 # tests/site-agents-gh-api-limit.spec.ts checks every such job.

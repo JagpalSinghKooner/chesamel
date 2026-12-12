@@ -134,7 +134,7 @@ test('workflows: every one starts read-only, and none sets show_full_output', ()
 // #1295: health (the watchdog, no model) holds chesamel-bot's token for its
 // poke and the Slack bot token for its one #web-pm post
 // (tests/site-agents-watchdog.spec.ts checks its `if:`).
-test('workflows: the forwarder and dispatcher run no pull request code, and only after-merge, slack-due, slack and health hold a secret', () => {
+test('workflows: the forwarder and dispatcher run no pull request code, and only after-merge, canary-watch, slack-due, slack and health hold a secret', () => {
   const fwd = yml('forwarder.yml');
   expect(fwd).not.toMatch(/secrets\.|environment:/);
   expect(fwd).toMatch(/ref: main\n/);
@@ -142,13 +142,16 @@ test('workflows: the forwarder and dispatcher run no pull request code, and only
   const disp = yml('dispatcher.yml');
   expect(disp).toMatch(/^on:\n {2}repository_dispatch:\n {4}types: \[site-agents\]\n\n/m);
   expect(disp).toMatch(/concurrency:\n\s+group: dispatcher\n\s+cancel-in-progress: false/);
-  expect(disp.match(/environment: agents/g)).toHaveLength(4);
+  expect(disp.match(/environment: agents/g)).toHaveLength(5);
   const jobs = parse(disp).jobs as Record<string, { environment?: string }>;
-  expect(Object.keys(jobs).filter((j) => jobs[j].environment === 'agents')).toEqual(['after-merge', 'slack-due', 'slack', 'health']);
+  expect(Object.keys(jobs).filter((j) => jobs[j].environment === 'agents')).toEqual(['after-merge', 'canary-watch', 'slack-due', 'slack', 'health']);
   // #920: the slack job mints chesamel-bot's token too, for its comments, labels and dispatches (since #1247 chesamel-records opens the slack-request record).
   expect(disp.match(/secrets\.[A-Z_]+/g)).toEqual([
     'secrets.CHESAMEL_BOT_APP_ID',
     'secrets.CHESAMEL_BOT_PRIVATE_KEY',
+    'secrets.CHESAMEL_BOT_APP_ID', // #1290: canary-watch's wake and breaker issue
+    'secrets.CHESAMEL_BOT_PRIVATE_KEY',
+    'secrets.SLACK_BOT_TOKEN', // #1290: its one #web-pm post for a breaker
     'secrets.CHESAMEL_BOT_APP_ID',
     'secrets.CHESAMEL_BOT_PRIVATE_KEY',
     'secrets.SLACK_BOT_TOKEN',

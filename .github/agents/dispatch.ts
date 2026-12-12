@@ -21,6 +21,7 @@ import { appendFileSync, readFileSync } from 'node:fs';
 import {
   AGENT_PR,
   AWAITING_PM,
+  BREAKER,
   IN_PROGRESS,
   NEEDS_HUMAN,
   NEEDS_INFO,
@@ -64,6 +65,7 @@ import { planInChain } from './slack-chain-start.ts';
 import { clashCandidate, clashRebase, type ClashPull } from './clash-rules.ts';
 import { commentProblem, pmReplyProblem, proofNeeded, resumeProblem, senderProblem, unlabelProblem, webPmResumeProblem, type IssueEvent } from './dispatch-sender.ts';
 import { canaryStarts, type CanaryRequest } from './canary-request.ts';
+import { canaryHold, readCanaryState } from './canary-hold.ts';
 
 const dryRun = !!process.env.DRY_RUN;
 const event = JSON.parse(readFileSync(process.env.GITHUB_EVENT_PATH ?? '', 'utf8')) as { client_payload?: Payload; sender?: { login?: string } };
@@ -375,6 +377,19 @@ async function pausedIssue(): Promise<number | null> {
   return pausedBy(await all<Issue>(`/issues?state=open&labels=${PAUSED}`, 100));
 }
 
+/**
+ * #1290 (ADR-0020): why the canary hold holds the fill, or null: the oldest
+ * open `breaker` issue, else main's newest change to how agents run without
+ * passing `Canary (developer)` and `Canary (reviewer)` (canary-hold.ts). Read
+ * by the fill alone, so fix rounds, rebases, Coordinator runs and merges carry on.
+ */
+async function canaryHeld(open: Issue[]): Promise<string | null> {
+  // The fill's one listing of open issues already holds any breaker.
+  const breakers = open.filter((i) => !i.pull_request && labels(i).includes(BREAKER)).map((i) => i.number);
+  if (breakers.length) return canaryHold({ state: 'none' }, breakers);
+  return canaryHold(await readCanaryState(api, new Date()), []);
+}
+
 /** #632: the queue resumed. Each stopped ticket whose restart waited for resume restarts now. */
 async function resume(workflows: Set<string>) {
   const paused = await pausedIssue();
@@ -493,8 +508,14 @@ async function fill(workflows: Set<string>, preferred: number | null) {
   await readPulls(tickets, listing);
   // #677: blockers only for frontier candidates whose lane still has a slot, stopping once the slots are full.
   // #962: a Slack request's ticket outside the chain goes to the Project Manager, and its slot to the next.
-  const { plan: p, outside } = await planInChain({ tickets, workflows, preferred, blockersOf: openBlockers, outsideChain });
-  for (const o of outside) await holdOutsideChain(o.ticket, o.request, o.problem);
+  const { plan: chained, outside } = await planInChain({ tickets, workflows, preferred, blockersOf: openBlockers, outsideChain });
+  // #1290: an open `breaker` issue, or main's newest change to how agents run
+  // without two passing canaries, holds every start. Read only when something
+  // would start (as #677 reads blockers), so a full queue spends no call on it.
+  const canary = chained.start.length || outside.length ? await canaryHeld(open) : null;
+  const p = canary ? { ...plan(tickets, workflows, preferred, null, null, null, canary), release: chained.release, unawait: chained.unawait } : chained;
+  if (canary) say(`Held: ${canary}`);
+  else for (const o of outside) await holdOutsideChain(o.ticket, o.request, o.problem);
   // #1225: `awaiting-pm` goes on before `in-progress` comes off, so the ticket never looks unstarted in between.
   for (const n of p.release ?? []) {
     say(`#${n}: its pull request waits only for the Project Manager, so its slot is free (${AWAITING_PM}, #1225)`);

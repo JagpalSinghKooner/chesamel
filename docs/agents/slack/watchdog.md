@@ -17,7 +17,7 @@ A **Role run** is a run of a builder or the Designer on a ticket (`<Role>: <mode
 - **No start:** a lane has a free slot and an unblocked `ready-for-agent` ticket, and no Role run has started for 30 minutes. "Free slot and unblocked" is what the fill's own `plan()` would start (`engine.ts`), with blockers read as the fill reads them.
 - **No finish:** a ticket is `in-progress`, and no Role run has finished for 3 hours. A Role run still running counts as a finish from its start, since a run is capped at 120 minutes. An `awaiting-pm` ticket waits for the Project Manager, not the queue, so it never counts.
 
-**Never a stall** while an issue labelled `paused`, `breaker` (#1292) or `production-red` is open. The same goes while a run of `usage-limit-wait.yml` is queued or sleeping, which covers both the usage limit and GitHub's API limit.
+**Never a stall** while an issue labelled `paused`, `breaker` (a failed canary's, #1290, or #1292's) or `production-red` is open. The same goes while a run of `usage-limit-wait.yml` is queued or sleeping, which covers both the usage limit and GitHub's API limit.
 
 ## What happens
 

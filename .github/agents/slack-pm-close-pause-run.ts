@@ -8,7 +8,8 @@
 //   chesamel-bot's, the close fires production-hold.yml as any close does, so
 //   the hold follows productionHold() (#218) unchanged.
 // - "pause" opens one `paused` issue unless one is open (engine.ts pausedBy()).
-// - "resume" closes every open `paused` issue. When the forwarder's rule
+// - "resume" closes every open `paused` issue, and since #1290 every open
+//   `breaker` issue (a failed canary's, ADR-0020), which holds only the fill. When the forwarder's rule
 //   wouldn't turn chesamel-bot's close into kind `resume` (forwardsResume()),
 //   this job sends `resume` itself. Since #1163 it never does (it forwards
 //   only the Project Manager's own close), so this job always sends it, and
@@ -23,7 +24,7 @@
 // after opening the issue (its number comes from GitHub), so a missing token
 // still pauses, the safe side, and then fails, saying so.
 
-import { BOT, PAUSED, pausedBy } from './engine.ts';
+import { BOT, BREAKER, PAUSED, pausedBy } from './engine.ts';
 import { HttpError, all, api, dispatch, labels, post, type Issue } from './github.ts';
 import { CLOSE_REPLY, PAUSE_REPLY, closeStep, closesItem, forwardsResume, isPauseCommand, isResumeCommand, pausedIssue, pmPressRecord } from './slack-pm-close-pause.ts';
 import { postRecord, pressOf } from './slack-records.ts';
@@ -31,6 +32,8 @@ import { webPmResumeMessage } from './dispatch-sender.ts';
 import type { PmCommand, PmContext, PmItemRef } from './slack-pm-receive.ts';
 
 const openPaused = async () => (await all<Issue>(`/issues?state=open&labels=${PAUSED}`, 100)).filter((i) => !i.pull_request);
+/** #1290: "resume" also closes an open `breaker` issue (ADR-0020), which holds only the fill. */
+const openBreakers = async () => (await all<Issue>(`/issues?state=open&labels=${BREAKER}`, 100)).filter((i) => !i.pull_request);
 
 /** slack-pm-receive.ts PM_THREAD_COMMANDS: "close" alone in a production-red or Consolidation alert's thread. */
 export const CLOSE_THREAD_COMMANDS: PmCommand<PmContext & { item: PmItemRef }>[] = [
@@ -79,7 +82,9 @@ export const PAUSE_COMMANDS: PmCommand[] = [
     name: 'resume',
     match: isResumeCommand,
     run: async (ctx) => {
-      const open = (await openPaused()).sort((a, b) => a.number - b.number);
+      const paused = await openPaused();
+      const breakers = (await openBreakers()).filter((b) => !paused.some((p) => p.number === b.number));
+      const open = [...paused, ...breakers].sort((a, b) => a.number - b.number);
       if (!open.length) {
         await ctx.say(PAUSE_REPLY.notPaused);
         return '#web-pm: "resume": not paused, nothing closed';
