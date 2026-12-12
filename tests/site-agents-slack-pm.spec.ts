@@ -43,7 +43,7 @@ import {
   slackRejects,
   type PmItem,
 } from '../.github/agents/slack-pm.ts';
-import { BOT, KINDS, PROJECT_MANAGER, payloadProblem } from '../.github/agents/engine.ts';
+import { BOT, KINDS, PROJECT_MANAGER, isTrustedComment, payloadProblem } from '../.github/agents/engine.ts';
 import { parseChannels, parsePeople } from '../.github/agents/slack-intake.ts';
 import { BATCH_MARK, numbered, prBody, bodyAfterDrops } from '../.github/agents/consolidation-rules.ts';
 import { pmApprovedBy, webPmApprovalRecord } from '../.github/policy/slack-approved.ts';
@@ -405,10 +405,50 @@ test.describe('slack-receive.ts in #web-pm (#865)', () => {
     const w = writes(r.calls);
     expect(w.map((c) => c.url.replace('https://api.github.com/repos/o/r', ''))).toEqual(['/issues/42/comments', '/dispatches']);
     expect(JSON.parse(w[0].body).body.startsWith(PM_REPLY_MARK)).toBe(true);
+    // #1240: written by chesamel-records, so the dispatcher's slack-pm-restart can check it, before the restart is sent.
+    expect(w[0].auth).toBe('Bearer rec');
     expect(JSON.parse(w[1].body).client_payload).toMatchObject({ kind: 'slack-pm-restart', ticket: 42, actor: BOT });
     // No "Received", no request opened, and the thread is told.
     const posts = r.calls.filter((c) => c.url.endsWith('chat.postMessage')).map((c) => JSON.parse(c.body).text);
     expect(posts).toEqual(['Written on #42 as your answer, and it restarts.']);
+  });
+
+  test("#1240: every context reader still shows the Project Manager's reply, now chesamel-records', and no other chesamel-records comment", () => {
+    const RECORDS = 'chesamel-records[bot]';
+    const reply = pmReplyComment('Jagpal', 'Use the blue one', true);
+    expect(isTrustedComment({ user: { login: RECORDS }, body: reply })).toBe(true);
+    expect(isTrustedComment({ user: { login: RECORDS }, body: `quoted:\n${reply}` })).toBe(false);
+    expect(isTrustedComment({ user: { login: RECORDS }, body: '<!-- slack-approved: x -->' })).toBe(false);
+    expect(isTrustedComment({ user: { login: 'someone' }, body: reply })).toBe(false);
+    expect(isTrustedComment({ user: { login: BOT }, body: 'anything' })).toBe(true);
+    expect(isTrustedComment({ user: { login: PROJECT_MANAGER }, body: 'anything' })).toBe(true);
+    expect(isTrustedComment({ user: null, body: reply })).toBe(false);
+    const readers = ['context.ts', 'context-rules.ts', 'coordinator-context.ts', 'designer-context.ts', 'pr-check-context.ts', 'refresh-context.ts', 'review-context.ts'];
+    for (const f of readers) {
+      const src = readFileSync(`.github/agents/${f}`, 'utf8');
+      expect(src, f).toMatch(/comments[^\n]*\.filter\(isTrustedComment\)/);
+      expect(src, f).not.toMatch(/comments[^\n]*\.filter\(\(c\) => isTrusted\(c\.user\?\.login\)\)/);
+    }
+  });
+
+  test("#1240: with no chesamel-records token, the Project Manager's reply is not written and nothing restarts; the run fails, saying so", () => {
+    const dir = mkdtempSync(join(tmpdir(), 'slack-pm-norec-'));
+    try {
+      const path = join(dir, 'event.json');
+      writeFileSync(
+        path,
+        JSON.stringify({
+          sender: { login: 'chesamel-slack[bot]' },
+          client_payload: { kind: 'slack', ticket: null, actor: 'chesamel-slack[bot]', message: 'Use the blue one', slack: { channel: WEB_PM, thread: THREAD, user: PM, files: [], reply: true } },
+        }),
+      );
+      const r = runScript('slack-receive.ts', [{ match: '/issues/42', body: { number: 42, title: 'T', state: 'open', user: { login: BOT }, labels: [{ name: 'needs-info' }], body: '' } }], { GITHUB_EVENT_PATH: path, JOB_TOKEN: 'job', RECORDS_TOKEN: '' }, itemThread('question', 42));
+      expect(r.status).not.toBe(0);
+      expect(r.out).toContain('No chesamel-records token');
+      expect(writes(r.calls)).toEqual([]);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
   });
 
   test("a reply from anyone else writes and restarts nothing", () => {

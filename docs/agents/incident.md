@@ -74,6 +74,6 @@ An App's ID isn't secret: deleting its key is what revokes it. A new secret a wo
 
 ## Things to know
 
-- Until #1240 merges, `chesamel-bot` closing the `paused` issue counts as a resume, so a leaked `chesamel-bot` key can lift the freeze: suspend it (step 8) early.
+- Since #1240, `chesamel-bot` closing the `paused` issue counts as a resume only with `chesamel-records`' record of your `resume` in `#web-pm`, so neither App's leaked key alone can lift the freeze: `pause.yml` reopens the issue. With both leaked, suspend both early (steps 8 and 13).
 - The Worker deploy copies its secrets from `agents` each time, so a value changed only in the Worker (step 22) is overwritten by the next deploy unless `agents` has it too (step 21).
 - With Actions disabled no check runs, so nothing merges, but the production check's automatic rollback doesn't run either: roll back by hand (step 15).

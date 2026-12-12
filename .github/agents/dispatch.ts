@@ -62,7 +62,7 @@ import { readHold, type Hold } from '../policy/hold.ts';
 import { CHAIN_MARK, chainComment, chainProblem, isSlackParent } from '../policy/slack-chain.ts';
 import { planInChain } from './slack-chain-start.ts';
 import { clashCandidate, clashRebase, type ClashPull } from './clash-rules.ts';
-import { commentProblem, proofNeeded, resumeProblem, senderProblem, unlabelProblem, type IssueEvent } from './dispatch-sender.ts';
+import { commentProblem, pmReplyProblem, proofNeeded, resumeProblem, senderProblem, unlabelProblem, webPmResumeProblem, type IssueEvent } from './dispatch-sender.ts';
 import { canaryStarts, type CanaryRequest } from './canary-request.ts';
 
 const dryRun = !!process.env.DRY_RUN;
@@ -536,13 +536,16 @@ const orNull = <T>(e: HttpError): T | null => {
 /**
  * #1163 (ADR-0019 decision 6): why GitHub's sender may not cause this payload,
  * or null. For `restart`, and a `resume` not sent by chesamel-bot's #web-pm
- * resume, the Project Manager's own event is read again from GitHub.
+ * resume, the Project Manager's own event is read again from GitHub; for
+ * chesamel-bot's #web-pm `resume` and `slack-pm-restart`, chesamel-records'
+ * record of their press (#1240).
  */
 async function refusal(p: Payload): Promise<string | null> {
   const bad = senderProblem(p.kind, sender);
   if (bad) return bad;
   const need = proofNeeded(p, sender);
   const events = (n: number) => all<IssueEvent>(`/issues/${n}/events`, 5000);
+  const comments = (n: number) => all<{ user: { login: string } | null; body: string | null; created_at: string }>(`/issues/${n}/comments`, 1000);
   switch (need.read) {
     case 'none':
       return null;
@@ -559,6 +562,17 @@ async function refusal(p: Payload): Promise<string | null> {
       const issue = await api<Issue>(`/issues/${need.issue}`).catch((e: HttpError) => orNull<Issue>(e));
       return resumeProblem(issue, issue ? await events(need.issue) : []);
     }
+    // #1240: chesamel-bot's #web-pm kinds count only with chesamel-records' record of the Project Manager's press.
+    case 'web-pm-resume': {
+      for (const n of need.issues) {
+        const issue = await api<Issue & { created_at?: string }>(`/issues/${n}`).catch((e: HttpError) => orNull<Issue & { created_at?: string }>(e));
+        const problem = webPmResumeProblem(issue, issue ? await events(n) : [], issue ? await comments(n) : []);
+        if (problem) return problem;
+      }
+      return null;
+    }
+    case 'pm-reply':
+      return pmReplyProblem(need.ticket, await events(need.ticket), await comments(need.ticket));
   }
 }
 

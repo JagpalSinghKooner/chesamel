@@ -14,6 +14,7 @@
 // Every handler gets a PmContext and returns one line for the run summary.
 // #1131: an Approve's and a Lesson answer's record go through postRecord()
 // (slack-records.ts), as chesamel-records, and only its records are read back.
+// #1240: so does the Project Manager's reply copied onto a ticket.
 
 import { readFileSync } from 'node:fs';
 import { BOT, PROJECT_MANAGER } from './engine.ts';
@@ -168,7 +169,8 @@ async function reply(ctx: PmContext, text: string): Promise<string> {
     return `#web-pm: #${item.number} wasn't found, so nothing was written`;
   }
   const step = pmReplyStep({ item, target: { pr: !!target.pull_request, labels: labels(target) } });
-  await comment(item.number, pmReplyComment(ctx.person.name, text, step.restart));
+  // #1240: chesamel-records writes it, so the dispatcher's slack-pm-restart can check the press; no token, nothing written or restarted.
+  await postRecord(item.number, pmReplyComment(ctx.person.name, text, step.restart), pressOf(ctx.p));
   if (step.restart) await dispatch({ kind: 'slack-pm-restart', ticket: item.number, actor: BOT, message: `#${item.number}: the Project Manager answered in #web-pm (#865)` });
   await ctx.say(step.text);
   return `#web-pm: wrote the Project Manager's reply on #${item.number}${step.restart ? ' and restarted it (slack-pm-restart)' : ''}`;

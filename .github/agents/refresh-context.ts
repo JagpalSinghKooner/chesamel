@@ -8,7 +8,7 @@
 
 import { readFileSync } from 'node:fs';
 import { writeContext } from './context-parts.ts';
-import { BOT, PROJECT_MANAGER, isTrusted } from './engine.ts';
+import { BOT, PROJECT_MANAGER, isTrusted, isTrustedComment } from './engine.ts';
 import { MAX_SEND_BACKS, PREVIEW } from './coordinator-rules.ts';
 import { all, api, labels, repo, type Issue } from './github.ts';
 
@@ -36,7 +36,7 @@ const fence = (body: string) => {
 const issue = await api<Full>(`/issues/${ticket}`);
 const author = issue.user?.login ?? '';
 if (!isTrusted(author)) throw new Error(`#${ticket}'s body was written by ${author}: not refreshed`);
-const comments = (await all<Comment>(`/issues/${ticket}/comments`, 1000)).filter((c) => isTrusted(c.user?.login));
+const comments = (await all<Comment>(`/issues/${ticket}/comments`, 1000)).filter(isTrustedComment);
 const others = (await all<Full>('/issues?state=open&sort=created&direction=asc', 1000)).filter((i) => !i.pull_request && i.number !== ticket && isTrusted(i.user?.login));
 
 const vars: Record<string, string> = { TICKET: String(ticket), MODE: 'refresh', REPO: repo, PREVIEW, SHA: sha, MAX: String(MAX_SEND_BACKS) };
