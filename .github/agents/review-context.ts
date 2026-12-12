@@ -79,8 +79,8 @@ const parts = [
   file('site-agents/company-knowledge.md'),
   file('site-agents/reviewer/role.md'),
   file('site-agents/reviewer/lessons.md'),
-  file('docs/agents/handoff.md'),
-  // #1037: the card the builders get in place of handoff.md, to check the pull request's shape against.
+  // #1037: the card the builders get in place of handoff.md, to check the pull request's shape against;
+  // #1074: in place of the whole guide here too (looked up by heading).
   file(PR_SHAPE_CARD),
   `## Pull request #${number}: ${pr.title}`,
   `Opened by ${pr.user.login}. Branch \`${pr.head.ref}\`. Labels: ${pr.labels.map((l) => l.name).join(', ') || 'none'}. Head \`${sha}\`, base \`${base}\`.`,

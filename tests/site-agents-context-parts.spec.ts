@@ -288,6 +288,34 @@ test.describe('every context file and prompt', () => {
     expect(read('.github/agents/run-reviewer.md')).toContain('(`docs/agents/pr-shape.md`, #1037)');
   });
 
+  // #1074: the Coordinator, Designer and Reviewer get the card in place of the
+  // whole handoff guide too, so their always-included parts fit one part.
+  for (const [f, rules] of [
+    ['coordinator-context.ts', 'run-coordinator.md'],
+    ['pr-check-context.ts', 'run-coordinator.md'],
+    ['designer-context.ts', 'run-designer.md'],
+    ['review-context.ts', 'run-reviewer.md'],
+  ] as const) {
+    test(`${f} includes the card, never the handoff guide, and its run rules say to look the guide up by heading`, () => {
+      const src = read(`.github/agents/${f}`);
+      expect(src).toContain("import { PR_SHAPE_CARD } from './context-rules.ts';");
+      expect(src).toContain('file(PR_SHAPE_CARD)');
+      expect(src).not.toContain(`'${HANDOFF_GUIDE}'`);
+      expect(src).not.toContain('HANDOFF_GUIDE');
+      expect(read(`.github/agents/${rules}`)).toContain(
+        "The handoff guide, `docs/agents/handoff.md`, isn't in this file (#1074): when your work needs one of its sections, Grep it for that heading and read that section only.",
+      );
+    });
+
+    test(`${f}'s always-included files fit one part, with nothing of the run's own`, () => {
+      const src = read(`.github/agents/${f}`);
+      const paths = [...src.matchAll(/file\('([^']+)'\)/g)].map((m) => m[1]);
+      expect(paths.length).toBeGreaterThan(0);
+      const fixed = [read(`.github/agents/${rules}`), ...paths.map((p) => fileSection(p, read(p))), fileSection(PR_SHAPE_CARD, read(PR_SHAPE_CARD))].join('\n\n');
+      expect(estimateTokens(fixed), `${f}'s always-included files are over one part`).toBeLessThanOrEqual(PART_TOKENS);
+    });
+  }
+
   for (const w of ['role-developer.yml', 'role-content-writer.yml', 'role-seo-specialist.yml', 'role-harness-developer.yml', 'role-designer.yml', 'role-coordinator.yml', 'consolidation.yml', 'review.yml']) {
     test(`${w}'s prompt reads every part in order and never asks for the whole file in one read`, () => {
       const prompt = read(`.github/workflows/${w}`).match(/\n\s+prompt: \|\n\s+(.+)\n/)?.[1] ?? '';

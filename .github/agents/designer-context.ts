@@ -8,6 +8,7 @@
 
 import { readFileSync } from 'node:fs';
 import { writeContext } from './context-parts.ts';
+import { PR_SHAPE_CARD } from './context-rules.ts';
 import { BOT, PROJECT_MANAGER, isTrusted, isTrustedComment, roleOf } from './engine.ts';
 import { DESIGNER_MAX_TURNS, MAX_SCREENSHOTS, SHOTS_DIR } from './designer-rules.ts';
 import { all, api, labels, type Issue } from './github.ts';
@@ -39,7 +40,8 @@ const parts = [
   file('site-agents/company-knowledge.md'),
   file('site-agents/designer/role.md'),
   file('site-agents/designer/lessons.md'),
-  file('docs/agents/handoff.md'),
+  // #1074: the pull request shape card, in place of the whole handoff guide (looked up by heading).
+  file(PR_SHAPE_CARD),
   `## Ticket #${ticket}: ${issue.title}`,
   `Labels: ${labels(issue).join(', ') || 'none'}. Body by ${author}.`,
   (issue.body ?? '').trim(),
