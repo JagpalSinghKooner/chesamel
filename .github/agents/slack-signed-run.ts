@@ -18,7 +18,8 @@ import { appendFileSync, readFileSync } from 'node:fs';
 import { postToSlack } from './slack.ts';
 import { parseChannels } from './slack-intake.ts';
 import { pmChannelOf } from './slack-pm.ts';
-import { SEEN_BRANCH, SEEN_FILE, SEEN_KEEP_SECONDS, checkSigned, parseSeen, refusedLine, seenStep, type Seen } from './slack-signed.ts';
+import { seenHead } from './slack-seen-head.ts';
+import { SEEN_BRANCH, SEEN_FILE, checkSigned, parseSeen, refusedLine, seenStep, type Seen } from './slack-signed.ts';
 import { SKIP_PAGES } from './slack-split.ts';
 
 const mode = process.argv[2];
@@ -57,28 +58,10 @@ async function seen() {
   const run = process.env.GITHUB_RUN_ID ?? '';
   if (!key || !Number.isFinite(at) || !run) return refuse('the seen check got no key, time or run');
   const { HttpError, api, post } = await import('./github.ts');
-  const ref = `/git/ref/heads/${SEEN_BRANCH}`;
 
-  /** The branch's head, made the first time as an orphan, so no Preview of `main` builds. */
-  async function head(): Promise<string> {
-    try {
-      return (await api<{ object: { sha: string } }>(ref)).object.sha;
-    } catch (e) {
-      if ((e as InstanceType<typeof HttpError>).status !== 404) throw e;
-    }
-    const readme = `# Slack requests acted on\n\nThe \`event_id\` or \`trigger_id\` of each Slack message or press the dispatcher's \`slack\` job acted on in the last ${SEEN_KEEP_SECONDS / 60} minutes, so a replay is refused (#1164, ADR-0019 decision 3). Written only by that job.\n`;
-    const tree = await post<{ sha: string }>('/git/trees', {
-      tree: [
-        { path: 'README.md', mode: '100644', type: 'blob', content: readme },
-        { path: SEEN_FILE, mode: '100644', type: 'blob', content: '[]\n' },
-      ],
-    });
-    const commit = await post<{ sha: string }>('/git/commits', { message: `Start the ${SEEN_BRANCH} branch (#1164) ${SKIP_PAGES}`, tree: tree.sha, parents: [] });
-    await post('/git/refs', { ref: `refs/heads/${SEEN_BRANCH}`, sha: commit.sha }).catch((e: InstanceType<typeof HttpError>) => {
-      if (e.status !== 422) throw e; // another run made it first
-    });
-    return (await api<{ object: { sha: string } }>(ref)).object.sha;
-  }
+  // #1237: made the first time, and never read back straight after (GitHub's 404).
+  const git = { api: <T>(path: string) => api<T>(path), post };
+  const deps = { log: (line: string) => console.log(line), sleep: (ms: number) => new Promise<void>((r) => setTimeout(r, ms)) };
 
   async function read(sha: string): Promise<Seen[]> {
     try {
@@ -91,12 +74,14 @@ async function seen() {
   }
 
   for (let attempt = 1; ; attempt++) {
-    const sha = await head();
-    const step = seenStep(await read(sha), key, run, at, now());
+    const head = await seenHead(git, deps);
+    const sha = head.sha;
+    // A branch this run just made holds `[]`: nothing to read back (#1237).
+    const step = seenStep(head.fresh ? [] : await read(sha), key, run, at, now());
     if (step.do === 'replay') return refuse(`\`${key}\` was already acted on by run ${step.seen.run}, a replay`);
     if (step.do === 'again') return summary(`\`${key}\` was recorded by this run before: a re-run, carrying on.`);
-    const base = await api<{ tree: { sha: string } }>(`/git/commits/${sha}`);
-    const tree = await post<{ sha: string }>('/git/trees', { base_tree: base.tree.sha, tree: [{ path: SEEN_FILE, mode: '100644', type: 'blob', content: `${JSON.stringify(step.next, null, 1)}\n` }] });
+    const baseTree = head.fresh ? head.tree : (await api<{ tree: { sha: string } }>(`/git/commits/${sha}`)).tree.sha;
+    const tree = await post<{ sha: string }>('/git/trees', { base_tree: baseTree, tree: [{ path: SEEN_FILE, mode: '100644', type: 'blob', content: `${JSON.stringify(step.next, null, 1)}\n` }] });
     const commit = await post<{ sha: string }>('/git/commits', { message: `Acted on ${key} (#1164) ${SKIP_PAGES}`, tree: tree.sha, parents: [sha] });
     try {
       await post(`/git/refs/heads/${SEEN_BRANCH}`, { sha: commit.sha }, 'PATCH');
