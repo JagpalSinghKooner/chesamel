@@ -77,6 +77,15 @@ const record = (env: Record<string, string>, files: Record<string, string> = {})
 const writes = (calls: Call[]) => calls.filter((c) => c.method !== 'GET');
 const PASS = '{"canary":"builder","files":"pass","git_status":"pass","check":"pass"}';
 
+// #1337: a reset read from the real clock, so the test never depends on the
+// hour it runs. Two whole hours ahead in UTC (60 to 120 minutes away), so a
+// run that crosses the hour still sees it ahead and well under usage-limit.ts's
+// 345 minutes: `resets 2pm (UTC)` at 12:xx UTC.
+function resetSoon(now = new Date()): string {
+  const hour = (now.getUTCHours() + 2) % 24;
+  return `${hour % 12 || 12}${hour < 12 ? 'am' : 'pm'} (UTC)`;
+}
+
 test.describe('canary-record.ts', () => {
   test('a passing Developer canary posts one check run, on its commit, and nothing else', () => {
     const r = record({ SUMMARY: summary(`Done.\n${PASS}`) });
@@ -105,7 +114,7 @@ test.describe('canary-record.ts', () => {
   });
 
   test('on the usage limit it records nothing and passes a canary wait on, with no comment', () => {
-    const r = record({ OUTCOME: 'failure', SUMMARY: summary("You've hit your limit · resets 11pm (UTC)") });
+    const r = record({ OUTCOME: 'failure', SUMMARY: summary(`You've hit your limit · resets ${resetSoon()}`) });
     expect(r.status, r.out).toBe(0);
     expect(writes(r.calls)).toEqual([]);
     const wait = JSON.parse(Buffer.from(r.output.match(/^wait=(.*)$/m)![1], 'base64').toString('utf8')) as WaitPayload;
