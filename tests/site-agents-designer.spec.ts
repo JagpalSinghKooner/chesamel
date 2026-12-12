@@ -105,11 +105,16 @@ test('workflow: started only by workflow_dispatch, a read-only model job, and on
   expect(w).toMatch(/^on:\n {2}workflow_dispatch:\n/m);
   expect(w).not.toMatch(/^\s+(pull_request|pull_request_target|issues|issue_comment|workflow_run):/m);
   expect(w).not.toMatch(/show_full_output|allowed_non_write_users/);
-  expect(w).toMatch(/group: designer-\$\{\{ inputs\.ticket \}\}/);
+  // #1291: a canary has a group of its own, and mode `canary`.
+  expect(w).toMatch(/group: designer-\$\{\{ inputs\.mode == 'canary' && 'canary' \|\| inputs\.ticket \}\}/);
   expect(w).toMatch(/timeout-minutes: 30 # Q75/);
-  expect(w).toMatch(/options: \[build\]/);
+  expect(w).toMatch(/options: \[build, canary\]/);
   const work = w.slice(w.indexOf('  work:'), w.indexOf('  apply:'));
-  const apply = w.slice(w.indexOf('  apply:'));
+  const apply = w.slice(w.indexOf('  apply:'), w.indexOf('  canary:'));
+  // #1291: the canary job, which runs no model, mints Checks write and nothing else, to post `Canary (designer)`.
+  const canary = w.slice(w.indexOf('  canary:'), w.indexOf('  usage-limit:'));
+  expect(canary).not.toMatch(/claude-code-action/);
+  expect(canary.match(/permission-[a-z-]+: \w+/g)).toEqual(['permission-checks: write']);
   expect(work).not.toMatch(/: write/);
   expect(work).toMatch(/permission-contents: read/);
   expect(apply).toMatch(/permission-contents: write/);

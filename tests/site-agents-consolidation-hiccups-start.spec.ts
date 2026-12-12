@@ -61,7 +61,8 @@ test.describe('which due runs start the model (#246)', () => {
 
   test('the workflow: decide outputs start, the model job runs on it, apply reads it', () => {
     expect(yml).toContain('start: ${{ steps.due.outputs.start }}');
-    expect(yml).toContain("if: needs.decide.outputs.due == 'true' && (needs.decide.outputs.entries != '0' || needs.decide.outputs.start == 'true')");
+    // #1291: the same rule, beside the canary's own way in.
+    expect(yml).toContain("(needs.decide.outputs.due == 'true' && (needs.decide.outputs.entries != '0' || needs.decide.outputs.start == 'true'))");
     expect(yml).toContain('START: ${{ needs.decide.outputs.start }}');
   });
 });

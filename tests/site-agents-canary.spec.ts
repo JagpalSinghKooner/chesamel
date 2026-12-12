@@ -150,12 +150,14 @@ test.describe('starting a canary', () => {
     expect(canaryRequestProblem({ sha: SHA, workflows: ['developer'] })).toBeNull();
     expect(canaryRequestProblem({ sha: 'abc', workflows: ['developer'] })).toMatch(/commit/);
     expect(canaryRequestProblem({ sha: SHA, workflows: [] })).toMatch(/workflow/);
-    expect(canaryRequestProblem({ sha: SHA, workflows: ['designer'] })).toMatch(/designer/);
+    // #1291: the other six model workflows are known too.
+    expect(canaryRequestProblem({ sha: SHA, workflows: ['designer'] })).toBeNull();
+    expect(canaryRequestProblem({ sha: SHA, workflows: ['dispatcher'] })).toMatch(/dispatcher/);
     expect(canaryRequestProblem(null)).not.toBeNull();
   });
 
   test('each workflow starts by workflow_dispatch with its canary inputs', () => {
-    expect(CANARY_WORKFLOWS).toEqual({ developer: 'role-developer.yml', reviewer: 'review.yml' });
+    expect(CANARY_WORKFLOWS).toMatchObject({ developer: 'role-developer.yml', reviewer: 'review.yml' });
     expect(canaryStarts({ sha: SHA, workflows: ['developer', 'reviewer'] })).toEqual([
       { file: 'role-developer.yml', inputs: { mode: 'canary' } },
       { file: 'review.yml', inputs: { canary: 'true' } },

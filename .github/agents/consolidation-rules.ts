@@ -956,11 +956,11 @@ export function runSchema(base: Record<string, unknown>, o: { roles: string[]; e
  * Claude Code's arguments. claude_args is split like a shell line, so the
  * schema goes in single quotes and must hold none itself.
  */
-export function claudeArgs(model: string, schema: Record<string, unknown>): string {
+export function claudeArgs(model: string, schema: Record<string, unknown>, maxTurns = MAX_TURNS): string {
   if (!/^[a-z0-9.-]+$/.test(model)) throw new Error('MODEL (the AGENT_MODEL variable) is required');
   const json = JSON.stringify(schema);
   if (json.includes("'")) throw new Error('The output schema must not contain a single quote');
-  return `--model ${model} --max-turns ${MAX_TURNS} ${SESSION_TOOLS_ARG} --json-schema '${json}'`;
+  return `--model ${model} --max-turns ${maxTurns} ${SESSION_TOOLS_ARG} --json-schema '${json}'`;
 }
 
 // ---------------------------------------------------------------- a failed run's alert (#323's Q3)

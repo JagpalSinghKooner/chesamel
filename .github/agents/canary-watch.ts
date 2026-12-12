@@ -5,7 +5,9 @@
 //
 // Every 2 minutes it reads main's newest system merge and its canary checks
 // (readCanaryState()), until watchStep() says:
-// - `wake`: both passed, so the fill runs again (kind `freed`);
+// - `wake`: every canary the merge started passed (#1291: the Developer's,
+//   the Reviewer's and any whose own files it touched), so the fill runs
+//   again (kind `freed`);
 // - `breaker`: one failed, or 30 minutes passed with no result: it opens one
 //   `breaker` issue (labelled `breaker` and `needs-human`) naming the merge,
 //   its pull request and the failed run, then posts one #web-pm message
@@ -81,7 +83,7 @@ async function main() {
     if (step.do === 'stop') return say(`Stopped: ${step.why}`);
     if (step.do === 'wake' && state.state === 'passed') {
       await dispatch(passedPayload(state.merge));
-      return say(`Both canaries passed for ${state.merge.sha.slice(0, 7)}: the fill runs again`);
+      return say(`Every canary passed for ${state.merge.sha.slice(0, 7)}: the fill runs again`);
     }
     if (step.do === 'breaker' && state.state === 'failed') return openBreaker(state);
   }

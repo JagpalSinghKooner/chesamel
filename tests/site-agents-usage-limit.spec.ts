@@ -158,7 +158,9 @@ test.describe('the wiring', () => {
 
   test('every Role and Agent review waits; Consolidation does not (decision 5)', () => {
     expect(Object.keys(WAITING_WORKFLOWS).sort()).toEqual(['review.yml', 'role-content-writer.yml', 'role-coordinator.yml', 'role-designer.yml', 'role-developer.yml', 'role-harness-developer.yml', 'role-seo-specialist.yml']);
-    expect(yml('consolidation.yml')).not.toContain('usage-limit');
+    // #1291: its canary records the limit as a failure; no job starts usage-limit-wait.yml.
+    expect(yml('consolidation.yml')).not.toContain('usage-limit-wait');
+    expect(yml('consolidation.yml')).not.toMatch(/^ {2}usage-limit:$/m);
   });
 
   for (const f of Object.keys(WAITING_WORKFLOWS)) {

@@ -516,9 +516,10 @@ test.describe('the workflows', () => {
   test('role-coordinator.yml runs watch with no ticket, in one group, after a 2-minute wait, with its own apply step', () => {
     const text = yml('role-coordinator.yml');
     const wf = parse(text);
-    expect(wf.on.workflow_dispatch.inputs.mode.options).toEqual(['split', 'check', 'watch', 'refresh', 'intake', 'pr-check']);
+    // #1291: and `canary`, in a group of its own.
+    expect(wf.on.workflow_dispatch.inputs.mode.options).toEqual(['split', 'check', 'watch', 'refresh', 'intake', 'pr-check', 'canary']);
     expect(wf.on.workflow_dispatch.inputs.ticket.required).toBe(false);
-    expect(wf.concurrency.group).toBe("coordinator-${{ inputs.mode == 'watch' && 'watch' || inputs.ticket }}");
+    expect(wf.concurrency.group).toBe("coordinator-${{ (inputs.mode == 'watch' || inputs.mode == 'canary') && inputs.mode || inputs.ticket }}");
     const work = wf.jobs.work.steps;
     expect(work.find((s: { name?: string }) => s.name === 'Wait for the burst to settle')).toMatchObject({ if: "inputs.mode == 'watch'", run: 'sleep 120' });
     expect(work.find((s: { name?: string }) => s.name === 'A split or check names its ticket')).toBeTruthy();

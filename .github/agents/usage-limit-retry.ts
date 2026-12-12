@@ -21,7 +21,7 @@ import { BOT, IN_PROGRESS, NEEDS_HUMAN, PROJECT_MANAGER } from './engine.ts';
 import { AGENT_REVIEW, BOT_APP } from './review-rules.ts';
 import { isCanaryWait, newerRunsPath, retryDecision, retryInputs, sleepSeconds, waitFailedComment, waitPayloadProblem, type RetryState, type WaitPayload } from './usage-limit.ts';
 import { canaryCheck, checkRunBody } from './canary-rules.ts';
-import { roleFromWorkflowRef } from './required-steps.ts';
+import { canaryRoleOf } from './canary-request.ts';
 
 const step = process.env.STEP ?? '';
 const payload = JSON.parse(process.env.PAYLOAD || 'null') as WaitPayload;
@@ -65,7 +65,7 @@ if (step === 'check') {
   }
 } else if (step === 'failed' && isCanaryWait(p)) {
   // #1289: no ticket to stop; the canary records its failure on the commit it ran on (Checks write, this job's token).
-  const role = roleFromWorkflowRef(p.workflow) ?? p.workflow;
+  const role = canaryRoleOf(p.workflow) ?? p.workflow;
   const run = process.env.RUN_URL ?? '';
   await post('/check-runs', checkRunBody({ role, sha: p.head!, runUrl: run, verdict: { conclusion: 'failure', title: 'The usage limit wait failed', summary: `The canary waited for ${p.reason === 'github-api' ? "GitHub's API limit" : 'the Claude usage limit'}, but the wait failed, so it never ran again (#322).` } }));
   console.log(`${canaryCheck(role)} on ${p.head}: the wait failed, recorded as a failure`);
