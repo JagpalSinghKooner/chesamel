@@ -93,6 +93,15 @@ export const PRODUCTION_RED = 'production-red';
  * Manager's (pause-rules.ts).
  */
 export const PAUSED = 'paused';
+/**
+ * The breaker (ADR-0020 decision 4): while an open issue carries this label,
+ * the dispatcher's fill starts no frontier ticket. Unlike `paused` it holds
+ * only the fill, never a merge, a restart or the `Policy check`. #1290 opens
+ * one when a canary fails (canary-hold.ts); #1292's circuit breaker opens the
+ * same kind. It closes on the Project Manager's own close or their "resume"
+ * in #web-pm.
+ */
+export const BREAKER = 'breaker';
 /** On a restart that arrived while paused (the dispatcher's own comment), so `resume` runs it then (#632). */
 export const PAUSED_RESTART_MARK = '<!-- dispatcher: restart-paused -->';
 /**
@@ -415,7 +424,7 @@ export interface Plan {
   /** Frontier tickets whose Role has no workflow yet (Q10): left alone, no slot used. */
   skipped: { ticket: number; reason: string }[];
   inFlight: number[];
-  /** Why nothing started at all: production is red (#175), or the queue is paused (#632). */
+  /** Why nothing started at all: production is red (#175), the queue is paused (#632), or the canary hold or a breaker (#1290). */
   held?: string;
   /** #1225: `in-progress` tickets whose pull request waits only for the Project Manager: `in-progress` off, `awaiting-pm` on. */
   release?: number[];
@@ -531,6 +540,8 @@ export const wakesFillAfterReview = (o: { conclusion: string; agentPr: boolean; 
  * issue number first inside each (Q2, `frontierOrder`). `preferred` (a manual
  * run naming a ticket) goes first if it qualifies, in its own lane.
  * `paused` (#632): the open `paused` issue, which starts nothing.
+ * `canaryHeld` (#1290): why the canary hold or an open `breaker` issue holds
+ * the fill (canary-hold.ts canaryHold()), which starts nothing.
  * #1225: a ticket whose pull request waits only for the Project Manager is
  * released (`release`, its slot free for this fill) and an `awaiting-pm` one
  * whose pull request is gone rejoins the frontier (`unawait`), as
@@ -543,6 +554,7 @@ export function plan(
   productionRed?: number | null,
   waitsFor?: string | null,
   paused?: number | null,
+  canaryHeld?: string | null,
 ): Plan {
   const { tickets, release, unawait } = settleAwaitingPm(given);
   const flying = tickets.filter((t) => t.open && t.labels.includes(IN_PROGRESS));
@@ -561,6 +573,10 @@ export function plan(
       held: `production-red #${productionRed} is closed, but no ticket starts until a production check passes on main's head (${waitsFor.slice(0, 7)}) (ADR-0010 decision 7)`,
     };
   if (productionRed) return { start: [], skipped: [], inFlight, held: `production is red (#${productionRed}), so no ticket starts until it is closed (ADR-0010 decision 7)` };
+  // #1290 (ADR-0020 decisions 1 and 4): an open `breaker` issue, or main's newest
+  // change to how agents run without two passing canaries (canaryHold() in
+  // canary-hold.ts says why). Like the production hold, only frontier starts wait.
+  if (canaryHeld) return { start: [], skipped: [], inFlight, held: canaryHeld };
   const frontier = orderFrontier(tickets.filter((t) => notFrontier(t) === null), preferred);
   const start: Plan['start'] = [];
   const skipped: Plan['skipped'] = [];

@@ -8,7 +8,7 @@ import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { parse } from 'yaml';
-import { BOT, PAUSED, payloadProblem, plan, type Ticket } from '../.github/agents/engine.ts';
+import { BOT, BREAKER, PAUSED, payloadProblem, plan, type Ticket } from '../.github/agents/engine.ts';
 import { parseChannels, parsePeople } from '../.github/agents/slack-intake.ts';
 import { PM_EVENT_TYPE, PM_REPLY_MARK } from '../.github/agents/slack-pm.ts';
 import {
@@ -364,6 +364,21 @@ test.describe('slack-receive.ts: "pause" and "resume" (#1047)', () => {
     expect(sent.client_payload).toMatchObject({ kind: 'resume', ticket: null, actor: BOT });
     expect(payloadProblem(sent.client_payload)).toBeNull();
     expect(said(r.calls)).toEqual([PAUSE_REPLY.resumed([150])]);
+  });
+
+  test('#1290: "resume" also closes an open breaker issue (a failed canary\'s), recorded first, and sends one resume', () => {
+    const r = receive({ user: PM, text: 'resume', reply: false }, [
+      openPaused([]),
+      { match: `labels=${BREAKER}`, body: [issue(170, [BREAKER, 'needs-human'])] },
+      { match: '/issues/170', method: 'PATCH', body: issue(170, [BREAKER, 'needs-human'], { state: 'closed' }) },
+    ]);
+    expect(r.status, r.out).toBe(0);
+    const w = writes(r.calls);
+    expect(w.map((c) => `${c.method} ${path(c)}`)).toEqual(['POST /issues/170/comments', 'PATCH /issues/170', 'POST /dispatches']);
+    expect(w[0].auth).toBe('Bearer rec');
+    expect((JSON.parse(w[0].body).body as string).startsWith(`${pmPressRecord({ press: 'resume', issue: 170, name: PM_NAME })}\n\n`)).toBe(true);
+    expect(JSON.parse(w[2].body).client_payload).toMatchObject({ kind: 'resume', ticket: null, actor: BOT });
+    expect(said(r.calls)).toEqual([PAUSE_REPLY.resumed([170])]);
   });
 
   test('"resume" while not paused closes nothing and says so', () => {

@@ -105,7 +105,11 @@ test.describe('canary-record.ts', () => {
   });
 
   test('on the usage limit it records nothing and passes a canary wait on, with no comment', () => {
-    const r = record({ OUTCOME: 'failure', SUMMARY: summary("You've hit your limit · resets 11pm (UTC)") });
+    // #1290: a reset 2 hours ahead, whatever the hour, so it is always within the 345 minutes a job can wait
+    // (a fixed "11pm" was over 345 minutes away before 17:15 UTC, and the test failed then).
+    const h = (new Date().getUTCHours() + 2) % 24;
+    const reset = `${h % 12 || 12}${h < 12 ? 'am' : 'pm'}`;
+    const r = record({ OUTCOME: 'failure', SUMMARY: summary(`You've hit your limit · resets ${reset} (UTC)`) });
     expect(r.status, r.out).toBe(0);
     expect(writes(r.calls)).toEqual([]);
     const wait = JSON.parse(Buffer.from(r.output.match(/^wait=(.*)$/m)![1], 'base64').toString('utf8')) as WaitPayload;

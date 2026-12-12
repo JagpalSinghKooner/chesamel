@@ -75,6 +75,14 @@ name: Site Agents dispatcher
 #   `freed`, chesamel-bot's token), and still stuck on the next check posts
 #   once in #web-pm. It reads the payload's kind only, so the Worker's key can
 #   start nothing but this check.
+# - canary-watch (#1290, ADR-0020): kind `canary`, only when chesamel-bot sent
+#   it (the after-merge job's "Start the canaries" step, for a merge that
+#   changed how agents run). No model (canary-watch.ts): every 2 minutes it
+#   reads the Canary (developer) and Canary (reviewer) checks after main's
+#   newest such merge; both green sends kind `freed`, so the fill starts
+#   tickets again; one red, or no result 30 minutes after the merge, opens one
+#   `breaker` issue and posts one #web-pm message. Until both pass the fill
+#   starts nothing (canary-hold.ts, read by dispatch.ts's fill only).
 
 on:
   repository_dispatch:
@@ -132,6 +140,17 @@ jobs:
       - name: Label stale tickets (#633)
         if: ${{ !cancelled() && steps.token.outputs.token != '' }}
         run: node .github/agents/stale-mark.ts
+        env:
+          GITHUB_TOKEN: ${{ steps.token.outputs.token }}
+          PR_NUMBER: ${{ github.event.client_payload.message }}
+
+      # #1290: a merge that changed how agents run (canary-hold.ts
+      # CANARY_PREFIXES) sends kind `canary` for its merge commit, so the
+      # Developer's and the Reviewer's canaries run before any ticket starts,
+      # even when a step above failed.
+      - name: Start the canaries (#1290)
+        if: ${{ !cancelled() && steps.token.outputs.token != '' }}
+        run: node .github/agents/canary-start.ts
         env:
           GITHUB_TOKEN: ${{ steps.token.outputs.token }}
           PR_NUMBER: ${{ github.event.client_payload.message }}
@@ -213,6 +232,64 @@ jobs:
         env:
           STEP: fill
           GITHUB_TOKEN: ${{ github.token }}
+
+  canary-watch:
+    name: Canary watch
+    if: >-
+      github.event.client_payload.kind == 'canary' &&
+      github.event.sender.login == 'chesamel-bot[bot]'
+    # #1290: a later merge's watch supersedes an earlier one's pending canary.
+    concurrency:
+      group: canary-watch
+      cancel-in-progress: true
+    runs-on: ubuntu-latest
+    timeout-minutes: 70 # #485: github.ts waits out GitHub's API limit
+    environment: agents
+    permissions:
+      checks: read # the Canary (developer) and Canary (reviewer) check runs (JOB_TOKEN; chesamel-bot's token here holds no Checks)
+    steps:
+      - id: token
+        uses: actions/create-github-app-token@v3
+        with:
+          app-id: ${{ secrets.CHESAMEL_BOT_APP_ID }}
+          private-key: ${{ secrets.CHESAMEL_BOT_PRIVATE_KEY }}
+          permission-contents: write # main's commits; repository_dispatch kind freed once both canaries pass
+          permission-issues: write # the breaker issue and its label
+
+      - name: API budget at the start (#433)
+        if: always() && steps.token.outputs.token != ''
+        uses: JagpalSinghKooner/chesamel/.github/actions/api-budget@main
+        with:
+          token: ${{ steps.token.outputs.token }}
+          app: ${{ steps.token.outputs.app-slug }}
+          when: start
+
+      - uses: actions/checkout@v7
+        with:
+          ref: main
+          persist-credentials: false
+          # channels.json, for #web-pm
+          sparse-checkout: |
+            .github/agents
+            .github/policy
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .node-version
+
+      - run: node .github/agents/canary-watch.ts
+        env:
+          GITHUB_TOKEN: ${{ steps.token.outputs.token }}
+          JOB_TOKEN: ${{ github.token }}
+          SLACK_BOT_TOKEN: ${{ secrets.SLACK_BOT_TOKEN }}
+
+      - name: API budget at the end (#433)
+        if: always() && steps.token.outputs.token != ''
+        uses: JagpalSinghKooner/chesamel/.github/actions/api-budget@main
+        with:
+          token: ${{ steps.token.outputs.token }}
+          app: ${{ steps.token.outputs.app-slug }}
+          when: end
 
   slack-due:
     name: Slack reminders and closing
