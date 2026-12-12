@@ -12,9 +12,9 @@
 import { test, expect } from '@playwright/test';
 import { spawnSync } from 'node:child_process';
 import { generateKeyPairSync } from 'node:crypto';
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
 import { parse } from 'yaml';
 import { handle, verifySlack, type Deps, type Env, type Kv } from '../worker/src/relay.ts';
 import { checkSigned } from '../.github/agents/slack-signed.ts';
@@ -30,6 +30,7 @@ import {
   changedFiles,
   failureText,
   isTestChannel,
+  mergeFiles,
   mergeOf,
   needsSelfTest,
   receiveRoute,
@@ -84,7 +85,7 @@ test.describe('which merges start the self-test (#1297)', () => {
     expect(touchesWorker(['.github/agents/slack.ts'])).toBe(false);
   });
 
-  test('the changed files and the merge are read from the push event', () => {
+  test("the merge is read from the push event, and the event's own file lists (the last resort since #1357)", () => {
     const event = {
       after: 'abcdef1234567890',
       head_commit: { id: 'abcdef1234567890', message: 'The relay skips 👀 in #web-selftest (#1297) (#1400)\n\nMore words' },
@@ -96,6 +97,128 @@ test.describe('which merges start the self-test (#1297)', () => {
     expect(changedFiles(event).sort()).toEqual(['.github/policy/people.json', 'src/a.astro', 'worker/new.ts']);
     expect(mergeOf(event)).toEqual({ sha: 'abcdef1234567890', title: 'The relay skips 👀 in #web-selftest (#1297) (#1400)' });
     expect(changedFiles({})).toEqual([]);
+  });
+});
+
+// #1357: the first self-test after #1348's merge logged "0 files changed",
+// though the merge changed worker/**, so it didn't wait for the Worker deploy
+// and failed falsely. The files now come from git, on a checkout holding every
+// commit's tree (fetch-depth: 0, blob:none), as security-events.yml reads them.
+const realGit = (cwd: string) => (args: string[]) => {
+  const out = spawnSync('git', args, { cwd, encoding: 'utf8' });
+  if (out.status !== 0) throw new Error(out.stderr || `git ${args[0]} failed`);
+  return out.stdout;
+};
+
+/** A repository whose second commit (the "merge") changes `files`, and two clones of it: shallow (depth 1) and full. */
+function mergeRepo(files: string[]) {
+  const dir = mkdtempSync(join(tmpdir(), 'self-test-merge-'));
+  const origin = join(dir, 'origin');
+  const g = (cwd: string, ...args: string[]) => realGit(cwd)(['-c', 'user.name=t', '-c', 'user.email=t@example.com', ...args]).trim();
+  spawnSync('git', ['init', '-q', '-b', 'main', origin]);
+  writeFileSync(join(origin, 'README.md'), 'a\n');
+  g(origin, 'add', '.');
+  g(origin, 'commit', '-q', '-m', 'first');
+  const before = g(origin, 'rev-parse', 'HEAD');
+  for (const f of files) {
+    mkdirSync(join(origin, dirname(f)), { recursive: true });
+    writeFileSync(join(origin, f), 'changed\n');
+  }
+  g(origin, 'add', '.');
+  g(origin, 'commit', '-q', '-m', 'A merge (#1)');
+  const after = g(origin, 'rev-parse', 'HEAD');
+  const shallow = join(dir, 'shallow');
+  const full = join(dir, 'full');
+  g(dir, 'clone', '-q', '--depth', '1', `file://${origin}`, shallow);
+  g(dir, 'clone', '-q', `file://${origin}`, full);
+  // As GitHub sent it on #1348's merge: commits with no file lists.
+  const event = { before, after, head_commit: { id: after, message: 'A merge (#1)' }, commits: [{ added: [] as string[], modified: [] as string[], removed: [] as string[] }] };
+  return { dir, shallow, full, event, done: () => rmSync(dir, { recursive: true, force: true }) };
+}
+
+test.describe("the merge's changed files come from git, not the event's lists (#1357)", () => {
+  test("reproduced: the event's lists empty and a shallow checkout read 0 files on a merge that changed worker/**", () => {
+    const r = mergeRepo(['worker/src/relay.ts', '.github/agents/slack.ts']);
+    try {
+      expect(changedFiles(r.event)).toEqual([]);
+      expect(mergeFiles(r.event, realGit(r.shallow))).toEqual([]);
+    } finally {
+      r.done();
+    }
+  });
+
+  test('a checkout with every commit reads the right files, so it waits for the Worker deploy', async () => {
+    const r = mergeRepo(['worker/src/relay.ts', '.github/agents/slack.ts']);
+    try {
+      const files = mergeFiles(r.event, realGit(r.full));
+      expect(files.sort()).toEqual(['.github/agents/slack.ts', 'worker/src/relay.ts']);
+      const t = run({ reply: 0, deploy: ['running', 'success'], input: { waitForDeploy: touchesWorker(files) } });
+      let asked = 0;
+      const deployState = t.deps.deployState;
+      t.deps.deployState = () => (asked++, deployState());
+      expect((await runSelfTest(t.input, t.deps)).ok).toBe(true);
+      expect(asked).toBeGreaterThan(0);
+      expect(t.log.some((l) => l.startsWith('The Worker deploy finished: success'))).toBe(true);
+    } finally {
+      r.done();
+    }
+  });
+
+  test('a merge that changed no Worker file does not wait', async () => {
+    const r = mergeRepo(['.github/agents/slack.ts']);
+    try {
+      const files = mergeFiles(r.event, realGit(r.full));
+      expect(files).toEqual(['.github/agents/slack.ts']);
+      const t = run({ reply: 0, input: { waitForDeploy: touchesWorker(files) } });
+      let asked = 0;
+      t.deps.deployState = async () => (asked++, null);
+      expect((await runSelfTest(t.input, t.deps)).ok).toBe(true);
+      expect(asked).toBe(0);
+      expect(t.sent[0].at - 1_765_200_000_000).toBe(0);
+    } finally {
+      r.done();
+    }
+  });
+
+  test('with no usable `before` (a new branch) it reads the commit against its first parent', () => {
+    const r = mergeRepo(['worker/wrangler.toml']);
+    try {
+      expect(mergeFiles({ ...r.event, before: '0'.repeat(40) }, realGit(r.full))).toEqual(['worker/wrangler.toml']);
+    } finally {
+      r.done();
+    }
+  });
+
+  test("when git can't read it at all, the event's own lists are the last resort", () => {
+    const fail = () => {
+      throw new Error('fatal: bad object');
+    };
+    const event = { before: 'a'.repeat(40), after: 'b'.repeat(40), commits: [{ modified: ['worker/src/relay.ts'] }] };
+    expect(mergeFiles(event, fail)).toEqual(['worker/src/relay.ts']);
+  });
+
+  test('slack-self-test-run.ts logs the right count from git on a merge that changed worker/**', () => {
+    const r = mergeRepo(['worker/src/relay.ts', '.github/agents/slack.ts']);
+    try {
+      mkdirSync(join(r.full, '.github/policy'), { recursive: true });
+      writeFileSync(join(r.full, '.github/policy/channels.json'), readFileSync('.github/policy/channels.json', 'utf8'));
+      const eventPath = join(r.dir, 'event.json');
+      writeFileSync(eventPath, JSON.stringify(r.event));
+      const out = spawnSync(process.execPath, [join(process.cwd(), '.github/agents/slack-self-test-run.ts')], {
+        cwd: r.full,
+        encoding: 'utf8',
+        env: { PATH: process.env.PATH, GITHUB_EVENT_PATH: eventPath, GITHUB_REPOSITORY: REPO, GITHUB_RUN_ID: '9', SLACK_RELAY_URL: '', SLACK_BOT_TOKEN: '', SLACK_SIGNING_SECRET: 's' },
+      });
+      expect(out.stdout, out.stderr).toContain(`Merge ${r.event.after.slice(0, 7)}: 2 files changed, the Worker among them`);
+    } finally {
+      r.done();
+    }
+  });
+
+  test('slack-self-test.yml checks out every commit\'s tree (fetch-depth: 0, no file contents), so git can compare the push', () => {
+    const checkout = workflow().jobs['self-test'].steps.find((s: { uses?: string }) => s.uses?.startsWith('actions/checkout@'));
+    expect(checkout.with['fetch-depth']).toBe(0);
+    expect(checkout.with.filter).toBe('blob:none');
   });
 });
 

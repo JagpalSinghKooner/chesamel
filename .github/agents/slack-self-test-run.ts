@@ -2,7 +2,8 @@
 // to main that touches the Slack path. A plain script, no model; the rules
 // are in slack-self-test.ts.
 //
-// Reads: the push event (GITHUB_EVENT_PATH), channels.json, worker-deploy.yml's
+// Reads: the push event (GITHUB_EVENT_PATH), the files it changed with git
+// (mergeFiles, #1357), channels.json, worker-deploy.yml's
 // run on this commit with JOB_TOKEN (the job's own, actions: read), and the
 // test message's thread with SLACK_BOT_TOKEN. Writes: the test message in
 // #web-selftest and, on a failure, one message in #web-pm, both with
@@ -11,11 +12,12 @@
 //
 //   GITHUB_EVENT_PATH=event.json GITHUB_REPOSITORY=owner/repo SLACK_SIGNING_SECRET=… SLACK_BOT_TOKEN=… SLACK_RELAY_URL=… JOB_TOKEN=… node .github/agents/slack-self-test-run.ts
 
+import { execFileSync } from 'node:child_process';
 import { appendFileSync, readFileSync } from 'node:fs';
 import { fetchWithLimit } from './rate-limit.ts';
 import { postToSlack, slackForm } from './slack.ts';
 import { parseChannels } from './slack-intake.ts';
-import { changedFiles, mergeOf, runSelfTest, touchesWorker, type SelfTestDeps, type SlackReply } from './slack-self-test.ts';
+import { mergeFiles, mergeOf, runSelfTest, touchesWorker, type SelfTestDeps, type SlackReply } from './slack-self-test.ts';
 
 const env = (k: string) => process.env[k] ?? '';
 const repo = env('GITHUB_REPOSITORY');
@@ -28,7 +30,8 @@ const log = (line: string) => {
 
 const event = JSON.parse(readFileSync(env('GITHUB_EVENT_PATH'), 'utf8'));
 const merge = mergeOf(event);
-const files = changedFiles(event);
+// #1357: from git, since the event's own lists came empty on #1348's merge.
+const files = mergeFiles(event, (args) => execFileSync('git', args, { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }));
 const token = env('SLACK_BOT_TOKEN');
 
 const deps: SelfTestDeps = {
