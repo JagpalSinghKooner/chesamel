@@ -17,10 +17,9 @@ import {
   undoPr,
   undoPrOf,
 } from '../.github/agents/agent-undo';
-import { agentUndoPress, type AgentUndoDeps } from '../.github/agents/agent-undo-run';
+import type { AgentUndoDeps } from '../.github/agents/agent-undo-run';
 import { revertMerge } from '../.github/agents/agent-undo-git';
 import { PM_ACTION, pmStep } from '../.github/agents/slack-pm';
-import { PM_BUTTONS } from '../.github/agents/slack-pm-receive';
 import { trustedUndoOf } from '../.github/agents/slack-undo-mark';
 import { UNDO_TICKET_MARK, undoTicketOf } from '../.github/agents/slack-undo';
 import { RECORDS_LOGIN } from '../.github/agents/slack-approved';
@@ -34,6 +33,19 @@ import { breakerMark } from '../.github/agents/canary-hold';
 
 const SHA = 'a'.repeat(40);
 const THREAD = '1765500000.000100';
+
+/**
+ * agent-undo-run.ts and slack-pm-receive.ts import github.ts, which throws at
+ * load without GITHUB_REPOSITORY and GITHUB_TOKEN (CI's test job has neither),
+ * so they load here, after both are set, as site-agents-redact.spec.ts does.
+ */
+async function slackJobModules() {
+  process.env.GITHUB_REPOSITORY ??= 'o/r';
+  process.env.GITHUB_TOKEN ??= 't';
+  const run = await import('../.github/agents/agent-undo-run');
+  const receive = await import('../.github/agents/slack-pm-receive');
+  return { agentUndoPress: run.agentUndoPress, PM_BUTTONS: receive.PM_BUTTONS };
+}
 
 test.describe('the Undo button on the breaker item', () => {
   test('its value names the pull request, the merge commit and the breaker, and reads back', () => {
@@ -55,7 +67,8 @@ test.describe('the Undo button on the breaker item', () => {
     expect(none.blocks.some((b) => (b as { type: string }).type === 'actions')).toBe(false);
   });
 
-  test('the action is registered for the #web-pm receiver', () => {
+  test('the action is registered for the #web-pm receiver', async () => {
+    const { PM_BUTTONS } = await slackJobModules();
     expect(PM_ACTION.agentUndo).toBe(AGENT_UNDO_ACTION);
     expect(typeof PM_BUTTONS[AGENT_UNDO_ACTION]).toBe('function');
   });
@@ -102,6 +115,7 @@ function fakes(o: { merged?: string | null; breakerBody?: string; breakerAuthor?
 
 test.describe("the Project Manager's press (agent-undo-run.ts)", () => {
   test('opens one undo ticket for role:harness-developer, records the press and starts one no-model revert', async () => {
+    const { agentUndoPress } = await slackJobModules();
     const f = fakes();
     await agentUndoPress(f.deps, f.ctx, `1300:${SHA}:50`);
     expect(f.tickets).toHaveLength(1);
@@ -119,6 +133,7 @@ test.describe("the Project Manager's press (agent-undo-run.ts)", () => {
   });
 
   test('a second press opens no second ticket or run, and points to the pull request already opened', async () => {
+    const { agentUndoPress } = await slackJobModules();
     const f = fakes();
     await agentUndoPress(f.deps, f.ctx, `1300:${SHA}:50`);
     await agentUndoPress(f.deps, f.ctx, `1300:${SHA}:50`);
@@ -128,6 +143,7 @@ test.describe("the Project Manager's press (agent-undo-run.ts)", () => {
   });
 
   test("a merge commit other than the item's, a breaker not chesamel-bot's, or one not naming the merge, opens nothing", async () => {
+    const { agentUndoPress } = await slackJobModules();
     for (const o of [{ merged: 'b'.repeat(40) }, { breakerAuthor: 'someone' }, { breakerBody: `${breakerMark('c'.repeat(40))}\n` }, { merged: null }]) {
       const f = fakes(o);
       await agentUndoPress(f.deps, f.ctx, `1300:${SHA}:50`);
