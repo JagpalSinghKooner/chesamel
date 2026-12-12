@@ -12,11 +12,15 @@ name: Designer
 #   scripts/measure-live/, answering JSON matching
 #   .github/agents/designer-output.schema.json. The answer and live's
 #   screenshots are saved as artifacts.
-# - apply: never runs the model's output. The only job with a write token:
+# - apply: never runs the model's output. The only job with a write token
+#   besides live-snapshot's (below):
 #   validates the answer, pushes the screenshots to the `screenshots` branch,
 #   posts the Design Brief as the handoff on the ticket and each ticket it
 #   blocks, closes the ticket and frees its slot, or asks (`needs-info`)
 #   (.github/agents/designer-apply.ts).
+# - live-snapshot (#1126): no model, main's code; re-reads the pages the run
+#   read from live and pushes them to the `live-snapshot` branch when the
+#   saved copy of them is old. Its token holds Contents write only.
 #
 # Q75: 80 turns, 30 minutes; a cap adds needs-human. Q76: the run holds one
 # of the 3 in-flight slots, freed by the apply job.
@@ -197,6 +201,16 @@ jobs:
           retention-days: 14
           if-no-files-found: ignore
 
+      # #1126: the pages the run read from live itself, for the live-snapshot
+      # job, which re-reads them; never the readings themselves.
+      - uses: actions/upload-artifact@v7
+        if: always() && steps.claude.outcome == 'success'
+        with:
+          name: read-live
+          path: scripts/measure-live/out/read-live.txt
+          retention-days: 1
+          if-no-files-found: ignore
+
       # Not reached when timeout-minutes stops the job: the Apply job then counts to its own start.
       - id: ended
         if: always()
@@ -294,6 +308,82 @@ jobs:
           SHOTS_DIR: shots
           RUN_ID: ${{ github.run_id }}
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+
+      - name: API budget at the end (#433)
+        if: always() && steps.token.outputs.token != ''
+        uses: JagpalSinghKooner/chesamel/.github/actions/api-budget@main
+        with:
+          token: ${{ steps.token.outputs.token }}
+          app: ${{ steps.token.outputs.app-slug }}
+          when: end
+
+  # #1126: a run that reached live refreshes the saved copy of live (#1122) of
+  # the pages it read, when the copy of them is over 7 days old. No model:
+  # main's code re-reads those pages itself (scripts/live-snapshot.mjs), so a
+  # model's files never reach the copy; the work job's note of the pages is
+  # its only input, and only pages in tests/pages.ts are read. Planned first,
+  # so the browser is installed and the token minted only when a page is due.
+  # Never fails the run: a bot check or a clash with the Mac's push leaves the
+  # copy as it was.
+  live-snapshot:
+    name: Refresh the saved copy of live
+    needs: work
+    if: needs.work.result == 'success'
+    runs-on: ubuntu-latest
+    timeout-minutes: 70
+    environment: agents
+    permissions:
+      actions: read # the work job's artifact
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: main
+          persist-credentials: false
+
+      - uses: actions/download-artifact@v7
+        continue-on-error: true # no note means the run read nothing from live
+        with:
+          name: read-live
+          path: read-live
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .node-version
+          cache: npm
+
+      - name: Which pages are due
+        id: plan
+        run: echo "pages=$(node scripts/live-snapshot.mjs --plan --pages-from=read-live/read-live.txt --older-than=7)" >> "$GITHUB_OUTPUT"
+
+      - name: Install the measuring tools
+        if: steps.plan.outputs.pages != ''
+        run: |
+          npm ci
+          npx playwright install --with-deps chromium
+
+      # Contents write only: the push to the live-snapshot branch.
+      - id: token
+        if: steps.plan.outputs.pages != ''
+        uses: actions/create-github-app-token@v3
+        with:
+          app-id: ${{ secrets.CHESAMEL_BOT_APP_ID }}
+          private-key: ${{ secrets.CHESAMEL_BOT_PRIVATE_KEY }}
+          permission-contents: write
+
+      - name: API budget at the start (#433)
+        if: always() && steps.token.outputs.token != ''
+        uses: JagpalSinghKooner/chesamel/.github/actions/api-budget@main
+        with:
+          token: ${{ steps.token.outputs.token }}
+          app: ${{ steps.token.outputs.app-slug }}
+          when: start
+
+      - name: Refresh the pages read
+        if: steps.plan.outputs.pages != ''
+        continue-on-error: true
+        env:
+          LIVE_SNAPSHOT_TOKEN: ${{ steps.token.outputs.token }}
+        run: node scripts/live-snapshot.mjs --pages-from=read-live/read-live.txt --older-than=7
 
       - name: API budget at the end (#433)
         if: always() && steps.token.outputs.token != ''

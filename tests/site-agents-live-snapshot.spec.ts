@@ -6,8 +6,8 @@ import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { pages } from './pages';
 import { BOT_CHECK_TEXT } from '../scripts/measure-live/load.mjs';
-import { MEASURE_WIDTHS, SHOT_WIDTHS, SNAPSHOT_RAW, copySource, isReading, pageName } from '../scripts/measure-live/snapshot.mjs';
-import { BOT, captureCommands, complete, nextManifest, pagesFrom, redact } from '../scripts/live-snapshot.mjs';
+import { MEASURE_WIDTHS, READ_LOG, SHOT_WIDTHS, SNAPSHOT_RAW, copySource, isReading, pageName } from '../scripts/measure-live/snapshot.mjs';
+import { BOT, captureCommands, complete, nextManifest, pagesFrom, pagesToRefresh, pushUrl, redact } from '../scripts/live-snapshot.mjs';
 
 // #1122: live's bot check blocks the runners for long spells, past #557's
 // retries. The Mac saves what the measure-live scripts read from live on the
@@ -232,4 +232,100 @@ test('the Mac refresh commits as chesamel-bot on top of the branch, keeps other 
   const r = node('scripts/measure-live/text.mjs', ['/page.html'], { BASE: BLOCKED, LIVE_SNAPSHOT: saved });
   expect(r.status, r.stderr).toBe(0);
   expect(readFileSync(`${OUT}/text/${r.tag}/page.html.txt`, 'utf8')).toContain('The page');
+});
+
+// #1126: a runner that reaches live refreshes the saved copy of the pages it
+// read. The measure-live scripts note each page they read from live itself;
+// a job with no model re-reads those pages from main's code (never the
+// model's files) and pushes them, only when the copy of them is old.
+
+test('a script notes each page it read from live itself, never one it read from the copy', () => {
+  const log = join(tmp, 'read-live-a.txt');
+  const read = node('scripts/measure-live/text.mjs', ['/page.html'], { BASE: pathToFileURL(open).href, LIVE_SNAPSHOT: copy, LIVE_READ_LOG: log });
+  expect(read.status, read.stderr).toBe(0);
+  expect(readFileSync(log, 'utf8')).toBe('/page.html\n');
+  const blockedLog = join(tmp, 'read-live-b.txt');
+  const r = node('scripts/measure-live/text.mjs', ['/page.html'], { BASE: BLOCKED, LIVE_SNAPSHOT: copy, LIVE_READ_LOG: blockedLog });
+  expect(r.status, r.stderr).toBe(0);
+  expect(existsSync(blockedLog)).toBe(false);
+  // Not live (our build, a Preview): no copy applies, so nothing is noted.
+  const ours = join(tmp, 'read-live-c.txt');
+  const o = node('scripts/measure-live/text.mjs', ['/page.html'], { BASE: pathToFileURL(open).href, LIVE_READ_LOG: ours });
+  expect(o.status, o.stderr).toBe(0);
+  expect(existsSync(ours)).toBe(false);
+  // The default log sits in the ignored output folder.
+  expect(READ_LOG.replace(/\\/g, '/')).toMatch(/scripts\/measure-live\/out\/read-live\.txt$/);
+});
+
+test('a runner refreshes only listed pages it read, once each, and only when their copy is old', () => {
+  const now = Date.parse('2026-12-12T12:00:00Z');
+  const manifest = { pages: { '/fresh/': { captured: '2026-12-10T00:00:00Z', files: [] }, '/old/': { captured: '2026-12-01T00:00:00Z', files: [] } } };
+  const listed = ['/', '/fresh/', '/old/', '/missing/'];
+  const r = pagesToRefresh({ read: '/old/\n/fresh/\n/old/\n\n/evil/\n/missing/\n', listed, manifest, olderThanDays: 7, now });
+  expect(r.pages).toEqual(['/old/', '/missing/']);
+  expect(r.dropped).toEqual(['/evil/']);
+  expect(r.fresh).toEqual(['/fresh/']);
+  // No age given: every listed page read.
+  expect(pagesToRefresh({ read: '/fresh/\n', listed, manifest, olderThanDays: null, now }).pages).toEqual(['/fresh/']);
+  // No copy yet: every listed page read is due.
+  expect(pagesToRefresh({ read: '/fresh/\n', listed, manifest: null, olderThanDays: 7, now }).pages).toEqual(['/fresh/']);
+  // Nothing read: nothing, never every page.
+  expect(pagesToRefresh({ read: '', listed, manifest, olderThanDays: 7, now }).pages).toEqual([]);
+  // A bad capture date counts as old.
+  expect(pagesToRefresh({ read: '/x/\n', listed: ['/x/'], manifest: { pages: { '/x/': { captured: 'nonsense', files: [] } } }, olderThanDays: 7, now }).pages).toEqual(['/x/']);
+});
+
+test('the push address uses a runner token when given one, the Keychain otherwise', () => {
+  expect(pushUrl({ LIVE_SNAPSHOT_TOKEN: 'ghs_abc' })).toBe('https://x-access-token:ghs_abc@github.com/JagpalSinghKooner/chesamel.git');
+  expect(pushUrl({ LIVE_SNAPSHOT_REMOTE: '/bare', LIVE_SNAPSHOT_TOKEN: 'ghs_abc' })).toBe('/bare');
+});
+
+test('the runner refresh: plans, pushes the old pages it read, then has nothing to do', () => {
+  test.setTimeout(400_000);
+  const bare = join(tmp, 'runner.git');
+  expect(git('init', '--quiet', '--bare', bare).status).toBe(0);
+  const pagesFile = join(tmp, 'pages.ts');
+  writeFileSync(pagesFile, "export const pages = [\n  '/page.html',\n  '/other.html',\n];\n");
+  const log = join(tmp, 'read-live-runner.txt');
+  writeFileSync(log, '/page.html\n/page.html\n/not-listed/\n');
+  const env = { BASE: pathToFileURL(open).href, LIVE_SNAPSHOT_REMOTE: bare, LIVE_SNAPSHOT_PAGES: pagesFile };
+  const flags = [`--pages-from=${log}`, '--older-than=7'];
+
+  const plan = node('scripts/live-snapshot.mjs', ['--plan', ...flags], env);
+  expect(plan.status, plan.stderr).toBe(0);
+  expect(plan.stdout.trim()).toBe('/page.html');
+  expect(plan.stderr).toContain("/not-listed/ isn't in tests/pages.ts");
+  // The plan reads nothing and pushes nothing.
+  expect(git('--git-dir', bare, 'rev-parse', '--verify', '--quiet', 'live-snapshot').status).not.toBe(0);
+
+  const run = node('scripts/live-snapshot.mjs', flags, { ...env, GITHUB_SERVER_URL: 'https://github.com', GITHUB_REPOSITORY: 'o/r', GITHUB_RUN_ID: '42' });
+  expect(run.status, run.stderr).toBe(0);
+  expect(run.stdout).toContain('Pushed');
+  const manifest = JSON.parse(git('--git-dir', bare, 'show', 'live-snapshot:snapshot.json').stdout);
+  expect(Object.keys(manifest.pages)).toEqual(['/page.html']);
+  expect(git('--git-dir', bare, 'log', '-1', '--format=%b', 'live-snapshot').stdout).toContain('Read on a runner: https://github.com/o/r/actions/runs/42');
+  const head = git('--git-dir', bare, 'rev-parse', 'live-snapshot').stdout.trim();
+
+  // Fresh now: nothing to plan, and a run pushes nothing.
+  const again = node('scripts/live-snapshot.mjs', ['--plan', ...flags], env);
+  expect(again.status, again.stderr).toBe(0);
+  expect(again.stdout.trim()).toBe('');
+  const none = node('scripts/live-snapshot.mjs', flags, env);
+  expect(none.status, none.stderr).toBe(0);
+  expect(none.stdout).toContain('Nothing to refresh');
+  expect(git('--git-dir', bare, 'rev-parse', 'live-snapshot').stdout.trim()).toBe(head);
+
+  // No log at all (the run read nothing from live): nothing, never every page.
+  const missing = node('scripts/live-snapshot.mjs', [`--pages-from=${join(tmp, 'no-such-log.txt')}`], env);
+  expect(missing.status, missing.stderr).toBe(0);
+  expect(missing.stdout).toContain('Nothing to refresh');
+  expect(git('--git-dir', bare, 'rev-parse', 'live-snapshot').stdout.trim()).toBe(head);
+
+  // Pages from a list and from the command line at once is refused.
+  const both = node('scripts/live-snapshot.mjs', [`--pages-from=${log}`, '/page.html'], env);
+  expect(both.status).toBe(1);
+  expect(both.stderr).toContain('not both');
+  const bad = node('scripts/live-snapshot.mjs', [`--pages-from=${log}`, '--older-than=soon'], env);
+  expect(bad.status).toBe(1);
+  expect(bad.stderr).toContain('--older-than');
 });

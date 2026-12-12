@@ -172,7 +172,7 @@ const minting = files.flatMap((file) =>
     .map((j) => ({ file, ...j })),
 );
 
-test('API budget: all 48 App-token jobs are found', () => {
+test('API budget: all 49 App-token jobs are found', () => {
   expect(minting.map((j) => `${j.file}:${j.name}`).sort()).toEqual(
     [
       'consolidation.yml:alert',
@@ -212,6 +212,7 @@ test('API budget: all 48 App-token jobs are found', () => {
       'role-coordinator.yml:slack-due', // #923
       'role-coordinator.yml:work',
       'role-designer.yml:apply',
+      'role-designer.yml:live-snapshot', // #1126
       'role-designer.yml:work',
       'role-developer.yml:mark-rebase',
       'role-developer.yml:push',

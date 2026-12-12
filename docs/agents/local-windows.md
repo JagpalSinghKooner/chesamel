@@ -86,7 +86,9 @@ node scripts/live-snapshot.mjs
 
 It reads every page in `tests/pages.ts` from live with `text.mjs`, `measure.mjs`, `colours.mjs` and `shots.mjs` (never from the copy), commits the readings with each page's capture date on top of the never-merged `live-snapshot` branch as `chesamel-bot[bot]`, and pushes it with a token it mints itself from `node scripts/bot-token.mjs` (the Keychain's chesamel-bot key), as a fast-forward, never forced, marked `[CF-Pages-Skip]`. It leaves the checkout's branch and files alone. Name pages to refresh only those (`node scripts/live-snapshot.mjs /who-we-are/ /culture/`); the rest stay as saved. A page that fails (the bot check on the Mac too, or a script error) keeps its earlier copy, is named at the end, and the script exits 1. Refresh after live changes, after a page is added to `tests/pages.ts`, or when a pull request says its copy was old. It takes a few minutes and uses no Actions minutes.
 
-Parity phase only (the Project Manager, 9 Dec 2026): once the site has moved to the new build (#21) and Roles compare against production (#178), remove the script, `scripts/measure-live/snapshot.mjs`, the `live-snapshot` branch and this section.
+A Designer run that reaches live also refreshes the pages it read, when their copy is more than 7 days old (#1126, `role-designer.yml`'s `live-snapshot` job, `docs/agents/handoff.md`'s `### Measuring live`), so the Mac's refresh is needed less often but still covers every page. If the Mac's push and a runner's land at once, the later one is refused as not a fast-forward and changes nothing: run it again.
+
+Parity phase only (the Project Manager, 9 Dec 2026): once the site has moved to the new build (#21) and Roles compare against production (#178), remove the script, `scripts/measure-live/snapshot.mjs`, the `live-snapshot` branch, `role-designer.yml`'s `live-snapshot` job and this section.
 
 ## Standing prompt
 
