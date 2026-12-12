@@ -78,7 +78,7 @@ const record = (over: Partial<RequestRecord> = {}): RequestRecord => ({
 });
 
 test.describe('the Request Channels (#920, from #862)', () => {
-  test('channels.json holds the five Request Channels and #web-pm with their Slack IDs', () => {
+  test('channels.json holds the five Request Channels, #web-pm and (#1297) the self-test channel, with their Slack IDs', () => {
     const byName = Object.fromEntries(CHANNELS.map((c) => [c.name, [c.id, c.kind]]));
     expect(byName).toEqual({
       'web-design': ['C0CR5BYKEJU', 'request'],
@@ -87,6 +87,7 @@ test.describe('the Request Channels (#920, from #862)', () => {
       'web-content': ['C0CQ4QMMGR1', 'request'],
       'web-fixes': ['C0CQEP3738U', 'request'],
       'web-pm': ['C0CQ4R2MXMZ', 'project-manager'],
+      'web-selftest': ['C0CS23QLDHS', 'test'],
     });
   });
 

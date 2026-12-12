@@ -1,0 +1,69 @@
+name: Slack self-test
+
+# The Slack self-test (#1297, the #1235 grill's decision 10): after every merge
+# to main that touches the Slack path, prove that a signed message still
+# reaches GitHub and gets a reply, because Approve and Undo live in Slack.
+# A plain script, no model (.github/agents/slack-self-test-run.ts, rules in
+# slack-self-test.ts, docs in docs/agents/slack/self-test.md).
+#
+# - Which merges: `paths:` below, kept equal to SELF_TEST_PATHS by
+#   tests/site-agents-slack-self-test.spec.ts. Never a `schedule` trigger (#265).
+# - A merge that changed worker/** first waits for worker-deploy.yml's run on
+#   the same commit (the job's own token, actions: read).
+# - It posts one message in #web-selftest (channels.json's `test` channel,
+#   never a Request Channel), signs a test event for it with
+#   SLACK_SIGNING_SECRET and sends it to the Worker at the repository variable
+#   SLACK_RELAY_URL. The dispatcher's `slack` job answers it with one fixed
+#   reply and opens, records and starts nothing.
+# - Passes when the reply is in the thread within 10 minutes; otherwise one
+#   message in #web-pm names the merge, and the run is red.
+#
+# No App token and no write permission: it writes only to Slack.
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'worker/**'
+      - '.github/agents/slack*'
+      - '.github/policy/channels.json'
+      - '.github/policy/people.json'
+      - '.github/workflows/dispatcher.yml'
+
+permissions: {}
+
+concurrency:
+  group: slack-self-test
+  cancel-in-progress: false
+
+jobs:
+  self-test:
+    name: Slack self-test
+    runs-on: ubuntu-latest
+    timeout-minutes: 70 # #485: the deploy read waits out GitHub's API limit; the test itself takes at most about 31 minutes
+    environment: agents
+    permissions:
+      actions: read # worker-deploy.yml's run on this commit (JOB_TOKEN)
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+          # channels.json, and the scripts
+          sparse-checkout: |
+            .github/agents
+            .github/policy
+            worker/src
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .node-version
+
+      - name: Send a signed test message and wait for the reply
+        run: node .github/agents/slack-self-test-run.ts
+        env:
+          SLACK_SIGNING_SECRET: ${{ secrets.SLACK_SIGNING_SECRET }}
+          SLACK_BOT_TOKEN: ${{ secrets.SLACK_BOT_TOKEN }}
+          SLACK_RELAY_URL: ${{ vars.SLACK_RELAY_URL }}
+          JOB_TOKEN: ${{ github.token }}
