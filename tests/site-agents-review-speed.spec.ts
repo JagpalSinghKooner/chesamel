@@ -43,7 +43,9 @@ test.describe("the verdict's time cap reads no API", () => {
   const time = jobs.verdict.steps.find((s) => s.id === 'time')!;
 
   test('the review job records when it started and ended; the gate when it finished', () => {
-    expect(jobs.review.steps[0]).toMatchObject({ id: 'started', run: 'echo "at=$(date +%s)" >> "$GITHUB_OUTPUT"' });
+    // #1287: after Harden-Runner, first in every model job.
+    expect(jobs.review.steps[0].uses).toMatch(/^step-security\/harden-runner@/);
+    expect(jobs.review.steps[1]).toMatchObject({ id: 'started', run: 'echo "at=$(date +%s)" >> "$GITHUB_OUTPUT"' });
     // Just before the API budget's closing step (#433), which stays last.
     const last = jobs.review.steps.at(-2)!;
     expect(last).toMatchObject({ id: 'ended', if: 'always()', run: 'echo "at=$(date +%s)" >> "$GITHUB_OUTPUT"' });
