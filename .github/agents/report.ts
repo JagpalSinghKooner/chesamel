@@ -45,6 +45,7 @@ import { lostComment, lostFollowUps, unansweredLosses, type TicketComment } from
 import { waitForApiLimit, waitForLimit, waitsSoFar, workflowFile } from './usage-limit-github.ts';
 import { appendFileSync } from 'node:fs';
 import { pushJobStopped, reviewAgain } from './report-rules.ts';
+import { noteStopLabels } from './breaker-outcome.ts';
 
 const ticket = Number(process.env.TICKET);
 const mode = process.env.MODE ?? 'build';
@@ -138,6 +139,8 @@ async function main() {
   }
 
   if (labels(issue).some((l) => l === NEEDS_INFO || l === NEEDS_HUMAN)) {
+    // #1292: the run's own stop, labelled by the push job from stop.txt, tells the circuit breaker how it ended.
+    noteStopLabels(labels(issue));
     if (labels(issue).includes(NEEDS_INFO)) await labelStopQuestion(ticket);
     return freeSlot(`#${ticket} stopped to ask`);
   }

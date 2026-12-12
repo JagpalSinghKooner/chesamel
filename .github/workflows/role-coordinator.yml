@@ -409,6 +409,18 @@ jobs:
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
           HEAD: ${{ needs.work.outputs.head }} # #950: the commit a pr-check checked
           PREVIEW: ${{ needs.work.outputs.preview }}
+          # #1292: how this run ended, for the circuit breaker (breaker-outcome.ts).
+          BREAKER_OUTCOME: '1'
+
+      # #1292: one of these two marks how the run ended; breaker.yml reads them by name (breaker-rules.ts BREAKER_STEPS).
+      # Never for the watch, which every failed Role run starts, so it never counts.
+      - name: 'Circuit breaker: count a failure (#1292)'
+        if: ${{ !cancelled() && inputs.mode != 'watch' && (steps.closeout.outcome == 'failure' || steps.closeout.outputs.breaker == 'failed') }}
+        run: echo "This run counts as a failure for the circuit breaker (#1292)"
+
+      - name: 'Circuit breaker: count a run that ended well (#1292)'
+        if: ${{ !cancelled() && inputs.mode != 'watch' && steps.closeout.outcome == 'success' && steps.closeout.outputs.breaker == 'ok' }}
+        run: echo "This run ended well, so the circuit breaker's count starts again (#1292)"
 
       # #632: stalls and merged-but-open tickets from GitHub's own data, then
       # the model's duplicates, priorities and gate tickets, each checked.

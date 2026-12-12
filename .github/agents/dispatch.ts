@@ -63,7 +63,8 @@ import { readHold, type Hold } from '../policy/hold.ts';
 import { CHAIN_MARK, chainComment, chainProblem, isSlackParent } from '../policy/slack-chain.ts';
 import { planInChain } from './slack-chain-start.ts';
 import { clashCandidate, clashRebase, type ClashPull } from './clash-rules.ts';
-import { commentProblem, pmReplyProblem, proofNeeded, resumeProblem, senderProblem, unlabelProblem, webPmResumeProblem, type IssueEvent } from './dispatch-sender.ts';
+import { breakerCloseProblem, commentProblem, pmReplyProblem, proofNeeded, resumeProblem, senderProblem, unlabelProblem, webPmResumeProblem, type IssueEvent } from './dispatch-sender.ts';
+import { openCircuitBreaker, waitsForBreaker } from './breaker-rules.ts';
 import { canaryStarts, type CanaryRequest } from './canary-request.ts';
 import { canaryHold, readCanaryState } from './canary-hold.ts';
 
@@ -119,6 +120,8 @@ async function restart(n: number, workflows: Set<string>) {
   const issue = await api<Issue>(`/issues/${n}`);
   const stops = labels(issue).filter((l) => l === NEEDS_INFO || l === NEEDS_HUMAN);
   if (!dryRun) for (const l of stops) await removeLabel(n, l);
+  // #1292: a restart, by the Project Manager or a resume, ends any wait, so a later resume never restarts it again.
+  if (labels(issue).includes(RESTART_WAITING) && !dryRun) await removeLabel(n, RESTART_WAITING);
   say(`Restart #${n}: removed ${stops.join(', ') || 'nothing (already cleared)'}`);
   // #974: a Slack request whose last Needs changes went to the Project Manager put `needs-human` on its open pull
   // requests too; their restart takes it off them, so the extra round's fix run turns auto-merge back on (#577).
@@ -390,16 +393,31 @@ async function canaryHeld(open: Issue[]): Promise<string | null> {
   return canaryHold(await readCanaryState(api, new Date()), []);
 }
 
-/** #632: the queue resumed. Each stopped ticket whose restart waited for resume restarts now. */
+/**
+ * #632: the queue resumed. Each stopped ticket whose restart waited for resume restarts now.
+ * #1292: so does each ticket the circuit breaker stopped (waitsForBreaker()), once no circuit
+ * breaker issue is open: until then it keeps `restart-waiting` and waits.
+ */
 async function resume(workflows: Set<string>) {
   const paused = await pausedIssue();
   if (paused) return say(`Still paused by #${paused}: nothing resumes`);
+  const breaker = openCircuitBreaker(await all<Issue & { created_at?: string }>(`/issues?state=open&labels=${BREAKER}`, 100));
   const stopped = new Map<number, Issue>();
   // RESTART_WAITING finds a restart made by taking needs-human off, which leaves no stop label.
   for (const l of [NEEDS_INFO, NEEDS_HUMAN, RESTART_WAITING]) for (const i of await all<Issue>(`/issues?state=open&labels=${l}`, 200)) if (!i.pull_request) stopped.set(i.number, i);
   let waited = 0;
   for (const [n, issue] of [...stopped.entries()].sort((a, b) => a[0] - b[0])) {
     const comments = await all<{ user: { login: string } | null; created_at: string; body: string | null }>(`/issues/${n}/comments`, 1000);
+    if (waitsForBreaker(labels(issue), comments)) {
+      if (breaker) {
+        say(`Resume: #${n} waits for the circuit breaker #${breaker} (#1292)`);
+        continue;
+      }
+      waited++;
+      say(`Resume: #${n} stopped while the circuit breaker held the queue (#1292)`);
+      await restart(n, workflows);
+      continue;
+    }
     // The label has done its job either way: the restart runs now, or a later stop asked again.
     if (labels(issue).includes(RESTART_WAITING) && !dryRun) await removeLabel(n, RESTART_WAITING);
     if (!restartsOnResume(comments)) continue;
@@ -582,6 +600,11 @@ async function refusal(p: Payload): Promise<string | null> {
     case 'resume': {
       const issue = await api<Issue>(`/issues/${need.issue}`).catch((e: HttpError) => orNull<Issue>(e));
       return resumeProblem(issue, issue ? await events(need.issue) : []);
+    }
+    // #1292: the Project Manager's own close of a `breaker` issue.
+    case 'breaker-close': {
+      const issue = await api<Issue>(`/issues/${need.issue}`).catch((e: HttpError) => orNull<Issue>(e));
+      return breakerCloseProblem(issue, issue ? await events(need.issue) : []);
     }
     // #1240: chesamel-bot's #web-pm kinds count only with chesamel-records' record of the Project Manager's press.
     case 'web-pm-resume': {

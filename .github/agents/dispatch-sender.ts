@@ -8,7 +8,7 @@
 // Pure rules, no network, so tests/site-agents-dispatch-sender.spec.ts runs
 // them on fixtures; dispatch.ts makes the reads and calls them.
 
-import { BOT, NEEDS_HUMAN, NEEDS_INFO, PAUSED, PROJECT_MANAGER, isPmReply, type Kind, type Payload } from './engine.ts';
+import { BOT, BREAKER, NEEDS_HUMAN, NEEDS_INFO, PAUSED, PROJECT_MANAGER, isPmReply, type Kind, type Payload } from './engine.ts';
 import { RECORDS_LOGIN } from './slack-approved.ts';
 import { resumeRecordProblem } from './slack-pm-close-pause.ts';
 
@@ -58,6 +58,7 @@ export type Proof =
   | { read: 'comment'; ticket: number; comment: number }
   | { read: 'unlabel'; ticket: number }
   | { read: 'resume'; issue: number }
+  | { read: 'breaker-close'; issue: number }
   | { read: 'web-pm-resume'; issues: number[] }
   | { read: 'pm-reply'; ticket: number }
   | { read: 'none' }
@@ -87,6 +88,9 @@ export function proofNeeded(p: Pick<Payload, 'kind' | 'ticket' | 'message'>, sen
   if (p.kind === 'resume') {
     const r = message.match(/^#(\d+) no longer pauses the queue$/);
     if (r) return { read: 'resume', issue: Number(r[1]) };
+    // #1292: the Project Manager's own close of a `breaker` issue (engine.ts breakerClosedMessage()).
+    const b = message.match(/^#(\d+) no longer holds the queue$/);
+    if (b) return { read: 'breaker-close', issue: Number(b[1]) };
     return { read: 'impossible', problem: `resume from ${sender} names no ${PAUSED} issue the Project Manager closed or unlabelled` };
   }
   if (p.kind === 'slack-pm-restart') {
@@ -154,7 +158,24 @@ export function resumeProblem(issue: { number: number; state: string; labels: { 
   return null;
 }
 
-type RecordComment = { user: { login: string } | null; body: string | null; created_at: string };
+/**
+ * #1292: a resume from the Project Manager's close of a `breaker` issue counts
+ * when the issue is a `breaker` issue, is closed, and the newest close or
+ * reopen on it was the Project Manager closing it. chesamel-bot's own close
+ * (after a passing self-check) is never forwarded, and fails here too.
+ */
+export function breakerCloseProblem(issue: { number: number; state: string; labels: { name: string }[] } | null, events: IssueEvent[]): string | null {
+  if (!issue) return `the ${BREAKER} issue the resume names isn't on GitHub`;
+  const n = issue.number;
+  if (!issue.labels.some((l) => l.name === BREAKER)) return `#${n} isn't a ${BREAKER} issue`;
+  if (issue.state !== 'closed') return `#${n} is still open`;
+  const last = newestFirst(events).find((e) => e.event === 'closed' || e.event === 'reopened');
+  if (!last || last.event !== 'closed') return `#${n}'s newest close or reopen isn't a close`;
+  if (last.actor?.login !== PROJECT_MANAGER) return `#${n} was closed by ${last.actor?.login ?? 'nobody'}, not ${PROJECT_MANAGER}`;
+  return null;
+}
+
+type RecordComment ={ user: { login: string } | null; body: string | null; created_at: string };
 
 /**
  * #1240 (Q2, Q3): chesamel-bot's #web-pm `resume` counts, for one issue it

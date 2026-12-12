@@ -92,6 +92,8 @@ export interface CanaryCheckRun {
   app?: { slug: string } | null;
   details_url?: string | null;
   html_url?: string | null;
+  /** #1292: when it finished, so the circuit breaker's self-check counts only canaries it started. */
+  completed_at?: string | null;
 }
 
 export interface CanaryFailure {
@@ -238,20 +240,30 @@ export const canaryChecksPath = (sha: string, role: string) => `/commits/${sha}/
  * commit read (commitsToRead()), one per canary, asked by name (#1358).
  */
 export async function readCanaryState(get: Get, now: Date): Promise<CanaryState> {
+  const merge = await readSystemMerge(get);
+  if (!merge) return canaryState({ merge: null, checks: [], now });
+  return canaryState({ merge, checks: await readCanaryChecks(get, merge), now });
+}
+
+/** Main's newest system merge (one call per prefix), or null. #1292's breaker issue names it too. */
+export async function readSystemMerge(get: Get): Promise<MainCommit | null> {
   const system: MainCommit[] = [];
   for (const prefix of CANARY_PREFIXES) {
     const [newest] = await get<ApiCommit[]>(`/commits?sha=main&path=${encodeURIComponent(prefix.replace(/\/$/, ''))}&per_page=1`);
     if (newest) system.push(toMain(newest));
   }
-  const merge = newestSystemMerge(system);
-  if (!merge) return canaryState({ merge: null, checks: [], now });
-  const after = (await get<{ commits: ApiCommit[] }>(`/compare/${merge.sha}...main`)).commits.map(toMain);
+  return newestSystemMerge(system);
+}
+
+/** The canary checks on `from` and main's commits after it (commitsToRead()), each asked by name (#1358). */
+export async function readCanaryChecks(get: Get, from: MainCommit): Promise<CanaryCheckRun[]> {
+  const after = (await get<{ commits: ApiCommit[] }>(`/compare/${from.sha}...main`)).commits.map(toMain);
   const checks: CanaryCheckRun[] = [];
-  for (const c of commitsToRead(merge, after)) {
+  for (const c of commitsToRead(from, after)) {
     for (const role of CANARY_ROLES) {
       const res = await get<{ check_runs: CanaryCheckRun[] }>(canaryChecksPath(c.sha, role));
       checks.push(...res.check_runs.filter((r) => r.name === checkName(role)));
     }
   }
-  return canaryState({ merge, checks, now });
+  return checks;
 }

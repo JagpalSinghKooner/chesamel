@@ -6,12 +6,15 @@ import { fetchWithLimit } from './rate-limit.ts';
 import { isRead, withRetry } from './retry.ts';
 import { printCallCountAtExit } from './call-count.ts';
 import { redactBody } from './redact.ts';
+import { noteLabels, writeOutcomeAtExit } from './breaker-outcome.ts';
 
 export const repo = process.env.GITHUB_REPOSITORY ?? '';
 const token = process.env.GITHUB_TOKEN ?? '';
 if (!repo || !token) throw new Error('GITHUB_REPOSITORY and GITHUB_TOKEN are required');
 // #466: the step's summary says how many GitHub calls this run made.
 printCallCountAtExit();
+// #1292: a close-out step (BREAKER_OUTCOME=1) says how its run ended, for the circuit breaker.
+writeOutcomeAtExit();
 
 const API = 'https://api.github.com';
 const headers = { authorization: `Bearer ${token}`, accept: 'application/vnd.github+json', 'x-github-api-version': '2022-11-28' };
@@ -38,7 +41,11 @@ export async function api<T>(path: string, init: RequestInit = {}): Promise<T> {
   return (res.headers.get('content-type') ?? '').includes('json') ? ((await res.json()) as T) : ((await res.text()) as T);
 }
 
-export const post = <T = unknown>(path: string, body: unknown, method = 'POST') => api<T>(path, { method, body: JSON.stringify(body) });
+export const post = <T = unknown>(path: string, body: unknown, method = 'POST') => {
+  // #1292: a label added here tells the circuit breaker how a close-out ended (breaker-outcome.ts).
+  if (method === 'POST') noteLabels(path, body);
+  return api<T>(path, { method, body: JSON.stringify(body) });
+};
 
 export async function all<T>(path: string, cap = 1000): Promise<T[]> {
   const out: T[] = [];
