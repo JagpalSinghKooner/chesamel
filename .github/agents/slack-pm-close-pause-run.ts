@@ -13,7 +13,8 @@
 //   wouldn't turn chesamel-bot's close into kind `resume` (forwardsResume()),
 //   this job sends `resume` itself. Since #1163 it never does (it forwards
 //   only the Project Manager's own close), so this job always sends it, and
-//   the dispatcher accepts it by GitHub's real sender, chesamel-bot.
+//   the dispatcher accepts it by GitHub's real sender, chesamel-bot, and
+//   (#1240) only with chesamel-records' record below on each closed issue.
 //
 // #1249 (#1199 part 3): each press also leaves chesamel-records' record on
 // the issue it acts on (pmPressRecord(), through postRecord() with
@@ -27,6 +28,7 @@ import { BOT, BREAKER, PAUSED, pausedBy } from './engine.ts';
 import { HttpError, all, api, dispatch, labels, post, type Issue } from './github.ts';
 import { CLOSE_REPLY, PAUSE_REPLY, closeStep, closesItem, forwardsResume, isPauseCommand, isResumeCommand, pausedIssue, pmPressRecord } from './slack-pm-close-pause.ts';
 import { postRecord, pressOf } from './slack-records.ts';
+import { webPmResumeMessage } from './dispatch-sender.ts';
 import type { PmCommand, PmContext, PmItemRef } from './slack-pm-receive.ts';
 
 const openPaused = async () => (await all<Issue>(`/issues?state=open&labels=${PAUSED}`, 100)).filter((i) => !i.pull_request);
@@ -96,7 +98,8 @@ export const PAUSE_COMMANDS: PmCommand[] = [
       const ns = open.map((i) => i.number);
       // If the forwarder's rule drops chesamel-bot's close (since #1163 it always does), send `resume` here, once.
       const own = !forwardsResume({ number: last?.number ?? ns.at(-1)!, labels: last?.labels ?? [], user: last?.user ?? undefined });
-      if (own) await dispatch({ kind: 'resume', ticket: null, actor: BOT, message: `${ns.map((n) => `#${n}`).join(', ')} closed from #web-pm (#1047)` });
+      // #1240: the dispatcher counts it only with chesamel-records' "resume" record on each issue it names (webPmResumeProblem()).
+      if (own) await dispatch({ kind: 'resume', ticket: null, actor: BOT, message: webPmResumeMessage(ns) });
       await ctx.say(PAUSE_REPLY.resumed(ns));
       return `#web-pm: resumed by ${ctx.person.name}: closed ${ns.map((n) => `#${n}`).join(', ')}; resume sent by ${own ? 'this job' : 'the forwarder'}`;
     },
