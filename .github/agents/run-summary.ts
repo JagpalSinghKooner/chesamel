@@ -13,6 +13,7 @@
 // public, and a transcript can hold tool output.
 
 import { quiet } from './review-rules.ts';
+import { redact } from './redact.ts';
 
 export interface RunSummary {
   finalMessage: string;
@@ -36,9 +37,8 @@ export interface Blocked {
 export const LIMITS = { message: 2000, refusedLines: 20, refusedChars: 200 } as const;
 export const BLOCKED_LIMITS = { entries: 10, step: 200, command: 300, error: 500 } as const;
 
-/** Token-shaped strings never reach a comment, even if a run printed one. */
-const SECRET = /\b(gh[opsur]_[A-Za-z0-9]{20,}|github_pat_[A-Za-z0-9_]{20,}|sk-ant-[A-Za-z0-9_-]{20,})\b/g;
-export const redact = (s: string) => s.replace(SECRET, '[redacted]');
+/** Token-shaped strings never reach a comment, even if a run printed one (#1222: the one shared redact()). */
+export { redact };
 
 const cut = (s: string, n: number) => (s.length > n ? `${s.slice(0, n - 1)}…` : s);
 
