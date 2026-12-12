@@ -60,6 +60,8 @@ export interface BuilderParts {
   prBody?: { pr: string; how: string; body: string };
   /** The Role's run rules, `{TICKET}` and the rest already filled in. */
   runRules: string;
+  /** #1057: namedPullsSection()'s text, '' when the ticket names no merged pull request to quote. */
+  namedPulls?: string;
   /** parentSection()'s text. */
   parent: string;
   /** Reads a file of the checkout. */
@@ -95,7 +97,8 @@ export function labelSlackData(body: string): string {
  * ticket with every trusted comment, never cut, so a run reads it in its first
  * Read call; a fix run's input and the pull request's current body; the run
  * rules; the Role's role.md and lessons.md; Company Knowledge; the pull request
- * shape card; then the parent, which can be long.
+ * shape card; the merged pull requests the ticket names (#1057); then the
+ * parent, which can be long.
  */
 export function builderContext(p: BuilderParts): string {
   return [
@@ -116,6 +119,7 @@ export function builderContext(p: BuilderParts): string {
     fileSection(`site-agents/${p.role}/lessons.md`, p.read(`site-agents/${p.role}/lessons.md`)),
     fileSection('site-agents/company-knowledge.md', p.read('site-agents/company-knowledge.md')),
     fileSection(PR_SHAPE_CARD, p.read(PR_SHAPE_CARD)),
+    ...(p.namedPulls ? [p.namedPulls] : []),
     p.parent,
   ].join('\n\n');
 }

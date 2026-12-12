@@ -10,6 +10,7 @@ import { BOT, isTrusted, isTrustedTicket } from './engine.ts';
 import { all, api, HttpError, type Issue } from './github.ts';
 import { builderContext, parentSection, type Comment, type ParentIssue, type SubIssue } from './context-rules.ts';
 import { writeContext } from './context-parts.ts';
+import { namedNumbers, namedPullsSection, quotablePulls, type NamedPull } from './context-pulls.ts';
 import { readWhyRed } from './red-check-github.ts';
 import { changesFeedback, slackFixInput } from './slack-approval.ts';
 import { RECORDS_LOGIN } from './slack-approved.ts';
@@ -42,6 +43,21 @@ const parent = await api<ParentIssue>(`/issues/${ticket}/parent`).catch((e: Http
 });
 const parentComments = parent ? await all<Comment>(`/issues/${parent.number}/comments`, 1000) : [];
 const siblings = parent ? await all<SubIssue>(`/issues/${parent.number}/sub_issues`, 100) : [];
+
+// #1057: the merged pull requests the ticket's body and trusted comments name,
+// read as issues (one call each, at most MAX_LOOKUPS), so a run can use a
+// body's real text. Only one the Project Manager or chesamel-bot opened is
+// quoted (quotablePulls()). A number that is gone (404, or 410 for a deleted
+// issue) is skipped; any other error fails the step, as the parent's does.
+const named: NamedPull[] = [];
+for (const n of namedNumbers([issue.body ?? '', ...comments.map((c) => c.body)], process.env.GITHUB_REPOSITORY ?? '', [ticket, Number(pr) || 0, parent?.number ?? 0])) {
+  const found = await api<NamedPull>(`/issues/${n}`).catch((e: HttpError) => {
+    if (e.status === 404 || e.status === 410) return null;
+    throw e;
+  });
+  if (found) named.push(found);
+}
+const quoted = quotablePulls(named);
 
 const job =
   mode === 'rebase'
@@ -129,9 +145,10 @@ const text = builderContext({
   whyRed,
   prBody: prBody ? { pr, how: bodyHow, body: prBody } : undefined,
   runRules,
+  namedPulls: namedPullsSection(ticket, quoted),
   parent: parentSection(ticket, parent, parentComments, siblings),
   read: (path) => readFileSync(path, 'utf8'),
 });
 
 const written = writeContext(out, text);
-console.log(`Wrote ${out} (${written}): #${ticket}, ${comments.length} trusted comments, parent ${parent ? `#${parent.number} with ${siblings.length} sub-issues` : 'none'}`);
+console.log(`Wrote ${out} (${written}): #${ticket}, ${comments.length} trusted comments, ${quoted.length} named merged pull requests quoted (of ${named.length} numbers read), parent ${parent ? `#${parent.number} with ${siblings.length} sub-issues` : 'none'}`);
