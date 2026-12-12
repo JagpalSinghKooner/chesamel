@@ -71,16 +71,49 @@ export const needsSelfTest = (files: string[]) => files.some((f) => SELF_TEST_PA
 export const touchesWorker = (files: string[]) => files.some((f) => matches('worker/**', f));
 
 interface PushEvent {
+  before?: string;
   after?: string;
   head_commit?: { id?: string; message?: string } | null;
   commits?: { added?: string[]; modified?: string[]; removed?: string[] }[];
 }
 
-/** Every file the push's commits added, changed or removed. */
+/** Every file the push event's own lists name: the last resort, since GitHub sent #1348's merge with none (#1357). */
 export function changedFiles(event: PushEvent): string[] {
   const out = new Set<string>();
   for (const c of event.commits ?? []) for (const f of [...(c.added ?? []), ...(c.modified ?? []), ...(c.removed ?? [])]) out.add(f);
   return [...out];
+}
+
+/** Runs git with these arguments in the checkout and returns its stdout; throws when git fails. */
+export type Git = (args: string[]) => string;
+
+const isSha = (s: string | undefined): s is string => !!s && /^[0-9a-f]{40}$/.test(s) && !/^0+$/.test(s);
+const lines = (out: string) => [...new Set(out.split('\n').map((l) => l.trim()).filter(Boolean))];
+
+/**
+ * The files the push changed (#1357), read with git as security-events-run.ts
+ * reads them: `git diff <before> <after>`, else the commit against its first
+ * parent, else the event's own lists. slack-self-test.yml checks out every
+ * commit's tree (fetch-depth: 0, blob:none); on a shallow checkout both git
+ * reads come back empty, which is how #1348's merge counted 0 files.
+ */
+export function mergeFiles(event: PushEvent, git: Git): string[] {
+  const after = event.after ?? event.head_commit?.id;
+  if (isSha(after)) {
+    if (isSha(event.before))
+      try {
+        return lines(git(['diff', '--no-renames', '--name-only', event.before, after]));
+      } catch {
+        // `before` isn't in the checkout: try the commit on its own.
+      }
+    try {
+      const files = lines(git(['diff-tree', '--no-commit-id', '--no-renames', '--name-only', '-r', '-m', '--first-parent', after]));
+      if (files.length) return files;
+    } catch {
+      // Not in the checkout either: the event's lists.
+    }
+  }
+  return changedFiles(event);
 }
 
 export interface Merge {

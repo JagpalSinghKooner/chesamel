@@ -8,8 +8,8 @@ name: Slack self-test
 #
 # - Which merges: `paths:` below, kept equal to SELF_TEST_PATHS by
 #   tests/site-agents-slack-self-test.spec.ts. Never a `schedule` trigger (#265).
-# - A merge that changed worker/** first waits for worker-deploy.yml's run on
-#   the same commit (the job's own token, actions: read).
+# - A merge that changed worker/** (read with git, #1357) first waits for
+#   worker-deploy.yml's run on the same commit (the job's own token, actions: read).
 # - It posts one message in #web-selftest (channels.json's `test` channel,
 #   never a Request Channel), signs a test event for it with
 #   SLACK_SIGNING_SECRET and sends it to the Worker at the repository variable
@@ -50,6 +50,11 @@ jobs:
         with:
           ref: ${{ github.sha }}
           persist-credentials: false
+          # Every commit's tree, no file contents, so the script reads the
+          # push's files with `git diff <before> <after>` (#1357: on a shallow
+          # checkout, with the event's lists empty, #1348's merge counted 0).
+          fetch-depth: 0
+          filter: blob:none
           # channels.json, and the scripts
           sparse-checkout: |
             .github/agents
