@@ -14,8 +14,9 @@
 //
 // Parity phase only (the Project Manager, 9 Dec 2026): once the site has moved
 // to the new build (#21, the DNS switch) and Roles compare against production
-// (#178), this file, scripts/live-snapshot.mjs, the `live-snapshot` branch and
-// the run rules' "saved copy" paragraphs are removed.
+// (#178), this file, scripts/live-snapshot.mjs, the `live-snapshot` branch,
+// the run rules' "saved copy" paragraphs and the saved copy's clauses in
+// AGENTS.md's Loud failures paragraph are removed.
 //
 // Layout of the branch:
 //   snapshot.json                      which files each page has, and when it was captured
