@@ -5,6 +5,7 @@ import { EVENT_TYPE, type Payload } from './engine.ts';
 import { fetchWithLimit } from './rate-limit.ts';
 import { isRead, withRetry } from './retry.ts';
 import { printCallCountAtExit } from './call-count.ts';
+import { redactBody } from './redact.ts';
 
 export const repo = process.env.GITHUB_REPOSITORY ?? '';
 const token = process.env.GITHUB_TOKEN ?? '';
@@ -29,7 +30,8 @@ export async function api<T>(path: string, init: RequestInit = {}): Promise<T> {
   // #435: a call refused for GitHub's API limit waits for the reset and is tried once more.
   // #1254: a read (a GET or a GraphQL query) GitHub answers 5xx is tried again with #371's
   // rule (3 tries, 2 and 6 seconds apart); a write is sent once, as GitHub may have applied it (#474).
-  const req = { ...init, headers: { ...headers, ...(init.headers ?? {}) } };
+  // #1222: every body sent (a comment, review, check run, ticket or pull request) is scrubbed of secrets.
+  const req = { ...init, body: redactBody(init.body), headers: { ...headers, ...(init.headers ?? {}) } };
   const res = isRead(url, init) ? await withRetry(() => fetchWithLimit(url, req)) : await fetchWithLimit(url, req);
   if (!res.ok) throw new HttpError(`${init.method ?? 'GET'} ${path}: ${res.status} ${await res.text()}`, res.status);
   if (res.status === 204) return undefined as T;
