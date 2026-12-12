@@ -374,12 +374,12 @@ test.describe('breaker.ts count', () => {
       'POST /labels',
       'POST /issues',
       'POST /api/chat.postMessage',
+      'POST /dispatches',
       // #13 already waits, so only #12 and #11 are held.
       'POST /issues/12/labels',
       'POST /issues/12/comments',
       'POST /issues/11/labels',
       'POST /issues/11/comments',
-      'POST /dispatches',
     ]);
     const opened = JSON.parse(r.calls.find((c) => c.path === '/issues' && c.method === 'POST')!.body);
     expect(opened.labels).toEqual([BREAKER, NEEDS_HUMAN]);

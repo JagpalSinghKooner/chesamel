@@ -401,7 +401,12 @@ async function canaryHeld(open: Issue[]): Promise<string | null> {
 async function resume(workflows: Set<string>) {
   const paused = await pausedIssue();
   if (paused) return say(`Still paused by #${paused}: nothing resumes`);
-  const breaker = openCircuitBreaker(await all<Issue & { created_at?: string }>(`/issues?state=open&labels=${BREAKER}`, 100));
+  // Read only when a ticket waits for the breaker, so a pause's resume spends no call on it.
+  let breaker: number | null | undefined;
+  const openBreaker = async () => {
+    if (breaker === undefined) breaker = openCircuitBreaker(await all<Issue>(`/issues?state=open&labels=${BREAKER}`, 100));
+    return breaker;
+  };
   const stopped = new Map<number, Issue>();
   // RESTART_WAITING finds a restart made by taking needs-human off, which leaves no stop label.
   for (const l of [NEEDS_INFO, NEEDS_HUMAN, RESTART_WAITING]) for (const i of await all<Issue>(`/issues?state=open&labels=${l}`, 200)) if (!i.pull_request) stopped.set(i.number, i);
@@ -409,8 +414,9 @@ async function resume(workflows: Set<string>) {
   for (const [n, issue] of [...stopped.entries()].sort((a, b) => a[0] - b[0])) {
     const comments = await all<{ user: { login: string } | null; created_at: string; body: string | null }>(`/issues/${n}/comments`, 1000);
     if (waitsForBreaker(labels(issue), comments)) {
-      if (breaker) {
-        say(`Resume: #${n} waits for the circuit breaker #${breaker} (#1292)`);
+      const open = await openBreaker();
+      if (open) {
+        say(`Resume: #${n} waits for the circuit breaker #${open} (#1292)`);
         continue;
       }
       waited++;
@@ -418,9 +424,11 @@ async function resume(workflows: Set<string>) {
       await restart(n, workflows);
       continue;
     }
-    // The label has done its job either way: the restart runs now, or a later stop asked again.
-    if (labels(issue).includes(RESTART_WAITING) && !dryRun) await removeLabel(n, RESTART_WAITING);
-    if (!restartsOnResume(comments)) continue;
+    // The label has done its job either way: the restart runs now (restart() takes it off), or a later stop asked again.
+    if (!restartsOnResume(comments)) {
+      if (labels(issue).includes(RESTART_WAITING) && !dryRun) await removeLabel(n, RESTART_WAITING);
+      continue;
+    }
     waited++;
     say(`Resume: #${n}'s restart waited while paused`);
     await restart(n, workflows);

@@ -166,9 +166,10 @@ async function trip(runs: CountedRun[]) {
   } catch (e) {
     say(`::warning::#web-pm: couldn't post breaker #${opened.number}: ${(e as Error).message}`);
   }
-  for (const r of runs) await hold(r, opened.number);
+  // The self-check first, so a ticket that can't be read never keeps the canaries from starting.
   await dispatch(selfCheckPayload(opened.number, head.sha));
   say(`Self-check: the canaries start on ${head.sha.slice(0, 7)}`);
+  for (const r of runs) await hold(r, opened.number);
 }
 
 async function count() {

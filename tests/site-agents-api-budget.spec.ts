@@ -173,9 +173,11 @@ const minting = files.flatMap((file) =>
     .map((j) => ({ file, ...j })),
 );
 
-test('API budget: all 49 App-token jobs are found', () => {
+test('API budget: all 51 App-token jobs are found', () => {
   expect(minting.map((j) => `${j.file}:${j.name}`).sort()).toEqual(
     [
+      'breaker.yml:count', // #1292
+      'breaker.yml:self-check', // #1292
       'consolidation.yml:alert',
       'consolidation.yml:answer',
       'consolidation.yml:apply',
