@@ -5,6 +5,14 @@
 //   T=$(node scripts/bot-token.mjs) && [ -n "$T" ] && export GH_TOKEN=$T               # chesamel-bot
 //   T=$(node scripts/bot-token.mjs --maintainer) && [ -n "$T" ] && export GH_TOKEN=$T  # chesamel-maintainer
 //   T=$(node scripts/bot-token.mjs --reader) && [ -n "$T" ] && export GH_TOKEN=$T      # chesamel-reader, reads only
+//   T=$(node scripts/bot-token.mjs --pm-review) && [ -n "$T" ] && PM_ACCOUNT=yes GH_TOKEN=$T gh api --method POST \
+//     repos/JagpalSinghKooner/chesamel/pulls/<n>/reviews -f event=APPROVE -f commit_id=<sha>   # the Project Manager's approval
+//
+// --pm-review (#1167, ADR-0019 decision 8) prints the Project Manager's review-only
+// token (fine-grained, Pull requests write on this repository only, made in #1169),
+// read from its own keychain, which asks for its password on every read and is
+// locked straight after. It is used only for an approval the Project Manager named
+// in the chat, at the head shown to them; require-bot-token.sh refuses it anywhere else.
 //
 // A failed mint prints nothing on stdout and exits 1 (#446). Never
 // `export GH_TOKEN=$(node scripts/bot-token.mjs)`: export hides the failure,
@@ -33,6 +41,12 @@ const SECURITY = process.env.BOT_TOKEN_SECURITY || 'security';
 const LOCAL_API = /^http:\/\/(127\.0\.0\.1|localhost):\d+$/;
 const API = LOCAL_API.test(process.env.BOT_TOKEN_API ?? '') ? process.env.BOT_TOKEN_API : 'https://api.github.com';
 const MAINTAINER_KEYCHAIN = join(homedir(), 'Library/Keychains/chesamel-maintainer.keychain-db');
+// The Project Manager's review-only token (#1167, made in #1169).
+const PM_REVIEW = {
+  service: 'chesamel-pm-review-token',
+  account: 'chesamel',
+  keychain: join(homedir(), 'Library/Keychains/chesamel-pm-review.keychain-db'),
+};
 // chesamel-bot's Mac-only key (#1169, ADR-0019 decision 8): its own keychain, which
 // asks for its password once a session and locks itself after 30 minutes idle
 // and when the Mac sleeps, so nothing reads it silently while the Project Manager is away.
@@ -65,8 +79,10 @@ const APPS = {
 // chesamel-bot downscoped to reads, for --reader before the reader App exists.
 const BOT_READ_ONLY = { ...APPS.bot, permissions: { contents: 'read', issues: 'read', pull_requests: 'read' } };
 
-function readKeychain(service, keychain, lockAfterRead = false) {
-  const args = ['find-generic-password', '-s', service, '-w'];
+function readKeychain(service, keychain, lockAfterRead = false, account = null) {
+  const args = ['find-generic-password', '-s', service];
+  if (account) args.push('-a', account);
+  args.push('-w');
   if (keychain) args.push(keychain);
   try {
     return execFileSync(SECURITY, args, { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }).trim();
@@ -119,9 +135,16 @@ async function github(path, jwt, body) {
 
 async function main() {
   const args = process.argv.slice(2);
-  const unknown = args.filter((a) => a !== '--maintainer' && a !== '--reader');
+  const unknown = args.filter((a) => a !== '--maintainer' && a !== '--reader' && a !== '--pm-review');
   if (unknown.length) throw new Error(`Unknown argument: ${unknown.join(' ')}`);
-  if (args.length > 1) throw new Error('Pass at most one of --maintainer and --reader');
+  if (args.length > 1) throw new Error('Pass at most one of --maintainer, --reader and --pm-review');
+  if (args[0] === '--pm-review') {
+    // No App and no GitHub call: the stored token itself, locked again straight after (#1167).
+    const token = readKeychain(PM_REVIEW.service, PM_REVIEW.keychain, true, PM_REVIEW.account);
+    if (!/^(?:github_pat_|ghp_)[A-Za-z0-9_]{20,}$/.test(token)) throw new Error('The review token in the Keychain is not a GitHub token');
+    process.stdout.write(token + '\n');
+    return;
+  }
   let app = APPS[args.includes('--maintainer') ? 'maintainer' : args.includes('--reader') ? 'reader' : 'bot'];
 
   let appId;
