@@ -10,7 +10,7 @@ import { parse } from 'yaml';
 import { RECORDS_LOGIN as APPS_RECORDS_LOGIN, RECORDS_TOKENS, SECRETS } from '../.github/agents/apps.ts';
 import * as policyCopy from '../.github/policy/slack-approved.ts';
 import * as agentsCopy from '../.github/agents/slack-approved.ts';
-import { lessonsAnswered, recordedAnswers } from '../.github/policy/lessons.ts';
+import { lessonPin, lessonsAnswered, recordedAnswers } from '../.github/policy/lessons.ts';
 import { lessonAnswerComment, lessonAnswers, pmReplyComment, slackRejects } from '../.github/agents/slack-pm.ts';
 import { changesComment, changesSentOn, needsChangesPressComment, previewDue, PR_MARK, restartReleasesPulls, slackFixInput } from '../.github/agents/slack-approval.ts';
 import { NO_RECORDS_TOKEN, RECORD_MARKS, isRecord, postRecord, withRecordBy } from '../.github/agents/slack-records.ts';
@@ -26,7 +26,8 @@ const by = (login: string, body: string, created_at = '2026-12-09T12:00:00Z') =>
 
 const approve = policyCopy.approvalRecord({ sha: SHA, name: 'Sam', request: 40 });
 const pmApprove = policyCopy.webPmApprovalRecord({ sha: SHA, name: 'Jag' });
-const lessonApprove = lessonAnswerComment({ batch: BATCH, id: 'L1', answer: 'approve', name: 'Jag' });
+// #1132: an Approve pins its Lesson's title and text (L1 below: "Test first", no text).
+const lessonApprove = lessonAnswerComment({ batch: BATCH, id: 'L1', answer: 'approve', name: 'Jag', pin: lessonPin('Test first', '') });
 const lessonReject = lessonAnswerComment({ batch: BATCH, id: 'L1', answer: 'reject', name: 'Jag' });
 const press = needsChangesPressComment({ pr: 77, sha: SHA, name: 'Sam', escalate: true, open: [77], pm: 'pm' });
 const reply = changesComment({ sha: SHA, name: 'Sam', request: 40, words: 'Make it blue.', escalated: false });

@@ -17,6 +17,7 @@ import { join, resolve } from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { parse } from 'yaml';
 import {
+  LESSON_REPLY,
   LESSONS_ANSWERED_MARK,
   LESSONS_POSTED_MARK,
   PM_ACTION,
@@ -295,16 +296,18 @@ test.describe('weekly Lessons in #web-pm (Pre-settled on #865)', () => {
   test('answers are recorded per Lesson; every Lesson answered says so; a Reject drops', () => {
     const pr = { open: true, lesson: true, batch: '2026-12-08', lessons: lessonsOf(body) };
     const none = new Map();
-    expect(lessonStep({ answer: 'approve', id: 'L1', batch: '2026-12-08', answers: none, pr })).toEqual({ do: 'record', done: false, approved: ['L1'], rejected: [] });
-    const one = lessonAnswers([rec(lessonAnswerComment({ batch: '2026-12-08', id: 'L1', answer: 'approve', name: 'Jagpal' }))], '2026-12-08');
+    // #1132: the Approve button carries the pin of the text it was posted with.
+    const pin = (id: string) => pr.lessons.find((l) => l.id === id)!.pin;
+    expect(lessonStep({ answer: 'approve', id: 'L1', pin: pin('L1'), batch: '2026-12-08', answers: none, pr })).toEqual({ do: 'record', done: false, approved: ['L1'], rejected: [] });
+    const one = lessonAnswers([rec(lessonAnswerComment({ batch: '2026-12-08', id: 'L1', answer: 'approve', name: 'Jagpal', pin: pin('L1') }))], '2026-12-08');
     expect(lessonStep({ answer: 'reject', id: 'L2', batch: '2026-12-08', answers: one, pr })).toEqual({ do: 'record', done: true, approved: ['L1'], rejected: ['L2'] });
-    expect(lessonStep({ answer: 'approve', id: 'L1', batch: '2026-12-08', answers: one, pr }).do).toBe('reply');
+    expect(lessonStep({ answer: 'approve', id: 'L1', pin: pin('L1'), batch: '2026-12-08', answers: one, pr })).toEqual({ do: 'reply', text: LESSON_REPLY.already('L1', 'approve') });
     // A rejected Lesson is already dropped: it can't be approved again.
     const rejected = lessonAnswers([rec(lessonAnswerComment({ batch: '2026-12-08', id: 'L2', answer: 'reject', name: 'Jagpal' }))], '2026-12-08');
-    expect(lessonStep({ answer: 'approve', id: 'L2', batch: '2026-12-08', answers: rejected, pr }).do).toBe('reply');
+    expect(lessonStep({ answer: 'approve', id: 'L2', pin: pin('L2'), batch: '2026-12-08', answers: rejected, pr })).toEqual({ do: 'reply', text: LESSON_REPLY.dropped('L2') });
     // Another batch, a closed pull request or an unknown Lesson records nothing.
-    expect(lessonStep({ answer: 'approve', id: 'L1', batch: '2026-12-01', answers: none, pr }).do).toBe('reply');
-    expect(lessonStep({ answer: 'approve', id: 'L1', batch: '2026-12-08', answers: none, pr: { ...pr, open: false } }).do).toBe('reply');
+    expect(lessonStep({ answer: 'approve', id: 'L1', pin: pin('L1'), batch: '2026-12-01', answers: none, pr }).do).toBe('reply');
+    expect(lessonStep({ answer: 'approve', id: 'L1', pin: pin('L1'), batch: '2026-12-08', answers: none, pr: { ...pr, open: false } }).do).toBe('reply');
     expect(lessonStep({ answer: 'approve', id: 'L9', batch: '2026-12-08', answers: none, pr }).do).toBe('reply');
   });
 
@@ -539,12 +542,15 @@ test.describe('slack-receive.ts in #web-pm (#865)', () => {
     ]);
     const body = prBody({ batch: '2026-12-08', lessons, flagged: [], batchEntries: ['x'], summary: 's', why: 'w', run: 'r' });
     const pull = { number: 90, state: 'open', user: { login: BOT }, head: { ref: 'consolidation-2026-12-08', sha: SHA }, labels: [{ name: 'consolidation' }], body };
-    const r = receive({ user: PM, action: { id: PM_ACTION.lessonApprove, value: lessonValue(90, '2026-12-08', 'L1') } }, [
+    // #1132: the button carries the pin of the text it was posted with.
+    const r = receive({ user: PM, action: { id: PM_ACTION.lessonApprove, value: lessonValue(90, '2026-12-08', 'L1', lessonsOf(body)[0].pin) } }, [
       { match: '/pulls/90', body: pull },
       { match: '/issues/90/comments', body: [] },
     ]);
     expect(r.status, r.out).toBe(0);
     expect(writes(r.calls).map((c) => c.url.replace('https://api.github.com/repos/o/r', ''))).toEqual(['/issues/90/comments']);
+    // #1132: the record pins the text that was approved.
+    expect((JSON.parse(writes(r.calls)[0].body).body as string).split('\n')[0]).toBe(lessonAnswerMark('2026-12-08', 'L1', 'approve', lessonsOf(body)[0].pin));
   });
 });
 

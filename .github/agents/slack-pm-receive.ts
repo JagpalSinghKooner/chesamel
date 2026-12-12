@@ -237,6 +237,7 @@ async function lessonPress(ctx: PmContext, value: string, answer: LessonAnswer):
   const step = lessonStep({
     answer,
     id: v.id,
+    pin: v.pin,
     batch: v.batch,
     answers: lessonAnswers(comments, v.batch),
     pr: pull ? { open: pull.state === 'open', lesson: isLessonPr(pull), batch: batchOf(pull.body), lessons: lessonsOf(pull.body) } : null,
@@ -245,7 +246,8 @@ async function lessonPress(ctx: PmContext, value: string, answer: LessonAnswer):
     await ctx.say(step.text);
     return `#web-pm: ${v.id} on #${v.pr}: nothing recorded (${step.text})`;
   }
-  await postRecord(v.pr, lessonAnswerComment({ batch: v.batch, id: v.id, answer, name: ctx.person.name }), pressOf(ctx.p));
+  // #1132: an Approve's record pins the text it approved (lessonStep checked it is the body's now).
+  await postRecord(v.pr, lessonAnswerComment({ batch: v.batch, id: v.id, answer, name: ctx.person.name, pin: v.pin }), pressOf(ctx.p));
   await ctx.say(answer === 'approve' ? LESSON_REPLY.approved(v.id) : LESSON_REPLY.rejected(v.id));
   // Read again after this record, so a press on another Lesson at the same moment is counted too.
   const now = await all<{ user: { login: string } | null; body: string | null }>(`/issues/${v.pr}/comments`, 1000);
