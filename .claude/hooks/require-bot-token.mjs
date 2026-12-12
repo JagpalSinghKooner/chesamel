@@ -9,12 +9,20 @@
 //     nothing in the command may have emptied it, or the command minted it and
 //     only reaches the write through `&&` after the mint succeeded
 //     (`T=$(node scripts/bot-token.mjs) && [ -n "$T" ] && export GH_TOKEN=$T && gh …`); or
-//   - that one command carries the `PM_ACCOUNT=yes` prefix (only after the
-//     Project Manager said yes in the chat), before or inside `env`
-//     (`PM_ACCOUNT=yes env -u GH_TOKEN gh …` or `env -u GH_TOKEN PM_ACCOUNT=yes gh …`).
-// A `git push` is allowed only to a URL naming its own `x-access-token:` token,
-// or with that one command's `PM_ACCOUNT=yes` prefix (#572): git signs in through
-// the Keychain's stored login, never GH_TOKEN, so a token in the env proves nothing.
+//   - since #1167 (ADR-0019 decision 8), that one command carries the
+//     `PM_ACCOUNT=yes` prefix (only after the Project Manager said yes in the
+//     chat to that pull request at that head) and is the one approval shape:
+//     `gh api --method POST repos/JagpalSinghKooner/chesamel/pulls/<n>/reviews
+//     -f event=APPROVE -f commit_id=<40-hex sha>`, with GH_TOKEN the Project
+//     Manager's review-only token minted by `node scripts/bot-token.mjs
+//     --pm-review` in the same `&&` chain. Every other command under
+//     `PM_ACCOUNT=yes` is refused: merges, `gh pr review`, comments, labels,
+//     settings and pushes. A `--pm-review` token never counts as chesamel-bot's.
+// A `git push` is allowed only to a URL naming its own `x-access-token:` token
+// (#572): git signs in through the Keychain's stored login, never GH_TOKEN, so a
+// token in the env proves nothing. `PM_ACCOUNT=yes` no longer passes a push (#1167).
+// `gh auth token`, and `gh auth status` with `-t`/`--show-token`, print a token
+// and are always refused (#1167).
 // `export GH_TOKEN=$(node scripts/bot-token.mjs)` and the inline
 // `GH_TOKEN=$(node scripts/bot-token.mjs) gh …` never count: a failed mint
 // doesn't stop either. Reads are never refused: only the gh commands in GH_READS
@@ -401,6 +409,8 @@ function parse(toks) {
 // ---------- Judging ----------
 
 const MINT = /^\$\(\s*node\s+(?:\S*\/)?scripts\/bot-token\.mjs(?:\s+--(?:reader|maintainer))?\s*\)$/;
+// The Project Manager's review-only token (#1167): never a chesamel-bot token.
+const PM_MINT = /^\$\(\s*node\s+(?:\S*\/)?scripts\/bot-token\.mjs\s+--pm-review\s*\)$/;
 const VAR_REF = /^\$\{?([A-Za-z_][A-Za-z0-9_]*)\}?$/;
 const ASSIGN = /^([A-Za-z_][A-Za-z0-9_]*)\+?=([\s\S]*)$/;
 
@@ -409,26 +419,40 @@ function valueKind(rawValue) {
   let v = rawValue;
   if (v.length >= 2 && v.startsWith('"') && v.endsWith('"')) v = v.slice(1, -1);
   if (MINT.test(v)) return 'mint';
+  if (PM_MINT.test(v)) return 'pm-mint';
   const ref = VAR_REF.exec(v);
   if (ref) return { ref: ref[1] };
   if (v && !/[$`]/.test(v) && v !== "''" && v !== '""') return 'literal';
   return 'unknown';
 }
 
+// A variable holding the Project Manager's review token (state.pm) is never a
+// chesamel-bot token (#1167), so it guarantees no bot write.
 function guaranteed(kind, state) {
   if (kind === 'literal') return true;
-  if (kind && typeof kind === 'object') return state.nonEmpty.has(kind.ref);
+  if (kind && typeof kind === 'object') return state.nonEmpty.has(kind.ref) && !state.pm.has(kind.ref);
   return false;
 }
 
+/** Whether `kind` is sure to hold a non-empty `--pm-review` token here (#1167). */
+function pmGuaranteed(kind, state) {
+  return Boolean(kind && typeof kind === 'object' && state.nonEmpty.has(kind.ref) && state.pm.has(kind.ref));
+}
+
+/** Copies whether `name` holds the review token from `kind` (#1167). */
+function setPm(next, name, kind, s) {
+  if (kind && typeof kind === 'object' && s.pm.has(kind.ref)) next.pm.add(name);
+  else next.pm.delete(name);
+}
+
 function cloneState(s, status) {
-  return { nonEmpty: new Set(s.nonEmpty), exported: new Set(s.exported), status };
+  return { nonEmpty: new Set(s.nonEmpty), exported: new Set(s.exported), pm: new Set(s.pm), status };
 }
 
 function dedupe(states) {
   const seen = new Map();
   for (const s of states) {
-    const key = `${s.status}|${[...s.nonEmpty].sort()}|${[...s.exported].sort()}`;
+    const key = `${s.status}|${[...s.nonEmpty].sort()}|${[...s.exported].sort()}|${[...s.pm].sort()}`;
     if (!seen.has(key)) seen.set(key, s);
   }
   return [...seen.values()];
@@ -448,7 +472,7 @@ const GH_READS = {
   release: ['view', 'list', 'download'],
   label: ['list'],
   search: '*',
-  auth: ['status', 'token'],
+  auth: ['status'], // `gh auth token` prints a token: always refused (#1167)
   cache: ['list'],
   secret: ['list'],
   gist: ['list', 'view'],
@@ -509,15 +533,53 @@ function gitIsPush(args) {
   return false;
 }
 
+/**
+ * #1167: the one command PM_ACCOUNT=yes may run, an approving review that names
+ * its commit: `gh api --method POST repos/JagpalSinghKooner/chesamel/pulls/<n>/reviews
+ * -f event=APPROVE -f commit_id=<40-hex sha>`, its options in any order, nothing else.
+ */
+export function isPmApproval(argv) {
+  if (argv[0] !== 'api') return false;
+  let method = null;
+  let path = null;
+  const fields = [];
+  for (let i = 1; i < argv.length; i++) {
+    const a = argv[i];
+    if (a === '--method' || a === '-X') { if (method !== null) return false; method = argv[++i]; continue; }
+    const m = /^(?:--method=|-X)(.+)$/.exec(a);
+    if (m) { if (method !== null) return false; method = m[1]; continue; }
+    if (a === '-f' || a === '--raw-field') { fields.push(argv[++i]); continue; }
+    const f = /^(?:--raw-field=|-f)(.+)$/.exec(a);
+    if (f) { fields.push(f[1]); continue; }
+    if (a.startsWith('-') || path !== null) return false;
+    path = a;
+  }
+  return method === 'POST'
+    && /^\/?repos\/JagpalSinghKooner\/chesamel\/pulls\/[1-9]\d*\/reviews$/.test(path ?? '')
+    && fields.length === 2
+    && fields.includes('event=APPROVE')
+    && fields.some((x) => /^commit_id=[0-9a-f]{40}$/.test(x ?? ''));
+}
+
+/** #1167: `gh auth token`, and `gh auth status -t`/`--show-token`, print a token. */
+function printsToken(argv) {
+  const i = argv.findIndex((a) => !a.startsWith('-'));
+  if (argv[i] !== 'auth') return false;
+  const sub = argv.slice(i + 1).find((a) => !a.startsWith('-'));
+  if (sub === 'token') return true;
+  return sub === 'status' && argv.some((a) => a === '-t' || a === '--show-token');
+}
+
 const WRAPPERS = new Set(['command', 'builtin', 'exec', 'nohup', 'time', 'sudo', 'nice', 'noglob', 'caffeinate']);
 const SHELLS = new Set(['bash', 'sh', 'zsh']);
 const base = (w) => w.split('/').pop();
 
-const tokenOk = (s) => s.nonEmpty.has('GH_TOKEN') && s.exported.has('GH_TOKEN');
+// A --pm-review token in GH_TOKEN is never chesamel-bot's (#1167).
+const tokenOk = (s) => s.nonEmpty.has('GH_TOKEN') && s.exported.has('GH_TOKEN') && !s.pm.has('GH_TOKEN');
 
 export function judge(command, env = {}) {
   const refused = [];
-  const initial = { nonEmpty: new Set(), exported: new Set(), status: null };
+  const initial = { nonEmpty: new Set(), exported: new Set(), pm: new Set(), status: null };
   if ('GH_TOKEN' in env && env.GH_TOKEN !== undefined) initial.exported.add('GH_TOKEN');
   if (env.GH_TOKEN) initial.nonEmpty.add('GH_TOKEN');
 
@@ -574,6 +636,7 @@ export function judge(command, env = {}) {
     return dedupe(states.map((s) => ({
       nonEmpty: new Set([...s.nonEmpty].filter((v) => s.exported.has(v))),
       exported: new Set(s.exported),
+      pm: new Set([...s.pm].filter((v) => s.exported.has(v))),
       status: null,
     })));
   }
@@ -581,8 +644,14 @@ export function judge(command, env = {}) {
   const pmAccount = (prefix) => prefix.PM_ACCOUNT?.text === 'yes';
 
   // cleared: `env -u GH_TOKEN` or `env -i` took the token away from this one command.
-  function checkWrite(label, prefix, states, cleared) {
-    if (pmAccount(prefix)) return;
+  function checkWrite(label, prefix, states, cleared, argv) {
+    if (pmAccount(prefix)) {
+      // #1167: only the one approval shape, on the review token minted in this chain.
+      const kind = prefix.GH_TOKEN ? valueKind(prefix.GH_TOKEN.raw) : { ref: 'GH_TOKEN' };
+      const token = !cleared && states.every((s) => pmGuaranteed(kind, s) && (prefix.GH_TOKEN || s.exported.has('GH_TOKEN')));
+      if (!(isPmApproval(argv) && token)) refused.push(`PM_ACCOUNT=yes ${label}`);
+      return;
+    }
     const kind = prefix.GH_TOKEN ? valueKind(prefix.GH_TOKEN.raw) : null;
     const bad = kind ? states.some((s) => !guaranteed(kind, s)) : cleared || states.some((s) => !tokenOk(s));
     if (bad) refused.push(label.length > 60 ? `${label.slice(0, 57)}...` : label);
@@ -615,10 +684,13 @@ export function judge(command, env = {}) {
         const bad = cloneState(s, 'fail');
         for (const [name, v] of assigns) {
           const kind = valueKind(v.raw);
-          if (kind === 'mint' || guaranteed(kind, s)) good.nonEmpty.add(name);
+          if (kind === 'mint' || kind === 'pm-mint' || guaranteed(kind, s) || pmGuaranteed(kind, s)) good.nonEmpty.add(name);
           else good.nonEmpty.delete(name);
-          if (guaranteed(kind, s)) bad.nonEmpty.add(name);
+          if (guaranteed(kind, s) || pmGuaranteed(kind, s)) bad.nonEmpty.add(name);
           else bad.nonEmpty.delete(name);
+          if (kind === 'pm-mint') good.pm.add(name);
+          else setPm(good, name, kind, s);
+          setPm(bad, name, kind, s);
         }
         ok.push(good);
         if (hasSubst) fail.push(bad);
@@ -670,8 +742,10 @@ export function judge(command, env = {}) {
         for (const w of rest.slice(1)) {
           const m = ASSIGN.exec(w.raw);
           if (m) {
-            if (guaranteed(valueKind(m[2]), s)) next.nonEmpty.add(m[1]);
+            const kind = valueKind(m[2]);
+            if (guaranteed(kind, s) || pmGuaranteed(kind, s)) next.nonEmpty.add(m[1]);
             else next.nonEmpty.delete(m[1]); // export hides a failed $(…)
+            setPm(next, m[1], kind, s);
             next.exported.add(m[1]);
           } else if (!w.text.startsWith('-')) next.exported.add(w.text);
         }
@@ -681,7 +755,7 @@ export function judge(command, env = {}) {
     if (name === 'unset') {
       return dedupe(states.map((s) => {
         const next = cloneState(s, 'ok');
-        for (const a of argv) { next.nonEmpty.delete(a); next.exported.delete(a); }
+        for (const a of argv) { next.nonEmpty.delete(a); next.exported.delete(a); next.pm.delete(a); }
         return next;
       }));
     }
@@ -709,8 +783,10 @@ export function judge(command, env = {}) {
       if (k !== -1 && argv[k + 1] !== undefined) {
         const child = childStates(states).map((s) => {
           for (const [n, v] of Object.entries(prefix)) {
-            if (guaranteed(valueKind(v.raw), s)) s.nonEmpty.add(n);
+            const kind = valueKind(v.raw);
+            if (guaranteed(kind, s) || pmGuaranteed(kind, s)) s.nonEmpty.add(n);
             else s.nonEmpty.delete(n);
+            setPm(s, n, kind, s);
             s.exported.add(n);
           }
           return s;
@@ -719,10 +795,11 @@ export function judge(command, env = {}) {
       }
       return both(states);
     }
-    if (name === 'gh' && ghIsWrite(argv)) checkWrite(`gh ${argv.slice(0, 2).join(' ')}`, prefix, states, cleared);
-    // Every push names its token in the URL, or is marked as the Project Manager's (#572).
-    if (name === 'git' && gitIsPush(argv) && !argv.some((a) => a.includes('x-access-token:')) && !pmAccount(prefix)) {
-      refused.push('git push');
+    if (name === 'gh' && printsToken(argv)) refused.push(`gh auth ${argv[1] ?? ''}`.trim());
+    else if (name === 'gh' && ghIsWrite(argv)) checkWrite(`gh ${argv.slice(0, 2).join(' ')}`, prefix, states, cleared, argv);
+    // Every push names its token in the URL (#572); PM_ACCOUNT=yes no longer passes one (#1167).
+    if (name === 'git' && gitIsPush(argv) && !argv.some((a) => a.includes('x-access-token:'))) {
+      refused.push(pmAccount(prefix) ? 'PM_ACCOUNT=yes git push' : 'git push');
     }
     return both(states);
   }
@@ -737,12 +814,18 @@ export function judge(command, env = {}) {
   return [...new Set(refused)];
 }
 
-const PM_LINE = `To act from the Project Manager's own account on purpose, prefix that one command with PM_ACCOUNT=yes (for example PM_ACCOUNT=yes env -u GH_TOKEN gh pr review <n> --approve), only after the Project Manager said yes in this chat.`;
+const PM_LINE = `PM_ACCOUNT=yes passes one command only (#1167): the Project Manager's approval of a pull request they named in this chat, at the head shown to them, on their review token:
+  T=$(node scripts/bot-token.mjs --pm-review) && [ -n "$T" ] && PM_ACCOUNT=yes GH_TOKEN=$T gh api --method POST repos/JagpalSinghKooner/chesamel/pulls/<n>/reviews -f event=APPROVE -f commit_id=<40-hex sha>
+Then post a chesamel-bot note on the pull request: "Approved as the Project Manager after their yes in chat, head <sha>". Never merge as them; auto-merge merges. Away from the laptop, their #web-pm Approve does the same job.`;
 
 function message(refused) {
   const pushes = refused.filter((r) => r === 'git push');
-  const writes = refused.filter((r) => r !== 'git push');
+  const prints = refused.filter((r) => r.startsWith('gh auth'));
+  const writes = refused.filter((r) => r !== 'git push' && !r.startsWith('gh auth'));
   const parts = [];
+  if (prints.length) {
+    parts.push(`Blocked (#1167): ${prints.map((r) => `\`${r}\``).join(', ')} prints a GitHub token, the Project Manager's own login's. Never print or copy it.`);
+  }
   if (writes.length) {
     parts.push(`Blocked (#446): ${writes.map((r) => `\`${r}\``).join(', ')} writes to GitHub, but no chesamel-bot token is sure to be set when it runs, so gh would fall back to the Project Manager's own login.
 

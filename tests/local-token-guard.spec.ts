@@ -82,7 +82,7 @@ test.describe('the hook lets the normal workflows through', () => {
     ['a gh api GET with -X GET and a field', 'gh api -X GET search/issues -f q=repo:JagpalSinghKooner/chesamel'],
     ['a GraphQL query', `gh api graphql -f query='query { viewer { login } }'`],
     ['a reader-token read', 'GH_TOKEN=$(node scripts/bot-token.mjs --reader) gh pr list --label claimed'],
-    ['PM_ACCOUNT=yes on the write itself', 'PM_ACCOUNT=yes gh issue comment 3 --body hi'],
+    ['PM_ACCOUNT=yes on the one approval shape (#1167)', 'T=$(node scripts/bot-token.mjs --pm-review) && [ -n "$T" ] && PM_ACCOUNT=yes GH_TOKEN=$T gh api --method POST repos/JagpalSinghKooner/chesamel/pulls/571/reviews -f event=APPROVE -f commit_id=a52eaff2e3af27eb807b4c005132533b57b97367'],
     ['a push naming its token in the URL', 'T=$(node scripts/bot-token.mjs --maintainer) && git push "https://x-access-token:${T}@github.com/JagpalSinghKooner/chesamel.git" HEAD:refs/heads/446-x'],
     ['text that only mentions gh', `echo 'gh pr create' && cat > /dev/null <<'EOF'\ngh issue close 1\ngit push\nEOF`],
     ['git commands other than push', 'git status && git commit -m "x" && git fetch origin'],
@@ -173,8 +173,8 @@ test.describe('every git push names its token in the URL, or is marked PM_ACCOUN
     test(`an x-access-token push or a PM_ACCOUNT=yes push is allowed ${when}`, () => {
       for (const command of [
         'T=$(node scripts/bot-token.mjs) && [ -n "$T" ] && git push "https://x-access-token:$T@github.com/JagpalSinghKooner/chesamel.git" HEAD:refs/heads/446-x',
-        'PM_ACCOUNT=yes git push origin HEAD',
-        'PM_ACCOUNT=yes git push origin --delete 446-token-mint-guard',
+        'T=$(node scripts/bot-token.mjs --maintainer) && [ -n "$T" ] && git push "https://x-access-token:$T@github.com/JagpalSinghKooner/chesamel.git" HEAD:refs/heads/446-x',
+        'T=$(node scripts/bot-token.mjs) && [ -n "$T" ] && git push "https://x-access-token:$T@github.com/JagpalSinghKooner/chesamel.git" --delete refs/heads/446-token-mint-guard',
       ]) {
         const r = hook(command, token);
         expect(r.code, `${command}\n${r.stderr}`).toBe(0);
@@ -183,11 +183,11 @@ test.describe('every git push names its token in the URL, or is marked PM_ACCOUN
 
     test(`the Project Manager's approval and merge forms are allowed ${when}`, () => {
       for (const command of [
-        'PM_ACCOUNT=yes env -u GH_TOKEN gh pr review 571 --approve',
-        'PM_ACCOUNT=yes env -u GH_TOKEN gh pr merge 571 --squash --match-head-commit a52eaff2e3af27eb807b4c005132533b57b97367',
-        'env -u GH_TOKEN PM_ACCOUNT=yes gh pr review 571 --approve',
-        'env -u GH_TOKEN PM_ACCOUNT=yes gh pr merge 571 --squash --match-head-commit a52eaff2e3af27eb807b4c005132533b57b97367',
-        'PM_ACCOUNT=yes gh pr review 571 --approve',
+        'T=$(node scripts/bot-token.mjs --pm-review) && [ -n "$T" ] && PM_ACCOUNT=yes GH_TOKEN=$T gh api --method POST repos/JagpalSinghKooner/chesamel/pulls/571/reviews -f event=APPROVE -f commit_id=a52eaff2e3af27eb807b4c005132533b57b97367',
+        'T=$(node scripts/bot-token.mjs --pm-review) && [ -n "$T" ] && export GH_TOKEN=$T && PM_ACCOUNT=yes gh api --method POST repos/JagpalSinghKooner/chesamel/pulls/571/reviews -f event=APPROVE -f commit_id=a52eaff2e3af27eb807b4c005132533b57b97367',
+        'T=$(node scripts/bot-token.mjs --pm-review) && [ -n "$T" ] && PM_ACCOUNT=yes GH_TOKEN=$T gh api -X POST repos/JagpalSinghKooner/chesamel/pulls/571/reviews -f commit_id=a52eaff2e3af27eb807b4c005132533b57b97367 -f event=APPROVE',
+        'T=$(node scripts/bot-token.mjs --pm-review) && [ -n "$T" ] && GH_TOKEN=$T PM_ACCOUNT=yes gh api --method=POST /repos/JagpalSinghKooner/chesamel/pulls/571/reviews --raw-field event=APPROVE --raw-field commit_id=a52eaff2e3af27eb807b4c005132533b57b97367',
+        'T=$(node scripts/bot-token.mjs --pm-review) && [ -n "$T" ] && PM_ACCOUNT=yes env GH_TOKEN=$T gh api --method POST repos/JagpalSinghKooner/chesamel/pulls/571/reviews -f event=APPROVE -f commit_id=a52eaff2e3af27eb807b4c005132533b57b97367',
       ]) {
         const r = hook(command, token);
         expect(r.code, `${command}\n${r.stderr}`).toBe(0);
@@ -217,7 +217,7 @@ test.describe('every git push names its token in the URL, or is marked PM_ACCOUN
     ]) {
       expect(hook(command, 'ghs_abc').code, command).toBe(2);
     }
-    expect(hook('PM_ACCOUNT=yes env -i PATH=/usr/bin gh issue comment 3 --body hi', 'ghs_abc').code).toBe(0);
+    expect(hook('PM_ACCOUNT=yes env -i PATH=/usr/bin gh issue comment 3 --body hi', 'ghs_abc').code).toBe(2);
     expect(hook('env -u GH_TOKEN gh pr view 571', 'ghs_abc').code).toBe(0);
   });
 });
@@ -397,7 +397,7 @@ test.describe('only known gh reads run without a token (#588)', () => {
     'gh workflow view x.yml', 'gh workflow list',
     'gh repo view', 'gh repo list', 'gh repo clone o/r',
     'gh release view v1', 'gh release list', 'gh release download v1',
-    'gh label list', 'gh search issues x', 'gh search prs x', 'gh auth status', 'gh auth token',
+    'gh label list', 'gh search issues x', 'gh search prs x', 'gh auth status',
     'gh cache list', 'gh secret list', 'gh gist list', 'gh gist view 1', 'gh ruleset list', 'gh ruleset view 1',
     'gh variable list', 'gh variable get X',
   ];
@@ -438,6 +438,6 @@ test.describe('only known gh reads run without a token (#588)', () => {
     expect(hook('gh pr create --help').code).toBe(0);
   });
   test('PM_ACCOUNT=yes still passes an unlisted write', () => {
-    expect(hook('PM_ACCOUNT=yes env -u GH_TOKEN gh pr revert 1').code).toBe(0);
+    expect(hook('PM_ACCOUNT=yes env -u GH_TOKEN gh pr revert 1').code).toBe(2);
   });
 });
