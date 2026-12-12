@@ -32,7 +32,12 @@ name: Harness Developer
 # Modes: `build` a ticket; `rebase` merges main into a conflicted pull request
 # (Q7, Q9: no force-push); `fix` works an `Agent review` send-back, a red
 # required check, or the Project Manager's restart after `needs-human` (#24);
-# `canary` (#1289) is role-developer.yml's canary, kept here as this is its copy.
+# `canary` (#1289) is role-developer.yml's canary, kept here as this is its copy;
+# `undo` (#1293, ADR-0020 decision 5) runs no model: started by the `slack`
+# job on the Project Manager's Undo press on a breaker's #web-pm item, its work
+# job runs `git revert` of the named merge (agent-undo-revert.ts) and the push
+# job pushes and opens it, or on a conflict pushes nothing and tells the
+# thread and the breaker issue (agent-undo-tell.ts).
 
 run-name: "Harness Developer: ${{ inputs.mode }} #${{ inputs.ticket }}"
 
@@ -47,7 +52,7 @@ on:
         description: What to do
         required: false
         type: choice
-        options: [build, rebase, fix, canary]
+        options: [build, rebase, fix, canary, undo]
         default: build
       waits:
         description: Waits for the Claude usage limit before this run (#322, set by usage-limit-wait.yml)
@@ -111,6 +116,7 @@ jobs:
           exit 1
 
       - name: The model is set
+        if: inputs.mode != 'undo'
         env:
           MODEL: ${{ vars.AGENT_MODEL }}
         run: '[ -n "$MODEL" ] || { echo "::error::The repository variable AGENT_MODEL is not set (#17 Q5, Q15)"; exit 1; }'
@@ -135,7 +141,7 @@ jobs:
           [ -n "$TICKET" ] || { echo "::error::Mode $MODE needs a ticket"; exit 1; }
           branches=$(git ls-remote --heads origin | sed 's#.*refs/heads/##' | grep -E "^${TICKET}-" | paste -sd, - || true)
           pr=$(gh pr list --state open --limit 200 --json number,headRefName,headRefOid --jq "[.[] | select(.headRefName | startswith(\"${TICKET}-\"))][0] // empty")
-          if [ "$MODE" = build ]; then
+          if [ "$MODE" = build ] || [ "$MODE" = undo ]; then
             if [ -n "$branches" ] || [ -n "$pr" ]; then
               echo "skipped=a pull request or branch already exists (${branches:-none})" >> "$GITHUB_OUTPUT"
               echo "::notice::#$TICKET already has work: ${branches:-} ${pr:-}"
@@ -154,13 +160,13 @@ jobs:
           cache: npm
 
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
-        if: steps.guard.outputs.skipped == ''
+        if: steps.guard.outputs.skipped == '' && inputs.mode != 'undo'
         with:
           python-version: '3.13'
 
       # #1161 (ADR-0019 decision 4): no package's install scripts run.
       - name: Install
-        if: steps.guard.outputs.skipped == ''
+        if: steps.guard.outputs.skipped == '' && inputs.mode != 'undo'
         run: |
           npm ci --ignore-scripts
           npx playwright install --with-deps chromium
@@ -177,7 +183,7 @@ jobs:
       # it, and only their comments. The model is told to read nothing else.
       - name: Write the context file
         id: context
-        if: steps.guard.outputs.skipped == '' && inputs.mode != 'canary'
+        if: steps.guard.outputs.skipped == '' && inputs.mode != 'canary' && inputs.mode != 'undo'
         env:
           GITHUB_TOKEN: ${{ github.token }}
           TICKET: ${{ inputs.ticket }}
@@ -199,9 +205,21 @@ jobs:
           cp .github/agents/canary-builder.md .site-agent/context.md
           echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
 
+      # #1293: an undo runs no model. The revert, from main's checkout with the
+      # job's read-only token: it checks the ticket is chesamel-records' agent
+      # undo and the press record is there, runs `git revert` on its branch
+      # and leaves the pull request's files (or a conflict's) in .site-agent/.
+      - name: Revert the merge, no model (#1293)
+        id: revert
+        if: steps.guard.outputs.skipped == '' && inputs.mode == 'undo'
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          TICKET: ${{ inputs.ticket }}
+        run: node .github/agents/agent-undo-revert.ts
+
       - name: Allowed commands
         id: tools
-        if: steps.guard.outputs.skipped == ''
+        if: steps.guard.outputs.skipped == '' && inputs.mode != 'undo'
         env:
           TICKET: ${{ inputs.ticket }}
           MODE: ${{ inputs.mode }}
@@ -209,14 +227,15 @@ jobs:
         run: node .github/agents/tools.ts
 
       - id: model_started
-        if: steps.guard.outputs.skipped == ''
+        if: steps.guard.outputs.skipped == '' && inputs.mode != 'undo'
         run: echo "at=$(date +%s)" >> "$GITHUB_OUTPUT"
 
       # #1161: no GH_TOKEN, and the job's read-only token for the action.
       # #1289: a canary's caps are 20 turns and 10 minutes.
+      # #1293: never for an undo.
       - name: Harness Developer
         id: claude
-        if: steps.guard.outputs.skipped == ''
+        if: steps.guard.outputs.skipped == '' && inputs.mode != 'undo'
         timeout-minutes: ${{ inputs.mode == 'canary' && 10 || 120 }}
         uses: anthropics/claude-code-action@d305b0f28abc435c6c13fb5a49abec683fbfc74f # v1.0.296
         with:
@@ -259,7 +278,7 @@ jobs:
       # main's copy of the script, from its own checkout: the working tree is
       # now the agent's branch. It never fails the job.
       - name: main's run-summary script
-        if: always() && steps.claude.outputs.execution_file != ''
+        if: always() && (steps.claude.outputs.execution_file != '' || steps.revert.outcome == 'success')
         continue-on-error: true
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -280,9 +299,10 @@ jobs:
       # #1161: the model's new commits leave the job as a bundle, with the
       # files it left for the push job (OUTBOX in builder-push-rules.ts).
       # main's copy of the script, as the run summary's.
+      # #1293: an undo's revert is bundled as a build's commits (builder-push.ts pushMode()).
       - name: Bundle the branch
         id: bundle
-        if: steps.claude.outcome == 'success' && inputs.mode != 'canary'
+        if: (steps.claude.outcome == 'success' || steps.revert.outcome == 'success') && inputs.mode != 'canary'
         env:
           TICKET: ${{ inputs.ticket }}
           MODE: ${{ inputs.mode }}
@@ -299,6 +319,7 @@ jobs:
             .site-agent/pr.md
             .site-agent/stop.txt
             .site-agent/comment.md
+            .site-agent/undo.json
             .site-agent/screenshots/
           retention-days: 1
           include-hidden-files: true
@@ -433,6 +454,19 @@ jobs:
           PUSHED: ${{ steps.push.outputs.pushed }}
           DIR: ${{ runner.temp }}/builder-push
         run: node .github/agents/builder-push.ts outbox
+
+      # #1293: an undo tells the breaker item's thread in #web-pm what came of
+      # it: its pull request, or on a conflict the files (and the breaker issue
+      # gets a comment, the undo ticket closes). A Slack error is a warning.
+      - name: Tell the Undo's thread (#1293)
+        if: inputs.mode == 'undo' && steps.outbox.outcome == 'success'
+        env:
+          GITHUB_TOKEN: ${{ steps.token.outputs.token }}
+          TICKET: ${{ inputs.ticket }}
+          BRANCH: ${{ needs.work.outputs.branch }}
+          DIR: ${{ runner.temp }}/builder-push
+          SLACK_BOT_TOKEN: ${{ secrets.SLACK_BOT_TOKEN }}
+        run: node .github/agents/agent-undo-tell.ts
 
       # #653: chesamel-maintainer's token (Workflows write) turns on auto-merge,
       # so the Project Manager's approval alone merges it. Never for a `cron:`

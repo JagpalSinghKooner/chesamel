@@ -56,7 +56,16 @@ test('role-harness-developer.yml is role-developer.yml with the Role swapped, it
       .replace(/\n {2}# The push job \(#1161[\s\S]*?\n {2}# end push job/, '')
       // The Developer's auto-merge step, which the Harness Developer drops.
       .replace(/\n {6}# #24 item 6:[\s\S]*?(?=\n {6}- name: API budget at the end)/, '')
+      // #1293: the Harness Developer's own no-model `undo` mode (tests/site-agents-agent-undo.spec.ts): its revert step, and what skips the model for it.
+      .replace(/\n {6}# #1293: an undo runs no model[\s\S]*?(?=\n {6}- name: Allowed commands)/, '')
+      .replace(/\n {8}if: inputs\.mode != 'undo'(?=\n)/g, '')
+      .replaceAll(" && inputs.mode != 'undo'", '')
+      .replace('options: [build, rebase, fix, canary, undo]', 'options: [build, rebase, fix, canary]')
+      .replace(' || [ "$MODE" = undo ]', '')
+      .replace("(steps.claude.outputs.execution_file != '' || steps.revert.outcome == 'success')", "steps.claude.outputs.execution_file != ''")
+      .replace("(steps.claude.outcome == 'success' || steps.revert.outcome == 'success')", "steps.claude.outcome == 'success'")
       .split('\n')
+      .filter((l) => !/#1293/.test(l) && l !== '            .site-agent/undo.json')
       // #969: each Role installs its own plugin.
       .filter((l) => !/^\s+ROLE: (developer|harness-developer)$/.test(l) && !/^\s+- name: (Developer|Harness Developer)$/.test(l) && !/^ {10}plugins: (developer|harness-developer)@mattpocock-copy$/.test(l))
       .join('\n');

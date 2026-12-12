@@ -54,7 +54,11 @@ name: Site Agents dispatcher
 #   (chesamel-bot's token); a request's second Needs changes adds
 #   `needs-human` to it and its open pull requests instead. The `event`
 #   job turns kind `slack-check` (review.yml's verdict, after a green review of
-#   a Slack request's pull request) into the Coordinator's `pr-check`. The other jobs never run on
+#   a Slack request's pull request) into the Coordinator's `pr-check`. Since
+#   #1293 the Project Manager's Undo on a breaker's #web-pm message opens an
+#   undo ticket as chesamel-records and starts role-harness-developer.yml in
+#   mode `undo` (the job's own token), which reverts with no model and checks
+#   that ticket and its press record itself. The other jobs never run on
 #   anything chesamel-slack sends, whatever its payload's actor says, so the
 #   Worker's key can start nothing else, but the health check below.
 # - slack-due (#923, ADR-0016 decision 22, Q3 on #18): on every other
@@ -387,7 +391,7 @@ jobs:
     timeout-minutes: 70 # #485: github.ts waits out GitHub's API limit
     environment: agents
     permissions:
-      actions: write # #950: an Approve in Slack runs the Policy check again (policy.yml, JOB_TOKEN)
+      actions: write # #950: an Approve in Slack runs the Policy check again (policy.yml, JOB_TOKEN); #1293: Undo on a breaker starts role-harness-developer.yml in mode undo
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:

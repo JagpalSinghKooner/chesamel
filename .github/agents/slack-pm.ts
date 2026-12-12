@@ -18,8 +18,9 @@
 //   live             slack-live.ts, a Slack request's change     Undo (#970, slack-undo.ts)
 //                    once production passed on it
 //   (relay alert)    the Worker itself (worker/src/relay.ts)     none
-//   (breaker)        dispatcher.yml canary-watch (#1290), once,  none; "resume" closes it
-//                    a plain message (canary-hold.ts breakerText)
+//   (breaker)        dispatcher.yml canary-watch (#1290), once,  Undo (#1293, agent-undo.ts), when
+//                    a message with no metadata (canary-hold.ts  the merge names a pull request;
+//                    breakerText, agent-undo.ts breakerMessage)  "resume" closes it
 //
 // Each item carries Slack message metadata (PM_EVENT_TYPE: its kind and
 // number), which the `slack` job reads back from the thread's first message
@@ -77,6 +78,8 @@ export const PM_ACTION = {
   skillsSkip: 'web_pm_skills_skip',
   /** #970: Undo on an "It's live" item, valued `<pull request>:<merge sha>` (approveValue()). */
   undo: 'web_pm_undo',
+  /** #1293: Undo on a breaker's message, valued `<pull request>:<merge sha>:<breaker issue>` (agent-undo.ts). */
+  agentUndo: 'web_pm_agent_undo',
 } as const;
 
 /** The #web-pm channel, from channels.json (kind `project-manager`), or null. */

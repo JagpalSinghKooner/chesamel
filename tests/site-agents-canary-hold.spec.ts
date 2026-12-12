@@ -377,7 +377,11 @@ test.describe('canary-watch.ts', () => {
     const opened = JSON.parse(r.calls.find((c) => c.path === '/issues' && c.method === 'POST')!.body);
     expect(opened.labels).toEqual([BREAKER, NEEDS_HUMAN]);
     expect(opened.body.split('\n')[0]).toBe(breakerMark(M));
-    expect(JSON.parse(r.calls.find((c) => c.path.endsWith('chat.postMessage'))!.body).channel).toBe('C0CQ4R2MXMZ');
+    const slack = JSON.parse(r.calls.find((c) => c.path.endsWith('chat.postMessage'))!.body);
+    expect(slack.channel).toBe('C0CQ4R2MXMZ');
+    // #1293: one Undo for the merge's pull request, valued <pull request>:<merge commit>:<breaker issue>.
+    const undo = [...slack.blocks, ...slack.attachments.flatMap((a: { blocks: unknown[] }) => a.blocks)].flatMap((b: { elements?: { action_id: string; value: string }[] }) => b.elements ?? []);
+    expect(undo).toEqual([expect.objectContaining({ action_id: 'web_pm_agent_undo', value: `1300:${M}:50` })]);
   });
 
   test('a canary with no result 30 minutes after the merge does the same', () => {
