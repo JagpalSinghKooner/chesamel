@@ -177,7 +177,8 @@ test.describe('every record names its run and its press (#1179)', () => {
   test('every postRecord call passes the press it records', () => {
     const sources = ['.github/agents/slack-receive.ts', '.github/agents/slack-pm-receive.ts'].map((f) => readFileSync(f, 'utf8')).join('\n');
     const calls = [...sources.matchAll(/await postRecord\(.*\);$/gm)].map((m) => m[0]);
-    expect(calls).toHaveLength(6);
+    // #1240: the seventh, the Project Manager's #web-pm reply on a ticket (pmReplyComment).
+    expect(calls).toHaveLength(7);
     for (const c of calls) expect(c, c).toMatch(/, (press|pressOf\(ctx\.p\)|pressOf\(p\)|step\.press)\);$/);
   });
 });

@@ -8,7 +8,7 @@
 import { readFileSync } from 'node:fs';
 import { writeContext } from './context-parts.ts';
 import { PR_SHAPE_CARD } from './context-rules.ts';
-import { BOT, PROJECT_MANAGER, isTrusted, isTrustedTicket, roleOf } from './engine.ts';
+import { BOT, PROJECT_MANAGER, isTrustedComment, isTrustedTicket, roleOf } from './engine.ts';
 import { HttpError, all, api, type Issue } from './github.ts';
 import { unsourcedSection } from './review-rules.ts';
 import { requiredStepsSection } from './required-steps.ts';
@@ -48,7 +48,8 @@ if (ticket) {
   // #1248: an undo ticket chesamel-records opened counts as trusted too (isTrustedTicket()).
   const trusted = isTrustedTicket({ author, body: issue.body });
   if (trusted) ticketRole = roleOf(issue.labels.map((l) => l.name));
-  const comments = (await all<{ user: { login: string } | null; created_at: string; body: string }>(`/issues/${ticket}/comments`, 1000)).filter((c) => isTrusted(c.user?.login));
+  // #1240: and chesamel-records' copy of the Project Manager's #web-pm reply (isTrustedComment()).
+  const comments = (await all<{ user: { login: string } | null; created_at: string; body: string }>(`/issues/${ticket}/comments`, 1000)).filter(isTrustedComment);
   ticketPart = trusted
     ? [
         `## Ticket #${ticket}: ${issue.title}`,

@@ -11,6 +11,7 @@ import { JOBS } from '../.github/agents/apps.ts';
 import {
   PAUSED_AUTO_MERGE,
   freezePlan,
+  needsResumeRecord,
   notRearmedMessage,
   pauseStep,
   putBackComment,
@@ -19,6 +20,7 @@ import {
   resumedMessage,
   type PausePull,
 } from '../.github/agents/pause-rules.ts';
+import { pmPressRecord } from '../.github/agents/slack-pm-close-pause.ts';
 
 // #1165 (ADR-0019 decision 9, finding H4 on #1134): pause is a freeze. While
 // an open issue carries `paused`, the `Policy check` holds every pull request
@@ -109,9 +111,23 @@ test.describe('only the Project Manager resumes (#1165)', () => {
     expect(pauseStep(event('closed', PM, { state: 'closed', labels: ['paused'] }))).toEqual({ do: 'resume', issue: 40, how: 'close', who: PM });
   });
 
-  test("chesamel-bot's close is the #web-pm resume until #1240; anyone else's close is put back", () => {
-    expect(pauseStep(event('closed', BOT, { state: 'closed', labels: ['paused'] }))).toEqual({ do: 'resume', issue: 40, how: 'close', who: BOT });
-    expect(pauseStep(event('closed', 'chesamel-ops[bot]', { state: 'closed', labels: ['paused'] }))).toEqual({ do: 'put-back', issue: 40, how: 'close', who: 'chesamel-ops[bot]' });
+  test("chesamel-bot's close resumes only with chesamel-records' record of the press (#1240); anyone else's close is put back", () => {
+    const closed = event('closed', BOT, { state: 'closed', labels: ['paused'] });
+    expect(needsResumeRecord(closed)).toBe(true);
+    // The record read and found: the #web-pm resume.
+    expect(pauseStep(closed, null)).toEqual({ do: 'resume', issue: 40, how: 'close', who: BOT });
+    // No record, or one not read: put back, saying why.
+    expect(pauseStep(closed, '#40 has no record')).toEqual({ do: 'put-back', issue: 40, how: 'close', who: BOT, why: '#40 has no record' });
+    expect(pauseStep(closed)).toMatchObject({ do: 'put-back', how: 'close', who: BOT, why: expect.stringContaining("wasn't read") });
+    expect(pauseStep(event('closed', 'chesamel-ops[bot]', { state: 'closed', labels: ['paused'] }), null)).toEqual({ do: 'put-back', issue: 40, how: 'close', who: 'chesamel-ops[bot]' });
+    // A record never lets chesamel-bot unlabel, and only chesamel-bot's close is read for one.
+    expect(pauseStep(event('unlabeled', BOT, { label: 'paused' }), null)).toMatchObject({ do: 'put-back', how: 'unlabel' });
+    expect(needsResumeRecord(event('closed', PM, { state: 'closed', labels: ['paused'] }))).toBe(false);
+    expect(needsResumeRecord(event('closed', BOT, { state: 'closed', labels: ['bug'] }))).toBe(false);
+    const why = putBackMessage({ issue: 40, how: 'close', who: BOT, repo: 'o/r', run: 'https://run', why: '#40 has no record' });
+    expect(why).toContain('#40 has no record');
+    expect(why).toContain('Resume on GitHub instead');
+    expect(putBackComment({ how: 'close', who: BOT, why: '#40 has no record' })).toContain('#40 has no record');
   });
 
   test('pausing, and events that never paused, are told apart', () => {
@@ -228,6 +244,48 @@ test.describe('pause-run.ts (#1165)', () => {
     const [text] = slackTexts(r.calls);
     expect(text).toMatch(/^Resumed: JagpalSinghKooner took/);
     expect(text).toContain('actions/runs/5');
+  });
+
+  // #1240: chesamel-bot's close of a paused issue (the slack job's "resume" in #web-pm).
+  const RECORDS = 'chesamel-records[bot]';
+  const botClose = { action: 'closed', sender: { login: BOT }, issue: { number: 40, state: 'closed', labels: [{ name: 'paused' }], created_at: '2026-12-10T08:00:00Z' } };
+  const paused = { event: 'labeled', label: { name: 'paused' }, actor: { login: BOT }, created_at: '2026-12-10T08:00:00Z' };
+  const reopened = { event: 'reopened', actor: { login: BOT }, created_at: '2026-12-10T11:00:00Z' };
+  const resumeRecord = (login: string, at: string) => ({ user: { login }, created_at: at, body: `${pmPressRecord({ press: 'resume', issue: 40, name: 'Jagpal' })}\n\n<!-- slack-record-by: run https://github.com/o/r/actions/runs/1 user U0PM action none -->` });
+  const closeRoutes = (events: unknown[], comments: unknown[]) => [
+    { match: '/issues/40/events', body: events },
+    { match: '/issues/40/comments', body: comments },
+  ];
+  const path = (c: Call) => `${c.method} ${c.url.replace('https://api.github.com/repos/o/r', '').split('?')[0]}`;
+
+  test("guard (#1240): chesamel-bot's close with chesamel-records' resume record, newer than the pause, resumes", () => {
+    const r = runPause({ MODE: 'guard' }, closeRoutes([paused], [resumeRecord(RECORDS, '2026-12-10T10:00:00Z')]), botClose);
+    expect(r.status, r.out).toBe(0);
+    expect(writes(r.calls)).toEqual([]);
+    expect(slackTexts(r.calls)[0]).toMatch(/^Resumed: chesamel-bot\[bot\] closed/);
+  });
+
+  test("guard (#1240): chesamel-bot's close with no record is put back (reopened) and posted in #web-pm", () => {
+    const r = runPause({ MODE: 'guard' }, closeRoutes([paused], []), botClose);
+    expect(r.status, r.out).toBe(0);
+    expect(writes(r.calls).map(path)).toEqual(['PATCH /issues/40', 'POST /issues/40/comments']);
+    expect(writes(r.calls)[0].body).toEqual({ state: 'open' });
+    const [text] = slackTexts(r.calls);
+    expect(text).toMatch(/put back/);
+    expect(text).toContain('no chesamel-records[bot] record');
+  });
+
+  test("guard (#1240): a copy of the record posted as chesamel-bot doesn't count", () => {
+    const r = runPause({ MODE: 'guard' }, closeRoutes([paused], [resumeRecord(BOT, '2026-12-10T10:00:00Z')]), botClose);
+    expect(r.status, r.out).toBe(0);
+    expect(writes(r.calls).map(path)).toEqual(['PATCH /issues/40', 'POST /issues/40/comments']);
+  });
+
+  test('guard (#1240): a resume record older than the pause it would lift (the issue reopened since) is put back', () => {
+    const r = runPause({ MODE: 'guard' }, closeRoutes([paused, reopened], [resumeRecord(RECORDS, '2026-12-10T10:00:00Z')]), botClose);
+    expect(r.status, r.out).toBe(0);
+    expect(writes(r.calls).map(path)).toEqual(['PATCH /issues/40', 'POST /issues/40/comments']);
+    expect(slackTexts(r.calls)[0]).toContain('older than the pause');
   });
 
   test('freeze: paused, auto-merge goes off on the pull request that had it, marked first', () => {

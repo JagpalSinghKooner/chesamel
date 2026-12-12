@@ -76,14 +76,6 @@ const record = (env: Record<string, string>, files: Record<string, string> = {})
   run('.github/agents/canary-record.ts', { GITHUB_WORKFLOW_REF: DEV, SHA, OUTCOME: 'success', CAP: '', STARTED: '1000', ENDED: '1200', WAITS: '0', RUN_URL: RUN, ...env }, {}, files);
 const writes = (calls: Call[]) => calls.filter((c) => c.method !== 'GET');
 const PASS = '{"canary":"builder","files":"pass","git_status":"pass","check":"pass"}';
-// A reset the script can wait for at any time of day: the hour after next, in
-// UTC (between 60 and 120 minutes away, well under the 345-minute cap). A fixed
-// "11pm (UTC)" was over 345 minutes away for most of the day, so the test
-// failed then.
-const soonReset = (now = new Date()): string => {
-  const h = (now.getUTCHours() + 2) % 24;
-  return `${h % 12 || 12}${h < 12 ? 'am' : 'pm'} (UTC)`;
-};
 
 test.describe('canary-record.ts', () => {
   test('a passing Developer canary posts one check run, on its commit, and nothing else', () => {
@@ -113,7 +105,11 @@ test.describe('canary-record.ts', () => {
   });
 
   test('on the usage limit it records nothing and passes a canary wait on, with no comment', () => {
-    const r = record({ OUTCOME: 'failure', SUMMARY: summary(`You've hit your limit · resets ${soonReset()}`) });
+    // The reset is two hours ahead of now, so it is always under the 345-minute
+    // cap whenever the test runs (a fixed "11pm" was over it before about 17:15 UTC).
+    const h = (new Date().getUTCHours() + 2) % 24;
+    const resets = `${h % 12 === 0 ? 12 : h % 12}${h < 12 ? 'am' : 'pm'} (UTC)`;
+    const r = record({ OUTCOME: 'failure', SUMMARY: summary(`You've hit your limit · resets ${resets}`) });
     expect(r.status, r.out).toBe(0);
     expect(writes(r.calls)).toEqual([]);
     const wait = JSON.parse(Buffer.from(r.output.match(/^wait=(.*)$/m)![1], 'base64').toString('utf8')) as WaitPayload;

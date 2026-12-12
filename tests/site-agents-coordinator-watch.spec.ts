@@ -7,6 +7,7 @@ import { pathToFileURL } from 'node:url';
 import { parse } from 'yaml';
 import { PAUSED_RESTART_MARK, pausedBy, pausedRestartComment, payloadProblem, plan, restartsOnResume, toPayload } from '../.github/agents/engine';
 import { parseOutput } from '../.github/agents/coordinator-rules';
+import { webPmResumeMessage } from '../.github/agents/dispatch-sender';
 import {
   HARNESS_ROLE,
   STALL_HOURS,
@@ -218,7 +219,10 @@ test.describe('the pause switch (#595)', () => {
   const FAKE = `
 import { appendFileSync } from 'node:fs';
 const json = (body, status = 200) => new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } });
-const paused = process.env.FAKE_PAUSED === '1' ? [{ number: 7, state: 'open', labels: [{ name: 'paused' }] }] : [];
+// #1240: #7 is the paused issue the #web-pm "resume" closed, carrying chesamel-records' record of the press; #8 still pauses when FAKE_PAUSED.
+const paused = process.env.FAKE_PAUSED === '1' ? [{ number: 8, state: 'open', labels: [{ name: 'paused' }] }] : [];
+const resumed = { number: 7, state: 'closed', labels: [{ name: 'paused' }], created_at: '2026-12-06T07:00:00Z' };
+const resumeRecord = { user: { login: 'chesamel-records[bot]' }, created_at: '2026-12-06T11:00:00Z', body: '<!-- slack-pm-press: resume #7 -->\\nResumed from Slack by J.' };
 globalThis.fetch = async (input, init = {}) => {
   const url = new URL(String(input));
   const method = init.method ?? 'GET';
@@ -233,6 +237,9 @@ globalThis.fetch = async (input, init = {}) => {
   const n = ticket.number;
   if (method === 'GET' && path === '/actions/workflows?per_page=100') return json({ workflows: [{ path: '.github/workflows/role-developer.yml', state: 'active' }] });
   if (method === 'GET' && path.startsWith('/issues?state=open&labels=paused')) return json(paused);
+  if (method === 'GET' && path === '/issues/7') return json(resumed);
+  if (method === 'GET' && path.startsWith('/issues/7/events')) return json([]);
+  if (method === 'GET' && path.startsWith('/issues/7/comments')) return json([resumeRecord]);
   if (method === 'GET' && path.startsWith('/issues?state=open&labels=needs-info')) return json(human ? [] : [ticket]);
   if (method === 'GET' && path.startsWith('/issues?state=open&labels=needs-human')) return json([]);
   if (method === 'GET' && path.startsWith('/issues?state=open&labels=restart-waiting')) return json(human ? [ticket] : []);
@@ -256,6 +263,8 @@ globalThis.fetch = async (input, init = {}) => {
 };
 `;
   // #1163: the sender GitHub names; a restart comes through the forwarder's job token, and these resumes are #web-pm's, sent by chesamel-bot.
+  // #1240: a #web-pm resume names the paused issue it closed (#7), which carries chesamel-records' record of the press.
+  const WEB_PM_RESUME = webPmResumeMessage([7]);
   const runDispatch = (payload: { kind: string; [k: string]: unknown }, isPaused: boolean, fakeCase = 'info') => {
     const sender = payload.kind === 'resume' ? BOT : 'github-actions[bot]';
     const dir = mkdtempSync(join(tmpdir(), 'dispatcher-paused-'));
@@ -287,7 +296,7 @@ globalThis.fetch = async (input, init = {}) => {
 
   test('a restart made by taking needs-human off while paused waits under restart-waiting, and resume runs its fix round', () => {
     expect(runDispatch({ kind: 'restart', ticket: 86, actor: PM, message: 'needs-human removed from #86' }, true, 'human')).toEqual(['POST /issues/86/comments', 'POST /issues/86/labels']);
-    expect(runDispatch({ kind: 'resume', ticket: null, actor: PM, message: 'resumed' }, false, 'human')).toEqual([
+    expect(runDispatch({ kind: 'resume', ticket: null, actor: PM, message: WEB_PM_RESUME }, false, 'human')).toEqual([
       'DELETE /issues/86/labels/restart-waiting',
       'DELETE /issues/90/labels/needs-human',
       'POST /issues/86/labels',
@@ -296,9 +305,9 @@ globalThis.fetch = async (input, init = {}) => {
   });
 
   test('on resume, the restart that waited runs: the stop label comes off', () => {
-    expect(runDispatch({ kind: 'resume', ticket: null, actor: PM, message: 'resumed' }, false)).toEqual(['DELETE /issues/85/labels/needs-info']);
+    expect(runDispatch({ kind: 'resume', ticket: null, actor: PM, message: WEB_PM_RESUME }, false)).toEqual(['DELETE /issues/85/labels/needs-info']);
     // Still paused by another issue: nothing resumes.
-    expect(runDispatch({ kind: 'resume', ticket: null, actor: PM, message: 'resumed' }, true)).toEqual([]);
+    expect(runDispatch({ kind: 'resume', ticket: null, actor: PM, message: WEB_PM_RESUME }, true)).toEqual([]);
   });
 
   test('the forwarder passes a closed or unlabelled paused issue on', () => {

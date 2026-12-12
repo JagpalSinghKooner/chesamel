@@ -8,7 +8,9 @@
 // Pure rules, no network, so tests/site-agents-dispatch-sender.spec.ts runs
 // them on fixtures; dispatch.ts makes the reads and calls them.
 
-import { BOT, NEEDS_HUMAN, NEEDS_INFO, PAUSED, PROJECT_MANAGER, type Kind, type Payload } from './engine.ts';
+import { BOT, NEEDS_HUMAN, NEEDS_INFO, PAUSED, PROJECT_MANAGER, isPmReply, type Kind, type Payload } from './engine.ts';
+import { RECORDS_LOGIN } from './slack-approved.ts';
+import { resumeRecordProblem } from './slack-pm-close-pause.ts';
 
 /** The login GitHub gives a workflow's own GITHUB_TOKEN: the forwarder's, verdict.ts's and every job-token dispatch. */
 export const ACTIONS_BOT = 'github-actions[bot]';
@@ -18,8 +20,9 @@ export const DISPATCH_SENDERS = [PROJECT_MANAGER, BOT, ACTIONS_BOT] as const;
 /**
  * Kinds only one sender may send. `slack-restart` and `slack-pm-restart` come
  * from the dispatcher's `slack` job, on chesamel-bot's token; the #web-pm
- * kinds stay chesamel-bot's until #1199's records can prove the Project
- * Manager's press (the Project Manager's answer B on #1163). `slack-check`
+ * kinds (`slack-pm-restart` and chesamel-bot's `resume`) stay chesamel-bot's
+ * (the Project Manager's answer B on #1163) and since #1240 also need
+ * chesamel-records' record of the Project Manager's press (proofNeeded()). `slack-check`
  * comes from review.yml's verdict job, on its job token. `restart` comes only
  * from the forwarder (the job token) or the Project Manager, never
  * chesamel-bot, whatever the payload's actor says.
@@ -47,18 +50,26 @@ export const unlabelMessage = (n: number) => `${NEEDS_HUMAN} removed from #${n}`
 /** The forwarder's message for a `paused` issue closed or unlabelled (engine.ts toPayload). */
 export const resumeMessage = (n: number) => `#${n} no longer pauses the queue`;
 
+/** The slack job's message for its #web-pm "resume" (slack-pm-close-pause-run.ts): every `paused` issue it closed. */
+export const webPmResumeMessage = (ns: number[]) => `${ns.map((n) => `#${n}`).join(', ')} closed from #web-pm (#1047)`;
+
 /** What the dispatcher must read again before it acts, from the payload's message. */
 export type Proof =
   | { read: 'comment'; ticket: number; comment: number }
   | { read: 'unlabel'; ticket: number }
   | { read: 'resume'; issue: number }
+  | { read: 'web-pm-resume'; issues: number[] }
+  | { read: 'pm-reply'; ticket: number }
   | { read: 'none' }
   | { read: 'impossible'; problem: string };
 
 /**
  * A `restart` always needs the Project Manager's own event, read again from
- * GitHub. A `resume` needs it unless chesamel-bot sent it: that is the
- * #web-pm resume, chesamel-bot's only (answer B), checked by sender alone.
+ * GitHub. A `resume` needs it unless chesamel-bot sent it. chesamel-bot's
+ * #web-pm kinds (answer B on #1163) need chesamel-records' record of the
+ * Project Manager's press since #1240: its `resume`, a "resume" record on
+ * every `paused` issue the message names; its `slack-pm-restart`, their
+ * #web-pm reply on the ticket.
  */
 export function proofNeeded(p: Pick<Payload, 'kind' | 'ticket' | 'message'>, sender: string): Proof {
   const message = p.message ?? '';
@@ -68,10 +79,19 @@ export function proofNeeded(p: Pick<Payload, 'kind' | 'ticket' | 'message'>, sen
     if (p.ticket && message === unlabelMessage(p.ticket)) return { read: 'unlabel', ticket: p.ticket };
     return { read: 'impossible', problem: `restart of #${p.ticket} names neither the Project Manager's comment on it nor their taking ${NEEDS_HUMAN} off it` };
   }
-  if (p.kind === 'resume' && sender !== BOT) {
+  if (p.kind === 'resume' && sender === BOT) {
+    const w = message.match(/^(#\d+(?:, #\d+)*) closed from #web-pm \(#1047\)$/);
+    if (w) return { read: 'web-pm-resume', issues: [...w[1].matchAll(/#(\d+)/g)].map((m) => Number(m[1])) };
+    return { read: 'impossible', problem: `resume from ${sender} names no ${PAUSED} issue the #web-pm "resume" closed` };
+  }
+  if (p.kind === 'resume') {
     const r = message.match(/^#(\d+) no longer pauses the queue$/);
     if (r) return { read: 'resume', issue: Number(r[1]) };
     return { read: 'impossible', problem: `resume from ${sender} names no ${PAUSED} issue the Project Manager closed or unlabelled` };
+  }
+  if (p.kind === 'slack-pm-restart') {
+    if (p.ticket) return { read: 'pm-reply', ticket: p.ticket };
+    return { read: 'impossible', problem: 'slack-pm-restart names no ticket' };
   }
   return { read: 'none' };
 }
@@ -131,5 +151,38 @@ export function resumeProblem(issue: { number: number; state: string; labels: { 
   );
   if (!last || !(last.event === 'closed' || last.event === 'unlabeled')) return `#${n}'s newest pause event isn't a close or the ${PAUSED} label coming off`;
   if (last.actor?.login !== PROJECT_MANAGER) return `#${n} stopped pausing by ${last.actor?.login ?? 'nobody'}'s ${last.event}, not ${PROJECT_MANAGER}'s`;
+  return null;
+}
+
+type RecordComment = { user: { login: string } | null; body: string | null; created_at: string };
+
+/**
+ * #1240 (Q2, Q3): chesamel-bot's #web-pm `resume` counts, for one issue it
+ * names, when that issue no longer pauses and carries chesamel-records'
+ * record of the Project Manager's "resume" newer than the pause it lifts
+ * (resumeRecordProblem(), the rule pause.yml uses too).
+ */
+export function webPmResumeProblem(
+  issue: { number: number; state: string; labels: { name: string }[]; created_at?: string | null } | null,
+  events: IssueEvent[],
+  comments: RecordComment[],
+): string | null {
+  if (!issue) return `the ${PAUSED} issue the #web-pm resume names isn't on GitHub`;
+  if (issue.state === 'open' && issue.labels.some((l) => l.name === PAUSED)) return `#${issue.number} still pauses the queue`;
+  return resumeRecordProblem(issue, events, comments);
+}
+
+/**
+ * #1240 (Q1 to Q3): chesamel-bot's `slack-pm-restart` counts when the ticket
+ * carries chesamel-records' copy of the Project Manager's #web-pm reply
+ * (PM_REPLY_MARK), newer than its newest stop label, the replay rule
+ * commentProblem() uses for their GitHub comment. chesamel-bot's copy never
+ * counts.
+ */
+export function pmReplyProblem(ticket: number, events: IssueEvent[], comments: RecordComment[]): string | null {
+  const reply = comments.filter((c) => c.user?.login === RECORDS_LOGIN && isPmReply(c.body)).sort((a, b) => a.created_at.localeCompare(b.created_at)).at(-1);
+  if (!reply) return `#${ticket} has no ${RECORDS_LOGIN} record of the Project Manager's reply in #web-pm`;
+  const stop = newestFirst(events).find((e) => e.event === 'labeled' && isStop(e.label?.name));
+  if (stop && reply.created_at < stop.created_at) return `the newest ${RECORDS_LOGIN} record of the Project Manager's #web-pm reply on #${ticket} is older than its newest ${stop.label?.name} (${stop.created_at}): it answers an earlier stop`;
   return null;
 }
