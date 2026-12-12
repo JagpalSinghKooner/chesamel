@@ -72,6 +72,9 @@
 //   restarts them as the Project Manager's answer would; it comes before any
 //   late-change judging (#924).
 //
+// - #1297: everything from #web-selftest, the Slack self-test's channel
+//   (channels.json's `test` channel), goes first to slack-self-test.ts
+//   (answerSelfTest): one fixed reply to a new message, and nothing else.
 // - #865: everything from #web-pm, the Project Manager's channel, goes to
 //   slack-pm-receive.ts (webPm): no "Received", no request.
 // - #1131: a press's record (Approve, Needs changes and its reply, a Lesson
@@ -106,7 +109,8 @@ import { openRequest, postRecord, pressOf, type Press } from './slack-records.ts
 import { coordinatorRunInFlight, intakeNotStarted } from './coordinator-rules.ts';
 import { pmOnly, type ChangedFile } from '../policy/policy.ts';
 import { receivedReply, slackPayloadProblem, slackSummary, type SlackPayload } from './slack-rules.ts';
-import { closedRecordQuery, filesFailedText, parseChannels, parsePeople, parseRequest, personOf, requestBody, requestTitle, sameMessage, sameThread, slackStep, type RequestRecord } from './slack-intake.ts';
+import { closedRecordQuery, filesFailedText, parseChannels, parsePeople, parseRequest, personOf, requestBody, requestTitle, sameMessage, sameThread, type RequestRecord } from './slack-intake.ts';
+import { answerSelfTest, receiveRoute } from './slack-self-test.ts';
 import { PM_KIND, REPLY, cancelPlan, parseAction, cancelReply, carried, parseState, replyComment, standInText, threadStep, ticketsWithOpenPulls, tooEarlyText, withState, type IntakeState } from './slack-summary.ts';
 import { handoverComment, handoverStep, handoverText, standInWhy, withRequester, type HandoverStep } from './slack-handover.ts';
 import { ATTACHMENTS_BRANCH, SKIP_PAGES, attachmentPlan, attachmentUrl, attachmentsOf, liveRequest, tooBigText, withAttachments, type KeptAttachments } from './slack-split.ts';
@@ -116,7 +120,6 @@ import { HttpError, all, api, dispatch, labels, post, removeLabel, repo, type Is
 import { CHANGE_LOOKS, CHANGE_WAIT_MS, DELETED_MARK, DELETED_REPLY, EDIT_ASKED_MARK, deleteStep, editStep, withoutWords } from './slack-edits.ts';
 import { isRequestChannel } from './slack-intake.ts';
 import { GO_AHEAD_MARK, progressText } from './slack-split.ts';
-import { isPmChannel } from './slack-pm.ts';
 import { webPm } from './slack-pm-receive.ts';
 import { isStatusQuestion, partState, statusText } from './slack-status.ts';
 import { PARKED } from './engine.ts';
@@ -852,10 +855,12 @@ if (problem) {
 } else {
   const p = event.client_payload as SlackPayload;
   const channels = parseChannels(readFileSync('.github/policy/channels.json', 'utf8'));
+  // #1297: the Slack self-test's channel before anything else: one fixed reply, nothing more.
   // #865: #web-pm is the Project Manager's channel, never a request's, so it is
-  // routed first; #968's edits and deletions only ever concern a request.
-  const step = isPmChannel(channels, p.slack.channel) ? 'web-pm' : p.slack.change ? 'changed' : slackStep(p, channels);
+  // routed next; #968's edits and deletions only ever concern a request.
+  const step = receiveRoute(p, channels);
   let outcome: string | undefined;
+  if (step === 'self-test') outcome = await answerSelfTest(p, (m) => postToSlack(m, slackToken));
   if (step === 'web-pm') outcome = await webPm(p);
   if (step === 'changed') outcome = await changed(p);
   if (step === 'intake') outcome = await intake(p);

@@ -38,7 +38,9 @@ name: Site Agents dispatcher
 #   issue as chesamel-bot and sends kind `request` for it (chesamel-bot's
 #   token, so this workflow runs again as chesamel-bot and the `event` job
 #   starts the Coordinator's `intake`); a new message elsewhere (#web-pm) gets
-#   "Received" with SLACK_BOT_TOKEN. Since #921 a thread reply or button
+#   "Received" with SLACK_BOT_TOKEN. Since #1297 a message in #web-selftest
+#   (channels.json's `test` channel, slack-self-test.yml's signed test
+#   message) is routed first and gets one fixed reply, nothing else. Since #921 a thread reply or button
 #   click from a request's Requester is acted on here (Confirm, Change
 #   something, cancel), or copied onto the issue, sending kind `slack-restart`
 #   when it answers a question. Since #922 Confirm also copies the request's

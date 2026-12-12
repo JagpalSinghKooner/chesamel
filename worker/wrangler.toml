@@ -13,6 +13,9 @@ workers_dev = true
 GITHUB_REPOSITORY = "JagpalSinghKooner/chesamel"
 # #web-pm, for the relay's alerts (from #862's setup comment on #863).
 ALERT_CHANNEL = "C0CQ4R2MXMZ"
+# #web-selftest, the Slack self-test's channel (#1297), channels.json's `test`
+# channel: a new message there skips the people list and the 👀.
+SELF_TEST_CHANNEL = "C0CS23QLDHS"
 
 # The watchdog (#1295, ADR-0020): Cloudflare's timer calls the Worker's
 # scheduled() every 30 minutes, which sends repository_dispatch kind `health`
