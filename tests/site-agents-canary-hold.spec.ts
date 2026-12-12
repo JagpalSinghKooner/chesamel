@@ -20,6 +20,7 @@ import {
   commitsToRead,
   newestSystemMerge,
   passedPayload,
+  readCanaryState,
   startsCanary,
   watchStep,
   type CanaryCheckRun,
@@ -217,6 +218,67 @@ test.describe('the watch: one breaker issue and one #web-pm item, never two', ()
     expect(p).toMatchObject({ kind: 'freed', ticket: null, actor: BOT });
     expect(payloadProblem(p)).toBeNull();
     expect(senderProblem('freed', BOT)).toBeNull();
+  });
+});
+
+// #1358: main's head collects hundreds of skipped check runs within minutes,
+// listed newest first, so one unfiltered page of 100 loses the canaries.
+test.describe('readCanaryState(): the canaries are found however many other check runs the commit has (#1358)', () => {
+  const merge = commit(M, minutesAgo(5));
+  /** A stand-in for GitHub's API: the check-runs list honours check_name, per_page (default 30, at most 100) and page, newest first. */
+  function fakeGitHub(runs: CanaryCheckRun[]) {
+    const paths: string[] = [];
+    const get = async <T>(path: string): Promise<T> => {
+      paths.push(path);
+      const url = new URL(path, 'https://api.github.com');
+      if (url.pathname === '/commits' && url.searchParams.get('path') === '.github/agents') return [apiCommit(merge)] as T;
+      if (url.pathname === '/commits') return [] as T;
+      if (url.pathname === `/compare/${merge.sha}...main`) return { commits: [] } as T;
+      // #1291: the merge's files say which canaries it started; engine.ts alone starts only the two.
+      if (url.pathname === `/commits/${merge.sha}`) return { files: [{ filename: '.github/agents/engine.ts' }] } as T;
+      if (url.pathname === `/commits/${merge.sha}/check-runs`) {
+        const name = url.searchParams.get('check_name');
+        const perPage = Math.min(Number(url.searchParams.get('per_page') ?? 30), 100);
+        const page = Number(url.searchParams.get('page') ?? 1);
+        const listed = [...runs].sort((a, b) => b.id - a.id).filter((r) => !name || r.name === name);
+        return { total_count: listed.length, check_runs: listed.slice((page - 1) * perPage, page * perPage) } as T;
+      }
+      throw new Error(`unexpected ${path}`);
+    };
+    return { get, paths };
+  }
+  /** The canaries first, then `n` skipped jobs after them, so GitHub lists those ahead. */
+  const withOthers = (canaries: CanaryCheckRun[], n: number): CanaryCheckRun[] => [
+    ...canaries,
+    ...Array.from({ length: n }, () => ({ id: nextId++, name: 'skipped job', status: 'completed', conclusion: 'skipped', app: { slug: 'github-actions' } })),
+  ];
+
+  test('with 500 other check runs listed ahead, two passing canaries lift the hold', async () => {
+    const { get, paths } = fakeGitHub(withOthers([check('developer', 'success'), check('reviewer', 'success')], 500));
+    const state = await readCanaryState(get, new Date());
+    expect(state.state).toBe('passed');
+    expect(canaryHold(state, [])).toBeNull();
+    // Asked by name, one call per canary: never the whole list.
+    const reads = paths.filter((p) => p.includes('/check-runs'));
+    expect(reads).toEqual([
+      `/commits/${M}/check-runs?check_name=Canary%20(developer)&filter=all&per_page=100`,
+      `/commits/${M}/check-runs?check_name=Canary%20(reviewer)&filter=all&per_page=100`,
+    ]);
+  });
+
+  test('with 500 other check runs, a failed canary still holds, and so does a missing one', async () => {
+    const failed = await readCanaryState(fakeGitHub(withOthers([check('developer', 'success'), check('reviewer', 'failure')], 500)).get, new Date());
+    expect(failed).toMatchObject({ state: 'failed', failed: [{ role: 'reviewer', why: 'failed' }] });
+    expect(canaryHold(failed, [])).toContain('Canary (reviewer)');
+    const missing = await readCanaryState(fakeGitHub(withOthers([check('developer', 'success')], 500)).get, new Date());
+    expect(missing).toMatchObject({ state: 'pending', missing: ['reviewer'] });
+    expect(canaryHold(missing, [])).toContain('Canary (reviewer)');
+  });
+
+  test("only chesamel-bot's check of the name counts, as before", async () => {
+    const forged = check('reviewer', 'success', { app: { slug: 'github-actions' } });
+    const state = await readCanaryState(fakeGitHub(withOthers([check('developer', 'success'), forged], 500)).get, new Date());
+    expect(state).toMatchObject({ state: 'pending', missing: ['reviewer'] });
   });
 });
 

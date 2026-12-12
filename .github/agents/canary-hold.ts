@@ -26,7 +26,7 @@
 
 import { BOT, BREAKER, NEEDS_HUMAN, PROJECT_MANAGER, type Payload } from './engine.ts';
 import { WATCHED, pullOfSubject } from './security-events.ts';
-import { ALWAYS_CANARIES, CANARY_ROLES, canaryRolesFor, canaryStarts, type CanaryRole } from './canary-request.ts';
+import { ALWAYS_CANARIES, canaryRolesFor, canaryStarts, type CanaryRole } from './canary-request.ts';
 
 /** The folders whose change on main starts the canaries and holds the fill: #1170's list, plus `scripts/` (#1221's keep-log.mjs lived there). */
 export const CANARY_PREFIXES: readonly string[] = [...WATCHED.map((w) => w.prefix), 'scripts/'];
@@ -244,11 +244,19 @@ export const commitFiles = (c: { files?: { filename: string; previous_filename?:
   (c?.files ?? []).flatMap((f) => (f.previous_filename ? [f.filename, f.previous_filename] : [f.filename]));
 
 /**
+ * One commit's `Canary (<role>)` check runs, asked by name (#1358): main's
+ * head collects hundreds of skipped check runs within minutes, listed newest
+ * first, so an unfiltered page of 100 soon loses the canaries.
+ */
+export const canaryChecksPath = (sha: string, role: string) => `/commits/${sha}/check-runs?check_name=${encodeURIComponent(checkName(role))}&filter=all&per_page=100`;
+
+/**
  * Reads main's newest system merge, the canaries it started and their checks,
  * then canaryState(). Calls: one per prefix (the newest commit on main
  * touching it), one for the merge's files (#1291: which canaries it started),
- * one compare (main's commits after the merge, up to 250, oldest first) and
- * one per commit read (commitsToRead()).
+ * one compare (main's commits after the merge, up to 250, oldest first) and,
+ * for each commit read (commitsToRead()), one per canary the merge started,
+ * asked by name (#1358).
  */
 export async function readCanaryState(get: Get, now: Date): Promise<CanaryState> {
   const system: MainCommit[] = [];
@@ -262,8 +270,10 @@ export async function readCanaryState(get: Get, now: Date): Promise<CanaryState>
   const after = (await get<{ commits: ApiCommit[] }>(`/compare/${merge.sha}...main`)).commits.map(toMain);
   const checks: CanaryCheckRun[] = [];
   for (const c of commitsToRead(merge, after)) {
-    const res = await get<{ check_runs: CanaryCheckRun[] }>(`/commits/${c.sha}/check-runs?filter=all&per_page=100`);
-    checks.push(...res.check_runs.filter((r) => CANARY_ROLES.some((role) => r.name === checkName(role))));
+    for (const role of roles) {
+      const res = await get<{ check_runs: CanaryCheckRun[] }>(canaryChecksPath(c.sha, role));
+      checks.push(...res.check_runs.filter((r) => r.name === checkName(role)));
+    }
   }
   return canaryState({ merge, checks, now, roles });
 }
