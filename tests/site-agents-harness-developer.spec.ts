@@ -62,7 +62,7 @@ test('role-harness-developer.yml is role-developer.yml with the Role swapped, it
       .join('\n');
   expect(body(h)).toBe(body(yml('role-developer.yml')));
   expect(h).toContain('timeout-minutes: 120');
-  expect(h).toContain('--max-turns 300');
+  expect(h).toContain("--max-turns ${{ inputs.mode == 'canary' && 20 || 300 }}");
 });
 
 test('the push job: gated, then chesamel-maintainer pushes, chesamel-bot opens the pull request', () => {
@@ -153,7 +153,8 @@ test('the Harness Developer has its Role folder and run rules, with Required ste
 });
 
 test('a Harness Developer run waits out the usage limit like every Role', () => {
-  expect(WAITING_WORKFLOWS[HARNESS]).toEqual(['build', 'fix', 'rebase']);
+  // #1289: its copy of the Developer's canary waits too.
+  expect(WAITING_WORKFLOWS[HARNESS]).toEqual(['build', 'fix', 'rebase', 'canary']);
 });
 
 test('the status issue updates when a Harness Developer run finishes', () => {

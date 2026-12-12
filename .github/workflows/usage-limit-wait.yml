@@ -18,7 +18,11 @@ name: Usage limit wait
 # The run's title names the subject, so the review sweep counts a waiting
 # review as in flight (waitRunPull) and never starts a second one.
 
-run-name: "Usage limit wait: ${{ fromJSON(inputs.payload).workflow == 'review.yml' && 'Agent review' || fromJSON(inputs.payload).workflow }} #${{ fromJSON(inputs.payload).subject }}"
+# #1289: a canary (mode `canary`) has no subject; its title says canary, so
+# the sweep never takes it for a review in flight, and its failed wait records
+# `Canary (<role>)` failed on its commit instead of stopping a ticket.
+
+run-name: "Usage limit wait: ${{ fromJSON(inputs.payload).workflow == 'review.yml' && 'Agent review' || fromJSON(inputs.payload).workflow }} ${{ fromJSON(inputs.payload).mode == 'canary' && 'canary' || format('#{0}', fromJSON(inputs.payload).subject) }}"
 
 on:
   workflow_dispatch:
@@ -97,6 +101,7 @@ jobs:
           permission-contents: write # repository_dispatch to free the slot
           permission-issues: write
           permission-pull-requests: write
+          permission-checks: write # #1289: a canary's failed wait records its failure on its commit
 
       - name: API budget at the start (#433)
         if: always() && steps.token.outputs.token != ''
