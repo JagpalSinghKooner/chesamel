@@ -23,7 +23,8 @@ Each reader trusts only `RECORDS_LOGIN` (`chesamel-records[bot]`, in `.github/po
 | A Lesson answer (#865, #1048) | `<!-- slack-lesson: <batch> L2 approve -->` (or `reject`) | a Lesson pull request's merge; a Reject drops that Lesson | `Policy check` (`lessonsAnswered()` in `.github/policy/lessons.ts`), `slack-pm-receive.ts`, consolidation's `answer` job (its `if:` and `consolidation-pr.ts`) |
 | A Needs changes press (#952, #974) | `<!-- slack: needs-changes #<pr> <sha> -->` | the count that sends a request to the Project Manager, and their restart taking `needs-human` off its pull requests | `slack-receive.ts`, `restart()` in `dispatch.ts`, the progress reply (`slack-progress.ts`) |
 | The Requester's Needs changes reply (#952) | `<!-- slack-needs-changes: <sha> -->` | a fix run's input, a Diary entry, "already gone back" | `context.ts` (`slackFixInput()`), `diary.yml` and `diary-run.ts`, `slack-receive.ts`, `previewDue()` |
-| A pause, resume or close press in `#web-pm` (#1047, #1249) | `<!-- slack-pm-press: <press> #<issue> -->` | nothing yet: #1240 makes the `#web-pm` resume count only with it | `pmPressBy()` in `.github/agents/slack-pm-close-pause.ts` (`pm-close-pause.md`) |
+| A pause, resume or close press in `#web-pm` (#1047, #1249) | `<!-- slack-pm-press: <press> #<issue> -->` | a `resume` record, newer than the pause it lifts: `chesamel-bot`'s close of that `paused` issue as the `#web-pm` resume (#1240) | `pause.yml` (`pause-run.ts`) and the dispatcher's `resume` (`webPmResumeProblem()`), both through `resumeRecordProblem()` and `pmPressBy()` in `.github/agents/slack-pm-close-pause.ts` (`pm-close-pause.md`) |
+| The Project Manager's reply in a `#web-pm` item's thread, copied onto its ticket (#865, #1240) | `<!-- slack-pm-reply -->` | `slack-pm-restart`, when newer than the ticket's newest stop label | the dispatcher (`pmReplyProblem()` in `dispatch-sender.ts`); every context reader shows it as the Project Manager's comment (`isTrustedComment()` in `engine.ts`) |
 
 ### The undo ticket and its note (#1248)
 
@@ -34,7 +35,7 @@ The `slack` job also writes what an Undo press opens (#970) with `chesamel-recor
 | The undo ticket (an issue) | `<!-- slack-undo: pr=<n> sha=<sha> thread=<ts> -->` | `Policy check` (`slackUndo()` in `run.ts`), `tellUndone()`, `undoWaiting()`, through `trustedUndoOf()` in `.github/policy/slack-undo.ts` (its byte-for-byte copy `.github/agents/slack-undo-mark.ts` outside the `Policy check`) |
 | Its note on the merged pull request | `<!-- slack-undo-ticket: <n> -->` | `undoLive()`, through `undoTicketOf()` in `slack-undo.ts` |
 
-An undo ticket only `chesamel-records` opened still has to start and be built. So the dispatcher, the Role's context and the Reviewer's context trust it as if `chesamel-bot` wrote it (`isTrustedTicket()` in `engine.ts`). Nothing else `chesamel-records` writes is trusted that way, and its comments on a ticket never are.
+An undo ticket only `chesamel-records` opened still has to start and be built. So the dispatcher, the Role's context and the Reviewer's context trust it as if `chesamel-bot` wrote it (`isTrustedTicket()` in `engine.ts`). Nothing else `chesamel-records` writes is trusted that way, and its comments on a ticket never are, but for the Project Manager's `#web-pm` reply, which context shows as their comment (below, #1240).
 
 ## Which run and press wrote it
 
@@ -67,9 +68,17 @@ Since #1247 (part 1 of #1199), the `slack` job opens each new Slack message's `s
 
 ## Pause, resume and close
 
-Since #1249 (part 3 of #1199), each `pause`, `resume` and `close` press in `#web-pm` (#1047) leaves a `chesamel-records` record on the issue it acts on, the first table's last row (detail in `pm-close-pause.md`). `chesamel-bot` still opens and closes the issues. Since #1165 a `paused` issue also freezes merges, and `pause.yml` counts `chesamel-bot`'s close of it as the `#web-pm` resume until #1240 requires this record instead.
+Since #1249 (part 3 of #1199), each `pause`, `resume` and `close` press in `#web-pm` (#1047) leaves a `chesamel-records` record on the issue it acts on, the first table's sixth row (detail in `pm-close-pause.md`). `chesamel-bot` still opens and closes the issues. Since #1165 a `paused` issue also freezes merges, and since #1240 `pause.yml` and the dispatcher count `chesamel-bot`'s close of it as the `#web-pm` resume only with this press's `resume` record, newer than the pause it lifts. Without one, `pause.yml` reopens the issue and the dispatcher refuses the `resume`, loudly; the Project Manager resumes on GitHub instead.
 
 The Project Manager decided on 9 Dec 2026 ("C, then A", on #1131) that #1131 moves only the first table's first five records, and #1199 moves what the `slack` job itself writes. All three of #1199's parts have landed: #1247 the `slack-request` issue, #1248 the undo ticket and its note, and #1249 these press records.
+
+## The Project Manager's `#web-pm` reply
+
+Since #1240 (Q1 on #1240, ADR-0019 decision 2), the Project Manager's reply in a `#web-pm` item's thread is written on its ticket or pull request by `chesamel-records` (`pmReplyComment()` in `slack-pm.ts`, posted by `reply()` in `slack-pm-receive.ts` through `postRecord()`), before the `slack` job sends `slack-pm-restart`. With no token nothing is written or restarted, and the job fails.
+
+- **The restart:** the dispatcher accepts `chesamel-bot`'s `slack-pm-restart` only when the ticket carries this record, newer than its newest `needs-info` or `needs-human` label, the replay rule the Project Manager's GitHub comment has (`pmReplyProblem()`); otherwise it refuses it, loudly, and restarts nothing.
+- **Still read as their comment:** context files (`context.ts`, `context-rules.ts` for the parent, and the Coordinator's, Designer's, Reviewer's, `pr-check` and `refresh` contexts) show it with the Project Manager's and `chesamel-bot`'s comments (`isTrustedComment()` in `engine.ts`). No other `chesamel-records` comment counts there, and none starts, labels or restarts anything `isTrusted()` guards.
+- **Replies before #1240** were `chesamel-bot`'s. They still show in context as any `chesamel-bot` comment does.
 
 ## Checked, and staying `chesamel-bot`'s
 
@@ -79,7 +88,7 @@ The Project Manager decided these stay `chesamel-bot`'s (9 Dec 2026, on #1131). 
 - **The Coordinator's `pr-send-back`** on a Slack request's pull request, written by its apply job (`pr-check-apply.ts`).
 - **The Preview and its reminder**: `<!-- slack-preview: <sha> -->` (the Coordinator's apply job) and `<!-- slack-preview-reminded: <sha> -->` (the `slack-due` jobs).
 - **The `slack-request` issue's intake state** (`slack-intake-state`, `stage: confirmed`) where it is edited outside the `slack` job: `coordinator-apply.ts`, `slack-split.ts`, `slack-remind.ts` and `slack-running-late.ts`.
-- **Restarts** (`slack-restart`, `slack-pm-restart`, `slack-check`). These are `repository_dispatch` kinds, not comments. The dispatcher takes them only from `chesamel-bot`, and no Role's commands can send one.
+- **Restarts** (`slack-restart`, `slack-pm-restart`, `slack-check`). These are `repository_dispatch` kinds, not comments. The dispatcher takes them only from `chesamel-bot`, and no Role's commands can send one. Since #1240 `slack-pm-restart` also needs the Project Manager's reply as `chesamel-records`' record (above).
 - **`<!-- slack-change: <kind> -->`**, a Role ticket's first line (#951). It only adds waits, and an unreadable one waits for the Project Manager.
 - **`<!-- slack-live: <sha> -->`** (#953). It only stops "It's live" being posted twice.
 
@@ -87,4 +96,4 @@ The Project Manager decided these stay `chesamel-bot`'s (9 Dec 2026, on #1131). 
 
 Records on open pull requests made before this change were posted as `chesamel-bot`, so they no longer count. The Project Manager, or the Requester, presses Approve again where one is needed. A Lesson pull request already open needs its Lessons answered again.
 
-Tests: `tests/site-agents-slack-records.spec.ts`; for the run and press line, `tests/site-agents-record-provenance.spec.ts`; for the `slack-request` issue, `tests/site-agents-slack-request-author.spec.ts`; for the undo ticket and its note, `tests/site-agents-slack-undo.spec.ts`; for pause, resume and close, `tests/site-agents-slack-pm-close-pause.spec.ts`.
+Tests: `tests/site-agents-slack-records.spec.ts`; for the run and press line, `tests/site-agents-record-provenance.spec.ts`; for the `slack-request` issue, `tests/site-agents-slack-request-author.spec.ts`; for the undo ticket and its note, `tests/site-agents-slack-undo.spec.ts`; for pause, resume and close, `tests/site-agents-slack-pm-close-pause.spec.ts`; for the readers of the resume and the reply (#1240), `tests/site-agents-dispatch-sender.spec.ts`, `tests/site-agents-pause-freeze.spec.ts` and `tests/site-agents-slack-pm.spec.ts`.

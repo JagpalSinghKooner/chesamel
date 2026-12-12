@@ -11,7 +11,7 @@
 
 import { readFileSync } from 'node:fs';
 import { writeContext } from './context-parts.ts';
-import { BOT, PARKED, PROJECT_MANAGER, SLACK_REQUEST_AUTHOR, isTrusted, isTrustedBody, roleOf, ticketOf } from './engine.ts';
+import { BOT, PARKED, PROJECT_MANAGER, SLACK_REQUEST_AUTHOR, isTrusted, isTrustedBody, isTrustedComment, roleOf, ticketOf } from './engine.ts';
 import { CHANGE_REQUEST, MAX_SEND_BACKS, PARKED_CHILD_NOTE, PREVIEW, SLACK_REQUEST, type Mode } from './coordinator-rules.ts';
 import { STRICTEST_FIRST, channelById, listedRequester, parseChannels, parsePeople, parseRequest } from './slack-intake.ts';
 import { ROUNDS_CAP, parseState } from './slack-summary.ts';
@@ -27,7 +27,7 @@ if (!ticket || !['split', 'check', 'intake'].includes(mode) || !out) throw new E
 
 type Comment = { user: { login: string } | null; created_at: string; body: string };
 const file = (path: string) => `### ${path}\n\n${readFileSync(path, 'utf8').trim()}\n`;
-const trustedComments = async (n: number) => (await all<Comment>(`/issues/${n}/comments`, 1000)).filter((c) => isTrusted(c.user?.login));
+const trustedComments = async (n: number) => (await all<Comment>(`/issues/${n}/comments`, 1000)).filter(isTrustedComment);
 const showComments = (cs: Comment[], depth = '###') => cs.map((c) => `${depth} ${c.user!.login}, ${c.created_at}\n\n${c.body.trim()}\n`);
 
 const issue = await api<Issue>(`/issues/${ticket}`);

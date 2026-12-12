@@ -72,7 +72,7 @@ export const PAUSE_REPLY = {
 // "pause", "resume" and "close" press leaves a record on the issue it acts on,
 // written with chesamel-records' token (slack-records.ts postRecord, which
 // adds the run and press line, #1179), so a reader (#1240: pause.yml and the
-// dispatcher's resume) can tell the Project Manager's press from any
+// dispatcher's resume, resumeRecordProblem() below) can tell the Project Manager's press from any
 // chesamel-bot close. chesamel-bot still opens and closes the issues; only the
 // record is chesamel-records'. Its first line names the press and the issue:
 //
@@ -125,6 +125,46 @@ export function pmPressBy(
   const line = (last.body ?? '').replace(/\r\n/g, '\n').split('\n')[1] ?? '';
   const name = line.match(/^(?:Paused from Slack|Resumed from Slack|Closed in Slack) by (.+)\.$/)?.[1]?.trim() || 'the Project Manager';
   return { name, at: last.created_at ?? null };
+}
+
+/** Only the fields of GitHub's issue events (`/issues/{n}/events`) pausedSince() reads. */
+export interface PauseIssueEvent {
+  id?: number;
+  event: string;
+  label?: { name: string } | null;
+  created_at: string;
+}
+
+/**
+ * When `issue`'s current pause began: its newest `paused` label or reopen
+ * (pause.yml's put-back reopens it), else the issue's own creation. Null when
+ * none is known.
+ */
+export function pausedSince(createdAt: string | null | undefined, events: PauseIssueEvent[]): string | null {
+  const starts = events.filter((e) => e.event === 'reopened' || (e.event === 'labeled' && e.label?.name === PAUSED)).map((e) => e.created_at);
+  return [...starts, ...(createdAt ? [createdAt] : [])].sort().at(-1) ?? null;
+}
+
+/**
+ * #1240 (ADR-0019 decision 2, Q2 and Q3 on #1240): why chesamel-bot's close
+ * of `paused` issue `issue` isn't the Project Manager's "resume" in #web-pm,
+ * or null when it is: chesamel-records' record of that press on that issue
+ * (pmPressBy()), newer than the pause it lifts (pausedSince()), so an older
+ * genuine record never counts again after a reopen. Read by pause.yml
+ * (pause-rules.ts pauseStep()) and the dispatcher's `resume` from chesamel-bot
+ * (dispatch-sender.ts webPmResumeProblem()).
+ */
+export function resumeRecordProblem(
+  issue: { number: number; created_at?: string | null },
+  events: PauseIssueEvent[],
+  comments: { user: { login: string } | null; body: string | null; created_at?: string }[],
+): string | null {
+  const n = issue.number;
+  const record = pmPressBy(comments, 'resume', n);
+  if (!record) return `#${n} has no ${RECORDS_LOGIN} record of the Project Manager's "resume" in #web-pm`;
+  const since = pausedSince(issue.created_at, events);
+  if (!record.at || (since && record.at <= since)) return `#${n}'s newest ${RECORDS_LOGIN} "resume" record (${record.at ?? 'no time'}) is older than the pause it would lift (${since})`;
+  return null;
 }
 
 /**

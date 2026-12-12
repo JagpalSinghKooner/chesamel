@@ -3,8 +3,9 @@
 // chesamel-bot's token (GITHUB_TOKEN) from main's checkout, never a model.
 //
 // - MODE=guard, on the `issues` event (GITHUB_EVENT_PATH): puts back an
-//   unlabel or close of a `paused` issue that wasn't the Project Manager's,
-//   commenting on the issue and posting in #web-pm; on a resume that leaves
+//   unlabel or close of a `paused` issue that wasn't the Project Manager's
+//   (chesamel-bot's close included, unless chesamel-records' record of their
+//   #web-pm "resume" is on the issue, newer than the pause, #1240), commenting on the issue and posting in #web-pm; on a resume that leaves
 //   nothing paused, posts in #web-pm naming who and which run (RUN_URL).
 // - MODE=freeze, from GitHub's state, not the event: while paused, marks
 //   (PAUSED_AUTO_MERGE) and turns off auto-merge on every open pull request
@@ -19,7 +20,8 @@
 import { appendFileSync, readFileSync } from 'node:fs';
 import { PAUSED, pausedBy } from './engine.ts';
 import { HttpError, all, api, post, removeLabel, repo, type Issue } from './github.ts';
-import { PAUSED_AUTO_MERGE, freezePlan, notRearmedMessage, pauseStep, putBackComment, putBackMessage, rearmPlan, resumedMessage, type PauseEvent, type PausePull } from './pause-rules.ts';
+import { PAUSED_AUTO_MERGE, freezePlan, needsResumeRecord, notRearmedMessage, pauseStep, putBackComment, putBackMessage, rearmPlan, resumedMessage, type PauseEvent, type PausePull } from './pause-rules.ts';
+import { resumeRecordProblem, type PauseIssueEvent } from './slack-pm-close-pause.ts';
 import { pmChannelOf } from './slack-pm.ts';
 import { parseChannels } from './slack-intake.ts';
 import { postToSlack } from './slack.ts';
@@ -48,14 +50,23 @@ async function tellPm(text: string) {
 const openPaused = async () => (await all<Issue>(`/issues?state=open&labels=${PAUSED}`, 300)).filter((i) => !i.pull_request);
 
 async function guard() {
-  const event = JSON.parse(readFileSync(env('GITHUB_EVENT_PATH'), 'utf8')) as { action: string; sender?: { login: string }; label?: { name: string } | null; issue: PauseEvent['issue'] };
-  const step = pauseStep({ action: event.action, sender: event.sender?.login ?? '', label: event.label ?? null, issue: event.issue });
+  const event = JSON.parse(readFileSync(env('GITHUB_EVENT_PATH'), 'utf8')) as { action: string; sender?: { login: string }; label?: { name: string } | null; issue: PauseEvent['issue'] & { created_at?: string } };
+  const e: PauseEvent = { action: event.action, sender: event.sender?.login ?? '', label: event.label ?? null, issue: event.issue };
+  // #1240: chesamel-bot's close counts only with chesamel-records' record of the Project Manager's "resume", newer than the pause.
+  const record = needsResumeRecord(e)
+    ? resumeRecordProblem(
+        { number: e.issue.number, created_at: event.issue.created_at },
+        await all<PauseIssueEvent>(`/issues/${e.issue.number}/events`, 5000),
+        await all<{ user: { login: string } | null; body: string | null; created_at: string }>(`/issues/${e.issue.number}/comments`, 1000),
+      )
+    : undefined;
+  const step = pauseStep(e, record);
   if (step.do === 'none' || step.do === 'pause') return summary(step.do === 'pause' ? `#${step.issue} pauses the team: the freeze job turns auto-merge off.` : 'Not a pause or resume: nothing to guard.');
   if (step.do === 'put-back') {
     if (step.how === 'unlabel') await post(`/issues/${step.issue}/labels`, { labels: [PAUSED] });
     else await post(`/issues/${step.issue}`, { state: 'open' }, 'PATCH');
     await post(`/issues/${step.issue}/comments`, { body: putBackComment(step) });
-    summary(`Put back: ${step.who}'s ${step.how} of #${step.issue} wasn't the Project Manager's.`);
+    summary(`Put back: ${step.who}'s ${step.how} of #${step.issue} wasn't the Project Manager's${step.why ? `: ${step.why}` : ''}.`);
     return tellPm(putBackMessage({ ...step, repo, run }));
   }
   const still = pausedBy(await openPaused());
