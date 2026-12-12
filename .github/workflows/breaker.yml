@@ -1,0 +1,157 @@
+name: Circuit breaker
+
+# The circuit breaker (#1292, ADR-0020 decision 4), on events only, never a
+# schedule (#265): after every finished agent run (every Role's workflow and
+# Agent review), a no-model script (.github/agents/breaker.ts, rules in
+# breaker-rules.ts) reads how that run ended from its close-out job's marker
+# steps. Three runs in a row ending failed or adding needs-human within 60
+# minutes trip it: one `breaker` issue (holds the fill only), one #web-pm item,
+# `restart-waiting` on each ticket they stopped, and the Developer and Reviewer
+# canaries on main's head (kind `canary`). The `self-check` job follows them:
+# both pass, chesamel-bot closes the issue and the queue carries on; either
+# fails, the issue stays open for the Project Manager, whose close or "resume"
+# in #web-pm restarts every waiting ticket (dispatch.ts resume()).
+#
+# The Coordinator's `watch` (started by every failed Role run) and the canaries
+# never count. No pull_request_target, so no Actions policy (#264). The job
+# token only reads (actions: read for the runs' jobs, checks: read for the
+# canaries); chesamel-bot's token writes, in the `agents` environment.
+
+on:
+  workflow_run:
+    workflows: [Developer, Content Writer, SEO Specialist, Harness Developer, Designer, Coordinator, Agent review]
+    types: [completed]
+
+permissions: {}
+
+jobs:
+  count:
+    name: Count the run
+    if: >-
+      contains(fromJSON('["success","failure"]'), github.event.workflow_run.conclusion) &&
+      !startsWith(github.event.workflow_run.display_title, 'Coordinator: watch') &&
+      !contains(github.event.workflow_run.display_title, ': canary')
+    # One count at a time: each reads every run afresh, so a pending count GitHub replaces loses nothing.
+    concurrency:
+      group: circuit-breaker
+      cancel-in-progress: false
+    runs-on: ubuntu-latest
+    timeout-minutes: 70 # #485: github.ts waits out GitHub's API limit
+    environment: agents
+    permissions:
+      actions: read # the agent runs and their jobs' marker steps (JOB_TOKEN; chesamel-bot's App has no Actions permission)
+    outputs:
+      tripped: ${{ steps.count.outputs.tripped }}
+      at: ${{ steps.count.outputs.at }}
+      sha: ${{ steps.count.outputs.sha }}
+      channel: ${{ steps.count.outputs.channel }}
+      ts: ${{ steps.count.outputs.ts }}
+    steps:
+      - id: token
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+        with:
+          app-id: ${{ secrets.CHESAMEL_BOT_APP_ID }}
+          private-key: ${{ secrets.CHESAMEL_BOT_PRIVATE_KEY }}
+          permission-contents: write # main's commits; repository_dispatch kind canary (the self-check)
+          permission-issues: write # the breaker issue, restart-waiting and its comment on each stopped ticket
+          permission-pull-requests: read # a review run's pull request, for its ticket
+
+      - name: API budget at the start (#433)
+        if: always() && steps.token.outputs.token != ''
+        uses: JagpalSinghKooner/chesamel/.github/actions/api-budget@b6b500c53c592df2299a1b0e864ef4287af3ee9e # main, 10 Dec 2026
+        with:
+          token: ${{ steps.token.outputs.token }}
+          app: ${{ steps.token.outputs.app-slug }}
+          when: start
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: main
+          persist-credentials: false
+          # channels.json, for #web-pm
+          sparse-checkout: |
+            .github/agents
+            .github/policy
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .node-version
+
+      - id: count
+        run: node .github/agents/breaker.ts
+        env:
+          STEP: count
+          RUN_ID: ${{ github.event.workflow_run.id }}
+          GITHUB_TOKEN: ${{ steps.token.outputs.token }}
+          JOB_TOKEN: ${{ github.token }}
+          SLACK_BOT_TOKEN: ${{ secrets.SLACK_BOT_TOKEN }}
+
+      - name: API budget at the end (#433)
+        if: always() && steps.token.outputs.token != ''
+        uses: JagpalSinghKooner/chesamel/.github/actions/api-budget@b6b500c53c592df2299a1b0e864ef4287af3ee9e # main, 10 Dec 2026
+        with:
+          token: ${{ steps.token.outputs.token }}
+          app: ${{ steps.token.outputs.app-slug }}
+          when: end
+
+  self-check:
+    name: Self-check
+    needs: count
+    if: needs.count.outputs.tripped != ''
+    concurrency:
+      group: circuit-breaker-self-check
+      cancel-in-progress: false
+    runs-on: ubuntu-latest
+    timeout-minutes: 70 # #485: github.ts waits out GitHub's API limit
+    environment: agents
+    permissions:
+      checks: read # the Canary (developer) and Canary (reviewer) check runs (JOB_TOKEN; chesamel-bot's token here holds no Checks)
+    steps:
+      - id: token
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+        with:
+          app-id: ${{ secrets.CHESAMEL_BOT_APP_ID }}
+          private-key: ${{ secrets.CHESAMEL_BOT_PRIVATE_KEY }}
+          permission-contents: read # main's commits after the trip
+          permission-issues: write # restart-waiting off, the comment and the close
+
+      - name: API budget at the start (#433)
+        if: always() && steps.token.outputs.token != ''
+        uses: JagpalSinghKooner/chesamel/.github/actions/api-budget@b6b500c53c592df2299a1b0e864ef4287af3ee9e # main, 10 Dec 2026
+        with:
+          token: ${{ steps.token.outputs.token }}
+          app: ${{ steps.token.outputs.app-slug }}
+          when: start
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: main
+          persist-credentials: false
+          # breaker.ts reads channels.json for a trip; the self-check doesn't, but it is the same script.
+          sparse-checkout: |
+            .github/agents
+            .github/policy
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .node-version
+
+      - run: node .github/agents/breaker.ts
+        env:
+          STEP: self-check
+          ISSUE: ${{ needs.count.outputs.tripped }}
+          AT: ${{ needs.count.outputs.at }}
+          SHA: ${{ needs.count.outputs.sha }}
+          SLACK_CHANNEL: ${{ needs.count.outputs.channel }}
+          SLACK_TS: ${{ needs.count.outputs.ts }}
+          GITHUB_TOKEN: ${{ steps.token.outputs.token }}
+          JOB_TOKEN: ${{ github.token }}
+          SLACK_BOT_TOKEN: ${{ secrets.SLACK_BOT_TOKEN }}
+
+      - name: API budget at the end (#433)
+        if: always() && steps.token.outputs.token != ''
+        uses: JagpalSinghKooner/chesamel/.github/actions/api-budget@b6b500c53c592df2299a1b0e864ef4287af3ee9e # main, 10 Dec 2026
+        with:
+          token: ${{ steps.token.outputs.token }}
+          app: ${{ steps.token.outputs.app-slug }}
+          when: end

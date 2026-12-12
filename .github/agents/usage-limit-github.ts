@@ -22,6 +22,7 @@
 import { appendFileSync } from 'node:fs';
 import { api, post, repo } from './github.ts';
 import { fetchWithLimit } from './rate-limit.ts';
+import { noteWait } from './breaker-outcome.ts';
 import { apiLimitLogTest, apiLimitPlan, encodeWait, limitPlan, waitComment, WORK_JOB, type LimitPlan, type RateResource } from './usage-limit.ts';
 
 export interface LimitRun {
@@ -56,6 +57,8 @@ async function startWait(r: LimitRun, plan: LimitPlan): Promise<LimitPlan> {
   const payload = { workflow: r.workflow, subject: r.subject, mode: r.mode, ...(r.head ? { head: r.head } : {}), waits: plan.wait, until: plan.until.toISOString(), run_id: runId, ...reason };
   for (const n of r.commentOn) await post(`/issues/${n}/comments`, { body: waitComment({ who: r.who, until: plan.until, resets: plan.resets, wait: plan.wait, run: r.run, reason: plan.reason }) });
   appendFileSync(process.env.GITHUB_OUTPUT, `wait=${encodeWait(payload)}\n`);
+  // #1292: a limit wait neither counts nor resets the circuit breaker.
+  noteWait();
   console.log(`${plan.reason === 'claude' ? 'Usage' : 'GitHub API'} limit: waiting until ${payload.until} (wait ${plan.wait}), then ${r.workflow} ${r.mode} #${r.subject} again`);
   return plan;
 }

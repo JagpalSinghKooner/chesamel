@@ -102,6 +102,8 @@ export const PAUSED = 'paused';
  * in #web-pm.
  */
 export const BREAKER = 'breaker';
+/** #1292: the forwarder's `resume` message for the Project Manager's own close of a `breaker` issue. */
+export const breakerClosedMessage = (n: number) => `#${n} no longer holds the queue`;
 /** On a restart that arrived while paused (the dispatcher's own comment), so `resume` runs it then (#632). */
 export const PAUSED_RESTART_MARK = '<!-- dispatcher: restart-paused -->';
 /**
@@ -192,7 +194,8 @@ export const isTrustedBody = (issue: { author: string | undefined | null; labels
  * - `request-done`: a split parent closed with its last child (Q11); `ticket` is the parent.
  * - `fix`: `Agent review` sent the ticket's pull request back or found a red check (#24); `message` is the pull request's number.
  * - `rebase`: `Agent review` found the pull request only behind `main`'s redirects (#221); `message` is the pull request's number.
- * - `resume`: the `paused` issue closed or lost its label (#632); restarts that waited run now, then the frontier fills.
+ * - `resume`: the `paused` issue closed or lost its label (#632), or (#1292) the Project Manager closed a `breaker`
+ *   issue; restarts that waited run now, then the frontier fills.
  * - `slack-restart` (#921, Q2 on #18): the Requester answered in a Slack request's thread; only chesamel-bot sends it,
  *   from the dispatcher's `slack` job, and it runs that request's intake again, or (#936) restarts one of its Role
  *   tickets whose question for the Requester they answered, as the Project Manager's answer would.
@@ -297,6 +300,9 @@ export function toPayload(eventName: string, event: GitHubEvent, actor?: string)
       // (dispatch-sender.ts); the #web-pm resume is sent by the slack job itself.
       const unpaused = (event.action === 'unlabeled' && event.label?.name === PAUSED) || (event.action === 'closed' && labelNames(issue).includes(PAUSED));
       if (unpaused && sender === PROJECT_MANAGER) return { kind: 'resume', ticket: null, actor: sender, message: `#${issue.number} no longer pauses the queue` };
+      // #1292: the Project Manager's own close of a `breaker` issue resumes too: the
+      // circuit breaker's stopped tickets restart, then the fill runs (dispatch-sender.ts reads the close again).
+      if (event.action === 'closed' && labelNames(issue).includes(BREAKER) && sender === PROJECT_MANAGER) return { kind: 'resume', ticket: null, actor: sender, message: breakerClosedMessage(issue.number) };
       return null;
     }
     case 'issue_comment': {

@@ -237,9 +237,12 @@ jobs:
 
   canary-watch:
     name: Canary watch
+    # #1292: never for the circuit breaker's self-check, which breaker.yml follows
+    # itself, so a failed self-check never opens a second breaker issue.
     if: >-
       github.event.client_payload.kind == 'canary' &&
-      github.event.sender.login == 'chesamel-bot[bot]'
+      github.event.sender.login == 'chesamel-bot[bot]' &&
+      !startsWith(github.event.client_payload.message, 'Circuit breaker')
     # #1290: a later merge's watch supersedes an earlier one's pending canary.
     concurrency:
       group: canary-watch

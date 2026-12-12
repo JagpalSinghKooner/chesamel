@@ -79,6 +79,9 @@ export const JOBS: Record<string, App> = {
   'dispatcher.yml:health': 'bot',
   // #1290: wakes the fill (kind `freed`) once both canaries pass, and opens the `breaker` issue, a label the fill acts on.
   'dispatcher.yml:canary-watch': 'bot',
+  // #1292: the circuit breaker opens a `breaker` issue and adds `restart-waiting` (labels the fill and resume act on), and starts the canaries.
+  'breaker.yml:count': 'bot',
+  'breaker.yml:self-check': 'bot',
   // #1165: puts back a pause anyone but the Project Manager ended (a label agents act on) and turns auto-merge off and on.
   'pause.yml:guard': 'bot',
   'pause.yml:freeze': 'bot',

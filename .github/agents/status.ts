@@ -10,7 +10,7 @@
 
 import { appendFileSync, readFileSync } from 'node:fs';
 import { setTimeout as sleep } from 'node:timers/promises';
-import { AGENT_PR, AWAITING_PM, IN_PROGRESS, NEEDS_HUMAN, NEEDS_INFO, PARKED, PROJECT_MANAGER, READY, isTrusted, ticketOf } from './engine.ts';
+import { AGENT_PR, AWAITING_PM, BREAKER, IN_PROGRESS, NEEDS_HUMAN, NEEDS_INFO, PARKED, PROJECT_MANAGER, READY, isTrusted, ticketOf } from './engine.ts';
 import { AGENT_REVIEW, BOT_APP, REBASE, fromPolicySource, roundsUsed, type Head } from './review-rules.ts';
 import {
   FAILED_WINDOW_HOURS,
@@ -19,6 +19,7 @@ import {
   MARKER,
   TITLE,
   awaitsApproval,
+  breakerWaits,
   carryForward,
   isAgentWorkflow,
   knownSince,
@@ -140,8 +141,12 @@ async function gather(oldBody: string | undefined): Promise<StatusInput> {
   // few minutes behind). Never "now", and no paging of each ticket's events.
   const known = knownSince(oldBody, now);
   const waiting: Waiting[] = [];
+  // #1292: an open `breaker` issue shows as holding the queue, once (not again as `needs-human`).
+  const breakers = breakerWaits(await all<Issue & { created_at: string }>(`/issues?state=open&labels=${BREAKER}`, 100));
+  waiting.push(...breakers);
   for (const label of [NEEDS_INFO, NEEDS_HUMAN, CIRCLE] as const) {
     for (const i of await all<Issue & { updated_at: string }>(`/issues?state=open&labels=${label}`, 200)) {
+      if (breakers.some((b) => b.number === i.number)) continue;
       // #636: its labels, so Needs you sorts by priority.
       waiting.push({ number: i.number, title: i.title, why: label, pr: !!i.pull_request, labels: labels(i), since: known.get(sinceKey(i.number, label)) ?? i.updated_at });
     }

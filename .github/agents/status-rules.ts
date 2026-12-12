@@ -32,7 +32,7 @@
 // number; In flight is split into the Site lane (3 slots) and the Harness lane
 // (3 slots, #1250), counted as the dispatcher counts them (`laneOf()`).
 
-import { AWAITING_PM, BOT, IN_PROGRESS, LANES, PRIORITIES, PRODUCTION_RED, READY, frontierOrder, laneOf, notFrontier, priorityOf, roleOf, roleTitle, type Lane, type Ticket } from './engine.ts';
+import { AWAITING_PM, BOT, BREAKER, IN_PROGRESS, LANES, PRIORITIES, PRODUCTION_RED, READY, frontierOrder, laneOf, notFrontier, priorityOf, roleOf, roleTitle, type Lane, type Ticket } from './engine.ts';
 import { APPROVAL_ONLY_MARKER, MAX_ROUNDS, quiet } from './review-rules.ts';
 import { productionSection } from './production-rules.ts';
 // #433: the same words as every App-token job's run summary.
@@ -99,7 +99,7 @@ export interface Waiting extends Ref {
    * risky-path pull request, or `circle` for the ticket the Coordinator's
    * watch merged a possible circle into (#637).
    */
-  why: 'needs-info' | 'needs-human' | 'circle' | 'approval' | 'slack-approve' | 'awaiting-pm';
+  why: 'needs-info' | 'needs-human' | 'circle' | 'approval' | 'slack-approve' | 'awaiting-pm' | 'breaker';
   /** #957: for `slack-approve`, the Slack request whose thread holds the Preview and its Approve button. */
   request?: number;
   /** #1225: for `awaiting-pm`, the ticket's open pull request, when it was found. */
@@ -299,7 +299,19 @@ const NEEDS_YOU_WHAT: Partial<Record<Waiting['why'], (w: Waiting) => string>> = 
   'slack-approve': (w) => `your Approve in Slack${w.request ? ` (request #${w.request}'s thread)` : ''}`,
   // #1225: the ticket gave its slot back while its pull request waits for them.
   'awaiting-pm': (w) => `its pull request ${w.pull ? `#${w.pull} ` : ''}waits for your Approve in #web-pm (\`awaiting-pm\`)`,
+  // #1292: an open `breaker` issue (a failed canary's, #1290, or the circuit breaker's) holds the queue.
+  breaker: () => 'holds the queue (`breaker`): close it, or say "resume" in #web-pm, once it is dealt with',
 };
+
+/**
+ * #1292: Needs you's lines for the open `breaker` issues, each since it was
+ * opened. Their `needs-human` line is left out, so each shows once.
+ */
+export function breakerWaits(issues: { number: number; title: string; created_at: string; labels: { name: string }[]; pull_request?: unknown }[]): Waiting[] {
+  return issues
+    .filter((i) => !i.pull_request && i.labels.some((l) => l.name === BREAKER))
+    .map((i) => ({ number: i.number, title: i.title, why: 'breaker' as const, pr: false, labels: i.labels.map((l) => l.name), since: i.created_at }));
+}
 
 /** Needs you (#636): priority first (`priorityOf()`, no label counts as medium), then oldest first. */
 export function needsYou(waiting: Waiting[]): string {
