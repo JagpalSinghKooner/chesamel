@@ -238,7 +238,11 @@ test('rollback and status read the jobs through findLastGood and pagesChecked', 
   // #458: status.ts reads it through status-reads.ts, each run's jobs read once.
   const status = readFileSync('.github/agents/status-reads.ts', 'utf8');
   expect(status).toContain('await findLastGood(');
-  expect(status).toContain('pagesChecked((await o.get<{ jobs?: Job[] }>(jobsPath(id))).jobs ?? [])');
+  expect(status).toContain('const jobs = (await o.get<{ jobs?: Job[] }>(jobsPath(id))).jobs ?? [];');
+  expect(status).toContain('known[id] = pagesChecked(jobs);');
+  // #1103: the last good line reads realDeploy(), as the rollback does (tests/site-agents-status-reads.spec.ts).
+  expect(status).toContain('real[id] = realDeploy(jobs);');
+  expect(status).toContain("findLastGood(runs, '', (r) => deployed(r.id))");
 });
 
 // The hold (#218, #255)

@@ -2,7 +2,7 @@ import { test, expect } from '@playwright/test';
 import { readFileSync } from 'node:fs';
 import { readBlockers, readRunLookups, type Get, type Graphql } from '../.github/agents/status-reads.ts';
 import { blockersFrom, nextBody, refreshes, storedLine, storedLineOf, storedOf, type Stored, type StatusInput, type Trigger } from '../.github/agents/status-rules.ts';
-import { CHECK_JOB, PAGES_STEP } from '../.github/agents/production-rules.ts';
+import { CHECK_JOB, PAGES_STEP, STAND_IN_STEP, jobsPath } from '../.github/agents/production-rules.ts';
 
 // #458 (part of #432): a status run read each Actions run's jobs (64 calls,
 // production's last good deploy and Consolidation's last run) and each ready
@@ -145,6 +145,59 @@ test.describe('run lookups (#458 decision 1)', () => {
     const lifted = await readRunLookups({ get: passed.get, trigger: UNRELATED[0], stored: { ...STORED, checked: { 600: true } } });
     expect(passed.calls.filter((c) => JOBS.test(c))).toEqual([]);
     expect(lifted.hold).toBeNull();
+  });
+});
+
+test.describe('the last good deploy skips a stand-in run (#1103, #1089 decision 3)', () => {
+  // A production check run on an engine-only main commit: its pages loaded, but on the deploy before it.
+  const standIn = { jobs: [{ name: CHECK_JOB, conclusion: 'success', steps: [{ name: PAGES_STEP, conclusion: 'success' }, { name: STAND_IN_STEP, conclusion: 'success' }] }] };
+  const realRun = { jobs: [{ name: CHECK_JOB, conclusion: 'success', steps: [{ name: PAGES_STEP, conclusion: 'success' }, { name: STAND_IN_STEP, conclusion: 'skipped' }] }] };
+
+  test('a stand-in run newest gives the real deploy behind it, with no extra jobs call', async () => {
+    const gh = rest(
+      {
+        '/issues?state=all&labels=production-red': [],
+        '/actions/workflows/production-check.yml/runs': { workflow_runs: [prodRun(701, 'e'.repeat(40), '2026-12-06T09:30:00Z'), prodRun(700, 'f'.repeat(40), '2026-12-06T09:00:00Z')] },
+      },
+      { 701: standIn, 700: realRun },
+    );
+    const got = await readRunLookups({ get: gh.get, trigger: finished('production-check.yml', 'Production check'), stored: STORED });
+    expect(got.lastGood).toEqual({ sha: 'f'.repeat(40), at: '2026-12-06T09:00:00Z' });
+    // Each run's jobs read once.
+    expect(gh.calls.filter((c) => JOBS.test(c))).toEqual([jobsPath(701), jobsPath(700)]);
+    // The hold's stored answer is unchanged: a stand-in's passing check still counts for it (#1089).
+    expect(got.stored.checked).toEqual({ 701: true, 700: true });
+  });
+
+  test("the same when the hold read the stand-in run first", async () => {
+    // A red issue closed before main's head passed: the stand-in run on main's head is the hold's lift candidate.
+    const red = [{ number: 300, state: 'closed', created_at: '2026-12-06T08:00:00Z', closed_at: '2026-12-06T08:30:00Z' }];
+    const gh = rest(
+      {
+        '/issues?state=all&labels=production-red': red,
+        '/commits/main': { sha: 'e'.repeat(40) },
+        '/actions/workflows/production-check.yml/runs': { workflow_runs: [prodRun(701, 'e'.repeat(40), '2026-12-06T09:30:00Z'), prodRun(700, 'f'.repeat(40), '2026-12-06T09:00:00Z')] },
+      },
+      { 701: standIn, 700: realRun },
+    );
+    const got = await readRunLookups({ get: gh.get, trigger: finished('production-check.yml', 'Production check'), stored: STORED });
+    // The stand-in's passing check lifts the hold, as before.
+    expect(got.hold).toBeNull();
+    expect(got.lastGood).toEqual({ sha: 'f'.repeat(40), at: '2026-12-06T09:00:00Z' });
+    const jobCalls = gh.calls.filter((c) => JOBS.test(c));
+    expect(jobCalls).toEqual([jobsPath(701), jobsPath(700)]);
+  });
+
+  test('only stand-in runs: no last good deploy', async () => {
+    const gh = rest(
+      {
+        '/issues?state=all&labels=production-red': [],
+        '/actions/workflows/production-check.yml/runs': { workflow_runs: [prodRun(701, 'e'.repeat(40), '2026-12-06T09:30:00Z')] },
+      },
+      { 701: standIn },
+    );
+    const got = await readRunLookups({ get: gh.get, trigger: finished('production-check.yml', 'Production check'), stored: STORED });
+    expect(got.lastGood).toBeNull();
   });
 });
 

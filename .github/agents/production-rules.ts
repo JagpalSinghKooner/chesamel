@@ -172,7 +172,8 @@ export const STAND_IN_STEP = 'No deploy of its own, a stand-in Cloudflare Pages'
  * Whether a production check run loaded the pages on its own commit's deploy
  * (#1089 decision 3): pagesChecked(), unless its commit's green `Cloudflare
  * Pages` was chesamel-bot's stand-in. Cloudflare holds no deployment of such
- * a commit, so the rollback skips it for the real deploy behind it. The hold
+ * a commit, so the rollback and the status issue's last good line
+ * (status-reads.ts, #1103) skip it for the real deploy behind it. The hold
  * keeps reading pagesChecked(): a stand-in's passing check still shows
  * production works on main's head.
  */

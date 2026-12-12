@@ -2,7 +2,8 @@
 // tests/site-agents-status-reads.spec.ts can run them on fixtures and count
 // the calls. status.ts calls them with github.ts's api().
 //
-// 1. Run lookups: production's last good deploy (findLastGood, #292/#309),
+// 1. Run lookups: production's last good deploy (findLastGood, #292/#309,
+//    on realDeploy() as the rollback reads it, so a stand-in run is skipped, #1103),
 //    Consolidation's last applied run (findLastRun, #26) and the production
 //    hold's lift candidates (readHold, #218) each read Actions runs' jobs, one
 //    call a run. A run reuses what the last one stored in the body
@@ -19,7 +20,7 @@
 //    refuses the query, each ticket is read as before, with a warning.
 
 import { findLastRun, type RunInfo } from './consolidation-rules.ts';
-import { CHECK_JOB, CHECK_WORKFLOW, PAGES_STEP, findLastGood, jobsPath, pagesChecked, type Job } from './production-rules.ts';
+import { CHECK_JOB, CHECK_WORKFLOW, PAGES_STEP, findLastGood, jobsPath, pagesChecked, realDeploy, type Job } from './production-rules.ts';
 import { SEEN_PER_PAGE, blockersFrom, carryForward, refreshes, runKey, type BlockerNode, type Seen, type Stored, type Trigger } from './status-rules.ts';
 import { READY } from './engine.ts';
 // The one hold rule (#218), shared with the Policy check: status.yml checks out .github/policy too.
@@ -76,9 +77,24 @@ export async function readRunLookups(o: { get: Get; trigger: Trigger; stored: St
   // Each production check run's page step, read once (#292). A Production
   // check run starts afresh, so a re-run's new attempt is read again.
   const known: Record<string, boolean> = read.production ? {} : { ...o.stored!.checked };
+  // #1103 (#1089 decision 3): whether each run read in this status run loaded
+  // the pages on a deploy of its own (realDeploy(): a stand-in run on an
+  // engine-only commit doesn't), for the last good line only. Kept in this run
+  // alone, never stored: the line is read only when read.production is true,
+  // and then `known` starts empty, so every run it asks about was read here.
+  const real: Record<string, boolean> = {};
+  const readJobs = async (id: number) => {
+    const jobs = (await o.get<{ jobs?: Job[] }>(jobsPath(id))).jobs ?? [];
+    known[id] = pagesChecked(jobs);
+    real[id] = realDeploy(jobs);
+  };
   const checked = async (id: number) => {
-    if (!(id in known)) known[id] = pagesChecked((await o.get<{ jobs?: Job[] }>(jobsPath(id))).jobs ?? []);
+    if (!(id in known)) await readJobs(id);
     return known[id];
+  };
+  const deployed = async (id: number) => {
+    if (!(id in real)) await readJobs(id);
+    return real[id];
   };
 
   // readHold() (a gate, .github/policy/hold.ts) reads its lift candidates' jobs itself: answer those from `known`.
@@ -90,9 +106,10 @@ export async function readRunLookups(o: { get: Get; trigger: Trigger; stored: St
 
   let lastGood = o.stored?.lastGood ?? null;
   if (read.production) {
-    // 50 runs, as the rollback reads (#309).
+    // 50 runs, as the rollback reads (#309), and the run it would roll back to:
+    // a stand-in run is walked past to the real deploy behind it (#1103).
     const runs = (await o.get<{ workflow_runs: ProductionRun[] }>(`/actions/workflows/${CHECK_WORKFLOW}/runs?branch=main&event=push&status=success&per_page=50`)).workflow_runs;
-    const good = await findLastGood(runs, '', (r) => checked(r.id));
+    const good = await findLastGood(runs, '', (r) => deployed(r.id));
     lastGood = good ? { sha: good.head_sha, at: good.updated_at } : null;
   }
 
