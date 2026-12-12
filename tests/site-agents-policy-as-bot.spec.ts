@@ -62,9 +62,12 @@ test.describe('policy.yml (#377)', () => {
     expect(job.permissions).toEqual({ actions: 'write' });
     expect(JSON.stringify(job)).not.toMatch(/secrets\.|create-github-app-token|actions\/checkout/);
     // #586: first, main's gh wrapper that waits out the job token's API limit
-    // (by its full path on main, never the pull request's copy).
+    // (by its full path pinned to a commit on main, #1173, never the pull
+    // request's copy).
     expect(job.steps).toHaveLength(2);
-    expect(job.steps[0]).toEqual({ name: 'gh waits out the API limit (#586)', uses: 'JagpalSinghKooner/chesamel/.github/actions/gh-api-limit@main' });
+    expect(Object.keys(job.steps[0]).sort()).toEqual(['name', 'uses']);
+    expect((job.steps[0] as { name?: string }).name).toBe('gh waits out the API limit (#586)');
+    expect(job.steps[0].uses).toMatch(/^JagpalSinghKooner\/chesamel\/\.github\/actions\/gh-api-limit@[0-9a-f]{40}$/);
     expect(job.steps[1].run).toBe('gh workflow run policy.yml --repo "$GITHUB_REPOSITORY" --ref main -f pr="$PR"');
     expect(job.steps[1].env).toEqual({ GH_TOKEN: '${{ github.token }}', PR: '${{ github.event.pull_request.number }}' });
   });
