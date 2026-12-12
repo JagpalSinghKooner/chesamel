@@ -148,8 +148,8 @@ test('workflow: started only by workflow_dispatch, read-only model job, and only
   expect(w).toMatch(/^on:\n {2}workflow_dispatch:\n/m);
   expect(w).not.toMatch(/^\s+(pull_request|pull_request_target|issues|issue_comment|workflow_run):/m);
   expect(w).not.toMatch(/show_full_output|allowed_non_write_users/);
-  // #632: one group per ticket, and one for every watch.
-  expect(w).toMatch(/group: coordinator-\$\{\{ inputs\.mode == 'watch' && 'watch' \|\| inputs\.ticket \}\}/);
+  // #632: one group per ticket, and one for every watch (#1291: and every canary).
+  expect(w).toMatch(/group: coordinator-\$\{\{ \(inputs\.mode == 'watch' \|\| inputs\.mode == 'canary'\) && inputs\.mode \|\| inputs\.ticket \}\}/);
   expect(w).toMatch(/timeout-minutes: 30 # Q62/);
   // #945 (settled by the Decider): only the slack-due job's token, which runs no model, may send `request-done` (Contents write).
   const jobs = w.split(/\n(?= {2}[a-z-]+:\n)/);
@@ -157,7 +157,12 @@ test('workflow: started only by workflow_dispatch, read-only model job, and only
   expect(slackDue).toHaveLength(1);
   expect(slackDue[0]).not.toMatch(/claude-code-action/);
   expect(slackDue[0].match(/permission-contents: write/g)).toHaveLength(1);
-  expect(jobs.filter((j) => !j.startsWith('  slack-due:')).join('\n')).not.toMatch(/permission-contents: write|contents: write|permission-checks|checks: write|[^-]in-progress/);
+  // #1291: the canary job, which runs no model, mints Checks write and nothing else, to post `Canary (coordinator)`.
+  const canary = jobs.filter((j) => j.startsWith('  canary:'));
+  expect(canary).toHaveLength(1);
+  expect(canary[0]).not.toMatch(/claude-code-action/);
+  expect(canary[0].match(/permission-[a-z-]+: \w+/g)).toEqual(['permission-checks: write']);
+  expect(jobs.filter((j) => !j.startsWith('  slack-due:') && !j.startsWith('  canary:')).join('\n')).not.toMatch(/permission-contents: write|contents: write|permission-checks|checks: write|[^-]in-progress/);
   const work = w.slice(w.indexOf('  work:'), w.indexOf('  apply:'));
   const apply = w.slice(w.indexOf('  apply:'));
   expect(work).not.toMatch(/: write/);

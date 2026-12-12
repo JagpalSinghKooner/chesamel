@@ -1,0 +1,11 @@
+{
+  "$comment": "The reader canary's fixed answer shape (#1291, canary-reader.md), for the Coordinator, the Designer and Consolidation. Their tools scripts pass it as --json-schema when CANARY is true; canary-rules.ts readerAnswer() reads it.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["canary", "command", "result"],
+  "properties": {
+    "canary": { "const": "reader" },
+    "command": { "const": "git log -1 --oneline" },
+    "result": { "enum": ["pass", "fail"] }
+  }
+}

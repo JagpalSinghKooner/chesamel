@@ -1,8 +1,9 @@
 // After a merge that changes how agents run (#1290, ADR-0020 decisions 1 and
 // 2): sends kind `canary` for the merge commit, as chesamel-bot, so the
 // Developer's and the Reviewer's canaries (#1289) run before any ticket
-// starts. A merge changing nothing under CANARY_PREFIXES sends nothing. Rules
-// in canary-hold.ts.
+// starts, with (#1291) the canary of each other model workflow whose own files
+// the merge touched (canaryRolesFor()). A merge changing nothing under
+// CANARY_PREFIXES sends nothing. Rules in canary-hold.ts and canary-request.ts.
 //
 // Runs in .github/workflows/dispatcher.yml's after-merge job for every merged
 // pull request the forwarder passes on. It reads the file list from the API
@@ -14,6 +15,7 @@ import { appendFileSync } from 'node:fs';
 import { all, api, dispatch } from './github.ts';
 import { changedFiles } from './stale-rules.ts';
 import { canaryPayload, startsCanary } from './canary-hold.ts';
+import { canaryRolesFor } from './canary-request.ts';
 
 const number = Number(process.env.PR_NUMBER);
 if (!number) throw new Error('PR_NUMBER is required');
@@ -29,7 +31,7 @@ async function main() {
   // GitHub lists at most 3,000 files of a pull request; a rename counts by both names.
   const files = changedFiles(await all<{ filename: string; previous_filename?: string }>(`/pulls/${number}/files`, 3000));
   if (!startsCanary(files)) return say(`#${number} changed nothing on how agents run: no canary`);
-  const payload = canaryPayload({ sha: pr.merge_commit_sha, pull: number });
+  const payload = canaryPayload({ sha: pr.merge_commit_sha, pull: number, roles: canaryRolesFor(files) });
   await dispatch(payload);
   say(`#${number} changed how agents run: canaries started for ${pr.merge_commit_sha.slice(0, 7)} (${payload.canary!.workflows.join(', ')})`);
 }

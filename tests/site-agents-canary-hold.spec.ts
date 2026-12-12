@@ -234,6 +234,8 @@ test.describe('readCanaryState(): the canaries are found however many other chec
       if (url.pathname === '/commits' && url.searchParams.get('path') === '.github/agents') return [apiCommit(merge)] as T;
       if (url.pathname === '/commits') return [] as T;
       if (url.pathname === `/compare/${merge.sha}...main`) return { commits: [] } as T;
+      // #1291: the merge's files say which canaries it started; engine.ts alone starts only the two.
+      if (url.pathname === `/commits/${merge.sha}`) return { files: [{ filename: '.github/agents/engine.ts' }] } as T;
       if (url.pathname === `/commits/${merge.sha}/check-runs`) {
         const name = url.searchParams.get('check_name');
         const perPage = Math.min(Number(url.searchParams.get('per_page') ?? 30), 100);
@@ -353,6 +355,14 @@ test.describe('canary-start.ts: after-merge sends kind canary for the merge comm
     expect(sent.client_payload).toEqual(canaryPayload({ sha: M, pull: 1300 }));
   });
 
+  test("#1291: a merge touching role-designer.yml sends the Designer's canary too; one touching only engine.ts the first two", () => {
+    const r = run('.github/agents/canary-start.ts', pull(['.github/workflows/role-designer.yml']), { PR_NUMBER: '1300' });
+    expect(r.status, r.out).toBe(0);
+    expect(JSON.parse(r.calls.find((c) => c.method === 'POST')!.body).client_payload.canary.workflows).toEqual(['developer', 'reviewer', 'designer']);
+    const engine = run('.github/agents/canary-start.ts', pull(['.github/agents/engine.ts']), { PR_NUMBER: '1300' });
+    expect(JSON.parse(engine.calls.find((c) => c.method === 'POST')!.body).client_payload.canary.workflows).toEqual(['developer', 'reviewer']);
+  });
+
   test('a rename out of scripts/ counts by its old name', () => {
     const r = run('.github/agents/canary-start.ts', [{ match: '/pulls/1300/files', body: [{ filename: 'docs/agents/x.mjs', previous_filename: 'scripts/x.mjs' }] }, ...pull([])], { PR_NUMBER: '1300' });
     expect(writes(r.calls)).toEqual(['POST /dispatches']);
@@ -445,6 +455,19 @@ test.describe("dispatch.ts: the fill holds; fix rounds and rebases don't", () =>
     const r = fill([...canaryRoutes(commit(M, minutesAgo(5)), [check('developer', 'success'), check('reviewer', 'success')]), ...base(open)]);
     expect(r.status, r.out).toBe(0);
     expect(r.out).toContain('(dry run) would start role-developer.yml {"ticket":"7","mode":"build"}');
+  });
+
+  test("#1291: a merge that touched role-designer.yml holds until the Designer's canary passes too", () => {
+    const merge = commit(M, minutesAgo(5));
+    const files = { match: `/commits/${M}`, body: { files: [{ filename: '.github/workflows/role-designer.yml' }] } };
+    const two = [check('developer', 'success'), check('reviewer', 'success')];
+    // The check-runs route goes first, so `/commits/<sha>` alone matches only the merge's files.
+    const held = fill([...canaryRoutes(merge, two), files, ...base(open)]);
+    expect(held.status, held.out).toBe(0);
+    expect(held.out).toContain('Canary (designer)');
+    expect(held.out).not.toContain('would start');
+    const passed = fill([...canaryRoutes(merge, [...two, check('designer', 'success')]), files, ...base(open)]);
+    expect(passed.out).toContain('(dry run) would start role-developer.yml {"ticket":"7","mode":"build"}');
   });
 
   test('a full queue reads no canary at all', () => {

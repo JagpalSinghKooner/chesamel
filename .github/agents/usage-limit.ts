@@ -58,17 +58,18 @@ export const WAITING_WORKFLOWS: Record<string, readonly string[]> = {
   'role-content-writer.yml': ['build', 'fix', 'rebase', CANARY_MODE],
   'role-seo-specialist.yml': ['build', 'fix', 'rebase', CANARY_MODE],
   'role-harness-developer.yml': ['build', 'fix', 'rebase', CANARY_MODE],
-  'role-designer.yml': ['build'],
+  // #1291: the Designer's and the Coordinator's canaries wait too. Consolidation's can't (no job may start the wait).
+  'role-designer.yml': ['build', CANARY_MODE],
   // #633: a refresh holds its stale ticket's slot while it waits.
   // #950: a pull request's check (`pr-check`, named by the pull request) waits as the others do.
-  'role-coordinator.yml': ['split', 'check', 'refresh', 'intake', 'pr-check'],
+  'role-coordinator.yml': ['split', 'check', 'refresh', 'intake', 'pr-check', CANARY_MODE],
   'review.yml': ['review', CANARY_MODE],
 };
 
 /** A canary's wait (#1289): no subject, its commit as `head`. */
 export const isCanaryWait = (p: Pick<WaitPayload, 'mode'>) => p.mode === CANARY_MODE;
 
-/** A canary run's title (`Developer: canary #`, `Agent review: canary`): a newer one skips a canary's retry. */
+/** A canary run's title (`Developer: canary #`, `Agent review: canary`, `Coordinator: canary`, `Designer: canary`): a newer one skips a canary's retry. */
 export const namesCanary = (title: string) => /: canary\b/.test(title);
 
 const LIMIT = /(?:You've\s+)?hit your ([^\n·]*?)\s*limit\s*·\s*resets\s+([^\n]+)/i;

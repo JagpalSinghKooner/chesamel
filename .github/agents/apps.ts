@@ -77,7 +77,7 @@ export const JOBS: Record<string, App> = {
   'dispatcher.yml:slack-due': 'bot',
   // #1295: the watchdog's poke, repository_dispatch kind `freed`, which starts the fill.
   'dispatcher.yml:health': 'bot',
-  // #1290: wakes the fill (kind `freed`) once both canaries pass, and opens the `breaker` issue, a label the fill acts on.
+  // #1290: wakes the fill (kind `freed`) once every canary passes, and opens the `breaker` issue, a label the fill acts on.
   'dispatcher.yml:canary-watch': 'bot',
   // #1165: puts back a pause anyone but the Project Manager ended (a label agents act on) and turns auto-merge off and on.
   'pause.yml:guard': 'bot',
@@ -102,6 +102,10 @@ export const JOBS: Record<string, App> = {
   'role-developer.yml:canary': 'bot',
   'role-harness-developer.yml:canary': 'bot',
   'role-seo-specialist.yml:canary': 'bot',
+  // #1291: the other model workflows' canaries post `Canary (<role>)` the same way.
+  'consolidation.yml:canary': 'bot',
+  'role-coordinator.yml:canary': 'bot',
+  'role-designer.yml:canary': 'bot',
   // #1161 (ADR-0019 decision 4): a builder Role's work job, where its model
   // runs, mints no token; its push job pushes the branch and opens or edits
   // the pull request.

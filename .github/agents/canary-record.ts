@@ -1,4 +1,5 @@
-// The canary job (#1289) in role-developer.yml (and its copies) and review.yml:
+// The canary job (#1289) in role-developer.yml (and its copies) and review.yml,
+// and since #1291 in role-coordinator.yml, role-designer.yml and consolidation.yml:
 // no model, chesamel-bot's token with Checks write only. It judges the canary
 // the work or Review job ran (canary-rules.ts) and posts one check run,
 // `Canary (<role>)`, on the commit the canary ran on, linking this run. A
@@ -9,17 +10,20 @@
 //
 //   SHA=<commit> OUTCOME=success|failure|… CAP=turns|'' STARTED=<epoch s> ENDED=<epoch s> SUMMARY=<base64> \
 //   [VERDICT_FILE=verdict/verdict.json] WAITS=0 RUN_URL=… GITHUB_TOKEN=… node .github/agents/canary-record.ts
+//
+// The Role comes from the workflow's file name (canaryRoleOf()). A workflow
+// with no job that may wait for the usage limit (Consolidation) records the
+// limit as a failure instead (canaryPlan(), #1291).
 
 import { existsSync, readFileSync } from 'node:fs';
 import { post } from './github.ts';
 import { canaryCheck, canaryPlan, checkRunBody, type CanaryRun } from './canary-rules.ts';
 import { decode } from './run-summary.ts';
-import { roleFromWorkflowRef } from './required-steps.ts';
 import { waitForLimit, waitsSoFar, workflowFile } from './usage-limit-github.ts';
-import { CANARY_MODE } from './canary-request.ts';
+import { CANARY_MODE, canaryRoleOf } from './canary-request.ts';
 
 const env = process.env;
-const role = roleFromWorkflowRef(env.GITHUB_WORKFLOW_REF);
+const role = canaryRoleOf(env.GITHUB_WORKFLOW_REF);
 if (!role) throw new Error(`No Role for ${env.GITHUB_WORKFLOW_REF}`);
 const sha = env.SHA ?? '';
 if (!/^[0-9a-f]{40}$/.test(sha)) throw new Error(`SHA must be the 40-character commit the canary ran on, not ${JSON.stringify(sha)}`);
