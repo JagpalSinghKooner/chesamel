@@ -542,7 +542,8 @@ test.describe('the workflows', () => {
     expect(job.if).toContain("github.event.workflow_run.conclusion == 'failure'");
     expect(job.if).toContain('JagpalSinghKooner');
     // #586: the job token's gh waits out the API limit first.
-    expect(job.steps[0].uses).toBe('JagpalSinghKooner/chesamel/.github/actions/gh-api-limit@main');
+    // #1173: pinned to a commit on main.
+    expect(job.steps[0].uses).toMatch(/^JagpalSinghKooner\/chesamel\/\.github\/actions\/gh-api-limit@[0-9a-f]{40}$/);
     expect(job.steps[1].run).toContain('gh workflow run role-coordinator.yml');
     expect(job.steps[1].run).toContain('-f mode=watch');
     expect(yml('coordinator-watch.yml')).not.toMatch(/secrets\./);
