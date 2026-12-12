@@ -35,7 +35,7 @@ jobs:
       actions: write # start role-coordinator.yml only
     steps:
       - name: gh waits out the API limit (#586)
-        uses: JagpalSinghKooner/chesamel/.github/actions/gh-api-limit@main
+        uses: JagpalSinghKooner/chesamel/.github/actions/gh-api-limit@b6b500c53c592df2299a1b0e864ef4287af3ee9e # main, 10 Dec 2026
 
       - env:
           GH_TOKEN: ${{ github.token }}

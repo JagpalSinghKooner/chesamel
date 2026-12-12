@@ -182,7 +182,8 @@ test('stdin is sent again on the retry when the call reads it', () => {
 // The workflows: every job with a step on the job token's gh installs the
 // wrapper as its first step, and its cap fits the wait.
 
-const ACTION = 'uses: JagpalSinghKooner/chesamel/.github/actions/gh-api-limit@main';
+// #1173: pinned to a commit on main; tests/site-agents-pinned-actions.spec.ts checks the SHA.
+const ACTION = 'uses: JagpalSinghKooner/chesamel/.github/actions/gh-api-limit@';
 const LOCAL = 'uses: ./.github/actions/gh-api-limit';
 const JOB_TOKEN_GH = 'GH_TOKEN: ${{ github.token }}';
 

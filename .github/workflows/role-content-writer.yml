@@ -93,7 +93,7 @@ jobs:
     steps:
       # #586: the guard's gh calls run on the job token (#1161).
       - name: gh waits out the API limit (#586)
-        uses: JagpalSinghKooner/chesamel/.github/actions/gh-api-limit@main
+        uses: JagpalSinghKooner/chesamel/.github/actions/gh-api-limit@b6b500c53c592df2299a1b0e864ef4287af3ee9e # main, 10 Dec 2026
 
       - id: started
         run: echo "at=$(date +%s)" >> "$GITHUB_OUTPUT"
@@ -109,7 +109,7 @@ jobs:
           MODEL: ${{ vars.AGENT_MODEL }}
         run: '[ -n "$MODEL" ] || { echo "::error::The repository variable AGENT_MODEL is not set (#17 Q5, Q15)"; exit 1; }'
 
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: main
           fetch-depth: 0
@@ -141,13 +141,13 @@ jobs:
             echo "head=$(jq -r .headRefOid <<<"$pr")" >> "$GITHUB_OUTPUT"
           fi
 
-      - uses: actions/setup-node@v7
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         if: steps.guard.outputs.skipped == ''
         with:
           node-version-file: .node-version
           cache: npm
 
-      - uses: actions/setup-python@v7
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         if: steps.guard.outputs.skipped == ''
         with:
           python-version: '3.13'
@@ -212,7 +212,7 @@ jobs:
         id: claude
         if: steps.guard.outputs.skipped == ''
         timeout-minutes: ${{ inputs.mode == 'canary' && 10 || 120 }}
-        uses: anthropics/claude-code-action@v1
+        uses: anthropics/claude-code-action@d305b0f28abc435c6c13fb5a49abec683fbfc74f # v1.0.296
         with:
           claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
           github_token: ${{ github.token }}
@@ -250,7 +250,7 @@ jobs:
       - name: main's run-summary script
         if: always() && steps.claude.outputs.execution_file != ''
         continue-on-error: true
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: main
           path: .run-summary
@@ -278,7 +278,7 @@ jobs:
           BRANCH: ${{ steps.guard.outputs.branch }}
         run: node .run-summary/.github/agents/builder-push.ts bundle
 
-      - uses: actions/upload-artifact@v7
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: steps.bundle.outputs.push == 'yes' || steps.bundle.outputs.outbox == 'yes'
         with:
           name: builder-push-${{ inputs.ticket }}
@@ -293,7 +293,7 @@ jobs:
           include-hidden-files: true
           if-no-files-found: error
 
-      - uses: actions/upload-artifact@v7
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always() && steps.guard.outputs.skipped == ''
         with:
           name: screenshots-${{ inputs.ticket }}
@@ -322,7 +322,7 @@ jobs:
     permissions: {}
     steps:
       - id: token
-        uses: actions/create-github-app-token@v3
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
         with:
           app-id: ${{ secrets.CHESAMEL_BOT_APP_ID }}
           private-key: ${{ secrets.CHESAMEL_BOT_PRIVATE_KEY }}
@@ -332,23 +332,23 @@ jobs:
 
       - name: API budget at the start (#433)
         if: always() && steps.token.outputs.token != ''
-        uses: JagpalSinghKooner/chesamel/.github/actions/api-budget@main
+        uses: JagpalSinghKooner/chesamel/.github/actions/api-budget@b6b500c53c592df2299a1b0e864ef4287af3ee9e # main, 10 Dec 2026
         with:
           token: ${{ steps.token.outputs.token }}
           app: ${{ steps.token.outputs.app-slug }}
           when: start
 
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: main
           fetch-depth: 0
           persist-credentials: false
 
-      - uses: actions/setup-node@v7
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version-file: .node-version
 
-      - uses: actions/download-artifact@v7
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7.0.0
         with:
           name: builder-push-${{ inputs.ticket }}
           path: ${{ runner.temp }}/builder-push
@@ -391,7 +391,7 @@ jobs:
 
       - name: API budget at the end (#433)
         if: always() && steps.token.outputs.token != ''
-        uses: JagpalSinghKooner/chesamel/.github/actions/api-budget@main
+        uses: JagpalSinghKooner/chesamel/.github/actions/api-budget@b6b500c53c592df2299a1b0e864ef4287af3ee9e # main, 10 Dec 2026
         with:
           token: ${{ steps.token.outputs.token }}
           app: ${{ steps.token.outputs.app-slug }}
@@ -416,7 +416,7 @@ jobs:
     steps:
       # #586: plain gh calls wait out the API limit (#806: none here reads the job token's now).
       - name: gh waits out the API limit (#586)
-        uses: JagpalSinghKooner/chesamel/.github/actions/gh-api-limit@main
+        uses: JagpalSinghKooner/chesamel/.github/actions/gh-api-limit@b6b500c53c592df2299a1b0e864ef4287af3ee9e # main, 10 Dec 2026
 
       # A job stopped by timeout-minutes may end as failure or cancelled, so
       # the time cap is read from how long the work job ran. #806: from the
@@ -434,7 +434,7 @@ jobs:
           echo "minutes=$minutes" >> "$GITHUB_OUTPUT"
 
       - id: token
-        uses: actions/create-github-app-token@v3
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
         with:
           app-id: ${{ secrets.CHESAMEL_BOT_APP_ID }}
           private-key: ${{ secrets.CHESAMEL_BOT_PRIVATE_KEY }}
@@ -444,19 +444,19 @@ jobs:
 
       - name: API budget at the start (#433)
         if: always() && steps.token.outputs.token != ''
-        uses: JagpalSinghKooner/chesamel/.github/actions/api-budget@main
+        uses: JagpalSinghKooner/chesamel/.github/actions/api-budget@b6b500c53c592df2299a1b0e864ef4287af3ee9e # main, 10 Dec 2026
         with:
           token: ${{ steps.token.outputs.token }}
           app: ${{ steps.token.outputs.app-slug }}
           when: start
 
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: main
           persist-credentials: false
           sparse-checkout: .github/agents
 
-      - uses: actions/setup-node@v7
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version-file: .node-version
 
@@ -523,7 +523,7 @@ jobs:
 
       - name: API budget at the end (#433)
         if: always() && steps.token.outputs.token != ''
-        uses: JagpalSinghKooner/chesamel/.github/actions/api-budget@main
+        uses: JagpalSinghKooner/chesamel/.github/actions/api-budget@b6b500c53c592df2299a1b0e864ef4287af3ee9e # main, 10 Dec 2026
         with:
           token: ${{ steps.token.outputs.token }}
           app: ${{ steps.token.outputs.app-slug }}
@@ -541,7 +541,7 @@ jobs:
     permissions: {}
     steps:
       - id: token
-        uses: actions/create-github-app-token@v3
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
         with:
           app-id: ${{ secrets.CHESAMEL_BOT_APP_ID }}
           private-key: ${{ secrets.CHESAMEL_BOT_PRIVATE_KEY }}
@@ -550,19 +550,19 @@ jobs:
 
       - name: API budget at the start (#433)
         if: always() && steps.token.outputs.token != ''
-        uses: JagpalSinghKooner/chesamel/.github/actions/api-budget@main
+        uses: JagpalSinghKooner/chesamel/.github/actions/api-budget@b6b500c53c592df2299a1b0e864ef4287af3ee9e # main, 10 Dec 2026
         with:
           token: ${{ steps.token.outputs.token }}
           app: ${{ steps.token.outputs.app-slug }}
           when: start
 
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: main
           persist-credentials: false
           sparse-checkout: .github/agents
 
-      - uses: actions/setup-node@v7
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version-file: .node-version
 
@@ -574,7 +574,7 @@ jobs:
 
       - name: API budget at the end (#433)
         if: always() && steps.token.outputs.token != ''
-        uses: JagpalSinghKooner/chesamel/.github/actions/api-budget@main
+        uses: JagpalSinghKooner/chesamel/.github/actions/api-budget@b6b500c53c592df2299a1b0e864ef4287af3ee9e # main, 10 Dec 2026
         with:
           token: ${{ steps.token.outputs.token }}
           app: ${{ steps.token.outputs.app-slug }}
@@ -597,7 +597,7 @@ jobs:
     permissions: {}
     steps:
       - id: token
-        uses: actions/create-github-app-token@v3
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
         with:
           app-id: ${{ secrets.CHESAMEL_BOT_APP_ID }}
           private-key: ${{ secrets.CHESAMEL_BOT_PRIVATE_KEY }}
@@ -605,19 +605,19 @@ jobs:
 
       - name: API budget at the start (#433)
         if: always() && steps.token.outputs.token != ''
-        uses: JagpalSinghKooner/chesamel/.github/actions/api-budget@main
+        uses: JagpalSinghKooner/chesamel/.github/actions/api-budget@b6b500c53c592df2299a1b0e864ef4287af3ee9e # main, 10 Dec 2026
         with:
           token: ${{ steps.token.outputs.token }}
           app: ${{ steps.token.outputs.app-slug }}
           when: start
 
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: main
           persist-credentials: false
           sparse-checkout: .github/agents
 
-      - uses: actions/setup-node@v7
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version-file: .node-version
 
@@ -636,7 +636,7 @@ jobs:
 
       - name: API budget at the end (#433)
         if: always() && steps.token.outputs.token != ''
-        uses: JagpalSinghKooner/chesamel/.github/actions/api-budget@main
+        uses: JagpalSinghKooner/chesamel/.github/actions/api-budget@b6b500c53c592df2299a1b0e864ef4287af3ee9e # main, 10 Dec 2026
         with:
           token: ${{ steps.token.outputs.token }}
           app: ${{ steps.token.outputs.app-slug }}
@@ -656,7 +656,7 @@ jobs:
       actions: write # start usage-limit-wait.yml only
     steps:
       - name: gh waits out the API limit (#586)
-        uses: JagpalSinghKooner/chesamel/.github/actions/gh-api-limit@main
+        uses: JagpalSinghKooner/chesamel/.github/actions/gh-api-limit@b6b500c53c592df2299a1b0e864ef4287af3ee9e # main, 10 Dec 2026
 
       - env:
           GH_TOKEN: ${{ github.token }}
@@ -680,7 +680,7 @@ jobs:
       actions: write # start review.yml only
     steps:
       - name: gh waits out the API limit (#586)
-        uses: JagpalSinghKooner/chesamel/.github/actions/gh-api-limit@main
+        uses: JagpalSinghKooner/chesamel/.github/actions/gh-api-limit@b6b500c53c592df2299a1b0e864ef4287af3ee9e # main, 10 Dec 2026
 
       - env:
           GH_TOKEN: ${{ github.token }}
