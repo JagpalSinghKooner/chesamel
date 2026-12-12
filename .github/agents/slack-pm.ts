@@ -57,6 +57,7 @@ import { PM_KIND, ghSafe, slackSafe } from './slack-summary.ts';
 import type { Channel, Person } from './slack-intake.ts';
 import { postToSlack } from './slack.ts';
 import { RECORDS_LOGIN } from './slack-approved.ts';
+import { PIN, lessonPin } from '../policy/lessons.ts';
 
 /** Slack message metadata's `event_type` on every #web-pm item (Slack: lower case, letters and underscores). */
 export const PM_EVENT_TYPE = 'chesamel_web_pm';
@@ -104,8 +105,8 @@ export interface PmItem {
   list?: PmList | null;
   /** `live`: the merge commit Undo reverts (kept in the metadata, so it is posted once per head). */
   sha?: string;
-  /** `lesson`: its id (L1, L2…) and the Consolidation batch it belongs to. */
-  lesson?: { id: string; batch: string; role: string };
+  /** `lesson`: its id (L1, L2…), the Consolidation batch it belongs to and (#1132) the pin of the text posted, which its Approve carries. */
+  lesson?: { id: string; batch: string; role: string; pin?: string };
   /** `consolidation-failed`: what the Alert job just did on its issue (#373). */
   alert?: ConsolidationAlertEvent;
 }
@@ -216,11 +217,11 @@ export function parseApproveValue(v: string): { pr: number; sha: string } | null
   return m ? { pr: Number(m[1]), sha: m[2] } : null;
 }
 
-/** The value a Lesson's Approve and Reject carry: `<pull request>:<batch>:<Lesson id>`. */
-export const lessonValue = (pr: number, batch: string, id: string) => `${pr}:${batch}:${id}`;
-export function parseLessonValue(v: string): { pr: number; batch: string; id: string } | null {
-  const m = v.match(/^([1-9]\d*):(\d{4}-\d{2}-\d{2}(?:-\d+)?):(L\d{1,3})$/);
-  return m ? { pr: Number(m[1]), batch: m[2], id: m[3] } : null;
+/** The value a Lesson's Approve and Reject carry: `<pull request>:<batch>:<Lesson id>`, then (#1132) `:<pin>` of the text posted. */
+export const lessonValue = (pr: number, batch: string, id: string, pin?: string) => `${pr}:${batch}:${id}${pin ? `:${pin}` : ''}`;
+export function parseLessonValue(v: string): { pr: number; batch: string; id: string; pin?: string } | null {
+  const m = v.match(/^([1-9]\d*):(\d{4}-\d{2}-\d{2}(?:-\d+)?):(L\d{1,3})(?::([0-9a-f]{64}))?$/);
+  return m ? { pr: Number(m[1]), batch: m[2], id: m[3], ...(m[4] ? { pin: m[4] } : {}) } : null;
 }
 
 /** Slack's message metadata for an item, read back by pmItemOf(). */
@@ -248,6 +249,7 @@ export function pmItemMessage(i: PmItem): { text: string; blocks: unknown[]; met
   if (i.approveSha !== undefined && !SHA.test(i.approveSha)) throw new Error(`bad head commit ${JSON.stringify(i.approveSha)}`);
   if (i.sha !== undefined && !SHA.test(i.sha)) throw new Error(`bad head commit ${JSON.stringify(i.sha)}`);
   if (i.kind === 'lesson' && (!i.lesson || !LESSON_ID.test(i.lesson.id) || !BATCH.test(i.lesson.batch))) throw new Error('a lesson item needs its id and batch');
+  if (i.lesson?.pin !== undefined && !PIN.test(i.lesson.pin)) throw new Error(`bad Lesson pin ${JSON.stringify(i.lesson.pin)}`);
   const head = lead(i);
   const quote = (s: string) => `\n>${clip(slackSafe(s)).replace(/\n/g, '\n>')}`;
   const body = (i.text?.trim() ? quote(i.text) : '') + (i.kind === 'pr-waiting' && i.list ? listText(i.list, quote) : '');
@@ -267,7 +269,7 @@ export function pmItemMessage(i: PmItem): { text: string; blocks: unknown[]; met
     i.kind === 'pr-waiting' && i.approveSha
       ? [button(PM_ACTION.approve, 'Approve', approveValue(i.number, i.approveSha), 'primary')]
       : i.kind === 'lesson'
-        ? [button(PM_ACTION.lessonApprove, 'Approve', lessonValue(i.number, i.lesson!.batch, i.lesson!.id), 'primary'), button(PM_ACTION.lessonReject, 'Reject', lessonValue(i.number, i.lesson!.batch, i.lesson!.id), 'danger')]
+        ? [button(PM_ACTION.lessonApprove, 'Approve', lessonValue(i.number, i.lesson!.batch, i.lesson!.id, i.lesson!.pin), 'primary'), button(PM_ACTION.lessonReject, 'Reject', lessonValue(i.number, i.lesson!.batch, i.lesson!.id, i.lesson!.pin), 'danger')]
         : i.kind === 'live' && i.sha
           ? [button(PM_ACTION.undo, 'Undo', approveValue(i.number, i.sha), 'danger')]
           : [];
@@ -406,11 +408,14 @@ export interface LessonInBody {
   text: string;
   /** Struck through by a drop (consolidation-rules.ts bodyAfterDrops). */
   dropped: boolean;
+  /** #1132: lessonPin() of its title and text, which its Approve records and the `Policy check` compares with its block in the files. */
+  pin: string;
 }
 
 /**
  * The Lessons of a Lesson pull request, from its body (consolidation-rules.ts
- * prBody: `#### L2: <title>`, then its text), with the role heading above each.
+ * prBody: `#### L2: <title>`, then its text, every paragraph up to its
+ * `From: ` line), with the role heading above each.
  */
 export function lessonsOf(body: string | null | undefined): (LessonInBody & { role: string })[] {
   const out: (LessonInBody & { role: string })[] = [];
@@ -422,22 +427,31 @@ export function lessonsOf(body: string | null | undefined): (LessonInBody & { ro
     if (h3) role = h3[1].trim();
     const m = part.match(/^#### (~~)?(L\d+): (.*?)(?:~~ \(dropped\))?$/);
     if (!m) continue;
-    const next = parts[k + 1] ?? '';
-    out.push({ id: m[2], title: m[3].replace(/ \(Company Knowledge\)$/, ''), text: next.startsWith('From: ') || next.startsWith('#') ? '' : next, dropped: !!m[1], role });
+    const text: string[] = [];
+    for (let j = k + 1; j < parts.length && !parts[j].startsWith('From: ') && !parts[j].startsWith('#'); j++) text.push(parts[j]);
+    const title = m[3].replace(/ \(Company Knowledge\)$/, '');
+    out.push({ id: m[2], title, text: text.join('\n\n'), dropped: !!m[1], role, pin: lessonPin(title, text.join('\n\n')) });
   }
   return out;
 }
 
 export type LessonAnswer = 'approve' | 'reject';
 
-/** The marker an answer's record opens with, on the Lesson pull request. consolidation-pr.ts drops a `reject`. */
-export const lessonAnswerMark = (batch: string, id: string, answer: LessonAnswer) => `<!-- slack-lesson: ${batch} ${id} ${answer} -->`;
-const ANSWER_MARK = /^<!-- slack-lesson: (\d{4}-\d{2}-\d{2}(?:-\d+)?) (L\d+) (approve|reject) -->$/;
+/**
+ * The marker an answer's record opens with, on the Lesson pull request.
+ * consolidation-pr.ts drops a `reject`. #1132: an Approve ends with the pin
+ * of the text it approved (`<!-- slack-lesson: <batch> L2 approve <pin> -->`),
+ * which the `Policy check` compares with the Lesson in the files; a Reject
+ * carries none, so its record still ends ` reject -->` for consolidation.yml.
+ */
+export const lessonAnswerMark = (batch: string, id: string, answer: LessonAnswer, pin?: string) => `<!-- slack-lesson: ${batch} ${id} ${answer}${answer === 'approve' && pin ? ` ${pin}` : ''} -->`;
+const ANSWER_MARK = /^<!-- slack-lesson: (\d{4}-\d{2}-\d{2}(?:-\d+)?) (L\d+) (approve|reject)(?: [0-9a-f]{64})? -->$/;
 
 /** One answer's record: the marker, then what it did, as chesamel-records (#1131, slack-records.ts). */
-export function lessonAnswerComment(o: { batch: string; id: string; answer: LessonAnswer; name: string }): string {
+export function lessonAnswerComment(o: { batch: string; id: string; answer: LessonAnswer; name: string; pin?: string }): string {
+  if (o.pin !== undefined && !PIN.test(o.pin)) throw new Error(`bad Lesson pin ${JSON.stringify(o.pin)}`);
   const what = o.answer === 'approve' ? `${o.id} approved in Slack by ${ghSafe(o.name)}.` : `${o.id} rejected in Slack by ${ghSafe(o.name)}, so it is dropped from this pull request.`;
-  return `${lessonAnswerMark(o.batch, o.id, o.answer)}\n${what} (ADR-0016 decision 15, #865: a press records the answer; once every Lesson has one, the pull request merges by itself, ADR-0018 decision 5, #1048.)`;
+  return `${lessonAnswerMark(o.batch, o.id, o.answer, o.pin)}\n${what} (ADR-0016 decision 15, #865: a press records the answer; once every Lesson has one, the pull request merges by itself, ADR-0018 decision 5, #1048.)`;
 }
 
 /**
@@ -468,10 +482,15 @@ export const LESSONS_ANSWERED_MARK = '<!-- slack-lessons-answered -->';
  * - `reply`: nothing to record (closed, unknown, or already answered so);
  * - `record`: write the answer's record; `done` when every Lesson then has one.
  * A rejected Lesson is already dropped, so it can't be approved again.
+ * #1132: an Approve counts only for the text it was posted with: a button
+ * with no pin (posted before #1132), or one whose pin isn't the Lesson's in
+ * the body now, records nothing and says so.
  */
 export function lessonStep(o: {
   answer: LessonAnswer;
   id: string;
+  /** The pin the pressed button carried (parseLessonValue). */
+  pin?: string;
   pr: { open: boolean; lesson: boolean; batch: string | null; lessons: LessonInBody[] } | null;
   batch: string;
   answers: Map<string, LessonAnswer>;
@@ -480,6 +499,7 @@ export function lessonStep(o: {
   if (!o.pr.open) return { do: 'reply', text: LESSON_REPLY.closed };
   const lesson = o.pr.lessons.find((l) => l.id === o.id);
   if (!lesson) return { do: 'reply', text: LESSON_REPLY.unknown(o.id) };
+  if (o.answer === 'approve' && !lesson.dropped && o.pin !== lesson.pin) return { do: 'reply', text: LESSON_REPLY.changed(o.id) };
   const before = o.answers.get(o.id) ?? (lesson.dropped ? 'reject' : undefined);
   if (before === o.answer) return { do: 'reply', text: LESSON_REPLY.already(o.id, o.answer) };
   if (before === 'reject') return { do: 'reply', text: LESSON_REPLY.dropped(o.id) };
@@ -501,6 +521,7 @@ export const LESSON_REPLY = {
   unknown: (id: string) => `There is no ${id} in that pull request, so nothing was recorded.`,
   already: (id: string, a: LessonAnswer) => `${id} is already ${a === 'approve' ? 'approved' : 'rejected'}.`,
   dropped: (id: string) => `${id} was rejected and dropped already, so it can't be approved now.`,
+  changed: (id: string) => `${id} isn't the text this message showed (it was edited since, or this message is older than the check that pins it), so nothing was recorded. Approve the Lesson pull request on GitHub instead, or Reject it here.`,
   approved: (id: string) => `${id} approved.`,
   rejected: (id: string) => `${id} rejected: it is dropped from the Lesson pull request.`,
   done: 'Every Lesson has an answer, so the Lesson pull request merges by itself once its checks are green (ADR-0018).',

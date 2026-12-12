@@ -41,6 +41,7 @@ import {
   PLACEHOLDER,
   isLessonPull,
   lessonBatchOf,
+  lessonPin,
   lessonsAnswered,
   listedLessons,
   onlyLessonsAdded,
@@ -55,7 +56,6 @@ const DIARY = 'site-agents/developer/diary/2026-12-10-review-send-back-1-pr2-r3.
 // #1131: an answer's record is chesamel-records'; chesamel-bot's never counts.
 const RECORDS = 'chesamel-records[bot]';
 const rec = (body: string) => ({ user: { login: RECORDS }, body });
-const answer = (id: string, a: 'approve' | 'reject') => rec(lessonAnswerComment({ batch: BATCH, id, answer: a, name: 'Jagpal' }));
 
 // A Lesson pull request as consolidation-apply.ts writes it: L1 and L2 for the Developer, L3 for every Role.
 const lessons = numbered([
@@ -63,6 +63,9 @@ const lessons = numbered([
   { role: 'developer', title: 'Run the touched tests', text: 'Run them.', entries: [DIARY] },
   { role: COMPANY, title: 'Cite what you checked', text: 'Cite it.', entries: [DIARY] },
 ]);
+// #1132: an Approve's record pins the Lesson's text as posted (tests/site-agents-lesson-pin.spec.ts).
+const pinOf = (id: string) => lessons.map((l) => ({ id: l.id, pin: lessonPin(l.title, l.text) })).find((l) => l.id === id)?.pin;
+const answer = (id: string, a: 'approve' | 'reject') => rec(lessonAnswerComment({ batch: BATCH, id, answer: a, name: 'Jagpal', pin: pinOf(id) }));
 const DEV_BASE = '# Developer Lessons\n\nLessons arrive here through Consolidation (#26). No Lessons yet. A Developer acts on what is here.\n';
 const CK_BASE = readFileSync('site-agents/company-knowledge.md', 'utf8');
 const devHead = addLessons(DEV_BASE, lessons.filter((l) => l.role === 'developer').map((l) => lessonBlock(l, BATCH)));
@@ -192,7 +195,7 @@ test.describe('turning on auto-merge once every Lesson has an answer (#1048)', (
     expect(everyLessonAnswered(body, new Map([['L1', 'approve']]))).toBe(false);
     expect(everyLessonAnswered([], new Map())).toBe(false);
     const pr = { open: true, lesson: true, batch: BATCH, lessons: lessonsOf(BODY) };
-    expect(lessonStep({ answer: 'approve', id: 'L3', batch: BATCH, answers: new Map([['L1', 'approve'], ['L2', 'reject']]), pr })).toMatchObject({ do: 'record', done: true });
+    expect(lessonStep({ answer: 'approve', id: 'L3', pin: pinOf('L3'), batch: BATCH, answers: new Map([['L1', 'approve'], ['L2', 'reject']]), pr })).toMatchObject({ do: 'record', done: true });
   });
 
   test('auto-merge on; already on; closed; already clean merges pinned to the head; any other refusal is said', async () => {

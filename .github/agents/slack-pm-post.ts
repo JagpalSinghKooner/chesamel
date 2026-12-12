@@ -194,7 +194,7 @@ async function lessons() {
     }
     const list = lessonsOf(pull.body).filter((l) => !l.dropped);
     const posted: string[] = [];
-    for (const l of list) if (await send({ kind: 'lesson', number: pull.number, pr: true, title: l.title, text: l.text, repo, lesson: { id: l.id, batch, role: l.role } })) posted.push(l.id);
+    for (const l of list) if (await send({ kind: 'lesson', number: pull.number, pr: true, title: l.title, text: l.text, repo, lesson: { id: l.id, batch, role: l.role, pin: l.pin } })) posted.push(l.id);
     if (!posted.length) continue;
     const missed = list.map((l) => l.id).filter((id) => !posted.includes(id));
     await post(`/issues/${pull.number}/comments`, {
