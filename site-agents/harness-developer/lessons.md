@@ -97,3 +97,19 @@ Before you cite "ADR-<n> decision <m>" anywhere (a doc, a code comment, a spec h
 
 From: [2026-12-09-review-send-back-1047-pr1105-r6255793762](diary/2026-12-09-review-send-back-1047-pr1105-r6255793762.md) (Consolidation 2026-12-09).
 <!-- /lesson -->
+
+<!-- lesson 2026-12-10 L2 -->
+### Search for an old fact in every wording
+
+When a ticket says no doc may still state an old fact (for example the Harness lane holding 1 slot), one search string is not enough. Grep for every way the fact can be written: the number as a digit and as a word, the noun before and after it ("1 slot", "1 Harness", "3 Site and 1"), and the name of the thing changed. Search AGENTS.md, GLOSSARY.md, docs/agents/** and code comments. Fix each hit inside your scope. Name the rest in a Follow-ups item or in `## For the Project Manager`. Never write in the handoff that a search found nothing unless you name every pattern you searched for.
+
+From: [2026-12-10-review-send-back-1250-pr1252-r6280494933](diary/2026-12-10-review-send-back-1250-pr1252-r6280494933.md), [2026-12-10-review-send-back-1250-pr1252-r6281159969](diary/2026-12-10-review-send-back-1250-pr1252-r6281159969.md) (Consolidation 2026-12-10).
+<!-- /lesson -->
+
+<!-- lesson 2026-12-10 L3 -->
+### Test a guard's failure and look-alike cases
+
+When you add a job or a step that keeps something safe (a re-run, a hold, a label coming off), check two things before you push. First, what happens when the job before it fails. A job with `needs:` on a job that can fail is skipped, so the safety step never runs. Use `if: ${{ !cancelled() && ... }}` and pin it with a test. Second, what other state looks the same as the case you handle. For example, a pull request that is no longer open may have merged or may have closed unmerged. Tell them apart in code and add a test for the look-alike.
+
+From: [2026-12-10-review-send-back-1165-pr1242-r6277555527](diary/2026-12-10-review-send-back-1165-pr1242-r6277555527.md), [2026-12-10-review-send-back-1225-pr1246-r6280162233](diary/2026-12-10-review-send-back-1225-pr1246-r6280162233.md) (Consolidation 2026-12-10).
+<!-- /lesson -->
