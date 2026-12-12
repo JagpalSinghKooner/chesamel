@@ -172,7 +172,7 @@ const minting = files.flatMap((file) =>
     .map((j) => ({ file, ...j })),
 );
 
-test('API budget: all 43 App-token jobs are found', () => {
+test('API budget: all 48 App-token jobs are found', () => {
   expect(minting.map((j) => `${j.file}:${j.name}`).sort()).toEqual(
     [
       'consolidation.yml:alert',
@@ -198,6 +198,12 @@ test('API budget: all 43 App-token jobs are found', () => {
       'review.yml:pages', // #1063
       'review.yml:review',
       'review.yml:verdict',
+      // #1289: each canary's record posts its check.
+      'review.yml:canary',
+      'role-content-writer.yml:canary',
+      'role-developer.yml:canary',
+      'role-harness-developer.yml:canary',
+      'role-seo-specialist.yml:canary',
       // #1161: a builder's work job, where its model runs, mints no token; its push job does.
       'role-content-writer.yml:mark-rebase',
       'role-content-writer.yml:push',

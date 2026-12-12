@@ -26,7 +26,8 @@ name: SEO Specialist
 #
 # Modes: `build` a ticket; `rebase` merges main into a conflicted pull request
 # (Q7, Q9: no force-push); `fix` works an `Agent review` send-back, a red
-# required check, or the Project Manager's restart after `needs-human` (#24).
+# required check, or the Project Manager's restart after `needs-human` (#24);
+# `canary` (#1289) is role-developer.yml's canary, kept here as this is its copy.
 
 run-name: "SEO Specialist: ${{ inputs.mode }} #${{ inputs.ticket }}"
 
@@ -34,14 +35,14 @@ on:
   workflow_dispatch:
     inputs:
       ticket:
-        description: Ticket number
-        required: true
+        description: Ticket number (every mode but canary)
+        required: false
         type: number
       mode:
         description: What to do
         required: false
         type: choice
-        options: [build, rebase, fix]
+        options: [build, rebase, fix, canary]
         default: build
       waits:
         description: Waits for the Claude usage limit before this run (#322, set by usage-limit-wait.yml)
@@ -52,7 +53,7 @@ on:
 permissions: {}
 
 concurrency:
-  group: ticket-${{ inputs.ticket }}
+  group: ${{ inputs.mode == 'canary' && format('canary-{0}', github.workflow) || format('ticket-{0}', inputs.ticket) }}
   cancel-in-progress: false
 
 jobs:
@@ -85,6 +86,11 @@ jobs:
       push: ${{ steps.bundle.outputs.push }}
       outbox: ${{ steps.bundle.outputs.outbox }}
       branch: ${{ steps.bundle.outputs.branch }}
+      # #1289: a canary's commit and how long its model step ran, for the canary job.
+      canary_sha: ${{ steps.canary.outputs.sha }}
+      outcome: ${{ steps.claude.outcome }}
+      model_started: ${{ steps.model_started.outputs.at }}
+      model_ended: ${{ steps.model_ended.outputs.at }}
     steps:
       # #586: the guard's gh calls run on the job token (#1161).
       - name: gh waits out the API limit (#586)
@@ -112,14 +118,16 @@ jobs:
           persist-credentials: false
 
       # A build exits at once if its ticket already has an open pull request or
-      # a branch; a rebase or fix needs its pull request.
+      # a branch; a rebase or fix needs its pull request. A canary has no ticket.
       - name: Check for existing work
         id: guard
+        if: inputs.mode != 'canary'
         env:
           GH_TOKEN: ${{ github.token }}
           TICKET: ${{ inputs.ticket }}
           MODE: ${{ inputs.mode }}
         run: |
+          [ -n "$TICKET" ] || { echo "::error::Mode $MODE needs a ticket"; exit 1; }
           branches=$(git ls-remote --heads origin | sed 's#.*refs/heads/##' | grep -E "^${TICKET}-" | paste -sd, - || true)
           pr=$(gh pr list --state open --limit 200 --json number,headRefName,headRefOid --jq "[.[] | select(.headRefName | startswith(\"${TICKET}-\"))][0] // empty")
           if [ "$MODE" = build ]; then
@@ -164,7 +172,7 @@ jobs:
       # it, and only their comments. The model is told to read nothing else.
       - name: Write the context file
         id: context
-        if: steps.guard.outputs.skipped == ''
+        if: steps.guard.outputs.skipped == '' && inputs.mode != 'canary'
         env:
           GITHUB_TOKEN: ${{ github.token }}
           TICKET: ${{ inputs.ticket }}
@@ -176,18 +184,35 @@ jobs:
           JOB_TOKEN: ${{ github.token }} # #867: why a fix round's check is red
         run: node .github/agents/context.ts
 
+      # #1289: a canary reads main's fixed prompt where a run reads its ticket,
+      # so the model step below is the same; nothing comes from GitHub.
+      - name: The canary's prompt
+        id: canary
+        if: inputs.mode == 'canary'
+        run: |
+          mkdir -p .site-agent
+          cp .github/agents/canary-builder.md .site-agent/context.md
+          echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+
       - name: Allowed commands
         id: tools
         if: steps.guard.outputs.skipped == ''
         env:
           TICKET: ${{ inputs.ticket }}
+          MODE: ${{ inputs.mode }}
           ROLE: seo-specialist
         run: node .github/agents/tools.ts
 
+      - id: model_started
+        if: steps.guard.outputs.skipped == ''
+        run: echo "at=$(date +%s)" >> "$GITHUB_OUTPUT"
+
       # #1161: no GH_TOKEN, and the job's read-only token for the action.
+      # #1289: a canary's caps are 20 turns and 10 minutes.
       - name: SEO Specialist
         id: claude
         if: steps.guard.outputs.skipped == ''
+        timeout-minutes: ${{ inputs.mode == 'canary' && 10 || 120 }}
         uses: anthropics/claude-code-action@v1
         with:
           claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
@@ -201,7 +226,7 @@ jobs:
           bot_id: '362847753'
           settings: ${{ steps.tools.outputs.settings }}
           # #659: Glob and Grep are named at session start, as only that brings them back on Linux (session-tools.ts).
-          claude_args: --model ${{ vars.AGENT_MODEL }} --max-turns 300 --allowedTools Glob,Grep
+          claude_args: --model ${{ vars.AGENT_MODEL }} --max-turns ${{ inputs.mode == 'canary' && 20 || 300 }} --allowedTools Glob,Grep
           # Skills (#969, ADR-0016 decision 31): this Role's own plugin, from our
           # copy of Matt Pocock's in main's checkout (a local path, never his
           # repository's URL; .github/agents/skills.ts). The Content Writer has none.
@@ -209,6 +234,10 @@ jobs:
           plugins: seo-specialist@mattpocock-copy
           prompt: |
             Read .site-agent/context.md before anything else, and every further part its first lines name, in order (#1037), then do the job it gives you, following its rules exactly. It is the only source for the ticket and its comments.
+
+      - id: model_ended
+        if: always() && steps.model_started.outputs.at != ''
+        run: echo "at=$(date +%s)" >> "$GITHUB_OUTPUT"
 
       - name: Which cap was hit
         id: cap
@@ -248,7 +277,7 @@ jobs:
       # main's copy of the script, as the run summary's.
       - name: Bundle the branch
         id: bundle
-        if: steps.claude.outcome == 'success'
+        if: steps.claude.outcome == 'success' && inputs.mode != 'canary'
         env:
           TICKET: ${{ inputs.ticket }}
           MODE: ${{ inputs.mode }}
@@ -376,11 +405,12 @@ jobs:
   # end push job
 
   # Runs even when the work job hit its time cap. Never checks out the pull
-  # request: only main's .github/agents.
+  # request: only main's .github/agents. Never for a canary (#1289), which has
+  # no ticket: the canary job records it instead.
   report:
     name: Report
     needs: [work, push]
-    if: always()
+    if: always() && inputs.mode != 'canary'
     runs-on: ubuntu-latest
     outputs:
       wait: ${{ steps.closeout.outputs.wait }} # #322: a WaitPayload, base64
@@ -556,13 +586,76 @@ jobs:
           app: ${{ steps.token.outputs.app-slug }}
           when: end
 
+  # #1289 (ADR-0020): a canary's result. No model: it judges the work job's
+  # run (canary-rules.ts) and posts `Canary (<role>)` on the commit the canary
+  # ran on, as chesamel-bot, whose token here can only post a check. On the
+  # Claude usage limit it records nothing and waits like any run (#322). It
+  # comments on, labels and edits nothing.
+  canary:
+    name: Record the canary
+    needs: work
+    if: always() && inputs.mode == 'canary'
+    runs-on: ubuntu-latest
+    outputs:
+      wait: ${{ steps.record.outputs.wait }} # #322: a WaitPayload, base64
+    timeout-minutes: 70 # #485: github.ts waits out GitHub's API limit
+    environment: agents
+    permissions: {}
+    steps:
+      - id: token
+        uses: actions/create-github-app-token@v3
+        with:
+          app-id: ${{ secrets.CHESAMEL_BOT_APP_ID }}
+          private-key: ${{ secrets.CHESAMEL_BOT_PRIVATE_KEY }}
+          permission-checks: write
+
+      - name: API budget at the start (#433)
+        if: always() && steps.token.outputs.token != ''
+        uses: JagpalSinghKooner/chesamel/.github/actions/api-budget@main
+        with:
+          token: ${{ steps.token.outputs.token }}
+          app: ${{ steps.token.outputs.app-slug }}
+          when: start
+
+      - uses: actions/checkout@v7
+        with:
+          ref: main
+          persist-credentials: false
+          sparse-checkout: .github/agents
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .node-version
+
+      - id: record
+        run: node .github/agents/canary-record.ts
+        env:
+          GITHUB_TOKEN: ${{ steps.token.outputs.token }}
+          SHA: ${{ needs.work.outputs.canary_sha || github.sha }}
+          OUTCOME: ${{ needs.work.outputs.outcome }}
+          CAP: ${{ needs.work.outputs.cap }}
+          SUMMARY: ${{ needs.work.outputs.summary }}
+          STARTED: ${{ needs.work.outputs.model_started }}
+          ENDED: ${{ needs.work.outputs.model_ended }}
+          WAITS: ${{ inputs.waits }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+
+      - name: API budget at the end (#433)
+        if: always() && steps.token.outputs.token != ''
+        uses: JagpalSinghKooner/chesamel/.github/actions/api-budget@main
+        with:
+          token: ${{ steps.token.outputs.token }}
+          app: ${{ steps.token.outputs.app-slug }}
+          when: end
+
   # #322: a run that ended on the Claude usage limit waits for the reset in
   # usage-limit-wait.yml. No secret: this job's own token, which may only
   # start workflows (never Contents write, so the Coordinator's rule holds).
+  # #1289: a canary's wait comes from the canary job.
   usage-limit:
     name: Wait for the usage limit
-    needs: report
-    if: always() && needs.report.outputs.wait != ''
+    needs: [report, canary]
+    if: always() && (needs.report.outputs.wait != '' || needs.canary.outputs.wait != '')
     runs-on: ubuntu-latest
     timeout-minutes: 70 # #586: room to wait out the job token's API limit
     permissions:
@@ -573,7 +666,7 @@ jobs:
 
       - env:
           GH_TOKEN: ${{ github.token }}
-          WAIT: ${{ needs.report.outputs.wait }}
+          WAIT: ${{ needs.report.outputs.wait || needs.canary.outputs.wait }}
         run: |
           gh workflow run usage-limit-wait.yml --repo "$GITHUB_REPOSITORY" --ref main -f payload="$(printf '%s' "$WAIT" | base64 -d)"
 

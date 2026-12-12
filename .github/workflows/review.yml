@@ -39,6 +39,13 @@ name: Agent review
 #   minutes or more after CI finished. The sweep starts this workflow with
 #   `missing_preview` (retry, rebase or report), and this job takes that step.
 #
+# - canary (#1289, ADR-0020): `workflow_dispatch` with `canary: true` is a
+#   short real Reviewer run with no pull request: no gate, no verdict, no
+#   `Agent review`. The Review job runs its same steps with the fixed prompt
+#   .github/agents/canary-reviewer.md in place of the prompt file, its own
+#   verdict shape and caps of 20 turns and 10 minutes; the `canary` job posts
+#   `Canary (reviewer)` on the commit it ran on (canary-record.ts).
+#
 # - unchanged (#793): a Role's fix run that left the pull request's head
 #   unchanged (a description-only fix, or a no-op merge of main) starts this
 #   workflow by `workflow_dispatch` with `unchanged: true`, so the same head is
@@ -49,7 +56,7 @@ name: Agent review
 # can use the `agents` environment. Every run's title names its pull request,
 # which is how the sweep sees a review already in flight (reviewRunPull).
 
-run-name: "Agent review${{ github.event_name == 'schedule' && ': sweep' || inputs.pr && format(': #{0} {1}', inputs.pr, inputs.missing_preview && 'preview' || inputs.sweep && 'swept' || inputs.unchanged && 'again' || 'by hand') || github.event.workflow_run.pull_requests[0].number && format(': #{0}', github.event.workflow_run.pull_requests[0].number) || '' }}"
+run-name: "Agent review${{ github.event_name == 'schedule' && ': sweep' || inputs.canary && ': canary' || inputs.pr && format(': #{0} {1}', inputs.pr, inputs.missing_preview && 'preview' || inputs.sweep && 'swept' || inputs.unchanged && 'again' || 'by hand') || github.event.workflow_run.pull_requests[0].number && format(': #{0}', github.event.workflow_run.pull_requests[0].number) || '' }}"
 
 on:
   workflow_run:
@@ -60,9 +67,14 @@ on:
   workflow_dispatch:
     inputs:
       pr:
-        description: Pull request number to review again
-        required: true
+        description: Pull request number to review again (none for a canary)
+        required: false
         type: number
+      canary:
+        description: A canary (#1289), a short real Reviewer run with no pull request
+        required: false
+        default: false
+        type: boolean
       sweep:
         description: Started by the sweep (skips a head that already has Agent review)
         required: false
@@ -189,7 +201,7 @@ jobs:
     # github-actions[bot] (#219), as the dispatcher's Role runs are (#17).
     if: >-
       (github.event_name == 'workflow_run' && github.event.workflow_run.event == 'pull_request') ||
-      (github.event_name == 'workflow_dispatch' && contains(fromJSON('["JagpalSinghKooner","chesamel-bot[bot]","github-actions[bot]"]'), github.actor))
+      (github.event_name == 'workflow_dispatch' && !inputs.canary && contains(fromJSON('["JagpalSinghKooner","chesamel-bot[bot]","github-actions[bot]"]'), github.actor))
     runs-on: ubuntu-latest
     timeout-minutes: 70
     permissions:
@@ -431,10 +443,14 @@ jobs:
           app: ${{ steps.token.outputs.app-slug }}
           when: end
 
+  # #1289: a canary skips the gate, so this job runs from the canary itself,
+  # only for the Project Manager, chesamel-bot or a job token's start.
   review:
     name: Review
     needs: gate
-    if: needs.gate.outputs.go == 'review'
+    if: >-
+      !cancelled() && (needs.gate.outputs.go == 'review' ||
+      (inputs.canary && needs.gate.result == 'skipped' && contains(fromJSON('["JagpalSinghKooner","chesamel-bot[bot]","github-actions[bot]"]'), github.actor)))
     runs-on: ubuntu-latest
     timeout-minutes: 30 # Q4; hitting it posts a failed run and needs-human
     environment: agents
@@ -445,6 +461,11 @@ jobs:
       # #790: the verdict's time cap, read without the API.
       started: ${{ steps.started.outputs.at }}
       ended: ${{ steps.ended.outputs.at }}
+      # #1289: a canary's commit and how long its model step ran, for the canary job.
+      canary_sha: ${{ steps.canary.outputs.sha }}
+      outcome: ${{ steps.claude.outcome }}
+      model_started: ${{ steps.model_started.outputs.at }}
+      model_ended: ${{ steps.model_ended.outputs.at }}
     steps:
       - id: started
         run: echo "at=$(date +%s)" >> "$GITHUB_OUTPUT"
@@ -486,6 +507,7 @@ jobs:
           persist-credentials: false
 
       - name: The pull request's head, read only
+        if: '!inputs.canary'
         uses: actions/checkout@v7
         with:
           ref: ${{ needs.gate.outputs.sha }}
@@ -498,6 +520,7 @@ jobs:
       # request's may load: the Reviewer's instructions come from main only.
       # The diff in the prompt file still shows any change to them.
       - name: Keep the pull request's instructions and settings out
+        if: '!inputs.canary'
         run: |
           find pr -path pr/.git -prune -o \( -name CLAUDE.md -o -name CLAUDE.local.md -o -name AGENTS.md -o -name .mcp.json \) -type f -print -exec rm -f {} +
           find pr -path pr/.git -prune -o -name .claude -type d -print -exec rm -rf {} +
@@ -524,6 +547,7 @@ jobs:
           exit 1
 
       - name: Write the prompt file
+        if: '!inputs.canary'
         env:
           GITHUB_TOKEN: ${{ steps.token.outputs.token }}
           PR_NUMBER: ${{ needs.gate.outputs.pr }}
@@ -535,15 +559,31 @@ jobs:
           OUT: .site-agent/review.md
         run: node .github/agents/review-context.ts
 
+      # #1289: a canary reads main's fixed prompt where a review reads its
+      # prompt file, so the model step below is the same; nothing comes from GitHub.
+      - name: The canary's prompt
+        id: canary
+        if: inputs.canary
+        run: |
+          mkdir -p .site-agent
+          cp .github/agents/canary-reviewer.md .site-agent/review.md
+          echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+
       - name: Allowed commands and arguments
         id: tools
         env:
           MODEL: ${{ vars.AGENT_MODEL }}
           PREVIEW: ${{ needs.gate.outputs.preview }}
+          CANARY: ${{ inputs.canary }} # #1289: the canary's verdict shape and 20 turns
         run: node .github/agents/review-tools.ts
 
+      - id: model_started
+        run: echo "at=$(date +%s)" >> "$GITHUB_OUTPUT"
+
+      # #1289: a canary's caps are 20 turns (review-tools.ts) and 10 minutes.
       - name: Reviewer
         id: claude
+        timeout-minutes: ${{ inputs.canary && 10 || 30 }}
         uses: anthropics/claude-code-action@v1
         with:
           claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
@@ -563,6 +603,10 @@ jobs:
           plugins: reviewer@mattpocock-copy
           prompt: |
             Read .site-agent/review.md before anything else, and every further part its first lines name, in order (#1037), then review the pull request as it says. It is the only source for the pull request, its ticket and their comments. End with the verdict JSON only.
+
+      - id: model_ended
+        if: always() && steps.model_started.outputs.at != ''
+        run: echo "at=$(date +%s)" >> "$GITHUB_OUTPUT"
 
       - name: Which cap was hit
         id: cap
@@ -711,13 +755,85 @@ jobs:
           app: ${{ steps.token.outputs.app-slug }}
           when: end
 
+  # #1289 (ADR-0020): a canary's result, in place of the verdict. No model:
+  # it judges the Review job's run and its fixed verdict shape
+  # (canary-rules.ts) and posts `Canary (reviewer)` on the commit the canary
+  # ran on, as chesamel-bot, whose token here can only post a check. On the
+  # Claude usage limit it records nothing and waits like any run (#322). It
+  # posts no `Agent review` and comments on nothing.
+  canary:
+    name: Record the canary
+    needs: review
+    if: always() && inputs.canary
+    runs-on: ubuntu-latest
+    outputs:
+      wait: ${{ steps.record.outputs.wait }} # #322: a WaitPayload, base64
+    timeout-minutes: 70 # #485: github.ts waits out GitHub's API limit
+    environment: agents
+    permissions:
+      actions: read # the Review job's verdict artifact
+    steps:
+      - id: token
+        uses: actions/create-github-app-token@v3
+        with:
+          app-id: ${{ secrets.CHESAMEL_BOT_APP_ID }}
+          private-key: ${{ secrets.CHESAMEL_BOT_PRIVATE_KEY }}
+          permission-checks: write
+
+      - name: API budget at the start (#433)
+        if: always() && steps.token.outputs.token != ''
+        uses: JagpalSinghKooner/chesamel/.github/actions/api-budget@main
+        with:
+          token: ${{ steps.token.outputs.token }}
+          app: ${{ steps.token.outputs.app-slug }}
+          when: start
+
+      - uses: actions/checkout@v7
+        with:
+          ref: main
+          persist-credentials: false
+          sparse-checkout: .github/agents
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .node-version
+
+      - uses: actions/download-artifact@v7
+        continue-on-error: true # no artifact is a failed canary, which canary-record.ts records
+        with:
+          name: verdict
+          path: verdict
+
+      - id: record
+        run: node .github/agents/canary-record.ts
+        env:
+          GITHUB_TOKEN: ${{ steps.token.outputs.token }}
+          SHA: ${{ needs.review.outputs.canary_sha || github.sha }}
+          OUTCOME: ${{ needs.review.outputs.outcome }}
+          CAP: ${{ needs.review.outputs.cap }}
+          SUMMARY: ${{ needs.review.outputs.summary }}
+          STARTED: ${{ needs.review.outputs.model_started }}
+          ENDED: ${{ needs.review.outputs.model_ended }}
+          VERDICT_FILE: verdict/verdict.json
+          WAITS: ${{ inputs.waits }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+
+      - name: API budget at the end (#433)
+        if: always() && steps.token.outputs.token != ''
+        uses: JagpalSinghKooner/chesamel/.github/actions/api-budget@main
+        with:
+          token: ${{ steps.token.outputs.token }}
+          app: ${{ steps.token.outputs.app-slug }}
+          when: end
+
   # #322: a run that ended on the Claude usage limit waits for the reset in
   # usage-limit-wait.yml. No secret: this job's own token, which may only
   # start workflows (never Contents write, so the Coordinator's rule holds).
+  # #1289: a canary's wait comes from the canary job.
   usage-limit:
     name: Wait for the usage limit
-    needs: verdict
-    if: always() && needs.verdict.outputs.wait != ''
+    needs: [verdict, canary]
+    if: always() && (needs.verdict.outputs.wait != '' || needs.canary.outputs.wait != '')
     runs-on: ubuntu-latest
     timeout-minutes: 70 # #586: room to wait out the job token's API limit
     permissions:
@@ -728,7 +844,7 @@ jobs:
 
       - env:
           GH_TOKEN: ${{ github.token }}
-          WAIT: ${{ needs.verdict.outputs.wait }}
+          WAIT: ${{ needs.verdict.outputs.wait || needs.canary.outputs.wait }}
         run: |
           gh workflow run usage-limit-wait.yml --repo "$GITHUB_REPOSITORY" --ref main -f payload="$(printf '%s' "$WAIT" | base64 -d)"
 

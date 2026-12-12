@@ -24,7 +24,14 @@
 // between both reasons: `waits` counts every wait of the run. #569: review,
 // Coordinator and Designer runs take the same path (usage-limit-github.ts).
 
+//
+// #1289: a canary (mode `canary`, ADR-0020) waits the same way. It has no
+// ticket or pull request, so its payload's `subject` is 0 and its `head` the
+// commit it ran on; the retry starts the canary again unless a newer canary of
+// the same workflow started meanwhile, and posts no comment anywhere.
+
 import { NEEDS_HUMAN, NEEDS_INFO } from './engine.ts';
+import { CANARY_MODE } from './canary-request.ts';
 
 export const MAX_WAITS = 3;
 export const MARGIN_MINUTES = 5;
@@ -46,16 +53,23 @@ export const MODEL_JOBS = { review: 'Review', coordinator: 'Coordinate', designe
 
 /** The workflows that wait (decision 5), with the modes each may be started in. */
 export const WAITING_WORKFLOWS: Record<string, readonly string[]> = {
-  'role-developer.yml': ['build', 'fix', 'rebase'],
-  'role-content-writer.yml': ['build', 'fix', 'rebase'],
-  'role-seo-specialist.yml': ['build', 'fix', 'rebase'],
-  'role-harness-developer.yml': ['build', 'fix', 'rebase'],
+  // #1289: every builder workflow carries the canary mode, since the copies stay copies of role-developer.yml.
+  'role-developer.yml': ['build', 'fix', 'rebase', CANARY_MODE],
+  'role-content-writer.yml': ['build', 'fix', 'rebase', CANARY_MODE],
+  'role-seo-specialist.yml': ['build', 'fix', 'rebase', CANARY_MODE],
+  'role-harness-developer.yml': ['build', 'fix', 'rebase', CANARY_MODE],
   'role-designer.yml': ['build'],
   // #633: a refresh holds its stale ticket's slot while it waits.
   // #950: a pull request's check (`pr-check`, named by the pull request) waits as the others do.
   'role-coordinator.yml': ['split', 'check', 'refresh', 'intake', 'pr-check'],
-  'review.yml': ['review'],
+  'review.yml': ['review', CANARY_MODE],
 };
+
+/** A canary's wait (#1289): no subject, its commit as `head`. */
+export const isCanaryWait = (p: Pick<WaitPayload, 'mode'>) => p.mode === CANARY_MODE;
+
+/** A canary run's title (`Developer: canary #`, `Agent review: canary`): a newer one skips a canary's retry. */
+export const namesCanary = (title: string) => /: canary\b/.test(title);
 
 const LIMIT = /(?:You've\s+)?hit your ([^\n·]*?)\s*limit\s*·\s*resets\s+([^\n]+)/i;
 const MONTHS = ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec'];
@@ -190,8 +204,11 @@ export function waitPayloadProblem(p: Partial<WaitPayload> | null | undefined): 
   if (!p || typeof p !== 'object') return 'no payload';
   const modes = typeof p.workflow === 'string' ? WAITING_WORKFLOWS[p.workflow] : undefined;
   if (!modes) return `workflow ${JSON.stringify(p.workflow)} doesn't wait for the usage limit`;
-  if (!Number.isInteger(p.subject) || p.subject! < 1) return 'subject must be a positive whole number';
   if (typeof p.mode !== 'string' || !modes.includes(p.mode)) return `mode ${JSON.stringify(p.mode)} isn't one of ${modes.join(', ')}`;
+  if (p.mode === CANARY_MODE) {
+    if (p.subject !== 0) return 'a canary has no subject: 0';
+    if (!/^[0-9a-f]{40}$/.test(p.head ?? '')) return 'a canary needs the 40-character commit it ran on';
+  } else if (!Number.isInteger(p.subject) || p.subject! < 1) return 'subject must be a positive whole number';
   if (p.workflow === 'review.yml' && !/^[0-9a-f]{40}$/.test(p.head ?? '')) return 'a review needs its 40-character head commit';
   if (!Number.isInteger(p.waits) || p.waits! < 1 || p.waits! > MAX_WAITS) return `waits must be 1 to ${MAX_WAITS}`;
   if (typeof p.until !== 'string' || Number.isNaN(Date.parse(p.until))) return 'until must be a date';
@@ -220,6 +237,11 @@ export interface RetryState {
 
 /** Decision 4: start the same run again only if nothing moved during the wait. */
 export function retryDecision(p: WaitPayload, s: RetryState): { retry: true } | { retry: false; why: string } {
+  // #1289: a canary has no ticket or pull request; only a newer canary of the same workflow is a move.
+  if (isCanaryWait(p)) {
+    const newer = s.newerRuns.find((r) => r.id > p.run_id && namesCanary(r.title));
+    return newer ? { retry: false, why: `a newer canary of ${p.workflow} started (${newer.id})` } : { retry: true };
+  }
   const what = p.workflow === 'review.yml' ? `pull request #${p.subject}` : `#${p.subject}`;
   // A Coordinator `check` always runs on a closed request (request-done), so closed is no move there.
   const closedIsNormal = p.workflow === 'role-coordinator.yml' && p.mode === 'check';
@@ -237,6 +259,7 @@ export function retryDecision(p: WaitPayload, s: RetryState): { retry: true } | 
 
 /** The workflow_dispatch inputs that start the same run again. */
 export function retryInputs(p: WaitPayload): Record<string, string> {
+  if (isCanaryWait(p)) return p.workflow === 'review.yml' ? { canary: 'true', waits: String(p.waits) } : { mode: CANARY_MODE, waits: String(p.waits) };
   if (p.workflow === 'review.yml') return { pr: String(p.subject), sweep: 'true', waits: String(p.waits) };
   return { ticket: String(p.subject), mode: p.mode, waits: String(p.waits) };
 }
