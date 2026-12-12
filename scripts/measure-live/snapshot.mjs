@@ -1,6 +1,7 @@
 // The saved copy of live, for when live's bot check blocks a runner (#1122).
 // Not a script of its own: text.mjs, measure.mjs, colours.mjs and shots.mjs
-// import it, and scripts/live-snapshot.mjs (run from the Mac) writes the copy.
+// import it, and scripts/live-snapshot.mjs (run from the Mac, and on a runner
+// that reached live, #1126) writes the copy.
 //
 // Live chesamel.com's bot check still blocks GitHub's runners for long spells,
 // past #557's retries, while the Project Manager's Mac reads the same pages at
@@ -12,10 +13,15 @@
 // with the copy's date, and the run carries on. A bot check is never a reason
 // to stop.
 //
+// A runner that reaches live refreshes the copy of the pages it read (#1126):
+// each script notes them in READ_LOG, and role-designer.yml's live-snapshot
+// job re-reads them with scripts/live-snapshot.mjs --pages-from.
+//
 // Parity phase only (the Project Manager, 9 Dec 2026): once the site has moved
 // to the new build (#21, the DNS switch) and Roles compare against production
-// (#178), this file, scripts/live-snapshot.mjs, the `live-snapshot` branch and
-// the run rules' "saved copy" paragraphs are removed.
+// (#178), this file, scripts/live-snapshot.mjs, the `live-snapshot` branch,
+// role-designer.yml's live-snapshot job and the run rules' "saved copy"
+// paragraphs are removed.
 //
 // Layout of the branch:
 //   snapshot.json                      which files each page has, and when it was captured
@@ -26,7 +32,7 @@
 // motion.mjs and click.mjs aren't saved: hovers and clicks need live itself.
 
 import fs from 'node:fs';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { LIVE } from './args.mjs';
 import { BotCheckError, openPage } from './load.mjs';
@@ -40,6 +46,26 @@ export const MEASURE_WIDTHS = [390, 640, 768, 1024, 1280, 1440];
 export const SHOT_WIDTHS = [390, 1440];
 /** The kinds of reading the copy holds, by the script that makes them. */
 export const KINDS = ['text', 'measure', 'colours', 'shots'];
+
+/**
+ * Where a script notes each page it read from live itself (#1126): one path a
+ * line, in the ignored output folder. A runner's job with no model reads it
+ * after the run and refreshes the copy of those pages (scripts/live-snapshot.mjs
+ * --pages-from), re-reading them itself, so the copy never holds a reading a
+ * model's run wrote. LIVE_READ_LOG moves it, for the tests.
+ */
+export const READ_LOG = fileURLToPath(new URL('./out/read-live.txt', import.meta.url));
+
+/** Notes that `path` was read from live itself. Never fails a measurement. */
+export function noteRead(path, env = process.env) {
+  const file = env.LIVE_READ_LOG || READ_LOG;
+  try {
+    fs.mkdirSync(dirname(file), { recursive: true });
+    fs.appendFileSync(file, `${path}\n`);
+  } catch {
+    // A note the runner refresh misses only leaves the copy as it was.
+  }
+}
 
 /** A page's file name, as every measure-live script names it. */
 export const pageName = (path) => path.replace(/\//g, '_').replace(/^_|_$/g, '') || 'home';
@@ -106,6 +132,8 @@ export function liveCopy(base, { env = process.env, log = (m) => console.error(m
       if (blocked) return false;
       try {
         await openPage(page, url, { env, log });
+        // Live itself answered: note the page for a runner's refresh of the copy (#1126).
+        if (source) noteRead(url.startsWith(base) ? url.slice(base.length) || '/' : url, env);
         return true;
       } catch (e) {
         if (!(e instanceof BotCheckError) || !source) throw e;

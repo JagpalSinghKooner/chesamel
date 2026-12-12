@@ -99,7 +99,14 @@ test('schema: the answer schema, less its $comment, holds no single quote (it go
   expect(JSON.stringify(schema)).not.toContain("'");
 });
 
-test('workflow: started only by workflow_dispatch, a read-only model job, and only apply holds a write token', () => {
+/** One job's text, from its `  <name>:` line to the next job's. */
+const jobOf = (w: string, name: string) => {
+  const from = w.indexOf(`\n  ${name}:\n`);
+  const next = w.slice(from + 1).search(/\n {2}[a-z-]+:\n/);
+  return next === -1 ? w.slice(from) : w.slice(from, from + 1 + next);
+};
+
+test('workflow: started only by workflow_dispatch, a read-only model job, and only apply and the copy refresh hold a write token', () => {
   const w = yml('role-designer.yml');
   expect(w).toMatch(/^permissions: \{\}$/m);
   expect(w).toMatch(/^on:\n {2}workflow_dispatch:\n/m);
@@ -108,14 +115,48 @@ test('workflow: started only by workflow_dispatch, a read-only model job, and on
   expect(w).toMatch(/group: designer-\$\{\{ inputs\.ticket \}\}/);
   expect(w).toMatch(/timeout-minutes: 30 # Q75/);
   expect(w).toMatch(/options: \[build\]/);
-  const work = w.slice(w.indexOf('  work:'), w.indexOf('  apply:'));
-  const apply = w.slice(w.indexOf('  apply:'));
+  const work = jobOf(w, 'work');
+  const apply = jobOf(w, 'apply');
   expect(work).not.toMatch(/: write/);
   expect(work).toMatch(/permission-contents: read/);
   expect(apply).toMatch(/permission-contents: write/);
   expect(apply).toMatch(/permission-issues: write/);
   expect(apply).not.toMatch(/claude-code-action|npm ci|permission-pull-requests|checks: write/);
   for (const job of w.split(/\n {2}(?=[a-z-]+:\n)/).filter((j) => j.includes('create-github-app-token'))) expect(job).toMatch(/environment: agents/);
+  // Every job that mints a write token is one of these two.
+  const writers = w.split(/\n {2}(?=[a-z-]+:\n)/).filter((j) => /permission-[a-z-]+: write/.test(j)).map((j) => j.match(/^([a-z-]+):/)?.[1]);
+  expect(writers).toEqual(['apply', 'live-snapshot']);
+});
+
+test('workflow: a run that reached live refreshes the saved copy of the pages it read, with no model, from main (#1126)', () => {
+  const w = yml('role-designer.yml');
+  const work = jobOf(w, 'work');
+  // The work job saves only the note of the pages read from live.
+  expect(work).toMatch(/name: read-live\n\s+path: scripts\/measure-live\/out\/read-live\.txt/);
+  const job = jobOf(w, 'live-snapshot');
+  expect(job).toMatch(/needs: work\n/);
+  expect(job).toMatch(/if: needs\.work\.result == 'success'/);
+  expect(job).toMatch(/environment: agents/);
+  expect(job).toMatch(/permissions:\n\s+actions: read # the work job's artifact\n/);
+  expect(job).not.toMatch(/claude-code-action|\.site-agent|\n {6}[a-z-]+: write\n/);
+  // main's code, never the model's files: a fresh checkout, the note its only input.
+  expect(job).toMatch(/uses: actions\/checkout@[0-9a-f]{40} # v\d[^\n]*\n\s+with:\n\s+ref: main\n\s+persist-credentials: false/);
+  expect(job).toMatch(/name: read-live\n\s+path: read-live/);
+  // Planned first: the browser and the token only when a page is due.
+  const plan = job.indexOf('--plan --pages-from=read-live/read-live.txt --older-than=7');
+  const install = job.indexOf('npx playwright install --with-deps chromium');
+  const token = job.indexOf('create-github-app-token');
+  const refresh = job.indexOf('node scripts/live-snapshot.mjs --pages-from=read-live/read-live.txt --older-than=7');
+  expect(plan).toBeGreaterThan(-1);
+  expect(install).toBeGreaterThan(plan);
+  expect(token).toBeGreaterThan(plan);
+  expect(refresh).toBeGreaterThan(Math.max(install, token));
+  for (const step of [install, token, refresh]) expect(job.slice(job.lastIndexOf('- ', step), step)).toMatch(/if: steps\.plan\.outputs\.pages != ''/);
+  // Contents write only, and the refresh never fails the run.
+  expect(job).toMatch(/permission-contents: write\n/);
+  expect(job).not.toMatch(/permission-(issues|pull-requests|actions|checks|workflows):/);
+  expect(job).toMatch(/LIVE_SNAPSHOT_TOKEN: \$\{\{ steps\.token\.outputs\.token \}\}/);
+  expect(job.slice(job.lastIndexOf('- ', refresh), refresh)).toMatch(/continue-on-error: true/);
 });
 
 test('Role folder: role.md and an empty lessons.md, and Role scope gives the Designer no files', () => {

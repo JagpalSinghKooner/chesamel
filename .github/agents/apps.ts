@@ -113,6 +113,8 @@ export const JOBS: Record<string, App> = {
   'role-coordinator.yml:work': 'bot',
   'role-designer.yml:apply': 'bot',
   'role-designer.yml:work': 'bot',
+  // #1126: pushes the saved copy of live as chesamel-bot, as the Mac's refresh does.
+  'role-designer.yml:live-snapshot': 'bot',
   'role-developer.yml:mark-rebase': 'bot',
   'role-developer.yml:push': 'bot',
   'role-developer.yml:report': 'bot',
